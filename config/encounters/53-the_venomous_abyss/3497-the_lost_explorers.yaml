@@ -10,14 +10,16 @@
 # AQpRY9VNDrCGXtBF fight 20, xJqFwTPH73CXMkBV fight 22) unless they name the fourth pull, a 26 s wipe
 # (AQpRY9VNDrCGXtBF fight 19). That is little data: several rules below fired once or never, and their
 # comments say so. Normal counts, marked "Normal", are over two kills (RzFgvG7xV1AHLXh6 fight 6 and
-# 1DaN32nvrTFZKBqx fight 19); the second fed only Gebbo and Nema.
+# 1DaN32nvrTFZKBqx fight 19); the second fed only Gebbo and Nema. Mythic counts, marked "Mythic", are over
+# 29 pulls: NcZhJxwDP7rA9pbR fights 12 to 28 (17 wipes), fCWJFnX3kmvGaNhg fights 9 to 19 (10 wipes, then
+# a kill in fight 19) and 4jz8Y92Mp1RDHyc3 fight 1 (a kill). Seven wipes passed the second feed.
 #
-# Failures are charged to the player who was hit, except debuff_stacks_gt, not_interrupted and the
-# Relic Rupture per_cluster rule, which charge no one.
+# Failures are charged to the player who was hit, except debuff_stacks_gt, not_interrupted,
+# enemy_aura_applied and the Relic Rupture per_cluster rule, which charge no one.
 encounter_id: 3497
 name: The Lost Explorers
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 2
+file_version: 3
 
 # The fight is a cycle the raid drives:
 # Mor'zahi casts Final Ascension (1297075) and gathers energy for 60 s; a player throws a Disgusting Fish
@@ -25,40 +27,32 @@ file_version: 2
 # Command and that tortollan uses its extra ability for 60 s; it then casts Dark Whispers (1301667) and
 # Mor'zahi starts Final Ascension again within 1.2 s. Each tortollan can be fed once.
 #
-# WarcraftLogs marks each Command as a phase (3 Nema, 2 Epu, 4 Gebbo, then 1 again) on both
-# difficulties, but phases are matched in order either way, and the order of the feeds is the raid's
-# choice. All three Heroic kills and one Normal kill fed Nema, then Epu, then Gebbo, so that is the order
-# listed; a raid that feeds in another order gets wrong phases (follow-ups). The other Normal
-# kill fed Gebbo, then Nema: its Gebbo Command and second gather fall in gathering_1. Mor'zahi's Command
-# has one ID per tortollan, whatever the feed's position: 1296975 followed a fish thrown to Nema (3 of 3
-# Heroic, 2 of 2 Normal), 1297022 one to Epu (3 of 3, 1 of 1) and 1297024 one to Gebbo (2 of 2, 2 of 2,
-# one of them the first feed). Final Ascension starts 60 s apart on Normal too. One Heroic kill ended
-# before the third feed and no pull reached a fourth Final Ascension.
+# The order of the feeds is the raid's choice. All three Heroic kills and one Normal kill fed Nema,
+# then Epu, then Gebbo; the other Normal kill fed Gebbo, then Nema; every Mythic pull that fed (28 of
+# 29) fed Gebbo first (59 to 70 s), then Nema (5 pulls) or Epu (4), the two kills differing (fCWJ 19
+# Nema, 4jz8 1 Epu). So the phases follow the cycle, not the tortollan, on every difficulty:
+# gathering_1 is the first gather and the Command that ends it, and gathering_then_command repeats from
+# each later gather through the Command after it, whichever tortollan that is (the Commands' mechanics
+# name it). Mor'zahi's Command has one ID per tortollan, whatever the feed's position: 1296975 Nema,
+# 1297022 Epu, 1297024 Gebbo (its buff lands on that tortollan at all 57 feeds of the 35 pulls).
+#
+# WarcraftLogs marks each Command as a phase (3 Nema, 2 Epu, 4 Gebbo) and returns to phase 1 as the
+# Command ends, 0.3 to 1.2 s before Mor'zahi casts Final Ascension (1297075) again; the repeating phase
+# starts on that return. It can't start on the cast: Mor'zahi also casts it 1 to 58 ms into every pull,
+# which would end gathering_1 at once. Later gathers start 118 to 125, 235 to 246 and 356 to 367 s in.
+# One Heroic kill ended before the third feed, and no Heroic or Normal pull reached a fourth gather. On
+# Mythic the fourth gather has no fish left: Final Ascension's channel began at 426 and 428 s in the two
+# deepest wipes.
 phases:
   - id: gathering_1
-    name: "Final Ascension gathers (first)"
-    difficulties: [normal, heroic]
+    name: "First gather, then the first Command"
+    difficulties: [normal, heroic, mythic]
     start: {trigger: pull}
-  - id: nema_commanded
-    name: "Mor'zahi's Command: First Mate Nema (Mighty Thud)"
-    difficulties: [normal, heroic]
-    start: {trigger: boss_cast, ability_id: 1296975}
-  - id: gathering_2
-    name: "Final Ascension gathers (second)"
-    difficulties: [normal, heroic]
-    start: {trigger: boss_cast, ability_id: 1297075}
-  - id: epu_commanded
-    name: "Mor'zahi's Command: Scrollsage Epu (Frostfire Volley)"
-    difficulties: [normal, heroic]
-    start: {trigger: boss_cast, ability_id: 1297022}
-  - id: gathering_3
-    name: "Final Ascension gathers (third)"
-    difficulties: [normal, heroic]
-    start: {trigger: boss_cast, ability_id: 1297075}
-  - id: gebbo_commanded
-    name: "Mor'zahi's Command: Trader Gebbo (Explosive Surprise)"
-    difficulties: [normal, heroic]
-    start: {trigger: boss_cast, ability_id: 1297024}
+  - id: gathering_then_command
+    name: "Final Ascension gathers again, then a tortollan is commanded"
+    difficulties: [normal, heroic, mythic]
+    start: {trigger: wcl_phase, phase: 1}
+    repeat: true
 
 mechanics:
   # -- Mor'zahi --------------------------------------------------------------------------------
@@ -68,7 +62,7 @@ mechanics:
     description: >-
       Raid-wide damage every 2 s for the whole fight, the largest source of damage taken. It is not counted as a
       failure.
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1295450]
     kind: unavoidable
     severity: low
@@ -88,6 +82,25 @@ mechanics:
     kind: unavoidable
     severity: high
 
+  - id: final_ascension
+    name: Final Ascension
+    verified: false
+    description: >-
+      The channel that wipes the raid, begun when Mor'zahi's energy fills 60 s after he starts gathering; a
+      Disgusting Fish thrown before its 5 s cast finishes stops it. Each channel that runs is a failure, charged
+      to no one: the fish came too late, or none was left to throw.
+    # Mythic logs the channel's raid damage too (1292780, every 0.5 s). The cast began in 12 of the 29
+    # pulls and finished in 6, each time putting the channel on Mor'zahi as an enemy buff (1292779), and
+    # the stacking damage buff (1292778) 1.0 s later. The rule counts a channel kept past 1 s: 5, the
+    # pulls it dealt damage in (two late fish, thrown at 64.9 and 65.1 s; one pull with no fish; the two
+    # deepest wipes, at 426 and 428 s, with no tortollan left to feed), none in the kills. The sixth
+    # (fCWJ 10, 307.7 s) was cut 0.1 s later by a fish thrown during the cast, with no damage.
+    difficulties: [mythic]
+    ability_ids: [1292779, 1292780]
+    kind: unavoidable
+    failure: {rule: enemy_aura_applied, ms: 1000}
+    severity: high
+
   - id: evil_eyes
     name: Evil Eyes
     verified: false
@@ -96,7 +109,9 @@ mechanics:
       failure, charged to the player hit.
     # Creepy Statues (NPC 264706) fire at marked spots around each feed; step out of them. Normal: 34
     # and 18 hits. A second ID, 1292758, hit one immune player three times for nothing on Normal.
-    difficulties: [normal, heroic]
+    # Mythic: 128 hits in 24 pulls (3 and 10 in the kills), 5 killing blows; 1292758 is the statues'
+    # cast there and hit for nothing once.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1292764]
     kind: avoidable
     failure: {rule: any_hit}
@@ -114,7 +129,8 @@ mechanics:
     # 2 stunned nobody and 12 stunned one player. The target was stunned on 7 of them (4, 0, 2 and 1 a
     # pull). hits_on_non_target can't spare it: it judges damage hits and the stun has none. Normal
     # stuns far more: 39 and 44 over 12 and 8 casts (0 to 10 a cast), 21 and 20 players a kill.
-    difficulties: [normal, heroic]
+    # Mythic: 315 stuns over 210 casts, 2 to 23 a pull (12 and 15 in the kills, 7 and 11 players).
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1296062, 1291918]
     kind: avoidable
     failure: {rule: aura_applied}
@@ -128,8 +144,8 @@ mechanics:
       counted: the logs give no threshold for a late swap.
     # Stacking damage increase on Nema's target, one stack a swing; the tanks swap to drop it. Stacks at
     # a swap ran from 26 to 63, so the logs give no threshold for a late swap (follow-ups).
-    # Normal: 8 to 33.
-    difficulties: [normal, heroic]
+    # Normal: 8 to 33. Mythic: the highest stack in each pull was 30 to 59.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1291929]
     kind: debuff
     severity: low
@@ -144,8 +160,9 @@ mechanics:
     # turn, 2 s apart: a cast naming the marked player (1296133), then damage split evenly between the
     # players within 6 yd (1300237). A leap that hits nobody is said to hit the whole raid instead; none
     # of the 18 leaps did (5 to 11 players each), so there is no rule for it (follow-ups).
-    # Normal: the same timings; 12 leaps, 4 to 13 players each.
-    difficulties: [normal, heroic]
+    # Normal: the same timings; 12 leaps, 4 to 13 players each. Mythic: the same timings in the 7 pulls
+    # that fed Nema, 42 leaps, 3 to 10 players each, none on the whole raid; 16 killing blows.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1296094, 1296133, 1300237]
     kind: soak
     cluster_window_ms: 1000
@@ -159,8 +176,9 @@ mechanics:
       in an occurrence counts one failure, charged to that player.
     # Quaking ground left at each Mighty Thud impact, ticking once a second on players inside it. Soakers
     # are knocked out of it by the leap; the first tick lands 1.1 s after the impact. Neither Normal
-    # kill has it (no debuff or damage on 1310500 after 12 leaps), so it stays Heroic.
-    difficulties: [heroic]
+    # kill has it (no debuff or damage on 1310500 after 12 leaps), so it stays Heroic. Mythic has it:
+    # 399 debuffs but 49 hits in the 7 pulls that fed Nema, 40 failures (5 and 10 in the kills).
+    difficulties: [heroic, mythic]
     ability_ids: [1310500]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -172,12 +190,13 @@ mechanics:
     name: Blink Nova (target)
     verified: false
     description: >-
-      Debuff marking the player Epu teleports to; the raid damage on arrival is tracked as a damage window. Where
-      the marked player stands needs positions, so no failure is counted.
+      Debuff marking the player Epu teleports to; the raid damage on arrival is tracked as a damage window. The
+      damage falls off only gradually with distance from the mark, so no failure is counted.
     # Cast (1296021) and the debuff marking the player Epu teleports to (1296025). The raid damage is the
-    # blink_nova damage window. Where the marked player takes it matters and needs positions
-    # (follow-ups). Normal: 7 and 5 teleports.
-    difficulties: [normal, heroic]
+    # blink_nova damage window. Normal: 7 and 5 teleports. Mythic: 115 teleports, 8 in each kill. Mythic
+    # positions give no edge for a range rule: the median hit before mitigation is 714k on the marked
+    # player, 630k to 655k at 6 to 20 yd, 602k at 20 to 30, 545k at 30 to 45 and 474k beyond (follow-ups).
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1296021, 1296025]
     kind: debuff
     severity: medium
@@ -190,8 +209,9 @@ mechanics:
       DoT and slow. Each cast that is not interrupted is a failure, charged to no one.
     # Cast at a player by Epu; interrupt it. A cast that completes hits its target and leaves a
     # dispellable DoT and slow on the same ID. 47 casts were begun in the kills and 1 completed; the
-    # 26 s wipe completed 2. Normal: 28 begun, 1 completed.
-    difficulties: [normal, heroic]
+    # 26 s wipe completed 2. Normal: 28 begun, 1 completed. Mythic: 272 begun, 15 completed, 1 or 2 a
+    # pull in 14 pulls.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1286922]
     kind: interrupt
     failure: {rule: not_interrupted}
@@ -210,12 +230,27 @@ mechanics:
     # still debuffed: one failure per such channel, charged to no one. It fired twice, both in one kill:
     # 13 stacks on one tank and 8 on the other. Normal: seven shards a channel too; it fired twice in
     # one kill (14 stacks) and once in the other (8; a tank died at 3 s and four players took shards).
-    difficulties: [normal, heroic]
+    # Mythic: 92 channels, seven shards each; it fired 8 times in 4 wipes, never in the kills.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1295854, 1310616, 1295858]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 7}
     cluster_window_ms: 5000
     severity: medium
+
+  - id: cataclysmic_invocation
+    name: Cataclysmic Invocation
+    verified: false
+    description: >-
+      Epu's raid-wide explosion once another tortollan is dead, larger with each cast. It is not counted as a
+      failure.
+    # Epu's counterpart to Smashing Shovel (1291390). Mythic only, in one wipe (fCWJFnX3kmvGaNhg fight
+    # 16): cast at 439.5 and 449.2 s, after Gebbo's shovel began, hitting the 3 and then 1 players still
+    # alive for 410k to 610k. Fight 18 ended during its first begin cast.
+    difficulties: [mythic]
+    ability_ids: [1291390]
+    kind: unavoidable
+    severity: high
 
   # Frostfire Volley is Epu's extra ability, twice per Command, 27 s apart. Fire missiles land first and
   # frost missiles 0.5 s later; each hits the players within 10 yd of its target, gives them Burning
@@ -226,7 +261,8 @@ mechanics:
   # the next (the longest lasted 23.5 s), so that way of failing is untested. Normal: one kill fed Epu,
   # with the same timings; both its volleys set off Elemental Explosion (75 and 48 hits), and the frost
   # rule fired 4 times. Two debuffs were carried into the next volley (29.5 and 61 s), and neither met
-  # the opposite element, so that way of failing is still untested.
+  # the opposite element, so that way of failing is still untested. Mythic: the same timings, 15
+  # volleys in the 8 pulls that fed Epu and no Elemental Explosion, so both rules never fired there.
   - id: frostfire_volley_fire
     name: Frostfire Volley (fire)
     verified: false
@@ -235,7 +271,7 @@ mechanics:
       fire missile that hits a player carrying Piercing Frost sets off Elemental Explosion: a failure charged to
       that player.
     # The cast (1295891) and the fire missiles' damage.
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1295891, 1295893]
     kind: unavoidable
     failure: {rule: hit_while_aura, aura_ids: [1295954]}
@@ -249,7 +285,7 @@ mechanics:
       Frost missiles from Epu's Frostfire Volley land 0.5 s after the fire ones, hit players within 10 yd and give
       Piercing Frost. One that hits a player carrying Burning Flames sets off Elemental Explosion: a failure
       charged to that player.
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1295985]
     kind: unavoidable
     failure: {rule: hit_while_aura, aura_ids: [1295928]}
@@ -262,7 +298,7 @@ mechanics:
     description: >-
       Raid hit when a Frostfire Volley missile meets the opposite element's debuff. It is not counted here: the
       player who caused it is charged by the Frostfire Volley rules.
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1295952]
     kind: avoidable
     cluster_window_ms: 3000
@@ -275,8 +311,8 @@ mechanics:
       Debuff and DoT from a fire missile, lasting 1 min or until the player steps into a Frost Patch. It is not
       counted as a failure.
     # Debuff (1295928) and DoT (1310667) from a fire missile, for 1 min or until the player steps into a
-    # Frost Patch. Half were cleared within 3 s; on Normal 6 of 9.
-    difficulties: [normal, heroic]
+    # Frost Patch. Half were cleared within 3 s; on Normal 6 of 9. Mythic: 71 debuffs.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1295928, 1310667]
     kind: debuff
     severity: medium
@@ -288,8 +324,8 @@ mechanics:
       Debuff, DoT and slow from a frost missile, lasting 1 min or until the player steps into a Fire Patch. It is
       not counted as a failure.
     # Debuff (1295954), DoT and slow (1310662) from a frost missile, for 1 min or until the player steps
-    # into a Fire Patch.
-    difficulties: [normal, heroic]
+    # into a Fire Patch. Mythic: 68 debuffs.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1295954, 1310662]
     kind: debuff
     severity: medium
@@ -300,7 +336,7 @@ mechanics:
     description: >-
       Ground left by the Frostfire Volley missiles. Players step into the opposite element's patch to clear their
       debuff, so a tick can't be told from a mistake and no failure is counted.
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1297648, 1297649]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -315,8 +351,9 @@ mechanics:
       a crate landed.
     # Crates thrown at marked spots, every 4 s in bursts (casts 1291933, and 1306145 with damage 1306127
     # for the variant thrown two or three times a kill). Standing where one lands is a failure: 69 hits in the
-    # kills, one a killing blow. Normal: 31 and 22 hits, none a killing blow.
-    difficulties: [normal, heroic]
+    # kills, one a killing blow. Normal: 31 and 22 hits, none a killing blow. Mythic: 122 hits in 28
+    # pulls (4 and 11 in the kills), 3 killing blows.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1291933, 1291935, 1306145, 1306127]
     kind: avoidable
     failure: {rule: any_hit}
@@ -338,6 +375,23 @@ mechanics:
     kind: debuff
     severity: medium
 
+  - id: splinters
+    name: Splinters
+    verified: false
+    description: >-
+      On Mythic every crate stomped hits the whole raid and adds a stack of a short bleed to everyone, so the
+      raid paces its stomps. No failure is counted: the logs give no stack limit.
+    # Mythic's version has its own ID (1312853, from Gebbo; 1308853 never appears) and lands on the whole
+    # raid at each stomp, 17 to 20 players: the largest source of damage taken, ahead of Malevolent
+    # Presence. Crates are Useless Junk NPC 272110, and 270069 for the one holding the fish (one a feed).
+    # A stomp's highest stack was 1 on 226, 2 on 163, 3 on 82, 4 on 41, 5 on 11 and 6 on 1; the kills
+    # reached 4 or more on 4 and 7 stomps, so a limit can't be read from the logs (follow-ups). It landed
+    # 12 killing blows in 9 pulls, 6 of them between 101 and 114 s, while Gebbo's bombs were out.
+    difficulties: [mythic]
+    ability_ids: [1312853]
+    kind: debuff
+    severity: high
+
   - id: relic_rupture
     name: Relic Rupture
     verified: false
@@ -348,8 +402,10 @@ mechanics:
     # raid (1310027). 21 crates began to rupture and 4 times the raid was hit (20 to 25 players each, 93
     # hits). One failure per occurrence, charged to no one: nobody in particular is at fault, and crate
     # assignments from a raid plan could charge it. Normal: 4 crates began to rupture and none hit the
-    # raid, so 1310027 and the rule are unchecked there.
-    difficulties: [normal, heroic]
+    # raid, so 1310027 and the rule are unchecked there. Mythic: 49 crates began to rupture; the rule
+    # fired 7 times in 6 wipes and none in the kills. Ruptures landed 62 killing blows, nearly all in
+    # three of the five wipes that reached the third feed and in a 77 s wipe.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1310028, 1310027]
     kind: avoidable
     failure: {rule: per_cluster, blame: {by: nobody}}
@@ -358,6 +414,7 @@ mechanics:
 
   # Gebbo's extra abilities reached the raid in one pull only: one kill ended before his feed and in
   # another he died as the bomb's cast began. On Normal, likewise in one kill: the one that fed him first.
+  # Every Mythic pull that fed fed Gebbo first, so they are in 28 of the 29.
   - id: bouncy_mushroom
     name: Bouncy Mushroom
     verified: false
@@ -367,7 +424,8 @@ mechanics:
     # Mushroom Toss (1292104) drops mushrooms (NPC 268045) at players. Touching one bounces the player
     # (cast 1299855, debuff 1299854), which is how the raid clears Blast Wave; the mushroom then bursts
     # (Fungal Burst, 1305618, 2 hits). Normal: two tosses, 44 bounces, 9 Fungal Burst hits.
-    difficulties: [normal, heroic]
+    # Mythic: 51 tosses, two a Command, 643 bounces, 28 Fungal Burst hits.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1292104, 1299855, 1299854, 1305618]
     kind: unavoidable
     severity: low
@@ -388,8 +446,10 @@ mechanics:
     verified: false
     description: "Bomb on one player, who takes it to the room's edge. It is not counted as a failure."
     # Normal adds the bomb's landing hit on the carrier, 2 s after the debuff ends (1296245, 160k): it
-    # hit once in two bombs. Heroic has no row of it.
-    difficulties: [normal]
+    # hit once in two bombs. Heroic has no row of it. Mythic: two bombs a Gebbo Command, 32 s apart,
+    # with the same timings; the landing hit came 21 times in 12 pulls (450k to 680k before absorbs):
+    # 13 on a carrier and 8 on other players.
+    difficulties: [normal, mythic]
     ability_ids: [1296249, 1297625, 1296245]
     kind: debuff
     severity: medium
@@ -403,7 +463,9 @@ mechanics:
     # Ring that spreads from the bomb 10 s after it lands: a hit of up to 1.2M before mitigation and a
     # DoT on the same ID. Bounce or teleport over it. Each player it touches is a failure. One wave in
     # the logs: 11 players hit, 6 killed. Normal: two waves, 10 and 11 players hit, none killed.
-    difficulties: [normal, heroic]
+    # Mythic: 114 failures in 24 pulls (1 in each kill) and 89 killing blows, the largest cause of
+    # death after the unlogged ones; up to 19 players in a pull.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1305844]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -417,12 +479,29 @@ mechanics:
       Fire spreading from Gebbo's bomb that damages players inside it. It has been seen once, so no failure is
       counted yet.
     # Fire spreading from the bomb (NPC 266037): debuff 1297650 while inside, damage 1314061. One
-    # occurrence, during the wave, so no rule yet (follow-ups). Not in either Normal kill.
-    difficulties: [heroic]
+    # occurrence, during the wave, so no rule yet (follow-ups). Not in either Normal kill. Mythic: 149
+    # hits in 14 wipes, between 96 and 137 s, 1 to 13 players a pull, none in the kills. The fire
+    # spreads, so no fixed range from the bomb would mark it.
+    difficulties: [heroic, mythic]
     ability_ids: [1297650, 1314061]
     kind: avoidable
     cluster_window_ms: 3000
     severity: medium
+
+  - id: concussive_blast
+    name: Concussive Blast
+    verified: false
+    description: >-
+      The bomb's own explosion, a hit, knockback and DoT on players standing next to it as its Blast Wave starts.
+      It is not counted as a failure.
+    # From the bomb (NPC 266037), 8 s after the carrier's debuff ends, when its Blast Wave first hits: the
+    # hit (1296247) and a DoT (1299947, debuff and damage). Mythic only so far: 7 hits in 6 wipes, never
+    # in the kills, and none in the Heroic or Normal pulls. Too rare for a rule (follow-ups).
+    difficulties: [mythic]
+    ability_ids: [1296247, 1299947]
+    kind: avoidable
+    cluster_window_ms: 3000
+    severity: low
 
   - id: smashing_shovel
     name: Smashing Shovel
@@ -432,8 +511,9 @@ mechanics:
       failure.
     # Gebbo's extra damage and knockback on each swing once another tortollan is dead. Seen in one kill,
     # in its last 18 s. The other two tortollans' abilities for the same case, Relentless Escalation and
-    # Cataclysmic Invocation, are not in the logs. Not in either Normal kill.
-    difficulties: [heroic]
+    # Cataclysmic Invocation, are not in the Heroic logs. Not in either Normal kill. Mythic: one kill and two
+    # deep wipes, in their last 7 to 24 s; Epu's Cataclysmic Invocation followed in one of the wipes.
+    difficulties: [heroic, mythic]
     ability_ids: [1296252, 1296251]
     kind: unavoidable
     severity: high
@@ -461,12 +541,12 @@ damage_windows:
     name: Blink Nova
     # Raid-wide hit when Epu teleports to the marked player, 19 times in the kills, smaller the farther
     # a player stands from the mark. expected_defensive_cooldowns is a guess (follow-ups).
-    # Normal: 12 times in two kills.
-    difficulties: [normal, heroic]
+    # Normal: 12 times in two kills. Mythic: 115 times, 8 in each kill.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1294334]
     cluster_window_ms: 2000
     expected_defensive_cooldowns: 1
 
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [normal, heroic]}     # the three tortollans on the tanks
-  - {ability_id: 3, name: Falling, difficulties: [normal, heroic]}   # landing after a mushroom bounce
+  - {ability_id: 1, name: Melee, difficulties: [normal, heroic, mythic]}     # the three tortollans on the tanks
+  - {ability_id: 3, name: Falling, difficulties: [normal, heroic, mythic]}   # landing after a mushroom bounce

@@ -161,19 +161,27 @@ and two Normal kills and 18 Mythic pulls (one kill). Failures (Heroic; Normal by
   count, how Normal's Siphon Blood picks targets, infected players per Imbibe (2 to 6 on Normal). Unseen: Blood fountain
   on Heroic and Mythic, Clotting Venom damage and Malignant Burst on both, Malignant Catalyst and Catalytic Bile on Normal.
 
-## The Lost Explorers (3497), Heroic, Normal
+## The Lost Explorers (3497), Heroic, Normal, Mythic
 
 `config/encounters/53-the_venomous_abyss/3497-the_lost_explorers.yaml`, first pass awaiting review, from four Heroic
-pulls (three kills) and two Normal kills; counts and the unseen abilities are in its comments.
+pulls (three kills), two Normal kills and 29 Mythic pulls (two kills); counts and unseen abilities are in its comments.
 
-- **Phases assume the feed order Nema, Epu, Gebbo**; a Normal kill fed Gebbo, then Nema (57.7 to 174.7 s read as
-  gathering_1). Match phases in any order (Command IDs and WCL phases follow the tortollan); no fourth gather seen.
-- **Review**: Shell Spin charges the target (7 of 32 Heroic casts) and 20 to 21 players a Normal kill; Aftershock
-  `hits_per_cluster_gt 0`, Shredding Shards past 7, Blink Nova's cooldowns; Relic Rupture charges no one (no plan).
-- **No rule yet** for Mighty Thud (no failed leap, not a damage window), Steady Strikes, Splinters, Spreading Flames,
-  Hoji's Shadow Breath (one Normal kill); Elemental Explosion's rule is untested on a debuff carried into a volley.
-- **Needs positions or more logs**: Blink Nova placement, United Defense, Fishy Feedback, Haunting Spirits (1310561:
-  deaths follow it on both difficulties); Normal lacks Final Ascension, Aftershock, Spreading Flames, Smashing Shovel.
+- **Phases don't name the tortollan**: later Commands share `gathering_then_command` on every difficulty, since
+  the feed order varies; naming them needs phases matched in any order (WCL phases 2, 3, 4 tell them apart).
+- **Mythic Splinters (1312853) has no rule**: each stomp stacks the whole raid. A stomp's top stack was 4 on 42
+  stomps and 5+ on 12 (one in a kill); Splinters killing blows within 6 s follow 2% of stomps at 1 to 2 stacks, 12%
+  at 4 and 27% at 5, with no clear limit. `debuff_stacks_gt 4` would fire 0 to 2 a pull, charged to no one.
+- **Review**: Shell Spin charges the target (7 of 32 Heroic casts), 20 to 21 players a Normal kill and 2 to 23 stuns
+  a Mythic pull; Aftershock `hits_per_cluster_gt 0`, Shredding Shards past 7, Blink Nova's cooldowns; Relic Rupture
+  charges no one (no plan). The Frostfire rules never fired on Mythic (15 volleys, no Elemental Explosion).
+- **No rule yet** for Mighty Thud (no failed leap, not a damage window; 16 Mythic killing blows), Steady Strikes,
+  Splinters, Spreading Flames (149 Mythic hits in 14 wipes, none in the kills; the fire spreads, so no fixed range),
+  Concussive Blast (7 Mythic hits), Hoji's Shadow Breath (one Normal kill); Elemental Explosion's rule is untested
+  on a debuff carried into a volley. United Defense (1297646) is on all three tortollans in every kill: no failure.
+- **Needs more logs**: Fishy Feedback, Haunting Spirits (1310561, from the Environment: deaths follow it on all three;
+  on Mythic 210 debuffs in 22 wipes, none in the kills, beside 198 killing blows with no ability), Blink Nova
+  placement (median Mythic hit falls smoothly, 714k on the mark to 474k past 45 yd: no edge for a range); Normal
+  lacks Final Ascension, Aftershock, Spreading Flames, Smashing Shovel.
 
 ## Sszorak (3420), Heroic, Normal, Mythic
 
