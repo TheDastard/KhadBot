@@ -7,14 +7,17 @@
 # entry against logs from it. Counts in comments are over 24 Heroic pulls: xk73VCBywmavDKz9 fights 18 to 23,
 # 25 to 27 and 30 to 33 (kill 33), AQpRY9VNDrCGXtBF fights 23 and 26 to 30 (kill 30) and xJqFwTPH73CXMkBV
 # fights 26 to 30 (kill 30). Normal evidence, marked "Normal:", is over 4 Normal pulls: RzFgvG7xV1AHLXh6
-# fights 7 and 8 (kill 8) and 1DaN32nvrTFZKBqx fights 25 and 26 (kill 26).
+# fights 7 and 8 (kill 8) and 1DaN32nvrTFZKBqx fights 25 and 26 (kill 26). Mythic evidence, marked "Mythic:", is
+# over 13 Mythic pulls of one raid: fWHTbyJgQqxcdjFX fights 8 and 9 (kill 9), GdVf3jn4K6QJwFqh fights 8, 10, 12,
+# 15, 16, 18, 20, 22, 25 and 34, and hKBA9V87fwDbY6pP fight 26. They are public logs whose enemy casts were
+# fetched for the IDs in this file, Mythic-only ones included.
 #
 # Failures are charged to the player responsible, which for most rules is the player who was hit or who
-# carried the debuff. soak_count_lt and debuff_stacks_gt charge no one.
+# carried the debuff. soak_count_lt, debuff_stacks_gt, an early Viscous Cyst and the enrage charge no one.
 encounter_id: 3420
 name: Sszorak
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 1
+file_version: 2
 
 # The fight is one loop: Apex Predator (two Ravage, two Mutilate and a Tempest in a random order), Venomous
 # Surge and Raging Crosswinds, twice, then the intermission at 100 energy, when Sszorak casts Dig In and the
@@ -25,19 +28,23 @@ file_version: 1
 # reached. The kills had three intermissions (xk73VCBywmavDKz9) or two; 3 of the 21 wipes ended before the
 # first. Normal: the same phase IDs, named "Sszorak" and "Howling Maelstrom"; phase 2 starts 124.9 to 125.0 s
 # in, then every 152 s, and lasts 25 s. The kills had three intermissions (RzFgvG7xV1AHLXh6) or two.
+# Mythic: the same phase IDs and names as Normal; phase 2 starts 99.97 to 100.04 s in, then every 127 s, and
+# lasts 25 s. The kill had two intermissions, as did four wipes; only the 24 s wipe ended before the first.
+# Mythic adds Serpent's Fury: the boss gains energy until 14 players stack on a marked player, and at 100 he
+# enrages (Unbound Ferocity, mechanics below).
 phases:
   - id: p1
     name: "Apex Predator loop"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: pull}
   - id: intermission
     name: "Intermission: Howling Maelstrom (Dig In)"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: wcl_phase, phase: 2}
     repeat: true
   - id: loop
     name: "Apex Predator loop (after an intermission)"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: wcl_phase, phase: 1}
     repeat: true
 
@@ -49,7 +56,8 @@ mechanics:
     description: >-
       Raid-wide damage every 2 s for the whole fight from the environment, the largest source of damage taken. It
       is not counted as a failure.
-    difficulties: [heroic, normal]
+    # Mythic: the largest source of damage taken in all 13 pulls.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1285965]
     kind: unavoidable
     severity: low
@@ -59,16 +67,21 @@ mechanics:
     verified: false
     description: >-
       Glob left where each Venomous Surge expires; popping it knocks every player away and gives them a stacking
-      DoT. The raid pops some on purpose, and an early pop can't be told from a planned one, so no failure is
-      counted.
+      DoT. The raid pops them in and just after each intermission; a pop before the first intermission is a
+      failure, charged to no one.
     # A glob left where each Venomous Surge expires. Popping it (contact, or after 2 min) knocks every
     # player away and hits them with a stacking DoT on the same ID. The raid pops three on purpose in each
     # intermission and the spare just after it. The most killing blows of any ability (71), most of them from
-    # a cyst popped before the intermission, which no rule can tell from a planned pop (follow-ups).
-    # Normal: 10 of 29 pops came outside an intermission, and 1 killing blow.
-    difficulties: [heroic, normal]
+    # a cyst popped before the intermission. Only a pop in p1 counts: one in a later loop can't be told from the
+    # planned spare (follow-ups). 9 in 24 pulls, at 50 to 108 s; 8 were followed by 5 to 24 deaths within 15 s.
+    # Normal: 10 of 29 pops came outside an intermission, and 1 killing blow; 2 in p1 (52 and 61 s). Mythic: 61
+    # of 62 pops came in or just after an intermission; 18 killing blows, most in two intermission wipes
+    # (fWHTbyJgQqxcdjFX fight 8, GdVf3jn4K6QJwFqh fight 34). 1 in p1: fWHTbyJgQqxcdjFX fight 8 at 95.5 s, then 7
+    # killing blows. With the later loops too it would be 15, mostly the spare pop about 127 s in.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1287205]
-    kind: unavoidable
+    kind: avoidable
+    failure: {rule: per_cluster, blame: {by: nobody}, phases: [p1]}
     cluster_window_ms: 1500
     severity: high
 
@@ -83,8 +96,9 @@ mechanics:
     # the hit (1277101). Anyone hit other than that target stood in front of the boss. The hit lands 0 to
     # 85 ms after the targeted cast row, and the next Apex Predator cast comes 4 s later. Normal: the same rows;
     # WarcraftLogs writes one targeted cast row per player hit on both difficulties, so a Ravage that hits n
-    # players counts n - 1 failures. 10 of 43 Normal Ravages hit 2 to 6 players.
-    difficulties: [heroic, normal]
+    # players counts n - 1 failures. 10 of 43 Normal Ravages hit 2 to 6 players. Mythic: the same rows; 3 of 94
+    # Ravages hit 2 players.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1277002, 1277101]
     kind: avoidable
     failure: {rule: hits_on_non_target, ms: 2000}
@@ -99,7 +113,8 @@ mechanics:
     # 600% more damage taken from Ravage for 25 s. The two Ravages of a combo come 4 to 17 s apart, so the
     # tanks swap between them; a second stack means one tank took both. One failure per such stack,
     # charged to no one. Normal: the same 25 s debuff, the Ravages 12.5 s apart; 6 second stacks in 4 pulls.
-    difficulties: [heroic, normal]
+    # Mythic: the same 25 s debuff.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1277105]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 1}
@@ -116,8 +131,9 @@ mechanics:
     # 0) is deadly. All 17 Mutilates that hit 1 to 4 players killed someone; of the 130 that hit 5 to 16, the
     # three that killed had a soaker who still carried the gash from the one before. Normal: the 4 Mutilates
     # that hit 1 to 3 players killed all but one (1 player, the tank, for 0); the one that hit 5 and the 38
-    # that hit 10 to 25 killed no one.
-    difficulties: [heroic, normal]
+    # that hit 10 to 25 killed no one. Mythic: of 93 Mutilates, the 90 that hit 6 to 11 players killed no one; 2
+    # of the 3 that hit one player killed that player (GdVf3jn4K6QJwFqh fight 8 lost the boss's target 8 s in).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1277027, 1277031, 1285999]
     kind: soak
     failure: {rule: soak_count_lt, value: 5}
@@ -129,12 +145,30 @@ mechanics:
     verified: false
     description: >-
       Debuff and DoT on everyone a Mutilate hit, raising the next Mutilate's damage by 500%, so soak groups take
-      every other one. A soaker who takes the next one too is not yet counted as a failure.
+      every other one. A soaker who takes the next one too has the debuff refreshed past 23 s: a failure charged
+      to that player.
     # Debuff (1277051) and DoT (1285998) on everyone a Mutilate hit, for 22 s; it raises the next Mutilate's
     # damage by 500%, so each soak group takes every other Mutilate. A soaker who takes the next one too has
-    # no rule (follow-ups). Normal: most of the raid soaks both Mutilates of a pair, so most debuffs
-    # are refreshed and last 35 s, without deaths.
-    difficulties: [heroic, normal]
+    # the debuff refreshed, so it lasts over 23 s; the failure row is the first apply. hit_while_aura with
+    # min_age_ms would mark the second hit instead, but the hit belongs to mutilate (soak_count_lt). Every
+    # unrefreshed debuff ended within 23 s. Heroic: 3 refreshes; 2 failures (26 and 39 s debuffs); the third
+    # soaker died 0.1 s after the refresh. Mythic: 741 of 859 debuffs ran the full 22 s; 1 refresh, a 35 s
+    # debuff in the kill (fWHTbyJgQqxcdjFX fight 9, Mutilates at 266.1 and 278.6 s).
+    difficulties: [heroic, mythic]
+    ability_ids: [1277051, 1285998]
+    kind: debuff
+    failure: {rule: debuff_duration_gt, ms: 23000}
+    severity: medium
+
+  - id: mutilated_gash
+    name: Mutilated Gash
+    verified: false
+    description: >-
+      Debuff and DoT on everyone a Mutilate hit, raising the next Mutilate's damage by 500%. Most of the raid takes
+      both Mutilates of a pair, so a refresh is not counted as a failure.
+    # Normal: the same IDs; most of the raid soaks both Mutilates of a pair, so 273 of 405 debuffs are
+    # refreshed and last 33 to 35 s, without deaths.
+    difficulties: [normal]
     ability_ids: [1277051, 1285998]
     kind: debuff
     severity: medium
@@ -149,7 +183,8 @@ mechanics:
     # (1287083, one ID for both). Each new debuff is a failure charged to the player: a contact while the
     # debuff is already up adds a stack and isn't counted again. The second most killing blows (42).
     # Normal: 90 to 161 debuffs on 23 to 25 players a pull, the most killing blows of a named ability (13).
-    difficulties: [heroic, normal]
+    # Mythic: 3 to 36 debuffs on 3 to 19 players a pull, and 25 killing blows.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1287072, 1287083]
     kind: avoidable
     failure: {rule: aura_applied}
@@ -161,7 +196,7 @@ mechanics:
     description: >-
       Stacking physical damage taken increase from Sszorak's melee swings on his target. It is not counted as a
       failure.
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1282873]
     kind: debuff
     severity: low
@@ -175,8 +210,9 @@ mechanics:
       stands. Cyst placement needs positions, so no failure is counted.
     # Cast (1305959), the 10 s debuff on two players (1305963) and its DoT (1312156). When it expires it hits
     # the raid (the venomous_surge damage window) and leaves a Viscous Cyst where the player stands. Where the
-    # cysts go is the raid's plan and needs positions (follow-ups). Normal: the same IDs and 10 s.
-    difficulties: [heroic, normal]
+    # cysts go is the raid's plan and needs positions (follow-ups). Normal: the same IDs and 10 s. Mythic: the
+    # same IDs and 10 s; the two debuffs land 3 and 5 s after the cast.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1305959, 1305963, 1312156]
     kind: debuff
     severity: medium
@@ -187,8 +223,8 @@ mechanics:
     description: >-
       Toxin flung around the boss with Venomous Surge, a heavy hit to players within 6 yd of each impact. Every
       hit is a failure, charged to the player hit.
-    # Heroic only: no Normal pull has a hit.
-    difficulties: [heroic]
+    # No Normal pull has a hit. Mythic: hits in 12 of 13 pulls, and 3 killing blows.
+    difficulties: [heroic, mythic]
     ability_ids: [1305998]
     kind: avoidable
     failure: {rule: any_hit}
@@ -200,8 +236,8 @@ mechanics:
     description: >-
       Acid pool left by each Caustic Claws impact that raises damage taken by 30% and ticks each second. Each
       player counts one failure per stay in a pool, charged to that player.
-    # Heroic only: no Normal pull has a hit.
-    difficulties: [heroic]
+    # No Normal pull has a hit. Mythic: hits in 12 of 13 pulls.
+    difficulties: [heroic, mythic]
     ability_ids: [1296667]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -214,14 +250,16 @@ mechanics:
     verified: false
     description: >-
       Eight players are marked, four with each direction; 8 s later the marks expire, hitting and launching the
-      marked players and anyone within 6 yd. Bystanders are not yet counted as a failure.
+      marked players and anyone within 6 yd. A player hit without a mark stood too close to one: a failure
+      charged to that player.
     # The Altar's cast (1285419), then eight players marked 4 with each direction (cast and debuff 1285425
     # and 1285453), their DoT (1312219) and the hit when the marks expire 8 s later (1285616), which lands
-    # on the marked players and on anyone within 6 yd and launches them all. Bystanders have no rule
-    # (follow-ups).
+    # on the marked players and on anyone within 6 yd and launches them all. The hit lands up to 200 ms after
+    # the mark ends (grace_ms), and the DoT only ticks on marked players. 47 failures in 24 pulls (0 to 5).
     difficulties: [heroic]
     ability_ids: [1285419, 1285425, 1285453, 1312219, 1285616]
     kind: debuff
+    failure: {rule: hit_without_aura, aura_ids: [1285425, 1285453], grace_ms: 200}
     cluster_window_ms: 2000
     severity: medium
 
@@ -230,12 +268,34 @@ mechanics:
     verified: false
     description: >-
       Twelve players are marked, six with each direction; 8 s later the marks expire, hitting and launching the
-      marked players and anyone near them. Bystanders are not yet counted as a failure.
+      marked players and anyone near them. A player hit without a mark stood too close to one: a failure charged
+      to that player.
     # Normal: the same IDs and 8 s, but twelve players marked, 6 with each direction (1285425 and 1285453),
-    # in every Crosswinds of the 4 pulls but those cut short by a wipe or the kill.
+    # in every Crosswinds of the 4 pulls but those cut short by a wipe or the kill. Hits land up to 200 ms after
+    # the mark ends, as on Heroic. 38 failures in 4 pulls (4 to 12), 18 of them in the Crosswinds about 116 s in
+    # (follow-ups).
     difficulties: [normal]
     ability_ids: [1285419, 1285425, 1285453, 1312219, 1285616]
     kind: debuff
+    failure: {rule: hit_without_aura, aura_ids: [1285425, 1285453], grace_ms: 200}
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: raging_crosswinds
+    name: Raging Crosswinds
+    verified: false
+    description: >-
+      Eight players are marked, two with each of four directions; 8 s later the marks expire, hitting and launching
+      the marked players and anyone near them. A player hit without a mark stood too close to one: a failure
+      charged to that player.
+    # Mythic: the same cast, DoT and hit, but eight players marked 2 with each of four directions (cast and
+    # debuff 1285425, 1285453, 1297096 and 1297111), in 39 of 40 Crosswinds; the other was cut short by a wipe.
+    # 258 of 317 hits land 0 to 34 ms after the mark ends and none 100 to 1,500 ms after, so grace_ms 200.
+    # 16 failures in 13 pulls (0 to 4).
+    difficulties: [mythic]
+    ability_ids: [1285419, 1285425, 1285453, 1297096, 1297111, 1312219, 1285616]
+    kind: debuff
+    failure: {rule: hit_without_aura, aura_ids: [1285425, 1285453, 1297096, 1297111], grace_ms: 200}
     cluster_window_ms: 2000
     severity: medium
 
@@ -249,27 +309,95 @@ mechanics:
     # Of 566 debuffs, 440 ended within 2 s (409 within 1 s: the marked pairs met in the air) and 110 lasted
     # 4 to 10 s: the player met no one and drifted. A debuff over 4 s is a failure, charged to the player.
     # Normal: of 261 ended debuffs, 166 ended within 1 s and 17 lasted 4.5 to 7 s, but 36 ended at 3.45 to 3.51 s,
-    # a peak Heroic lacks (follow-ups).
-    difficulties: [heroic, normal]
+    # a peak Heroic lacks (follow-ups). Mythic: of 319 ended debuffs, 178 ended within 1 s and 39 lasted over 4 s,
+    # 16 of them at 4.4 to 4.5 s, a peak just past the limit (follow-ups).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1285447]
     kind: debuff
     failure: {rule: debuff_duration_gt, ms: 4000}
     severity: medium
+
+  # -- Serpent's Fury (Mythic) -----------------------------------------------------------------
+  - id: serpents_fury
+    name: Serpent's Fury
+    verified: false
+    description: >-
+      Mark on one player while Sszorak gains energy; 14 players stacking on the mark make him charge it (To the
+      Slaughter) and reset. At 100 energy he enrages (unbound_ferocity). The mark is not counted as a failure.
+    # The mark (1305621) is on one player from the pull; it leaves at each charge and returns 6 to 7 s later, and
+    # moves on when its carrier dies. The charges came at 28 to 29, 74 to 80, 151.8 to 153.9, 200.5 to 202.9,
+    # 278.8 and 327.7 s. To the Slaughter (1299592) is named in the reports' ability lists, but enemy casts
+    # fetched for it returned no rows in any pull, so it is left out: the charge shows only as the mark's removal
+    # and the Virulence debuffs.
+    difficulties: [mythic]
+    ability_ids: [1305621]
+    kind: debuff
+    severity: high
+
+  - id: unbound_ferocity
+    name: Unbound Ferocity
+    verified: false
+    description: >-
+      Sszorak enrages at 100 energy when the raid misses a Serpent's Fury charge, and kills the raid within
+      seconds. Each enrage is a failure, charged to no one.
+    # A buff on the boss (1296898) from the enemy Buffs data, never removed; enemy casts of the ID return no
+    # rows. 4 in 4 of 13 pulls: at 153 s in GdVf3jn4K6QJwFqh fight 10, where the third charge never came, and
+    # at 280 s in GdVf3jn4K6QJwFqh fights 16 and 20 and hKBA9V87fwDbY6pP fight 26, where the fifth didn't (the
+    # kill's came at 278.8 s). It shows as boss melee 5 to 7 times its usual size (7.5 to 10.4 million before
+    # mitigation, against at most 1.7 million), and each pull wiped within 10 s.
+    difficulties: [mythic]
+    ability_ids: [1296898]
+    kind: unavoidable
+    failure: {rule: enemy_aura_applied}
+    severity: high
+
+  - id: virulence
+    name: Virulence
+    verified: false
+    description: >-
+      DoT that To the Slaughter puts on everyone in the stack; when it ends it bursts in lines that hit and infect
+      anyone in them. It is not counted as a failure; the burst is (virulence_burst).
+    # Two debuffs (1297707 and 1299899, about half the stack each) applied 0.2 to 1 s after each charge, and
+    # their DoT (1312189), for 5 s. A debuff outside a charge is a reapplication by a burst.
+    difficulties: [mythic]
+    ability_ids: [1297707, 1299899, 1312189]
+    kind: debuff
+    severity: medium
+
+  - id: virulence_burst
+    name: Virulence (burst)
+    verified: false
+    description: >-
+      Lines bursting from each Virulence as it ends. Anyone hit stood in a line, or was still in the stack when a
+      Virulence ended early, and is infected in turn, which can chain. Every hit is a failure, charged to the player
+      hit.
+    # The burst (1300089): 0 to 2 hits in 11 pulls, but chains of 24 and 32 hits killed 12 and 13 players within
+    # 0.5 s in GdVf3jn4K6QJwFqh fights 12 and 15. Both began within 1.6 s of the fourth charge, about 203 s in,
+    # when one Virulence ended early (a carrier's death and a dispel in fight 12) while the raid was still
+    # stacked. The players hit are charged, not the early removal: debuff_duration_lt on Virulence (4 s)
+    # charges no one, since every early end came within 200 ms of its carrier's death (follow-ups).
+    difficulties: [mythic]
+    ability_ids: [1300089]
+    kind: avoidable
+    failure: {rule: any_hit}
+    severity: high
 
 damage_windows:
   - id: venomous_surge
     name: Venomous Surge
     # Raid-wide hit when each Venomous Surge expires, smaller the farther a player stands from its target;
     # the two of each cast land together. Four before each intermission. expected_defensive_cooldowns is a
-    # guess (follow-ups). Normal: the same, two casts and four hits before each intermission.
-    difficulties: [heroic, normal]
+    # guess (follow-ups). Normal: the same, two casts and four hits before each intermission. Mythic: the same.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1306120]
     cluster_window_ms: 3000
     expected_defensive_cooldowns: 1
 
 ignored_abilities:
   # Normal has no Falling rows. 1287177 is an environment row for 0 damage, once in RzFgvG7xV1AHLXh6 fight 8.
-  - {ability_id: 1, name: Melee, difficulties: [heroic, normal]}         # boss on the tanks
-  - {ability_id: 3, name: Falling, difficulties: [heroic]}               # landing 2 s after a Crosswinds launch
-  - {ability_id: 1285444, name: Raging Crosswinds, difficulties: [heroic, normal]}  # environment row for 0 damage
+  # Mythic: Melee, Falling (two pulls) and 1285444 as on Heroic; no 1287177 rows. Melee also carries the
+  # enrage (unbound_ferocity).
+  - {ability_id: 1, name: Melee, difficulties: [heroic, normal, mythic]}  # boss on the tanks
+  - {ability_id: 3, name: Falling, difficulties: [heroic, mythic]}        # landing 2 s after a Crosswinds launch
+  - {ability_id: 1285444, name: Raging Crosswinds, difficulties: [heroic, normal, mythic]}  # 0-damage env row
   - {ability_id: 1287177, name: Venomous Surge, difficulties: [normal]}

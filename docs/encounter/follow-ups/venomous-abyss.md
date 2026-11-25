@@ -164,20 +164,27 @@ pulls (three kills) and two Normal kills; counts and the unseen abilities are in
 - **Needs positions or more logs**: Blink Nova placement, United Defense, Fishy Feedback, Haunting Spirits (1310561:
   deaths follow it on both difficulties); Normal lacks Final Ascension, Aftershock, Spreading Flames, Smashing Shovel.
 
-## Sszorak (3420), Heroic, Normal
+## Sszorak (3420), Heroic, Normal, Mythic
 
 `config/encounters/53-the_venomous_abyss/3420-sszorak.yaml`, first pass awaiting review, from 24 Heroic pulls (three
-kills) and 4 Normal pulls (two kills).
+kills), 4 Normal pulls (two kills) and 13 Mythic pulls of one raid (one kill).
 
-- **Tempest charges nearly everyone**: `aura_applied` gives 15 to 24 players a pull on Heroic, 23 to 25 on Normal.
-  Decide whether every contact counts or only repeated ones (`debuff_stacks_gt`; stacks reach 2 to 7 a pull).
-- **An early Viscous Cyst pop** has no rule: it needs a phase-scoped mechanic (per_cluster, no blame: no one is logged).
-- **Mutilate double soaks and Crosswinds bystanders** have no rule: the gash opens in the hit's ms and a mark ends up to
-  77 ms before its hit (needs an aura age or grace window); on Normal most players soak both Mutilates of a pair.
+- **Virulence chains** charge the victims: 24 and 32 burst hits (12 and 13 deaths) in two pulls began when one
+  Virulence ended early in the stack (a death, a dispel). `debuff_duration_lt` (4 s) gives 62 failures, all charged
+  to no one: every early end came 16 to 58 ms from its carrier's death, and each victim adds one. Charging the
+  chain's first early end to its carrier needs another death decision.
+- **Tempest charges nearly everyone** on Heroic (15 to 24 players a pull) and Normal (23 to 25), not Mythic (3 to
+  19). Decide whether every contact counts or only repeated ones (`debuff_stacks_gt`; stacks reach 2 to 7 a pull).
+- **An early Viscous Cyst pop** counts only in `p1` (9 Heroic, 2 Normal, 1 Mythic): a pop just before a later
+  intermission can't be told from the planned spare just after the previous one (`[p1, loop]`: 15 on Mythic).
+- **Review** Crosswinds bystanders on Normal: 38 in 4 pulls, 18 of them in the Crosswinds about 116 s in.
 - **Review** Ravage: WCL writes a targeted cast row per player hit, so the tank may be charged (1 to 8 a Normal pull).
-- **Review** Turbulent Gusts' 4 s limit (an immune partner?); 36 of 261 Normal debuffs end at 3.45 to 3.51 s.
+- **Review** Turbulent Gusts' 4 s limit (an immune partner?): 36 of 261 Normal debuffs end at 3.45 to 3.51 s, and
+  16 of 319 Mythic ones at 4.4 to 4.5 s, just past it (39 over 4 s; 15 in one pull).
+- **Review** Caustic Residue on Mythic: 219 of 375 stays are one tick, and the kill charges all 20 players (53
+  stays); `hits_per_cluster_gt: 1` would charge 3 to 15 a pull.
 - **Not covered:** cyst placement (positions; Surge's `expected_defensive_cooldowns: 1` is a guess) and intermission
-  blow-offs (no log row). Caustic Claws and Residue (in one Heroic report) have no Normal rows, so stay Heroic-only.
+  blow-offs (no log row). Caustic Claws and Residue have no Normal rows, so stay Heroic and Mythic.
 
 ## The Twin Fangs (3421), Heroic, Normal
 
