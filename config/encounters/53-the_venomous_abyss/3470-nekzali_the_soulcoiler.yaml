@@ -14,30 +14,35 @@
 # fight 1 (25 players, 245 s). Normal counts in the comments are over those two pulls. Ritual Burn,
 # Cremation, Vessel of Awakening and Uncoiled Rage never happened in them, so those entries stay Heroic-only.
 #
+# Mythic was checked against five pulls of one 20-player raid: NcZhJxwDP7rA9pbR fights 1, 2 and 3 (wipes at
+# 44.6%, 53.6% and 40.3%) and 4 (kill, 527 s), and fCWJFnX3kmvGaNhg fight 1 (kill, 438 s). Mythic counts in the
+# comments are over those five pulls. Mythic keeps every Heroic entry and adds the Drowned Echo in the well
+# and Invoke's silence (the Mythic-only entries below).
+#
 # Failures are charged to the player responsible. For most rules that is the player who was hit. Rules on
 # stacking debuffs count one failure per occurrence and charge no one.
 encounter_id: 3470
 name: Nek'zali the Soulcoiler
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 3
+file_version: 4
 
 # WarcraftLogs reports three phases for this encounter (phase IDs 1-3). Its intermission transition lands
 # 23 s after Nek'zali retreats to the well at 50% health and casts Ritual of Awakening (22.9 to 23.0 s in
-# all five pulls that have both; 21.4 s in both Normal kills), so the intermission starts on her cast
-# instead. Stage Two starts on the WCL transition, which lands as the second Echo of Jawae dies (on Normal
-# too, within 30 ms).
+# all five pulls that have both; 21.4 s in both Normal kills; 21.4 to 21.5 s in the four Mythic pulls that
+# reached it), so the intermission starts on her cast instead. Stage Two starts on the WCL transition, which
+# lands as the second Echo of Jawae dies (on Normal and Mythic too, within 30 ms).
 phases:
   - id: p1
     name: "Stage One: Soulcoiler Initiation"
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     start: {trigger: pull}
   - id: intermission
     name: "Intermission: Ritual of Awakening"
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     start: {trigger: boss_cast, ability_id: 1295124}
   - id: p2
     name: "Stage Two: Uncoiling"
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     start: {trigger: wcl_phase, phase: 3}
 
 mechanics:
@@ -56,7 +61,9 @@ mechanics:
     # tells the three apart, so there is no rule here (follow-ups); ritual_burn catches the
     # pile-up. The largest source of damage in every pull. Normal: the same IDs, Ignitions at the pull and
     # 73 to 77 s, debuff at 5 stacks at most; there is no Ritual Burn, so nothing catches a pile-up.
-    difficulties: [normal, heroic]
+    # Mythic: the same IDs, Ignitions at the pull, 76 to 77 s and 147 to 148 s; the debuff reached 5 stacks
+    # in both kills and 7 to 9 in the wipes.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1288772, 1293664, 1293660, 1285681]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -74,7 +81,8 @@ mechanics:
     # charged to no one: a group of Restless Amani reached the well, or players died in it. A single Amani
     # reaching the well stays under the limit, and a long Stage Two would pass it on Invokes alone
     # (follow-ups). Never cast or applied in the two Normal kills (its cast is in the Casts filter).
-    difficulties: [heroic]
+    # Mythic: 5 stacks at most in both kills (four and three Invokes), 7, 11 and 14 in the three wipes.
+    difficulties: [heroic, mythic]
     ability_ids: [1297624]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 5}
@@ -88,8 +96,8 @@ mechanics:
       Each Restless Amani that dies hits the raid and adds a stack of a 15 s DoT. It is not counted as a failure.
     # Each Restless Amani that dies hits the raid (1294729, logged with the Amani as its source) and adds a
     # stack of a 15 s DoT (1307939, damage and debuff, logged with Nek'zali as its source). Stacks reached 4
-    # to 7 as each group of six died together (6 at most on Normal).
-    difficulties: [normal, heroic]
+    # to 7 as each group of six died together (6 at most on Normal and Mythic).
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1294729, 1307939]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -100,7 +108,7 @@ mechanics:
     verified: false
     description: "Stage Two raid-wide tick until Nek'zali dies. It is not counted as a failure."
     # Stage Two raid-wide tick every 0.9 s until Nek'zali dies.
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1292315]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -114,7 +122,8 @@ mechanics:
       failure.
     # Stage Two cast, 32 to 48 s apart: one Soulcoil Rite, and the Latent Cultists placed in Stage One move
     # around the well (Entwined Step, which logs nothing of its own). Normal: 32 to 48 s apart too.
-    difficulties: [normal, heroic]
+    # Mythic: 32 to 48 s apart; it also silences casters (invoke_silence).
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1299673]
     kind: unavoidable
     severity: medium
@@ -122,12 +131,18 @@ mechanics:
   - id: uncoiled_rage
     name: Uncoiled Rage
     verified: false
-    description: "Nek'zali's enrage at 100 energy, raising her damage and attack speed. It is not counted as a failure."
+    description: >-
+      Nek'zali's enrage at 100 energy, raising her damage and attack speed. Each time she gains it is one failure,
+      charged to no one.
     # Enrage at 100 energy: 500% damage, 150% attack speed. Cast once, in the one Stage Two wipe, after
-    # six Restless Amani reached the well. Never cast in the two Normal kills.
-    difficulties: [heroic]
+    # six Restless Amani reached the well. Never cast in the two Normal kills. Mythic: cast in two wipes,
+    # each after a Vessel of Awakening wipe-out (252 and 370 s), never in the kills. The same ID is the buff
+    # on Nek'zali, applied as the cast completes and kept to the wipe; each application is one failure,
+    # charged to no one (the raid let her energy fill).
+    difficulties: [heroic, mythic]
     ability_ids: [1284034]
     kind: unavoidable
+    failure: {rule: enemy_aura_applied}
     severity: high
 
   # -- Tanking ---------------------------------------------------------------------------------
@@ -145,8 +160,10 @@ mechanics:
     # burst, so the size of a burst names no one, and charging the tank needs their distance from Nek'zali
     # (follow-ups). The killing blow on 28 players, all in casts where the spirits burst early.
     # Normal: a full flight hits for 84,722 (24 players) or 88,993 (25); early bursts 97,000 to 155,000.
-    # It killed 4 players in one cast with early bursts.
-    difficulties: [normal, heroic]
+    # It killed 4 players in one cast with early bursts. Mythic (20 players): a full flight hits for 83,307,
+    # early bursts 207,712 to 277,691; casts 35 to 36 s apart in Stage One, 28 to 52 s in Stage Two; it
+    # killed no one.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1284103, 1292034]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -164,8 +181,9 @@ mechanics:
     # (16 to 22 stacks), and 4 of them ended with that tank dead. The limit comes from these pulls; guides
     # say to swap at 30 to 40% (6 to 8 stacks). The 15 s window is the debuff's duration, so a run that
     # pauses while the tank runs out for a Barrage stays one failure. Normal: 3 runs past 15 (16, 20 and 21
-    # stacks), each where the tank held Nek'zali 40 to 52 s between Barrages.
-    difficulties: [normal, heroic]
+    # stacks), each where the tank held Nek'zali 40 to 52 s between Barrages. Mythic: 4 runs past 15 (16 to
+    # 20 stacks) in three pulls, two of them in the Stage Two of the longer kill.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1284109]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 15}
@@ -182,8 +200,9 @@ mechanics:
     # Permanent puddle left where an Essence Rend ended; contact damages and slows (one ID for the damage
     # and the debuff). After each Invoke the puddles move around the well. One failure per player per
     # contact. Part of the count comes from raids running into the well and the puddles to end a lost pull.
-    # Normal: 229 hits on 22 and 21 players in two kills.
-    difficulties: [normal, heroic]
+    # Normal: 229 hits on 22 and 21 players in two kills. Mythic: 59 and 28 failures in the kills, 7 to 29
+    # in the wipes.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1288554]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -199,7 +218,7 @@ mechanics:
     # A larger hit on players within 6 yards of a cultist as it materializes: 17 hits on 10 players, never
     # fatal (Normal: 7 hits on 7 players, never fatal). No rule: whether the player hit is the one who
     # dropped it or a bystander is not known (follow-ups).
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1292899]
     kind: avoidable
     severity: low
@@ -210,7 +229,7 @@ mechanics:
     description: >-
       Impact circles that rain out of the well during Soulcoil Ignition. Every hit is a failure, charged to the player
       hit.
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1294846]
     kind: avoidable
     failure: {rule: any_hit}
@@ -226,8 +245,9 @@ mechanics:
     # failure per player per visit. Almost all of the hits are in the last seconds of three wipes, where
     # the raid went into the well to end the pull (follow-ups). Normal: no wipes, so the hits are
     # real visits: the first seconds of both pulls, one at 91 s, and three Stage Two visits in the shorter
-    # kill, the last as Nek'zali died.
-    difficulties: [normal, heroic]
+    # kill, the last as Nek'zali died. Mythic: 1 to 3 failures per pull, mostly at the pull or in a wipe's last
+    # seconds; players who enter the well to kill a Drowned Echo take Immortal Coil instead.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1290390]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -242,8 +262,9 @@ mechanics:
       blast at the end hits anyone still in the beam. Every hit is a failure, charged to the player hit.
     # Intermission: Summoner Jawae (1293211) and Nek'zali (1289902) channel into one side of the room and
     # an Echo of Jawae (1292248) forms over 15 s; the blast at the end hits anyone still in the beam
-    # (1295085). Normal: the same IDs; 25 hits, on 9 players in each kill.
-    difficulties: [normal, heroic]
+    # (1295085). Normal: the same IDs; 25 hits, on 9 players in each kill. Mythic: 10 hits on 9 players,
+    # 1 of them fatal.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1295085, 1293211, 1289902, 1292248]
     kind: avoidable
     failure: {rule: any_hit}
@@ -260,8 +281,9 @@ mechanics:
     # source; 1287987 marks the cast), then knocks them away with a 15 s DoT (1287434, damage and debuff)
     # that a magic dispel removes. A Latent Cultist appears where the DoT ends, so the player should be at
     # the edge of the room first. 72 of 122 were dispelled and 34 ran the full 15 s. No rule: where the
-    # puddle landed needs positions (follow-ups). Normal: 28 applications, 26 dispelled.
-    difficulties: [normal, heroic]
+    # puddle landed needs positions (follow-ups). Normal: 28 applications, 26 dispelled. Mythic: 111
+    # applications, 80 dispelled.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1287427, 1287987, 1287434]
     kind: dispel
     cluster_window_ms: 3000
@@ -277,8 +299,11 @@ mechanics:
     # mitigation split between the players inside. Every Pyre with 8 or more soakers killed no one; the two
     # with fewer (5 and 1, both in one wipe) killed 3. The limit of 6 comes from these pulls. Normal: about
     # 2.9M to 3.2M before mitigation, and every one of the five Pyres had 12 to 14 soakers, so the limit is
-    # untested there (follow-ups).
-    difficulties: [normal, heroic]
+    # untested there (follow-ups). Mythic: about 4.8M to 5.0M before mitigation over 12 Pyres with 3 to 11
+    # soakers. The three with fewer than 6 (two of 3 soakers, one of 5, in the kills) killed no one: the 3
+    # soakers took 1.35M to 1.59M each before mitigation and lived on absorbs, so the limit may be too strict
+    # there (follow-ups).
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1289855, 1294742]
     kind: soak
     failure: {rule: soak_count_lt, value: 6}
@@ -292,8 +317,9 @@ mechanics:
       Hit and 8 s DoT on every player who did not soak the Pyre; players walk it over Restless Amani corpses because it
       ends in a Cremation. It is not counted as a failure.
     # Lands on every player who did not soak the Pyre: a hit and an 8 s DoT (one ID for the damage and
-    # the debuff). Players walk it over Restless Amani corpses, because it ends in a Cremation.
-    difficulties: [heroic]
+    # the debuff). Players walk it over Restless Amani corpses, because it ends in a Cremation. Mythic: the
+    # same 8 s DoT ending in Cremation.
+    difficulties: [heroic, mythic]
     ability_ids: [1294933]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -321,8 +347,8 @@ mechanics:
       short DoT on the player. It is not counted as a failure.
     # Heroic: the explosion at the end of a Slithering Flame, and under each Pyre. Burns the corpses within
     # 4 yards and leaves a 3 s DoT on the player (one ID for the damage and the debuff). Never in the two
-    # Normal kills.
-    difficulties: [heroic]
+    # Normal kills. Mythic: the same.
+    difficulties: [heroic, mythic]
     ability_ids: [1289875]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -339,7 +365,7 @@ mechanics:
     # groups, four in some (Normal: six, or four and two a few seconds apart). It absorbs magic damage
     # only, and the Amani can't be killed or stopped while it holds. An Amani that reaches the well causes a
     # Soulcoil Rite.
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1287533]
     kind: unavoidable
     severity: low
@@ -349,16 +375,18 @@ mechanics:
     verified: false
     description: >-
       A Restless Amani corpse not burned by a Pyre or a Cremation is repossessed in the intermission and pulses raid-
-      wide damage. Every occurrence is one failure, charged to no one.
+      wide damage. Every repossessed Amani is one failure, charged to no one.
     # Heroic: a dead Restless Amani leaves a corpse, and a corpse not burned by a Pyre or a Cremation is
-    # repossessed during the intermission; the reawakened Amani pulses raid-wide damage every second for
-    # 5 s. Seen in two of the five intermissions: one Amani in one, and four at once in the other, where it
-    # killed 10 players. Every occurrence is a failure with nobody to charge: one per cluster of its hits.
-    # Never in the two Normal kills, which have no Cremation to burn corpses.
-    difficulties: [heroic]
-    ability_ids: [1297630]
+    # repossessed during the intermission; the reawakened Amani pulses raid-wide damage (1297630) every
+    # second for 5 s. Seen in two of the five intermissions: one Amani in one, and four at once in the
+    # other, where it killed 10 players. Each repossessed Amani carries the Vessel of Awakening buff
+    # (1297631, logged as two applies in the same ms), so each is one failure with nobody to charge: each
+    # corpse left unburned is its own miss. Never in the two Normal kills, which have no Cremation to burn
+    # corpses. Mythic: 6 and 2 Amani in two wipes, which killed 8 and 6 players within 4 s; never in the kills.
+    difficulties: [heroic, mythic]
+    ability_ids: [1297630, 1297631]
     kind: avoidable
-    failure: {rule: per_cluster, blame: {by: nobody}}
+    failure: {rule: enemy_aura_applied}
     cluster_window_ms: 3000
     severity: high
 
@@ -366,24 +394,143 @@ mechanics:
     name: Ritual of Awakening
     verified: false
     description: "Nek'zali's cast as she retreats to the well at 50% health; it starts the intermission."
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1295124]
     kind: unavoidable
+    severity: low
+
+  # -- Drowned Echo (Mythic) -------------------------------------------------------------------
+  # A Drowned Echo (NPC 268204) rises in the well about 48 and 120 s into Stage One, then every 35 to 80 s
+  # through the intermission and Stage Two. A team of players enters the well to kill it while the rest of
+  # the raid takes Grasping Depths.
+  - id: grasping_depths
+    name: Grasping Depths
+    verified: false
+    description: >-
+      Raid-wide DoT that stacks while a Drowned Echo lives in the well and pulls players toward it. Each Echo
+      that lives past 35 s (the debuff past 7 stacks) is one failure, charged to no one.
+    # One ID for the damage and the stacking debuff, on every player while a Drowned Echo lives: the Soulcoil
+    # Well carries Grasping Depths (1293212) and Immortal Coil (1300514) as buffs for exactly the Echo's life,
+    # and the debuff gains a stack every 5.0 s of it, so its stacks clock the Echo. 27 Echoes over the five
+    # pulls: 15 lasted 22 to 33 s (up to 7 stacks), 6 lasted 37 to 59 s (8 to 12 stacks; 10 players died
+    # during the 59 s one), and 6 were cut short by a phase change or the pull's end. Past 7 stacks is one
+    # failure per Echo, charged to no one: 3 in one wipe, 2 and 1 in the kills. The 6 s window spans the
+    # 5 s between stacks, so one Echo is one occurrence.
+    difficulties: [mythic]
+    ability_ids: [1293214]
+    kind: debuff
+    failure: {rule: debuff_stacks_gt, value: 7}
+    cluster_window_ms: 6000
+    severity: medium
+
+  - id: immortal_coil
+    name: Immortal Coil
+    verified: false
+    description: >-
+      Damage on players inside the well while a Drowned Echo lives. Entering with Soul Exhaustion, from leaving
+      the well earlier, is a failure, once per player per Echo, charged to that player.
+    # Ticks every second on the players in the well (8 to 13 per pull, the teams sent to kill the Echo). The
+    # well's own damage (1290390) rarely ticks on them meanwhile. Soul Exhaustion (1300235) triples it, so
+    # a player who re-enters while carrying it fails: 3 failures over the five pulls (1 in a wipe, 2 in a
+    # kill), as raids alternate two teams so each player's 60 s debuff runs out first. Soul Exhaustion lands
+    # 5 to 6 s after a player's last tick, so a player who left and came back within one Echo would be judged
+    # only at their first tick (the team's ticks keep one cluster per Echo); it never happened: the 2 players
+    # who left mid-Echo did not return to it.
+    difficulties: [mythic]
+    ability_ids: [1308227]
+    kind: avoidable
+    failure: {rule: hit_while_aura, aura_ids: [1300235]}
+    cluster_window_ms: 3000
+    severity: medium
+
+  - id: swirling_spirit
+    name: Swirling Spirit
+    verified: false
+    description: >-
+      Spirits circling inside the well put a stacking 5 s DoT on anyone they touch. Each new DoT is a failure,
+      charged to the player touched.
+    # One ID for the damage and the debuff, only on players in the well. 86 applications on 4 to 11 players
+    # per pull; touches while the DoT is up add stacks (5 at most) and count no further failure. A touch is
+    # a mistake, not the cost of the job: per Echo, 0 to 5 of the 2 to 6 players in the well were touched
+    # (about half), at the same rate in wipes and kills (the kills count more because they saw more Echoes),
+    # and touches start 7 s or more into an Echo. Neither phases nor a range can narrow it further: the
+    # Echo and the well have no positions.
+    difficulties: [mythic]
+    ability_ids: [1300239]
+    kind: avoidable
+    failure: {rule: aura_applied}
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: soul_exhaustion
+    name: Soul Exhaustion
+    verified: false
+    description: >-
+      Debuff on each player leaving the well that makes the well and Immortal Coil hurt more. It is not counted
+      as a failure; re-entering with it is counted under Immortal Coil.
+    # Applied to the whole team as it leaves the well after each Echo (1300235); it lasts 60 s. 1300516 is a
+    # zero-damage row under the same name, once in one wipe.
+    difficulties: [mythic]
+    ability_ids: [1300235, 1300516]
+    kind: debuff
+    severity: low
+
+  - id: soulcoilers_curse
+    name: Soulcoiler's Curse
+    verified: false
+    description: >-
+      Drowned Echo cast that ejects everyone in the well and leaves them Soulcoiled; it must be interrupted.
+      Each cast that is not interrupted is a failure, charged to no one.
+    # Cast by each Drowned Echo as it appears and then every 7 to 18 s. 59 casts began in the five pulls:
+    # 47 were interrupted, 2 completed (NcZhJxwDP7rA9pbR fight 3, 340 and 352 s; the first Soulcoiled 2
+    # players 7.5 s later) and 10 ended otherwise. Interrupts are matched to the casting Echo; the count is
+    # the same.
+    difficulties: [mythic]
+    ability_ids: [1300238]
+    kind: interrupt
+    failure: {rule: not_interrupted}
+    severity: high
+
+  - id: soulcoiled
+    name: Soulcoiled
+    verified: false
+    description: >-
+      Nek'zali claims a player's soul and drags them to the well, where they are sacrificed into a Soulcoil
+      Rite. It is not counted as a failure; the Curse that caused it is.
+    # Debuff (1290361, with a heal row under the same ID) on 2 players 7.5 s after the one uninterrupted
+    # Soulcoiler's Curse that caught players in the well; both died within 20 s.
+    difficulties: [mythic]
+    ability_ids: [1290361]
+    kind: unavoidable
+    severity: high
+
+  - id: invoke_silence
+    name: Invoke (silence)
+    verified: false
+    description: >-
+      Invoke interrupts every spell being cast and silences the caster for 3 s. Each player silenced is a
+      failure, charged to that player.
+    # Debuff 1299722 on players caught casting as Invoke (1299673) completes, removed 3 s later: 5 players over
+    # four Invokes in one kill and 3 over three in the other; none in the wipes (one Invoke each).
+    difficulties: [mythic]
+    ability_ids: [1299722]
+    kind: avoidable
+    failure: {rule: aura_applied}
     severity: low
 
 damage_windows:
   - id: possession_barrage
     name: Possession Barrage
-    # Five raid-wide bursts within about 2.5 s, 28 to 36 s apart (Normal: 28 to 52 s).
+    # Five raid-wide bursts within about 2.5 s, 28 to 36 s apart (Normal and Mythic: 28 to 52 s).
     # expected_defensive_cooldowns is a guess (see its follow-ups). Soulcoil Ignition is the fight's
     # other raid-wide burst but can't be a window: its Rites share an ID with their own DoT, which ticks all
     # fight.
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1292034]
     cluster_window_ms: 3000
     expected_defensive_cooldowns: 1
 
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [normal, heroic]}  # boss on the tanks, Echoes and Amani
+  - {ability_id: 1, name: Melee, difficulties: [normal, heroic, mythic]}  # boss on the tanks, Echoes and Amani
   # Ritual Drummer scenery, no damage
-  - {ability_id: 1306593, name: "[DNT] Increase Drumming", difficulties: [normal, heroic]}
+  - {ability_id: 1306593, name: "[DNT] Increase Drumming", difficulties: [normal, heroic, mythic]}
