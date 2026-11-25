@@ -19,20 +19,28 @@
 # and Siphon Blood; its Clotting Venom adds (NPCs 259408, 261678, 261679) dealt no damage and no venom
 # reached the Malignant Cavity.
 #
+# Mythic evidence, marked "Mythic:", is over 18 Mythic pulls of one raid (20 players): aD4RqQ2LCTZxmFtG
+# fight 12 and PXtykQ9xrwgJ81h3 fights 1, 2, 6, 7, 9, 11, 16, 18, 21 to 24 and 26 to 30 (kill 30, 391 s;
+# fight 6 is a 19 s reset). Enemy casts are complete in these reports. Like the Heroic kills, every pull tanked
+# Vashnik between the Shadow and Flame fountains, so the Fountain of Blood entries have no Mythic evidence.
+# Mythic adds Malignant Totems (NPC 269430), 24 about 3 s after each Imbibe, whose Malignance goes off at the
+# next Imbibe for each totem still standing; Plague Waves clear them (totem deaths follow each Froth's expiry).
+# Mythic venom adds left alive cast Malignant Burst, and players reached the raid's Deadly Venom.
+#
 # Failures are charged to the player responsible. For most rules that is the player who was hit. Rules
-# that judge the raid as a whole (an unsoaked Catalytic Bile, a tank who took two bites in a row) count one
-# failure per occurrence and charge no one.
+# that judge the raid as a whole (an unsoaked Catalytic Bile, a tank who took two bites in a row, a totem
+# or venom add left alive) count one failure per occurrence and charge no one.
 encounter_id: 3455
 name: Vashnik the Malignant
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 1
+file_version: 2
 
 # A single phase that repeats until Vashnik dies; WarcraftLogs reports no phases for this encounter. Imbibe
-# comes every 84 s (24, 108, 192 and 276 s into all three kills).
+# comes every 84 s (24, 108, 192 and 276 s into all three kills). Mythic: the same, 24 to 360 s in the kill.
 phases:
   - id: p1
     name: Vashnik the Malignant
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: pull}
 
 mechanics:
@@ -43,7 +51,7 @@ mechanics:
     description: >-
       The soft enrage: each Imbibe adds a permanent stack of a raid-wide tick every 2 s. It is not counted as a
       failure.
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1284561]
     kind: unavoidable
     severity: low
@@ -54,8 +62,9 @@ mechanics:
     description: >-
       Raid-wide hit at the end of a 5 s cast every 39 to 45 s, which launches the Catalytic Bile puddles about
       7 s later. It is not counted as a failure.
-    # Hit 1282525; begincast and cast 1282516, plus a 1282509 cast row at its start.
-    difficulties: [heroic]
+    # Hit 1282525; begincast and cast 1282516, plus a 1282509 cast row at its start. Mythic: the same rows, cast
+    # 35, 74, 119 s in and so on, as on Heroic.
+    difficulties: [heroic, mythic]
     ability_ids: [1282509, 1282516, 1282525]
     kind: unavoidable
     severity: medium
@@ -67,8 +76,8 @@ mechanics:
       Bile impacts that players soak, one hit per soaker. A short soak is not counted as a failure here; an
       impact nobody soaked shows as Catalytic Bile (unsoaked).
     # 5 to 7 soakers per Catalyst. No failure rule: the number of impacts per Catalyst isn't in the logs, so a
-    # short soak can't be told from fewer impacts.
-    difficulties: [heroic]
+    # short soak can't be told from fewer impacts. Mythic: 5 soakers at each of the kill's nine Catalysts.
+    difficulties: [heroic, mythic]
     ability_ids: [1282602]
     kind: soak
     cluster_window_ms: 3000
@@ -81,8 +90,9 @@ mechanics:
       A Catalytic Bile impact that hit no player hits the whole raid instead. Each one is a failure, charged to
       no one because nobody's soak assignment is in the logs.
     # Separate ID (1282616). 2 failures, both on the first Catalyst of the pull (42 s; 20 and 23 players hit
-    # in AQpRY9VNDrCGXtBF 15 and xJqFwTPH73CXMkBV 16).
-    difficulties: [heroic]
+    # in AQpRY9VNDrCGXtBF 15 and xJqFwTPH73CXMkBV 16). Mythic: 176 hits in 9 of the 18 pulls, none in the kill;
+    # several wipes end with one as the raid dies.
+    difficulties: [heroic, mythic]
     ability_ids: [1282616]
     kind: avoidable
     failure:
@@ -114,8 +124,9 @@ mechanics:
       as a failure.
     # Same IDs as Heroic but not tied to Imbibe on Normal: 438 ticks on all 25 players spread over the whole of
     # RzFgvG7xV1AHLXh6 4 (the pull that drank from the Fountain of Blood), 12 ticks on 3 players in
-    # 1DaN32nvrTFZKBqx 14.
-    difficulties: [normal]
+    # 1DaN32nvrTFZKBqx 14. Mythic: not tied to Imbibe either, 1,750 ticks of which 19% fall in the 20 s after an
+    # Imbibe (Heroic 58%).
+    difficulties: [normal, mythic]
     ability_ids: [1291461, 1291467]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -128,8 +139,9 @@ mechanics:
     description: >-
       Bite on Vashnik's target with a 32 s DoT and Physical damage taken debuff; the tanks swap on each bite. A
       second stack means a tank took two bites in a row: one failure, charged to no one.
-    # Cast and hit 1280935, debuff 1280934. Bites come about 28 s apart. 3 failures, one in each kill.
-    difficulties: [heroic, normal]
+    # Cast and hit 1280935, debuff 1280934. Bites come about 28 s apart. 3 failures, one in each kill. Mythic:
+    # the same rows and 32 s debuff.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1280935, 1280934]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 1}
@@ -152,14 +164,33 @@ mechanics:
     cluster_window_ms: 2000
     severity: medium
 
+  - id: plague_froth
+    name: Plague Froth
+    verified: false
+    description: >-
+      Debuff on 5 players that ticks on everyone within 4.5 yards of them once a second for 6 s. Carriers take
+      their own ticks; a player without the debuff who is hit stood next to a carrier and fails once per cast,
+      charged to that player.
+    # Mythic: the same IDs; 5 carriers every cast (13, 54, 87, 138 s in and so on), and 1281913 lasts 6 s.
+    # A carrier's last tick lands 1 to 51 ms after the debuff ends, but inside the cast's cluster, where each
+    # player is judged at their first hit, so it is never charged (no grace_ms needed). 256 of the 371
+    # failures (34 of 43 in the kill) are a bystander's first tick, within 1.5 s of the debuff going out.
+    difficulties: [mythic]
+    ability_ids: [1281910, 1281913, 1281925]
+    kind: avoidable
+    failure: {rule: hit_without_aura, aura_ids: [1281913]}
+    cluster_window_ms: 2000
+    severity: medium
+
   - id: plague_wave
     name: Plague Wave
     verified: false
     description: >-
       Waves that erupt in the cardinal directions from each Plague Froth carrier when the debuff expires. Every
       hit is a failure, one per player per eruption, charged to the player hit.
-    # The waves land over the 2 s after the debuff expires.
-    difficulties: [heroic, normal]
+    # The waves land over the 2 s after the debuff expires. Mythic: the waves also clear the Malignant Totems
+    # (totem deaths follow each Froth's expiry), so carriers aim them; a player hit still counts.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1295798]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -180,17 +211,34 @@ mechanics:
     kind: debuff
     severity: low
 
+  - id: stygian_infection
+    name: Stygian Infection
+    verified: false
+    description: >-
+      Shadow fountain infection on four players at a time, about 18 and 70 s after each Imbibe; the infected
+      players erupt in Stygian Burst. It is not counted as a failure.
+    # Mythic: the same ID, 4 players per application at every application of the kill and the deepest wipes.
+    difficulties: [mythic]
+    ability_ids: [1294994]
+    kind: debuff
+    severity: low
+
   - id: stygian_burst
     name: Stygian Burst
     verified: false
     description: >-
       Eruptions every 1.5 s from players with Stygian Infection, hitting everyone within 6 yards. A player hit
       without the infection stood in someone else's burst: one failure per burst, charged to that player.
-    # The carrier who didn't spread out may share the blame (follow-ups).
-    difficulties: [heroic, normal]
+    # A carrier's last eruption hits them 1 ms after their infection ends (once on Mythic, once on Heroic), so
+    # grace_ms 100 keeps them a carrier; the next hits on former carriers come 114 ms to 1.5 s later, from
+    # someone else's burst, and count. The carrier who didn't spread out may share the blame: 20 of the 72
+    # Mythic failures are on tanks. Nearest-carrier blame (one failure per burst, charged to the nearest
+    # carrier) was measured and not used: it also charges the 21 bursts that hit only infected players, and it
+    # drops the count per player hit (follow-ups).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1302489]
     kind: avoidable
-    failure: {rule: hit_without_aura, aura_ids: [1294994]}
+    failure: {rule: hit_without_aura, aura_ids: [1294994], grace_ms: 100}
     cluster_window_ms: 1000
     severity: medium
 
@@ -207,11 +255,24 @@ mechanics:
     kind: dispel
     severity: medium
 
+  - id: exploding_infection
+    name: Exploding Infection
+    verified: false
+    description: >-
+      Flame fountain infection on four players at a time, about 19 and 71 s after each Imbibe, gaining a stack
+      every 1.5 s until dispelled; each dispel sets off a Caustic Explosion on the raid, so dispels are
+      staggered. No failure is counted: dispels too close together have no rule yet.
+    # Mythic: the same ID, 4 players per application; stacks reach 13 in the kill (none on Heroic).
+    difficulties: [mythic]
+    ability_ids: [1295173]
+    kind: dispel
+    severity: medium
+
   - id: caustic_explosion
     name: Caustic Explosion
     verified: false
     description: "Raid-wide hit when an Exploding Infection is dispelled or expires. It is not counted as a failure."
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1295209]
     kind: unavoidable
     cluster_window_ms: 1000
@@ -222,8 +283,8 @@ mechanics:
     name: Burning Presence
     verified: false
     description: "Raid-wide pulse every 3 s from each living Burning Venom add. It is not counted as a failure."
-    # Burning Venom is NPC 260905, two per Flame Imbibe.
-    difficulties: [heroic, normal]
+    # Burning Venom is NPC 260905, two per Flame Imbibe. Mythic: three per Imbibe (15 in the kill's five).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1305901]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -253,6 +314,19 @@ mechanics:
     cluster_window_ms: 2000
     severity: medium
 
+  - id: caustic_surge
+    name: Caustic Surge
+    verified: false
+    description: >-
+      Raid-wide hit and 3 s DoT when a Burning Venom dies, so the three adds are killed apart. No failure is
+      counted: deaths too close together have no rule yet.
+    # Mythic: three Burning Venoms per Imbibe; the 1285979 debuff lasts 3 s.
+    difficulties: [mythic]
+    ability_ids: [1285979]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
   - id: congealing_bolt
     name: Congealing Bolt
     verified: false
@@ -261,8 +335,8 @@ mechanics:
       counted as a failure.
     # Shrouded Venom (NPC 260895, five per Shadow Imbibe) bolt: damage and a stacking dispellable debuff
     # (1305833, up to 3 stacks, 21 dispels); 1305826 and 1305832 are its zero-damage companion rows. The
-    # Dungeon Journal doesn't list it.
-    difficulties: [heroic, normal]
+    # Dungeon Journal doesn't list it. Mythic: eight Shrouded Venoms per Imbibe (40 in the kill's five).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1305826, 1305832, 1305833]
     kind: dispel
     severity: low
@@ -273,12 +347,69 @@ mechanics:
     description: >-
       Shadow venom sprayed where a Shrouded Venom dies, hitting players within 3 yards of an impact. Every hit
       is a failure, one per player per spray, charged to the player hit.
-    difficulties: [heroic, normal]
+    # Mythic: 20 hits over the 18 pulls.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1286737]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
     cluster_window_ms: 2000
     severity: low
+
+  # -- Mythic: totems and venom left alive -----------------------------------------------------
+  - id: malignance
+    name: Malignance
+    verified: false
+    description: >-
+      Malignant Totems appear after each Imbibe and must be cleared with Plague Waves; each one still standing
+      at the next Imbibe finishes Malignance, a raid-wide DoT every 2 s for up to 60 s that stacks. Each
+      completed cast is a failure, charged to no one.
+    # Mythic only. Totems (NPC 269430, two actor IDs, 24 instances per Imbibe) begin casting 1304459 about 3 s
+    # after each Imbibe; a totem left standing completes the cast about 4 s after the next Imbibe, then hit and
+    # debuff 1304459 tick on the raid every 2 s. Nothing can interrupt the cast, so every completed one counts.
+    # 19 casts in 11 of the 17 wipes (1 to 3 a pull), none in the kill; killing blows in 10. Totems carry no
+    # enemy buff, and totem deaths have no killer row, so who left one standing isn't in the logs.
+    difficulties: [mythic]
+    ability_ids: [1304459]
+    kind: avoidable
+    failure: {rule: cast_completed}
+    cluster_window_ms: 3000
+    severity: high
+
+  - id: malignant_burst
+    name: Malignant Burst
+    verified: false
+    description: >-
+      A Shrouded or Burning Venom left alive too long casts it and dies: a raid-wide hit and a stacking DoT every
+      3 s. Each completed cast is a failure, charged to no one: the add was not killed in time.
+    # Mythic only so far. 1.5 s begincast and cast 1280189 from the add, which dies as it lands; the same ID is
+    # the hit, the debuff and its ticks. 15 casts: PXtykQ9xrwgJ81h3 fights 16 (2), 18 (1), 21 (10) and 22 (2),
+    # by adds 15 to 46 s after they first appear in the log (no fixed timer); none in the kill. Their enemy
+    # buffs mark no failure: every Shrouded Venom gets Shadow Infusion (1298490) and Miasmic Coating (1312366),
+    # and every Burning Venom Flame Infusion (1298489), at spawn; the Infusions end at its death or Burst.
+    difficulties: [mythic]
+    ability_ids: [1280189]
+    kind: avoidable
+    failure: {rule: cast_completed}
+    cluster_window_ms: 3500
+    severity: high
+
+  - id: deadly_venom
+    name: Deadly Venom
+    verified: false
+    description: >-
+      The raid's venom from the environment, ticking once a second on players standing in it. Each player hit
+      in an occurrence counts one failure, charged to that player.
+    # Mythic only so far: 1297338 (the same ID as on Ula'tek, Entombed Sentinels and The Twin Fangs) on up to 8
+    # players a pull in 12 wipes; none in the kill. All 46 failures come 3 to 26 s before the pull ends (one at
+    # 66 s) and every player hit died, most within 13 s: players leaving a lost pull. The hits sit in one patch
+    # at the edge of the room in every pull, 4 to 43 yd from Vashnik, so a range from Vashnik doesn't describe
+    # it and none is set (beyond 30 yd would keep 14 failures, beyond 40 yd 5).
+    difficulties: [mythic]
+    ability_ids: [1297338]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: medium
 
   # -- Fountain of Blood -----------------------------------------------------------------------
   - id: siphoning_infection
@@ -312,8 +443,10 @@ damage_windows:
     name: Imbibe
     # Vashnik drinks two fountains at 100 energy: the cast (1284663) and one raid-wide expulsion per fountain,
     # Gloom (1298583, Shadow) and Conflagrating (1298587, Flame), every 84 s. Hemo Expulsion (Blood) never
-    # appears in these kills. expected_defensive_cooldowns is a guess (see its follow-ups).
-    difficulties: [heroic]
+    # appears in these kills. expected_defensive_cooldowns is a guess (see its follow-ups). Mythic: Gloom and
+    # Conflagrating only, at every Imbibe; Vashnik gains a stack of his Shadow (1293968) and Flame (1293971)
+    # Infusion buffs at each one, which marks the fountains drunk, not a failure.
+    difficulties: [heroic, mythic]
     ability_ids: [1284663, 1298583, 1298587]
     cluster_window_ms: 5000
     expected_defensive_cooldowns: 1
@@ -328,4 +461,4 @@ damage_windows:
     expected_defensive_cooldowns: 1
 
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [heroic, normal]}         # Vashnik on the tanks
+  - {ability_id: 1, name: Melee, difficulties: [heroic, normal, mythic]}         # Vashnik on the tanks

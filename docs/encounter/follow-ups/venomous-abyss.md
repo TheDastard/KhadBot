@@ -135,20 +135,31 @@ and two Normal kills; recheck on wipes and the Mythic pulls. Normal failures: Wh
 - **Guesses**: Abyssal Rain's and Pop!'s defensive counts, and what Pop!'s zero hit marks. Repeating phases on the
   Alluring Bubble and Swirling Whirlpools casts could split the single phase's ~110 s cycle.
 
-## Vashnik the Malignant (3455), Heroic, Normal
+## Vashnik the Malignant (3455), Heroic, Normal, Mythic
 
 `config/encounters/53-the_venomous_abyss/3455-vashnik_the_malignant.yaml`, first pass awaiting review, from three Heroic
-and two Normal kills. Failures (Heroic; Normal by kill): Froth 177; 119, 60, Wave 221; 147, 122, Burst 29; 61, 9.
+and two Normal kills and 18 Mythic pulls (one kill). Failures (Heroic; Normal by kill; Mythic kill, 17 wipes): Froth
+177; 119, 60; 43, 328, Wave 221; 147, 122; 37, 330, Burst 28; 61, 9; 15, 57.
 
-- **Plague Froth and Wave may overcount.** 60 Heroic Froth failures are first-tick bystanders (no grace); Normal Froth
-  fails 24 and 20 of 25 players, Wave all 25 in both kills. Wave (healed through) may not be a failure at all.
-- **Stygian Burst blame.** Carriers in melee hit the tanks repeatedly, so the carrier may be at fault rather than the
-  player hit; a former carrier hit within 1.5 s of the infection ending also counts.
+- **Plague Froth and Wave may overcount.** Most Froth failures are a bystander's first tick, within 1.5 s of the
+  debuff going out (Heroic 139 of 177, Normal 139 of 179, Mythic 256 of 371 and 34 of 43 in the kill); skipping it
+  needs a rule option that ignores an occurrence's first N ms. Normal Froth fails 24 and 20 of 25 players, Wave all 25
+  in both kills; the Mythic kill 18 and 15 of 20. Wave (healed through) may not be a failure at all.
+- **Who left a Malignant Totem standing** isn't logged: totem deaths are bare Threat rows and `cast_completed` charges
+  no one, so blaming the wave carriers needs a blame on cast rules and totem positions.
+- **Mythic Deadly Venom** (1297338) charges 46 hits in 12 wipes, none in the kill, 3 to 26 s before the pull ends (one
+  at 66 s), every player hit then dying: likely players leaving a lost pull. The hits lie in one patch at the room's
+  edge, 4 to 43 yd from Vashnik, so `range` from Vashnik can't isolate it; whether to count it at all is open.
+- **Mythic Exploding Infection stacks** (to 13 in the kill, none on Heroic): a rule on stacks reached before the
+  dispel would need the dispel row and the stack together.
+- **Stygian Burst blame.** 20 of the 72 Mythic failures are tanks hit by carriers in melee, where the carrier may be at
+  fault. `per_cluster` with `nearest_carrier` (8 yd: 61 of 75 bursts blamed) also charges the 21 bursts that hit only
+  infected players and loses the count per player hit; it needs an option judging only bursts that hit a non-carrier.
 - **Staggered dispels and add kills** (Exploding Infection, Burning Venom deaths) need a rule kind for two occurrences
   closer than a limit; Caustic Surge has no stack counts (nor a DoT on Normal), so `debuff_stacks_gt` can't see it.
 - **Unconfirmed**: unsoaked Bile (1282616), Virulent Fumes and Congealing Bolt (not in the Journal), Imbibe's cooldown
   count, how Normal's Siphon Blood picks targets, infected players per Imbibe (2 to 6 on Normal). Unseen: Blood fountain
-  on Heroic, Clotting Venom damage and Malignant Burst on both, Malignant Catalyst and Catalytic Bile on Normal.
+  on Heroic and Mythic, Clotting Venom damage and Malignant Burst on both, Malignant Catalyst and Catalytic Bile on Normal.
 
 ## The Lost Explorers (3497), Heroic, Normal
 
