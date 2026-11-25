@@ -26,7 +26,7 @@ from khadbot.encounter.config_files import (
 )
 
 ULATEK, HEROIC = 3492, 4
-NYMRISSA, MYTHIC = 3379, 5
+KITHIX, NORMAL = 3513, 3  # Kith'ix's file covers Heroic and Mythic only
 
 
 def _assert_error(response, status: int, code: str) -> None:
@@ -124,13 +124,13 @@ def test_names_for_ulatek_heroic(real_dataset):
 
 
 def test_a_difficulty_without_an_encounter_file_is_an_empty_lookup(real_dataset):
-    assert load_encounter_view(NYMRISSA, MYTHIC) is None
-    response = real_dataset.client.get(f"/v1/encounters/{NYMRISSA}/names?difficulty={MYTHIC}")
+    assert load_encounter_view(KITHIX, NORMAL) is None
+    response = real_dataset.client.get(f"/v1/encounters/{KITHIX}/names?difficulty={NORMAL}")
     assert response.status_code == 200
     assert response.json() == {
-        "encounter_id": NYMRISSA,
-        "difficulty": MYTHIC,
-        "difficulty_name": "mythic",
+        "encounter_id": KITHIX,
+        "difficulty": NORMAL,
+        "difficulty_name": "normal",
         "encounter_name": None,
         "phases": {},
         "mechanics": {},

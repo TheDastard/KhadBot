@@ -63,7 +63,7 @@ def test_multi_group_report_gives_two_sections(real_dataset):
     assert len(body["sections"]) == 2
     assert {s["difficulty_name"] for s in body["sections"]} == {"heroic", "mythic"}
     covered = {s["difficulty_name"]: s["coverage"] for s in body["sections"]}
-    assert covered["mythic"] == "none"  # no encounter file covers Mythic Nymrissa
+    assert covered["mythic"] == "full"  # the Nymrissa Wavecaller file covers Mythic
 
 
 def test_unknown_report(client):

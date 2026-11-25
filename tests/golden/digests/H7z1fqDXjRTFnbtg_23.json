@@ -63,8 +63,49 @@
   ],
   "boss_hp_pct": 78.33,
   "boss_pct": 78.33,
-  "coverage": "none",
-  "coverage_windows": [],
+  "coverage": "full",
+  "coverage_windows": [
+    {
+      "covered": false,
+      "defensive_cooldowns_active": [],
+      "defensive_cooldowns_late": [],
+      "expected_defensive_cooldowns": 1,
+      "occurrence": 1,
+      "ref": "ev:H7z1fqDXjRTFnbtg:23:win:abyssal_rain:1",
+      "t_ms": 11033,
+      "window_id": "abyssal_rain"
+    },
+    {
+      "covered": false,
+      "defensive_cooldowns_active": [],
+      "defensive_cooldowns_late": [],
+      "expected_defensive_cooldowns": 1,
+      "occurrence": 2,
+      "ref": "ev:H7z1fqDXjRTFnbtg:23:win:abyssal_rain:2",
+      "t_ms": 44028,
+      "window_id": "abyssal_rain"
+    },
+    {
+      "covered": false,
+      "defensive_cooldowns_active": [],
+      "defensive_cooldowns_late": [],
+      "expected_defensive_cooldowns": 1,
+      "occurrence": 3,
+      "ref": "ev:H7z1fqDXjRTFnbtg:23:win:abyssal_rain:3",
+      "t_ms": 88035,
+      "window_id": "abyssal_rain"
+    },
+    {
+      "covered": false,
+      "defensive_cooldowns_active": [],
+      "defensive_cooldowns_late": [],
+      "expected_defensive_cooldowns": 1,
+      "occurrence": 1,
+      "ref": "ev:H7z1fqDXjRTFnbtg:23:win:pop:1",
+      "t_ms": 120017,
+      "window_id": "pop"
+    }
+  ],
   "cutoff_ms": 91056,
   "deaths": [
     {
@@ -75,10 +116,14 @@
       "killer_name": "Nymrissa Wavecaller",
       "killing_ability_id": 1313450,
       "killing_ability_name": "Frost Burst",
-      "mechanic_ids": [],
+      "mechanic_ids": [
+        "chilling_frost",
+        "frost_burst",
+        "frost_orb"
+      ],
       "name": "Moombly",
       "overkill": 19006,
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:1",
       "t_ms": 47312,
       "time_to_die_ms": 2943,
@@ -132,10 +177,15 @@
       "killer_name": "Nymrissa Wavecaller",
       "killing_ability_id": 1313450,
       "killing_ability_name": "Frost Burst",
-      "mechanic_ids": [],
+      "mechanic_ids": [
+        "chilling_frost",
+        "frost_burst",
+        "frost_orb",
+        "lingering_frost"
+      ],
       "name": "Dastard",
       "overkill": 39566,
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:2",
       "t_ms": 88762,
       "time_to_die_ms": 2247,
@@ -189,10 +239,12 @@
       "killer_name": "Nymrissa Wavecaller",
       "killing_ability_id": 1260843,
       "killing_ability_name": "Abyssal Rain",
-      "mechanic_ids": [],
+      "mechanic_ids": [
+        "frost_burst"
+      ],
       "name": "Wilmer",
       "overkill": 128339,
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:3",
       "t_ms": 90111,
       "time_to_die_ms": 2135,
@@ -246,10 +298,12 @@
       "killer_name": "Nymrissa Wavecaller",
       "killing_ability_id": 1260843,
       "killing_ability_name": "Abyssal Rain",
-      "mechanic_ids": [],
+      "mechanic_ids": [
+        "frost_burst"
+      ],
       "name": "Snanth",
       "overkill": 75474,
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:4",
       "t_ms": 90112,
       "time_to_die_ms": 4098,
@@ -303,10 +357,12 @@
       "killer_name": "Nymrissa Wavecaller",
       "killing_ability_id": 1260843,
       "killing_ability_name": "Abyssal Rain",
-      "mechanic_ids": [],
+      "mechanic_ids": [
+        "frost_burst"
+      ],
       "name": "Lesnichii",
       "overkill": 49830,
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:5",
       "t_ms": 90113,
       "time_to_die_ms": 2379,
@@ -360,10 +416,12 @@
       "killer_name": "Nymrissa Wavecaller",
       "killing_ability_id": 1260843,
       "killing_ability_name": "Abyssal Rain",
-      "mechanic_ids": [],
+      "mechanic_ids": [
+        "frost_burst"
+      ],
       "name": "Verrydis",
       "overkill": 60643,
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:6",
       "t_ms": 90114,
       "time_to_die_ms": 3677,
@@ -417,10 +475,12 @@
       "killer_name": "Nymrissa Wavecaller",
       "killing_ability_id": 1260843,
       "killing_ability_name": "Abyssal Rain",
-      "mechanic_ids": [],
+      "mechanic_ids": [
+        "frost_burst"
+      ],
       "name": "Kouw",
       "overkill": 34892,
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:7",
       "t_ms": 90182,
       "time_to_die_ms": 2198,
@@ -474,10 +534,12 @@
       "killer_name": "Nymrissa Wavecaller",
       "killing_ability_id": 1260843,
       "killing_ability_name": "Abyssal Rain",
-      "mechanic_ids": [],
+      "mechanic_ids": [
+        "frost_burst"
+      ],
       "name": "Mainmoon",
       "overkill": 46015,
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:8",
       "t_ms": 90183,
       "time_to_die_ms": 2859,
@@ -531,10 +593,12 @@
       "killer_name": "Nymrissa Wavecaller",
       "killing_ability_id": 1260843,
       "killing_ability_name": "Abyssal Rain",
-      "mechanic_ids": [],
+      "mechanic_ids": [
+        "frost_burst"
+      ],
       "name": "Talyssah",
       "overkill": 12255,
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:9",
       "t_ms": 90184,
       "time_to_die_ms": 2148,
@@ -588,10 +652,12 @@
       "killer_name": "Nymrissa Wavecaller",
       "killing_ability_id": 1260843,
       "killing_ability_name": "Abyssal Rain",
-      "mechanic_ids": [],
+      "mechanic_ids": [
+        "frost_burst"
+      ],
       "name": "Mortamur",
       "overkill": 6217,
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:10",
       "t_ms": 90185,
       "time_to_die_ms": 4105,
@@ -642,7 +708,7 @@
     {
       "caster": "Moombly",
       "category": "defensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:108416:1",
       "spell_id": 108416,
       "spell_name": "Dark Pact",
@@ -651,7 +717,7 @@
     {
       "caster": "Widowmaker",
       "category": "defensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:48707:1",
       "spell_id": 48707,
       "spell_name": "Anti-Magic Shell",
@@ -660,7 +726,7 @@
     {
       "caster": "Teppic",
       "category": "defensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:31224:1",
       "spell_id": 31224,
       "spell_name": "Cloak of Shadows",
@@ -669,7 +735,7 @@
     {
       "caster": "Novic",
       "category": "defensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:19236:1",
       "spell_id": 19236,
       "spell_name": "Desperate Prayer",
@@ -678,7 +744,7 @@
     {
       "caster": "Talyssah",
       "category": "defensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:363534:1",
       "spell_id": 363534,
       "spell_name": "Rewind",
@@ -687,7 +753,7 @@
     {
       "caster": "Wilmer",
       "category": "defensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:109304:1",
       "spell_id": 109304,
       "spell_name": "Exhilaration",
@@ -696,7 +762,7 @@
     {
       "caster": "Discô",
       "category": "defensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:19236:2",
       "spell_id": 19236,
       "spell_name": "Desperate Prayer",
@@ -705,7 +771,7 @@
     {
       "caster": "Hugedonut",
       "category": "defensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:198589:1",
       "spell_id": 198589,
       "spell_name": "Blur",
@@ -714,7 +780,7 @@
     {
       "caster": "Shinrael",
       "category": "defensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:22812:1",
       "spell_id": 22812,
       "spell_name": "Barkskin",
@@ -723,7 +789,7 @@
     {
       "caster": "Dean",
       "category": "defensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:198589:2",
       "spell_id": 198589,
       "spell_name": "Blur",
@@ -732,7 +798,7 @@
     {
       "caster": "Verrydis",
       "category": "defensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:114052:1",
       "spell_id": 114052,
       "spell_name": "Ascendance",
@@ -741,7 +807,7 @@
     {
       "caster": "Novic",
       "category": "defensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:64843:1",
       "spell_id": 64843,
       "spell_name": "Divine Hymn",
@@ -750,7 +816,7 @@
     {
       "caster": "Mekerakesh",
       "category": "defensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:871:1",
       "spell_id": 871,
       "spell_name": "Shield Wall",
@@ -759,7 +825,7 @@
     {
       "caster": "Cocodiablo",
       "category": "defensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:48707:2",
       "spell_id": 48707,
       "spell_name": "Anti-Magic Shell",
@@ -778,12 +844,104 @@
     "share_pct": 0.9,
     "unclassified": []
   },
-  "mechanics": [],
+  "mechanics": [
+    {
+      "clusters": 1,
+      "damage_taken": 3020679,
+      "deaths_in_window": 5,
+      "failures": 6,
+      "failures_by_player": {
+        "Cocodiablo": 1,
+        "Dean": 1,
+        "Discô": 1,
+        "Novic": 1,
+        "Teppic": 1,
+        "Widowmaker": 1
+      },
+      "hits": 6,
+      "mechanic_id": "swirling_whirlpools",
+      "ref": "ev:H7z1fqDXjRTFnbtg:23:mech:swirling_whirlpools"
+    },
+    {
+      "clusters": 5,
+      "damage_taken": 272262,
+      "deaths_in_window": 1,
+      "failures": 5,
+      "failures_by_player": {},
+      "hits": 5,
+      "mechanic_id": "pulsing_tides",
+      "ref": "ev:H7z1fqDXjRTFnbtg:23:mech:pulsing_tides"
+    },
+    {
+      "clusters": 4,
+      "damage_taken": 8785726,
+      "deaths_in_window": 1,
+      "failures": 1,
+      "failures_by_player": {
+        "Mekerakesh": 1
+      },
+      "hits": 22,
+      "mechanic_id": "water_jet",
+      "ref": "ev:H7z1fqDXjRTFnbtg:23:mech:water_jet"
+    },
+    {
+      "clusters": 10,
+      "damage_taken": 8588857,
+      "deaths_in_window": 4,
+      "failures": 1,
+      "failures_by_player": {
+        "Dripington": 1
+      },
+      "hits": 52,
+      "mechanic_id": "frost_orb",
+      "ref": "ev:H7z1fqDXjRTFnbtg:23:mech:frost_orb"
+    },
+    {
+      "clusters": 0,
+      "damage_taken": 0,
+      "deaths_in_window": 0,
+      "failures": 1,
+      "failures_by_player": {},
+      "hits": 0,
+      "mechanic_id": "water_jet_stacks",
+      "ref": "ev:H7z1fqDXjRTFnbtg:23:mech:water_jet_stacks"
+    },
+    {
+      "clusters": 12,
+      "damage_taken": 36934631,
+      "deaths_in_window": 19,
+      "failures": 0,
+      "failures_by_player": {},
+      "hits": 299,
+      "mechanic_id": "frost_burst",
+      "ref": "ev:H7z1fqDXjRTFnbtg:23:mech:frost_burst"
+    },
+    {
+      "clusters": 2,
+      "damage_taken": 2485081,
+      "deaths_in_window": 2,
+      "failures": 0,
+      "failures_by_player": {},
+      "hits": 18,
+      "mechanic_id": "chilling_frost",
+      "ref": "ev:H7z1fqDXjRTFnbtg:23:mech:chilling_frost"
+    },
+    {
+      "clusters": 7,
+      "damage_taken": 1278087,
+      "deaths_in_window": 3,
+      "failures": 0,
+      "failures_by_player": {},
+      "hits": 19,
+      "mechanic_id": "lingering_frost",
+      "ref": "ev:H7z1fqDXjRTFnbtg:23:mech:lingering_frost"
+    }
+  ],
   "offensive_cooldowns": [
     {
       "caster": "Kouw",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:31884:1",
       "spell_id": 31884,
       "spell_name": "Avenging Wrath",
@@ -792,7 +950,7 @@
     {
       "caster": "Kindrella",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:10060:1",
       "spell_id": 10060,
       "spell_name": "Power Infusion",
@@ -801,7 +959,7 @@
     {
       "caster": "Widowmaker",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:42650:1",
       "spell_id": 42650,
       "spell_name": "Army of the Dead",
@@ -810,7 +968,7 @@
     {
       "caster": "Widowmaker",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:1233448:1",
       "spell_id": 1233448,
       "spell_name": "Dark Transformation",
@@ -819,7 +977,7 @@
     {
       "caster": "Mekerakesh",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:107574:1",
       "spell_id": 107574,
       "spell_name": "Avatar",
@@ -828,7 +986,7 @@
     {
       "caster": "Cocodiablo",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:1249658:1",
       "spell_id": 1249658,
       "spell_name": "Breath of Sindragosa",
@@ -837,7 +995,7 @@
     {
       "caster": "Cocodiablo",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:51271:1",
       "spell_id": 51271,
       "spell_name": "Pillar of Frost",
@@ -846,7 +1004,7 @@
     {
       "caster": "Wilmer",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:19574:1",
       "spell_id": 19574,
       "spell_name": "Bestial Wrath",
@@ -855,7 +1013,7 @@
     {
       "caster": "Snanth",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:365350:1",
       "spell_id": 365350,
       "spell_name": "Arcane Surge",
@@ -864,7 +1022,7 @@
     {
       "caster": "Discô",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:228260:1",
       "spell_id": 228260,
       "spell_name": "Voidform",
@@ -873,7 +1031,7 @@
     {
       "caster": "Lesnichii",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:102560:1",
       "spell_id": 102560,
       "spell_name": "Incarnation: Chosen of Elune",
@@ -882,7 +1040,7 @@
     {
       "caster": "Mainmoon",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:1249625:1",
       "spell_id": 1249625,
       "spell_name": "Zenith",
@@ -891,7 +1049,7 @@
     {
       "caster": "Verrydis",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:32182:1",
       "spell_id": 32182,
       "spell_name": "Heroism",
@@ -900,7 +1058,7 @@
     {
       "caster": "Dastard",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:2825:1",
       "spell_id": 2825,
       "spell_name": "Bloodlust",
@@ -909,7 +1067,7 @@
     {
       "caster": "Talyssah",
       "category": "offensive",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:390386:1",
       "spell_id": 390386,
       "spell_name": "Fury of the Aspects",
@@ -917,12 +1075,12 @@
     }
   ],
   "outcome": "wipe",
-  "phase_reached": null,
+  "phase_reached": "p1",
   "produced_from": {
     "annotation_version": "11",
     "cutoff_fraction": "0.5",
     "defensive_cooldowns_hash": "14555dc29384",
-    "encfile_hash": "none",
+    "encfile_hash": "d4ecccc51d56",
     "events_hash": "8337cd7b2ff23f05c05ad12cab1df1ab40b22097a5e477aea282582597231875",
     "friendly_damage_hash": "9937b022415a",
     "offensive_cooldowns_hash": "e255ab1ed57c",
@@ -932,43 +1090,12 @@
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "H7z1fqDXjRTFnbtg:23",
-  "unregistered": [
-    {
-      "ability_id": 1260843,
-      "damage": 65660294,
-      "name": "Abyssal Rain",
-      "share_pct": 49.7
-    },
-    {
-      "ability_id": 1313450,
-      "damage": 36934631,
-      "name": "Frost Burst",
-      "share_pct": 27.9
-    },
-    {
-      "ability_id": 1271458,
-      "damage": 8785726,
-      "name": "Water Jet",
-      "share_pct": 6.6
-    },
-    {
-      "ability_id": 1313448,
-      "damage": 8588857,
-      "name": "Frost Orb",
-      "share_pct": 6.5
-    },
-    {
-      "ability_id": 1,
-      "damage": 3891558,
-      "name": "Melee",
-      "share_pct": 2.9
-    }
-  ],
+  "unregistered": [],
   "utility_cooldowns": [
     {
       "caster": "Lesnichii",
       "category": "utility",
-      "phase_id": null,
+      "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:cd:102793:1",
       "spell_id": 102793,
       "spell_name": "Ursol's Vortex",

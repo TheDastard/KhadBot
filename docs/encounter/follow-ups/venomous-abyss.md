@@ -121,15 +121,23 @@ Deadly Venom 2, Dominance 2, Noxious Blast 1.
   effect (its rule counts the buff; the Sentinels stood within 15 yd at about half its samples), Helical Toxins'
   starting stacks. Contaminate's `expected_defensive_cooldowns: 1` is a guess.
 
-## Nymrissa Wavecaller (3379), Heroic, Normal
+## Nymrissa Wavecaller (3379), Heroic, Normal, Mythic
 
 `config/encounters/53-the_venomous_abyss/3379-nymrissa_wavecaller.yaml`, first pass awaiting review, from one Heroic
-and two Normal kills; recheck on wipes and the Mythic pulls. Normal failures: Whirlpools 25 and 5, Bites 4 and 0.
+and two Normal kills and the Mythic pulls RJ9DPTcaNWL2t1dh 12-23 (11 wipes, kill 23). Normal failures: Whirlpools 25
+and 5, Bites 4 and 0. Mythic kill: Whirlpools 2, Bites 7, Water Jet 5, Jet stacks 1, Orb touches 6; wipes:
+Berserkers 1 to 5 in five, Shatter 1 in two, Water Jet 1 to 11, Jet stacks 0 to 3, Orb touches 1 to 9.
 
-- **Unseen in any kill, so no IDs**: Bubblefin Berserkers and their Pulsing Tides (a murloc reaching the bubble has
-  no rule), Shatter, Wavecaller's Might and Unending Tides. Pulsing Tides and Shatter fit `per_cluster` by nobody.
-- **No rule yet** for Frost Orb stacks (Heroic `debuff_stacks_gt 2` gives 4: is 3 the limit? Normal orbs refresh,
-  never stack) or Lingering Frost, which needs to excuse the soaker's own patch or a tick limit.
+- **Unseen on Heroic and Normal, so no IDs there**: Berserkers' Pulsing Tides and Shatter (Mythic-only entries,
+  1271380 and 1313456). Wavecaller's Might and Unending Tides are unseen everywhere (no enrage in the 432 s kill).
+- **Past the wipe cutoff**: Mythic Pulsing Tides and Shatter often are (fight 20's Shatter 130 s, cutoff 118 s).
+- **No Frostscale rule**: its own Waterfog Shield (1273091) lasts 8.5 to 35.8 s in the kill, as long as in the
+  wipes, and no Frostscale death is logged, so no duration separates a failure; Waterfog Shield on Shorerunners
+  (1273150) counts adds alive (83 in the kill, the most). The Orb touch rule's 1 s is a guess (gaps have no break).
+- **Mythic Wild Bite stacks**, so `aura_applied` counts DoTs opened (7 in the kill) rather than bites.
+- **No rule yet** for Frost Orb stacks (Heroic `debuff_stacks_gt 2` gives 4: is 3 the limit? Mythic soakers reach 5,
+  once 6; Normal orbs refresh, never stack) or Lingering Frost, which needs to excuse the soaker's own patch or a
+  tick limit.
 - **Blame**: Iceblade Flurry past 6 stacks (Heroic 1, Normal 4 and 1) charges no one, though the other tank should
   have taunted; whether Wild Bite on a tank knocked into the water is that tank's error is for a reviewer.
 - **Guesses**: Abyssal Rain's and Pop!'s defensive counts, and what Pop!'s zero hit marks. Repeating phases on the

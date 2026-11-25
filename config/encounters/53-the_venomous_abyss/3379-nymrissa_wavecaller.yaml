@@ -9,28 +9,35 @@
 #
 # Heroic was checked against one pull, a kill (x9bLZvAHpnm4tWF3 fight 4, 364 s, one death). Normal was checked
 # against two kills: 6xHBTkhGXbL3CdMD fight 1 (336 s, three deaths) and 1DaN32nvrTFZKBqx fight 44 (231 s, one
-# death). Counts in the comments are over those pulls. Several mechanics the guides describe never happened in
-# any of them (Bubblefin Berserkers and their Pulsing Tides, Shatter, Unending Tides), so their IDs are unknown
-# and they are not in the file.
+# death). Mythic was checked against RJ9DPTcaNWL2t1dh fights 12-23: eleven wipes (102 to 358 s, deepest 29.5%
+# in fight 19) and the kill in fight 23 (432 s, four deaths). Counts in the comments are over those pulls.
+# Unending Tides never happened in any of them, so its ID is unknown and it is not in the file.
 #
 # Normal uses the same ability IDs and cast timers as Heroic. Frost Orbs don't stack on Normal and Chilling
 # Frost lasts longer, so those two have Normal entries of their own.
 #
-# Failures are charged to the player responsible: the player hit, or the player bitten. The missed tank swap
-# counts one failure per occurrence and charges no one.
+# Mythic keeps the same cycle, but Water Jet replaces Iceblade Flurry on the tanks, a Bubblefin Frostscale
+# joins each murloc swarm, touching a Frost Orb sets off a raid-wide Frost Burst, and Bubblefin Berserkers
+# (Pulsing Tides) and Shatter show up in the wipes. Those, and the bubble, Frost Orb and Wild Bite, have
+# Mythic entries of their own.
+#
+# Failures are charged to the player responsible: the player hit, the player bitten, or the later of two
+# soakers too close together. The missed tank swap, a Berserker and a Shatter count one failure per
+# occurrence and charge no one.
 encounter_id: 3379
 name: Nymrissa Wavecaller
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 2
+file_version: 3
 
 # WarcraftLogs reports no phases for this encounter. The fight is one cycle of about 110 s that repeats until
-# the kill: Abyssal Rain, Alluring Bubble and its murloc swarms, Iceblade Flurry, Chilling Frost and its orbs,
-# then Swirling Whirlpools and the Pop! (at 120, 230 and 340 s in the Heroic kill; at 120 and 230 s in both
-# Normal kills).
+# the kill: Abyssal Rain, Alluring Bubble and its murloc swarms, Iceblade Flurry (Water Jet on Mythic), Chilling
+# Frost and its orbs, then Swirling Whirlpools and the Pop! (at 120, 230 and 340 s in the Heroic kill; at 120
+# and 230 s in both Normal kills; at 120, 230 and 340 s in the Mythic kill and every Mythic wipe that got
+# there).
 phases:
   - id: p1
     name: Nymrissa Wavecaller
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     start: {trigger: pull}
 
 mechanics:
@@ -52,6 +59,43 @@ mechanics:
     kind: unavoidable
     severity: medium
 
+  - id: alluring_bubble
+    name: Alluring Bubble
+    verified: false
+    description: >-
+      Nymrissa forms a bubble and murlocs swarm toward it, among them a Frostscale that shields the murlocs
+      near it until it dies. A murloc that reaches the bubble becomes a Berserker; that is judged as Pulsing
+      Tides, so the bubble itself counts no failure.
+    # Mythic: 1257717 at 18, 128, 238 and 348 s, 1284015 5 s after each. Waves spawn about 8 and 52 s after
+    # each bubble, Shorerunners (253032) and Bubblefin Frostscales (NPC 257892, Mythic only), each with one
+    # 1260012 cast: 112 Shorerunners and 15 Frostscales in the kill, 14 and 0 to 117 and 14 in the wipes.
+    # The Frostscale shields itself (Waterfog Shield 1273091, about 1 s after it spawns) and nearby
+    # Shorerunners (1273150). Its own shield lasts 8.5 to 35.8 s in the kill, as long as in the wipes, so no
+    # rule judges it (follow-ups).
+    difficulties: [mythic]
+    ability_ids: [1284015, 1257717, 1260012]
+    kind: unavoidable
+    severity: medium
+
+  - id: pulsing_tides
+    name: Pulsing Tides
+    verified: false
+    description: >-
+      Murlocs that reached the bubble rise as Bubblefin Berserkers at the Pop!, each pulsing raid-wide damage
+      every 3 s until killed. Each Berserker that pulses counts one failure, charged to no one: the whole raid
+      let the murlocs through.
+    # Mythic: Bubblefin Berserker NPC 253180; cast 1258894 as each rises, damage 1271380 (375k a pulse before
+    # mitigation). Each Berserker clusters its own pulses, which come every 3 s, so the 3.5 s window keeps one
+    # Berserker in one occurrence. Waves at 120 s (fight 12), 231 s (fights 13 and 15) and 341 s (fights 19 and
+    # 21) give 5, 5, 1, 3 and 4 Berserkers that pulsed; none in the kill or the other wipes.
+    difficulties: [mythic]
+    ability_ids: [1258894, 1271380]
+    kind: avoidable
+    failure: {rule: per_cluster, blame: {by: nobody}}
+    cluster_window_ms: 3500
+    cluster_per_source: true
+    severity: high
+
   - id: swirling_whirlpools
     name: Swirling Whirlpools
     verified: false
@@ -62,7 +106,9 @@ mechanics:
     # 1 failure in the kill (618k before mitigation, at 339 s).
     # Normal: the same cast and timing; 286k a hit before mitigation. 41 hits on 18 players in 6xHB fight 1
     # (three deaths at 118 to 120 s) and 8 hits on 5 players in 1DaN fight 44 (one death at 230 s).
-    difficulties: [normal, heroic]
+    # Mythic: the same cast and timing; 2.5M a hit before mitigation, usually a death. 2 hits in the kill (both
+    # deaths) and 0 to 15 in the wipes; fight 20 lost 13 players to it at 111 to 119 s.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1258673, 1258677]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -85,6 +131,22 @@ mechanics:
     failure: {rule: aura_applied}
     severity: high
 
+  - id: wild_bite
+    name: Wild Bite
+    verified: false
+    description: >-
+      A Shark bites players in the water, mostly those the Pop! knocked in, leaving a DoT that stacks with
+      further bites. Each bitten player counts one failure per bite that opens the DoT, charged to that player.
+    # Mythic: the same Shark, ID and 148k a tick before mitigation, but further bites add stacks (up to 4) or
+    # refresh instead of opening a new debuff, so aura_applied counts bitten players rather than bites. 7
+    # debuffs opened in the kill, all within 3.5 s of a Pop! (six at 233 s, one at 343 s). Wipes have bites away from
+    # any Pop! (fights 14 and 18 at 73 to 91 s, after deaths broke the raid's positions).
+    difficulties: [mythic]
+    ability_ids: [1265425]
+    kind: avoidable
+    failure: {rule: aura_applied}
+    severity: high
+
   # -- Frost orbs ------------------------------------------------------------------------------
   - id: chilling_frost
     name: Chilling Frost
@@ -93,7 +155,9 @@ mechanics:
       Hits three players every 1.5 s for 6 s and slows them; each hit leaves a Frost Orb where the player
       stands, so the targets move to place them. It is not counted as a failure.
     # Six casts in the kill.
-    difficulties: [heroic]
+    # Mythic: the same ID, three targets a cast and three hits each (4.5 s debuff), as on Heroic. Eight casts
+    # in the kill (24 targets, 72 hits).
+    difficulties: [heroic, mythic]
     ability_ids: [1313393]
     kind: debuff
     cluster_window_ms: 2000
@@ -146,6 +210,54 @@ mechanics:
     cluster_window_ms: 2000
     severity: high
 
+  - id: frost_orb
+    name: Frost Orb
+    verified: false
+    description: >-
+      Orbs to soak in turn: a touch clings to the player as a stacking DoT and sets off a raid-wide Frost Burst.
+      A touch less than 1 s after another player's doubles the Burst: one failure, charged to the later soaker.
+      An orb left untouched is judged as Shatter.
+    # Mythic: the same ID and stacking debuff as Heroic. 56 touches in the kill (28 applies, 28 stacks), with
+    # soakers up to 5 stacks; one wipe (fight 15) reached 6. Stack rows above 3 come up in 8 of the 12 pulls.
+    # Each touch is an apply or stack row. Gaps between touches by different players run evenly from 1 ms up,
+    # with no natural break; 1 s, about a global cooldown for the healers, gives 61 failures over fights 12-23
+    # (1 to 9 a pull, 6 in the kill); 500 ms gives 29. A player's own touches in a row are not judged.
+    difficulties: [mythic]
+    ability_ids: [1313448]
+    kind: soak
+    failure: {rule: aura_applied_within, ms: 1000}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: frost_burst
+    name: Frost Burst
+    verified: false
+    description: >-
+      Each Frost Orb touched hits the whole raid once, so soaks spread over time are easier to heal than
+      several at once. Touches too close together are judged as Frost Orb, so the Burst counts no failure.
+    # Mythic only: 1313450, one hit on every player per touch, 131k to 233k before mitigation. 1,300 hits in
+    # the kill.
+    difficulties: [mythic]
+    ability_ids: [1313450]
+    kind: unavoidable
+    severity: medium
+
+  - id: shatter
+    name: Shatter
+    verified: false
+    description: >-
+      An orb nobody soaked in time explodes for a heavy raid-wide hit and a 30 s DoT. Each Shatter counts one
+      failure, charged to no one: the soak was the raid's job.
+    # Mythic: 1313456 for the hit, the debuff and its DoT ticks every 2 s. The hit is 1.09M to 1.24M before
+    # mitigation. Fight 15 at 303 s (19 players hit, 13 deaths, the wipe) and fight 20 at 130 s (one player
+    # hit, after the wipe); none in the kill. The 3 s window keeps a Shatter and its DoT ticks one occurrence.
+    difficulties: [mythic]
+    ability_ids: [1313456]
+    kind: avoidable
+    failure: {rule: per_cluster, blame: {by: nobody}}
+    cluster_window_ms: 3000
+    severity: high
+
   - id: lingering_frost
     name: Lingering Frost
     verified: false
@@ -156,7 +268,8 @@ mechanics:
     # them under 1 s, and 88 ticks (1.19M damage). Three soakers took 14 to 20 ticks each (follow-ups).
     # Normal: the same ID and behaviour. 124 contacts on 21 players and 141 ticks (1.03M) in 6xHB fight 1; 75
     # contacts on 25 players and 61 ticks (0.51M) in 1DaN fight 44.
-    difficulties: [normal, heroic]
+    # Mythic: the same ID and behaviour. 88 contacts and 87 ticks (4.25M) on 16 players in the kill.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1257654]
     kind: avoidable
     cluster_window_ms: 2000
@@ -173,6 +286,7 @@ mechanics:
     # every 22 s outside the whirlpools, 13 times in the kill.
     # Normal: the same IDs, timer and 5 s debuff; 12 casts in 6xHB fight 1 and 8 in 1DaN fight 44, six hits
     # each.
+    # Not on Mythic, where Water Jet takes its place.
     difficulties: [normal, heroic]
     ability_ids: [1282937, 1282945]
     kind: unavoidable
@@ -195,6 +309,40 @@ mechanics:
     cluster_window_ms: 2000
     severity: medium
 
+  - id: water_jet
+    name: Water Jet
+    verified: false
+    description: >-
+      Frontal on the tank Nymrissa marks, hitting every second for 5 to 6 s. The marked tank takes it as
+      intended; anyone else standing in the jet counts one failure per cast, charged to that player.
+    # Mythic only, in place of Iceblade Flurry. Cast 1281951 (no target logged) every 22 s outside the
+    # whirlpools, 16 casts in the kill; debuff 1258901 marks the tank for 6 s, and hits 1271458 (424k to 529k
+    # before mitigation on the tank, 567k on others) land each second from 1 s after the cast. Each player is
+    # judged at their first hit of a cast, which lands inside the mark for the tank. The tank's last hit lands
+    # up to 52 ms after the mark ends (46 such hits over fights 12-23, none 100 to 1,500 ms after), so the
+    # 200 ms grace keeps the tank excused even if that hit were ever their first; the count is the same with it.
+    difficulties: [mythic]
+    ability_ids: [1281951, 1258901, 1271458]
+    kind: avoidable
+    failure: {rule: hit_without_aura, aura_ids: [1258901], grace_ms: 200}
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: water_jet_stacks
+    name: Water Jet (stacks)
+    verified: false
+    description: >-
+      Stacking debuff from each Water Jet hit, 5 or 6 stacks a cast; the tanks swap on each cast. A 7th stack
+      means a tank took two casts in a row: one failure per missed swap, charged to no one.
+    # Mythic only: debuff 1260637, lasting about 35 s after the last stack; casts come 22 s apart, so a tank on
+    # alternate casts drops to 0 between them. Players hit by the jet by mistake take stacks too.
+    difficulties: [mythic]
+    ability_ids: [1260637]
+    kind: debuff
+    failure: {rule: debuff_stacks_gt, value: 6}
+    cluster_window_ms: 2000
+    severity: medium
+
 damage_windows:
   - id: abyssal_rain
     name: Abyssal Rain
@@ -202,8 +350,9 @@ damage_windows:
     # about 24 s (1260843 for the hits, the DoT and the debuff). Seven casts in the kill. On Heroic each cast
     # also gives Nymrissa a stack of Wavecaller's Might, which no buff row in the log shows.
     # Normal: the same IDs, cast times and 27 s debuff; seven casts in 6xHB fight 1, five in 1DaN fight 44.
+    # Mythic: the same IDs and cast times, debuff up to 4 stacks; nine casts in the kill (the last at 417 s).
     # expected_defensive_cooldowns is a guess (see its follow-ups).
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1260837, 1260843]
     cluster_window_ms: 3000
     expected_defensive_cooldowns: 1
@@ -215,11 +364,13 @@ damage_windows:
     # Nymrissa (1258154) lands on one or two players at the same moment; what it marks is unknown.
     # Normal: the same IDs at 120 and 230 s in both kills, 123k to 206k before mitigation; the zero hit lands
     # on two or three players.
+    # Mythic: the same IDs at 120, 230 and 340 s, 408k to 738k before mitigation; the zero hit lands on one to
+    # three players.
     # expected_defensive_cooldowns is a guess (see its follow-ups).
-    difficulties: [normal, heroic]
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1266340, 1258150, 1258154]
     cluster_window_ms: 2000
     expected_defensive_cooldowns: 1
 
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [normal, heroic]}         # boss on the tanks
+  - {ability_id: 1, name: Melee, difficulties: [normal, heroic, mythic]}  # boss on the tanks, and Berserker swings
