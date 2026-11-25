@@ -55,17 +55,23 @@ Desperate Thrash 7, Deadly Venom 69, Toxin Cloud 18.
 - **Confirm**: Noxious Ground's free tick, Toxic Deluge as avoidable, Fangs' `expected_defensive_cooldowns: 1`, and
   Unworthy's (1312424) trigger. No source yet for Venomfang, Venom Rupture, Corrupted Toxin, Dreadmarch rules.
 
-## Kith'ix (3513), Heroic
+## Kith'ix (3513), Heroic, Mythic
 
-`config/encounters/53-the_venomous_abyss/3513-kithix.yaml`, first pass awaiting review; five Heroic pulls, one kill.
+`config/encounters/53-the_venomous_abyss/3513-kithix.yaml`, first pass awaiting review; five Heroic pulls (one
+kill) and eleven Mythic pulls of one raid (one kill).
 
-- **The intermission isn't a phase.** Suffocating Darkness repeats and ends on Liadrin's Divine Radiance, not a boss
-  event, so it sits inside `p1`.
 - **Judgment calls to confirm**: Extinguish when a tank survives it by a planned immunity or defensive, Dark
   Devastation's 8 s window, Digestive Juices' 3-stack limit (a 3-stack set also wiped), Voidscar hits on the tanks
   placing it, and Overwhelming Fear as a full 6 s rather than an early dispel (needs positions).
-- **Suffocation double counts** an unhealed Abyssal Grasp (9 of 21). Stage Two rests on one pull: Null Gate rules
-  and Nullify's lethal stack (4 to 6 by guide) are unconfirmed; Hatch, Mindsting and Dark Frenzy never appear.
+- **Mythic Digestive Juices limit of 4** fits one raid's plan (each set's beetles popped together: 3, then 4 in
+  every second set, kill included); it fires once in 11 pulls. A raid that pops them one at a time needs a lower one.
+- **Mythic Stage Two rests on the kill's 45 s**: Negation's 11.9 s limit (12 s from a guide) and Explosive
+  Restabilization on bystanders never fire (tanks cleared Negation in 7.1 and 4.0 s, all 10 hits on the tanks), the
+  Mythic expiry explosion is unseen, and Lost Refulgence (1308675) isn't in any Mythic pull, so it stays Heroic-only.
+- **Mythic Hatch and Dark Frenzy** charge no one (12 hatched eggs in 4 of 11 pulls; 9 frenzied adds in 3);
+  charging the adds' killers needs assignments.
+- **Suffocation double counts** an unhealed Abyssal Grasp (9 of 21). Heroic Stage Two rests on one pull: Null Gate
+  rules and Nullify's lethal stack (4 to 6 by guide) are unconfirmed; Hatch, Mindsting and Dark Frenzy never appear.
 - **Need a source**: Blood of the Old Ones (1308670, 6 killing blows), Nightfall's stack limit, and Eightfold
   Eclipse's `expected_defensive_cooldowns: 1`; Eclipse Fragment soaks need a raid plan.
 

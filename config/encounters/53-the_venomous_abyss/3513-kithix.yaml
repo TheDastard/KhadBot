@@ -7,8 +7,13 @@
 # Entries list the difficulties they have been checked on; add a difficulty only after checking the
 # entry against logs from it.
 #
-# Everything here was checked against five Heroic pulls of one raid night (four wipes and the kill), and
-# Stage Two against the kill's 45 seconds only. Counts in the comments are over those five pulls.
+# Heroic: checked against five pulls of one raid night, GaxN3yPwk4YQ16D7 fights 5-9 (four wipes and the
+# kill), and Stage Two against the kill's 45 seconds only. Unlabelled counts in the comments are over
+# those five pulls.
+# Mythic: eleven pulls of one raid night, pLJz7kf2P1a4xVcR fights 3-13 (ten wipes and the kill, 25
+# players), and Stage Two again against the kill's 45 seconds only. Mythic counts are labelled as such.
+# The report's enemy casts were fetched only for the ability IDs already in this file, so Mythic-only
+# entries rest on damage and aura rows (enemy buffs included).
 #
 # Failures are charged to the player responsible. For most rules that is the player who was hit or who
 # carried the debuff. Rules on raid-wide debuffs (stacks past a limit, Lost Refulgence) count one failure per
@@ -16,21 +21,34 @@
 encounter_id: 3513
 name: Kith'ix
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 2
+file_version: 3
 
 # WarcraftLogs reports two phases for this encounter (phase IDs 1-2). Stage One alternates between the add
-# sets and the Suffocating Darkness intermission, which WarcraftLogs does not report as a phase and no
-# trigger can end (follow-ups), so both are part of p1 here.
+# sets and the Suffocating Darkness intermission, which WarcraftLogs does not report as a phase. The
+# intermission starts on the Suffocating Darkness cast and ends when Exhausted (1307662) lands on Lady
+# Liadrin (friendly NPC 268181) about 1 s after the last tick: an apply the first time, a stack after.
+# Both difficulties: intermissions at 56.9 to 57.0 and 166.0 s, Stage One resumed at 101.0 and 210.0 s, in
+# every pull that got there. Stage Two ends the repeating block.
 phases:
   - id: p1
     name: "Stage One: Darkness' Domain"
-    difficulties: [heroic]
+    difficulties: [heroic, mythic]
     start: {trigger: pull}
+  - id: intermission
+    name: "Intermission: Suffocating Darkness"
+    difficulties: [heroic, mythic]
+    start: {trigger: boss_cast, ability_id: 1302951}
+    repeat: true
+  - id: p1_resumed
+    name: "Stage One: Darkness' Domain (after an intermission)"
+    difficulties: [heroic, mythic]
+    start: {trigger: npc_aura_applied, ability_id: 1307662, npc_game_id: 268181}
+    repeat: true
   - id: p2
     name: "Stage Two: Last Light"
     # Kith'ix reaches 25% health. The WCL transition lands on the Eightfold Eclipse cast, 8 s after
-    # Stygian Howl stuns the raid.
-    difficulties: [heroic]
+    # Stygian Howl stuns the raid (Mythic kill: Howl at 245.7 s, phase 2 at 253.7 s).
+    difficulties: [heroic, mythic]
     start: {trigger: wcl_phase, phase: 2}
 
 mechanics:
@@ -40,8 +58,10 @@ mechanics:
     verified: false
     description: "Raid-wide ticks while the portals open and each add set arrives. It is not counted as a failure."
     # Three raid-wide ticks 2 s apart while the portals open and each add set arrives. No enemy cast is
-    # logged for it.
-    difficulties: [heroic]
+    # logged for it. Mythic: the same three ticks at 7, 9 and 11 s and every 109 s after. It killed 9
+    # players at 9.1 s in Mythic fight 9 because the raid pulled at 1 to 39% health with no shields up
+    # (the first tick left them at 1 to 22%), so it stays without a rule.
+    difficulties: [heroic, mythic]
     ability_ids: [1301668]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -58,8 +78,11 @@ mechanics:
     # player without Light's Embrace: 11 of those killed, none of the other 300 did. Each player is judged
     # per raid-wide hit, charged to the player hit: 56 failures (16, 15, 9, 8, 8 by pull). A hit in the same
     # millisecond the aura is removed counts as protected; none of the 56 lands within 51 s of an earlier
-    # removal, so the missing tolerance changes nothing here.
-    difficulties: [heroic]
+    # removal, so the missing tolerance changes nothing here. Mythic: 131 failures over 31 shockwaves; 67
+    # of those players died and no protected player did. The deep wipes end on it: 5 to 10 players killed
+    # by the shockwave at 254 s in fights 4, 7 and 11, and 10 and 12 at the first one (36 s) in fights 6
+    # and 8.
+    difficulties: [heroic, mythic]
     ability_ids: [1304424, 1304526]
     kind: unavoidable
     failure: {rule: hit_without_aura, aura_ids: [1304526]}
@@ -73,8 +96,9 @@ mechanics:
       The intermission: a raid-wide tick every second until Liadrin's Divine Radiance clears it. It is not counted as a
       failure.
     # The intermission: cast (1302951) at 100 energy, then a raid-wide tick every second (1303165, also the
-    # debuff) until Liadrin's Divine Radiance clears it 44 s later.
-    difficulties: [heroic]
+    # debuff) until Liadrin's Divine Radiance clears it 44 s later. Mythic: cast at 57 and 166 s, last
+    # tick 43 to 44 s later.
+    difficulties: [heroic, mythic]
     ability_ids: [1302951, 1303165]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -84,7 +108,7 @@ mechanics:
     name: Stygian Howl
     verified: false
     description: "Raid-wide stun that opens Stage Two. It is not counted as a failure."
-    difficulties: [heroic]
+    difficulties: [heroic, mythic]
     ability_ids: [1301110]
     kind: unavoidable
     severity: low
@@ -102,7 +126,8 @@ mechanics:
     # aggro holder: the other tank often taunts during the 4 s cast, which charged the cast's own target on
     # 6 of the 28 casts under hits_on_non_tank. The hit lands 0.25 to 0.71 s after the cast row, so the 8 s
     # window finds it and stays clear of the next cast 20 s later. 4 failures (3 in fight 6, 1 in fight 7).
-    difficulties: [heroic]
+    # Mythic: casts at 23, 43 and 66 s, then every 20 to 23 s; 5 failures over 50 casts (2 in fight 5).
+    difficulties: [heroic, mythic]
     ability_ids: [1304930, 1304946, 1304947]
     kind: avoidable
     failure: {rule: hits_on_non_target, ms: 8000}
@@ -117,8 +142,8 @@ mechanics:
       a tank took two in a row: one failure, charged to no one.
     # Debuff from Dark Devastation: more damage taken for 25 s. Casts come 20 s apart, so the tanks swap on
     # each one; a second stack means a tank took two in a row. One failure per second stack, charged to no
-    # one.
-    difficulties: [heroic]
+    # one. Mythic: 52 applications, never a second stack.
+    difficulties: [heroic, mythic]
     ability_ids: [1304948]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 1}
@@ -133,8 +158,8 @@ mechanics:
     # Pool left where Dark Devastation landed; contact damages and knocks back. The source is the
     # environment. One failure per player per contact. 30 of the 48 hits are on the two tanks, 16 of them
     # on the Dark Devastation's target within 3.5 s of its impact, so a reviewer should decide whether a
-    # tank's hit as the pool forms counts (follow-ups).
-    difficulties: [heroic]
+    # tank's hit as the pool forms counts (follow-ups). Mythic: 32 hits, 15 failures, 3 killing blows.
+    difficulties: [heroic, mythic]
     ability_ids: [1304950]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -157,6 +182,40 @@ mechanics:
     failure: {rule: debuff_duration_gt, ms: 7900}
     severity: high
 
+  - id: negation
+    name: Negation
+    verified: false
+    description: >-
+      Stage Two debuff on Kith'ix's target with three stacks; the tank removes one per Null Gate touched and must
+      clear all three before it runs out. A Negation lasting over 11.9 s is a failure charged to its tank.
+    # Mythic: applied with three stacks; each Null Gate touched removes one and sets off Explosive
+    # Restabilization. In the kill the tanks cleared all three in 7.1 and 4.0 s, so none ran out and the
+    # expiry explosion is unseen (Heroic's 1320010 is left off until a Mythic pull shows it). The 12 s
+    # duration comes from a guide, not the logs, so the 11.9 s limit is untested.
+    difficulties: [mythic]
+    ability_ids: [1318467]
+    kind: debuff
+    failure: {rule: debuff_duration_gt, ms: 11900}
+    severity: high
+
+  - id: explosive_restabilization
+    name: Explosive Restabilization
+    verified: false
+    description: >-
+      Mythic burst each time the Negation tank touches a Null Gate, hitting players near the tank. Anyone hit who
+      isn't carrying Negation stood too close: a failure charged to the player hit.
+    # Mythic: a Shadow (1318472) and a Physical (1318473) hit at each stack removal of Negation. All ten hits
+    # (five of each) in the kill landed on the two Negation tanks themselves, 0 to 3 ms after a stack
+    # removal; the last of each Negation lands 0 ms after the debuff's removal, and it gave the killing
+    # blow to both tanks. A 200 ms grace keeps the tank protected should that hit trail the removal; the
+    # next Negation comes 9 s later on the other tank. No bystander was hit, so the rule is untested.
+    difficulties: [mythic]
+    ability_ids: [1318472, 1318473]
+    kind: avoidable
+    failure: {rule: hit_without_aura, aura_ids: [1318467], grace_ms: 200}
+    cluster_window_ms: 1000
+    severity: high
+
   # -- Avoidable -------------------------------------------------------------------------------
   - id: twisted_appendage
     name: Twisted Appendage
@@ -164,7 +223,8 @@ mechanics:
     description: >-
       Tentacles that slap a marked area 3 s after they appear. Each player hit counts one failure per slap, charged to
       that player.
-    difficulties: [heroic]
+    # Mythic: 92 hits, 70 failures, 19 killing blows over 10 of the 11 pulls.
+    difficulties: [heroic, mythic]
     ability_ids: [1303685]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -179,11 +239,14 @@ mechanics:
       charged to that player, including a player dragged out by an unhealed Abyssal Grasp.
     # Debuff and damage on a player outside Liadrin's Refulgent Bulwark during the intermission. Each
     # application is a failure. A player dragged out by an Abyssal Grasp nobody healed gets one too, so
-    # that miss is counted here and under abyssal_grasp: 9 of the 21 applications (follow-ups).
-    difficulties: [heroic]
+    # that miss is counted here and under abyssal_grasp: 9 of the 21 applications (follow-ups). Mythic:
+    # 43 applications; 23 of them in fight 10, where 13 players died to it at 74 to 96 s and the raid
+    # wiped in the first intermission. Every application on both difficulties falls in the intermission
+    # phase, so the rule is limited to it.
+    difficulties: [heroic, mythic]
     ability_ids: [1303257]
     kind: avoidable
-    failure: {rule: aura_applied}
+    failure: {rule: aura_applied, phases: [intermission]}
     cluster_window_ms: 2000
     severity: high
 
@@ -195,8 +258,8 @@ mechanics:
       failure is counted until someone confirms what it is.
     # Environment damage and debuff, ticking once a second on single players. No guide names it. It follows
     # a Suffocation on the same player in most cases, so it is probably the ground outside the bulwark. No
-    # rule until someone confirms what it is.
-    difficulties: [heroic]
+    # rule until someone confirms what it is. Mythic: 197 hits and 17 killing blows over 10 pulls.
+    difficulties: [heroic, mythic]
     ability_ids: [1308670]
     kind: avoidable
     cluster_window_ms: 2000
@@ -217,6 +280,20 @@ mechanics:
     cluster_window_ms: 2000
     severity: medium
 
+  - id: null_gate
+    name: Null Gate
+    verified: false
+    description: >-
+      Stage Two: four players are marked for 5 s, then a gate opens on each and hits them. It is not counted as a
+      failure.
+    # Mythic: as on Heroic, but four players marked every 10 s (five sets in the kill). All 16 gate hits
+    # were on the marked players.
+    difficulties: [mythic]
+    ability_ids: [1308873, 1308874]
+    kind: debuff
+    cluster_window_ms: 2000
+    severity: medium
+
   - id: nullshards
     name: Nullshards
     verified: false
@@ -225,8 +302,8 @@ mechanics:
       is hit; the lethal stack is the failure instead.
     # Shards scattered by Null Gates; each contact adds a Nullify stack. No rule: the kill is the only
     # sample and 21 of 23 players were hit (78 hits), so it would charge nearly everyone. The lethal stack
-    # is the failure instead (nullify_death).
-    difficulties: [heroic]
+    # is the failure instead (nullify_death). Mythic kill: 49 hits on 22 of 25 players.
+    difficulties: [heroic, mythic]
     ability_ids: [1308881]
     kind: avoidable
     severity: medium
@@ -237,7 +314,7 @@ mechanics:
     description: >-
       Stacking debuff and DoT from Null Gates and Nullshards. Its lethal stack is counted under Nullify (lethal stack).
     # Stacking debuff (1308875) and its DoT (1308876) from Null Gates and Nullshards.
-    difficulties: [heroic]
+    difficulties: [heroic, mythic]
     ability_ids: [1308875, 1308876]
     kind: debuff
     severity: medium
@@ -248,8 +325,10 @@ mechanics:
     description: >-
       The hit that kills a player whose Nullify reached its limit. Every hit is a failure, charged to the player hit.
     # The hit that kills a player whose Nullify reached its limit. The debuff rows show 4 stacks on most
-    # of the players it killed and 5 on two; guides give 4, 5 or 6 for Heroic.
-    difficulties: [heroic]
+    # of the players it killed and 5 on two; guides give 4, 5 or 6 for Heroic. Mythic kill: 13 hits on 12
+    # players and 10 killing blows; the debuff rows show 2 stacks before 9 of the hits and 3 before 4,
+    # so the third application kills, as a guide gives for Mythic.
+    difficulties: [heroic, mythic]
     ability_ids: [1308877]
     kind: avoidable
     failure: {rule: any_hit}
@@ -262,7 +341,8 @@ mechanics:
     description: >-
       Marks three players for 6 s, after which each gets Overwhelming Fear; they should leave the group first. It is not
       counted as a failure.
-    difficulties: [heroic]
+    # Mythic: three players per cast, as on Heroic.
+    difficulties: [heroic, mythic]
     ability_ids: [1304045]
     kind: debuff
     severity: low
@@ -276,8 +356,9 @@ mechanics:
     # Fear (debuff 1304046) that screams when it ends or is dispelled, hitting the raid for less the
     # farther away the player is (1304047). Dispel it once the player is out of the group. A fear that ran
     # its full 6 s was never dispelled: 7 of 47 did, the other 40 ended within 3.5 s. Whether the player
-    # was out of the group needs positions (follow-ups).
-    difficulties: [heroic]
+    # was out of the group needs positions (follow-ups). Mythic: 15 of 82 ran the full 6.0 s; 13 killing
+    # blows, 4 of them at 96 s in fight 12.
+    difficulties: [heroic, mythic]
     ability_ids: [1304046, 1304047]
     kind: dispel
     failure: {rule: debuff_duration_gt, ms: 5900}
@@ -293,11 +374,13 @@ mechanics:
     # Intermission heal absorb on seven players at a time. Healed off, it ends early; left for its full
     # 8 s, it drags the player into the darkness. 15 of 112 ran the full 7.95 to 8.01 s (none in the kill);
     # the longest that was healed off lasted 7.6 s. Charged to the player grabbed, though the miss is the
-    # healers'.
-    difficulties: [heroic]
+    # healers'. Mythic: 3 of 144 ran the full 8.0 s (none in the kill); the longest healed off lasted
+    # 7.8 s, close under the limit. Every failure on both difficulties falls in the intermission phase,
+    # so the rule is limited to it.
+    difficulties: [heroic, mythic]
     ability_ids: [1303406]
     kind: debuff
-    failure: {rule: debuff_duration_gt, ms: 7900}
+    failure: {rule: debuff_duration_gt, ms: 7900, phases: [intermission]}
     severity: high
 
   - id: eclipse_fragment
@@ -308,8 +391,8 @@ mechanics:
       counted, as who should soak comes from a raid plan.
     # Intermission orbs that drift from the Voidscars toward Liadrin. A player who intercepts one takes a
     # stacking DoT (one ID for the damage and the debuff). Mostly the tanks and a few assigned players soak
-    # them. No rule: who should soak comes from a raid plan.
-    difficulties: [heroic]
+    # them. No rule: who should soak comes from a raid plan. Mythic: 708 hits, soaked by four players.
+    difficulties: [heroic, mythic]
     ability_ids: [1308674]
     kind: soak
     cluster_window_ms: 2000
@@ -323,7 +406,7 @@ mechanics:
       one failure, charged to no one.
     # Raid-wide DoT each time an Eclipse Fragment reaches Liadrin, which also shrinks her bulwark: three
     # times in two of the wipes, never in the kill. Every occurrence is one failure, charged to no one: 3 failures (fight 5 once,
-    # fight 8 twice).
+    # fight 8 twice). Not on Mythic yet: no Mythic pull logs it, so its ID is unchecked there.
     difficulties: [heroic]
     ability_ids: [1308675]
     kind: debuff
@@ -339,8 +422,9 @@ mechanics:
       Venomous Hulk frontal cone with a knockback. Anyone hit other than the Hulk's aggro holder fails, once per cone,
       charged to the player hit.
     # Venomous Hulk (NPC 268190) frontal cone with a knockback: cast (1302884), then two hits (1302914,
-    # 1302917). Anyone hit other than the Hulk's aggro holder fails, once per cone.
-    difficulties: [heroic]
+    # 1302917). Anyone hit other than the Hulk's aggro holder fails, once per cone. Mythic: 7 failures over
+    # 47 casts, 3 killing blows.
+    difficulties: [heroic, mythic]
     ability_ids: [1302884, 1302914, 1302917]
     kind: avoidable
     failure: {rule: hits_on_non_tank, ms: 8000}
@@ -361,6 +445,19 @@ mechanics:
     cluster_window_ms: 2000
     severity: medium
 
+  - id: voidweave
+    name: Voidweave
+    verified: false
+    description: >-
+      Voidweaver channel that puts a debuff on six random players, damaging them every second for 8 s. It is not
+      counted as a failure.
+    # Mythic: as on Heroic, but six players per channel (12 when two Voidweavers channel together).
+    difficulties: [mythic]
+    ability_ids: [1302333, 1302334, 1302336]
+    kind: debuff
+    cluster_window_ms: 2000
+    severity: medium
+
   - id: nightfall
     name: Nightfall
     verified: false
@@ -370,8 +467,9 @@ mechanics:
     # Voidweaver cast (1302705); the raid-wide hit (1302727) and the stacking debuff that raises it
     # (1302728) are logged with Kith'ix as their source. Stacks grow while a Voidweaver lives: 2 to 5 in
     # most sets, 10 in the one that wiped the raid. No rule: no source gives a stack limit
-    # (follow-ups).
-    difficulties: [heroic]
+    # (follow-ups). Mythic: up to 8 stacks; 21 killing blows, all in wipes once the raid was already
+    # falling.
+    difficulties: [heroic, mythic]
     ability_ids: [1302705, 1302727, 1302728]
     kind: debuff
     cluster_window_ms: 3000
@@ -395,6 +493,24 @@ mechanics:
     cluster_window_ms: 10000
     severity: high
 
+  - id: digestive_juices
+    name: Digestive Juices
+    verified: false
+    description: >-
+      Raid-wide stacking DoT each time a Bomber Beetle explodes. Each add set that takes the raid past 4 stacks is one
+      failure, charged to no one.
+    # Mythic: the raid popped each set's beetles together, three in the first set and four in the
+    # second, so the second set reached 4 stacks in every pull that got there, the kill included (0 to 8
+    # deaths). Heroic's limit of 3 would charge it in 10 of 11 pulls. Past 4 happened once: fight 4's
+    # third set reached 5, and 15 players died to it after an Extinguish had killed 5. The limit of 4
+    # comes from these pulls, not from a guide.
+    difficulties: [mythic]
+    ability_ids: [1302319]
+    kind: debuff
+    failure: {rule: debuff_stacks_gt, value: 4}
+    cluster_window_ms: 10000
+    severity: high
+
   - id: hatch
     name: Hatch
     verified: false
@@ -409,15 +525,66 @@ mechanics:
     kind: interrupt
     severity: medium
 
+  - id: hatch
+    name: Hatch
+    verified: false
+    description: >-
+      Mindstinger Egg cast; eggs drop when a Hulk, Voidweaver or Bomber Beetle dies and must die before it finishes.
+      Each completed cast is an egg that hatched: one failure, charged to no one.
+    # Mythic: Bomber Beetles drop eggs too (casts begin at 15 to 19 s, as the first beetles burst). Eggs
+    # can't be interrupted, so every completed cast is a failure: 12 of 237 completed, in fights 3 (5),
+    # 5 (3), 7 (1) and 11 (3), all after an intermission, and a Mindstinger reached a player within 3 s
+    # in three of those.
+    difficulties: [mythic]
+    ability_ids: [1304026]
+    kind: interrupt
+    failure: {rule: cast_completed}
+    severity: medium
+
+  - id: mindsting
+    name: Mindsting
+    verified: false
+    # Mythic: a Mindstinger (NPC 269351) from a hatched egg flies to a player and stuns them with a 5 s
+    # DoT; one ID for the damage and the debuff. 28 applications in fights 3, 5 and 11, one killing
+    # blow. No rule: the miss is the hatched egg, counted under hatch.
+    difficulties: [mythic]
+    ability_ids: [1304040]
+    kind: debuff
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: dark_frenzy
+    name: Dark Frenzy
+    verified: false
+    description: >-
+      Buff Kith'ix gives each add still alive when Suffocating Darkness begins; 1 s later the add hits the raid. Each
+      add that keeps it past 1 s is one failure, charged to no one.
+    # Mythic: Kith'ix applies the buff (1303260) to every Venomous Hulk, Voidweaver and Mindstinger alive
+    # at the Suffocating Darkness cast; each buffed add hits the raid (1303261) 1.01 to 1.03 s later and
+    # loses the buff about 0.15 s after that. Judged per add, as each one alive is a miss: fight 3 had
+    # seven buffed at 166.0 s (7 hits; the raid wiped at 167.5 s), fights 7 and 12 one Hulk each (24
+    # and 25 hits). In fights 4 and 5 a Hulk was buffed but died 0.76 s and 0.03 s later, before its
+    # hit, so ms: 1000 leaves them out. The buff lands 0 to 1 ms after the cast, inside the intermission
+    # phase, so the rule is limited to it. The Journal lists it on every difficulty; no Heroic pull shows
+    # the buff or the hit.
+    difficulties: [mythic]
+    ability_ids: [1303260, 1303261]
+    icon_ability_id: 1303261
+    kind: unavoidable
+    failure: {rule: enemy_aura_applied, ms: 1000, phases: [intermission]}
+    cluster_window_ms: 3000
+    severity: high
+
 damage_windows:
   - id: eightfold_eclipse
     name: Eightfold Eclipse
     # Stage Two raid-wide hit as each eclipse forms, about 8.6 s apart; the eighth wipes the raid. The kill
-    # saw six. expected_defensive_cooldowns is a guess (see its follow-ups).
-    difficulties: [heroic]
+    # saw six. expected_defensive_cooldowns is a guess (see its follow-ups). Mythic kill: six as well,
+    # 8.6 to 8.7 s apart from 254.8 s.
+    difficulties: [heroic, mythic]
     ability_ids: [1305876]
     cluster_window_ms: 2000
     expected_defensive_cooldowns: 1
 
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [heroic]}                 # boss on the tanks, and adds
+  - {ability_id: 1, name: Melee, difficulties: [heroic, mythic]}         # boss on the tanks, and adds
