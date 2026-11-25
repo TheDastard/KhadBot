@@ -7,15 +7,18 @@
 # Entries list the difficulties they have been checked on; add a difficulty only after checking the
 # entry against logs from it. Counts in comments are over the 14 Heroic pulls of x9bLZvAHpnm4tWF3
 # (fights 17 to 24 and 26 to 31, kill 31). Normal evidence, marked "Normal:", is over 2 Normal kills:
-# RzFgvG7xV1AHLXh6 fight 2 and 1DaN32nvrTFZKBqx fight 7.
+# RzFgvG7xV1AHLXh6 fight 2 and 1DaN32nvrTFZKBqx fight 7. Mythic evidence, marked "Mythic:", is over 29
+# Mythic pulls: 4jz8Y92Mp1RDHyc3 fights 5 to 10, 12, 14 to 17, 20, 22, 23, 25 to 33 and 35 to 39 (28 wipes,
+# deepest 15 at 0.47%; 7 and 38 last under 30 s) and the kill aD4RqQ2LCTZxmFtG fight 4 (413 s).
 #
 # Failures are charged to the player responsible, which for most rules is the player who was hit.
-# soak_count_lt and debuff_stacks_gt charge no one, and so does Noxious Blast's per_cluster rule
-# (blame by nobody).
+# soak_count_lt and debuff_stacks_gt charge no one, and neither do Noxious Blast's per_cluster rule
+# (blame by nobody) or the enemy-buff rules (Ula'tek's Dominance, Berserk). Protovenom Eruption is
+# charged to the Shifting Protovenom carrier nearest the player it hit.
 encounter_id: 3445
 name: Entombed Sentinels
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 2
+file_version: 3
 
 # WarcraftLogs reports phase transitions for this encounter: phase 1 (Stage One: Entombed Sentinels) and
 # phase 2 (Intermission: Vitriolic Stasis), alternating. The first intermission starts 46 s into the pull
@@ -23,20 +26,22 @@ file_version: 2
 # and the stage after it then repeat for as long as the pull lasts (the kill had four intermissions, the
 # longest wipes five), each repeat its own span under the same phase ID. Normal: the same phase IDs and
 # names; the first intermission starts 46.2 to 46.3 s in and each later one 91.0 s after the previous one
-# ends. Intermissions last 11 to 21 s; the kills had five (RzFgvG7xV1AHLXh6) and three.
+# ends. Intermissions last 11 to 21 s; the kills had five (RzFgvG7xV1AHLXh6) and three. Mythic: the same
+# phase IDs and names; the first intermission at 46 s in every pull that reached it, each later one 90.96 to
+# 91.02 s after the previous one ends; the kill had four, lasting 9 to 19 s.
 phases:
   - id: p1
     name: "Stage One: Entombed Sentinels"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: pull}
   - id: intermission
     name: "Intermission: Vitriolic Stasis"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: wcl_phase, phase: 2}
     repeat: true
   - id: stage
     name: "Stage One: Entombed Sentinels (after an intermission)"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: wcl_phase, phase: 1}
     repeat: true
 
@@ -49,8 +54,8 @@ mechanics:
       Stacking DoT the Breath of Ula'tek puts on every player within 40 yards every 5 s; stacks drop when the
       groups swap sides at each intermission. It is not counted as a failure.
     # One ID covers the debuff and its damage. The highest stack a player reached in a pull: median 15, 18 on
-    # the kill, 22 at most. Normal: median 17, 18 at most.
-    difficulties: [heroic, normal]
+    # the kill, 22 at most. Normal: median 17, 18 at most. Mythic: median 14, 21 on the kill, 22 at most.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1284500]
     kind: debuff
     severity: medium
@@ -62,10 +67,32 @@ mechanics:
       The Blood of Ula'tek's stacking DoT on the players near it, working as Mark of Acid does; stacks drop when
       the groups swap sides at each intermission. It is not counted as a failure.
     # Highest stack per player and pull: median 13, 18 on the kill, 21 at most. Normal: median 17, 18 for
-    # everyone but one player a kill, who kept the Blood's stacks through the swaps (39 and 45).
-    difficulties: [heroic, normal]
+    # everyone but one player a kill, who kept the Blood's stacks through the swaps (39 and 45). Mythic:
+    # median 12, 19 on the kill, 22 at most.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1284506]
     kind: debuff
+    severity: medium
+
+  - id: ulateks_dominance
+    name: Ula'tek's Dominance
+    verified: false
+    description: >-
+      Buff both Sentinels gain together when they stand close to each other outside an intermission; the tanks
+      keep them apart. Each time they gain it after the first intermission is one failure, charged to no one.
+    # From the enemy Buffs data: 1290189 on the Blood and 1290193 on the Breath, always applied in the same
+    # millisecond and refreshed every 5 s while it lasts (1 to 24 s), so only the Blood's copy is listed to
+    # count each occurrence once. Never applied during an intermission, where the Sentinels stand 9 yd apart
+    # by script. With both Sentinels sampled within 1 s of each other outside intermissions, they were
+    # within 15 yd in 30 of 56 samples while it was on and 3 of 1,201 while it was off (Heroic and Normal:
+    # 31 of 53 and 2 of 876); the range itself is not known. Mythic: 49 applications in 28 pulls; 3 come
+    # 5 s into the pull (the resets 7 and 38, and a 1 s one in 31) before the tanks have parted the
+    # Sentinels, so the rule counts only the later stages: 46, 2 on the kill. Heroic: 28 in 12 of the 14
+    # pulls, 1 on the kill. Normal: 3 (RzFgvG7xV1AHLXh6) and 2 on the kills.
+    difficulties: [heroic, normal, mythic]
+    ability_ids: [1290189]
+    kind: avoidable
+    failure: {rule: enemy_aura_applied, phases: [stage]}
     severity: medium
 
   - id: vitriolic_stasis
@@ -74,8 +101,9 @@ mechanics:
     description: >-
       Opens each intermission: the Sentinels come together and take 99% less damage. It is not counted as a
       failure.
-    # The two casts (Blood 1284588, Breath 1284606) that open each intermission.
-    difficulties: [heroic, normal]
+    # The two casts (Blood 1284588, Breath 1284606) that open each intermission. Mythic: the same casts, in
+    # the same millisecond as every WCL intermission start but one (1 ms later).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1284588, 1284606]
     kind: unavoidable
     severity: low
@@ -87,8 +115,10 @@ mechanics:
       Intermission debuff and DoT on every player; colliding with a partner so the two toxins total exactly 4
       removes both. A toxin still on its player 28 s after the Vitriolic Stasis cast becomes Cultivated Burst.
     # Debuff 1284590 and its DoT 1284813. Partners who collide lose the debuff in the same millisecond.
-    # Normal: 20 to 24 players an intermission, every pair removed 1.5 to 20.9 s after the cast.
-    difficulties: [heroic, normal]
+    # Normal: 20 to 24 players an intermission, every pair removed 1.5 to 20.9 s after the cast. Mythic: 20
+    # players (the whole raid) in 37 of 58 intermissions, fewer after deaths; removed 1.6 to 28.2 s after
+    # the cast, median 4.3 s.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1284590, 1284813]
     kind: debuff
     severity: medium
@@ -100,8 +130,9 @@ mechanics:
       Explosion on a player whose Helical Toxins was not neutralized, about 28 s after the Vitriolic Stasis
       cast. Every hit is a failure, charged to the player hit.
     # 28.0 to 28.2 s after the cast; 22 hits in 6 pulls, 11 of them killing blows. Not seen on Normal:
-    # every toxin there was neutralized well before 28 s.
-    difficulties: [heroic]
+    # every toxin there was neutralized well before 28 s. Mythic: 28.0 to 28.2 s after the cast; 30 hits in
+    # 11 pulls, 5 of them killing blows and 8 more deaths to the DoT; none on the kill.
+    difficulties: [heroic, mythic]
     ability_ids: [1284941]
     kind: avoidable
     failure: {rule: any_hit}
@@ -111,8 +142,9 @@ mechanics:
     name: Cultivated Burst (DoT)
     verified: false
     description: "One-minute DoT on a player who survived Cultivated Burst. It is not counted as a failure."
-    # Debuff 1284947 and its damage 1284948. Not seen on Normal (no Cultivated Burst).
-    difficulties: [heroic]
+    # Debuff 1284947 and its damage 1284948. Not seen on Normal (no Cultivated Burst). Mythic: 25 debuffs in
+    # 9 pulls.
+    difficulties: [heroic, mythic]
     ability_ids: [1284947, 1284948]
     kind: unavoidable
     severity: low
@@ -124,7 +156,9 @@ mechanics:
       Venom around the edge of the room that ticks once a second on players standing in it. Each player hit in
       an occurrence counts one failure, charged to that player.
     # Dealt by the environment; the same ID as on Ula'tek. Normal: one zero-damage tick in the two kills.
-    difficulties: [heroic, normal]
+    # Mythic: 512 ticks in 28 pulls (4 on the kill), 59 of them zero-damage; 14 killing blows. 144
+    # failures, 2 on the kill; the two resets under 30 s count 14 and 5.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1297338]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -140,7 +174,8 @@ mechanics:
       counted as a failure.
     # The Breath's cast that spawns a Venom Coagulation (NPC 260766), and the slime's own Contaminate cast.
     # Its damage is the contaminate damage window. Normal: the same IDs and NPC, 6 and 10 slimes a kill.
-    difficulties: [heroic, normal]
+    # Mythic: the same IDs and NPC, 8 slimes on the kill.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1284251, 1284257]
     kind: unavoidable
     severity: high
@@ -154,7 +189,10 @@ mechanics:
     # Cast (1284434) and the hit a player takes for stepping on a droplet (1284451). A cast makes 26
     # droplets (the most hits any cast produced, and the median), stepped on 2.1 to 16.2 s after it by a
     # median of 13 players. Normal: 21 to 27 hits a cast, 2.1 to 13.0 s after it, by 11 to 16 players.
-    difficulties: [heroic, normal]
+    # Mythic: 20 hits from 112 of 142 casts (21 at most), 3.1 to 14.2 s after it, by a median of 12 players.
+    # A player took 1 to 8 hits from one cast; 24 droplet deaths, 13 of them on the player's first hit, so
+    # the hit count shows no lethal threshold.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1284434, 1284451]
     kind: soak
     cluster_window_ms: 3000
@@ -167,8 +205,25 @@ mechanics:
       Raid-wide hit from each Toxic Droplet left alone, about 18 s after the cast. A cast that left any droplet
       is one failure however many exploded, charged to no one because nobody owns a droplet.
     # 18.1 to 19.1 s after the Toxic Droplets cast; 9 failures over the 14 pulls, none on the kill.
-    # Normal: 18.3 to 18.8 s after the cast; 4 failures (RzFgvG7xV1AHLXh6) and 2.
+    # Normal: 18.3 to 18.8 s after the cast; 4 failures (RzFgvG7xV1AHLXh6) and 2. Mythic has its own entry
+    # below: the blast comes sooner.
     difficulties: [heroic, normal]
+    ability_ids: [1284452]
+    kind: avoidable
+    failure: {rule: per_cluster, blame: {by: nobody}}
+    cluster_window_ms: 3000
+    severity: high
+
+  - id: noxious_blast
+    name: Noxious Blast
+    verified: false
+    description: >-
+      Raid-wide hit from each Toxic Droplet left alone, about 15 s after the cast. A cast that left any droplet
+      is one failure however many exploded, charged to no one because nobody owns a droplet.
+    # Mythic: 14.1 to 15.1 s after the Toxic Droplets cast, sooner than on Heroic and Normal. 21 failures
+    # in 18 of the 29 pulls (one on the kill), half of them hitting all 20 players; 66 killing blows, the
+    # most of any ability, so a missed droplet usually ends the attempt.
+    difficulties: [mythic]
     ability_ids: [1284452]
     kind: avoidable
     failure: {rule: per_cluster, blame: {by: nobody}}
@@ -182,8 +237,10 @@ mechanics:
       Venom that flies from the droplets to the Breath and back out, hitting players in its path. Each player
       hit in an occurrence counts one failure, charged to that player.
     # Most hits land 6 to 12 s after a Toxic Droplets cast. A 5 s window keeps the trip out and back as one
-    # occurrence. Not seen on Normal: no Living Venom hit in either kill.
-    difficulties: [heroic]
+    # occurrence. Not seen on Normal: no Living Venom hit in either kill. Mythic: 493 hits in 27 pulls (46
+    # on the kill), mostly 7 to 10 s after the cast; 14 killing blows. 337 failures in 27 pulls, 33 on
+    # the kill.
+    difficulties: [heroic, mythic]
     ability_ids: [1284209]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -197,8 +254,8 @@ mechanics:
       Tank hit; each slam on the same target raises the Breath's physical damage until it slams someone else.
       It is not counted as a failure.
     # One ID covers the cast and the damage. The logs hold no aura for the damage bonus. Normal: every 22 s,
-    # as on Heroic.
-    difficulties: [heroic, normal]
+    # as on Heroic. Mythic: every 21.8 to 22 s within a stage.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1284458]
     kind: unavoidable
     severity: low
@@ -214,8 +271,9 @@ mechanics:
     # Tank hit and cast (1284487), its stacking debuff (1284491) and the debuff's DoT (1310126). The Blood
     # casts it every 22 s, four times between intermissions (4 stacks in every stage of the kill). 2 failures
     # over the 14 pulls. Normal: the same cadence, two casts before the first intermission and 4 stacks
-    # at most; no failure.
-    difficulties: [heroic, normal]
+    # at most; no failure. Mythic: every 21.8 to 22 s within a stage, 4 stacks at most (both kill tanks);
+    # no failure in the 29 pulls.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1284487, 1284491, 1310126]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 4}
@@ -229,8 +287,9 @@ mechanics:
       Dispellable 18 s DoT on several players. No failure is counted: the guides disagree on how soon to dispel
       it.
     # Cast (1284483) and the DoT (1284471; one ID covers the debuff and its damage). See follow-ups.
-    # Normal: 4 or 5 casts a kill, 3 players each.
-    difficulties: [heroic, normal]
+    # Normal: 4 or 5 casts a kill, 3 players each. Mythic: 4 casts on the kill, 1 to 4 players a cast
+    # (median 2).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1284483, 1284471]
     kind: dispel
     severity: medium
@@ -242,8 +301,10 @@ mechanics:
       Pools left where the Blood's debuffs end, ticking about once a second on players inside. A single tick is
       a player crossing a pool; a second tick in one occurrence is a failure, charged to that player.
     # A player inside holds the debuff and takes the ticks; one ID covers both. 922 of the 1,178 debuffs lasted
-    # under 1.5 s. Not seen on Normal: no Blood Venom row in either kill.
-    difficulties: [heroic]
+    # under 1.5 s. Not seen on Normal: no Blood Venom row in either kill. Mythic: 1,304 debuffs in 27 pulls
+    # (158 ticks on the kill); 721 of 1,198 player occurrences were a single tick; 21 killing blows. 472
+    # failures in 26 pulls, 35 on the kill.
+    difficulties: [heroic, mythic]
     ability_ids: [1284210]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 1}
@@ -261,11 +322,29 @@ mechanics:
     # before mitigation split over everyone hit. With 9 or more players (56 of 67 eruptions) each takes under
     # 0.5M and 3 died; with 7 or fewer (9 eruptions) each takes 0.66M or more and 20 died. Normal: 7.7 to
     # 8.1 s after the mark, 2.6M to 3.3M split; 15 of 16 eruptions hit 8 to 14 players, and the one that hit 4
-    # killed 3 of them.
+    # killed 3 of them. Mythic has its own entry below: the soak threshold differs.
     difficulties: [heroic, normal]
     ability_ids: [1288232, 1288260, 1288282]
     kind: soak
     failure: {rule: soak_count_lt, value: 8}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: unstable_miasma
+    name: Unstable Miasma
+    verified: false
+    description: >-
+      A mark on one player erupts 8 s later, its damage split evenly among the players within 7.5 yards; the
+      Blood's group soaks it together. An eruption that hits fewer than 6 players is one failure, charged to no
+      one.
+    # Mythic: the same IDs; 101 eruptions, all 8.0 s after the mark, about 4.7M before mitigation (4.2M to
+    # 4.9M) split over a group of 10. With 8 or more players hit (78 eruptions) nobody died; with 6 or 7 (14)
+    # 2 died; with 5 or fewer (9) 12 died, so the lethal line sits lower than Heroic's 8 (which would count
+    # 23 failures here). 10 failures in 9 pulls, none on the kill.
+    difficulties: [mythic]
+    ability_ids: [1288232, 1288260, 1288282]
+    kind: soak
+    failure: {rule: soak_count_lt, value: 6}
     cluster_window_ms: 2000
     severity: high
 
@@ -275,23 +354,90 @@ mechanics:
     description: >-
       Short stacking DoT the Unstable Miasma eruption spreads among the players it hit. It is not counted as a
       failure.
-    # Debuff 1288297 and its damage 1303097. Normal: the same IDs, 3 stacks at most.
-    difficulties: [heroic, normal]
+    # Debuff 1288297 and its damage 1303097. Normal: the same IDs, 3 stacks at most. Mythic: the same IDs,
+    # 2 stacks on the kill, 8 at most.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1288297, 1303097]
     kind: debuff
     cluster_window_ms: 3000
     severity: low
+
+  # -- Mythic only ----------------------------------------------------------------------------
+  - id: shifting_protovenom
+    name: Shifting Protovenom
+    verified: false
+    description: >-
+      Puts a venom circle with a DoT on 8 players, once before the first intermission and twice in each later
+      stage; two carriers touching clear each other, while a carrier touching anyone without a circle sets off
+      Protovenom Eruption. It is not counted as a failure.
+    # Cast (1296878, by NPC 266403, which WCL names Vashnik), the debuff on 8 players 0.5 s later (1296880)
+    # and the carriers' DoT (1296882), a tick every 2 s. Casts at 36 s, then about 40 and 81 s into each
+    # later stage (95 casts). Carriers mostly lose the debuff in pairs in the same millisecond (334 of 380
+    # removals); median 2.2 s carried, at most 8.9 s on the kill. 10 killing blows to the DoT. No rule:
+    # debuff_duration_gt 10000 would count 35 holds, but 15 of them are carriers who died holding it, whose
+    # debuff WCL leaves open until a resurrection or the pull end; 20 were held alive past 10 s (follow-ups).
+    difficulties: [mythic]
+    ability_ids: [1296878, 1296880, 1296882]
+    kind: debuff
+    severity: medium
+
+  - id: protovenom_eruption
+    name: Protovenom Eruption
+    verified: false
+    description: >-
+      Blast set off where a Shifting Protovenom carrier meets a player without a circle, hitting the players
+      nearby. Each eruption is one failure, charged to the carrier standing nearest the first player without a
+      circle it hit (within 10 yards), since the bystanders it hits did nothing wrong.
+    # 285 hits in 42 occurrences over 20 pulls, none on the kill; most occurrences 2.0 to 3.5 s after the
+    # cast (before the raid has spread). An occurrence hits carriers and players without the debuff, 1 to 16
+    # players; 7 killing blows. Every occurrence hit a player without the debuff. Nearest carrier: 1.1 to
+    # 6.6 yd in 28, 7.8 to 9.7 yd in 12, none within 15 yd in 2 (charged to no one); the carrier charged was
+    # itself hit by that eruption in 39 of the 40, including all 12 past 7.5 yd, so 10 yd keeps them. 42
+    # failures in 20 pulls, 40 charged to a carrier (a rule per player hit counted 186).
+    difficulties: [mythic]
+    ability_ids: [1296962]
+    kind: avoidable
+    failure: {rule: per_cluster, blame: {by: nearest_carrier, aura_ids: [1296880], max_yd: 10}}
+    severity: high
+
+  - id: concealing_shadows
+    name: Concealing Shadows
+    verified: false
+    description: >-
+      Cast 3 s into each intermission; it hides how many orbs each player's Helical Toxins carries, so partners
+      must find each other without them. It is not counted as a failure.
+    # One cast (1297724, by NPC 266403) 3.0 s after the Vitriolic Stasis cast in all 58 intermissions. It
+    # deals no damage and leaves no aura on players.
+    difficulties: [mythic]
+    ability_ids: [1297724]
+    kind: unavoidable
+    severity: low
+
+  - id: enrage
+    name: Berserk
+    verified: false
+    description: >-
+      The Sentinels' enrage, about 420 s into the pull. Each Sentinel that enrages is one failure, charged to no
+      one: the raid did not kill it in time.
+    # Cast (26662) 420.1 to 420.6 s in, by both Sentinels in pulls 31 and 36 and by one in pull 15, the only
+    # pulls that reached it; each wiped within 17 s. The kill ended at 413 s. The same ID is the buff in the
+    # enemy Buffs data: 5 applications (one per Sentinel that enraged), never removed.
+    difficulties: [mythic]
+    ability_ids: [26662]
+    kind: unavoidable
+    failure: {rule: enemy_aura_applied}
+    severity: high
 
 damage_windows:
   - id: contaminate
     name: Contaminate
     # Raid-wide pulse every 3 s from a Venom Coagulation until the slime dies; a 4 s window keeps one
     # slime's pulses as one occurrence. expected_defensive_cooldowns is a guess (see its follow-ups).
-    # Normal: the same 3 s pulse.
-    difficulties: [heroic, normal]
+    # Normal: the same 3 s pulse. Mythic: the same 3 s pulse.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1284258]
     cluster_window_ms: 4000
     expected_defensive_cooldowns: 1
 
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [heroic, normal]}         # the Sentinels on their tanks
+  - {ability_id: 1, name: Melee, difficulties: [heroic, normal, mythic]}         # the Sentinels on their tanks

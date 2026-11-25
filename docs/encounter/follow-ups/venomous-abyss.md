@@ -91,18 +91,35 @@ Desperate Thrash 7, Deadly Venom 69, Toxin Cloud 18.
   21.5 on Normal and Mythic). No rule yet for Latent Cultist emergence, Essence Rend placement (positions) or
   Corpse Blight stacks.
 
-## Entombed Sentinels (3445), Heroic, Normal
+## Entombed Sentinels (3445), Heroic, Normal, Mythic
 
 `config/encounters/53-the_venomous_abyss/3445-entombed_sentinels.yaml`, first pass awaiting review. Failures, Heroic:
-Blood Venom 549, Living Venom 287, Deadly Venom 60, Burst 22, Miasma 9, Noxious Blast 9, Injection 2; Normal (2 kills):
-Noxious Blast 6, Miasma 1, Deadly Venom 1 (no damage); no Living or Blood Venom or Burst (toxins cleared).
+Blood Venom 549, Living Venom 287, Deadly Venom 60, Dominance 28, Burst 22, Miasma 9, Noxious Blast 9, Injection 2;
+Normal (2 kills): Noxious Blast 6, Dominance 5, Miasma 1, Deadly Venom 1 (no damage); no Living or Blood Venom or Burst
+(toxins cleared). Mythic (29 pulls): Blood Venom 472, Living Venom 337, Deadly Venom 144, Dominance 46, Protovenom
+Eruption 42, Burst 30, Noxious Blast 21, Miasma 10, Berserk 5, Injection 0; the kill: Blood Venom 35, Living Venom 33,
+Deadly Venom 2, Dominance 2, Noxious Blast 1.
 
 - **Review the thresholds**: Blood Venom `hits_per_cluster_gt 1` (is crossing pools part of the fight?) and Miasma
   `soak_count_lt 8`, Heroic-derived (Normal splits ~3M, not 4.4M; its one failure, 4 hit, killed 3); needs group sizes.
+- **Mythic Miasma `soak_count_lt 6`** is set from deaths, not a plan: of 101 eruptions on groups of 10, 8 or more hit
+  killed nobody, 6 or 7 killed 2 in 14, 5 or fewer killed 12 in 9. Heroic's 8 would count 23.
+- **Mythic Protovenom Eruption blame `max_yd: 10`** is chosen from the logs, not a guide: of 42 eruptions, 23, 30, 40
+  and 40 find a carrier at 5, 8, 10 and 15 yd (median distance about 4 yd). The charged carrier was hit by the same
+  eruption in 39 of 40, all 12 between 7.8 and 9.7 yd included. Confirm the eruption radius.
+- **Mythic Protovenom holding.** No rule for a carrier who keeps Shifting Protovenom (1296880): median 2.2 s, 8.9 s at
+  most on the kill, 10 deaths to its DoT. `debuff_duration_gt 10000` would count 35, but 15 are carriers who died
+  holding it (WCL leaves the debuff open until a resurrection or the pull end); 20 were held alive. Needs the rule to
+  end a hold at the carrier's death.
+- **Mythic Deadly Venom** counts 14 and 5 on the two resets under 30 s (4jz8Y92Mp1RDHyc3 fights 7 and 38), ticking from
+  2 s in. `phases` can't skip them: the first stage also holds 36 failures of real pulls (22 to 43 s in, and a tick
+  about 2 s in on 9 more pulls). Review whether venom during a deliberate reset should count.
 - **Unowned failures.** Noxious Blast needs droplet assignments; no blame option names Injection's debuffed tank. No
-  rule yet for Toxic Droplets, Clinging Murk, Blighted Blood (dispel timing disputed) and the marks (no limit given).
-- **Not in the logs**: Empowering Slam's bonus, Living Venom's trigger, Ula'tek's Dominance (testable from positions
-  once its range is known), Helical Toxins' starting stacks. Contaminate's `expected_defensive_cooldowns: 1` is a guess.
+  rule yet for Toxic Droplets (Mythic deaths come on the first hit as often as later, so no count limit shows),
+  Clinging Murk, Blighted Blood (dispel timing disputed) and the marks (no limit given).
+- **Not in the logs**: Empowering Slam's bonus (no enemy buff), Living Venom's trigger, Ula'tek's Dominance's range and
+  effect (its rule counts the buff; the Sentinels stood within 15 yd at about half its samples), Helical Toxins'
+  starting stacks. Contaminate's `expected_defensive_cooldowns: 1` is a guess.
 
 ## Nymrissa Wavecaller (3379), Heroic, Normal
 
