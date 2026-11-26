@@ -219,17 +219,25 @@ kills), 4 Normal pulls (two kills) and 13 Mythic pulls of one raid (one kill).
 - **Not covered:** cyst placement (positions; Surge's `expected_defensive_cooldowns: 1` is a guess) and intermission
   blow-offs (no log row). Caustic Claws and Residue have no Normal rows, so stay Heroic and Mythic.
 
-## The Twin Fangs (3421), Heroic, Normal
+## The Twin Fangs (3421), Heroic, Normal, Mythic
 
 `config/encounters/53-the_venomous_abyss/3421-the_twin_fangs.yaml`, first pass awaiting review, from 12 Heroic pulls
-(three kills) and 7 Normal pulls (two kills).
+(three kills), 7 Normal pulls (two kills) and 17 Mythic pulls (one kill).
 
-- **Ravenous Feast double soaks** (Heroic) include planned immunity soaks and a tank's survived double soaks (needs
-  a hit-type filter or raid plan); undersoaks need a soak-count field. Normal has no rule: the raid soaks together.
-- **Review the thresholds.** Coiling Ichor has no rule (needs positions); Vile Flood counts every tick (`value: 1`
+- **Ravenous Feast double soaks** (Heroic) include planned immunity soaks (immune hits still apply Feasted) and a
+  tank's survived double soaks (needs a hit-type filter or raid plan); undersoaks need a soak-count field. Normal has
+  no rule. Mythic keeps the rule but it never fired (39 Feasts, 4 to 8 per strike); no strike was undersoaked.
+- **Visceral Burst (Mythic)** counts once per completed recast of a Broodling left alone (up to 3; 38 over 17
+  pulls); a per-Broodling count needs casts grouped by caster. Rouse the Brood's cast isn't fetched.
+- **Mythic gaps:** Tainted Burst (an unspent Tainted Blood fount) never happened, so it has no ID or entry; Sanguine
+  Storm charges up to 16 hits (10 players) in the kill, so review whether every impact is avoidable on Mythic.
+- **Review the thresholds.** Coiling Ichor has no rule: bystanders stand a median 8 yd from a marked player and
+  about 5 a set are still hit after 2.5 s (16 players in the kill), so no range or delay isolates a mistake.
+  Uncoiled Wrath's 10 s limit is a guess between the kills' 8.3 and 13.3 s. Vile Flood counts every tick (`value: 1`
   would allow the early crossing guides advise); tanks may not dodge Stir the Depths, Deadly Venom and Vile Flood.
 - **Out-of-reach hits** (Spittle, Bolt) also charge non-tanks the bosses turned to as the raid died; unsoaked globules
   and Stone Breakers (14 on Normal) go to no one until a raid plan. Normal's 10-stack bursts (1303196) are uncounted.
-- **Unchecked:** Stone Breaker's stack rule fired once (Normal); no Submerge start before Sanguine Storm, Uncoiled
-  Wrath, Caustic Rain or Normal Sanguine Storm pools in the logs; Flames of Ula'tek (1310287, from Vexhul) on 2 Normal
-  wipes is unexplained (17.6% of RzFgvG7xV1AHLXh6 9's damage taken: coverage partial); Stir's cooldown count is a guess.
+- **Unchecked:** Stone Breaker's stack rule fired once on Normal and once on Mythic; no Submerge start before
+  Sanguine Storm, Caustic Rain or Normal Sanguine Storm pools in the logs; Flames of Ula'tek (1310287, from Vexhul)
+  on 2 Normal wipes is unexplained (17.6% of RzFgvG7xV1AHLXh6 9's damage taken: coverage partial); Stir's cooldown
+  count is a guess.

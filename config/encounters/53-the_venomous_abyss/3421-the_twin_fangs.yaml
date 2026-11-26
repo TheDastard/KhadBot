@@ -1,5 +1,6 @@
 # The Twin Fangs, The Venomous Abyss: Vexhul (NPC 257361) and Ithraz (NPC 257368), fought side by side, with
-# Spawns of Vexhul (NPC 264023) as adds.
+# Spawns of Vexhul (NPC 264023) as adds; on Mythic also Broodlings of Ithraz (NPC 270898) and Barbed Bulwarks
+# (NPC 269194).
 # Open gaps for this file are tracked under "The Twin Fangs" in
 # docs/encounter/follow-ups/venomous-abyss.md.
 #
@@ -9,15 +10,18 @@
 # (fights 37 to 42, kill 42), AQpRY9VNDrCGXtBF (fights 32 and 33, kill 33) and xJqFwTPH73CXMkBV (fights 32
 # and 34 to 36, kill 36). Normal is checked against 7 pulls: RzFgvG7xV1AHLXh6 (fights 9 to 14, kill 14; 9
 # is a 27 s reset) and 1DaN32nvrTFZKBqx (fight 28, a kill); "Normal:" comments give their figures.
+# Mythic is checked against 17 pulls of MPa2Tn4mhQZzRAqL (fights 2, 4 to 8 and 10 to 20, kill 20; 2 is a 26 s
+# reset); "Mythic:" comments give their figures.
 #
 # The fight is built around Eternal Venom: most of Vexhul's abilities add a permanent stack, the player dies
 # at 9 (on Normal a hit at 10 clears the stacks with a burst instead), and only Ravenous Feast takes one away.
 # So every avoidable hit below costs a stack as well as its damage. Failures are charged to the player hit,
-# except the per_cluster rules (blame by nobody) and debuff_stacks_gt, which charge no one.
+# except the per_cluster rules (blame by nobody), debuff_stacks_gt, not_interrupted and enemy_aura_applied,
+# which charge no one.
 encounter_id: 3421
 name: The Twin Fangs
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 1
+file_version: 2
 
 # WarcraftLogs reports no phases for this encounter. The bosses run one loop twice (Caustic Deluge, Stone
 # Breaker, Venomous Emergence, Coiling Ichor, Stir the Depths, Ravenous Feast, about 68 s per loop), then
@@ -26,19 +30,21 @@ file_version: 1
 # and 320 s); the third is the hard enrage, which no pull reached. Each Submerge and the loop after it are a
 # repeat under the same phase IDs. Normal: the same order and trigger casts on a loop of about 76 s;
 # Sanguine Storm at about 168 s and 356 s, Caustic Deluge 29.5 s after it; the kills ended before a third.
+# Mythic: the same order and trigger casts on a loop of 61 s; Sanguine Storm at 136 s and 291 s, Vile Flood
+# 4 s and Caustic Deluge 28 s after it; the kill (419 s) ended before a third Submerge.
 phases:
   - id: p1
     name: "Stage One: The Twin Fangs"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: pull}
   - id: submerge
     name: "Intermission: Submerge"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: boss_cast, ability_id: 1306872}   # Sanguine Storm
     repeat: true
   - id: stage
     name: "Stage One: The Twin Fangs (after a Submerge)"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: boss_cast, ability_id: 1289192}   # Caustic Deluge
     repeat: true
 
@@ -73,6 +79,21 @@ mechanics:
     kind: debuff
     severity: high
 
+  - id: eternal_venom
+    name: Eternal Venom
+    verified: false
+    description: >-
+      Permanent stacking DoT behind the fight: most of Vexhul's abilities add a stack, Ravenous Feast removes one,
+      and a stack added at 9 kills the player, who drops more Caustic Globules on the spot. It is not counted
+      itself; the hits that add stacks are.
+    # Mythic: the IDs as on Heroic. A stack-adding hit at 9 kills (23 deaths with 1292348, in 8 of the 17 pulls);
+    # in MPa2Tn4mhQZzRAqL 17 such deaths were followed within 1.5 s by 1 to 5 new globules (1289201 casts from
+    # the environment) and 1292348 hits on players nearby. Stacks above 9 appear only as pulls end. No rule.
+    difficulties: [mythic]
+    ability_ids: [1290336, 1290480, 1292348]
+    kind: debuff
+    severity: high
+
   # -- Vexhul ----------------------------------------------------------------------------------
   - id: caustic_deluge
     name: Caustic Deluge
@@ -84,8 +105,8 @@ mechanics:
     # splashes around them (1289994, a cast and its damage), each of which adds a stack and leaves a Caustic
     # Globule. A splash that hits anyone but the cast's target is that player's failure, once per Deluge.
     # Splashes land 2.0 to 6.7 s after the cast. Normal: the same, 2.0 to 6.3 s; 0 to 8 players hit by
-    # another's splash per Deluge.
-    difficulties: [heroic, normal]
+    # another's splash per Deluge. Mythic: 15 splashes per Deluge, hits 2.0 to 6.7 s after the cast.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1289192, 1289237, 1289994]
     kind: avoidable
     failure: {rule: hits_on_non_target, ms: 8000}
@@ -102,7 +123,8 @@ mechanics:
     # A Deluge gives at most 11 stacks and the tanks swap Vexhul between Deluges (about 68 s apart), so more
     # than 11 means a tank took two Deluges in a row: one failure, charged to no one (1 over the 12 pulls).
     # Normal: 11 at most per Deluge, 90 s, Deluges about 76 s apart; 1 failure (22 stacks, 1DaN32nvrTFZKBqx).
-    difficulties: [heroic, normal]
+    # Mythic: 11 at most, Deluges 61 s apart; no failure in the 17 pulls.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1310360]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 11}
@@ -118,7 +140,9 @@ mechanics:
     # A player touching a globule (1289201, dealt by the environment) soaks it alone for one stack. A Deluge
     # leaves one globule per splash; a clean set has 13 touches (11 in AQpRY9VNDrCGXtBF), 2.6 to 14.7 s after
     # the cast. Normal: 13 splashes per Deluge (14 in 1DaN32nvrTFZKBqx), touches 2.9 to 13.5 s after it.
-    difficulties: [heroic, normal]
+    # Mythic: 15 globules per Deluge, touched 1.6 to 25 s after it (Barbed Bulwarks keep them shut until broken);
+    # an Eternal Venom death drops more (logged as 1289201 casts from the environment).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1289201]
     kind: soak
     cluster_window_ms: 3000
@@ -130,13 +154,46 @@ mechanics:
     description: >-
       A globule nobody touched ruptures on the whole raid, giving everyone an Eternal Venom stack. One failure per
       rupture, charged to no one, since nobody owns a globule.
-    # Normal: ruptures in RzFgvG7xV1AHLXh6 9 and 10 and 1DaN32nvrTFZKBqx 28.
-    difficulties: [heroic, normal]
+    # Normal: ruptures in RzFgvG7xV1AHLXh6 9 and 10 and 1DaN32nvrTFZKBqx 28. Mythic: 177 hits in 11 of the 17
+    # pulls, most of them as wipes ended.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1290338]
     kind: avoidable
     failure: {rule: per_cluster, blame: {by: nobody}}
     cluster_window_ms: 3000
     severity: high
+
+  - id: blood_torrent
+    name: Blood Torrent
+    verified: false
+    description: >-
+      Channel on the Caustic Deluge target that stacks a healing absorb on them for 5 s; its blood shields the
+      Deluge's globules with Barbed Bulwarks. A tank mechanic, not counted as a failure.
+    # Mythic only: the debuff (1303230, 5 s) lands on the Caustic Deluge target with every Deluge (52 of 52), with
+    # a second debuff (1303235) reapplied about once a second while it lasts. No cast rows: the cast was not in
+    # the enemy Casts filter. No rule.
+    difficulties: [mythic]
+    ability_ids: [1303230, 1303235]
+    kind: debuff
+    severity: medium
+
+  - id: barbed_bulwark
+    name: Barbed Bulwark
+    verified: false
+    description: >-
+      Shield around each Deluge globule that hurts and knocks back a player who touches the globule before a
+      crowd-control effect breaks it. A hit on anyone but the Deluge's target is a failure, charged to the player
+      hit.
+    # Mythic only: dealt by the Barbed Bulwark NPC (269194), 29 hits in 12 of the 17 pulls, 3.7 to 12.0 s after a
+    # Deluge, 0.03 to 0.42 M each; two were killing blows (MPa2Tn4mhQZzRAqL 5 and 12). 3 of the hits, 4.0 to 4.4 s
+    # after the cast, were on the Deluge's own target, who stands among the globules: each carried the Caustic
+    # Deluge debuff (1289192) and Blood Torrent (1303230), which both last 5 s on the target. So a hit on a player
+    # carrying neither is the failure: 26 over the 17 pulls. No other hit landed on a Deluge target.
+    difficulties: [mythic]
+    ability_ids: [1307363]
+    kind: avoidable
+    failure: {rule: hit_without_aura, aura_ids: [1289192, 1303230]}
+    severity: medium
 
   - id: venomous_emergence
     name: Venomous Emergence
@@ -144,7 +201,8 @@ mechanics:
     description: >-
       Raid-wide hit that gives everyone an Eternal Venom stack as three Spawns of Vexhul surface. It is not
       counted as a failure.
-    difficulties: [heroic, normal]
+    # Mythic: cast at 36 s and every 61 s after, at the same moment as Ithraz's Rouse the Brood.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1291404, 1308122]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -159,8 +217,9 @@ mechanics:
     # A Spawn of Vexhul marks a player (debuff 1293979), then spits a line at them (cast 1291478, which names
     # the marked player; damage 1293295) 30 to 85 ms before the hit. Anyone else in the line takes a stack:
     # their failure. Spits are at least 938 ms apart, so each spit is its own occurrence. Normal: hits 0 to
-    # 66 ms after the cast; casts as little as 494 ms apart, but their hits at least 525 ms apart.
-    difficulties: [heroic, normal]
+    # 66 ms after the cast; casts as little as 494 ms apart, but their hits at least 525 ms apart. Mythic:
+    # hits 16 to 69 ms after the cast, casts at least 967 ms apart.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1291478, 1293295, 1293979]
     kind: avoidable
     failure: {rule: hits_on_non_target, ms: 500}
@@ -173,7 +232,8 @@ mechanics:
     description: >-
       Waves rolling across the platform during Stir the Depths, each hit adding an Eternal Venom stack. Any hit is
       a failure charged to the player hit, once per wave.
-    difficulties: [heroic, normal]
+    # Mythic: 7 hits in 5 of the 17 pulls.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1292807]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -188,7 +248,8 @@ mechanics:
       hit, usually a tank, or a player she turned to as the raid died.
     # Vexhul's attack on her target when they are out of her reach: 17 hits, 10 of them on a tank (2 fatal),
     # the rest on players she turned to as the raid died (6 fatal). Normal: 26 hits, 4 fatal, mostly in wipes.
-    difficulties: [heroic, normal]
+    # Mythic: 26 hits in 11 pulls; one killed a player 4.5 s into MPa2Tn4mhQZzRAqL 2.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1295107]
     kind: avoidable
     failure: {rule: any_hit}
@@ -229,6 +290,72 @@ mechanics:
     cluster_window_ms: 3000
     severity: high
 
+  - id: ravenous_feast
+    name: Ravenous Feast
+    verified: false
+    description: >-
+      Ithraz's three strikes, each split among the players in it; a soak removes one Eternal Venom stack and gives
+      Feasted for 8 s, so the raid soaks in three groups. A player hit by more than one strike of a Feast fails,
+      once per Feast.
+    # Mythic: the same IDs and strikes (0, 2 and 3.5 s after the cast). Every soaker gets Feasted (8 s); each
+    # strike hit 4 to 8 players and no player was hit by two strikes of one Feast in the 39 Feasts, so the rule
+    # never fired. No strike hit the whole raid (the undersoak punishment guides describe).
+    difficulties: [mythic]
+    ability_ids: [1290516, 1290662, 1310096]
+    kind: soak
+    failure: {rule: hits_per_cluster_gt, value: 1}
+    cluster_window_ms: 3000
+    severity: high
+
+  - id: tainted_blood
+    name: Tainted Blood
+    verified: false
+    description: >-
+      Founts each Ravenous Feast leaves that absorb healing from players beside them; the raid stands in them to
+      use them up. Not counted as a failure.
+    # Mythic only: the debuff on players at a fount (1310102), 25 to 56 applications per Feast from 2.0 to 3.5 s
+    # after the cast (none in four Feasts cast as wipes ended); one zero-damage row from Ithraz. No Tainted Burst
+    # (an unspent fount's explosion) appears in the 17 pulls, so it has no entry (follow-ups). No rule.
+    difficulties: [mythic]
+    ability_ids: [1310102]
+    kind: soak
+    cluster_window_ms: 3000
+    severity: medium
+
+  - id: rouse_the_brood
+    name: Rouse the Brood
+    verified: false
+    description: >-
+      Ithraz's raid-wide hit that brings ten Broodlings of Ithraz up around the room, each casting Visceral Burst.
+      It is not counted as a failure.
+    # Mythic only: the raid-wide hit (1308482) at 36 s and every 61 s after, beside Venomous Emergence; 20 hits per
+    # cast. Its cast was not in the enemy Casts filter. Each cast brings ten Broodlings (NPC 270898): the kill
+    # interrupted 60 Visceral Bursts over six casts.
+    difficulties: [mythic]
+    ability_ids: [1308482]
+    kind: unavoidable
+    cluster_window_ms: 3000
+    severity: medium
+
+  - id: visceral_burst
+    name: Visceral Burst
+    verified: false
+    description: >-
+      Each Broodling of Ithraz casts a raid-wide hit with a stacking DoT, again every 5 s, until it is interrupted.
+      Each cast that is not interrupted is a failure, charged to no one, so a Broodling left alone fails each time.
+    # Mythic only: the cast (1308385, also named by interrupts); the hit, debuff and DoT tick share 1308386.
+    # 523 casts begun over the 17 pulls, 38 completed: 1 to 5 in 14 of the 16 wipes, none in the kill or in
+    # MPa2Tn4mhQZzRAqL 12. A Broodling left alone recasts every 5 s (up to 3 completed casts), and each completed
+    # cast is its own raid hit (about 0.5 M per player), so each counts. Interrupts are matched to the casting
+    # Broodling, so all 38 count, including MPa2Tn4mhQZzRAqL 6 at 261.5 s and 7 at 195.5 s, where another
+    # Broodling was interrupted within 100 ms. 116 deaths to it.
+    difficulties: [mythic]
+    ability_ids: [1308385, 1308386]
+    kind: interrupt
+    failure: {rule: not_interrupted}
+    cluster_window_ms: 3000
+    severity: high
+
   - id: stone_breaker
     name: Stone Breaker
     verified: false
@@ -239,8 +366,8 @@ mechanics:
     # Three slams 3 s apart (cast 1288538); each names the players it strikes (cast 1289092, also their
     # stacking debuff, 33% more Stone Breaker damage for 90 s) and hits them (1310371). The tanks take
     # alternate sets, so a debuff past 3 stacks means one tank took two sets running: one failure, charged
-    # to no one (none over the 12 pulls).
-    difficulties: [heroic]
+    # to no one (none over the 12 pulls). Mythic: slams 2.9 to 3.0 s apart; 1 failure (4 stacks in the kill).
+    difficulties: [heroic, mythic]
     ability_ids: [1288538, 1289092, 1310371]
     kind: soak
     failure: {rule: debuff_stacks_gt, value: 3}
@@ -270,7 +397,8 @@ mechanics:
       A Stone Breaker slam that strikes nobody hits the whole raid instead. One failure per slam, charged to no
       one: the logs don't say whose turn it was.
     # Normal: 14 unsoaked slams over the 7 pulls (none on the 1DaN32nvrTFZKBqx kill), most hitting 19 to 24.
-    difficulties: [heroic, normal]
+    # Mythic: 38 hits from 3 slams, one each in MPa2Tn4mhQZzRAqL 2, 5 and 6.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1289153]
     kind: avoidable
     failure: {rule: per_cluster, blame: {by: nobody}}
@@ -282,11 +410,16 @@ mechanics:
     verified: false
     description: >-
       Debuff on several marked players with damage around each that grows as the circle shrinks over 12 s. No
-      failure is counted: every player is hit at the first tick, before the marked players have left the raid.
+      failure is counted: players near a marked one are hit for several ticks in every set, the kill most.
     # Cast (1290809), the debuff on several marked players (1290814) and the damage around each of them
-    # (1290878), which grows as the circle shrinks over 12 s. No rule: every player is hit at the first tick,
-    # before the marked players have left the raid (follow-ups). Normal: 7 or 8 marked, 12 s.
-    difficulties: [heroic, normal]
+    # (1290878), which grows as the circle shrinks over 12 s. Normal: 7 or 8 marked, 12 s. Mythic: 3 marked,
+    # 12 s, ticking every second from 1 s after the mark. No rule (follow-ups). Mythic positions: a hit player
+    # without the debuff stood a median 8 yd from the nearest marked one at every tick (90% within 11 yd early,
+    # 8.5 yd by 8 s), so any such hit is inside a circle. 7 of them a set (median) are hit in the first 2.5 s,
+    # and about 5 a set still later: past 2.5 s (hit_without_aura with min_age_ms 2500 and a 12 yd range from
+    # the marked players) gives 230 over the 17 pulls, 32 in the kill, where 16 players were hit late. A 3 yd
+    # range gives 22, but nothing in the logs ties the circle to 3 yd.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1290809, 1290814, 1290878]
     kind: debuff
     cluster_window_ms: 3000
@@ -300,7 +433,8 @@ mechanics:
       crossing a pool; a second tick in one occurrence is a failure, charged to that player.
     # Pools left where Coiling Ichor expires, for 2 min; one ID covers the tick and the slow. A single tick is
     # a player crossing a pool (157 of 212 runs of ticks), so a second tick in one occurrence is the failure.
-    difficulties: [heroic, normal]
+    # Mythic: 73 ticks in 13 pulls.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1292552]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 1}
@@ -315,7 +449,8 @@ mechanics:
       hit, usually a tank, or a player he turned to as the raid died.
     # Ithraz's attack on his target when they are out of his reach; as Concentrated Spittle (19 hits, 13 of
     # them on a tank, 1 fatal; 6 on other players, 5 fatal). Normal: 18 hits, 4 fatal, mostly in wipes.
-    difficulties: [heroic, normal]
+    # Mythic: 6 hits; one killed a player 5.2 s into MPa2Tn4mhQZzRAqL 2.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1295115]
     kind: avoidable
     failure: {rule: any_hit}
@@ -330,7 +465,8 @@ mechanics:
       stack. Any hit is a failure charged to that player, once per sweep.
     # Vexhul's sweeping beam during Submerge: cast (1294293) and the hit and debuff (1294605), every 0.5 s
     # while a player stands in it, each adding a stack. Any hit is the player's failure, once per sweep.
-    difficulties: [heroic, normal]
+    # Mythic: cast 4 s after Sanguine Storm; 42 hits in 10 pulls.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1294293, 1294605]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -344,7 +480,8 @@ mechanics:
       Ithraz's gore impacts during Submerge, hitting players within 4 yd. Every hit is a failure, charged to the
       player hit.
     # Ithraz's gore impacts during Submerge: cast (1306872) and the hit on players within 4 yd (1306876).
-    difficulties: [heroic, normal]
+    # Mythic: 107 hits in 10 pulls.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1306872, 1306876]
     kind: avoidable
     failure: {rule: any_hit}
@@ -357,8 +494,8 @@ mechanics:
       Short pools Sanguine Storm leaves that tick on and slow players in them. A second tick in one occurrence is
       a failure, charged to that player.
     # The short pools Sanguine Storm leaves (1306925, tick and slow); as Congealed Gore, a second tick in one
-    # occurrence is the failure. Never on Normal: no 1306925 row in the 7 pulls.
-    difficulties: [heroic]
+    # occurrence is the failure. Never on Normal: no 1306925 row in the 7 pulls. Mythic: 29 ticks in 10 pulls.
+    difficulties: [heroic, mythic]
     ability_ids: [1306925]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 1}
@@ -372,20 +509,39 @@ mechanics:
       Slick left by the Submerge impacts that ticks and raises damage taken. A second tick in one occurrence is a
       failure, charged to that player.
     # Slick left by the Submerge impacts (1309471, tick and a damage-taken debuff); as the pools, a second tick
-    # in one occurrence is the failure.
-    difficulties: [heroic, normal]
+    # in one occurrence is the failure. Mythic: 1 tick, 26 debuffs.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1309471]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 1}
     cluster_window_ms: 2000
     severity: medium
 
+  # -- Both bosses -----------------------------------------------------------------------------
+  - id: uncoiled_wrath
+    name: Uncoiled Wrath
+    verified: false
+    description: >-
+      Buff the surviving twin gains when the other dies, stacking every 3 s and raising its damage. Kept past
+      10 s, the twins died too far apart: one failure, charged to no one.
+    # A buff on the surviving boss (1308711) from the enemy Buffs data, applied 19 to 38 ms before the other's
+    # death and stacking every 3 s to the kill; never in a wipe. Kills, from the first death to the second:
+    # Heroic 1.9, 2.3 and 8.3 s; Normal 3.4 and 13.3 s (1DaN32nvrTFZKBqx 28); Mythic 35.0 s (12 stacks). With
+    # 6 to 9 stacks in the Mythic kill Ithraz's Rouse the Brood hit for 3.4 times as much (674k against 198k
+    # before mitigation) and his melee for up to 4.7 times. The 10 s limit sits between the kills' 8.3 and
+    # 13.3 s: 1 failure on Normal and 1 on Mythic.
+    difficulties: [heroic, normal, mythic]
+    ability_ids: [1308711]
+    kind: unavoidable
+    failure: {rule: enemy_aura_applied, ms: 10000}
+    severity: high
+
   # -- Arena -----------------------------------------------------------------------------------
   - id: toxic_fumes
     name: Toxic Fumes
     verified: false
     description: "Raid-wide damage every 2 s for the whole fight from the environment. It is not counted as a failure."
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1294976]
     kind: unavoidable
     severity: low
@@ -397,8 +553,8 @@ mechanics:
       Venom around the platform that ticks once a second on players standing in it. Each player hit in an
       occurrence counts one failure, charged to that player.
     # The venom around the platform, dealt by the environment once a second to a player standing in it (the
-    # same ID as on Ula'tek).
-    difficulties: [heroic, normal]
+    # same ID as on Ula'tek). Mythic: 235 ticks in 14 pulls.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1297338]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -410,17 +566,23 @@ damage_windows:
     name: Stir the Depths
     # Cast (1290956) and the raid-wide pulse every 2 s for 6 s (1292806), twice per loop; a 3 s window keeps
     # one cast's pulses as one occurrence. expected_defensive_cooldowns is a guess (see its follow-ups).
-    # Normal: the same pulses, 0 to 6 s after each cast.
-    difficulties: [heroic, normal]
+    # Normal: the same pulses, 0 to 6 s after each cast. Mythic: the same, twice per 61 s loop.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1290956, 1292806]
     cluster_window_ms: 3000
     expected_defensive_cooldowns: 1
 
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [heroic, normal]}                     # both bosses on their tanks
-  - {ability_id: 1310211, name: Ravenous Feast, difficulties: [heroic]}              # immune-only rows of a Feast hit
+  - {ability_id: 1, name: Melee, difficulties: [heroic, normal, mythic]}             # both bosses on their tanks
+  - {ability_id: 1310211, name: Ravenous Feast, difficulties: [heroic, mythic]}      # immune-only rows of a Feast hit
   - {ability_id: 1290654, name: Ravenous Feast, difficulties: [heroic]}              # immune-only rows of a Feast hit
   - {ability_id: 1289154, name: Stone Breaker, difficulties: [heroic, normal]}       # immune-only row of a slam
   - {ability_id: 1307764, name: Venomous Emergence, difficulties: [heroic, normal]}  # immune-only rows of the raid hit
-  # One immune-only row (1DaN32nvrTFZKBqx 28 at 210.2 s, 6 s before a slam): not tied to a cast.
-  - {ability_id: 1302772, name: Stone Breaker, difficulties: [normal]}
+  # One immune-only row (1DaN32nvrTFZKBqx 28 at 210.2 s, 6 s before a slam): not tied to a cast. Mythic: three
+  # such rows, each 6.3 s before a slam.
+  - {ability_id: 1302772, name: Stone Breaker, difficulties: [normal, mythic]}
+  # Mythic: an immune-only row from the environment beside a Barbed Bulwark hit (MPa2Tn4mhQZzRAqL 20).
+  - {ability_id: 1307538, name: Barbed Bulwark, difficulties: [mythic]}
+  # Mythic: Hatchlings of Vexhul (NPC 269071), seen only in the 26 s reset MPa2Tn4mhQZzRAqL 2, where the raid was
+  # fighting them beside the bosses (14 hits, 2 deaths); no guide lists them as part of the encounter.
+  - {ability_id: 1303375, name: Spew Venom, difficulties: [mythic]}
