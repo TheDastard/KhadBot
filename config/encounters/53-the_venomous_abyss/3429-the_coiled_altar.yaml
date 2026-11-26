@@ -7,32 +7,38 @@
 # entry against logs from it. Counts in comments are over 35 Heroic pulls (one kill) from four reports;
 # "Normal:" counts are over 13 Normal pulls (one kill) from reports 6xHBTkhGXbL3CdMD (fights 22-25 and
 # 27-32) and 1DaN32nvrTFZKBqx (fights 31-33), of which 9 reach Stage Two and 3 Stage Three.
+# "Mythic:" counts are over 12 Mythic pulls of one raid night, all after the 2026-11-05 nerf:
+# Q2NkYbBfyg7c9x6F fights 3-6 and 9-16 (11 wipes and the kill, fight 16), of which 7 reach Stage Two
+# and 5 Stage Three. The report's enemy casts were fetched only for the ability IDs already in this
+# file, so Mythic-only entries rest on damage and aura rows.
 #
 # Failures are charged to the player responsible, for most rules the player who was hit. Soak, interrupt
 # and stack rules count one failure per occurrence and charge no one.
 encounter_id: 3429
 name: The Coiled Altar
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 2
+file_version: 3
 
 # WarcraftLogs reports phase transitions for this encounter (phase IDs 1-4). Stage Two starts when Zul'jan
 # (NPC 257911) falls, the intermission when Hex Lord Malacrass (NPC 259854) does.
+# Mythic: same phase IDs; Stage Two at 141.8 to 148.2 s, the intermission at 296.2 to 331.5 s, Stage Three
+# at 335.0 to 369.9 s.
 phases:
   - id: p1
     name: "Stage One: Serpent's Bargain"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: pull}
   - id: p2
     name: "Stage Two: Usurper's Reprisal"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: wcl_phase, phase: 2}
   - id: intermission
     name: "Intermission: The Claimed Vessel"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: wcl_phase, phase: 3}
   - id: p3
     name: "Stage Three: Coiled Union"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: wcl_phase, phase: 4}
 
 mechanics:
@@ -43,7 +49,8 @@ mechanics:
     description: "Malacrass's raid-wide Shadow damage for the whole fight. It is not counted as a failure."
     # Malacrass's raid-wide Shadow damage for the whole fight; one cast (1288624) at the pull.
     # Normal: one cast about 8 s into Stage Two in each of the 9 pulls that reach it.
-    difficulties: [heroic, normal]
+    # Mythic: one cast 8 to 9 s into Stage Two in each of the 7 pulls that reach it.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1288635, 1288624]
     kind: unavoidable
     severity: low
@@ -56,7 +63,9 @@ mechanics:
       failure.
     # Toxic Deluge (cast 1299960) spawns venom globules; each pulses the raid until it is destroyed.
     # Normal: 48 Toxic Deluge casts over 13 pulls.
-    difficulties: [heroic, normal]
+    # Mythic: 52 Toxic Deluge casts over 12 pulls, at 2, 45, 87 and 130 s of Stage One and about every 40 to 60 s of
+    # Stage Three.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1282408, 1299960]
     kind: unavoidable
     severity: medium
@@ -77,6 +86,21 @@ mechanics:
     cluster_window_ms: 2000
     severity: low
 
+  - id: toxic_deluge
+    name: Toxic Deluge (impact)
+    verified: false
+    description: >-
+      Hits a player on some Toxic Deluge casts, read as the globules landing. Every hit is a failure charged to the
+      player hit; no guide describes it, so the rule is a first reading.
+    # Mythic: 1300137 hits 9 times (up to 3 players at once) and 1309279 (Mythic only) 9 times, one player each,
+    # about 3 s after the first or third Deluge (5 and 90 s). 18 failures over 9 pulls (1 to 5 a pull).
+    difficulties: [mythic]
+    ability_ids: [1300137, 1309279]
+    kind: avoidable
+    failure: {rule: any_hit}
+    cluster_window_ms: 2000
+    severity: low
+
   - id: volatile_venom
     name: Volatile Venom
     verified: false
@@ -88,12 +112,33 @@ mechanics:
     # drops a fresh globule. A player hit while carrying none is a bystander the carrier failed to keep clear
     # of: 1,644 of 7,083 hits, 701 failures once each player is judged once per cluster at their first hit.
     # Normal: 4,119 hits, 436 debuffs, 452 failures (12 to 87 a pull).
-    difficulties: [heroic, normal]
+    # Mythic: 1,485 hits, 171 debuffs, 231 failures (7 to 41 a pull).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1282288, 1282419]
     kind: debuff
     failure: {rule: hit_without_aura, aura_ids: [1282419]}
     cluster_window_ms: 2000
     severity: medium
+
+  - id: mutagenic_venom
+    name: Mutagenic Venom
+    verified: false
+    description: >-
+      A player carrying a Virulent Mutation pulses heavy damage on players within 8 yards, and touching other globules
+      sets off a chain of Venom Ruptures. A player hit while carrying none is a bystander the carrier failed to keep
+      clear of: one failure per occurrence, charged to the player hit.
+    # Mythic only: some Deluge globules are Virulent Mutations (NPC 271982); picking one up gives Mutagenic Venom
+    # (debuff 1310498, 5 s; 157 over 10 pulls), which pulses 1310691 on players nearby: 1,021 hits, 840 of them on
+    # carriers, 3 killing blows. 65 failures (0 to 15 a pull), none on a carrier or within 1 s of its debuff ending.
+    # A carrier touching other globules sets off a Venom Rupture chain: in Q2NkYbBfyg7c9x6F 4 a pickup at 121.5 s was
+    # followed by Rupture on 18 players and 8 deaths at 122.3 s; in 6, 12 Rupture deaths at 87.1 s (24 stacks). No
+    # rule charges that yet (follow-ups).
+    difficulties: [mythic]
+    ability_ids: [1310691, 1310498]
+    kind: debuff
+    failure: {rule: hit_without_aura, aura_ids: [1310498]}
+    cluster_window_ms: 2000
+    severity: high
 
   - id: venom_rupture
     name: Venom Rupture
@@ -103,7 +148,9 @@ mechanics:
       failure is counted, as no source gives a stack count that is too many.
     # Stacking raid-wide DoT, one stack per globule destroyed (up to 16 seen). Zul'jan's fall destroys every
     # globule left. No source gives a stack count that is too many, so there is no rule.
-    difficulties: [heroic]
+    # Mythic: debuff and stacking ticks as on Heroic; 54 killing blows. Stacks peak at 10 or 11 at Zul'jan's fall in the
+    # 7 pulls that reach it, and only the two Mutagenic Venom chains go higher (24 and 60).
+    difficulties: [heroic, mythic]
     ability_ids: [1299838]
     kind: debuff
     cluster_window_ms: 3000
@@ -133,7 +180,9 @@ mechanics:
     # the debuff and the tick. One tick is allowed for stepping out: of 450 debuffs, 142 ended before a
     # tick and 115 after one.
     # Normal: 190 debuffs, 403 ticks, 74 failures.
-    difficulties: [heroic, normal]
+    # Mythic: 489 debuffs, 1,496 ticks, 172 failures (3 to 21 a pull, 15 to 19 players in each pull past 2 minutes),
+    # nearly all in the second Fangs (89 to 107 s; follow-ups).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1283290]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 1}
@@ -149,7 +198,8 @@ mechanics:
     # Zul'jan throws axes (cast 1283832, hit 1283840) that then wander the room (Axegrinder, NPC 260474,
     # cast 1283841) and hit whoever they touch (damage and a sub-second debuff, 1285017).
     # Normal: 1,710 hits, 337 failures (15 to 58 a pull).
-    difficulties: [heroic, normal]
+    # Mythic: 1,706 hits, 437 failures (26 to 65 a pull); the axes no longer despawn.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1285017, 1283832, 1283840, 1283841]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -166,7 +216,8 @@ mechanics:
     # a Poison dispel removes it. 191 dispels over 419 debuffs; 222 ran 13 s or longer. No source says how
     # long is too long, so there is no rule.
     # Normal: 70 dispels over 106 debuffs.
-    difficulties: [heroic, normal]
+    # Mythic: 29 casts, 57 debuffs.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1306906, 1282287]
     kind: dispel
     cluster_window_ms: 2000
@@ -183,7 +234,10 @@ mechanics:
     # among the players within 9 yards, who take the soak debuff (1307425, 100 s). Both guides ask for at
     # least 5 soakers. 35 soaks: 31 had 19 to 24 soakers, the others 6, 5, 3 and 2; the soakers died in
     # the last two, and only the soak of 2 was followed by Execution.
-    difficulties: [heroic]
+    # Mythic: Guillotines at 46 and 132 s, 17 soaks: 9 or 10 soakers on the first, 6 or 7 on the second; 128 soak
+    # debuffs; no Execution, no failure. In every pull a Hunter and a Paladin soak both under an immunity (0 damage,
+    # soak debuff stacked); in 13 a third player soaked both, took 829k and died (follow-ups).
+    difficulties: [heroic, mythic]
     ability_ids: [1283594, 1283489, 1283485, 1307425]
     kind: soak
     failure: {rule: soak_count_lt, value: 5}
@@ -213,6 +267,7 @@ mechanics:
       itself.
     # Raid-wide hit that follows a failed Guillotine soak (once, 19 players); the cost of that failure.
     # Normal: once, 23 players, after the soak of 4.
+    # Not on Mythic yet: every Mythic Guillotine soak had 6 or more soakers.
     difficulties: [heroic, normal]
     ability_ids: [1283606]
     kind: unavoidable
@@ -228,7 +283,8 @@ mechanics:
     # Eruption after the Guillotine: Widow's Kiss (1283623) within 50 yards, the smaller Widow's Touch
     # (1283631) beyond.
     # Normal: Widow's Touch hits 276 times and Widow's Kiss twice.
-    difficulties: [heroic, normal]
+    # Mythic: Widow's Touch hits 338 times and Widow's Kiss once.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1283623, 1283631]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -244,7 +300,9 @@ mechanics:
     # 1299296, soak debuff 1307652 (a healing absorb). 10 soaks: 7 had 9 to 18 soakers, the others 3, 2
     # and 1; the soaks of 2 and 1 were followed by Grim Execution.
     # Not on Normal: no cast in the 3 Normal pulls that reach Stage Three.
-    difficulties: [heroic]
+    # Mythic: 7 casts in 4 pulls; soaks of 12, 10, 10, 10, 9 and 2 (Q2NkYbBfyg7c9x6F 13, 457 s, followed by Grim
+    # Execution, 11 killing blows); one cast in 5 (358 s, raid mostly dead) hit no one. 1 failure.
+    difficulties: [heroic, mythic]
     ability_ids: [1299296, 1299267, 1299266, 1307652]
     kind: soak
     failure: {rule: soak_count_lt, value: 5}
@@ -257,7 +315,8 @@ mechanics:
     description: "Raid-wide hit that follows a failed Grim Guillotine soak. It is not counted as a failure itself."
     # Raid-wide hit that follows a failed Grim Guillotine soak.
     # Not on Normal (no Grim Guillotine there).
-    difficulties: [heroic]
+    # Mythic: 19 hits, after the soak of 2 in fight 13 and the empty soak in fight 5.
+    difficulties: [heroic, mythic]
     ability_ids: [1299301]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -272,7 +331,8 @@ mechanics:
     # Eruption after the Grim Guillotine: Death's Embrace (1299396) within 50 yards, Death's Whisper
     # (1299401) beyond.
     # Not on Normal (no Grim Guillotine there).
-    difficulties: [heroic]
+    # Mythic: Death's Whisper hits 100 times and Death's Embrace 3.
+    difficulties: [heroic, mythic]
     ability_ids: [1299396, 1299401]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -289,7 +349,8 @@ mechanics:
       cast, charged to the player hit.
     # Zul'jan's frontal; one ID for the cast and the hit. 173 casts hit one player 156 times.
     # Normal: 50 casts hit 82 times, 36 killing blows; 38 failures.
-    difficulties: [heroic, normal]
+    # Mythic: 63 casts hit 67 times, 2 killing blows; 6 failures.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1299684]
     kind: avoidable
     failure: {rule: hits_on_non_tank, ms: 8000}
@@ -306,7 +367,8 @@ mechanics:
     # swap, or a player stood in two.
     # Normal: 16 failures, all in report 6xHBTkhGXbL3CdMD, where the first stack outlasts the third Sever (38 s
     # later); none in the other report, where it ends after 33 s as on Heroic.
-    difficulties: [heroic, normal]
+    # Mythic: 4 failures, 2 each in Q2NkYbBfyg7c9x6F 4 and 9.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1301690]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 1}
@@ -321,7 +383,8 @@ mechanics:
       that cast it fails, once per cast, charged to the player hit.
     # Stage Three's Sever (Shadow); also applies Gravebound. Every cast in the logs is Zul'jan's.
     # Normal: 14 casts hit 19 times, 7 failures.
-    difficulties: [heroic, normal]
+    # Mythic: 11 casts hit 11 times, no failure.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1307292]
     kind: avoidable
     failure: {rule: hits_on_non_tank, ms: 8000}
@@ -332,7 +395,8 @@ mechanics:
     name: Blighted Sever (stacks)
     verified: false
     description: "Stacking debuff from Blighted Sever. A second stack is one failure per occurrence, charged to no one."
-    difficulties: [heroic, normal]
+    # Mythic: 1 failure (Q2NkYbBfyg7c9x6F 13).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1307403]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 1}
@@ -350,7 +414,8 @@ mechanics:
     # hit one player 42 times. No rule: Malacrass never melees, so the logs don't name his tank
     # (follow-ups).
     # Normal: 16 casts hit 22 times; 1307967 is not seen.
-    difficulties: [heroic, normal]
+    # Mythic: 27 casts hit 30 times; 613 DoT ticks (1312630).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1286620, 1312630, 1307967]
     kind: unavoidable
     cluster_window_ms: 2000
@@ -360,7 +425,8 @@ mechanics:
     name: Soul Sever (stacks)
     verified: false
     description: "Stacking debuff from Soul Sever. A second stack is one failure per occurrence, charged to no one."
-    difficulties: [heroic, normal]
+    # Mythic: 28 debuffs, 2 failures (Q2NkYbBfyg7c9x6F 12).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1307959]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 1}
@@ -373,7 +439,7 @@ mechanics:
     description: >-
       Zul'jan's melee consumes the toxin Fangs of the Coiled Altar builds on him, causing damage spikes on the tank. It
       is not counted as a failure.
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1300322]
     kind: unavoidable
     severity: low
@@ -385,7 +451,8 @@ mechanics:
       Stage Three Shadow DoT that Zul'jan's melee stacks on his tank after Defilement. It is not counted as a failure.
     # Stage Three: Zul'jan's melee stacks a Shadow DoT on his tank (up to 16 seen) after Defilement.
     # Normal: 22 applications over 3 pulls.
-    difficulties: [heroic, normal]
+    # Mythic: 18 applications over 4 pulls.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1298795]
     kind: debuff
     severity: medium
@@ -394,7 +461,7 @@ mechanics:
     name: Dread Bolt
     verified: false
     description: "Malacrass's filler cast on one player. It is not counted as a failure."
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1307184]
     kind: unavoidable
     severity: low
@@ -409,7 +476,8 @@ mechanics:
     # Mind control (cast 1285643, debuff 1297445) that walks players off the edge until its shield is
     # broken; each player freed leaves a Manifestation of Dread.
     # Normal: 27 casts, 118 debuffs.
-    difficulties: [heroic, normal]
+    # Mythic: 33 casts, 99 debuffs.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1285643, 1297445]
     kind: debuff
     severity: high
@@ -422,7 +490,8 @@ mechanics:
       is counted.
     # Ghost (NPC 261218) fixated on a player (Unnerving Fixation, 1285911); it moves only while unwatched
     # (Unassailable, 1285847) and re-applies Dreadmarch if it reaches them.
-    difficulties: [heroic]
+    # Mythic: no Despair; 96 of 99 Dreadmarch debuffs land within 3 s of a cast, so ghosts rarely reach their player.
+    difficulties: [heroic, mythic]
     ability_ids: [1285911, 1285847]
     kind: debuff
     severity: medium
@@ -440,6 +509,21 @@ mechanics:
     ability_ids: [1285911, 1285847]
     kind: debuff
     severity: medium
+
+  - id: malevolent_resonance
+    name: Malevolent Resonance
+    verified: false
+    description: >-
+      Two Manifestations of Dread touching each other hurt both players they are fixated on until they part.
+      Each debuff is one failure, charged to that player for letting their ghost reach another.
+    # Mythic only: two ghosts touching put a debuff (1310744) on both fixated players and hit them (1312132) every
+    # second until they part. Twice, two players each (Q2NkYbBfyg7c9x6F 9 at 326.6 s, 15 at 322.6 s): 15 hits, 1 killing
+    # blow; 4 failures.
+    difficulties: [mythic]
+    ability_ids: [1312132, 1310744]
+    kind: avoidable
+    failure: {rule: aura_applied}
+    severity: high
 
   - id: despair
     name: Despair
@@ -460,17 +544,22 @@ mechanics:
     name: Gloombomb
     verified: false
     description: >-
-      Three players explode for 15 yards and take Gravebound. A player hit twice by one cast stood in another's bomb: a
-      failure charged to that player. Bystanders hit once are not charged yet.
+      Three players explode for 15 yards and take Gravebound, and so does every other player the blast hits. A player
+      hit without carrying a bomb stood too close to a carrier: one failure per cast, charged to that player.
     # Three players (cast 1310882, debuff 1310881, 5 s) explode for 15 yards (1310883) and take Gravebound.
-    # A player hit twice by one cast stood in another's bomb. 70 of 330 hits landed on players without the
-    # debuff, but hit_without_aura can't charge those: the bomb's damage lands 1 ms or more after the carrier's
-    # debuff is removed, so it would charge the carriers too (follow-ups).
-    # Normal: 19 casts, 56 debuffs, 80 hits, 4 failures.
-    difficulties: [heroic, normal]
+    # The blast lands 0 to 86 ms after the carrier's debuff is removed (216 hits; none 100 to 1,500 ms after), so
+    # a 200 ms grace keeps carriers safe. 70 of 330 hits landed on players without the debuff, every one of whom
+    # also took Gravebound: 69 failures. Carriers caught in each other's blast are not charged (9 under the earlier
+    # two-hits rule; follow-ups).
+    # Normal: 19 casts, 56 debuffs, 80 hits; 29 on players without the debuff, 25 failures.
+    # Mythic: 4 players a cast (37 casts, 148 debuffs), 165 hits, blast 0 to 18 ms after the debuff; 17 hits on
+    # players without it, 16 failures (Q2NkYbBfyg7c9x6F 9: 1, 13: 4, 14: 1, 15: 7, the kill: 3). Raids stack carriers
+    # on Soulcoilers on purpose to break Spirit Shield, so carriers hit by each other are not failures here. The two
+    # Gravebound expiry deaths in 15 (500 s) were bystanders of the Gloombomb at 487 s.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1310883, 1310882, 1310881]
     kind: avoidable
-    failure: {rule: hits_per_cluster_gt, value: 1}
+    failure: {rule: hit_without_aura, aura_ids: [1310881], grace_ms: 200}
     cluster_window_ms: 3000
     severity: medium
 
@@ -482,7 +571,7 @@ mechanics:
       collect; it ticks while it lasts. Running out is counted under Gravebound (expired).
     # Debuff (1286837) from Soul Sever, Blighted Sever and Gloombomb: the player's soul shatters into
     # fragments they must collect; it ticks (1308330) while it lasts.
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1286837, 1308330]
     kind: debuff
     cluster_window_ms: 2000
@@ -496,7 +585,9 @@ mechanics:
       player hit.
     # The lethal hit when Gravebound runs out with fragments uncollected: all 46 hits killed.
     # Normal: 39 hits, all killing blows.
-    difficulties: [heroic, normal]
+    # Mythic: 3 hits, all killing blows: one in Q2NkYbBfyg7c9x6F 12, and a tank and a healer at 500 s in 15, both from
+    # one Gloombomb at 487 s.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1297906]
     kind: avoidable
     failure: {rule: any_hit}
@@ -511,7 +602,8 @@ mechanics:
     # Spiteful Soulcoiler (NPC 261521, summoned by Spiritcackle) raid-wide fear; one ID for the cast and
     # the fear debuff. 164 casts begun, 88 interrupted, 12 completed.
     # Not on Normal: no Spiritcackle, Wail of Terror or Retaliatory Malice in the 9 Normal pulls that reach Stage Two.
-    difficulties: [heroic]
+    # Mythic: 113 casts begun, 80 interrupted, 4 completed (4 failures).
+    difficulties: [heroic, mythic]
     ability_ids: [1286399]
     kind: interrupt
     failure: {rule: not_interrupted}
@@ -526,10 +618,30 @@ mechanics:
     # Spiritcackle (1286441) summons the add. Retaliatory Malice (cast 1308311, damage 1308323) chips the
     # raid while it lives; 1308011 is the Wail of Terror cast logged as it blinks away after an interrupt.
     # Not on Normal (see Wail of Terror).
-    difficulties: [heroic]
+    # Mythic: 32 Spiritcackle casts, 662 Retaliatory Malice hits (3 killing blows).
+    # Consumed by Resentment (1315202, an enemy buff) lands on a Soulcoiler still alive about 45 s after it spawns,
+    # a few seconds before a completed Wail of Terror: once on Heroic (cRCyqxhkWQvfLF1a 7) and once on Mythic
+    # (Q2NkYbBfyg7c9x6F 14). Too few to judge; the Wail is counted already.
+    difficulties: [heroic, mythic]
     ability_ids: [1308323, 1308311, 1286441, 1308011]
     kind: unavoidable
     cluster_window_ms: 2000
+    severity: medium
+
+  - id: spirit_shield
+    name: Spirit Shield
+    verified: false
+    description: >-
+      Two-stack shield on each Spiteful Soulcoiler, broken by Gloombomb carriers exploding on it. A shield kept longer
+      than 15 s means a bomb missed the add: one failure, charged to no one.
+    # Mythic only: every Soulcoiler spawns with the shield (enemy buff 1309105; 32 over 12 pulls). Each stack ends
+    # within 1 ms of a Gloombomb blast, at 7.5, 9.2 or 11.5 s after the spawn in every pull, the kill included. Twice
+    # a blast missed and one stack stayed: Q2NkYbBfyg7c9x6F 14 (37.2 s; the add lived 55.8 s and gained Consumed by
+    # Resentment) and 12 (still on at the wipe, 37.6 s). 2 failures; 10 s would count the scripted 11.5 s breaks.
+    difficulties: [mythic]
+    ability_ids: [1309105]
+    kind: soak
+    failure: {rule: enemy_aura_applied, ms: 15000}
     severity: medium
 
   - id: eternal_nightfall
@@ -542,7 +654,9 @@ mechanics:
     # interrupt, 25 times). The cast row marks a channel that went through: 9 times, 95 killing blows.
     # Suffocating Darkness (1286947) absorbs healing while the shield holds.
     # Normal: 13 channels begun, 11 broken, 1 went through (6 killing blows), 1 cut short by the wipe.
-    difficulties: [heroic, normal]
+    # Mythic: 18 channels begun, 15 broken, 3 went through (Q2NkYbBfyg7c9x6F 9, 12 and 15), 21 killing blows; each ended
+    # the pull.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1286918, 1286947]
     kind: interrupt
     failure: {rule: not_interrupted}
@@ -559,7 +673,8 @@ mechanics:
     # Malacrass (Soulbinding 1304032, Deathguard 1304028) revives Zul'jan, who heals through Ghastly
     # Regeneration (1304498, 1304033) while taking double damage.
     # Normal: 3 casts, one per pull reaching the intermission.
-    difficulties: [heroic, normal]
+    # Mythic: 5 casts, one per pull reaching the intermission.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1304032, 1304028, 1304498, 1304033]
     kind: unavoidable
     severity: low
@@ -577,6 +692,20 @@ mechanics:
     cluster_window_ms: 1000
     severity: high
 
+  - id: spirit_erasure
+    name: Spirit Erasure
+    verified: false
+    description: >-
+      Raid-wide hit each time a player blocks a Fragment of Malacrass; each block also stacks more Spirit Erasure damage
+      taken on the raid for 2 s, so blocks must be paced. No failure is counted, as nothing in the logs says who blocked.
+    # Mythic: 2,053 hits over 5 pulls. Each block also stacks a 2 s debuff (1300665, Mythic only) on the raid: peaks of
+    # 4 to 7 stacks a pull, 6 in the kill; no stack count is shown to be too many.
+    difficulties: [mythic]
+    ability_ids: [1287722, 1300665]
+    kind: soak
+    cluster_window_ms: 1000
+    severity: high
+
   # -- Stage Three -----------------------------------------------------------------------------
   - id: defilement
     name: Defilement of the Coiled Altar
@@ -585,7 +714,8 @@ mechanics:
       Zul'jan's Stage Three cast that puts a healing absorb on the raid and starts Corrupted Toxin. It is not counted as
       a failure.
     # Zul'jan's cast (1298381) puts a healing absorb on the raid (1298594) and starts Corrupted Toxin.
-    difficulties: [heroic, normal]
+    # Mythic: 7 casts over 5 pulls, 644 debuffs.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1298381, 1298594]
     kind: debuff
     severity: high
@@ -603,6 +733,22 @@ mechanics:
     failure: {rule: aura_applied}
     severity: medium
 
+  - id: defiled_ground
+    name: Defiled Ground
+    verified: false
+    description: >-
+      Ground from the altar during Defilement that absorbs healing. A debuff kept longer than 3 s is a player who stayed
+      in it: one failure, charged to that player. Brief touches are not counted, as the second Defilement's ground
+      reaches most of the raid.
+    # Mythic: the second Defilement (474 and 476 s, in the kill and Q2NkYbBfyg7c9x6F 15) puts the debuff on 18 to 20
+    # players (41 and 39 debuffs), most for 2 s or less, so aura_applied would charge everyone. Of 85 debuffs over 4
+    # pulls, 15 lasted more than 3 s: 6 in the kill, 7 in 15, 2 in 13.
+    difficulties: [mythic]
+    ability_ids: [1298591]
+    kind: avoidable
+    failure: {rule: debuff_duration_gt, ms: 3000}
+    severity: medium
+
   - id: unworthy
     name: Unworthy
     verified: false
@@ -611,7 +757,9 @@ mechanics:
     # Lethal hit from Malacrass (17 hits, all killing blows, 3 pulls). No guide names it and its trigger is
     # unknown (follow-ups).
     # Normal: 20 hits, all killing blows: 19 at 9 to 10 s into a 16 s pull, one in Stage Two.
-    difficulties: [heroic, normal]
+    # Mythic: 7 hits, all killing blows: 6 at 10.0 to 10.3 s into Q2NkYbBfyg7c9x6F 3 (a 17 s pull), one at 115.4 s in 10
+    # among deaths with no logged killing hit.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1312424]
     kind: unavoidable
     severity: high
@@ -622,10 +770,11 @@ damage_windows:
     # 8 s raid-wide channel, about twice per Stage One (68 casts over 35 pulls). expected_defensive_cooldowns is a guess
     # (follow-ups).
     # Normal: at 0 and 85 s of Stage One.
-    difficulties: [heroic, normal]
+    # Mythic: at 0 and about 85 s of Stage One.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1282512]
     cluster_window_ms: 3000
     expected_defensive_cooldowns: 1
 
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [heroic, normal]}  # Zul'jan on the tanks
+  - {ability_id: 1, name: Melee, difficulties: [heroic, normal, mythic]}  # Zul'jan on the tanks

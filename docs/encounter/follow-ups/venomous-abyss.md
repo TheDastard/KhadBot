@@ -39,19 +39,30 @@ Desperate Thrash 7, Deadly Venom 69, Toxin Cloud 18.
   Acidic Expulsion past 1 stack, an uncut Malice.
 - **Unowned punishments.** 2 Unchecked Rages and 3 Rattler Slams have no aggro holder; they need tank assignments.
 
-## The Coiled Altar (3429), Heroic, Normal
+## The Coiled Altar (3429), Heroic, Normal, Mythic
 
-`config/encounters/53-the_venomous_abyss/3429-the_coiled_altar.yaml`: first pass, 35 Heroic and 13 Normal pulls.
+`config/encounters/53-the_venomous_abyss/3429-the_coiled_altar.yaml`: first pass, 35 Heroic, 13 Normal and 12 Mythic pulls.
 
 - **Review the failure rules**: Volatile Venom bystanders (Heroic 701, Normal 452), Axegrinder (568, 337), Normal's
   Despair (123, a ghost reaching its player). `MECHANIC_CAP` (8) cuts failing mechanics from 6 Heroic digests.
+- **Mythic Venom Rupture chains** wiped Q2NkYbBfyg7c9x6F 4 (122 s, 8 deaths) and 6 (87 s, 12): a Mutagenic Venom
+  carrier touched globules (stacks 60 and 24; 10 or 11 elsewhere). `nearest_carrier` doesn't fit (Rupture clusters
+  are the raid-wide DoT; carrier 11.5 and 22.1 yd away): needs an occurrence from a burst of Rupture applications.
+- **Mythic thresholds**: Noxious Ground charges 15 to 19 players in every pull past 2 minutes, nearly all in the
+  second Fangs (89-107 s); Axegrinder 437 (axes stay). Defiled Ground uses `debuff_duration_gt 3000` on Mythic (15
+  failures), as the second Defilement reaches 18 to 20 players briefly. Confirm both against a Mythic plan.
+- **Gloombomb** charges bystanders only: carriers in each other's blast go uncharged (Heroic 9 under the old rule;
+  planned on Mythic). A 15 yd carrier `range` would charge Mythic's planned stacks. Spirit Erasure stacks peak at 4-7.
+- **Mythic unexplained deaths**: fights 3, 10, 11, 12 and 14 end in mass deaths with no logged killing hit (14: 18
+  in the intermission at 353-360 s); Deadly Venom (1297422, Environment; 3 hits in 12, 2 rows on Heroic) is in no
+  entry. Read as called resets; confirm. Execution and Despair are not seen on Mythic and do not list it.
 - **Player-on-player damage**: 104.8M over the 32 pulls that reach Dreadmarch is unclassified, mostly players' DoTs
   (451963, Frost Fever, Virulent Plague, Flame Shock); none hits a player under Dreadmarch. Name the cause.
 - **Guillotine soak threshold** (5, guides): Execution follows soaks of 2 or fewer on Heroic, 4 on Normal (no soak
-  debuff there); one Grim Execution has no soak hit. A `hit_while_aura` rule needs a second soak.
+  debuff there); one Grim Execution has no soak hit. Mythic double soaks: two immunities a pull, one real (13, died);
+  `hit_while_aura` would need the hit 1283594, which already serves `soak_count_lt`, and to skip 0-damage hits.
 - **Tanks**: Normal Sever-stack failures are all in 6xHBTkhGXbL3CdMD (16; a stack outlasts 38 s, 33 s elsewhere).
   Lethal Sever 1301681 (Normal) is in no entry. Soul Sever needs Malacrass's tank (taunts, Dread Bolt, raid plan).
-- **Gloombomb bystanders** need a grace window for `hit_without_aura`. Heroic-only: Grim Guillotine, Soulcoiler.
 - **Confirm**: Noxious Ground's free tick, Toxic Deluge as avoidable, Fangs' `expected_defensive_cooldowns: 1`, and
   Unworthy's (1312424) trigger. No source yet for Venomfang, Venom Rupture, Corrupted Toxin, Dreadmarch rules.
 
