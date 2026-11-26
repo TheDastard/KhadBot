@@ -5,7 +5,9 @@
 # Ability IDs are the ones WarcraftLogs records, which are often not the spell IDs guides link to.
 # Entries list the difficulties they have been checked on; add a difficulty only after checking the
 # entry against logs from it. Heroic was checked on the three nights in docs/encounter/recorded-nights.md
-# (47 pulls); Normal on 1DaN32nvrTFZKBqx fights 34-41 (8 pulls, kill 41; 34-36 are resets under 30 s).
+# (47 pulls); Normal on 1DaN32nvrTFZKBqx fights 34-41 (8 pulls, kill 41; 34-36 are resets under 30 s);
+# Mythic on brNJh48nDYZMC6kv fights 1-17 (17 pulls of 20 players, kill 17 at 601 s; 7 and 12 wiped to
+# Fury Unleashed at 608.7 s).
 #
 # Failures are charged to the player responsible. For most rules that is the player who was hit.
 # Mechanics that punish the whole raid for one player's mistake use per_cluster, which counts one
@@ -15,25 +17,26 @@
 encounter_id: 3492
 name: Ula'tek
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 5
+file_version: 6
 
-# WarcraftLogs reports phase transitions for this encounter (phase IDs 1-4).
+# WarcraftLogs reports phase transitions for this encounter (phase IDs 1-4). Mythic reaches stage two at
+# 174.0 s, the intermission at 318.9 s and stage three at 372.1 to 374.0 s (339.6 s in the kill).
 phases:
   - id: p1
     name: "Stage One: Fury of the Serpent Mother"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: pull}
   - id: p2
     name: "Stage Two: Children of the Doomscale"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: wcl_phase, phase: 2}
   - id: intermission
     name: "Intermission: The Shattering"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: wcl_phase, phase: 3}
   - id: p3
     name: "Stage Three: Ula'tek's Ascension"
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     start: {trigger: wcl_phase, phase: 4}
 
 mechanics:
@@ -42,7 +45,7 @@ mechanics:
     name: Necrotic Vapors
     verified: false
     description: "Stacking raid-wide damage for the whole fight. It is not counted as a failure."
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1286835]
     kind: unavoidable
     severity: low
@@ -58,7 +61,9 @@ mechanics:
     # stops a player reducing the next Coils). Every player takes the damage, reduced by the number of
     # players at the impact, so soak_count_lt never fires. A debuffed player who soaks again can't be told
     # apart: the debuff is never reapplied while active and every player hit takes the same amount.
-    difficulties: [heroic]
+    # Mythic has the same damage, casts and debuff (138 Coil casts, 1,081 Soul Constrictor applications over
+    # the 17 pulls).
+    difficulties: [heroic, mythic]
     ability_ids: [1287265, 1299010, 1308927, 1300685]
     kind: soak
     cluster_window_ms: 3000
@@ -87,7 +92,7 @@ mechanics:
     # Tail sweep. One ID covers the cast, impact, debuff and DoT. Players inside the sweep should get
     # out, but the logs give them the same impact and DoT as everyone outside, so standing in it can't
     # be detected.
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1296301]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -100,7 +105,8 @@ mechanics:
       Raid-wide DoT each time a Grasping Fangs tether is broken; tethers must be broken a few at a time. It is
       not counted as a failure.
     # Raid-wide DoT each time a Grasping Fangs tether is broken; tethers must be broken a few at a time.
-    difficulties: [heroic]
+    # Mythic uses Heroic's IDs (1,605 hits, in 13 of the 14 pulls that reach stage two).
+    difficulties: [heroic, mythic]
     ability_ids: [1317955, 1311609]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -132,7 +138,7 @@ mechanics:
     # Venom, 1297338) hatches a Blightscale Viper, whose Putrid Membrane (1301268) then lands on the raid.
     # Each such break is charged to the carrier. A shell lost at the carrier's death that hatches a Viper
     # is a failure too, charged to no one: the death is already charged to what killed them, but the Viper
-    # adds to its cost.
+    # adds to its cost. Mythic replaces it with Noxious Shell (below): no 1297213 or 1295360 there.
     difficulties: [heroic, normal]
     ability_ids: [1297213, 1295360]
     kind: unavoidable
@@ -143,12 +149,63 @@ mechanics:
       on_death: true
     severity: low
 
+  - id: noxious_shell
+    name: Noxious Shell
+    verified: false
+    description: >-
+      Mythic egg carrying: the egg's shell ticks on its carrier until it breaks. A shell broken by Caustic Waves
+      or Deadly Venom that hatches a Blightscale Viper is a failure charged to the carrier; one lost at the
+      carrier's death that hatches a Viper is a failure charged to no one.
+    # Mythic's Malignant Shell: the debuff (1307612, applied by Ula'tek) and its damage (1307617), 531
+    # carries over the 17 pulls, held 0.1 to 188 s (median 11.3 s). Removals: 326 within 200 ms of a Spectral
+    # Coils hit (the intended break), 193 with no hit near them, 4 at a Caustic Waves hit (3 then opened
+    # Putrid Membrane, 1301268, on the raid: a Viper), 4 at a Noxious Splash (Noxious Splash's own entry
+    # charges those), 4 at the carrier's death (1 Viper, pull 10). Deadly Venom broke none, but it breaks
+    # Heroic's shells, so it stays listed.
+    difficulties: [mythic]
+    ability_ids: [1307612, 1307617]
+    kind: unavoidable
+    failure:
+      rule: aura_removed_by
+      ability_ids: [1292403, 1297338]
+      followed_by_ids: [1301268]
+      on_death: true
+    severity: low
+
+  - id: rancid_yolk
+    name: Rancid Yolk
+    verified: false
+    description: "Debuff left on a carrier whose egg broke; it makes the next Noxious Shell hurt more. No failure is counted."
+    # Applied by the environment when a Noxious Shell ends (522 applications over the 17 Mythic pulls). It
+    # stacked to 2 five times, all in the intermission (348.6 to 354.5 s). No damage of its own.
+    difficulties: [mythic]
+    ability_ids: [1312150]
+    kind: debuff
+    severity: low
+
+  - id: noxious_splash
+    name: Noxious Splash
+    verified: false
+    description: >-
+      Two Mythic egg carriers came too close: both eggs hatch, each carrier takes a large hit and a DoT, and a
+      Viper covers the raid in Putrid Membrane. Each carrier hit is a failure charged to that carrier.
+    # Hit plus debuff and 1 s DoT (1307635) on both carriers at once, each removing their Noxious Shell and
+    # followed within 10 ms by Putrid Membrane on the whole raid: pull 4 at 231.8 s and pull 6 at 34.3 s,
+    # two carriers each; one carrier died in each.
+    difficulties: [mythic]
+    ability_ids: [1307635]
+    kind: avoidable
+    failure: {rule: aura_applied}
+    cluster_window_ms: 2000
+    severity: high
+
   - id: enrage
     name: Fury Unleashed
     verified: false
     description: "Ula'tek's enrage: a large raid hit followed by heavy damage every second."
-    # Not reached on Normal (the kill took 302 s), so it stays Heroic-only.
-    difficulties: [heroic]
+    # Not reached on Normal (the kill took 302 s). Mythic pulls 7 and 12 reached it: the raid hit (1286905)
+    # at 608.7 s killed 10 and 5 players, the 1 s pulses (1295004) the rest.
+    difficulties: [heroic, mythic]
     ability_ids: [1295004, 1286905]
     kind: unavoidable
     severity: high
@@ -161,7 +218,7 @@ mechanics:
       Mother's Wrath on the tank: the hit, the Stone Venom DoT and Hobbled. Taking it as the tank is not a
       failure.
     # Cast, the hit on the tank, the Stone Venom DoT and debuff, and Hobbled.
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1298367, 1298369, 1298418, 1298417, 1300938]
     kind: unavoidable
     severity: low
@@ -174,7 +231,7 @@ mechanics:
       such hit is a failure charged to the target of the Mother's Wrath cast just before it.
     # Hits the whole raid when Ula'tek's target is out of her reach. Charged to the target of the
     # Mother's Wrath cast just before it. No reach_yd: the targets' distances from Ula'tek don't split
-    # cleanly at her swing reach (follow-ups).
+    # cleanly at her swing reach (follow-ups). Never hit on Mythic (no 1301122 in 17 pulls), so unchecked there.
     difficulties: [heroic, normal]
     ability_ids: [1301122]
     kind: avoidable
@@ -197,8 +254,10 @@ mechanics:
     # Each cast is its own failure: one cast's hits land within 60 ms, and Ula'tek recasts it 2.4 s or more
     # later while nobody is in melee (21 casts over the 47 pulls). Normal matches: 17 casts over the 8
     # pulls, each cast's hits within 20 ms, recasts 2.1 s or more apart; the blamed holders beyond reach
-    # stood 27.8 to 52.3 yd away and those in reach 12.1 to 15.7 yd.
-    difficulties: [heroic, normal]
+    # stood 27.8 to 52.3 yd away and those in reach 12.1 to 15.7 yd. Mythic: 12 casts in pulls 3, 6, 10, 14
+    # and 15, all in wipe cascades (pull 6 at 42 to 49 s after Noxious Splash; the rest after 458 s); the
+    # blamed holders were dead (8) or 31.3 to 39.7 yd away (4).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1301007]
     kind: avoidable
     failure:
@@ -217,7 +276,8 @@ mechanics:
     # 259555) aggro holder, the tail tank; a slam before anyone picked up the tail is charged to no one.
     # reach_yd: Gore Rattle's swing reach, the p95 of its melee swings' distance to the target rounded up
     # (47 Heroic pulls, target sample at most 1 s old: n=399, p95 17.1 yd, max 30.7 yd). Normal: 2 slams
-    # on pull 40, the blamed holder 27.3 yd away for the one charged beyond reach.
+    # on pull 40, the blamed holder 27.3 yd away for the one charged beyond reach. No slam on Mythic (no
+    # 1299206 in 17 pulls), so unchecked there.
     difficulties: [heroic, normal]
     ability_ids: [1299206]
     kind: avoidable
@@ -236,8 +296,9 @@ mechanics:
     description: >-
       Venom waves from the boss and the tail that tick on players standing in them and hatch any egg they
       touch. Each player hit by a wave counts one failure, charged to that player.
-    # Venom waves from the boss and the tail; also hatch any egg they touch.
-    difficulties: [heroic]
+    # Venom waves from the boss and the tail; also hatch any egg they touch. Mythic casts the waves under
+    # Heroic's IDs (1298570 358 times, 1319282 and 1311807 33 times each, 1292211 23 times over the 17 pulls).
+    difficulties: [heroic, mythic]
     ability_ids: [1292403, 1298570, 1319282, 1311807, 1292211]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -268,7 +329,7 @@ mechanics:
     description: >-
       Avoidable damage that ticks on players who stand in it. Each player hit in an occurrence counts one
       failure, charged to that player.
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1302982]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -282,7 +343,7 @@ mechanics:
       Venom pools around the encounter area that tick on players standing in them; Volatile Purge raises their
       damage. Each player hit in an occurrence counts one failure, charged to that player.
     # Standing in the venom pools around the encounter area. Volatile Purge increases its damage.
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1297338]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -297,7 +358,8 @@ mechanics:
       counts one failure per occurrence, charged to that player.
     # Normal: the Toxin Cloud Stalkers cast it twice on pull 39 and 24 times on 41; it hit no one on 39
     # and 18 of 27 players on 41, in the 4 s before stage two. A damage-free 1314563 Toxin Cloud debuff
-    # landed once on 41 and is not listed.
+    # landed once on 41 and is not listed. Mythic records no Toxin Cloud damage: only a 35 to 359 ms
+    # 1295995 debuff on 1 to 9 players at 173.7 to 174.1 s in 13 pulls, so it is left off Mythic.
     difficulties: [heroic, normal]
     ability_ids: [1295995]
     kind: avoidable
@@ -310,7 +372,7 @@ mechanics:
     verified: false
     description: >-
       Impacts at random spots during Rage of the Shackled. Every hit is a failure, charged to the player hit.
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1286885]
     kind: avoidable
     failure: {rule: any_hit}
@@ -322,7 +384,7 @@ mechanics:
     description: >-
       Aura around the eggs while the Doomscale Warden lives. Each player hit by it in an occurrence counts one
       failure, charged to that player.
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1306858]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -338,8 +400,9 @@ mechanics:
     # Destroys a platform: a large hit and knockback close in, a smaller hit to everyone else. Close-in
     # hits are over 1.3M before mitigation and the rest under 0.5M, so a hit over 1M means the player
     # was still on the platform. Normal's one Circling Prey (pull 39) hit 15 players at 0.28M to 0.33M
-    # before mitigation, the same far level as Heroic; no close-in hit has been seen on Normal yet.
-    difficulties: [heroic, normal]
+    # before mitigation, the same far level as Heroic; no close-in hit has been seen on Normal yet. Mythic
+    # splits the same way: 379 hits at 0.25M to 0.5M and 2 close-in hits of 2.38M (pulls 9 and 17).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1301510, 1315341]
     kind: avoidable
     failure: {rule: hit_amount_gt, value: 1000000}
@@ -356,7 +419,8 @@ mechanics:
     # Empowered add from an egg that hatched (touched venom or finished its cast). Putrid Membrane
     # damage and debuff, Acidic Burst, and Petrifying Sting damage and debuff. Normal shows the same
     # Putrid Membrane and Acidic Burst IDs; Petrifying Sting never landed there (it is rare on Heroic too).
-    difficulties: [heroic, normal]
+    # Mythic shows all of them: Vipers in 8 of the 17 pulls, Petrifying Sting in 7.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1308275, 1301268, 1301800, 1303414, 1305163]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -368,8 +432,9 @@ mechanics:
     description: >-
       Stacking DoT a Blightscale Rawling puts on its target; it can be dispelled. No failure is counted yet.
     # Blightscale Rawling stacking DoT on its target (debuff 1287036); dispellable. Rawlings spawn on Normal
-    # but never cast it there (no 1287032 or 1287036 over the 8 Normal pulls), so it stays Heroic-only.
-    difficulties: [heroic]
+    # but never cast it there (no 1287032 or 1287036 over the 8 Normal pulls). Mythic has it in every pull
+    # (3,330 hits, stacks up to 39).
+    difficulties: [heroic, mythic]
     ability_ids: [1287032, 1287036]
     kind: dispel
     severity: low
@@ -378,7 +443,7 @@ mechanics:
     name: Blightscale Clutch
     verified: false
     description: "Clutch of spawn that grows stronger until it is broken."
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1290409]
     kind: unavoidable
     severity: low
@@ -389,8 +454,8 @@ mechanics:
     description: >-
       Raid-wide channel from the Doomscale Warden that must be interrupted. Each cast that is not interrupted
       is a failure, charged to no one.
-    # Doomscale Warden raid-wide channel; must be interrupted.
-    difficulties: [heroic, normal]
+    # Doomscale Warden raid-wide channel; must be interrupted. Mythic: 28 begincasts, 2 finished (pull 11).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1290779, 1290991]
     kind: interrupt
     failure: {rule: not_interrupted}
@@ -403,7 +468,7 @@ mechanics:
       Raid hit and stun from a Weakened Doomscale that must be interrupted. Each cast that is not interrupted
       is a failure, charged to no one.
     # Weakened Doomscale raid hit and stun; interrupt it.
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1305650]
     kind: interrupt
     failure: {rule: not_interrupted}
@@ -418,7 +483,7 @@ mechanics:
     # Weakened Doomscale frontal cone aimed at its tank (impact plus a DoT). Anyone hit other than the
     # aggro holder of the add that cast it fails, once per cone; the two adds share an actor ID and are
     # told apart by instance.
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1305709]
     kind: avoidable
     failure: {rule: hits_on_non_tank, ms: 8000}
@@ -429,7 +494,7 @@ mechanics:
     name: Grasping Fangs
     verified: false
     description: "Tether DoT and slow on several players; breaking a tether causes Blight Vein on the raid."
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1311612, 1311611, 1301117]
     kind: debuff
     severity: medium
@@ -438,7 +503,7 @@ mechanics:
     name: Doomscale Shell
     verified: false
     description: "DoT on the player carrying the Doomscale Egg."
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1300314, 1300312]
     kind: unavoidable
     severity: low
@@ -451,8 +516,9 @@ mechanics:
       spread of stacks past two is one failure, charged to no one.
     # Blightscale Shrieker raid-wide stacking DoT; kill Shriekers before they stack it past 2. Each spread
     # of stacks past 2 is one failure, charged to no one. On Normal the debuff never stacked (one
-    # Shrieker cast, pull 39), so the rule has not fired there yet.
-    difficulties: [heroic, normal]
+    # Shrieker cast, pull 39), so the rule has not fired there yet. Mythic: stacks up to 6 in pulls 1, 4 and
+    # 9 (from boiling Blightscales).
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1313531]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 2}
@@ -464,12 +530,90 @@ mechanics:
     description: >-
       Raid hit plus a raid stun from a Blightscale Shrieker; a missed interrupt usually wipes. Each cast that
       is not interrupted is a failure, charged to no one.
-    # Blightscale Shrieker raid hit plus a raid stun; a missed interrupt usually wipes.
-    difficulties: [heroic, normal]
+    # Blightscale Shrieker raid hit plus a raid stun; a missed interrupt usually wipes. Mythic: 8 begincasts
+    # in 4 pulls, none finished.
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1310764]
     kind: interrupt
     failure: {rule: not_interrupted}
     severity: high
+
+  - id: fester_burst
+    name: Fester Burst
+    verified: false
+    description: >-
+      Mythic: a Blightscale Wretch's bubble bursts, hitting everyone outside it. A player hit near the Wretch
+      stood just outside the bubble: a failure charged to that player. The tank hit far away is blocking Toxic
+      Incubation, by design.
+    # Blightscale Wretch (NPC 263942) cast, hit, debuff and DoT (1310763) on players outside its bubble, at about
+    # 39, 72, 108 and 141 s and twice in stage three: 80 casts, 67 bursts on players (515983 or 1031967 before
+    # mitigation; the DoT ticks are 95200 to 190400) over the 17 pulls. The Wretch's cast carries its position,
+    # so the burst is placed from a sample 0 to 21 ms old. Players hit were 11.1 to 47.2 yd from the Wretch and
+    # unhit players, on fresh samples, mostly within 10.3 yd. The tanks who block Toxic Incubation take 52 of
+    # the 67, 49 of them 28.1 to 47.2 yd out (each Wretch's first bursts, by design) and 3 at 12.5 to 16.5 yd;
+    # every other player hit stood 11.1 to 26.2 yd away. hit_amount_gt keeps the burst and drops the DoT ticks,
+    # which follow players who walk back in; within_yd 27 keeps the players just outside the bubble: 17
+    # failures in 8 pulls (7 in pull 2, 6 of them in its wipe at 141.3 s; 1 in the kill).
+    difficulties: [mythic]
+    ability_ids: [1310763]
+    kind: avoidable
+    failure:
+      rule: hit_amount_gt
+      value: 300000
+      range: {npc_game_id: 263942, within_yd: 27}
+    cluster_window_ms: 3000
+    severity: medium
+
+  - id: toxic_incubation
+    name: Toxic Incubation
+    verified: false
+    description: >-
+      Mythic: a venom stream toward the Blightscale Wretch that the tanks block, taking heavy damage and a
+      stacking Toxic Burn. No failure is counted.
+    # Stream damage (1299919, from a second Ula'tek, NPC 268029) on the blockers, then the Toxic Burn
+    # debuff (1302842, stacks to 5 in every pull) and its damage (1312262). Only the raid's two tanks take
+    # it, from 15 s on, in all 17 pulls (one of them in pull 6, which wiped at 57 s): an assigned soak.
+    difficulties: [mythic]
+    ability_ids: [1299919, 1312262, 1302842]
+    kind: soak
+    cluster_window_ms: 3000
+    severity: medium
+
+  - id: dread_roar
+    name: Dread Roar
+    verified: false
+    description: >-
+      Mythic: raid-wide roar from a Ravenous Doomscale. Each roar the add finishes is a failure, charged to no
+      one.
+    # Ravenous Doomscale (NPC 263900): begincast at 271.9 s and cast at 274.4 s, then the debuff and hits at
+    # 275.5 s that killed 15 of the 20 players in pull 13 (19 debuffs, 39 hits). The add also appeared for 50 ms
+    # in pull 4 (271.3 s), at the end of a wipe, without casting. It never appears in the other 15 pulls. Pull 13
+    # carried three Doomscale Eggs where the other pulls that reached them carried four, which may be what
+    # spawns it (follow-ups). cast_completed counts the finished roar: 1, in pull 13.
+    difficulties: [mythic]
+    ability_ids: [1305775]
+    kind: unavoidable
+    failure: {rule: cast_completed}
+    cluster_window_ms: 3000
+    severity: high
+
+  - id: boiling_venom
+    name: Boiling Venom
+    verified: false
+    description: >-
+      Mythic: a Blightscale Rawling not killed within 25 s of spawning enrages. Each Rawling that enrages is a
+      failure, charged to no one.
+    # Enemy buffs on Blightscale Rawling (NPC 261874): 1313758 lands at spawn and runs 25 s (708 Rawlings over
+    # the 17 pulls; not a failure), and a Rawling still alive when it ends gains 1313757, the enrage: 201 in 13
+    # of the 17 pulls, 10 to 23 a pull, 18 in the kill. Enrage to death: median 3.4 s, 90th percentile 10 s;
+    # no gap to set an ms on. The Wretch and the Shrieker have their own Boiling Venom (1315342 at waking,
+    # 1315343 as the enrage), but every Wretch gains 1315343 50 s after landing in every pull, the kill
+    # included, and the rule can't tell the Shrieker's 5 apart (pulls 9, 12, 17), so they are not listed.
+    difficulties: [mythic]
+    ability_ids: [1313757]
+    kind: unavoidable
+    failure: {rule: enemy_aura_applied}
+    severity: low
 
   # -- Stage Three bites -----------------------------------------------------------------------
   - id: serpents_bite
@@ -480,7 +624,7 @@ mechanics:
       Calcified Corpse.
     # Initial hit on the bitten players (1295838), the venom DoT (1293146), cast and debuff (1288879),
     # and Ingested Venom (1313529), a damage-free debuff believed to mark players who soaked a bite.
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1295838, 1293146, 1295905, 1288879, 1313529]
     kind: soak
     cluster_window_ms: 2000
@@ -494,7 +638,8 @@ mechanics:
       Corpse is a failure charged to the bitten player, standing in for their soak group.
     # A bite left unsoaked turns its player to stone: a stun plus heavy damage. Each Calcified Corpse
     # debuff (1306119) is a failure charged to the bitten player, standing in for their soak group.
-    difficulties: [heroic]
+    # Mythic uses Heroic's IDs: 8 debuffs and 78 hits of 1318329 in pulls 5, 9 and 10.
+    difficulties: [heroic, mythic]
     ability_ids: [1318329, 1306119]
     kind: avoidable
     failure: {rule: aura_applied}
@@ -525,7 +670,7 @@ mechanics:
       stood in someone else's and fails, charged to that player.
     # Eruption on players who soaked a bite; spread out. A player hit more than once in one eruption
     # stood in someone else's.
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1305878, 1312967]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 1}
@@ -535,7 +680,7 @@ mechanics:
   - id: volatile_purge_dot
     name: Volatile Purge (DoT)
     verified: false
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1316357, 1316356]
     kind: unavoidable
     cluster_window_ms: 2000
@@ -546,12 +691,13 @@ damage_windows:
     name: Rage of the Shackled
     # Raid-wide pulses about 4 s apart for 20 s; a 5 s window keeps one channel as one occurrence.
     # Normal is the same: pulses 4 s apart, 6 per full channel, from 136 s and 285 s on pulls 39 and 41.
+    # Mythic too: 6 pulses 4 s apart from 145 s and 294 s, and a third channel from 583 s (pulls 7, 12, 17).
     # expected_defensive_cooldowns is a guess (see its follow-ups).
-    difficulties: [heroic, normal]
+    difficulties: [heroic, normal, mythic]
     ability_ids: [1307367]
     cluster_window_ms: 5000
     expected_defensive_cooldowns: 1
 
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [heroic, normal]}         # boss on the tanks, and adds
-  - {ability_id: 3, name: Falling, difficulties: [heroic, normal]}       # intermission platform knock-up
+  - {ability_id: 1, name: Melee, difficulties: [heroic, normal, mythic]}         # boss on the tanks, and adds
+  - {ability_id: 3, name: Falling, difficulties: [heroic, normal, mythic]}       # intermission platform knock-up

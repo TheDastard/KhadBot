@@ -15,28 +15,37 @@ the same as for `docs/follow-ups.md` (`.claude/rules/docs.md`).
   and secret in their secrets. The upload folder must also hold Kith'ix's `UI-EJ-BOSS-Kithix.blp`, which the export
   lacks.
 
-## Ula'tek (3492), Heroic, Normal
+## Ula'tek (3492), Heroic, Normal, Mythic
 
-`config/encounters/53-the_venomous_abyss/3492-ulatek.yaml`, awaiting review; Mythic isn't covered. Every pull has
-coverage `full` and no `phase_trigger_unmatched`. Failures over the 47 Heroic pulls: Mother's Wrath 13, Unchecked
-Rage 21, Rattler Slam 10, Calcified Corpse 19, Circling Prey 12, Desperate Thrash 28, Acidic Expulsion 1; over the
-8 Normal pulls (`1DaN32nvrTFZKBqx` 34-41): Mother's Wrath 6, Unchecked Rage 17, Rattler Slam 2, Calcified Corpse 4,
-Desperate Thrash 7, Deadly Venom 69, Toxin Cloud 18.
+`config/encounters/53-the_venomous_abyss/3492-ulatek.yaml`, awaiting review. Every pull has coverage `full` and no
+`phase_trigger_unmatched`. Failures over the 47 Heroic pulls: Mother's Wrath 13, Unchecked Rage 21, Rattler Slam 10,
+Calcified Corpse 19, Circling Prey 12, Desperate Thrash 28, Acidic Expulsion 1; over the 8 Normal pulls
+(`1DaN32nvrTFZKBqx` 34-41): Mother's Wrath 6, Unchecked Rage 17, Rattler Slam 2, Calcified Corpse 4, Desperate
+Thrash 7, Deadly Venom 69, Toxin Cloud 18; over the 17 Mythic pulls (`brNJh48nDYZMC6kv` 1-17): Deadly Venom 216,
+Boiling Venom 201, Caustic Waves 125, Falling Debris 37, Warden's Protection 31, Fester Burst 17, Unchecked Rage 12,
+Noxious Shell 8, Noxious Splash 4, Dread Roar 1.
 
 - **Review the failure rules** against those counts. On Normal pull 41 one Deadly Venom cluster fails 17 of 27
-  players and the one Toxin Cloud 18 of 27, just before stage two: close to firing on everyone.
+  players and the one Toxin Cloud 18 of 27, just before stage two; on Mythic one Deadly Venom cluster fails up to
+  15 of 20 (pull 7), and 17 to 19 of 20 players fail it at least once in pulls 1, 7, 12; Boiling Venom (every
+  Rawling alive past 25 s, charged to no one) fires 10 to 23 times a pull, 18 in the kill.
+- **Fester Burst `within_yd: 27`** rests on a gap from 26.2 yd (the farthest non-blocker hit) to 28.1 yd (the
+  nearest Toxic Incubation blocker); a blocker standing closer would be charged.
+- **Mythic spawns.** The Ravenous Doomscale's cause is unlogged (pull 13 carried 3 Doomscale Eggs, not 4). Shrieker
+  enrages (1315343, 5) need an NPC filter on `enemy_aura_applied`: every Wretch gains the same buff at 50 s.
+- **Mythic Toxin Cloud** is a 35-359 ms damage-free debuff (1-9 players at 174 s, 13 pulls); off Mythic until sourced.
 - **Damage windows.** Only Rage of the Shackled is one; Spectral Coils (every player hit, many overkill deaths)
   could be. Rage's `expected_defensive_cooldowns: 1` is a guess, and its cast (1286860) and the Venomous Heart's
   (1299526) aren't listed, so enemy Casts miss them; adding them refetches enemy Casts for every pull.
 - **Poisonous Bite** has no rule until a source says how long the DoT may stay (`debuff_duration_gt`).
 - **Soul Constrictor soakers** (Heroic) are undetected: the debuff is never reapplied and every hit is equal
   (`docs/encounter/failure-rules.md`). Needs positions at impact or a raid plan.
-- **Mephitic Thrash** has no rule; positions could judge it once a reviewer confirms the radius and shape.
+- **Mephitic Thrash** has no rule: equal impacts on everyone, 35 to 60 yd from Gore Rattle, no gap (16 of 661 closer).
 - **Mother's Wrath `reach_yd`.** Target distance doesn't split the 13 Heroic failures cleanly; is it the right test?
 - **Hits with no enemy cast.** One Circling Prey has none; rules on Ula'tek's casts may change only who is charged.
 - **Ingested Venom** (1313529) as the Serpent's Bite soak debuff is the raid's belief; confirm.
 - **Unseen on Normal**: Fury Unleashed, Poisonous Bite, Petrifying Sting, a close-in Circling Prey (1M is Heroic's),
-  Acidic Expulsion past 1 stack, an uncut Malice.
+  Acidic Expulsion past 1 stack, an uncut Malice. **On Mythic**: Mother's Wrath on the raid, Rattler Slam.
 - **Unowned punishments.** 2 Unchecked Rages and 3 Rattler Slams have no aggro holder; they need tank assignments.
 
 ## The Coiled Altar (3429), Heroic, Normal, Mythic
