@@ -432,13 +432,14 @@ def _set_budget_wait(tx: JobTx, job_id: str, waiting: bool) -> bool:
 def _cancel(tx: JobTx, job_id: str, settled: list[JobRecord] | None = None) -> tuple[JobRecord | None, list[JobRecord]]:
     """
     Cancel a job and the process jobs under it. Queued ones become ``cancelled`` at once (returned, so the queue can
-    drop them); running ones are flagged and stop at their next page boundary.
+    drop them); running ones are flagged and stop at their next page boundary. The root goes first: dropping its last
+    queued child settles a waiting root, which must already carry ``cancel_requested`` to end ``cancelled``.
     """
     root = tx.load(job_id)
     if root is None:
         return None, []
     dropped: list[JobRecord] = []
-    for listed in [*tx.children(job_id), root]:
+    for listed in [root, *tx.children(job_id)]:
         child = tx.load(listed.id)  # reload: finishing a child changes the root's progress
         if child is None or not child.active:
             continue

@@ -203,6 +203,22 @@ class TestLifecycleLines:
         assert (settled.outcome, settled.error_code, settled.levelno) == ("failed", "pulls_failed", logging.ERROR)
         assert settled.context == {"request_id": REQUEST_ID, "job_id": "a", "report_code": "SYNTH01"}
 
+    async def test_cancelling_an_ingest_with_only_queued_pulls_logs_job_settled_cancelled(self, captured):
+        from helpers.jobs.store_contract import ingest, process
+
+        store = JobStore(MemoryJobBackend())
+        with log_context(request_id=REQUEST_ID):
+            await store.create(ingest("a", "SYNTH01"))
+            await store.begin("a")
+            await store.create(process("p0", "a", "SYNTH01:1"))
+            await store.finish("a", JobState.DONE, awaiting_children=True)
+            await store.request_cancel("a")
+
+        assert (await store.get("a")).state is JobState.CANCELLED  # type: ignore[union-attr]
+        (settled,) = captured.events("job.settled")
+        assert (settled.outcome, settled.error_code, settled.levelno) == ("cancelled", None, logging.INFO)
+        assert settled.context["job_id"] == "a"
+
     async def test_a_failure_logs_one_error_finish_with_its_code_and_no_procrastinate_traceback(self, env, captured):
         env.context.resolver = FlakyResolver(RuntimeError("boom"), failures=99)
         queue, backend = make_queue(lambda: env.context)

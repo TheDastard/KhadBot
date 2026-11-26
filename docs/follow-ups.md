@@ -131,8 +131,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **A Postgres restart breaks the stack until restarted.** The API's pool (`db/connect.py`) hands out a closed
   connection (one 500 `AdminShutdown`, no pool `check`), and the worker exits 0 and stays down (`restart: "no"`).
   Seen once when `stack:seed` recreated the postgres container right after `stack:up`; not reproduced.
-- **Cancelling an ingest whose process jobs are all still queued ends it `done`.** `_cancel` in `jobs/status.py`
-  drops the children before it flags the root, so `_settle` runs with `cancel_requested` still false.
 - **Worker health is per machine.** `main.py worker --check` reads a local file; a heartbeat row would show other
   machines.
 

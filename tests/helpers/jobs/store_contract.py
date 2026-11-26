@@ -227,6 +227,19 @@ class TestCancel:
         assert final is not None and final.state is JobState.CANCELLED
         assert {p.state for p in final.progress.pulls.values()} == {"cancelled"}
 
+    async def test_cancelling_an_ingest_whose_process_jobs_are_all_queued_ends_it_cancelled(self, store):
+        await store.create(ingest("a"))
+        await store.begin("a")
+        await store.create(process("p0", "a", "ABC:1"))
+        await store.create(process("p1", "a", "ABC:2"))
+        await store.finish("a", JobState.DONE, awaiting_children=True)
+
+        job, dropped = await store.request_cancel("a")
+
+        assert sorted(d.id for d in dropped) == ["p0", "p1"]
+        assert job is not None and job.state is JobState.CANCELLED and not job.awaiting_children
+        assert {p.state for p in job.progress.pulls.values()} == {"cancelled"}
+
     async def test_an_unknown_job(self, store):
         assert await store.request_cancel("nope") == (None, [])
 
