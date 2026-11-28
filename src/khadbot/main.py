@@ -307,7 +307,7 @@ def _run_worker(queues: str | None, concurrency: int | None) -> None:
     if not DatabaseConfig().hosted:
         sys.exit("The worker runs hosted jobs: set KHADBOT_MODE=hosted and DATABASE_URL (and the S3 settings).")
     try:
-        from khadbot.jobs.queue import serve_worker
+        from khadbot.jobs.queue import WorkerStoppedError, serve_worker
     except ImportError as exc:
         sys.exit(missing_group_message("hosted", "worker") + f"\n({exc})")
 
@@ -315,7 +315,7 @@ def _run_worker(queues: str | None, concurrency: int | None) -> None:
     try:
         # psycopg's async connections need the selector event loop, which Windows does not use by default.
         asyncio.run(serve_worker(names, concurrency), loop_factory=asyncio.SelectorEventLoop)
-    except (ConfigurationError, OSError) as exc:
+    except (WorkerStoppedError, ConfigurationError, OSError) as exc:  # exit 1, so the stack restarts a stopped worker
         sys.exit(str(exc))
 
 

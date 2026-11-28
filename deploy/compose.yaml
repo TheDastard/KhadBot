@@ -105,10 +105,13 @@ services:
       retries: 12
 
   # The job queue worker: takes ingest, process and review jobs (KHADBOT_WORKER_QUEUES) from the same Postgres the API
-  # writes them to. It needs no WCL credentials until a job fetches from WCL; stack.env holds none.
+  # writes them to. It needs real WCL credentials only for jobs that fetch from WCL; stack.env holds placeholders.
+  # A worker that loses its database (a Postgres restart) exits non-zero and is restarted; a stop signal exits 0 and
+  # leaves it stopped.
   worker:
     <<: *khadbot
     command: ["worker"]
+    restart: on-failure
     healthcheck:
       test: ["CMD", "khadbot", "worker", "--check"]  # the worker touches a health file while its loop runs
       interval: 15s

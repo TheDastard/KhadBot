@@ -346,6 +346,22 @@ class TestWorkerCheck:
             main(["worker", "--check"])
 
 
+class TestWorkerExit:
+    def test_a_worker_that_stopped_on_its_own_exits_non_zero(self, monkeypatch):
+        from khadbot.jobs import queue
+        from khadbot.main import _run_worker
+
+        async def stopped(*_args) -> None:
+            raise queue.WorkerStoppedError("lost its database")
+
+        monkeypatch.setenv("KHADBOT_MODE", "hosted")
+        monkeypatch.setenv("DATABASE_URL", "postgresql://fake:fake@127.0.0.1:1/fake")
+        monkeypatch.setattr(queue, "serve_worker", stopped)
+        with pytest.raises(SystemExit) as exit_info:
+            _run_worker(None, None)
+        assert exit_info.value.code not in (0, None)
+
+
 class TestRotateTokenKeysSubcommand:
     def test_dispatches(self):
         with patch("khadbot.main._run_rotate_token_keys") as run:

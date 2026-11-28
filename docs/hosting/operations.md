@@ -124,6 +124,8 @@ The web app reports client-side errors the same way when built with `NEXT_PUBLIC
 
 A worker has no HTTP server. While it runs it touches a file every `KHADBOT_WORKER_HEARTBEAT_S` seconds from its event loop, and removes it when it stops. `python main.py worker --check` (in the image, `khadbot worker --check`) needs no database and exits 0 only if that file was touched within `KHADBOT_WORKER_STALE_S` seconds, so a crashed or hung worker fails it. The compose stack uses it as the worker's health check; on a platform, use it as the container health command. The API's health route is `/v1/health`.
 
+**After a Postgres restart.** Every pool checks a connection before handing it out and replaces one the server closed (`ConnectionPool.check_connection` in `src/khadbot/db/connect.py`; procrastinate's own pool does the same), so the API answers the next request normally. The worker's notification listener reconnects when its connection is cut, but if that reconnect, the worker's heartbeat (every 10 s) or a job fetch reaches Postgres while it is still down, procrastinate stops the worker, which then logs an error and exits 1 (SIGINT or SIGTERM exits 0). The compose stack restarts it (`restart: on-failure`); on a platform, set the worker to restart on failure. A job it was running when the connection went may be left `running` (stalled jobs in `docs/follow-ups.md`).
+
 | Variable | Meaning |
 |---|---|
 | `KHADBOT_WORKER_HEALTH_FILE` | The file (default `khadbot-worker.alive` in the temp directory). |

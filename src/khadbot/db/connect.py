@@ -34,6 +34,10 @@ def open_pool(
     """
     Open a new pool and wait for its first connection.
 
+    The pool checks each connection before handing it out (``ConnectionPool.check_connection``, one round trip) and
+    replaces a dead one, so requests after a Postgres restart succeed: without it the pool hands out connections the
+    server already closed.
+
     Args:
         url: A libpq connection string or URL. Defaults to ``DATABASE_URL``.
         min_size: Connections kept open. Defaults to ``DatabaseConfig.pool_min_size``.
@@ -53,6 +57,7 @@ def open_pool(
         min_size=cfg.pool_min_size if min_size is None else min_size,
         max_size=cfg.pool_max_size if max_size is None else max_size,
         kwargs=kwargs,
+        check=ConnectionPool.check_connection,
         open=False,
     )
     pool.open(wait=True, timeout=30)

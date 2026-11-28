@@ -42,11 +42,13 @@ This module needs the ``hosted`` dependency group; nothing in local mode imports
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import logging
+import signal
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -785,6 +787,7 @@ def build_queue(
 
     cfg = config or QueueConfig()
     url = database_url or DatabaseConfig().database_url
+    # procrastinate's pool checks each connection it hands out, as db/connect.py's does.
     connector = procrastinate.PsycopgConnector(conninfo=url, min_size=1, max_size=cfg.concurrency + 4)
     shared_pool = pool or get_pool()
     store = JobStore(PostgresJobBackend(shared_pool))
@@ -802,8 +805,93 @@ def build_queue(
     )
 
 
+class WorkerStoppedError(RuntimeError):
+    """The worker stopped without SIGINT or SIGTERM: procrastinate stops it when a side task fails (lost database)."""
+
+
+@contextlib.contextmanager
+def _on_stop_signal(callback: Callable[[], None]) -> Iterator[None]:
+    """
+    Call ``callback`` on the first SIGINT or SIGTERM, then put the previous handlers back, so a second signal acts as
+    it would have (Ctrl+C a second time interrupts at once). Uses the loop's handlers where the platform has them and
+    ``signal.signal`` elsewhere (Windows). Does nothing off the main thread.
+    """
+    import threading
+
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    loop = asyncio.get_running_loop()
+    sigs = (signal.SIGINT, signal.SIGTERM)
+    previous = {sig: signal.getsignal(sig) for sig in sigs}
+    on_loop = True
+    installed = True
+
+    def uninstall() -> None:
+        nonlocal installed
+        if not installed:
+            return
+        installed = False
+        for sig in sigs:
+            if on_loop:
+                loop.remove_signal_handler(sig)
+            signal.signal(sig, previous[sig])
+
+    def handle(*_: Any) -> None:
+        uninstall()
+        loop.call_soon_threadsafe(callback)
+
+    try:
+        for sig in sigs:
+            loop.add_signal_handler(sig, handle)
+    except NotImplementedError:  # Windows event loops have no signal handlers
+        on_loop = False
+        for sig in sigs:
+            signal.signal(sig, handle)
+    try:
+        yield
+    finally:
+        uninstall()
+
+
+async def run_until_signalled(run: Callable[[], Awaitable[None]]) -> None:
+    """
+    Run ``run`` (the worker) until SIGINT or SIGTERM, which cancel it: procrastinate then stops the worker gracefully
+    (running jobs get ``shutdown_timeout_s``) and this returns.
+
+    Raises:
+        WorkerStoppedError: ``run`` returned without a signal. procrastinate's worker returns, rather than raising,
+            when one of its side tasks fails, as its listener (reconnecting) and heartbeat do when they reach Postgres
+            while it is down; the worker must then exit non-zero so the stack restarts it, not exit 0 and stay down.
+    """
+    task = asyncio.ensure_future(run())
+    asked = False
+
+    def stop() -> None:
+        nonlocal asked
+        asked = True
+        task.cancel()
+
+    with _on_stop_signal(stop):
+        try:
+            await task
+        except asyncio.CancelledError:
+            if not asked:
+                raise
+            return
+    if not asked:
+        message = "The worker stopped without being asked to (usually it lost its database connection)."
+        logger.error(message)
+        raise WorkerStoppedError(message)
+
+
 async def serve_worker(queues: list[str] | None = None, concurrency: int | None = None) -> None:
-    """Run a worker on the configured stores until it is stopped (SIGINT or SIGTERM). The ``worker`` subcommand."""
+    """
+    Run a worker on the configured stores until it is stopped (SIGINT or SIGTERM). The ``worker`` subcommand.
+
+    Raises:
+        WorkerStoppedError: The worker stopped on its own (see ``run_until_signalled``).
+    """
     from khadbot.jobs.budget_store import build_budget_manager
     from khadbot.jobs.health import heartbeat
 
@@ -812,7 +900,17 @@ async def serve_worker(queues: list[str] | None = None, concurrency: int | None 
     queue = build_queue(context_factory=lambda: JobContext(resolver=resolver), budget=budget)
     await budget.sync()  # take WCL's count before the first job reserves
     async with heartbeat(), queue.open():  # the liveness file `main.py worker --check` reads
-        await queue.run_worker(queues=queues, concurrency=concurrency)
+        await run_until_signalled(
+            lambda: queue.run_worker(queues=queues, concurrency=concurrency, install_signal_handlers=False)
+        )
 
 
-__all__ = ["Enqueued", "JobQueue", "ReviewEnqueued", "build_queue", "serve_worker"]
+__all__ = [
+    "Enqueued",
+    "JobQueue",
+    "ReviewEnqueued",
+    "WorkerStoppedError",
+    "build_queue",
+    "run_until_signalled",
+    "serve_worker",
+]

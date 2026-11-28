@@ -124,9 +124,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   fails before any request is charged its estimate. A cancelled waiting job keeps its place in line until reached.
 - **Usage ledger gaps.** A failed ingest writes no WCL row. The default `ANTHROPIC_MODEL`
   (`claude-sonnet-4-20250514`) has no price in `config/pricing/models.yaml`. Nothing warns when prices go stale.
-- **A Postgres restart breaks the stack until restarted.** The API's pool (`db/connect.py`) hands out a closed
-  connection (one 500 `AdminShutdown`, no pool `check`), and the worker exits 0 and stays down (`restart: "no"`).
-  Seen once when `stack:seed` recreated the postgres container right after `stack:up`; not reproduced.
 - **Worker health is per machine.** `main.py worker --check` reads a local file; a heartbeat row would show other
   machines.
 

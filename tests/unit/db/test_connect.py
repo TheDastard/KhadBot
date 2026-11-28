@@ -24,6 +24,10 @@ class FakePool:
         self.closed = False
         FakePool.instances.append(self)
 
+    @staticmethod
+    def check_connection(conn):
+        """Stands in for ConnectionPool.check_connection, which open_pool passes as the pool's check."""
+
     def open(self, **kwargs):
         self.opened = kwargs
 
@@ -87,6 +91,7 @@ def test_open_pool_uses_env_url_and_waits(monkeypatch):
     assert pool.conninfo == "postgresql://u:fake@db/x"
     assert pool.kwargs["open"] is False  # opened explicitly, so no implicit-open deprecation
     assert pool.opened["wait"] is True
+    assert pool.kwargs["check"] is FakePool.check_connection  # dead connections are replaced, not handed out
 
 
 def test_get_pool_is_shared_until_closed(monkeypatch):
