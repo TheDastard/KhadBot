@@ -199,6 +199,9 @@ class QueueConfig:
     shutdown_timeout_s: float = field(
         default_factory=lambda: float(_optional("KHADBOT_WORKER_SHUTDOWN_TIMEOUT_S", "60"))
     )
+    # A worker that has sent procrastinate no heartbeat (every 10 s) for this long is dead: its running jobs are queued
+    # again, or failed as interrupted once out of retries. Generous, since a busy event loop delays heartbeats too.
+    stalled_after_s: float = field(default_factory=lambda: float(_optional("KHADBOT_WORKER_STALLED_S", "120")))
 
 
 class WclLimitScheme(StrEnum):

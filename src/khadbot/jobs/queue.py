@@ -55,6 +55,7 @@ from typing import TYPE_CHECKING, Any
 
 import procrastinate
 from procrastinate import exceptions as procrastinate_exceptions
+from procrastinate.jobs import Status as QueueStatus
 from procrastinate.retry import RetryDecision, RetryStrategy
 from pydantic import TypeAdapter
 
@@ -94,6 +95,7 @@ TASK_NAMES = {
     JobKind.PROCESS: "khadbot.process_pull",
     JobKind.REVIEW: "khadbot.review_pull",
 }
+_JOB_TASKS = frozenset(TASK_NAMES.values())
 
 # ---------------------------------------------------------------------------
 # Retry
@@ -208,6 +210,23 @@ class _Run:
 # ---------------------------------------------------------------------------
 # Describing a spec
 # ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class StalledJob:
+    """
+    A job ``recover_stalled`` took back from a dead worker. ``job_id`` is the ``jobs`` row (None for the cleanup and
+    watch tasks, which have none); ``outcome`` is ``retrying``, ``failed`` or ``cancelled``.
+    """
+
+    queue_job_id: int | None
+    task: str
+    job_id: str | None
+    outcome: str
+
+
+def _outcome(retry: bool) -> str:
+    return "retrying" if retry else "failed"
 
 
 @dataclass(frozen=True)
@@ -521,8 +540,94 @@ class JobQueue:
             listen_notify=listen_notify,
             install_signal_handlers=install_signal_handlers,
             **({"shutdown_graceful_timeout": self.config.shutdown_timeout_s} if self.config.shutdown_timeout_s else {}),
+            # A starting worker forgets workers this quiet, which marks their jobs stalled: the same limit as
+            # recover_stalled, not procrastinate's 30 s, so a briefly busy worker keeps its jobs.
+            stalled_worker_timeout=self.config.stalled_after_s,
             name="khadbot",
         )
+
+    # -- stalled jobs ---------------------------------------------------------
+
+    async def recover_stalled(self) -> list[StalledJob]:
+        """
+        Take back the jobs of workers that died (crash, out of memory, a hard ``--reload`` restart): procrastinate
+        jobs still ``doing`` under a worker with no heartbeat for ``QueueConfig.stalled_after_s``. Each is queued
+        again while it has retries left (``max_retries``, counted as procrastinate counts a job's attempts), or ends
+        ``failed`` with ``interrupted``; its ``jobs`` row follows, a cancelled one ends ``cancelled``, and a WCL
+        reservation it held is settled at its estimate. Safe with several workers recovering at once: procrastinate
+        moves a job out of ``doing`` once, and the row changes only while it is ``running``.
+        """
+        manager = self.app.job_manager
+        stalled = await manager.get_stalled_jobs(seconds_since_heartbeat=self.config.stalled_after_s)
+        recovered: list[StalledJob] = []
+        for queue_job in stalled:
+            retry = queue_job.attempts < self.config.max_retries
+            arg = queue_job.task_kwargs.get("job_id") if queue_job.task_name in _JOB_TASKS else None
+            job_id = arg if isinstance(arg, str) else None
+            try:
+                outcome = await self._recover_row(job_id, retry) if job_id is not None else None
+                if retry and outcome != "cancelled":
+                    await manager.retry_job(queue_job)
+                else:
+                    status = QueueStatus.ABORTED if outcome == "cancelled" else QueueStatus.FAILED
+                    await manager.finish_job(queue_job, status=status, delete_job=False)
+            except Exception:  # noqa: BLE001 - another worker recovered it first, or the database is away
+                logger.warning("Could not recover stalled queue job %s", queue_job.id, exc_info=True)
+                continue
+            item = StalledJob(
+                queue_job_id=queue_job.id, task=queue_job.task_name, job_id=job_id, outcome=outcome or _outcome(retry)
+            )
+            recovered.append(item)
+            self._log_recovered(item, queue_job)
+        return recovered
+
+    async def _recover_row(self, job_id: str, retry: bool) -> str | None:
+        """Move a stalled job's row: queued again, failed as interrupted, or cancelled. None when it wasn't running."""
+        row = await self.store.get(job_id)
+        if row is None or row.state is not JobState.RUNNING or row.awaiting_children:
+            return None  # finished or cancelled before its worker died, or its own run had already ended
+        if row.kind is JobKind.INGEST and self.budget is not None:
+            await self._settle_budget(job_id, None)  # it spent an unknown share: charge the estimate
+        if row.cancel_requested:
+            await self.store.finish(job_id, JobState.CANCELLED)
+            return "cancelled"
+        if retry:
+            await self.store.requeue(job_id, ErrorCode.INTERRUPTED, "The worker stopped; the job is queued again.")
+            return "retrying"
+        await self.store.finish(
+            job_id,
+            JobState.FAILED,
+            error_code=ErrorCode.INTERRUPTED,
+            error_message="The worker stopped before the job finished; request it again.",
+        )
+        return "failed"
+
+    def _log_recovered(self, item: StalledJob, queue_job: Any) -> None:
+        kind = next((k.value for k, name in TASK_NAMES.items() if name == item.task), None)
+        with log_context(job_id=item.job_id):
+            logger.warning(
+                "Stalled job %s (%s) recovered: %s",
+                item.job_id or queue_job.id,
+                item.task,
+                item.outcome,
+                extra={
+                    "event": "job.recovered",
+                    "job_kind": kind,
+                    "queue": queue_job.queue,
+                    "attempt": queue_job.attempts + 1,
+                    "outcome": item.outcome,
+                    "error_code": None if item.outcome == "cancelled" else ErrorCode.INTERRUPTED.value,
+                },
+            )
+
+    async def recover_stalled_every(self, interval_s: float) -> None:
+        """Run ``recover_stalled`` every ``interval_s`` seconds until cancelled; a failed pass is logged and skipped."""
+        while True:
+            await asyncio.sleep(interval_s)
+            try:
+                await self.recover_stalled()
+            except Exception:  # noqa: BLE001 - the next pass tries again
+                logger.warning("Recovering stalled jobs failed", exc_info=True)
 
     # -- the task body --------------------------------------------------------
 
@@ -900,15 +1005,21 @@ async def serve_worker(queues: list[str] | None = None, concurrency: int | None 
     queue = build_queue(context_factory=lambda: JobContext(resolver=resolver), budget=budget)
     await budget.sync()  # take WCL's count before the first job reserves
     async with heartbeat(), queue.open():  # the liveness file `main.py worker --check` reads
-        await run_until_signalled(
-            lambda: queue.run_worker(queues=queues, concurrency=concurrency, install_signal_handlers=False)
-        )
+        await queue.recover_stalled()  # the jobs of workers that died before this one started
+        recovery = asyncio.create_task(queue.recover_stalled_every(queue.config.stalled_after_s / 2))
+        try:
+            await run_until_signalled(
+                lambda: queue.run_worker(queues=queues, concurrency=concurrency, install_signal_handlers=False)
+            )
+        finally:
+            recovery.cancel()
 
 
 __all__ = [
     "Enqueued",
     "JobQueue",
     "ReviewEnqueued",
+    "StalledJob",
     "WorkerStoppedError",
     "build_queue",
     "run_until_signalled",

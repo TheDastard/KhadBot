@@ -109,8 +109,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Jobs, budget and retention
 
-- **Stalled jobs.** A worker that dies (crash, out of memory, `--reload` on Windows) leaves its jobs `running`.
-  Fail and requeue stalled jobs when a worker starts or periodically (`JobManager.get_stalled_jobs`).
 - **Nothing prunes finished rows.** Finished `jobs` rows, procrastinate's jobs (`builtin:remove_old_jobs`), expired
   `sessions` and `oauth_states`, and read-model rows of pulls that left a report all stay.
 - **Retention gaps.** The lifecycle script and records cleanup have run only against moto and fakes; run the

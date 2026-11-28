@@ -210,3 +210,32 @@ def test_a_failed_job_keeps_its_typed_error(env, make_queue, pool):
     job = run(go)
     assert job is not None
     assert (job.state, job.error_code, job.attempts) == (JobState.FAILED, "wcl_sign_in_required", 1)
+
+
+def test_a_dead_workers_job_is_recovered_and_finished_by_the_next_worker(env, make_queue, pool):
+    queue = make_queue()
+
+    async def go():
+        async with queue.open():
+            manager = queue.app.job_manager
+            ingest = (await queue.enqueue(IngestReport(code="SYNTH01", offline=True))).job
+            dead = await manager.register_worker()
+            taken = await manager.fetch_job(queues=None, worker_id=dead)
+            assert taken is not None and taken.task_kwargs["job_id"] == ingest.id
+            await queue.store.begin(ingest.id)
+            with pool.connection() as conn:  # its heartbeat stopped ten minutes ago
+                conn.execute(
+                    "UPDATE procrastinate_workers SET last_heartbeat = now() - interval '10 minutes' WHERE id = %s",
+                    (dead,),
+                )
+            recovered = await queue.recover_stalled()
+            await drain(queue, pool)
+            return ingest.id, recovered
+
+    ingest_id, recovered = run(go)
+    assert [(r.job_id, r.outcome) for r in recovered] == [(ingest_id, "retrying")]
+    with pool.connection() as conn:
+        state, attempts = conn.execute("SELECT state, attempts FROM jobs WHERE id = %s", (ingest_id,)).fetchone()
+        queue_statuses = {r[0] for r in conn.execute("SELECT status FROM procrastinate_jobs").fetchall()}
+    assert (state, attempts) == ("done", 2)
+    assert queue_statuses == {"succeeded"}

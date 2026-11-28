@@ -16,6 +16,7 @@ The format (D112) is defined in `src/khadbot/logging_setup.py`; [operations.md](
 | `http.request` | `api/request_log.py`, once per API request ([operations.md](operations.md#logs)) | `method`, `route`, `status`, `duration_ms`, `error_code`; `user_id` when signed in | INFO; WARNING for 5xx; DEBUG for `/v1/health` |
 | `job.start`, `job.finish` | `jobs/queue.py`, once each per run of a job ([operations.md](operations.md#logs)) | `job_kind`, `queue`, `attempt`; `job.finish` adds `outcome`, `duration_ms`, `error_code`, `points` | INFO; `job.finish` WARNING for retrying or interrupted, ERROR for failed |
 | `job.settled` | `jobs/status.py`, once when an ingest whose run logged `awaiting_children` finishes | `job_kind`, `outcome`, `error_code` | INFO; ERROR for failed |
+| `job.recovered` | `jobs/queue.py`, once per job a worker takes back from a dead worker ([operations.md](operations.md#worker-health)) | `job_kind`, `queue`, `attempt`, `outcome`, `error_code` | WARNING |
 | `wcl.request` | `wcl/client.py`, once per WarcraftLogs HTTP request | `op` (the GraphQL operation name, or `oauth_token`), `status`, `duration_ms`, `attempt` | DEBUG; WARNING on failure |
 | `llm.call` | `encounter/analyst/usage.py`, once per model call | `model`, `outcome`, `duration_ms`, `input_tokens`, `output_tokens` | INFO |
 | `blob.error` | `storage/s3.py`, when an S3 operation fails | `op`, `status` | WARNING |
