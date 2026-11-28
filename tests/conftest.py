@@ -193,6 +193,19 @@ def mock_cli_console() -> Console:
     yield test_console
 
 
+@pytest.fixture(autouse=True)
+def forget_wcl_token_refusals():
+    """
+    WarcraftLogsClient remembers refused app credentials process-wide; forget them around every test, so one test's
+    mocked refusal never makes another's token request fail without being sent.
+    """
+    from khadbot.wcl.client import forget_token_refusals
+
+    forget_token_refusals()
+    yield
+    forget_token_refusals()
+
+
 # ---------------------------------------------------------------------------
 # Role-scripted fake LLMs
 # ---------------------------------------------------------------------------

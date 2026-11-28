@@ -4,6 +4,10 @@
 
 - **Endpoints.** A client-credentials token from `https://www.warcraftlogs.com/oauth/token` queries
   `/api/v2/client`. Private reports need a user token and `/api/v2/user`.
+- **A refused app token is remembered.** `WarcraftLogsClient` shares one token request between concurrent callers.
+  When the token endpoint refuses the client credentials (HTTP 400, 401 or 403), every client in the process with
+  the same credentials fails without a request for `TOKEN_REFUSAL_TTL_SECONDS` (60 s); a 5xx or network error isn't
+  remembered. User tokens are unaffected: a 401 on one still asks for a fresh token and retries once.
 - **User sign-in** (`wcl/oauth.py`) is the OAuth 2.0 authorization code grant with PKCE:
   - The authorize page is `https://www.warcraftlogs.com/oauth/authorize`, with `client_id`, `redirect_uri`,
     `response_type=code`, `code_challenge`, `code_challenge_method=S256` and `state`. Reading reports needs no

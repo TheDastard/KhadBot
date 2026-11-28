@@ -32,6 +32,8 @@ Typical usage (private report with PKCE token)::
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import logging
 import re
 import time
@@ -60,6 +62,13 @@ TOKEN_EXPIRY_BUFFER_SECONDS = 60
 
 # ``op`` of the client-credentials token request on its ``wcl.request`` line.
 TOKEN_OPERATION = "oauth_token"
+
+# How long a refused client-credentials pair is remembered before WCL is asked again. Bad credentials don't fix
+# themselves, and every fetch of an ingest (and every budget sync) would otherwise ask the token endpoint again.
+TOKEN_REFUSAL_TTL_SECONDS = 60.0
+
+# HTTP statuses of the token endpoint that mean "these credentials are wrong", not "try again later".
+_REFUSED_STATUSES = frozenset({400, 401, 403})
 
 _OPERATION_NAME = re.compile(r"^\s*(?:query|mutation)\s+(\w+)")
 _FIRST_FIELD = re.compile(r"^\s*(?:query|mutation)?\s*\{\s*(\w+)")
@@ -130,6 +139,20 @@ class _TokenCache:
         return bool(self.access_token) and time.time() < self.expires_at
 
 
+# Refused client-credentials pairs, process-wide (each ingest and budget sync opens its own client): a hash of the
+# pair maps to the refusal's ``time.monotonic()`` expiry and its HTTP status. Never holds the secret itself.
+_refused: dict[str, tuple[float, int]] = {}
+
+
+def _credentials_key(client_id: str, client_secret: str) -> str:
+    return hashlib.sha256(f"{client_id}:{client_secret}".encode()).hexdigest()
+
+
+def forget_token_refusals() -> None:
+    """Forget every remembered token refusal (tests, or after fixing the credentials in a running process)."""
+    _refused.clear()
+
+
 # ---------------------------------------------------------------------------
 # Client
 # ---------------------------------------------------------------------------
@@ -155,6 +178,7 @@ class WarcraftLogsClient:
     client_secret: str
     transport: httpx.AsyncBaseTransport | None = field(default=None, repr=False)
     _token_cache: _TokenCache = field(default_factory=_TokenCache, init=False, repr=False)
+    _token_lock: asyncio.Lock = field(default_factory=asyncio.Lock, init=False, repr=False)
     _http: httpx.AsyncClient | None = field(default=None, init=False, repr=False)
 
     # ------------------------------------------------------------------
@@ -180,10 +204,31 @@ class WarcraftLogsClient:
     # ------------------------------------------------------------------
 
     async def _ensure_client_token(self) -> str:
-        """Return a valid client-credentials access token, fetching one if needed."""
+        """
+        Return a valid client-credentials access token, fetching one if needed.
+
+        Concurrent callers share one token request. A refusal (HTTP 400, 401 or 403) is remembered process-wide for
+        ``TOKEN_REFUSAL_TTL_SECONDS``: until then every caller with the same credentials fails at once, without a
+        request, so bad credentials cost one token request a minute rather than one per fetch.
+        """
         if self._token_cache.is_valid():
             return self._token_cache.access_token
+        async with self._token_lock:
+            if self._token_cache.is_valid():  # another caller fetched it while this one waited
+                return self._token_cache.access_token
+            key = _credentials_key(self.client_id, self.client_secret)
+            refused = _refused.get(key)
+            if refused is not None:
+                until, status = refused
+                if time.monotonic() < until:
+                    raise WarcraftLogsAuthError(
+                        f"Failed to obtain WarcraftLogs token: HTTP {status} "
+                        f"(refused within the last {TOKEN_REFUSAL_TTL_SECONDS:.0f} s; not asking again yet)"
+                    )
+                del _refused[key]
+            return await self._fetch_client_token(key)
 
+    async def _fetch_client_token(self, key: str) -> str:
         logger.debug("Fetching new WarcraftLogs client-credentials token.")
         assert self._http is not None, "Client must be used as an async context manager."
 
@@ -197,6 +242,8 @@ class WarcraftLogsClient:
             resp.raise_for_status()
         except httpx.HTTPStatusError as exc:
             _log_request(TOKEN_OPERATION, started, 1, exc.response.status_code, failed=True)
+            if exc.response.status_code in _REFUSED_STATUSES:
+                _refused[key] = (time.monotonic() + TOKEN_REFUSAL_TTL_SECONDS, exc.response.status_code)
             raise WarcraftLogsAuthError(
                 f"Failed to obtain WarcraftLogs token: HTTP {exc.response.status_code}"
             ) from exc

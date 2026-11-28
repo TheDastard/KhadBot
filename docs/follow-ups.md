@@ -104,10 +104,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **WCL ability icons unconfirmed.** `masterData.abilities.icon` is in the query but no recording has it.
 - **Report guild and visibility are not fetched.** `reports.guild_id`, `guild_name` and `visibility` stay empty, so
   the per-guild budget allowance and the usage ledger's guild column fall back. Add them to the report query.
-- **A failed app-token request isn't remembered.** With bad client credentials one ingest asked WCL's token
-  endpoint 155 times in 12 s (once per fetch); the stack does this, since `deploy/stack.env` holds placeholder
-  credentials and its comment wrongly says the stack makes no WCL calls (the worker's budget sync and any ingest of
-  an unloaded pull call WCL).
 - **Character matching by name.** Metadata gives no server per actor, so a same-named player from another server
   matches; ask for the actor's `server` if the schema has it.
 
