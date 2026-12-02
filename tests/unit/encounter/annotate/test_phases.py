@@ -243,3 +243,97 @@ def test_repeating_phase_flagged_once_when_wcl_saw_more():
     pull, spans = _spans(enc, ALTERNATING)
     assert [s.phase_id for s in spans] == ["p1", "intermission"]
     assert unmatched_phases(pull, spans, enc) == ["intermission"]
+
+
+# ===========================================================================
+# An aura on an NPC, and a repeating block that a later phase ends
+# ===========================================================================
+
+ALLY, OTHER_ALLY = 20, 21  # an allied NPC (game ID 900500) and one with another game ID
+GAME_IDS = {BOSS: 1, ALLY: 900500, OTHER_ALLY: 900501}
+NPC_AURA = {"trigger": "npc_aura_applied", "ability_id": 900600, "npc_game_id": 900500}
+DARKNESS = {"trigger": "boss_cast", "ability_id": 900700}
+
+
+def _on(t, typ, target, ability=900600):
+    return {"t_ms": t, "type": typ, "source_id": target, "target_id": target, "ability_id": ability}
+
+
+INTERMISSIONS = make_events(
+    [
+        _on(5_000, "applydebuff", OTHER_ALLY),  # another NPC: ignored
+        _on(6_000, "applydebuff", ALLY, ability=900601),  # another aura: ignored
+        {"t_ms": 10_000, "type": "cast", "source_id": BOSS, "ability_id": 900700},
+        _on(20_000, "applydebuff", ALLY),  # the intermission ends
+        {"t_ms": 30_000, "type": "cast", "source_id": BOSS, "ability_id": 900700},
+        _on(40_000, "applydebuffstack", ALLY),  # ends again: a stack row counts as an application
+        _on(41_000, "removedebuff", ALLY),
+    ],
+    friendly=[1, 2, 3, 4, 5, ALLY, OTHER_ALLY],
+)
+
+
+def test_npc_aura_applied():
+    spans = detect_phases(make_pull(), INTERMISSIONS, enc_with(NPC_AURA), {BOSS}, GAME_IDS)
+    assert [(s.phase_id, s.start_ms) for s in spans] == [("p1", 0), ("p2", 20_000)]
+    # Without game IDs no actor matches.
+    assert [s.phase_id for s in detect_phases(make_pull(), INTERMISSIONS, enc_with(NPC_AURA), {BOSS})] == ["p1"]
+
+
+def test_npc_aura_applied_also_fires_on_a_hostile_npc():
+    events = make_events([_on(7_000, "applybuff", BOSS)])
+    trigger = {**NPC_AURA, "npc_game_id": 1}
+    assert [s.start_ms for s in detect_phases(make_pull(), events, enc_with(trigger), {BOSS}, GAME_IDS)] == [0, 7_000]
+
+
+ENDED = enc_phases(
+    ("intermission", DARKNESS, True), ("resumed", NPC_AURA, True), ("p2", {"trigger": "wcl_phase", "phase": 2}, False)
+)
+
+
+def _ended(transitions):
+    pull = make_pull(phase_transitions=transitions)
+    return pull, detect_phases(pull, INTERMISSIONS, ENDED, {BOSS}, GAME_IDS)
+
+
+def test_a_later_phase_ends_the_repeating_block():
+    pull, spans = _ended([(1, 0), (2, 45_000)])
+    assert [(s.phase_id, s.start_ms, s.end_ms) for s in spans] == [
+        ("p1", 0, 10_000),
+        ("intermission", 10_000, 20_000),
+        ("resumed", 20_000, 30_000),
+        ("intermission", 30_000, 40_000),
+        ("resumed", 40_000, 45_000),
+        ("p2", 45_000, 60_000),
+    ]
+    assert unmatched_phase(spans, ENDED) is None
+    assert unmatched_phases(pull, spans, ENDED) == []
+
+
+def test_the_phase_after_the_block_wins_over_a_later_block_trigger():
+    # Stage Two at 25 s comes before the next intermission cast (30 s) and ends the block mid-run.
+    _, spans = _ended([(1, 0), (2, 25_000)])
+    assert [(s.phase_id, s.start_ms) for s in spans] == [
+        ("p1", 0),
+        ("intermission", 10_000),
+        ("resumed", 20_000),
+        ("p2", 25_000),
+    ]
+    # It may also come before the block ever ran, and wins a tie.
+    _, spans = _ended([(1, 0), (2, 10_000)])
+    assert [(s.phase_id, s.start_ms) for s in spans] == [("p1", 0), ("p2", 10_000)]
+
+
+def test_a_wipe_inside_the_block():
+    pull, spans = _ended([(1, 0)])
+    assert [s.phase_id for s in spans] == ["p1", "intermission", "resumed", "intermission", "resumed"]
+    assert unmatched_phase(spans, ENDED) == "intermission"  # next in line
+    assert unmatched_phases(pull, spans, ENDED) == []
+
+
+def test_the_phase_after_the_block_fires_while_the_block_waits():
+    # Without game IDs the block waits for a resumption that never comes; Stage Two still ends it.
+    pull = make_pull(phase_transitions=[(1, 0), (2, 45_000)])
+    spans = detect_phases(pull, INTERMISSIONS, ENDED, {BOSS}, {})
+    assert [(s.phase_id, s.start_ms) for s in spans] == [("p1", 0), ("intermission", 10_000), ("p2", 45_000)]
+    assert unmatched_phases(pull, spans, ENDED) == []

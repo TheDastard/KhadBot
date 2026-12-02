@@ -111,7 +111,8 @@ def annotate(
     position table (``store.POSITION_SCHEMA``); without one, every living blamed player is ``no_position``.
     """
     frame = events.sort("seq")
-    phases = detect_phases(pull, frame, enc, boss_ids_of(actors)) if enc else []
+    game_ids = {a.actor_id: a.game_id for a in actors}
+    phases = detect_phases(pull, frame, enc, boss_ids_of(actors), game_ids) if enc else []
     mechanics = enc.mechanics if enc else []
     windows = enc.damage_windows if enc else []
 
@@ -138,7 +139,6 @@ def annotate(
         )
     )
 
-    game_ids = {a.actor_id: a.game_id for a in actors}
     failures: dict[int, int | None] = {}
     contexts: dict[int, BlameContext] = {}
     aggro = aggro_events(frame)

@@ -151,9 +151,9 @@ fingerprint, so each pull is re-normalized by its next process job.
 (the view for the pull's difficulty), the position table and the aggro reconstructed from Threat rows; the cooldown
 files and the friendly-damage registry are not used here.
 
-- **Phases:** ordered triggers (`pull`, `boss_cast`, `boss_aura_applied`, `boss_hp_below`, `time`, `wcl_phase`)
-  become spans; detection stops at the first trigger that never fires. Phases marked `repeat: true` end the list
-  and are walked again after the last of them fires, so a repeating phase has one span per repeat under one ID.
+- **Phases:** ordered triggers (`docs/encounter/analysis-rules.md`) become spans; detection stops at the first
+  trigger that never fires. Phases marked `repeat: true` form one run, walked again after its last phase fires (one
+  span per repeat under one ID) until the phase listed after it fires first or in the same millisecond.
 - **Mechanics and damage windows:** `ability_id` maps to `mechanic_id` and `window_id`; consecutive hits within
   `cluster_window_ms` form a cluster or a window occurrence (per source NPC for a mechanic with
   `cluster_per_source`).

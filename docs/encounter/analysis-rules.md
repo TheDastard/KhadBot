@@ -35,9 +35,13 @@ anomaly, who a failure is charged to, and how aggro and positions feed that. The
   the abilities, kind, severity and `failure_summary`, the failure rule in plain words (one template per rule in
   `api/names.py`, after `failure-rules.md`).
 - **Unknown keys are errors** (`extra="forbid"`), so typos fail at load.
-- **Triggers that match nothing yet.** `boss_hp_below` needs damage on the boss (no DamageDone spec) and
-  `boss_aura_applied` needs auras on the boss (Buffs are fetched for friendlies only). Use `boss_cast`, `wcl_phase`
-  or `time`.
+- **Phase triggers** are `pull`, `boss_cast`, `boss_aura_applied`, `npc_aura_applied`, `boss_hp_below`, `time`
+  and `wcl_phase`. Two match nothing yet: `boss_hp_below` needs damage on the boss (no DamageDone spec) and
+  `boss_aura_applied` needs auras on the boss (Buffs are fetched for friendlies only), so use the others.
+  `npc_aura_applied` (`ability_id`, `npc_game_id`) fires on an apply or stack row of the aura on any
+  actor with that game ID, so it works for an allied NPC, whose auras are fetched: Kith'ix's intermission ends
+  when Exhausted (1307662) lands on Lady Liadrin (268181), an apply the first time and a stack after
+  (pLJz7kf2P1a4xVcR 13, GaxN3yPwk4YQ16D7 9).
 
 ## Hits, clusters and windows
 

@@ -242,3 +242,17 @@ and `aura_applied_within` need `ms` > 0; every ID in a rule's `phases` is a phas
 ### Refactor plan 6.3: annotation version
 
 Replace "`ANNOTATION_VERSION` (8)" with "`ANNOTATION_VERSION` (9)".
+
+### Refactor plan 6.2: phase triggers and repeating phases
+
+Add a trigger to the trigger list: "`npc_aura_applied` (`ability_id`, `npc_game_id`): the first apply or stack row
+of the aura, after the previous phase's start, on any actor with that game ID, friendly or hostile. An unset
+`npc_game_id` is left out of the canonical dump." In the "Repeating phases" paragraph, replace "one run at the end
+of a difficulty's phase list" with "one run of a difficulty's phase list" and add the trigger to the allowed list.
+Then add: "The phase listed after the run, if any, ends it: while in the run, its trigger is searched too, and
+when it fires before the run's next trigger (or in the same millisecond) detection leaves the run there and goes
+on down the list."
+
+In the validation paragraph, replace "repeating phases form one run at the end of each difficulty's phase list"
+with "repeating phases form one run of each difficulty's phase list", add `npc_aura_applied` to its triggers, and
+add "`npc_aura_applied` needs `ability_id` and `npc_game_id`; `npc_game_id` is rejected on every other trigger".

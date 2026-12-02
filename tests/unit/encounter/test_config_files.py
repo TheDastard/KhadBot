@@ -666,8 +666,21 @@ class TestEncounterFile:
                 lambda d: (
                     d["phases"][1].update(repeat=True)
                     or d["phases"].append({**d["phases"][1], "id": "p3", "repeat": False})
+                    or d["phases"].append({**d["phases"][1], "id": "p4", "repeat": True})
                 ),
-                "repeating phases must end the phase list; 'p3' follows them",
+                "repeating phases must be one run; 'p4' repeats after 'p3', which doesn't",
+            ),
+            (
+                lambda d: d["phases"][1].update(start={"trigger": "npc_aura_applied", "npc_game_id": 1}),
+                "requires 'ability_id'",
+            ),
+            (
+                lambda d: d["phases"][1].update(start={"trigger": "npc_aura_applied", "ability_id": 1}),
+                "requires 'npc_game_id'",
+            ),
+            (
+                lambda d: d["phases"][1].update(start={"trigger": "boss_cast", "ability_id": 1, "npc_game_id": 2}),
+                "takes no 'npc_game_id'",
             ),
             *(
                 (
@@ -736,6 +749,20 @@ class TestEncounterFile:
         del enc_data["mechanics"][0]["cluster_per_source"]
         enc_data["mechanics"][0]["failure"] = {**enc_data["mechanics"][0]["failure"], "phases": ["p1"]}
         assert encfile_hash(parse_encounter(enc_data)) != encfile_hash(before)
+
+    def test_a_phase_after_the_repeating_block_parses(self, enc_data):
+        enc_data["phases"][1].update(
+            repeat=True, start={"trigger": "npc_aura_applied", "ability_id": 1, "npc_game_id": 2}
+        )
+        enc_data["phases"].append(
+            {**enc_data["phases"][1], "id": "p3", "repeat": False, "start": {"trigger": "wcl_phase", "phase": 3}}
+        )
+        enc = parse_encounter(enc_data)
+        assert [p.repeat for p in enc.phases] == [False, True, False]
+        assert enc.phases[1].start.npc_game_id == 2
+
+    def test_unset_npc_game_id_stays_out_of_the_dump(self, enc_data):
+        assert "npc_game_id" not in parse_encounter(enc_data).phases[1].start.model_dump()
 
     def test_repeating_phases_parse_and_unset_repeat_stays_out_of_the_hash(self, enc_data):
         before = parse_encounter(enc_data)

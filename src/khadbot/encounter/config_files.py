@@ -239,7 +239,9 @@ class FriendlyDamageRegistry(_Strict):
 # Encounter file
 # ---------------------------------------------------------------------------
 
-TriggerName = Literal["pull", "boss_cast", "boss_aura_applied", "boss_hp_below", "time", "wcl_phase"]
+TriggerName = Literal[
+    "pull", "boss_cast", "boss_aura_applied", "npc_aura_applied", "boss_hp_below", "time", "wcl_phase"
+]
 RuleName = Literal[
     "any_hit",
     "hits_per_cluster_gt",
@@ -267,14 +269,15 @@ Difficulty = Literal["lfr", "normal", "heroic", "mythic"]
 WCL_DIFFICULTY: dict[int, Difficulty] = {1: "lfr", 3: "normal", 4: "heroic", 5: "mythic"}
 _DIFFICULTY_ORDER: list[Difficulty] = ["lfr", "normal", "heroic", "mythic"]
 
-# Required parameter per trigger / failure rule (None = no parameter).
-_TRIGGER_PARAM: dict[str, str | None] = {
-    "pull": None,
-    "boss_cast": "ability_id",
-    "boss_aura_applied": "ability_id",
-    "boss_hp_below": "pct",
-    "time": "t_ms",
-    "wcl_phase": "phase",
+# Required parameters per trigger / failure rule (None = no parameter).
+_TRIGGER_PARAMS: dict[str, tuple[str, ...]] = {
+    "pull": (),
+    "boss_cast": ("ability_id",),
+    "boss_aura_applied": ("ability_id",),
+    "npc_aura_applied": ("ability_id", "npc_game_id"),
+    "boss_hp_below": ("pct",),
+    "time": ("t_ms",),
+    "wcl_phase": ("phase",),
 }
 _RULE_PARAM: dict[str, str | None] = {
     "any_hit": None,
@@ -302,7 +305,7 @@ _BLAME_PARAM: dict[str, str | None] = {"cast_target": "ability_id", "aggro_holde
 _AURA_RULES: frozenset[str] = frozenset({"hit_while_aura", "hit_without_aura"})
 # Triggers a phase in the repeating block may use: each can fire again after the block's last phase. A ``time``
 # trigger fires once, and ``boss_hp_below`` would fire again at once.
-REPEATABLE_TRIGGERS: frozenset[str] = frozenset({"boss_cast", "boss_aura_applied", "wcl_phase"})
+REPEATABLE_TRIGGERS: frozenset[str] = frozenset({"boss_cast", "boss_aura_applied", "npc_aura_applied", "wcl_phase"})
 
 
 class _Entry(_Strict):
@@ -321,24 +324,42 @@ _E = TypeVar("_E", bound=_Entry)
 
 
 class PhaseTrigger(_Strict):
+    """
+    What starts a phase. ``npc_aura_applied`` fires on an application (apply or stack row) of ``ability_id`` on
+    any actor with game ID ``npc_game_id``, friendly or hostile, such as an aura on an allied NPC that ends an
+    intermission.
+    """
+
     trigger: TriggerName
     ability_id: int | None = None
+    npc_game_id: int | None = None
     pct: float | None = None
     t_ms: int | None = None
     phase: int | None = None
 
     @model_validator(mode="after")
     def _required_param(self) -> PhaseTrigger:
-        param = _TRIGGER_PARAM[self.trigger]
-        if param is not None and getattr(self, param) is None:
-            raise ValueError(f"trigger '{self.trigger}' requires '{param}'")
+        for param in _TRIGGER_PARAMS[self.trigger]:
+            if getattr(self, param) is None:
+                raise ValueError(f"trigger '{self.trigger}' requires '{param}'")
+        if self.npc_game_id is not None and "npc_game_id" not in _TRIGGER_PARAMS[self.trigger]:
+            raise ValueError(f"trigger '{self.trigger}' takes no 'npc_game_id'")
         return self
+
+    @model_serializer(mode="wrap")
+    def _drop_unset_npc(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # Leaving an unset npc_game_id out keeps the content hash of files that don't use it what it was before.
+        data: dict[str, Any] = handler(self)
+        if data.get("npc_game_id") is None:
+            data.pop("npc_game_id", None)
+        return data
 
 
 class Phase(_Entry):
     """
-    One phase, started by its trigger. Phases with ``repeat: true`` form the repeating block: a run at the end of
-    the difficulty's phase list, which detection walks again from its first phase after its last one fires.
+    One phase, started by its trigger. Phases with ``repeat: true`` form the repeating block: one run of the
+    difficulty's phase list, after its first phase, which detection walks again from its first phase after its last
+    one fires. The phase listed after the block, if any, ends it when its trigger fires.
     """
 
     id: str
@@ -618,17 +639,20 @@ def _check_view(enc: EncounterFile, difficulty: Difficulty) -> None:
 
 
 def _check_repeat(phases: list[Phase], difficulty: Difficulty) -> None:
-    """The repeating phases are one run at the end of the list, after the first phase, with triggers that refire."""
+    """The repeating phases are one run of the list, after the first phase, with triggers that refire."""
     flags = [p.repeat for p in phases]
     if not any(flags):
         return
     first = flags.index(True)
     if first == 0:
         raise ValueError(f"{difficulty}: the first phase '{phases[0].id}' cannot repeat")
-    if not all(flags[first:]):
-        stray = next(p.id for p in phases[first:] if not p.repeat)
-        raise ValueError(f"{difficulty}: repeating phases must end the phase list; '{stray}' follows them")
-    for phase in phases[first:]:
+    end = first + flags[first:].index(False) if not all(flags[first:]) else len(flags)
+    if any(flags[end:]):
+        stray = next(p.id for p in phases[end:] if p.repeat)
+        raise ValueError(
+            f"{difficulty}: repeating phases must be one run; '{stray}' repeats after '{phases[end].id}', which doesn't"
+        )
+    for phase in phases[first:end]:
         if phase.start.trigger not in REPEATABLE_TRIGGERS:
             raise ValueError(
                 f"{difficulty}: repeating phase '{phase.id}' uses trigger '{phase.start.trigger}'; a repeating "
