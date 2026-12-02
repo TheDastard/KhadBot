@@ -32,7 +32,9 @@ def synth_inputs():
     meta = RawPageCache(SYNTH_ROOT).report_meta("SYNTH01")
     pulls, actors = parse_report_meta("SYNTH01", meta)
     pull = next(p for p in pulls if p.fight_id == 1)
-    specs = specs_for(SYNTH_DEFENSIVE_COOLDOWN_IDS, SYNTH_ENEMY_CAST_IDS[90001], SYNTH_OFFENSIVE_COOLDOWN_IDS)
+    specs = specs_for(
+        SYNTH_DEFENSIVE_COOLDOWN_IDS, SYNTH_ENEMY_CAST_IDS[90001], SYNTH_OFFENSIVE_COOLDOWN_IDS, enemy_buffs=False
+    )
     return pull, actors, specs
 
 

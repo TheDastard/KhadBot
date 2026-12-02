@@ -36,8 +36,9 @@ anomaly, who a failure is charged to, and how aggro and positions feed that. The
   `api/names.py`, after `failure-rules.md`).
 - **Unknown keys are errors** (`extra="forbid"`), so typos fail at load.
 - **Phase triggers** are `pull`, `boss_cast`, `boss_aura_applied`, `npc_aura_applied`, `boss_hp_below`, `time`
-  and `wcl_phase`. Two match nothing yet: `boss_hp_below` needs damage on the boss (no DamageDone spec) and
-  `boss_aura_applied` needs auras on the boss (Buffs are fetched for friendlies only), so use the others.
+  and `wcl_phase`. `boss_hp_below` matches nothing yet: it needs damage on the boss (no DamageDone spec).
+  `boss_aura_applied` matches an apply of its ID with a boss as source or target; the boss's own buffs come from
+  the enemy Buffs data (none on pulls fetched before it), and debuffs on the boss are not fetched.
   `npc_aura_applied` (`ability_id`, `npc_game_id`) fires on an apply or stack row of the aura on any
   actor with that game ID, so it works for an allied NPC, whose auras are fetched: Kith'ix's intermission ends
   when Exhausted (1307662) lands on Lady Liadrin (268181), an apply the first time and a stack after

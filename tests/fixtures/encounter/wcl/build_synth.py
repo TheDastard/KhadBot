@@ -47,6 +47,7 @@ KICK, PURGE = 900701, 900702
 FILLERS = [900001, 900002, 900003]
 BOSS_MELEE = 900010
 TAUNT = 900703
+ENRAGE, SHIELD = 900711, 900712  # buffs on enemies: the boss's enrage, the add's shield
 
 ENEMY_CAST_FILTER_IDS = [SWIRL, CATACLYSM, SHADOWBOLT, PHASE_SHIFT, CURSE]
 BUFF_FILTER_IDS = [LINK_TOTEM, EXTERNAL, LINK_TOTEM_AURA]
@@ -74,6 +75,8 @@ ABILITIES = [
         (PURGE, "Synth Purge"),
         (BOSS_MELEE, "Synth Melee"),
         (TAUNT, "Synth Taunt"),
+        (ENRAGE, "Synth Enrage"),
+        (SHIELD, "Synth Shield"),
         (900001, "Synth Strike A"),
         (900002, "Synth Strike B"),
         (900003, "Synth Strike C"),
@@ -210,6 +213,7 @@ def build_fight(fight: dict) -> dict[str, list[dict]]:
     interrupts: list[dict] = []
     dispels: list[dict] = []
     threat: list[dict] = []
+    enemy_buffs: list[dict] = []
 
     def ev(t: int, typ: str, src: int, tgt: int | None, ability: int, **kw: int) -> dict:
         out = {"timestamp": s + t, "type": typ, "sourceID": src, "abilityGameID": ability, "fight": 0}
@@ -337,6 +341,14 @@ def build_fight(fight: dict) -> dict[str, list[dict]]:
             casts.append(ev(t, "cast", DPS2, None, SPRINT))
         casts.append(ev(45_000, "cast", HEALER, None, RALLY))
 
+    # Buffs on enemies: the add is shielded at 25 s in both fights (3 s on the wipe, 4 s on the kill). On the wipe
+    # the boss enrages at 50 s and gains a second stack at 55 s, never removed.
+    enemy_buffs.append(ev(25_000, "applybuff", ADD, ADD, SHIELD, targetInstance=1))
+    enemy_buffs.append(ev(28_000 if not kill else 29_000, "removebuff", ADD, ADD, SHIELD, targetInstance=1))
+    if not kill:
+        enemy_buffs.append(ev(50_000, "applybuff", BOSS, BOSS, ENRAGE))
+        enemy_buffs.append(ev(55_000, "applybuffstack", BOSS, BOSS, ENRAGE, stack=2))
+
     sim.run()
 
     # Friendly filler casts so the Casts type has volume.
@@ -352,6 +364,7 @@ def build_fight(fight: dict) -> dict[str, list[dict]]:
         "Casts-Enemies": sorted(enemy_casts, key=_sort_key),
         "Buffs": sorted(buffs, key=_sort_key),
         "Buffs:offensive": sorted(offensive_buffs, key=_sort_key),
+        "Buffs-Enemies": sorted(enemy_buffs, key=_sort_key),
         "Debuffs": sorted(debuffs, key=_sort_key),
         "Interrupts": sorted(interrupts, key=_sort_key),
         "Dispels": sorted(dispels, key=_sort_key),

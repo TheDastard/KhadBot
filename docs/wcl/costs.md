@@ -17,6 +17,10 @@ enemy Casts unfiltered) and with `scripts/wcl/spike_wcl_cost.py` (no filters):
   (`trMgApZCVYkv3jdq:26`) took 9 pages, 82.7k events and 10 points; Healing on the same pull took 9 pages, 89.7k
   events, 10 points and 37 MB. A one-page request of a small spec costs about 1 (48 cost 49; `probes.md`,
   "Cross-fight and heal-only results").
+- **Enemy Buffs**, unfiltered: a one-off probe (a scratch script, not kept) on the Mythic Ula'tek kill
+  `brNJh48nDYZMC6kv:17` (601 s) returned 433 rows in one page for about 1 to 2 points. The rows are NPC enrages, shields
+  and add buffs. Ingested on 62 Mythic pulls from five reports, every pull's enemy Buffs fit one page (11,481 rows in
+  all), with no row on a friendly unit and no position.
 - No data type was truncated in any pull.
 - Local processing (parse, normalize, store) of the whole 25-pull night from cached pages: **18.4 s** on the dev
   machine, under the 30 s budget. Peak traced memory was about 400 MB, bounded by the largest pull because

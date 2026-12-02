@@ -39,7 +39,8 @@ def aura_intervals(
     frame: pl.DataFrame, spell_ids: Mapping[int, int] | Iterable[int], end_ms: int
 ) -> list[AuraInterval]:
     """
-    Buff intervals for ``spell_ids`` on any target, in start order.
+    Buff intervals for ``spell_ids`` on friendly targets, in start order. Buffs on enemies (the enemy Buffs data) never
+    count, even under a cooldown's aura ID.
 
     ``spell_ids`` is a list of aura IDs, or a mapping from aura ID to the spell ID the interval is reported
     under (``CooldownRegistry.aura_ids``). Applies and removes still pair by the aura ID on the row.
@@ -48,7 +49,9 @@ def aura_intervals(
     if not report_as:
         return []
     rows = (
-        frame.filter(type_is("applybuff", "removebuff") & pl.col("ability_id").is_in(list(report_as)))
+        frame.filter(
+            type_is("applybuff", "removebuff") & pl.col("target_friendly") & pl.col("ability_id").is_in(list(report_as))
+        )
         .sort("seq")
         .select("t_ms", pl.col("type").cast(pl.Utf8), "target_id", "ability_id")
         .rows()

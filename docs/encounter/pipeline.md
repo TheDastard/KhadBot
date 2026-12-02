@@ -54,7 +54,7 @@ resumed fetch no longer loses it. Offline ingest of recorded fixture directories
 `ingest_recorded`) writes no manifest, so the recordings stay as they are.
 
 Batch entries are transient: they exist only until their stream has been split by each row's `fight` into the
-per-fight entries, which stay the only thing normalize reads. `fetch_batches` fetches the eight small specs
+per-fight entries, which stay the only thing normalize reads. `fetch_batches` fetches the nine small specs
 (`BATCHED_SPEC_KEYS`) once per spec, filter and chunk of up to `wcl_batch_max_fights` pulls; pulls already partly
 fetched, single pulls, offline and metadata-refresh runs go per pull, and a failed batch falls back to per-pull requests.
 `fetch_report(batch=False)` fetches every spec per pull; the job context passes it under WCL replay, whose recordings
@@ -68,15 +68,15 @@ Specs per pull (`DEFAULT_SPECS` plus `specs_for`):
 | Casts, enemies | the encounter file's ability IDs, every difficulty |
 | Buffs | the defensive cooldown file's cast and aura IDs |
 | Buffs `:offensive` | the offensive cooldown file's cast and aura IDs; left out when the file is empty |
+| Buffs, enemies | none: every buff on an NPC (enrages, shields, add empowerments), about one page per pull |
 | Threat (friendly side) | none: NPC melee swings at players, taunts, NPC deaths |
 
-The authored files decide part of what is downloaded: a buff no cooldown file names is never fetched. `filter_hash`
-(the first 12 hex of SHA-256 of the filter) is part of the path, so a changed filter refetches only its own spec. The
-utility cooldown file and the friendly-damage registry add no request; utility casts come from the unfiltered
-friendly Casts.
-
-Not fetched: damage done to enemies, enemy-side Threat and enemy Debuffs. Data that is not fetched is unavailable to
-every later stage.
+The authored files decide part of what is downloaded: a friendly buff no cooldown file names is never fetched.
+`filter_hash` (the first 12 hex of SHA-256 of the filter) is part of the path, so a changed filter refetches only its
+own spec. The utility cooldown file and the friendly-damage registry add no request. Enemy Buffs
+(`OFFLINE_OPTIONAL_SPEC_KEYS`) postdate the recorded fixtures: offline ingest and a metadata refresh leave them out of
+a pull whose cache lacks them, and WCL replay never asks for them (`enemy_buffs=False`). Not fetched: damage done to
+enemies, enemy-side Threat and enemy Debuffs; that data is unavailable to every later stage.
 
 Requests are retried with backoff on WCL rate limits; `EncounterConfig` sets the page size, concurrency and retry
 count.

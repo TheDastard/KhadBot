@@ -1,0 +1,40 @@
+{
+ "data": [
+  {
+   "timestamp": 125000,
+   "type": "applybuff",
+   "sourceID": 11,
+   "abilityGameID": 900712,
+   "fight": 0,
+   "targetID": 11,
+   "targetInstance": 1
+  },
+  {
+   "timestamp": 128000,
+   "type": "removebuff",
+   "sourceID": 11,
+   "abilityGameID": 900712,
+   "fight": 0,
+   "targetID": 11,
+   "targetInstance": 1
+  },
+  {
+   "timestamp": 150000,
+   "type": "applybuff",
+   "sourceID": 10,
+   "abilityGameID": 900711,
+   "fight": 0,
+   "targetID": 10
+  },
+  {
+   "timestamp": 155000,
+   "type": "applybuffstack",
+   "sourceID": 10,
+   "abilityGameID": 900711,
+   "fight": 0,
+   "targetID": 10,
+   "stack": 2
+  }
+ ],
+ "nextPageTimestamp": null
+}

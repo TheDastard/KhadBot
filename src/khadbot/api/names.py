@@ -159,6 +159,10 @@ def _rule_words(rule: FailureRule) -> str:
                 "Losing its aura to one of the abilities that break it is a failure, charged to the player who lost it."
             )
             return text + (" A loss at the player's death also counts, charged to no one." if rule.on_death else "")
+        case "enemy_aura_applied":
+            if ms is not None:
+                return f"Each time an enemy keeps its buff longer than {_seconds(ms)} is a failure, charged to no one."
+            return "Each time an enemy gains its buff is a failure, charged to no one."
         case "not_interrupted":
             return "Each enemy cast that is not interrupted is a failure, charged to no one."
         case "cast_completed":

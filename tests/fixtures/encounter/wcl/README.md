@@ -18,7 +18,8 @@ Raw page cache layout, rooted here instead of `$KHADBOT_DATA_DIR/raw`:
 `Enemies` hostility gets a `-Enemies` directory suffix so friendly and enemy `Casts` never
 share a directory. Filter hashes: `Buffs` has two page sets, one per cooldown file:
 `ability.id IN (900301,900302,900311)` (defensive) and `ability.id IN (902001,902002,902011)` (offensive);
-enemy `Casts` uses `ability.id IN (900101,900201,900401,900501,900601)`; everything else is `none`.
+enemy `Casts` uses `ability.id IN (900101,900201,900401,900501,900601)`; everything else, enemy `Buffs` included,
+is `none`.
 
 ## Pulls
 
@@ -57,6 +58,8 @@ enemy `Casts` uses `ability.id IN (900101,900201,900401,900501,900601)`; everyth
   taunts the boss at 9.4 s and takes its next swing. As in real reports, the taunt cast is also in `Casts`
   and Threat repeats a player's death; normalize drops both copies. Threat also has the add's death at
   30 s, which no other data type has, and normalize keeps it.
+- **Enemy Buffs**: the add gains Synth Shield (900712) at 25 s in both fights (removed at 28 s and 29 s), and on
+  the wipe the boss gains Synth Enrage (900711) at 50 s, with a second stack at 55 s and no removal.
 - **Debuff duration / dispel**: Curse (900601) on the tank lasts 16 s in fight 1 (dispelled
   late) and 5 s in fight 2.
 - **Pets**: actor 6 is owned by actor 3 and casts once, to test the friendly flag for pets.
@@ -74,7 +77,8 @@ offline ingest must pass `fight_ids`. `bossPercentage` was merged into each `rep
 directories so the recorded bytes are never rewritten. Filters: `Buffs` uses the 17 cooldown-registry IDs from
 `config/registries/cooldowns.yaml`. Enemy `Casts` is recorded twice for Ula'tek pulls: unfiltered (`none`) and
 filtered to the encounter file's ability IDs, which is what an ingest with the current config fetches.
-`Threat` (Friendlies side) and everything else are unfiltered (`none`).
+`Threat` (Friendlies side) and everything else are unfiltered (`none`). They have no enemy `Buffs` (fetched since);
+offline ingest goes on without them.
 
 | Pull | Outcome | Length | Why it is here |
 |---|---|---|---|

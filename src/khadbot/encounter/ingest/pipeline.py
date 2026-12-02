@@ -34,6 +34,7 @@ from khadbot.config import EncounterConfig, get_config
 from khadbot.encounter.ingest.fetch import (
     FETCHED_AT_KEY,
     FETCHED_WITH_KEY,
+    OFFLINE_OPTIONAL_SPEC_KEYS,
     MissingFixtureError,
     ProgressFn,
     RawPageCache,
@@ -145,14 +146,17 @@ async def fetch_report(
     pull_concurrency: int | None = None,
     batch: bool = True,
     on_pulls: Callable[[Sequence[Pull]], None] | None = None,
+    enemy_buffs: bool = True,
 ) -> FetchedReport:
     """
     Fetch the report metadata and the raw pages of the requested fights of ``code`` (all encounter fights when
     ``fight_ids`` is None). Writes nothing outside the raw page cache; ``store`` is only read.
 
     ``defensive_spell_ids`` and ``offensive_spell_ids`` filter the two Buffs fetches, one per cooldown file;
-    ``enemy_cast_ids`` maps encounter_id -> ability IDs for the enemy-Casts filter. The small specs several pulls
-    still need are fetched first, one request per spec across those pulls (``fetch_batches``); a failed batch falls
+    ``enemy_cast_ids`` maps encounter_id -> ability IDs for the enemy-Casts filter; ``enemy_buffs=False`` leaves out
+    the enemy Buffs request (``specs_for``). Offline, a pull whose cache lacks a spec in ``OFFLINE_OPTIONAL_SPEC_KEYS``
+    (one added after it was fetched) is fetched and normalized without it, and so is a ``refresh_meta`` run's pull
+    with no manifest. The small specs several pulls still need are fetched first, one request per spec across those pulls (``fetch_batches``); a failed batch falls
     back to per-pull requests. Then up to ``pull_concurrency`` pulls (default ``wcl_pull_concurrency``) are fetched
     at once. A failure in one pull is recorded in ``failed`` and the others go on. A cancellation (a
     ``BaseException`` that is not an ``Exception``, such as the queue's ``JobCancelled``) lets the running pulls
@@ -214,9 +218,19 @@ async def fetch_report(
             if refresh_meta and prior is not None:
                 specs_by_fight[p.fight_id] = prior.fetch_specs()  # the pages it was fetched with
             else:
-                specs_by_fight[p.fight_id] = specs_for(
-                    defensive_spell_ids, (enemy_cast_ids or {}).get(p.encounter_id), offensive_spell_ids
+                specs = specs_for(
+                    defensive_spell_ids,
+                    (enemy_cast_ids or {}).get(p.encounter_id),
+                    offensive_spell_ids,
+                    enemy_buffs=enemy_buffs,
                 )
+                if offline or refresh_meta:  # no page is requested: go on without a spec the cache lacks
+                    specs = [
+                        s
+                        for s in specs
+                        if s.key not in OFFLINE_OPTIONAL_SPEC_KEYS or cache.is_complete(code, p.fight_id, s)
+                    ]
+                specs_by_fight[p.fight_id] = specs
 
         batch_truncated: dict[int, set[str]] = {}
         if batch and client is not None and not offline and not refresh_meta:
@@ -305,6 +319,7 @@ async def ingest_report(
     refresh_meta: bool = False,
     offensive_spell_ids: Sequence[int] | None = None,
     token_provider: TokenProvider | None = None,
+    enemy_buffs: bool = True,
 ) -> IngestResult:
     """
     Fetch the requested fights of ``code`` (``fetch_report``, without writing manifests) and normalize each fetched
@@ -328,6 +343,7 @@ async def ingest_report(
         offensive_spell_ids=offensive_spell_ids,
         token_provider=token_provider,
         write_manifests=False,
+        enemy_buffs=enemy_buffs,
     )
     store.write_actors(code, fetched.actors)
     store.write_abilities(code, parse_abilities(fetched.meta))

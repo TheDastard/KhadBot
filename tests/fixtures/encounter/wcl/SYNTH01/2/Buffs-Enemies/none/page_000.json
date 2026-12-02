@@ -1,0 +1,23 @@
+{
+ "data": [
+  {
+   "timestamp": 325000,
+   "type": "applybuff",
+   "sourceID": 11,
+   "abilityGameID": 900712,
+   "fight": 0,
+   "targetID": 11,
+   "targetInstance": 1
+  },
+  {
+   "timestamp": 329000,
+   "type": "removebuff",
+   "sourceID": 11,
+   "abilityGameID": 900712,
+   "fight": 0,
+   "targetID": 11,
+   "targetInstance": 1
+  }
+ ],
+ "nextPageTimestamp": null
+}

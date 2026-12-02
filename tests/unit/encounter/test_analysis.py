@@ -603,6 +603,14 @@ class TestAuraIntervals:
         assert got[1].active_at(9_000) and not got[1].active_at(9_001)
         assert aura_intervals(frame, [], end_ms=60_000) == []
 
+    def test_buffs_on_enemies_never_count(self):
+        rows = [
+            {"t_ms": 1_000, "type": "applybuff", "source_id": 10, "target_id": 10, "ability_id": 1},  # the boss
+            {"t_ms": 2_000, "type": "applybuff", "source_id": 2, "target_id": 3, "ability_id": 1},
+        ]
+        got = aura_intervals(make_events(rows), [1], end_ms=60_000)
+        assert [(i.target_id, i.start_ms) for i in got] == [(3, 2_000)]
+
     def test_aura_ids_map_to_their_cooldown(self):
         def aura(t, typ, target, spell):
             return {"t_ms": t, "type": typ, "source_id": 2, "target_id": target, "ability_id": spell}

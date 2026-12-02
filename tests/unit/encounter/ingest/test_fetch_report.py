@@ -102,7 +102,7 @@ class TestRawPagesAndManifests:
         for pull in pulls:
             manifest = cache.manifest(SYNTH, pull.fight_id)
             assert manifest == out.manifests[pull.fight_id]
-            assert len(manifest.specs) == 11 and manifest.truncated() == []
+            assert len(manifest.specs) == 12 and manifest.truncated() == []
 
     async def test_batching_off_sends_only_single_fight_requests(self, online, tmp_path):
         kwargs, _ = online
@@ -113,7 +113,7 @@ class TestRawPagesAndManifests:
         out = await fetch_report(SYNTH, client=per_pull, batch=False, **kwargs)
         assert any(len(c["fightIDs"]) > 1 for c in batched.calls)
         assert out.failed == {} and {len(c["fightIDs"]) for c in per_pull.calls} == {1}
-        assert len(per_pull.calls) == 22  # 11 specs for each of the two pulls
+        assert len(per_pull.calls) == 24  # 12 specs for each of the two pulls
 
     async def test_a_repeat_makes_no_request_and_writes_nothing(self, online, tmp_path):
         kwargs, _ = online

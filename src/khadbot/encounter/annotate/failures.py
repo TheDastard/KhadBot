@@ -3,9 +3,9 @@ encounter/annotate/failures.py
 
 Failure rules: which rows of a mechanic are failures, and who is charged with each.
 
-Most rules charge the player hit. ``not_interrupted``, ``cast_completed``, ``soak_count_lt`` and
-``debuff_stacks_gt`` charge no one; ``debuff_duration_lt`` charges the carrier and ``aura_applied_within`` the
-later player. ``per_cluster`` charges the player its ``blame`` spec points at (no one with ``by: nobody``),
+Most rules charge the player hit. ``not_interrupted``, ``cast_completed``, ``soak_count_lt``, ``debuff_stacks_gt``
+and ``enemy_aura_applied`` charge no one; ``debuff_duration_lt`` charges the carrier and ``aura_applied_within``
+the later player. ``per_cluster`` charges the player its ``blame`` spec points at (no one with ``by: nobody``),
 ``hits_on_non_tank`` judges each player against the aggro holder of the NPC instance that hit them, and
 ``hits_on_non_target`` against the target of the enemy cast that started the occurrence. ``aura_removed_by`` charges the player who lost the
 aura, such as the carrier of an egg that a hit broke. Who an NPC is attacking comes from the Threat data
@@ -179,6 +179,36 @@ def _blame_npcs(blame: Blame, game_ids: dict[int, int | None]) -> set[int]:
     return {a for a, g in game_ids.items() if g == blame.npc_game_id} if blame.by == "aggro_holder" else set()
 
 
+def _enemy_aura_failures(rows: pl.DataFrame, ms: int | None, duration_ms: int) -> dict[int, int | None]:
+    """
+    ``enemy_aura_applied``: each time an enemy gains the mechanic's buff (an enrage, a shield, an empowered add) the
+    raid failed to prevent it; no player is charged. Stack and refresh rows are the same application going on, and
+    so is an apply while the aura is already on that NPC instance (WCL logs a shield that starts with two stacks as
+    two applybuff rows). With ``ms``, an application counts only once it has lasted longer than ``ms`` on that
+    instance (a shield not broken in time), or is still on at the pull end past ``ms``.
+    """
+    auras = rows.filter(type_is("applybuff", "removebuff") & ~pl.col("target_friendly")).sort("seq")
+    opened: dict[tuple[int, int | None, int], tuple[int, int]] = {}
+    applied: list[int] = []
+    failures: dict[int, int | None] = {}
+    for seq, t, typ, target, inst, ability in auras.select(
+        "seq", "t_ms", pl.col("type").cast(pl.Utf8), "target_id", "target_instance", "ability_id"
+    ).rows():
+        span = (target, inst, ability)
+        if typ == "applybuff":
+            if span not in opened:
+                opened[span] = (seq, t)
+                applied.append(seq)
+        elif span in opened:
+            apply_seq, apply_t = opened.pop(span)
+            if ms is not None and t - apply_t > ms:
+                failures[apply_seq] = None
+    if ms is None:
+        return dict.fromkeys(applied)
+    failures |= {seq: None for seq, t in opened.values() if duration_ms - t > ms}
+    return failures
+
+
 def mechanic_failures(
     frame: pl.DataFrame,
     mech: Mechanic,
@@ -317,6 +347,9 @@ def _rule_failures(
 
     if rule.rule == "aura_applied":
         return _victims(rows.filter(type_is("applydebuff", "applybuff") & pl.col("target_friendly")))
+
+    if rule.rule == "enemy_aura_applied":
+        return _enemy_aura_failures(rows, rule.ms, duration_ms)
 
     if rule.rule == "debuff_stacks_gt":
         # One failure per occurrence, on its first row, charged to no one. Occurrences group the stack rows

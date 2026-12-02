@@ -1142,6 +1142,9 @@ async def _amain(args: argparse.Namespace) -> int:
             kwargs["defensive_spell_ids"],
             (kwargs["enemy_cast_ids"] or {}).get(p.encounter_id),
             kwargs["offensive_spell_ids"],
+            # The probe compares the filtered fetch shape it was written for; the unfiltered enemy Buffs would make
+            # every merged Enemies stream unfiltered.
+            enemy_buffs=False,
         )
 
     specs = specs_of(pull)

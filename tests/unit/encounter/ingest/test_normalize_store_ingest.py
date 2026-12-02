@@ -22,7 +22,7 @@ from khadbot.encounter.ingest import ingest_report
 from khadbot.encounter.ingest.fetch import MissingFixtureError, specs_for
 from khadbot.encounter.ingest.normalize import events_hash, normalize_pull, parse_abilities, parse_report_meta
 from khadbot.encounter.ingest.wcl_queries import GET_REPORT_META
-from khadbot.encounter.models import Pull, WclPhase
+from khadbot.encounter.models import FetchSpec, Pull, WclPhase
 from khadbot.encounter.store import EVENT_SCHEMA
 
 CODE = "SYNTH01"
@@ -188,6 +188,18 @@ class TestNormalize:
         assert {900311, 902011, 902002} <= set(buffs["ability_id"].to_list())  # both Buffs requests
         battle_cry = buffs.filter(pl.col("ability_id") == 902011)
         assert battle_cry.height == 10  # apply and remove on each of the 5 players
+
+    def test_enemy_buffs_join_the_buffs_data_type_on_enemy_targets(self, synth_cache, meta):
+        df = frame_for(synth_cache, meta, 1)
+        enemy = df.filter(pl.col("ability_id").is_in([900711, 900712]))
+        assert enemy.select("t_ms", pl.col("type").cast(pl.Utf8), "target_id").rows() == [
+            (25_000, "applybuff", 11),
+            (28_000, "removebuff", 11),
+            (50_000, "applybuff", 10),
+            (55_000, "applybuffstack", 10),
+        ]
+        assert set(enemy["data_type"].cast(pl.Utf8)) == {"Buffs"}
+        assert not enemy["target_friendly"].any() and not enemy["source_friendly"].any()
 
     def test_hp_pct_from_resources(self, synth_cache, meta):
         df = frame_for(synth_cache, meta, 1)
@@ -369,6 +381,18 @@ class TestIngest:
         buffs = synth_ingest_kwargs["store"].events("SYNTH01:1").filter(pl.col("data_type") == "Buffs")
         assert 900311 in buffs["ability_id"].to_list()
         assert not {902011, 902002} & set(buffs["ability_id"].to_list())
+
+    async def test_offline_ingest_goes_on_without_enemy_buffs_fetched_before_they_existed(self, synth_ingest_kwargs):
+        cache = synth_ingest_kwargs["cache"]
+        for fight in (1, 2):
+            spec = FetchSpec(data_type="Buffs", hostility="Enemies")
+            for key in cache.blobs.list(cache._dir(CODE, fight, spec) + "/"):
+                cache.blobs.delete(key)
+        result = await ingest_report(CODE, **synth_ingest_kwargs)
+        assert result.failed == {} and result.pulls == ["SYNTH01:1", "SYNTH01:2"]
+        events = synth_ingest_kwargs["store"].events("SYNTH01:1")
+        assert events.filter(pl.col("ability_id") == 900711).is_empty()
+        assert events.filter(pl.col("ability_id") == 900311).height > 0  # friendly Buffs still there
 
     async def test_second_run_is_a_noop(self, synth_ingest_kwargs):
         await ingest_report(CODE, **synth_ingest_kwargs)

@@ -93,6 +93,8 @@ DEFAULT_SPECS: list[FetchSpec] = [
     FetchSpec(data_type="Casts"),
     FetchSpec(data_type="Casts", hostility="Enemies"),
     FetchSpec(data_type="Buffs"),
+    # Buffs on NPCs, unfiltered: enrages, shields and add empowerments, about one page per pull.
+    FetchSpec(data_type="Buffs", hostility="Enemies"),
     FetchSpec(data_type="Debuffs"),
     FetchSpec(data_type="Interrupts"),
     FetchSpec(data_type="Dispels"),
@@ -105,8 +107,22 @@ DEFAULT_SPECS: list[FetchSpec] = [
 # Specs fetched in one request across pulls when several pulls need them (``fetch_batches``): each is about one page
 # per pull. Healing, DamageTaken and friendly Casts run to many pages per pull and stay per pull.
 BATCHED_SPEC_KEYS = frozenset(
-    {"Deaths", "Buffs", "Buffs:offensive", "Debuffs", "Dispels", "Interrupts", "Threat", "Casts-Enemies"}
+    {
+        "Deaths",
+        "Buffs",
+        "Buffs:offensive",
+        "Buffs-Enemies",
+        "Debuffs",
+        "Dispels",
+        "Interrupts",
+        "Threat",
+        "Casts-Enemies",
+    }
 )
+
+# Specs added after some pulls were fetched (recorded fixtures, older data directories). Offline ingest of a pull
+# whose cache lacks one goes on without it; an online fetch requests it as usual.
+OFFLINE_OPTIONAL_SPEC_KEYS = frozenset({"Buffs-Enemies"})
 
 
 def _ids_filter(ids: Sequence[int]) -> str | None:
@@ -124,8 +140,8 @@ def build_filter(
     """
     Default filter policy per data type (to be tuned against measured WCL costs).
 
-    Buffs: only the given cooldown spell IDs. Enemy Casts: only the encounter file's ability IDs.
-    Everything else is unfiltered. With no IDs available a filter is omitted, not emptied.
+    Friendly Buffs: only the given cooldown spell IDs. Enemy Casts: only the encounter file's ability IDs.
+    Everything else, enemy Buffs included, is unfiltered. With no IDs available a filter is omitted, not emptied.
     """
     if data_type == "Buffs" and hostility == "Friendlies":
         return _ids_filter(buff_spell_ids or [])
@@ -138,12 +154,15 @@ def specs_for(
     defensive_spell_ids: Sequence[int] | None = None,
     encounter_ability_ids: Sequence[int] | None = None,
     offensive_spell_ids: Sequence[int] | None = None,
+    *,
+    enemy_buffs: bool = True,
 ) -> list[FetchSpec]:
     """
     DEFAULT_SPECS with the filter policy applied, plus a second Buffs request for offensive cooldowns.
 
     Each cooldown file gets its own Buffs filter, so editing one refetches only its own pages. The offensive
-    request is left out when it has no IDs: an omitted filter would fetch every buff.
+    request is left out when it has no IDs: an omitted filter would fetch every buff. ``enemy_buffs=False`` leaves
+    out the enemy Buffs request: the fetch shape of recordings made before it existed, which WCL replay answers.
     """
     specs = [
         spec.model_copy(
@@ -157,6 +176,7 @@ def specs_for(
             }
         )
         for spec in DEFAULT_SPECS
+        if enemy_buffs or spec.key != "Buffs-Enemies"
     ]
     if offensive := build_filter("Buffs", buff_spell_ids=offensive_spell_ids):
         specs.append(FetchSpec(data_type="Buffs", filter_expression=offensive, part="offensive"))

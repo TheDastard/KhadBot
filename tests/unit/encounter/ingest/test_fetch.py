@@ -17,6 +17,7 @@ import pytest
 import respx
 
 from khadbot.encounter.ingest.fetch import (
+    BATCHED_SPEC_KEYS,
     DEFAULT_SPECS,
     MissingFixtureError,
     RawPageCache,
@@ -127,6 +128,13 @@ class TestBuildFilter:
             "ability.id IN (6,7)",
         )
 
+    def test_enemy_buffs_are_unfiltered_and_can_be_left_out(self):
+        enemy = next(s for s in specs_for([5], [9]) if s.key == "Buffs-Enemies")
+        assert (enemy.data_type, enemy.hostility, enemy.filter_expression) == ("Buffs", "Enemies", None)
+        assert enemy.key in BATCHED_SPEC_KEYS
+        left_out = [s.key for s in specs_for([5], [9], enemy_buffs=False)]
+        assert left_out == [s.key for s in specs_for([5], [9]) if s.key != "Buffs-Enemies"]
+
     @pytest.mark.parametrize("ids", [None, []])
     def test_no_offensive_ids_means_no_request(self, ids):
         # An omitted filter would fetch every buff.
@@ -134,7 +142,7 @@ class TestBuildFilter:
 
     def test_both_buffs_requests_cache_apart(self, tmp_path):
         cache = RawPageCache(tmp_path)
-        defensive, offensive = (s for s in specs_for([5], None, [7]) if s.data_type == "Buffs")
+        defensive, offensive = (s for s in specs_for([5], None, [7]) if s.data_type == "Buffs" and s.filter_expression)
         cache.write_page(CODE, 1, defensive, 0, {"data": [1], "nextPageTimestamp": None})
         cache.write_page(CODE, 1, offensive, 0, {"data": [2], "nextPageTimestamp": None})
         assert [p["data"] for p in cache.pages(CODE, 1, defensive)] == [[1]]

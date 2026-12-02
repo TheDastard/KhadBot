@@ -303,6 +303,43 @@ def test_aura_applied():
     assert blamed(a) == [(0, 3)]
 
 
+def test_enemy_aura_applied_counts_each_application_on_an_enemy_and_charges_no_one():
+    def buff(t, typ, target, **kw):
+        return {"t_ms": t, "type": typ, "source_id": target, "target_id": target, "ability_id": 100, **kw}
+
+    rows = [
+        buff(1_000, "applybuff", BOSS),
+        buff(1_000, "applybuff", BOSS),  # WCL logs a two-stack start as two applies: one application
+        buff(2_000, "applybuffstack", BOSS, stack=2),  # the same application stacking
+        buff(3_000, "refreshbuff", BOSS),  # and refreshed
+        buff(4_000, "removebuff", BOSS),
+        buff(5_000, "applybuff", 11, target_instance=1),  # an add
+        buff(5_000, "applybuff", 11, target_instance=2),  # a second add of that kind: its own application
+        buff(6_000, "applybuff", 3),  # the aura on a player is not this rule's
+        hit(7_000, 2),  # nor is the mechanic's damage
+        {**buff(8_000, "applydebuff", BOSS), "data_type": "Threat"},  # nor a debuff on an enemy
+    ]
+    a = run(rows, enc_with([mech({"rule": "enemy_aura_applied"}, kind="unavoidable")]))
+    assert blamed(a) == [(0, None), (5, None), (6, None)]
+    assert a.frame.filter(pl.col("is_failure"))["cluster_id"].null_count() == 3
+
+
+def test_enemy_aura_applied_with_ms_counts_only_buffs_kept_past_it():
+    def buff(t, typ, inst):
+        return {"t_ms": t, "type": typ, "source_id": 11, "target_id": 11, "target_instance": inst, "ability_id": 100}
+
+    rows = [
+        buff(1_000, "applybuff", 1),
+        buff(2_000, "applybuff", 2),
+        buff(4_000, "removebuff", 2),  # instance 2 broken after 2 s: fine
+        buff(9_500, "removebuff", 1),  # instance 1 kept 8.5 s: failure
+        buff(50_000, "applybuff", 3),  # never removed; the pull ends at 60 s, 10 s on: failure
+        buff(55_000, "applybuff", 4),  # never removed; 5 s on at the pull end: fine
+    ]
+    a = run(rows, enc_with([mech({"rule": "enemy_aura_applied", "ms": 8_000}, kind="unavoidable")]))
+    assert blamed(a) == [(0, None), (4, None)]
+
+
 def _stack(t, target, stack, typ="applydebuffstack"):
     return {**_aura(t, typ, target), "stack": stack}
 

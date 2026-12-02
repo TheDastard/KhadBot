@@ -43,7 +43,12 @@ FAKE_CLIENT_SECRET = "fake-client-secret-do-not-use"
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 
 # What ``wiring.replay_fetch_filters`` gives ingest under replay: the filters the real recordings were fetched with.
-RECORDED_FILTERS = {"defensive_spell_ids": list(RECORDED_BUFF_IDS), "offensive_spell_ids": [], "enemy_cast_ids": {}}
+RECORDED_FILTERS = {
+    "defensive_spell_ids": list(RECORDED_BUFF_IDS),
+    "offensive_spell_ids": [],
+    "enemy_cast_ids": {},
+    "enemy_buffs": False,
+}
 
 # The filters SYNTH01's pages were recorded with: replay answers these and nothing else for it.
 SYNTH_FILTERS = {

@@ -260,6 +260,7 @@ RuleName = Literal[
     "cast_completed",
     "debuff_duration_lt",
     "aura_applied_within",
+    "enemy_aura_applied",
 ]
 BlameBy = Literal["cast_target", "aggro_holder", "nearest_carrier", "nobody"]
 MechanicKind = Literal["avoidable", "soak", "interrupt", "dispel", "debuff", "unavoidable"]
@@ -297,6 +298,7 @@ _RULE_PARAM: dict[str, str | None] = {
     "cast_completed": None,
     "debuff_duration_lt": "ms",
     "aura_applied_within": "ms",
+    "enemy_aura_applied": None,
 }
 # Rules whose required ``ms`` must be positive.
 _POSITIVE_MS_RULES: frozenset[str] = frozenset({"hits_on_non_target", "debuff_duration_lt", "aura_applied_within"})
@@ -527,6 +529,8 @@ class FailureRule(_Strict):
             raise ValueError(f"failure rule '{self.rule}' requires 'ms' > 0")
         if self.phases is not None and len(set(self.phases)) != len(self.phases):
             raise ValueError(f"duplicate phase in 'phases' {self.phases}")
+        if self.rule == "enemy_aura_applied" and self.ms is not None and self.ms <= 0:
+            raise ValueError("failure rule 'enemy_aura_applied' takes 'ms' > 0 when set")
         if (self.rule == "aura_removed_by") != (self.ability_ids is not None):
             raise ValueError("'ability_ids' is required by failure rule 'aura_removed_by' and allowed on no other rule")
         if self.rule != "aura_removed_by" and (self.followed_by_ids is not None or self.on_death):

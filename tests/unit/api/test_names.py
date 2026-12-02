@@ -177,6 +177,8 @@ def test_a_difficulty_without_an_encounter_file_is_an_empty_lookup(real_dataset)
         ({"rule": "debuff_duration_lt", "ms": 4000}, "less than 4 s after it was applied"),
         ({"rule": "aura_applied_within", "ms": 1000}, "less than 1 s after it landed on another player"),
         ({"rule": "any_hit", "phases": ["p1", "loop"]}, "player hit. Only failures in phase p1, loop count."),
+        ({"rule": "enemy_aura_applied"}, "an enemy gains its buff is a failure, charged to no one."),
+        ({"rule": "enemy_aura_applied", "ms": 8000}, "an enemy keeps its buff longer than 8 s is a failure"),
     ],
 )
 def test_failure_summary_fills_in_the_rule(rule, text):

@@ -613,6 +613,10 @@ class TestEncounterFile:
                 "'ms' > 0",
             ),
             (
+                lambda d: d["mechanics"][0].update(failure={"rule": "enemy_aura_applied", "ms": 0}),
+                "'enemy_aura_applied' takes 'ms' > 0",
+            ),
+            (
                 lambda d: d["mechanics"][0].update(
                     failure={"rule": "hits_on_non_target", "ms": 5_000, "aura_ids": [1]}
                 ),
@@ -796,6 +800,8 @@ class TestEncounterFile:
             {"rule": "hit_without_aura", "aura_ids": [1, 2]},
             {"rule": "hits_on_non_target", "ms": 6_000},
             {"rule": "per_cluster", "blame": {"by": "nobody"}},
+            {"rule": "enemy_aura_applied"},
+            {"rule": "enemy_aura_applied", "ms": 8_000},
         ]
         for rule in rules:
             enc_data["mechanics"][0]["failure"] = rule

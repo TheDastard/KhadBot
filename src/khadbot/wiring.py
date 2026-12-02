@@ -180,13 +180,18 @@ def wcl_replay() -> WclReplayConfig | None:
 def replay_fetch_filters() -> dict[str, Any] | None:
     """
     Under WCL replay, the fetch filters ingest jobs use: the ones the recordings were fetched with (``RECORDED_BUFF_IDS``
-    for defensive Buffs, no offensive Buffs, enemy Casts unfiltered), as offline recorded ingest uses. The filters the
-    registries and encounter files give now have other filter hashes, which no recording holds. None without replay:
-    jobs use the configured filters.
+    for defensive Buffs, no offensive Buffs, enemy Casts unfiltered), as offline recorded ingest uses, and no enemy
+    Buffs, which no recording holds. The filters the registries and encounter files give now have other filter hashes,
+    which no recording holds either. None without replay: jobs use the configured filters.
     """
     if wcl_replay() is None:
         return None
-    return {"defensive_spell_ids": list(RECORDED_BUFF_IDS), "offensive_spell_ids": [], "enemy_cast_ids": {}}
+    return {
+        "defensive_spell_ids": list(RECORDED_BUFF_IDS),
+        "offensive_spell_ids": [],
+        "enemy_cast_ids": {},
+        "enemy_buffs": False,
+    }
 
 
 def batch_fetch() -> bool:
