@@ -95,6 +95,8 @@ jobs:
           # review.spec.ts runs reviews on the fake model; the delay keeps each one running long enough to watch.
           echo 'LLM_PROVIDER=fake' >> deploy/dev.env
           echo 'FAKE_LLM_DELAY_SECONDS=1.5' >> deploy/dev.env
+          # The recorded guild's reports are from 2026-10; a ten-year window keeps them in raid-search.spec.ts's search.
+          echo 'KHADBOT_SEARCH_GUILD_WINDOW_DAYS=3650' >> deploy/dev.env
       - name: Start the dev loop (Postgres and the bucket in Docker; the API, worker and web dev server natively)
         run: |
           nohup uv run python scripts/dev/dev.py all > dev-loop.log 2>&1 &

@@ -106,6 +106,7 @@ The browser loads one third-party script, Wowhead's tooltips (`docs/game-art.md`
 
         # deploy/dev.env: uncomment KHADBOT_WCL_REPLAY=tests/fixtures/encounter/wcl
         # deploy/dev.env: LLM_PROVIDER=fake, FAKE_LLM_DELAY_SECONDS=1.5 (review.spec.ts runs reviews on the fake model)
+        # deploy/dev.env: KHADBOT_SEARCH_GUILD_WINDOW_DAYS=3650 (raid-search.spec.ts: the recorded guild's reports are from 2026-10)
         mise run dev:all                        # the API, worker and web dev server
         mise run dev:seed -- --only SYNTH01     # second terminal
         mise run test:e2e
