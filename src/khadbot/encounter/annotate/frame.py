@@ -49,7 +49,7 @@ ANNOTATION_COLUMNS: dict[str, pl.DataType] = {
 }
 
 # Bump when annotation columns or failure rules change, so cached frames are rebuilt.
-ANNOTATION_VERSION = 8
+ANNOTATION_VERSION = 9
 
 
 @dataclass(frozen=True)

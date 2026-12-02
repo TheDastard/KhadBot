@@ -210,3 +210,35 @@ tooltip (description and failure summary) on chips, table names and timeline lan
 timeline mechanic markers; spells keep Wowhead's. The mechanic panel shows the description, the failure summary,
 the tiles, failures by player, the clusters with their blame context, the deaths in its window and its abilities as
 Wowhead links."
+
+## encounter/mythic-rules
+
+### Refactor plan 6.2: failure-rules table
+
+Add three rows and change `not_interrupted`'s (other rows unchanged):
+
+| Rule | Params | A failure is | Charged to |
+|---|---|---|---|
+| `not_interrupted` | none | An enemy `cast` of the mechanic with no interrupt of that caster (the interrupt's target actor and instance) in the 100 ms up to the cast | No one |
+| `cast_completed` | none | Every completed enemy `cast` of the mechanic (casts nothing can interrupt, where finishing is the failure) | No one |
+| `debuff_duration_lt` | `ms` (> 0) | A debuff removed less than `ms` after its apply (the remove row); one still open at the pull end is not judged | The carrier; no one when the removal is within 200 ms of the carrier's death |
+| `aura_applied_within` | `ms` (> 0) | An apply or stack row of the mechanic's aura on a player less than `ms` after its latest application on a different player | The later player |
+
+Add after the table: "`hit_while_aura` and `hit_without_aura` take optional `grace_ms` and `min_age_ms` (>= 0,
+default 0): an aura counts at a hit from `min_age_ms` after its span opens to `grace_ms` after it closes. Any rule
+takes optional `phases: [<phase id>]`: only failure rows inside those phases' spans count."
+
+### Refactor plan 6.2: encounter file, mechanic `cluster_per_source`
+
+Add to the mechanic fields after `cluster_window_ms`: "`cluster_per_source` (optional, default false): cluster hits
+separately per source NPC (actor and instance); clusters are numbered by first hit. Unset or false, it is left out
+of the canonical dump, as are unset `grace_ms`, `min_age_ms` and `phases`, so files without them keep their hash."
+
+### Refactor plan 6.2: validation
+
+Add: "`grace_ms` and `min_age_ms` allowed on `hit_while_aura` and `hit_without_aura` only; `debuff_duration_lt`
+and `aura_applied_within` need `ms` > 0; every ID in a rule's `phases` is a phase of the same difficulty."
+
+### Refactor plan 6.3: annotation version
+
+Replace "`ANNOTATION_VERSION` (8)" with "`ANNOTATION_VERSION` (9)".

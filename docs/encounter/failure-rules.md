@@ -10,9 +10,14 @@ one rule, as `failure: {rule: <name>, ...}`; the names and parameters are valida
   `blamed_id` to the player charged, or null when no one is. `MechanicStat.failures_by_player` and
   `MechanicCluster.failed_players` count `blamed_id`, and an `event:` ref on a failure row adds `blamed` (a name).
 - **Hits** are the mechanic's `damage` rows on friendly targets. Hits closer than the mechanic's
-  `cluster_window_ms` (default 1,000) form one cluster, one occurrence of the mechanic.
+  `cluster_window_ms` (default 1,000) form one cluster, one occurrence of the mechanic. With
+  `cluster_per_source: true` on the mechanic, each source NPC (actor and instance) clusters its own hits, so adds
+  that hit together are one occurrence each (Nymrissa's Berserkers); clusters are numbered by first hit.
 - **Once per cluster.** Rules marked "per player per cluster" judge each player at their first hit in a cluster,
   so later ticks of the same occurrence never add failures.
+- **Phases.** `phases: [<phase id>, ...]`, allowed on any rule, keeps only the failures whose row (for occurrence
+  rules, the occurrence's first hit) falls in one of those phases' spans; every other row is judged as before.
+  Phase detection runs before the failure rules, and each ID must be a phase of the same difficulty.
 - **Aura spans**, used by the aura rules: an aura is active from its apply (or a refresh or stack with nothing
   open) to the matching remove, both ends inclusive, or to the pull end; a remove with nothing before it counts
   from the pull start.
@@ -33,11 +38,18 @@ The player hit is charged; per player per cluster. `aura_ids` is required by bot
 
 | Rule | Params | A failure is |
 |---|---|---|
-| `hit_while_aura` | `aura_ids` | A hit on a player carrying any listed aura (a debuffed player standing in the raid, a carrier who shouldn't be hit) |
-| `hit_without_aura` | `aura_ids` | A hit on a player carrying none of the listed auras (a bystander near a carrier, a player outside a protective zone) |
+| `hit_while_aura` | `aura_ids`, optional `grace_ms`, `min_age_ms` | A hit on a player carrying any listed aura (a debuffed player standing in the raid, a carrier who shouldn't be hit) |
+| `hit_without_aura` | `aura_ids`, optional `grace_ms`, `min_age_ms` | A hit on a player carrying none of the listed auras (a bystander near a carrier, a player outside a protective zone) |
 
-`hit_without_aura` has no grace window: damage that lands a millisecond after the aura's remove counts as
-unprotected, so it charges carriers on mechanics whose damage follows the aura's end.
+An aura counts at a hit from `min_age_ms` after its span opens to `grace_ms` after it closes (both default 0):
+
+- `grace_ms` is for damage that follows the aura's end: without it the carrier reads as unprotected. Measured on
+  the stored pulls (hits on players whose aura had ended at most 1.5 s before): Water Jet's tank hits land up to
+  52 ms after the mark, Mythic Raging Crosswinds blasts up to 34 ms, Heroic Gloombomb up to 86 ms, and none
+  between 100 and 1,500 ms, so 200 is safe.
+- `min_age_ms` is for an aura the hit itself applies in the same millisecond: with `min_age_ms: 1` only an aura
+  carried from before counts (Mutilate's gash: 827 of 828 Mythic first hits land with the soaker's own new gash,
+  age 0).
 
 ## Damage on the wrong player
 
@@ -83,7 +95,14 @@ These judge aura rows, not hits, so their failures belong to no cluster.
 | `aura_applied` | none | Each application of the mechanic's aura (`applydebuff` or `applybuff`) on a player | The player |
 | `debuff_duration_gt` | `ms` | A debuff application kept longer than `ms` (or still open at the pull end past `ms`); the apply row is the failure | The player |
 | `debuff_stacks_gt` | `value` (>= 0) | The mechanic's friendly stack rows above `value`, grouped by `cluster_window_ms`: one failure per occurrence, on its first row | No one, since the stacks come from enemies left alive |
+| `debuff_duration_lt` | `ms` (> 0) | A debuff removed less than `ms` after its apply; the remove row is the failure. One still open at the pull end is not judged | The player; no one when the removal is within 200 ms of the player's death |
+| `aura_applied_within` | `ms` (> 0) | An application (apply or stack row; refreshes don't count) of the mechanic's aura on a player less than `ms` after its latest application on a different player; same-millisecond rows go by log order | The later player |
 | `aura_removed_by` | `ability_ids`, optional `followed_by_ids`, `on_death` | A removal of the mechanic's aura from a player when one of `ability_ids` hit or landed on that player within 200 ms of it | The player; with `on_death`, a removal within 200 ms of the player's death also counts, charged to no one |
+
+`debuff_duration_lt` is for debuffs that must run their course, such as one that bursts on the raid when it ends
+early. A removal at the carrier's death still counts, since the early end has the same effect, but the death is
+the carrier's failure elsewhere, so it is charged to no one. `aura_applied_within` is for auras each player
+takes in turn, such as orb soaks that each hit the raid.
 
 `aura_removed_by` is for shells and shields the raid must not break. `ability_ids` may be other mechanics' IDs. With
 `followed_by_ids`, one of those auras must also open on any player within 200 ms after the removal, confirming
@@ -93,10 +112,15 @@ the break. `ability_ids`, `followed_by_ids` and `on_death` are allowed on this r
 
 | Rule | Params | A failure is | Charged to |
 |---|---|---|---|
-| `not_interrupted` | none | An enemy `cast` of the mechanic with no interrupt of it in the 100 ms up to the cast | No one, until raid-plan assignments exist |
+| `not_interrupted` | none | An enemy `cast` of the mechanic with no interrupt of that caster (actor and instance) in the 100 ms up to the cast | No one, until raid-plan assignments exist |
+| `cast_completed` | none | Every enemy `cast` of the mechanic | No one |
+
+Use `not_interrupted` for casts players can interrupt and `cast_completed` for casts that can't be, where
+finishing is the failure (a totem or add left alive, an egg that hatches). An interrupt row names the NPC it
+stopped, so a kick on one add never excuses another add's completed cast of the same ability.
 
 ## Not expressible yet
 
-Open requests from authored files are in `docs/encounter/follow-ups/`, under each encounter. The recurring ones: a grace
-window on `hit_without_aura`, rules limited to one phase, aura-application versions of `hits_on_non_target`
-(a stun that deals no damage), and position rules (who stood where at a hit).
+Open requests from authored files are in `docs/encounter/follow-ups/`, under each encounter. The recurring ones:
+aura-application versions of `hits_on_non_target` (a stun that deals no damage) and position rules (who stood
+where at a hit).

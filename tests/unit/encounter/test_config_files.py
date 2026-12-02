@@ -619,6 +619,39 @@ class TestEncounterFile:
                 "'aura_ids' is required",
             ),
             (lambda d: d["mechanics"][0].update(failure={"blame": {"by": "nobody"}, "rule": "any_hit"}), "'blame'"),
+            (lambda d: d["mechanics"][0].update(failure={"rule": "debuff_duration_lt"}), "requires 'ms'"),
+            (lambda d: d["mechanics"][0].update(failure={"rule": "debuff_duration_lt", "ms": 0}), "'ms' > 0"),
+            (lambda d: d["mechanics"][0].update(failure={"rule": "aura_applied_within"}), "requires 'ms'"),
+            (lambda d: d["mechanics"][0].update(failure={"rule": "aura_applied_within", "ms": -1}), "'ms' > 0"),
+            *(
+                (
+                    lambda d, extra=extra: d["mechanics"][0].update(failure={"rule": "any_hit", **extra}),
+                    "'grace_ms' and 'min_age_ms' are allowed",
+                )
+                for extra in ({"grace_ms": 50}, {"min_age_ms": 1})
+            ),
+            (
+                lambda d: d["mechanics"][0].update(
+                    failure={"rule": "hit_without_aura", "aura_ids": [1], "grace_ms": -1}
+                ),
+                "greater than or equal to 0",
+            ),
+            (
+                lambda d: d["mechanics"][0].update(
+                    failure={"rule": "hit_while_aura", "aura_ids": [1], "min_age_ms": -1}
+                ),
+                "greater than or equal to 0",
+            ),
+            (lambda d: d["mechanics"][0].update(failure={"rule": "any_hit", "phases": []}), "phases"),
+            (
+                lambda d: d["mechanics"][0].update(failure={"rule": "any_hit", "phases": ["p1", "p1"]}),
+                "duplicate phase",
+            ),
+            (
+                lambda d: d["mechanics"][0].update(failure={"rule": "any_hit", "phases": ["p1", "nope"]}),
+                r"mechanic 'swirl' limits its failures to phase\(s\) nope",
+            ),
+            (lambda d: d["mechanics"][0].update(cluster_per_source=[1]), "cluster_per_source"),
             *(
                 (
                     lambda d, extra=extra: d["mechanics"][0].update(
@@ -674,6 +707,35 @@ class TestEncounterFile:
             enc_data["mechanics"][0]["failure"] = rule
             failure = parse_encounter(enc_data).mechanics[0].failure
             assert failure.model_dump(exclude_defaults=True, exclude_none=True) == rule
+
+    def test_mythic_rule_options_parse(self, enc_data):
+        rules = [
+            {"rule": "cast_completed"},
+            {"rule": "debuff_duration_lt", "ms": 4_000},
+            {"rule": "aura_applied_within", "ms": 1_000},
+            {"rule": "hit_without_aura", "aura_ids": [1], "grace_ms": 100},
+            {"rule": "hit_while_aura", "aura_ids": [1], "min_age_ms": 1, "grace_ms": 0},
+            {"rule": "per_cluster", "blame": {"by": "nobody"}, "phases": ["p1"]},
+        ]
+        for rule in rules:
+            enc_data["mechanics"][0]["failure"] = rule
+            failure = parse_encounter(enc_data).mechanics[0].failure
+            assert failure.model_dump(exclude_defaults=True, exclude_none=True) == rule
+
+    def test_unset_rule_options_and_cluster_per_source_stay_out_of_the_hash(self, enc_data):
+        before = parse_encounter(enc_data)
+        dumped = before.model_dump()
+        assert {"grace_ms", "min_age_ms", "phases"}.isdisjoint(dumped["mechanics"][0]["failure"])
+        assert "cluster_per_source" not in dumped["mechanics"][0]
+        enc_data["mechanics"][0]["cluster_per_source"] = False
+        assert encfile_hash(parse_encounter(enc_data)) == encfile_hash(before)
+        enc_data["mechanics"][0]["cluster_per_source"] = True
+        per_source = parse_encounter(enc_data)
+        assert per_source.mechanics[0].cluster_per_source
+        assert encfile_hash(per_source) != encfile_hash(before)
+        del enc_data["mechanics"][0]["cluster_per_source"]
+        enc_data["mechanics"][0]["failure"] = {**enc_data["mechanics"][0]["failure"], "phases": ["p1"]}
+        assert encfile_hash(parse_encounter(enc_data)) != encfile_hash(before)
 
     def test_repeating_phases_parse_and_unset_repeat_stays_out_of_the_hash(self, enc_data):
         before = parse_encounter(enc_data)

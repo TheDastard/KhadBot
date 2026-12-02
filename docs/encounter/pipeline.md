@@ -155,7 +155,8 @@ files and the friendly-damage registry are not used here.
   become spans; detection stops at the first trigger that never fires. Phases marked `repeat: true` end the list
   and are walked again after the last of them fires, so a repeating phase has one span per repeat under one ID.
 - **Mechanics and damage windows:** `ability_id` maps to `mechanic_id` and `window_id`; consecutive hits within
-  `cluster_window_ms` form a cluster or a window occurrence.
+  `cluster_window_ms` form a cluster or a window occurrence (per source NPC for a mechanic with
+  `cluster_per_source`).
 - **Failures and blame:** each mechanic's failure rule marks failure rows and the player charged (`blamed_id`,
   null when no one is, as for `per_cluster` with `by: nobody`). `per_cluster` blame on `aggro_holder` or
   `cast_target` also records where that player was: in or beyond reach, dead, or without a position.

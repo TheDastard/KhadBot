@@ -98,6 +98,13 @@ def failure_summary(rule: FailureRule | None) -> str | None:
     """
     if rule is None:
         return None
+    text = _rule_words(rule)
+    if rule.phases is not None:
+        text += f" Only failures in phase {', '.join(rule.phases)} count."
+    return text
+
+
+def _rule_words(rule: FailureRule) -> str:
     value, ms = rule.value, rule.ms
     match rule.rule:
         case "any_hit":
@@ -138,6 +145,18 @@ def failure_summary(rule: FailureRule | None) -> str | None:
             return text + (" A loss at the player's death also counts, charged to no one." if rule.on_death else "")
         case "not_interrupted":
             return "Each enemy cast that is not interrupted is a failure, charged to no one."
+        case "cast_completed":
+            return "Each enemy cast that completes is a failure, charged to no one."
+        case "debuff_duration_lt":
+            return (
+                f"A debuff that ends less than {_seconds(ms)} after it was applied is a failure, charged to the player "
+                "carrying it (to no one when it ends at their death)."
+            )
+        case "aura_applied_within":
+            return (
+                f"Its aura landing on a player less than {_seconds(ms)} after it landed on another player is a "
+                "failure, charged to the later player."
+            )
     raise AssertionError(f"no failure summary for rule {rule.rule!r}")  # RuleName is exhaustive above
 
 

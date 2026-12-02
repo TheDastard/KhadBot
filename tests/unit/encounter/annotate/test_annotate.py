@@ -18,14 +18,17 @@ from khadbot.encounter.config_files import encfile_hash, parse_encounter
 ACTORS = make_actors()
 
 
-def enc_with(mechanics=(), windows=()):
+def enc_with(mechanics=(), windows=(), phases=()):
     return parse_encounter(
         {
             "encounter_id": 1,
             "name": "X",
             "zone": {"id": 1, "name": "Z"},
             "file_version": 1,
-            "phases": [{"id": "p1", "name": "P1", "difficulties": ["heroic"], "start": {"trigger": "pull"}}],
+            "phases": [
+                {"id": "p1", "name": "P1", "difficulties": ["heroic"], "start": {"trigger": "pull"}},
+                *({**ph, "difficulties": ["heroic"]} for ph in phases),
+            ],
             "mechanics": [{**m, "difficulties": ["heroic"]} for m in mechanics],
             "damage_windows": [{**w, "difficulties": ["heroic"]} for w in windows],
         }
@@ -82,6 +85,30 @@ def test_clusters_are_per_mechanic():
     a = run([hit(0, 1, 100), hit(500, 1, 200), hit(5000, 1, 100), hit(5100, 1, 200)], enc)
     assert col(a, "mechanic_id") == ["a", "b", "a", "b"]
     assert col(a, "cluster_id") == [1, 1, 2, 2]
+
+
+def test_cluster_per_source_splits_hits_by_npc_and_instance():
+    def from_npc(t, target, src, inst):
+        return {**hit(t, target), "source_id": src, "source_instance": inst}
+
+    rows = [
+        from_npc(0, 1, 11, 1),
+        from_npc(100, 2, 11, 2),  # another instance: its own cluster
+        from_npc(200, 3, 12, 1),  # another actor: its own cluster
+        from_npc(2_900, 1, 11, 1),  # 2.9 s after instance 1's last hit: same cluster
+        from_npc(3_000, 4, 11, 2),
+        from_npc(9_000, 1, 11, 1),  # past the window: a new cluster
+    ]
+    per_source = {
+        **mech({"rule": "per_cluster", "blame": {"by": "nobody"}}, window_ms=3_000),
+        "cluster_per_source": True,
+    }
+    a = run(rows, enc_with([per_source]))
+    assert col(a, "cluster_id") == [1, 2, 3, 1, 2, 4]  # numbered by first hit
+    assert a.frame.filter(pl.col("is_failure"))["t_ms"].to_list() == [0, 100, 200, 9_000]
+    # Without the setting the first five hits are one cluster.
+    plain = run(rows, enc_with([mech({"rule": "per_cluster", "blame": {"by": "nobody"}}, window_ms=3_000)]))
+    assert col(plain, "cluster_id") == [1, 1, 1, 1, 1, 2]
 
 
 def test_only_friendly_damage_is_clustered():
@@ -155,8 +182,73 @@ def test_not_interrupted():
     assert a.frame.filter(pl.col("is_failure"))["t_ms"].to_list() == [2000, 5000]
 
 
+def test_not_interrupted_matches_the_interrupt_to_its_caster():
+    # Two adds share actor 11 as instances 1 and 2; an interrupt names the instance it stopped.
+    def cast(t, inst):
+        return {**_cast(t), "source_instance": inst}
+
+    def kick(t, inst):
+        return {**_kick(t), "target_instance": inst}
+
+    rows = [
+        kick(950, 2),
+        cast(1_000, 1),  # another add was kicked 50 ms before: still a failure
+        kick(1_950, 1),
+        cast(2_000, 1),  # its own kick 50 ms before: fine
+        {**kick(2_950, 1), "target_id": 12},
+        cast(3_000, 1),  # a kick on another actor with the same instance: failure
+    ]
+    a = run(rows, enc_with([mech({"rule": "not_interrupted"}, kind="interrupt")]))
+    assert a.frame.filter(pl.col("is_failure"))["t_ms"].to_list() == [1_000, 3_000]
+
+
+def test_cast_completed():
+    rows = [
+        {**_cast(500), "type": "begincast"},  # a cast begun is not judged
+        _cast(1_000),
+        _kick(1_990),
+        _cast(2_000),  # an interrupt changes nothing: every completed cast is a failure
+        _cast(3_000, src=1),  # a friendly cast never counts
+    ]
+    a = run(rows, enc_with([mech({"rule": "cast_completed"})]))
+    assert blamed(a) == [(1, None), (3, None)]
+
+
 def _aura(t, typ, target):
     return {"t_ms": t, "type": typ, "source_id": BOSS, "target_id": target, "ability_id": 100, "data_type": "Debuffs"}
+
+
+def test_debuff_duration_lt():
+    rows = [
+        _aura(0, "applydebuff", 1),
+        _aura(0, "applydebuff", 2),
+        _aura(0, "applydebuff", 3),
+        _aura(5_000, "removedebuff", 1),  # full 5 s: fine
+        _aura(2_000, "removedebuff", 2),  # 2 s: failure on the remove row, charged to the carrier
+        {"t_ms": 2_900, "type": "death", "target_id": 3, "data_type": "Deaths"},
+        _aura(3_000, "removedebuff", 3),  # ended 100 ms after the carrier's death: failure charged to no one
+        _aura(57_000, "applydebuff", 4),  # still open at the pull end: not judged
+        _aura(58_000, "removedebuff", 5),  # a removal with no apply: not judged
+    ]
+    rows.sort(key=lambda r: r["t_ms"])
+    a = run(rows, enc_with([mech({"rule": "debuff_duration_lt", "ms": 4_000}, kind="debuff")]))
+    flagged = a.frame.filter(pl.col("is_failure")).select("t_ms", pl.col("type").cast(pl.Utf8), "blamed_id").rows()
+    assert flagged == [(2_000, "removedebuff", 2), (3_000, "removedebuff", None)]
+
+
+def test_aura_applied_within():
+    rows = [
+        _aura(0, "applydebuff", 1),
+        _aura(600, "applydebuff", 2),  # 600 ms after player 1's: failure, charged to player 2
+        _stack(1_200, 2, 2),  # player 2 again: judged against player 1's at 0 ms (1,200 ms): fine
+        _aura(1_300, "refreshdebuff", 3),  # a refresh is not an application
+        _stack(1_900, 1, 2),  # 700 ms after player 2's stack: failure
+        _aura(5_000, "applydebuff", 3),
+        _aura(5_000, "applydebuff", 4),  # same millisecond, later row: failure
+        _aura(5_000, "applydebuff", BOSS),  # not a player
+    ]
+    a = run(rows, enc_with([mech({"rule": "aura_applied_within", "ms": 1_000}, kind="soak")]))
+    assert blamed(a) == [(1, 2), (4, 1), (6, 4)]
 
 
 def test_debuff_duration_gt():
@@ -352,7 +444,51 @@ def test_hit_without_aura_judges_only_damage_rows():
     assert blamed(run(rows, enc_with([mech(rule, kind="unavoidable")]))) == [(3, 2)]
 
 
-SHELL, BREAKER, POOL, HATCH = 100, 200, 300, 400
+def test_grace_keeps_an_aura_active_after_its_removal():
+    rows = [
+        _held(0, "applydebuff", 1),
+        _held(1_000, "removedebuff", 1),
+        hit(1_050, 1),  # 50 ms after the mark ends: protected with a 50 ms grace
+        _held(5_000, "applydebuff", 2),
+        _held(6_000, "removedebuff", 2),
+        hit(6_051, 2),  # 51 ms after: unprotected
+    ]
+    assert hit_without(rows, window_ms=10) == [(2, 1), (5, 2)]
+    rule = {"rule": "hit_without_aura", "aura_ids": [AURA], "grace_ms": 50}
+    assert blamed(run(rows, enc_with([mech(rule, kind="unavoidable", window_ms=10)]))) == [(5, 2)]
+    while_rule = {"rule": "hit_while_aura", "aura_ids": [AURA], "grace_ms": 50}
+    assert blamed(run(rows, enc_with([mech(while_rule, kind="soak", window_ms=10)]))) == [(2, 1)]
+
+
+def test_min_age_ignores_an_aura_that_opened_just_before_the_hit():
+    # The soak's own debuff opens in the hit's millisecond; a debuff from the soak before is older.
+    rows = [
+        _held(1_000, "applydebuff", 1),
+        hit(1_000, 1),  # own debuff, age 0: ignored with min_age_ms 1
+        _held(1_000, "applydebuff", 2),
+        hit(1_000, 2),
+        _held(5_000, "refreshdebuff", 2),  # still carrying the first one: the span keeps its start
+        hit(5_000, 2),  # age 4,000 ms: failure
+    ]
+    assert hit_while(rows) == [(1, 1), (3, 2), (5, 2)]
+    rule = {"rule": "hit_while_aura", "aura_ids": [AURA], "min_age_ms": 1}
+    assert blamed(run(rows, enc_with([mech(rule, kind="soak")]))) == [(5, 2)]
+    rule = {"rule": "hit_while_aura", "aura_ids": [AURA], "min_age_ms": 4_001}
+    assert blamed(run(rows, enc_with([mech(rule, kind="soak")]))) == []
+
+
+def test_phases_keep_only_failures_inside_them():
+    phases = [
+        {"id": "int", "name": "Int", "start": {"trigger": "time", "t_ms": 10_000}},
+        {"id": "p2", "name": "P2", "start": {"trigger": "time", "t_ms": 20_000}},
+    ]
+    rows = [hit(5_000, 1), hit(10_000, 2), hit(15_000, 3), hit(25_000, 4)]
+    for limit, expected in ((None, [1, 2, 3, 4]), (["int"], [2, 3]), (["p1", "p2"], [1, 4])):
+        rule = {"rule": "any_hit"} | ({"phases": limit} if limit else {})
+        a = run(rows, enc_with([mech(rule)], phases=phases))
+        assert a.frame.filter(pl.col("is_failure"))["target_id"].to_list() == expected
+
+
 SHELL, BREAKER, POOL, HATCH = 100, 200, 300, 400
 
 

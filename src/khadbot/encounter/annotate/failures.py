@@ -3,8 +3,9 @@ encounter/annotate/failures.py
 
 Failure rules: which rows of a mechanic are failures, and who is charged with each.
 
-Most rules charge the player hit. ``not_interrupted``, ``soak_count_lt`` and ``debuff_stacks_gt`` charge no
-one. ``per_cluster`` charges the player its ``blame`` spec points at (no one with ``by: nobody``),
+Most rules charge the player hit. ``not_interrupted``, ``cast_completed``, ``soak_count_lt`` and
+``debuff_stacks_gt`` charge no one; ``debuff_duration_lt`` charges the carrier and ``aura_applied_within`` the
+later player. ``per_cluster`` charges the player its ``blame`` spec points at (no one with ``by: nobody``),
 ``hits_on_non_tank`` judges each player against the aggro holder of the NPC instance that hit them, and
 ``hits_on_non_target`` against the target of the enemy cast that started the occurrence. ``aura_removed_by`` charges the player who lost the
 aura, such as the carrier of an egg that a hit broke. Who an NPC is attacking comes from the Threat data
@@ -44,6 +45,8 @@ _ALIVE_AGAIN_TARGET = ("resurrect",)
 
 _AURA_OPEN = ("applybuff", "applydebuff", "applybuffstack", "applydebuffstack", "refreshbuff", "refreshdebuff")
 _AURA_CLOSE = ("removebuff", "removedebuff")
+# Rows that put an aura on a player anew: an apply or one more stack (a refresh adds nothing).
+_AURA_APPLY = ("applybuff", "applydebuff", "applybuffstack", "applydebuffstack")
 
 
 def _victims(rows: pl.DataFrame) -> dict[int, int | None]:
@@ -140,10 +143,24 @@ def _blame_npcs(blame: Blame, game_ids: dict[int, int | None]) -> set[int]:
 def mechanic_failures(
     frame: pl.DataFrame, mech: Mechanic, duration_ms: int, game_ids: dict[int, int | None], aggro: pl.DataFrame
 ) -> dict[int, int | None]:
-    """Failure rows under ``mech.failure``: row ``seq`` -> the player charged with it (None if no one)."""
+    """
+    Failure rows under ``mech.failure``: row ``seq`` -> the player charged with it (None if no one). With the
+    rule's ``phases``, only failure rows whose ``phase_id`` is one of them are kept.
+    """
     if mech.failure is None:
         return {}
+    failures = _rule_failures(frame, mech, duration_ms, game_ids, aggro)
+    if mech.failure.phases is None or not failures:
+        return failures
+    inside = frame.filter(pl.col("seq").is_in(list(failures)) & pl.col("phase_id").is_in(mech.failure.phases))
+    return {seq: failures[seq] for seq in inside["seq"].to_list()}
+
+
+def _rule_failures(
+    frame: pl.DataFrame, mech: Mechanic, duration_ms: int, game_ids: dict[int, int | None], aggro: pl.DataFrame
+) -> dict[int, int | None]:
     rule = mech.failure
+    assert rule is not None
     rows = frame.filter(pl.col("mechanic_id") == mech.id)
     hits = rows.filter(is_hit())
 
@@ -162,11 +179,64 @@ def mechanic_failures(
         return dict.fromkeys(per_cluster.filter(pl.col("_players") < (rule.value or 0))["_first"].to_list())
 
     if rule.rule == "not_interrupted":
-        # Stateful: small Python loop over this mechanic's enemy casts and matching interrupts only.
+        # An interrupt row names the NPC it stopped (target actor and instance), so it excuses only that caster's
+        # cast: with several adds casting one ability, a kick on one must not excuse another's completed cast.
         ids = mech.ability_ids
-        casts = rows.filter(type_is("cast") & ~pl.col("source_friendly")).select("seq", "t_ms").rows()
-        kicks = frame.filter(type_is("interrupt") & pl.col("extra_ability_id").is_in(ids))["t_ms"].to_list()
-        return {seq: None for seq, t in casts if not any(t - INTERRUPT_TOLERANCE_MS <= k <= t for k in kicks)}
+        cast_rows = rows.filter(type_is("cast") & ~pl.col("source_friendly")).select(
+            "seq", "t_ms", "source_id", "source_instance"
+        )
+        kicks: dict[tuple[int, int | None], list[int]] = {}
+        for t, npc, inst in (
+            frame.filter(type_is("interrupt") & pl.col("extra_ability_id").is_in(ids))
+            .select("t_ms", "target_id", "target_instance")
+            .rows()
+        ):
+            kicks.setdefault((npc, inst), []).append(t)
+        return {
+            seq: None
+            for seq, t, npc, inst in cast_rows.rows()
+            if not any(t - INTERRUPT_TOLERANCE_MS <= k <= t for k in kicks.get((npc, inst), ()))
+        }
+
+    if rule.rule == "cast_completed":
+        # Casts nothing can stop, where finishing is the failure (an add or totem left alive too long).
+        return dict.fromkeys(rows.filter(type_is("cast") & ~pl.col("source_friendly"))["seq"].to_list())
+
+    if rule.rule == "debuff_duration_lt":
+        # The remove row of a debuff that ended less than `ms` after its apply, charged to the carrier; a removal
+        # within AURA_REMOVED_BY_MS of the carrier's death is charged to no one. One still open at the pull end is
+        # not judged.
+        auras = rows.filter(type_is("applydebuff", "removedebuff") & pl.col("target_friendly")).sort("seq")
+        died_at = _times_by_target(frame.filter(_is_death() & pl.col("target_friendly")))
+        opened: dict[tuple[int, int], int] = {}
+        early: dict[int, int | None] = {}
+        for seq, t, typ, target, ability in auras.select(
+            "seq", "t_ms", pl.col("type").cast(pl.Utf8), "target_id", "ability_id"
+        ).rows():
+            key = (target, ability)
+            if typ == "applydebuff":
+                opened.setdefault(key, t)
+            elif key in opened and t - opened.pop(key) < (rule.ms or 0):
+                at_death = any(abs(t - d) <= AURA_REMOVED_BY_MS for d in died_at.get(target, ()))
+                early[seq] = None if at_death else target
+        return early
+
+    if rule.rule == "aura_applied_within":
+        # An application (apply or stack row) on a player less than `ms` after the latest application on a
+        # different player, charged to the later player. Same-millisecond applications are ordered by seq.
+        applied = rows.filter(type_is(*_AURA_APPLY) & pl.col("target_friendly")).sort("seq")
+        latest: tuple[int, int] | None = None  # (t_ms, target) of the latest application
+        other: int | None = None  # t_ms of the latest application on a player other than latest's
+        close: dict[int, int | None] = {}
+        for seq, t, target in applied.select("seq", "t_ms", "target_id").rows():
+            if latest is not None:
+                ref = latest[0] if latest[1] != target else other
+                if ref is not None and t - ref < (rule.ms or 0):
+                    close[seq] = target
+                if latest[1] != target:
+                    other = latest[0]
+            latest = (t, target)
+        return close
 
     if rule.rule == "debuff_duration_gt":
         auras = rows.filter(type_is("applydebuff", "removedebuff") & pl.col("target_friendly")).sort("seq")
@@ -207,13 +277,15 @@ def mechanic_failures(
     if rule.rule in ("hit_while_aura", "hit_without_aura"):
         # Each player is judged once per cluster, at their first hit, against the listed auras' activity: a
         # failure with one active (hit_while_aura) or with none active (hit_without_aura).
+        # An aura counts from `min_age_ms` after it opened to `grace_ms` after it closed.
         assert rule.aura_ids is not None  # enforced by FailureRule
         spans = _aura_spans(frame, rule.aura_ids, duration_ms)
         want = rule.rule == "hit_while_aura"
+        age, grace = rule.min_age_ms or 0, rule.grace_ms or 0
         return {
             seq: target
             for seq, t, target in _first_hits(hits).select("seq", "t_ms", "target_id").rows()
-            if any(start <= t <= end for start, end in spans.get(target, ())) == want
+            if any(start + age <= t <= end + grace for start, end in spans.get(target, ())) == want
         }
 
     if rule.rule == "hits_on_non_target":

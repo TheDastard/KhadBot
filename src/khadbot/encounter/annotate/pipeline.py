@@ -4,7 +4,8 @@ encounter/annotate/pipeline.py
 ``annotate``: tag a pull's normalized events with what the encounter file says they mean (the columns
 are listed in frame.py).
 
-Clusters are consecutive hits of one mechanic (or window) whose gap is at most its ``cluster_window_ms``.
+Clusters are consecutive hits of one mechanic (or window) whose gap is at most its ``cluster_window_ms``; a
+mechanic with ``cluster_per_source`` clusters each source NPC (actor and instance) apart.
 ``per_cluster`` failures also get their blame context from the pull's position table. The wipe cutoff is the time cumulative player deaths reach ``ceil(cutoff_fraction * raid_size)``; kills
 have no cutoff.
 """
@@ -41,15 +42,41 @@ def _ability_map(groups: list[tuple[str, list[int]]], column: str) -> pl.Expr:
     return pl.col("ability_id").replace_strict(mapping, default=None, return_dtype=pl.Utf8).alias(column)
 
 
-def _clusters(frame: pl.DataFrame, group_col: str, windows: dict[str, int], out_col: str) -> pl.DataFrame:
-    """``seq`` -> 1-based gap cluster per group, over hits that have ``group_col`` set."""
-    hits = frame.filter(is_hit() & pl.col(group_col).is_not_null()).select("seq", "t_ms", group_col)
+def _clusters(
+    frame: pl.DataFrame,
+    group_col: str,
+    windows: dict[str, int],
+    out_col: str,
+    per_source: frozenset[str] = frozenset(),
+) -> pl.DataFrame:
+    """
+    ``seq`` -> 1-based gap cluster per group, over hits that have ``group_col`` set. Groups in ``per_source`` are
+    split by source actor and instance first; their clusters are then numbered by first hit across sources.
+    """
+    hits = frame.filter(is_hit() & pl.col(group_col).is_not_null()).select(
+        "seq", "t_ms", group_col, "source_id", "source_instance"
+    )
     if hits.is_empty():
         return pl.DataFrame(schema={"seq": pl.UInt32(), out_col: pl.Int32()})
+    split = pl.col(group_col).is_in(list(per_source))
+    keys = [
+        group_col,
+        pl.when(split).then(pl.col("source_id")).alias("_src"),
+        pl.when(split).then(pl.col("source_instance")).alias("_inst"),
+    ]
     gap = pl.col(group_col).replace_strict(windows, return_dtype=pl.Int32)
-    new_cluster = (pl.col("t_ms").diff().over(group_col) > gap).fill_null(True)
-    return hits.sort("seq").select(
-        "seq", new_cluster.cast(pl.Int32).cum_sum().over(group_col).cast(pl.Int32).alias(out_col)
+    new_cluster = (pl.col("t_ms").diff().over(keys) > gap).fill_null(True)
+    local = hits.sort("seq").with_columns(new_cluster.cast(pl.Int32).cum_sum().over(keys).alias("_local"), *keys[1:])
+    if not per_source:
+        return local.select("seq", pl.col("_local").cast(pl.Int32).alias(out_col))
+    # Number each group's clusters in order of their first hit.
+    firsts = (
+        local.group_by(group_col, "_src", "_inst", "_local")
+        .agg(pl.col("seq").min().alias("_first"))
+        .with_columns(pl.col("_first").rank("ordinal").over(group_col).cast(pl.Int32).alias(out_col))
+    )
+    return local.join(firsts, on=[group_col, "_src", "_inst", "_local"], how="left", nulls_equal=True).select(
+        "seq", out_col
     )
 
 
@@ -93,7 +120,13 @@ def annotate(
         _ability_map([(m.id, m.ability_ids) for m in mechanics], "mechanic_id"),
         _ability_map([(w.id, w.ability_ids) for w in windows], "window_id"),
     )
-    mech_clusters = _clusters(frame, "mechanic_id", {m.id: m.cluster_window_ms for m in mechanics}, "cluster_id")
+    mech_clusters = _clusters(
+        frame,
+        "mechanic_id",
+        {m.id: m.cluster_window_ms for m in mechanics},
+        "cluster_id",
+        frozenset(m.id for m in mechanics if m.cluster_per_source),
+    )
     win_clusters = _clusters(frame, "window_id", {w.id: w.cluster_window_ms for w in windows}, "window_occurrence")
     frame = (
         frame.join(mech_clusters, on="seq", how="left")

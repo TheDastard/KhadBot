@@ -160,6 +160,10 @@ def test_a_difficulty_without_an_encounter_file_is_an_empty_lookup(real_dataset)
         ({"rule": "per_cluster", "blame": {"by": "cast_target", "ability_id": 2}}, "target of the enemy cast"),
         ({"rule": "aura_removed_by", "ability_ids": [3], "on_death": True}, "at the player's death also counts"),
         ({"rule": "not_interrupted"}, "not interrupted is a failure, charged to no one."),
+        ({"rule": "cast_completed"}, "cast that completes is a failure, charged to no one."),
+        ({"rule": "debuff_duration_lt", "ms": 4000}, "less than 4 s after it was applied"),
+        ({"rule": "aura_applied_within", "ms": 1000}, "less than 1 s after it landed on another player"),
+        ({"rule": "any_hit", "phases": ["p1", "loop"]}, "player hit. Only failures in phase p1, loop count."),
     ],
 )
 def test_failure_summary_fills_in_the_rule(rule, text):

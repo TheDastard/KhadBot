@@ -255,6 +255,9 @@ RuleName = Literal[
     "aura_removed_by",
     "hit_without_aura",
     "hits_on_non_target",
+    "cast_completed",
+    "debuff_duration_lt",
+    "aura_applied_within",
 ]
 BlameBy = Literal["cast_target", "aggro_holder", "nobody"]
 MechanicKind = Literal["avoidable", "soak", "interrupt", "dispel", "debuff", "unavoidable"]
@@ -288,7 +291,12 @@ _RULE_PARAM: dict[str, str | None] = {
     "aura_removed_by": "ability_ids",
     "hit_without_aura": "aura_ids",
     "hits_on_non_target": "ms",
+    "cast_completed": None,
+    "debuff_duration_lt": "ms",
+    "aura_applied_within": "ms",
 }
+# Rules whose required ``ms`` must be positive.
+_POSITIVE_MS_RULES: frozenset[str] = frozenset({"hits_on_non_target", "debuff_duration_lt", "aura_applied_within"})
 _BLAME_PARAM: dict[str, str | None] = {"cast_target": "ability_id", "aggro_holder": "npc_game_id", "nobody": None}
 # Rules that judge a hit against the player's auras at the time of the hit.
 _AURA_RULES: frozenset[str] = frozenset({"hit_while_aura", "hit_without_aura"})
@@ -380,16 +388,26 @@ class Blame(_Strict):
 
 
 class FailureRule(_Strict):
+    """
+    A mechanic's failure rule (``docs/encounter/failure-rules.md``). ``grace_ms`` and ``min_age_ms`` (aura rules
+    only) bend aura activity at a hit: an aura still counts ``grace_ms`` after its removal, and counts only once it
+    has been on for ``min_age_ms``. ``phases`` (any rule) keeps only the failures whose row falls in one of those
+    phases.
+    """
+
     rule: RuleName
     value: int | None = None
     ms: int | None = None
     aura_ids: list[int] | None = Field(None, min_length=1)
+    grace_ms: int | None = Field(None, ge=0)
+    min_age_ms: int | None = Field(None, ge=0)
     # aura_removed_by: what breaks the aura (may be other mechanics' IDs), auras that confirm the break, and
     # whether a removal at the player's death counts (charged to no one)
     ability_ids: list[int] | None = Field(None, min_length=1)
     followed_by_ids: list[int] | None = Field(None, min_length=1)
     on_death: bool = False
     blame: Blame | None = None
+    phases: list[str] | None = Field(None, min_length=1)
 
     @model_validator(mode="after")
     def _required_param(self) -> FailureRule:
@@ -403,8 +421,14 @@ class FailureRule(_Strict):
                 "'aura_ids' is required by failure rules 'hit_while_aura' and 'hit_without_aura' and allowed on no "
                 "other rule"
             )
-        if self.rule == "hits_on_non_target" and (self.ms or 0) <= 0:
-            raise ValueError("failure rule 'hits_on_non_target' requires 'ms' > 0")
+        if self.rule not in _AURA_RULES and (self.grace_ms is not None or self.min_age_ms is not None):
+            raise ValueError(
+                "'grace_ms' and 'min_age_ms' are allowed on failure rules 'hit_while_aura' and 'hit_without_aura' only"
+            )
+        if self.rule in _POSITIVE_MS_RULES and (self.ms or 0) <= 0:
+            raise ValueError(f"failure rule '{self.rule}' requires 'ms' > 0")
+        if self.phases is not None and len(set(self.phases)) != len(self.phases):
+            raise ValueError(f"duplicate phase in 'phases' {self.phases}")
         if (self.rule == "aura_removed_by") != (self.ability_ids is not None):
             raise ValueError("'ability_ids' is required by failure rule 'aura_removed_by' and allowed on no other rule")
         if self.rule != "aura_removed_by" and (self.followed_by_ids is not None or self.on_death):
@@ -412,6 +436,15 @@ class FailureRule(_Strict):
         if (self.rule == "per_cluster") != (self.blame is not None):
             raise ValueError("'blame' is required by failure rule 'per_cluster' and allowed on no other rule")
         return self
+
+    @model_serializer(mode="wrap")
+    def _drop_unset_options(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # Leaving unset options out keeps the content hash of rules that don't use them what it was before.
+        data: dict[str, Any] = handler(self)
+        for key in ("grace_ms", "min_age_ms", "phases"):
+            if data.get(key) is None:
+                data.pop(key, None)
+        return data
 
 
 MECHANIC_DESCRIPTION_MAX_CHARS = 300
@@ -435,6 +468,8 @@ class Mechanic(_Entry):
     kind: MechanicKind
     failure: FailureRule | None = None
     cluster_window_ms: int = 1000
+    # Cluster hits separately per source NPC (actor and instance), so adds that hit together are one occurrence each.
+    cluster_per_source: bool = False
     severity: Literal["low", "medium", "high"] = "medium"
     verified: bool = False
 
@@ -459,11 +494,13 @@ class Mechanic(_Entry):
 
     @model_serializer(mode="wrap")
     def _drop_unset_optionals(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        # Leaving an unset description or icon out keeps the content hash of mechanics that have neither what it was.
+        # Leaving an unset description, icon or cluster_per_source out keeps the content hash of mechanics without them.
         data: dict[str, Any] = handler(self)
         for key in ("description", "icon_ability_id"):
             if data.get(key) is None:
                 data.pop(key, None)
+        if not data.get("cluster_per_source"):
+            data.pop("cluster_per_source", None)
         return data
 
 
@@ -562,6 +599,14 @@ def _check_view(enc: EncounterFile, difficulty: Difficulty) -> None:
         if phase.start.trigger == "pull":
             raise ValueError(f"{difficulty}: only the first phase may use trigger: pull (phase '{phase.id}')")
     _check_repeat(phases, difficulty)
+    phase_ids = {p.id for p in phases}
+    for mech in mechanics:
+        unknown = [p for p in (mech.failure.phases or []) if p not in phase_ids] if mech.failure else []
+        if unknown:
+            raise ValueError(
+                f"{difficulty}: mechanic '{mech.id}' limits its failures to phase(s) {', '.join(unknown)}, which "
+                f"{difficulty} doesn't have"
+            )
     owner: dict[int, str] = {}
     for mech in mechanics:
         for ability_id in mech.ability_ids:
