@@ -48,7 +48,7 @@ from fastapi.responses import JSONResponse
 
 from khadbot import wiring
 from khadbot.api.abilities import router as abilities_router
-from khadbot.api.art import ArtService, IconSource, ThumbnailCache
+from khadbot.api.art import SPELL_ICON_CONCURRENCY, ArtService, IconSource, IconUrlCache
 from khadbot.api.art import router as art_router
 from khadbot.api.boss_art import BossArt, load_boss_art
 from khadbot.api.deps import ReportDirectory
@@ -111,10 +111,11 @@ def create_app(
     API's tests), ``hosted`` for ``main.py api`` in hosted mode and the documentation app. It is a label for people
     and logs; the web app reads ``features``, never ``mode``.
 
-    The boss art routes (``api/art.py``) are mounted in every mode. ``boss_art`` is the registry (default
+    The game art routes (``api/art.py``) are mounted in every mode. ``boss_art`` is the registry (default
     ``config/registries/boss_art.yaml``, loaded here so a malformed file stops the app) and ``icon_source`` what
-    resolves a boss's thumbnail URL (default a ``BlizzardClient`` from the ``BLIZZARD_*`` settings, none without
-    credentials, and then the listing has no thumbnails).
+    resolves a boss's thumbnail URL and a cooldown spell's icon URL (default a ``BlizzardClient`` from the
+    ``BLIZZARD_*`` settings, none without credentials, and then there are no thumbnails and no spell icons). The spell
+    icons are those of ``data``'s cooldown files.
 
     Raises:
         ValueError: ``jobs`` or ``reports`` without ``auth``: only the hosted API has users to own them; or ``mode``
@@ -133,8 +134,16 @@ def create_app(
         findings = SqliteFindingsStore(root / "khadbot.sqlite")
 
     owned_blizzard = BlizzardClient.from_config(BlizzardConfig()) if icon_source is None else None
+    source = icon_source or owned_blizzard
+    encounter_data = data
     art = ArtService(
-        boss_art if boss_art is not None else load_boss_art(), blobs, ThumbnailCache(icon_source or owned_blizzard)
+        boss_art if boss_art is not None else load_boss_art(),
+        blobs,
+        IconUrlCache(source.achievement_icon_url if source else None, kind="thumbnail"),
+        spell_icons=IconUrlCache(
+            source.spell_icon_url if source else None, kind="spell icon", concurrency=SPELL_ICON_CONCURRENCY
+        ),
+        spell_ids=lambda: (c.spell_id for r in encounter_data.cooldown_registries() for c in r.cooldowns),
     )
 
     @asynccontextmanager

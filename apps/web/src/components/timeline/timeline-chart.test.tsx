@@ -8,7 +8,8 @@ import { buildTimeline } from "./markers";
 import type { PullTimelineData } from "./queries";
 import TimelineChart from "./timeline-chart";
 
-vi.mock("@/lib/queries", () => ({ usePlayers: () => ({ data: undefined }) }));
+const spellIcons = vi.hoisted(() => ({ data: undefined as { icons: Record<string, string> } | undefined }));
+vi.mock("@/lib/queries", () => ({ usePlayers: () => ({ data: undefined }), useSpellIcons: () => spellIcons }));
 
 afterEach(cleanup);
 
@@ -171,5 +172,32 @@ describe("TimelineChart mechanic tooltips", () => {
     const tip = document.getElementById("timeline-marker-tip")!;
     expect(tip.className).toContain("bg-ink");
     expect(tip.textContent).toContain("1 hit");
+  });
+});
+
+describe("TimelineChart cooldown icons", () => {
+  const cooldown = () => screen.getByRole("button", { name: /^Spell,/ });
+
+  it("shows the spell's initials without an icon", () => {
+    spellIcons.data = undefined;
+    setup();
+    expect(cooldown().dataset.art).toBe("fallback");
+    expect(cooldown().dataset.initials).toBe("SP");
+    expect(cooldown().querySelector("img")).toBeNull();
+  });
+
+  it("draws the spell's icon from the listing, and the initials again when it fails to load", () => {
+    spellIcons.data = { icons: { "1": "https://render.worldofwarcraft.com/us/icons/56/1.jpg" } };
+    setup();
+    const img = cooldown().querySelector("img")!;
+    expect(img.getAttribute("src")).toBe("https://render.worldofwarcraft.com/us/icons/56/1.jpg");
+    expect(img.getAttribute("alt")).toBe("");
+    expect(cooldown().dataset.art).toBe("image");
+    act(() => {
+      fireEvent.error(img);
+    });
+    expect(cooldown().dataset.art).toBe("fallback");
+    expect(cooldown().querySelector("img")).toBeNull();
+    spellIcons.data = undefined;
   });
 });

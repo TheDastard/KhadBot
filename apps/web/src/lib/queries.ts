@@ -21,6 +21,7 @@ export const queryKeys = {
   digest: (code: string, fight: number) => ["report", code, "pull", fight, "digest"] as const,
   players: (code: string) => ["report", code, "players"] as const,
   encounterArt: ["art", "encounters"] as const,
+  spellIcons: ["art", "spells"] as const,
 };
 
 /** `GET /v1/health`: what this server offers. Read once per visit; the capability gate waits for it. */
@@ -94,6 +95,22 @@ export function useEncounterArt() {
   return useQuery({
     queryKey: queryKeys.encounterArt,
     queryFn: () => unwrap(api().GET("/v1/art/encounters")),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+  });
+}
+
+/**
+ * `GET /v1/art/spells`: the cooldown spells' icon URLs by spell ID, fetched once and kept for the session like the
+ * boss art listing. A spell missing from it (or a failed read) keeps its fallback, so it is not retried. `enabled`
+ * false skips the request, for a screen that draws no cooldown.
+ */
+export function useSpellIcons(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.spellIcons,
+    queryFn: () => unwrap(api().GET("/v1/art/spells")),
+    enabled,
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,

@@ -1,7 +1,7 @@
 """
 tests/unit/blizzard/test_client.py
 
-The Blizzard client: the client-credentials token and its refresh, an achievement icon URL, the typed errors, and
+The Blizzard client: the client-credentials token and its refresh, achievement and spell icon URLs, the typed errors, and
 missing credentials. HTTP is mocked with respx; the credentials and tokens are obviously fake values, and the
 response shapes are the probed ones (``docs/game-art.md``).
 """
@@ -67,6 +67,33 @@ async def test_icon_url_with_token_namespace_and_locale(client: BlizzardClient):
     assert request.headers["Authorization"] == "Bearer tok-1"
     assert request.headers["Battlenet-Namespace"] == "static-us"
     assert request.url.params["locale"] == "en_US"
+
+
+@respx.mock
+async def test_spell_icon_url_reads_the_spell_media(client: BlizzardClient):
+    # The shape answered for Spirit Link Totem (98008), probed live in 2026-11.
+    respx.post(TOKEN_URL).mock(return_value=token_response())
+    icon = "https://render.worldofwarcraft.com/us/icons/56/237586.jpg"
+    route = respx.get("https://us.api.blizzard.com/data/wow/media/spell/98008").mock(
+        return_value=httpx.Response(
+            200, json={"assets": [{"key": "icon", "value": icon, "file_data_id": 237586}], "id": 98008}
+        )
+    )
+    async with client:
+        assert await client.spell_icon_url(98008) == icon
+    assert route.calls[0].request.headers["Battlenet-Namespace"] == "static-us"
+
+
+@respx.mock
+async def test_a_boss_spell_is_not_found(client: BlizzardClient):
+    # Boss spells are not in the Game Data API: the media route answers 404 for them (probed, 2026-11).
+    respx.post(TOKEN_URL).mock(return_value=token_response())
+    respx.get("https://us.api.blizzard.com/data/wow/media/spell/1292403").mock(
+        return_value=httpx.Response(404, json={"code": 404, "type": "BLZWEBAPI00000404", "detail": "Not Found"})
+    )
+    async with client:
+        with pytest.raises(BlizzardNotFoundError, match="spell 1292403"):
+            await client.spell_icon_url(1292403)
 
 
 @respx.mock

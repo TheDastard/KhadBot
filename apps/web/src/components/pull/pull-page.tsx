@@ -63,7 +63,7 @@ export function PullPage({
           </div>
           <ContextPanel code={code} fight={fight} />
         </div>
-        <ArtFooter />
+        <ArtFooter spells />
       </main>
     </div>
   );

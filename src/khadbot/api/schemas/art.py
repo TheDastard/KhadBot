@@ -2,7 +2,7 @@
 api/schemas/art.py
 
 ``GET /v1/art/encounters``: each raid boss's art, as the web app draws it (a journal portrait and a kill-achievement
-thumbnail) and the attribution line that goes with it.
+thumbnail) and the attribution line that goes with it. ``GET /v1/art/spells``: the cooldown spells' icon URLs.
 """
 
 from __future__ import annotations
@@ -33,3 +33,13 @@ class EncounterArtList(BaseModel):
 
     attribution: str = Field(description="The line to show wherever this art is drawn, naming Blizzard as its source")
     encounters: list[EncounterArt]
+
+
+class SpellIconList(BaseModel):
+    """Icon URLs of the cooldown files' spells that have one now."""
+
+    attribution: str = Field(description="The line to show wherever this art is drawn, naming Blizzard as its source")
+    icons: dict[int, str] = Field(
+        description="Absolute URL of each spell's icon (a 56 by 56 JPG on Blizzard's image host; the browser loads "
+        "it directly), by the game's spell ID. A spell with no icon now is left out."
+    )

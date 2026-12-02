@@ -48,6 +48,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/art/spells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Spell Icons
+         * @description Icon URLs of the spells in the cooldown files (`GET /v1/cooldowns`), by spell ID, with the attribution line to
+         *     show beside them. Public. A spell is left out while it has no icon (Blizzard has none, or could not answer), and
+         *     without Blizzard credentials the map is empty; the web app draws its fallback for a missing spell. Boss spells are
+         *     never listed: Blizzard serves no media for them. The first call after the API starts can take a few seconds while
+         *     the icons are looked up. Cacheable for an hour.
+         */
+        get: operations["list_spell_icons_v1_art_spells_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/callback": {
         parameters: {
             query?: never;
@@ -2548,6 +2572,24 @@ export interface components {
             slug: string;
         };
         /**
+         * SpellIconList
+         * @description Icon URLs of the cooldown files' spells that have one now.
+         */
+        SpellIconList: {
+            /**
+             * Attribution
+             * @description The line to show wherever this art is drawn, naming Blizzard as its source
+             */
+            attribution: string;
+            /**
+             * Icons
+             * @description Absolute URL of each spell's icon (a 56 by 56 JPG on Blizzard's image host; the browser loads it directly), by the game's spell ID. A spell with no icon now is left out.
+             */
+            icons: {
+                [key: string]: string;
+            };
+        };
+        /**
          * StepName
          * @description The three steps a player sees while a pull opens: "Download the fight", "Prepare the events", "Find what happened".
          * @enum {string}
@@ -2799,6 +2841,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_spell_icons_v1_art_spells_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpellIconList"];
                 };
             };
             /** @description Invalid path parameter (bad_request) */

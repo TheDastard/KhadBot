@@ -1,8 +1,9 @@
 """
 blizzard/client.py
 
-An async client for the one Blizzard Game Data API call KhadBot makes: an achievement's media, whose ``icon`` asset is
-a boss thumbnail's image URL. It owns the OAuth client-credentials token and refreshes it before it expires.
+An async client for the two Blizzard Game Data API calls KhadBot makes: an achievement's media, whose ``icon`` asset
+is a boss thumbnail's image URL, and a spell's media, whose ``icon`` asset is a cooldown spell's icon URL. It owns the
+OAuth client-credentials token and refreshes it before it expires.
 
 Where each value comes from (probed live against namespace ``static-12.1.5_70077-us``, ``docs/game-art.md``):
 
@@ -11,6 +12,9 @@ Where each value comes from (probed live against namespace ``static-12.1.5_70077
 - ``GET https://{region}.api.blizzard.com/data/wow/media/achievement/{id}`` with the header
   ``Battlenet-Namespace: static-{region}`` and ``locale=en_US`` answers ``{"assets": [{"key": "icon", "value":
   "https://render.worldofwarcraft.com/..."}], "id": ...}``. Only ``key`` and ``value`` are read.
+- ``GET .../data/wow/media/spell/{id}`` answers the same shape for a player spell (Spirit Link Totem, 98008:
+  ``/us/icons/56/237586.jpg``). Boss spells are not in the Game Data API at all: both ``/data/wow/spell/{id}`` and
+  the media path answer 404 for them (probed for every encounter file's icon ability, 2026-11).
 
 Nothing here logs or formats the client secret or a token: errors carry the HTTP status and Blizzard's short
 ``error`` code only, and a network failure names only the exception class.
@@ -36,6 +40,7 @@ from khadbot.errors import ConfigurationError
 TOKEN_URL = "https://oauth.battle.net/token"
 API_HOST = "https://{region}.api.blizzard.com"
 ACHIEVEMENT_MEDIA_PATH = "/data/wow/media/achievement/{achievement_id}"
+SPELL_MEDIA_PATH = "/data/wow/media/spell/{spell_id}"
 LOCALE = "en_US"
 
 # Refresh a token this long before it expires, so a request never carries one that lapses in flight.
@@ -71,7 +76,7 @@ class BlizzardAuthError(BlizzardError):
 
 
 class BlizzardNotFoundError(BlizzardError):
-    """The API has no such achievement media (HTTP 404)."""
+    """The API has no such media (HTTP 404)."""
 
 
 class BlizzardRateLimitedError(BlizzardError):
@@ -97,7 +102,7 @@ class BlizzardAPIError(BlizzardError):
 
 class BlizzardClient:
     """
-    Resolves achievement icon URLs on the maintainer's Blizzard client credentials.
+    Resolves achievement and spell icon URLs on the maintainer's Blizzard client credentials.
 
     Build it with ``from_config``, which returns None when no credentials are set ("no Blizzard art"). Use it as an
     async context manager, or call ``aclose``.
@@ -174,29 +179,47 @@ class BlizzardClient:
             BlizzardAPIError: Any other answer, including a body that is not the documented shape.
         """
         achievement_id = int(achievement_id)
-        path = ACHIEVEMENT_MEDIA_PATH.format(achievement_id=achievement_id)
+        return await self._media_icon(
+            ACHIEVEMENT_MEDIA_PATH.format(achievement_id=achievement_id), f"achievement {achievement_id}"
+        )
+
+    async def spell_icon_url(self, spell_id: int) -> str | None:
+        """
+        The image URL of a spell's ``icon`` asset. Only player spells have one; a boss spell is a 404.
+
+        Returns:
+            The URL (on ``render.worldofwarcraft.com``), or None when the media lists no ``icon`` asset.
+
+        Raises:
+            The same errors as ``achievement_icon_url``; ``BlizzardNotFoundError`` for a spell the API does not have.
+        """
+        spell_id = int(spell_id)
+        return await self._media_icon(SPELL_MEDIA_PATH.format(spell_id=spell_id), f"spell {spell_id}")
+
+    # ---------------------------------------------------------------------
+    # Internals
+    # ---------------------------------------------------------------------
+
+    async def _media_icon(self, path: str, what: str) -> str | None:
+        """The ``icon`` asset's URL in the media document at ``path``; ``what`` names it in errors."""
         resp = await self._get(path)
         if resp.status_code == 401:
             # The token was revoked or lapsed early: take a fresh one and ask once more.
             self._token = None
             resp = await self._get(path)
-        self._raise_for_status(resp, f"achievement {achievement_id}")
+        self._raise_for_status(resp, what)
         try:
             body = resp.json()
         except ValueError:
-            raise BlizzardAPIError("Blizzard's achievement media is not JSON", status=resp.status_code) from None
+            raise BlizzardAPIError(f"Blizzard's media for {what} is not JSON", status=resp.status_code) from None
         assets = body.get("assets") if isinstance(body, dict) else None
         if not isinstance(assets, list):
-            raise BlizzardAPIError("Blizzard's achievement media has no assets list", status=resp.status_code)
+            raise BlizzardAPIError(f"Blizzard's media for {what} has no assets list", status=resp.status_code)
         for asset in assets:
             if isinstance(asset, dict) and asset.get("key") == "icon":
                 value = asset.get("value")
                 return value if isinstance(value, str) and value else None
         return None
-
-    # ---------------------------------------------------------------------
-    # Internals
-    # ---------------------------------------------------------------------
 
     async def _get(self, path: str) -> httpx.Response:
         token = await self._access_token()

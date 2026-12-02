@@ -83,6 +83,7 @@ describe("useBossArt", () => {
           ],
         },
       }),
+      useSpellIcons: () => ({ data: { attribution: "Game art is the property of Blizzard.", icons: {} } }),
     }));
     const { renderHook } = await import("@testing-library/react");
     const mod = await import("./boss-art");
@@ -95,6 +96,39 @@ describe("useBossArt", () => {
     expect(renderHook(() => mod.useBossArt(null)).result.current.thumbnailSrc).toBeUndefined();
     expect(renderHook(() => mod.useArtAttribution()).result.current).toContain("Blizzard");
     vi.doUnmock("@/lib/api");
+    vi.doUnmock("@/lib/queries");
+  });
+});
+
+describe("useArtAttribution", () => {
+  const listing = (thumbnail: string | null, icons: Record<string, string>) => ({
+    useEncounterArt: () => ({
+      data: {
+        attribution: "Game art is the property of Blizzard.",
+        encounters: [{ encounter_id: 1, name: "A", portrait_url: null, thumbnail_url: thumbnail }],
+      },
+    }),
+    useSpellIcons: (enabled: boolean) => ({
+      data: enabled ? { attribution: "Game art is the property of Blizzard.", icons } : undefined,
+    }),
+  });
+
+  it("counts spell icons only on a screen that asks for them", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/queries", () => listing(null, { "98008": "https://render.worldofwarcraft.com/us/icons/56/2.jpg" }));
+    const { renderHook } = await import("@testing-library/react");
+    const mod = await import("./boss-art");
+    expect(renderHook(() => mod.useArtAttribution()).result.current).toBeNull();
+    expect(renderHook(() => mod.useArtAttribution({ spells: true })).result.current).toContain("Blizzard");
+    vi.doUnmock("@/lib/queries");
+  });
+
+  it("stays empty with no art and no icons", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/queries", () => listing(null, {}));
+    const { renderHook } = await import("@testing-library/react");
+    const mod = await import("./boss-art");
+    expect(renderHook(() => mod.useArtAttribution({ spells: true })).result.current).toBeNull();
     vi.doUnmock("@/lib/queries");
   });
 });

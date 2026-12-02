@@ -15,6 +15,9 @@
 // and a mechanic marker's tooltip is the mechanic's card (the cooldown card's look) when the encounter file
 // describes it. `mechanics` gives the facts; without it the labels and markers show names only.
 //
+// A cooldown marker draws its spell's icon from `GET /v1/art/spells` (a Blizzard image URL), read once here and
+// passed down; without one, or when the image fails to load, it shows the spell's initials.
+//
 // Focus (the 2 px info ring) and selection (the accent ring with its halo) are separate and may sit on different
 // markers. The component takes its state and callbacks as props; the URL lives in pull-timeline.tsx.
 //
@@ -41,8 +44,10 @@ import {
 import { createPortal } from "react-dom";
 
 import { IconFallback } from "@/components/shared/ability-name";
+import { useImageFailed } from "@/components/shared/boss-art";
 import { MechanicIcon, MechanicTooltip, hasMechanicTip, type MechanicFacts } from "@/components/shared/mechanic-tip";
 import type { TimeWindow } from "@/lib/focus";
+import { useSpellIcons } from "@/lib/queries";
 import { formatClockTenths } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -202,6 +207,7 @@ export interface TimelineChartProps {
 }
 
 export default function TimelineChart(props: TimelineChartProps) {
+  const icons = useSpellIcons().data?.icons;
   const { code, model, durationMs, cutoffMs, phases, selectedRef: urlRef, zoom, onZoom, mechanics } = props;
   const { ordered, rows } = model;
   // A click or Escape shows at once; the URL catches up and then wins.
@@ -313,7 +319,7 @@ export default function TimelineChart(props: TimelineChartProps) {
               onKeyDown={onKeyDown}
               className="pointer-events-none absolute inset-0"
             >
-              <MarkerLayer model={model} layout={layout} scale={pctScale} actions={actions} />
+              <MarkerLayer model={model} layout={layout} scale={pctScale} actions={actions} icons={icons} />
             </div>
           </div>
         </div>
@@ -338,11 +344,14 @@ const MarkerLayer = memo(function MarkerLayer({
   layout,
   scale,
   actions,
+  icons,
 }: {
   model: TimelineModel;
   layout: TimelineLayout;
   scale: TimeScale;
   actions: MarkerActions;
+  /** Cooldown spell icon URLs by spell ID (`GET /v1/art/spells`); undefined until read. */
+  icons: Record<string, string> | undefined;
 }) {
   return (
     <>
@@ -353,7 +362,14 @@ const MarkerLayer = memo(function MarkerLayer({
         <DeathButton key={m.id} m={m} top={layout.death} scale={scale} actions={actions} />
       ))}
       {model.cooldowns.map((m) => (
-        <CooldownButton key={m.id} m={m} top={layout.cooldown} scale={scale} actions={actions} />
+        <CooldownButton
+          key={m.id}
+          m={m}
+          top={layout.cooldown}
+          scale={scale}
+          actions={actions}
+          icon={icons?.[String(m.spellId)]}
+        />
       ))}
       {model.windows.map((m) => (
         <WindowButton key={m.id} m={m} top={layout.window} scale={scale} actions={actions} />
@@ -802,20 +818,35 @@ function initials(spell: string): string {
   return (words.length > 1 ? words[0]!.charAt(0) + words[1]!.charAt(0) : spell.slice(0, 2)).toUpperCase();
 }
 
-const CooldownButton = memo(function CooldownButton({ m, top, scale, actions }: MarkerProps<CooldownMark>) {
+const CooldownButton = memo(function CooldownButton({
+  m,
+  top,
+  scale,
+  actions,
+  icon,
+}: MarkerProps<CooldownMark> & { icon: string | undefined }) {
   const { selected, button } = useMarkerButton(m, actions, "cooldown");
+  const [failed, onError] = useImageFailed(icon);
+  const drawn = !!icon && !failed;
   return (
     <button
       {...button}
-      data-initials={initials(m.spell)}
+      data-initials={drawn ? undefined : initials(m.spell)}
+      data-art={drawn ? "image" : "fallback"}
       className={cn(
-        "pointer-events-auto absolute flex h-[22px] w-[22px] -translate-x-1/2 items-center justify-center rounded-sm border border-line bg-s3 p-0",
-        "font-mono text-[9px] font-semibold text-mut before:content-[attr(data-initials)] hover:border-info",
+        "pointer-events-auto absolute flex h-[22px] w-[22px] -translate-x-1/2 items-center justify-center overflow-hidden rounded-sm border border-line bg-s3 p-0",
+        "font-mono text-[9px] font-semibold text-mut hover:border-info",
+        !drawn && "before:content-[attr(data-initials)]",
         FOCUS_RING,
         selected && RING,
       )}
       style={{ top: top + (m.tier ? 25 : 3), left: pct(scale, m.tMs) }}
-    />
+    >
+      {drawn ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={icon} alt="" width={20} height={20} onError={onError} className="block size-5" />
+      ) : null}
+    </button>
   );
 });
 

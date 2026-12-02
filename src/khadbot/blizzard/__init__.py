@@ -1,8 +1,8 @@
 """
 blizzard/__init__.py
 
-Blizzard's Game Data API, as far as KhadBot uses it: the client-credentials token and the achievement media lookup
-that gives a boss thumbnail's image URL (``docs/game-art.md``, "Boss thumbnails, raid and class images").
+Blizzard's Game Data API, as far as KhadBot uses it: the client-credentials token and the achievement and spell
+media lookups that give boss thumbnails' and cooldown spells' icon URLs (``docs/game-art.md``).
 """
 
 from __future__ import annotations

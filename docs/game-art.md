@@ -7,7 +7,8 @@ and doesn't do with them. The decision behind it is in `docs/decisions.md` (game
 | Image | Source | Where it is drawn |
 |---|---|---|
 | Spell tooltip and icon | Wowhead's tooltip script, in the browser | Every ability link |
-| Mechanic icon | Not drawn: a neutral square marked with the mechanic's icon ability ID (`icon_ability_id` on `GET /v1/encounters/{id}/names`). It is a plain image, never a Wowhead link, and no allowed source serves a spell's image outside Wowhead's script | Mechanic names, chips, lane labels, the mechanic panel |
+| Cooldown spell icon | The spell's media icon from Blizzard's Game Data API, as a URL in `GET /v1/art/spells`; the spell's initials without one | The timeline's cooldown markers (20 px) |
+| Mechanic icon | Not drawn: a neutral square marked with the mechanic's icon ability ID (`icon_ability_id` on `GET /v1/encounters/{id}/names`). It is a plain image, never a Wowhead link, and Blizzard's API has no boss spells (below) | Mechanic names, chips, lane labels, the mechanic panel |
 | Ability icon name | WCL's `ReportAbility.icon` (`GET /v1/reports/{code}/abilities`) | Anywhere that wants an icon without the script |
 | Boss portrait | The game client's journal art, exported by hand and served by the KhadBot API (`GET /v1/art/portraits/{name}.png`); nothing is drawn until uploaded | Pull heading (96 by 48), search results' encounter rows (48 by 24) |
 | Boss thumbnail | The boss's Mythic kill achievement icon, from Blizzard's Game Data API, as a URL in `GET /v1/art/encounters`; a neutral square without one | Rail group headers (28 px), the opening-a-pull tile (72 px); the night overview when built |
@@ -62,8 +63,8 @@ The hosts the script talks to, read from `tooltips.js`:
 - `script-src https://wow.zamimg.com`: the script itself.
 - `connect-src https://nether.wowhead.com`: tooltip data, `GET /tooltip/spell/<id>?dataEnv=1&locale=0` (CORS `*`).
 - `img-src https://wow.zamimg.com`: icons, `/images/wow/icons/<size>/<name>.jpg` (`tiny` is a gif).
-- `img-src https://render.worldofwarcraft.com`: the boss thumbnails (Blizzard's Game Data API media URLs, see "Boss
-  thumbnails" below). The web app declares no Content-Security-Policy yet, so this host waits with the others for the
+- `img-src https://render.worldofwarcraft.com`: the boss thumbnails and cooldown spell icons (Blizzard's Game Data
+  API media URLs, see "Boss thumbnails" below). The web app declares no Content-Security-Policy yet, so this host waits with the others for the
   deploy pipeline (`docs/follow-ups.md`, "Not deployed").
 - `style-src https://wow.zamimg.com`: it adds `/css/universal.css`. The script also sets inline styles (icons are
   background images) and inserts style rules, so `style-src` needs `'unsafe-inline'` or a nonce.
@@ -167,7 +168,7 @@ Thumbnail URLs are resolved lazily on the first listing request, through `Blizza
 kept in the API process's memory for a day (no table, no refresh job; the 30-day limit holds because a process's
 cache never lives that long, and it is the same in local mode). A failed or empty lookup leaves that thumbnail out and
 is remembered for five minutes (a 429's `Retry-After` extends that, up to an hour) so Blizzard is not asked on every
-request; it never fails the route. A URL that is not `https` is dropped. The attribution reads: "Boss art is the
+request; it never fails the route. A URL that is not `https` is dropped. The attribution reads: "Game art is the
 property of Blizzard Entertainment, Inc. KhadBot is not affiliated with or endorsed by Blizzard Entertainment."
 
 Size: about 10 KB a portrait and about 12 MB for a whole export, inside R2's free storage, and browsers cache each
@@ -187,10 +188,10 @@ Logs, Wowhead, Raider.IO and warcraft.wiki.gg show the same images. KhadBot show
 - Kept out of git.
 - Pages that show them name Blizzard as the source, and they come down if Blizzard asks.
 
-## Boss thumbnails, raid and class images: Blizzard's Game Data API
+## Boss thumbnails, spell icons, raid and class images: Blizzard's Game Data API
 
-`khadbot.blizzard.BlizzardClient` makes the one call KhadBot uses (an achievement's `icon` asset), for the art
-listing. The facts marked "probed" come from live calls against namespace `static-12.1.5_70077-us`.
+`khadbot.blizzard.BlizzardClient` makes the two calls KhadBot uses (an achievement's and a spell's `icon` asset), for
+the art listings. The facts marked "probed" come from live calls against namespace `static-12.1.5_70077-us`.
 
 Sources: the endpoint list at https://develop.battle.net/documentation/world-of-warcraft/game-data-apis, the guides
 at https://community.developer.battle.net/documentation/guides/getting-started and
@@ -236,7 +237,7 @@ https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizza
 | Raid image | `GET /data/wow/media/journal-instance/{journalInstanceId}` | `tile` asset, `/us/zones/<raid-slug>-small.jpg` (probed) |
 | Class icon | `GET /data/wow/media/playable-class/{playableClassId}`; specs: `GET /data/wow/media/playable-specialization/{specId}` | Class IDs from `GET /data/wow/playable-class/index`; about 13 calls |
 | Boss render | `GET /data/wow/journal-encounter/{id}` lists `creatures`, each with `creature_display.id`; `GET /data/wow/media/creature-display/{id}` gives a `zoom` render | 600×600 JPG of the whole model, small, on flat dark grey (probed). Not the journal portrait; unused |
-| Spell icon | `GET /data/wow/media/spell/{spellId}` | Not used: Wowhead's script draws spell icons |
+| Cooldown spell icon | `GET /data/wow/media/spell/{spellId}` | `icon` asset, 56×56 JPG, `/us/icons/56/<fileId>.jpg`, the only size. Player spells only: every encounter file's icon and damage-window ability answers 404, and so does `GET /data/wow/spell/{id}` (probed, 215 mechanic and 11 window IDs). 160 of the 161 cooldown-file spells have one; Metamorphosis is listed under its cast ID 200166, which the API lacks |
 
 - **Encounter mapping.** A journal encounter ID is not WCL's encounter ID. WCL's `Encounter` type has `journalID`
   (`docs/wcl/search.md`, "Fields"), which gives the mapping; it goes into the boss art registry, `null` with
@@ -254,17 +255,21 @@ https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizza
 ### How it works
 
 1. `GET /v1/art/encounters` resolves each registry boss's achievement icon URL through `BlizzardClient` on the
-   maintainer's client credential and keeps it in memory (see "Serving them"). Raid tiles and class icons are not
-   built.
+   maintainer's client credential and keeps it in memory (see "Serving them"). `GET /v1/art/spells` does the same
+   for every spell in the cooldown files, eight lookups at a time, and lists only the spells that have an icon; it
+   looks up no other ID, so a visitor can't make the API ask Blizzard about arbitrary spells. Its first call after a
+   start makes one lookup per cooldown spell. Raid tiles and class icons are not built.
 2. The API serves the URL as JSON; it stores and proxies no Blizzard image.
 3. The browser hotlinks the URL and falls back when there is none.
-4. Pages that show Blizzard Data show the response's `attribution` line.
+4. Pages that show Blizzard Data show the response's `attribution` line. The pull page's line also appears when
+   only spell icons are drawn.
 
 ### Without them
 
 - Boss portraits and raid images: nothing in their place.
 - Class icons: class colours on player names (`GET /v1/reports/{code}/players`).
 - Boss thumbnails on the rail and the opening-a-pull tile: a neutral square.
+- Cooldown markers: the spell's initials, also when the image fails to load.
 
 ## Faction mark
 

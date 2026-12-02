@@ -1,7 +1,8 @@
 // apps/web/src/components/shared/boss-art.tsx
 //
 // Boss art: the 2:1 journal portrait (served by the KhadBot API) and the square kill-achievement thumbnail (a Blizzard
-// image URL the API resolves), plus the attribution line that goes wherever either is drawn (docs/game-art.md).
+// image URL the API resolves), plus the attribution line that goes wherever game art is drawn (docs/game-art.md); the
+// pull page's line also counts the cooldown spell icons (`GET /v1/art/spells`).
 // `useBossArt(encounterId)` finds a boss's URLs in the one cached `GET /v1/art/encounters` listing, by WCL's encounter
 // ID. Both components are drawn beside the boss's name, so their `alt` is empty. Every image has a fallback: a
 // thumbnail is a neutral square and a portrait is nothing, on no URL and on a load error alike.
@@ -11,7 +12,7 @@
 import { useState } from "react";
 
 import { apiBase } from "@/lib/api";
-import { useEncounterArt } from "@/lib/queries";
+import { useEncounterArt, useSpellIcons } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 // ----------------------------------------------------------------------------------------------------------------
@@ -45,7 +46,7 @@ export function useBossArt(encounterId: number | null | undefined): BossArt {
 // ----------------------------------------------------------------------------------------------------------------
 
 /** True once `src` failed to load; a new `src` starts afresh. */
-function useImageFailed(src: string | undefined): [boolean, () => void] {
+export function useImageFailed(src: string | undefined): [boolean, () => void] {
   const [failed, setFailed] = useState<string | null>(null);
   return [failed !== null && failed === src, () => setFailed(src ?? null)];
 }
@@ -121,14 +122,19 @@ export function ArtAttributionLine({ text, className }: { text: string | null | 
   );
 }
 
-/** The listing's attribution, once the listing holds any art; for the screens that draw art through the hooks above. */
-export function useArtAttribution(): string | null {
+/**
+ * The attribution line, once the boss art listing holds any art (or, with `spells`, the spell icon listing holds any
+ * icon); for the screens that draw art through the hooks above and the timeline's cooldown icons.
+ */
+export function useArtAttribution({ spells = false }: { spells?: boolean } = {}): string | null {
   const art = useEncounterArt();
-  const any = art.data?.encounters.some((e) => e.portrait_url || e.thumbnail_url);
-  return any ? (art.data?.attribution ?? null) : null;
+  const icons = useSpellIcons(spells);
+  if (art.data?.encounters.some((e) => e.portrait_url || e.thumbnail_url)) return art.data.attribution;
+  if (spells && icons.data && Object.keys(icons.data.icons).length > 0) return icons.data.attribution;
+  return null;
 }
 
-/** The footer line of a screen that shows boss art. */
-export function ArtFooter({ className }: { className?: string }) {
-  return <ArtAttributionLine text={useArtAttribution()} className={className} />;
+/** The footer line of a screen that shows game art; `spells` for a screen that also draws cooldown icons. */
+export function ArtFooter({ className, spells = false }: { className?: string; spells?: boolean }) {
+  return <ArtAttributionLine text={useArtAttribution({ spells })} className={className} />;
 }
