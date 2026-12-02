@@ -513,6 +513,31 @@ class TestCooldowns:
             "ev:SYNTH01:2:cd:900301:2",
         ]
 
+    def test_a_cast_under_a_logged_cast_id_is_a_use_of_the_player_spell(self):
+        offensive = parse_cooldowns(
+            {
+                "category": "offensive",
+                "cooldowns": [
+                    {
+                        "spell_id": 20,
+                        "name": "Meta",
+                        "class": "Demon Hunter",
+                        "target": "personal",
+                        "cast_spell_ids": [21],
+                    }
+                ],
+            },
+            "offensive",
+        )
+        cast = lambda t, spell: {"t_ms": t, "type": "cast", "source_id": 3, "target_id": -1, "ability_id": spell}  # noqa: E731
+        a = annotate(make_pull(), make_events([cast(1_000, 21), cast(5_000, 20), cast(9_000, 21)]), None, ACTORS)
+        uses = cooldown_uses(a, [offensive], ACTORS)
+        # The player spell itself is not a logged cast ID, so only the two casts under 21 count.
+        assert [(u.spell_id, u.t_ms, u.ref.rsplit(":cd:", 1)[1]) for u in uses] == [
+            (20, 1_000, "20:1"),
+            (20, 9_000, "20:2"),
+        ]
+
     @pytest.mark.parametrize(("fight", "covered"), [(1, [True, False]), (2, [True, True])])
     def test_window_coverage(self, synth, synth_defensive, fight, covered, synth_enc):
         get, _ = synth

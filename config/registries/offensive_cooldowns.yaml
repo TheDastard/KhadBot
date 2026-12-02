@@ -10,8 +10,8 @@
 # and the three warlock summons, whose effects are scripted. Summon Infernal's duration is null because
 # its spell lasts only for the cast. Each of those was cast in the recorded raid nights.
 #
-# Exceptions to the data: Metamorphosis is listed under 200166, the cast recorded logs show, rather than
-# its player spell 191427, which the logs never show. Bestial Wrath's and Dark Transformation's target
+# Exceptions to the data: Metamorphosis is the player spell 191427 with cast_spell_ids [200166], the cast
+# recorded logs show; the logs never show 191427. Bestial Wrath's and Dark Transformation's target
 # is personal because the unit their auras name is the pet. Enhancement's Ascendance (114051) has no
 # aura_spell_ids: the aura the data finds for it, 466772, belongs to Doom Winds, which it triggers.
 #
@@ -20,8 +20,10 @@
 #
 # target: personal (only the caster), external (one chosen ally), raid (an area or the whole raid).
 #
-# `aura_spell_ids` lists the spells a cooldown's aura is applied under when they differ from the
-# cast. No spell ID, cast or aura, may also be in defensive_cooldowns.yaml.
+# `cast_spell_ids` lists the spells the logs show a cooldown's cast under when they differ from its
+# player spell `spell_id`; the Buffs filter then uses them in place of `spell_id`. `aura_spell_ids`
+# lists the spells a cooldown's aura is applied under when they differ from the cast. No spell ID,
+# cast or aura, may also be in defensive_cooldowns.yaml.
 #
 # Entries are sorted by class, then name.
 category: offensive
@@ -55,12 +57,13 @@ cooldowns:
     cooldown_s: 45.0
     duration_s: 12.0
     verified: false
-  - spell_id: 200166
+  - spell_id: 191427
     name: Metamorphosis
     class: Demon Hunter
     target: personal
     cooldown_s: 120.0
     duration_s: 20.0
+    cast_spell_ids: [200166]
     aura_spell_ids: [162264]
     verified: false
   - spell_id: 50334

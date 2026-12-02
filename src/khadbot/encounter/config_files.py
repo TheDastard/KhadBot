@@ -97,19 +97,30 @@ class CooldownEntry(_Strict):
     cooldown_s: float | None = None
     duration_s: float | None = None
     verified: bool = False
+    # Spells the logs show the cast under when they differ from the player spell ``spell_id`` (Havoc's
+    # Metamorphosis is the player spell 191427 and is logged as cast 200166). Cast rows under these IDs count as
+    # this entry's uses, under ``spell_id``; without them the cast is ``spell_id`` itself.
+    cast_spell_ids: list[int] = Field(default_factory=list)
     # Spells the cooldown's aura is applied under when they differ from the cast (Rallying Cry casts 97462 and
     # buffs players with 97463). Buffs rows under these IDs count as this entry's aura.
     aura_spell_ids: list[int] = Field(default_factory=list)
     # What a utility cooldown does; only utility entries have one.
     role: UtilityRole | None = None
 
+    @property
+    def logged_cast_ids(self) -> list[int]:
+        """The IDs the logs show this cooldown's casts under: ``cast_spell_ids``, else ``spell_id``."""
+        return self.cast_spell_ids or [self.spell_id]
+
     @model_serializer(mode="wrap")
-    def _drop_unset_role(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        # Leaving an unset role out keeps the defensive and offensive files' content hashes what they were before
-        # utility cooldowns existed.
+    def _drop_unset_fields(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # Leaving an unset role or empty cast IDs out keeps the files' content hashes what they were before those
+        # fields existed, so only an entry that sets one changes its file's hash.
         data: dict[str, Any] = handler(self)
         if data.get("role") is None:
             data.pop("role", None)
+        if not data.get("cast_spell_ids"):
+            data.pop("cast_spell_ids", None)
         return data
 
 
@@ -137,32 +148,45 @@ class CooldownRegistry(_Strict):
             if entry.spell_id in seen:
                 raise ValueError(f"duplicate spell_id {entry.spell_id} in {self.category} cooldowns")
             seen.add(entry.spell_id)
-        # An aura ID must name one entry, so an aura interval maps back to a single cooldown.
+        # A cast or aura ID must name one entry, so a cast or an aura interval maps back to a single cooldown.
         owner = {entry.spell_id: entry.spell_id for entry in self.cooldowns}
         for entry in self.cooldowns:
-            for aura in entry.aura_spell_ids:
-                if aura in owner:
-                    raise ValueError(
-                        f"aura_spell_id {aura} of cooldown {entry.spell_id} is already used by cooldown {owner[aura]}"
-                    )
-                owner[aura] = entry.spell_id
+            for field, ids in (("cast_spell_id", entry.cast_spell_ids), ("aura_spell_id", entry.aura_spell_ids)):
+                for spell in ids:
+                    if spell in owner:
+                        raise ValueError(
+                            f"{field} {spell} of cooldown {entry.spell_id} is already used by cooldown {owner[spell]}"
+                        )
+                    owner[spell] = entry.spell_id
         return self
 
     def get(self, spell_id: int) -> CooldownEntry | None:
         return next((c for c in self.cooldowns if c.spell_id == spell_id), None)
 
     def spell_ids(self, targets: Sequence[CooldownTarget] | None = None) -> list[int]:
-        """Cast spell IDs of the entries with these ``targets`` (all entries when None)."""
+        """Spell IDs of the entries with these ``targets`` (all entries when None)."""
         return [c.spell_id for c in self.cooldowns if targets is None or c.target in targets]
 
+    def cast_ids(self) -> dict[int, CooldownEntry]:
+        """Every ID a cast row of these entries is logged under (``logged_cast_ids``) -> its entry."""
+        return {cast: c for c in self.cooldowns for cast in c.logged_cast_ids}
+
     def aura_ids(self, targets: Sequence[CooldownTarget] | None = None) -> dict[int, int]:
-        """Every spell ID a Buffs row of these entries can carry (cast and ``aura_spell_ids``) -> its entry's spell_id."""
+        """
+        Every spell ID a Buffs row of these entries can carry -> its entry's spell_id: the logged cast IDs
+        (``logged_cast_ids``) and ``aura_spell_ids``. These are also the file's Buffs filter, so an entry with
+        ``cast_spell_ids`` filters on those, not on a player spell the logs never show.
+        """
         return {
             aura: c.spell_id
             for c in self.cooldowns
             if targets is None or c.target in targets
-            for aura in (c.spell_id, *c.aura_spell_ids)
+            for aura in (*c.logged_cast_ids, *c.aura_spell_ids)
         }
+
+    def all_ids(self) -> set[int]:
+        """Every ID the file names: each entry's spell_id, cast IDs and aura IDs."""
+        return {i for c in self.cooldowns for i in (c.spell_id, *c.cast_spell_ids, *c.aura_spell_ids)}
 
 
 # ---------------------------------------------------------------------------
@@ -660,14 +684,14 @@ def load_cooldowns(category: CooldownCategory, path: Path | None = None) -> Cool
 
 def check_cooldown_ids(*registries: CooldownRegistry) -> None:
     """
-    Raise ``ConfigurationError`` when a cast or aura ID appears in more than one cooldown file.
+    Raise ``ConfigurationError`` when a spell, cast or aura ID appears in more than one cooldown file.
 
     A ``cd:`` ref and an aura interval each name one cooldown, and the Buffs filters of different files must not
     fetch the same aura twice, so every ID belongs to exactly one category.
     """
     owner: dict[int, str] = {}
     for registry in registries:
-        for aura in registry.aura_ids():
+        for aura in sorted(registry.all_ids()):
             if aura in owner and owner[aura] != registry.category:
                 raise ConfigurationError(
                     f"spell {aura} is in both the {owner[aura]} and the {registry.category} cooldowns"

@@ -68,10 +68,11 @@ def aura_intervals(
 def cooldown_uses(a: Annotated, registries: Sequence[CooldownRegistry], actors: list[Actor]) -> list[CooldownUse]:
     """
     Friendly casts of the spells in ``registries`` (one per cooldown category), in time order; refs are numbered
-    per spell. Each use names the category of the file its spell is in; the files share no spell ID.
+    per spell. A cast logged under one of an entry's ``cast_spell_ids`` is a use of that entry's ``spell_id``. Each
+    use names the category of the file its spell is in; the files share no spell ID.
     """
     names = {x.actor_id: x.name for x in actors}
-    entries = {c.spell_id: (c, r.category) for r in registries for c in r.cooldowns}
+    entries = {cast: (c, r.category) for r in registries for cast, c in r.cast_ids().items()}
     casts = (
         a.frame.filter(type_is("cast") & pl.col("source_friendly") & pl.col("ability_id").is_in(list(entries)))
         .sort("seq")
@@ -80,9 +81,10 @@ def cooldown_uses(a: Annotated, registries: Sequence[CooldownRegistry], actors: 
     )
     counts: dict[int, int] = {}
     out = []
-    for t, spell, source, phase in casts:
+    for t, logged, source, phase in casts:
+        entry, category = entries[logged]
+        spell = entry.spell_id
         counts[spell] = counts.get(spell, 0) + 1
-        entry, category = entries[spell]
         out.append(
             CooldownUse(
                 ref=make_ref(a.pull.pull_key, "cd", spell, counts[spell]),

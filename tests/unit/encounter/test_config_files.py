@@ -135,6 +135,43 @@ class TestUtilityRegistry:
         with_role = parse_cooldowns(_cooldown_file("utility", role="stun"), "utility")
         assert with_role.model_dump()["cooldowns"][0]["role"] == "stun"
 
+    def test_empty_cast_ids_stay_out_of_the_dump(self):
+        """Like an unset role: files without cast IDs keep the hashes stored records are keyed by."""
+        plain = parse_cooldowns(_cooldown_file("defensive"), "defensive")
+        assert "cast_spell_ids" not in plain.model_dump()["cooldowns"][0]
+        with_casts = parse_cooldowns(_cooldown_file("defensive", cast_spell_ids=[900402]), "defensive")
+        assert with_casts.model_dump()["cooldowns"][0]["cast_spell_ids"] == [900402]
+        assert cooldowns_hash(plain) != cooldowns_hash(with_casts)
+
+    def test_cast_ids_replace_the_spell_id_in_casts_and_buffs(self):
+        reg = parse_cooldowns(
+            _cooldown_file("defensive", cast_spell_ids=[900402, 900403], aura_spell_ids=[900404]), "defensive"
+        )
+        entry = reg.cooldowns[0]
+        assert entry.logged_cast_ids == [900402, 900403]
+        assert reg.cast_ids() == {900402: entry, 900403: entry}
+        assert reg.aura_ids() == {900402: 900401, 900403: 900401, 900404: 900401}
+        assert reg.all_ids() == {900401, 900402, 900403, 900404}
+        assert reg.spell_ids() == [900401]
+
+    @pytest.mark.parametrize("cast", [900401, 900404])
+    def test_cast_id_that_names_another_id_is_rejected(self, cast):
+        # The entry's own spell ID, or an ID its aura already uses.
+        data = _cooldown_file("defensive", cast_spell_ids=[cast], aura_spell_ids=[900404])
+        if cast == 900404:
+            data["cooldowns"][0]["aura_spell_ids"] = []  # type: ignore[index]
+            data["cooldowns"].insert(  # type: ignore[attr-defined]
+                0, {"spell_id": 900405, "name": "Y", "class": "Mage", "target": "raid", "aura_spell_ids": [900404]}
+            )
+        with pytest.raises(ConfigurationError, match=f"cast_spell_id {cast} .* already used"):
+            parse_cooldowns(data, "defensive")
+
+    def test_cast_id_in_another_file_is_rejected(self):
+        defensive = load_cooldowns("defensive", SYNTH_DEFENSIVE_COOLDOWNS_FILE)
+        offensive = parse_cooldowns(_cooldown_file("offensive", cast_spell_ids=[900301]), "offensive")
+        with pytest.raises(ConfigurationError, match="spell 900301 is in both the defensive and the offensive"):
+            check_cooldown_ids(defensive, offensive)
+
     def test_id_in_utility_and_another_file_is_rejected(self):
         defensive = load_cooldowns("defensive", SYNTH_DEFENSIVE_COOLDOWNS_FILE)
         utility = parse_cooldowns(_cooldown_file("utility", spell_id=900301, role="stun"), "utility")
@@ -155,8 +192,12 @@ class TestOffensiveRegistry:
         assert all(c.cooldown_s is not None for c in reg.cooldowns)
         # Summon Infernal's spell lasts only for the cast, so the data has no duration for the infernal.
         assert [c.spell_id for c in reg.cooldowns if c.duration_s is None] == [1122]
-        # Recorded logs show Havoc's Metamorphosis cast as 200166, never its player spell 191427.
-        assert reg.get(200166) is not None and reg.get(191427) is None
+        # Recorded logs show Havoc's Metamorphosis cast as 200166, never its player spell 191427: the entry is
+        # the player spell, its casts are matched under 200166, and its Buffs filter has 200166, not 191427.
+        meta = reg.get(191427)
+        assert meta is not None and meta.cast_spell_ids == [200166] and reg.get(200166) is None
+        assert reg.cast_ids()[200166] is meta and 191427 not in reg.cast_ids()
+        assert reg.aura_ids()[200166] == reg.aura_ids()[162264] == 191427 and 191427 not in reg.aura_ids()
         assert not any(c.verified for c in reg.cooldowns)
         keys = [(c.class_name, c.name, c.spell_id) for c in reg.cooldowns]
         assert keys == sorted(keys)
