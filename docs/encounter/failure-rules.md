@@ -81,10 +81,35 @@ One failure per cluster, on its first hit.
 |---|---|
 | `{by: cast_target, ability_id, ms}` | The friendly target of the latest enemy cast of `ability_id` in the `ms` before. The cast names the boss's real target even when a taunt lands during it |
 | `{by: aggro_holder, npc_game_id, ms}` | The player behind the NPC's latest melee swing or taunt in the `ms` before (none after the NPC's death). It matches by game ID, since a boss can have two actors with one name. This is the **last** holder with no quiet rule, because punishments for nobody being in melee happen after the NPC stops swinging |
+| `{by: nearest_carrier, aura_ids, max_yd}` | The player carrying one of `aura_ids` (to 1,500 ms after its remove), alive, who stood nearest the occurrence's victim, at most `max_yd` away: the victim is its first player hit who carries none, else its first player hit (a carrier victim is charged at 0 yd). Positions as for `range`. Takes no other key |
 | `{by: nobody}` | No one, and no blame context is recorded. It takes no other key |
 
-`ms` defaults to 10,000. `reach_yd` (optional, either lookup) is the NPC's swing reach: with it, the blame context
-judges a living blamed player as in or beyond reach at the hit (from positions); without it, only as alive.
+`ms` defaults to 10,000. `reach_yd` (optional, `cast_target` and `aggro_holder`) is the NPC's swing reach: with it,
+the blame context judges a living blamed player as in or beyond reach at the hit (from positions); without it, only
+as alive. `nearest_carrier` records `alive` with the carrier's distance from the victim, `no_holder` when no carrier
+stood within `max_yd`, and `no_position` when the victim or a carrier couldn't be placed and nobody qualified.
+
+## Hit range
+
+`range` (optional) on any rule above that charges the player hit (`any_hit`, `hits_per_cluster_gt`,
+`hit_amount_gt`, `hit_while_aura`, `hit_without_aura`, `hits_on_non_tank`, `hits_on_non_target`) limits the rule to
+the hits whose player stood within, or beyond, a distance. The other hits are not judged at all: a rule that counts
+hits or takes each player's first hit in a cluster counts and takes only the hits in range.
+
+| Key | Meaning |
+|---|---|
+| `npc_game_id` | Measure from this NPC (game ID): the hit's own source unit when it is one, else the nearest of its units |
+| `aura_ids` | Measure from the nearest other player carrying one of these auras: to 1,500 ms after its remove, or on an aura rule within its `grace_ms` and `min_age_ms` when set |
+| `within_yd` / `beyond_yd` | Count the hits at most / more than this far away. Exactly one is required |
+| `npc_max_age_ms` | With `npc_game_id`, the oldest NPC sample used; unset, any age (bosses stand on fixed spots) |
+
+- **Placement.** The player hit is placed by their latest sample at most 1,000 ms old (a hit row usually carries
+  the player's own position). Each NPC unit or carrier counts by its latest sample, and only when that sample is on
+  the player's map. A hit with no usable sample on either side is `unplaced` and not judged; annotation records
+  `range_state` and `range_dist_yd` on every hit of the mechanic, and the digest raises `unplaced_hits:<mechanic>`.
+- **Moving adds** are sampled only on their own swings and casts, so their latest sample can be many seconds old
+  (`analysis-rules.md`, positions): set `npc_max_age_ms` for an NPC that moves, or expect `unplaced` hits.
+- **With `phases`**, the range picks the hits first and `phases` then keeps the failures inside its phases.
 
 ## Auras and debuffs
 
@@ -122,5 +147,5 @@ stopped, so a kick on one add never excuses another add's completed cast of the 
 ## Not expressible yet
 
 Open requests from authored files are in `docs/encounter/follow-ups/`, under each encounter. The recurring ones:
-aura-application versions of `hits_on_non_target` (a stun that deals no damage) and position rules (who stood
-where at a hit).
+aura-application versions of `hits_on_non_target` (a stun that deals no damage). Position rules can't yet judge an occurrence other than a cluster of hits (a burst of
+debuff applications such as a Venom Rupture chain), nor exempt the first tick of a growing zone.

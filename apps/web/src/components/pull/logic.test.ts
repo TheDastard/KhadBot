@@ -35,6 +35,12 @@ describe("anomaly folding", () => {
     expect(unreg?.title).toBe("12.5% of damage taken is unregistered");
   });
 
+  it("names the mechanics with unplaced hits", () => {
+    const text = describeAnomaly(foldAnomalies(["unplaced_hits:fester_burst", "unplaced_hits:mephitic_thrash"])[0]!);
+    expect(text.title).toBe("2 mechanics with hits that couldn't be placed");
+    expect(text.body).toContain("Fester burst, Mephitic thrash.");
+  });
+
   it("singularises and passes unknown kinds through", () => {
     expect(describeAnomaly(foldAnomalies(["cooldown_unverified:1"])[0]!).title).toBe("1 cooldown not yet verified");
     expect(describeAnomaly(foldAnomalies(["odd_thing:x"])[0]!).title).toBe("odd_thing");

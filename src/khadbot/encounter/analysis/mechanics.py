@@ -4,7 +4,8 @@ encounter/analysis/mechanics.py
 Per-mechanic statistics over an annotated pull: clusters, hits, failures (with the players charged
 with them, ``blamed_id``), damage taken, and how many deaths the mechanic contributed to; plus a
 per-cluster breakdown. For ``per_cluster`` mechanics both carry the blame context from annotation: failures
-per ``blame_state``, and per cluster who was charged, where they were and the NPC's reach.
+per ``blame_state``, and per cluster who was charged, where they were and the NPC's reach. ``unplaced_mechanics``
+names the mechanics whose hit ``range`` couldn't place some hits.
 """
 
 from __future__ import annotations
@@ -57,6 +58,12 @@ def mechanic_stats(
             )
         )
     return out
+
+
+def unplaced_mechanics(a: Annotated) -> list[str]:
+    """Mechanics with a hit ``range`` that left some hits unjudged because they couldn't be placed, sorted."""
+    unplaced = a.frame.filter(pl.col("range_state") == "unplaced")["mechanic_id"].drop_nulls().unique()
+    return sorted(unplaced.to_list())
 
 
 def blame_reach_yd(enc: EncounterFile | None, mechanic_id: str) -> float | None:

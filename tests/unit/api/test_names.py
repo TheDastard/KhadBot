@@ -158,6 +158,19 @@ def test_a_difficulty_without_an_encounter_file_is_an_empty_lookup(real_dataset)
             "last held the NPC's aggro (its latest swing or taunt in the 30 s before); its reach is 21 yd",
         ),
         ({"rule": "per_cluster", "blame": {"by": "cast_target", "ability_id": 2}}, "target of the enemy cast"),
+        (
+            {"rule": "per_cluster", "blame": {"by": "nearest_carrier", "aura_ids": [4], "max_yd": 8}},
+            "carrying its aura who stood nearest the first player it hit (within 8 yd; no one if none did).",
+        ),
+        (
+            {"rule": "any_hit", "range": {"npc_game_id": 1, "within_yd": 35}},
+            "Every hit is a failure, charged to the player hit. Only hits on players standing within 35 yd from "
+            "the NPC count.",
+        ),
+        (
+            {"rule": "hit_without_aura", "aura_ids": [4], "range": {"aura_ids": [4], "beyond_yd": 2.5}},
+            "standing more than 2.5 yd from another player carrying its aura count.",
+        ),
         ({"rule": "aura_removed_by", "ability_ids": [3], "on_death": True}, "at the player's death also counts"),
         ({"rule": "not_interrupted"}, "not interrupted is a failure, charged to no one."),
         ({"rule": "cast_completed"}, "cast that completes is a failure, charged to no one."),

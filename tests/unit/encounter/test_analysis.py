@@ -11,14 +11,14 @@ import dataclasses
 
 import polars as pl
 import pytest
-from helpers.encounter.events import BOSS, make_actors, make_events, make_pull
+from helpers.encounter.events import BOSS, make_actors, make_events, make_positions, make_pull
 from helpers.encounter.real_fixtures import REAL_REPORTS
 
 from khadbot.encounter.analysis.aggro import aggro_bands, aggro_holder, aggro_summaries
 from khadbot.encounter.analysis.cooldowns import aura_intervals, cooldown_uses, window_coverage
 from khadbot.encounter.analysis.deaths import death_records
 from khadbot.encounter.analysis.friendly_damage import friendly_damage
-from khadbot.encounter.analysis.mechanics import mechanic_clusters, mechanic_stats
+from khadbot.encounter.analysis.mechanics import mechanic_clusters, mechanic_stats, unplaced_mechanics
 from khadbot.encounter.annotate import annotate, annotate_pull
 from khadbot.encounter.config_files import parse_cooldowns, parse_encounter, parse_friendly_damage
 from khadbot.encounter.models import FriendlyDamage
@@ -661,6 +661,36 @@ def test_mechanic_failures_count_the_blamed_player():
     assert (stat.failures, stat.failures_by_player) == (1, {"Tank": 1})
     [cluster] = mechanic_clusters(a, "m", actors)
     assert (cluster.failures, cluster.failed_players) == (1, ["Tank"])
+
+
+def test_unplaced_mechanics_names_ranged_mechanics_with_unplaced_hits():
+    def mech(mid, ability, failure):
+        return {
+            "id": mid,
+            "name": mid,
+            "difficulties": ["heroic"],
+            "ability_ids": [ability],
+            "kind": "avoidable",
+            "failure": failure,
+            "description": "Test mechanic.",
+        }
+
+    ranged = {"rule": "any_hit", "range": {"npc_game_id": 2, "within_yd": 10}}
+    enc = parse_encounter(
+        {
+            "encounter_id": 1,
+            "name": "X",
+            "zone": {"id": 1, "name": "Z"},
+            "file_version": 1,
+            "phases": [{"id": "p1", "name": "P1", "difficulties": ["heroic"], "start": {"trigger": "pull"}}],
+            "mechanics": [mech("b", 100, ranged), mech("a", 200, ranged), mech("c", 300, {"rule": "any_hit"})],
+        }
+    )
+    rows = [_hit(5_000, 1, 1, ability=100), _hit(5_000, 2, 1, ability=200), _hit(5_000, 2, 1, ability=300)]
+    positions = make_positions([(0, 11, 0, 0), (5_000, 1, 0, 0)])  # player 2 has no sample
+    a = annotate(make_pull(), make_events(rows), enc, make_actors(), positions=positions)
+    assert unplaced_mechanics(a) == ["a"]
+    assert unplaced_mechanics(annotate(make_pull(), make_events(rows), enc, make_actors())) == ["a", "b"]
 
 
 def test_aggro_counts_swings_and_taunts():

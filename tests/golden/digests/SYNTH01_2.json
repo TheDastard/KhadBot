@@ -165,7 +165,7 @@
   "outcome": "kill",
   "phase_reached": "p2",
   "produced_from": {
-    "annotation_version": "9",
+    "annotation_version": "10",
     "cutoff_fraction": "0.5",
     "defensive_cooldowns_hash": "14ce0bdd3652",
     "encfile_hash": "ed77ba7075c2",

@@ -6,7 +6,8 @@ are listed in frame.py).
 
 Clusters are consecutive hits of one mechanic (or window) whose gap is at most its ``cluster_window_ms``; a
 mechanic with ``cluster_per_source`` clusters each source NPC (actor and instance) apart.
-``per_cluster`` failures also get their blame context from the pull's position table. The wipe cutoff is the time cumulative player deaths reach ``ceil(cutoff_fraction * raid_size)``; kills
+``per_cluster`` failures also get their blame context from the pull's position table, and the hits of a rule with a
+``range`` their placement (``range_state``, ``range_dist_yd``). The wipe cutoff is the time cumulative player deaths reach ``ceil(cutoff_fraction * raid_size)``; kills
 have no cutoff.
 """
 
@@ -16,9 +17,10 @@ import math
 
 import polars as pl
 
-from khadbot.encounter.annotate.failures import BlameContext, blame_context, mechanic_failures
+from khadbot.encounter.annotate.failures import BlameContext, blame_context, mechanic_carriers, mechanic_failures
 from khadbot.encounter.annotate.frame import ANNOTATION_COLUMNS, Annotated, aggro_events, is_hit, type_is
 from khadbot.encounter.annotate.phases import boss_ids_of, detect_phases, unmatched_phase
+from khadbot.encounter.annotate.placement import Placement, hit_ranges
 from khadbot.encounter.config_files import EncounterFile, encfile_hash
 from khadbot.encounter.models import Actor, PhaseSpan, Pull
 from khadbot.encounter.store import empty_positions
@@ -141,11 +143,21 @@ def annotate(
 
     failures: dict[int, int | None] = {}
     contexts: dict[int, BlameContext] = {}
+    placements: dict[int, Placement] = {}
     aggro = aggro_events(frame)
     table = empty_positions() if positions is None else positions
     for mech in mechanics:
-        failures |= mechanic_failures(frame, mech, pull.duration_ms, game_ids, aggro)
-        contexts |= blame_context(frame, mech, game_ids, aggro, table)
+        found = mechanic_failures(frame, mech, pull.duration_ms, game_ids, aggro, table)
+        failures |= found
+        # Only failures the rule kept (its phases) carry blame context.
+        contexts |= {
+            seq: c
+            for seq, c in blame_context(frame, mech, game_ids, aggro, table, pull.duration_ms).items()
+            if seq in found
+        }
+        if mech.failure is not None and mech.failure.range is not None:
+            carriers = mechanic_carriers(frame, mech, pull.duration_ms)
+            placements |= hit_ranges(frame, mech, game_ids, table, carriers)
     blamed = pl.DataFrame(
         {"seq": list(failures), "blamed_id": list(failures.values())},
         schema={"seq": frame.schema["seq"], "blamed_id": pl.Int32()},
@@ -164,9 +176,18 @@ def annotate(
             "blame_pos_age_ms": pl.Int32(),
         },
     )
+    placed = pl.DataFrame(
+        {
+            "seq": list(placements),
+            "range_state": [p.state for p in placements.values()],
+            "range_dist_yd": [p.dist_yd for p in placements.values()],
+        },
+        schema={"seq": frame.schema["seq"], "range_state": pl.Utf8(), "range_dist_yd": pl.Float32()},
+    )
     frame = (
         frame.join(blamed, on="seq", how="left")
         .join(context, on="seq", how="left")
+        .join(placed, on="seq", how="left")
         .sort("seq")
         .with_columns(pl.col("seq").is_in(list(failures)).alias("is_failure"))
     )

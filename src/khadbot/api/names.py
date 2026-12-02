@@ -42,6 +42,7 @@ from khadbot.encounter.config_files import (
     Blame,
     CooldownRegistry,
     FailureRule,
+    HitRange,
     Mechanic,
     cooldowns_hash,
     load_encounter_view,
@@ -79,6 +80,11 @@ def _blame_words(blame: Blame) -> str:
     """Who a ``per_cluster`` failure is charged to (``docs/encounter/failure-rules.md``, "Occurrences")."""
     if blame.by == "nobody":
         return "charged to no one: it is the whole raid's failure"
+    if blame.by == "nearest_carrier":
+        return (
+            "charged to the player carrying its aura who stood nearest the first player it hit "
+            f"(within {blame.max_yd:g} yd; no one if none did)"
+        )
     if blame.by == "cast_target":
         who = f"charged to the target of the enemy cast before it (in the {_seconds(blame.ms)} up to it)"
     else:
@@ -91,6 +97,13 @@ def _blame_words(blame: Blame) -> str:
     return who
 
 
+def _range_words(spec: HitRange) -> str:
+    """Which hits a ``range`` lets its rule judge (``docs/encounter/failure-rules.md``, "Hit range")."""
+    side = f"within {spec.within_yd:g} yd" if spec.within_yd is not None else f"more than {spec.beyond_yd:g} yd"
+    of = "the NPC" if spec.npc_game_id is not None else "another player carrying its aura"
+    return f" Only hits on players standing {side} from {of} count."
+
+
 def failure_summary(rule: FailureRule | None) -> str | None:
     """
     A failure rule in plain words: what counts as one failure and who it is charged to, one template per rule from
@@ -99,12 +112,15 @@ def failure_summary(rule: FailureRule | None) -> str | None:
     if rule is None:
         return None
     text = _rule_words(rule)
+    if rule.range is not None:
+        text += _range_words(rule.range)
     if rule.phases is not None:
         text += f" Only failures in phase {', '.join(rule.phases)} count."
     return text
 
 
 def _rule_words(rule: FailureRule) -> str:
+    """One template per rule, with its parameters filled in."""
     value, ms = rule.value, rule.ms
     match rule.rule:
         case "any_hit":

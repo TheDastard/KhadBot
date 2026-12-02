@@ -155,11 +155,10 @@ files and the friendly-damage registry are not used here.
   trigger that never fires. Phases marked `repeat: true` form one run, walked again after its last phase fires (one
   span per repeat under one ID) until the phase listed after it fires first or in the same millisecond.
 - **Mechanics and damage windows:** `ability_id` maps to `mechanic_id` and `window_id`; consecutive hits within
-  `cluster_window_ms` form a cluster or a window occurrence (per source NPC for a mechanic with
-  `cluster_per_source`).
+  `cluster_window_ms` form a cluster or a window occurrence (per source NPC with `cluster_per_source`).
 - **Failures and blame:** each mechanic's failure rule marks failure rows and the player charged (`blamed_id`,
-  null when no one is, as for `per_cluster` with `by: nobody`). `per_cluster` blame on `aggro_holder` or
-  `cast_target` also records where that player was: in or beyond reach, dead, or without a position.
+  null when no one is, as for `per_cluster` with `by: nobody`). Other `per_cluster` blame also records where that
+  player was (in or beyond reach, dead, distance, no position), and a rule's `range` places its hits (`range_state`).
 - **Wipe cutoff:** when cumulative player deaths reach `ceil(cutoff_fraction × raid size)`; kills have none.
 
 The cached frame is the whole event frame plus ten columns (`phase_id`, `mechanic_id`, `cluster_id`, `is_failure`,
@@ -246,6 +245,7 @@ abilities account for under 10% of friendly damage taken, and `partial` otherwis
 | `phase_trigger_unmatched:<phase>` | WCL's phase transitions say the pull reached a phase the encounter file's triggers did not detect. |
 | `cooldown_unverified:<spell>` | A defensive or offensive cooldown was cast whose entry is unverified or missing. Utility casts are not checked. |
 | `unregistered_damage:<pct>` | With an encounter file, unregistered abilities took at least 10% of friendly damage taken. |
+| `unplaced_hits:<mechanic>` | The mechanic's rule has a `range`, and some of its hits couldn't be placed, so they were not judged. |
 | `friendly_damage_unverified:<id>` | An unverified friendly-damage registry ability hit a player. |
 | `unclassified_friendly_damage:<pct>` | Damage from friendly players or pets that the registry does not class reached 10% of friendly damage taken. |
 

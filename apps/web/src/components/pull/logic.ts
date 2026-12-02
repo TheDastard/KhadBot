@@ -5,6 +5,7 @@
 
 import type { PullDigestData } from "@/lib/queries";
 import { formatClockTenths } from "@/lib/format";
+import { humanize } from "./names";
 
 // ---------------------------------------------------------------------------
 // Rail
@@ -99,6 +100,12 @@ export function describeAnomaly(group: AnomalyGroup): AnomalyText {
       return {
         title: `${n} ${plural(n, "phase", "phases")} reached by WarcraftLogs but not matched`,
         body: "WarcraftLogs says the pull reached these phases, but the events never matched the encounter file's trigger for them, so phase timing may be off.",
+        spells: false,
+      };
+    case "unplaced_hits":
+      return {
+        title: `${n} ${plural(n, "mechanic", "mechanics")} with hits that couldn't be placed`,
+        body: `These mechanics judge a hit by where the player stood, and some hits had no recent position, so they weren't judged: ${group.args.map(humanize).join(", ")}.`,
         spells: false,
       };
     case "unregistered_damage":

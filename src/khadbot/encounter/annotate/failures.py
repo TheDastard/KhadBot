@@ -14,6 +14,9 @@ taunting player. ``per_cluster`` blame and ``hits_on_non_tank`` read the NPC's l
 
 ``blame_context`` adds where a ``per_cluster`` failure's blamed player was at the occurrence's first hit
 (``blame_state``, see frame.py): dead, or alive and in or beyond the NPC's reach, from the position table.
+
+Positions also decide two things (placement.py): a hit rule's ``range`` limits it to the hits within or beyond a
+distance, and ``per_cluster`` blame ``by: nearest_carrier`` charges the aura carrier nearest the victim.
 """
 
 from __future__ import annotations
@@ -24,8 +27,17 @@ import polars as pl
 
 from khadbot.encounter.analysis.positions import distance_yd, latest_per_unit, position_at
 from khadbot.encounter.annotate.frame import is_hit, type_is
+from khadbot.encounter.annotate.placement import (
+    CARRIER_GRACE_MS,
+    CarrierBlame,
+    Carriers,
+    counted,
+    hit_ranges,
+    nearest_carriers,
+)
 from khadbot.encounter.config_files import Blame, Mechanic
 from khadbot.encounter.models import BlameState
+from khadbot.encounter.store import empty_positions
 
 # Interrupt matching tolerance for not_interrupted: an interrupt 0-100 ms before the cast counts.
 INTERRUPT_TOLERANCE_MS = 100
@@ -135,21 +147,55 @@ def _occurrences(frame: pl.DataFrame, mech: Mechanic) -> list[tuple[int, int]]:
     return list(firsts.select("seq", "t_ms").rows())
 
 
+def mechanic_carriers(frame: pl.DataFrame, mech: Mechanic, duration_ms: int) -> Carriers | None:
+    """The carriers of the auras a mechanic's ``range`` or ``nearest_carrier`` blame names; None if it names none."""
+    rule = mech.failure
+    aura_ids = None
+    if rule is not None and rule.range is not None:
+        aura_ids = rule.range.aura_ids
+    elif rule is not None and rule.blame is not None and rule.blame.by == "nearest_carrier":
+        aura_ids = rule.blame.aura_ids
+    if not aura_ids:
+        return None
+    # An aura rule's own tolerances say who carries an aura for that rule; otherwise the carrier defaults apply.
+    grace = CARRIER_GRACE_MS if rule is None or rule.grace_ms is None else rule.grace_ms
+    min_age = 0 if rule is None or rule.min_age_ms is None else rule.min_age_ms
+    return Carriers(_aura_spans(frame, aura_ids, duration_ms), grace_ms=grace, min_age_ms=min_age)
+
+
+def _carrier_blame(
+    frame: pl.DataFrame, mech: Mechanic, positions: pl.DataFrame, duration_ms: int
+) -> dict[int, CarrierBlame]:
+    blame = mech.failure.blame if mech.failure else None
+    carriers = mechanic_carriers(frame, mech, duration_ms)
+    assert blame is not None and blame.max_yd is not None and carriers is not None  # enforced by Blame
+    return nearest_carriers(
+        frame, mech, positions, carriers, blame.max_yd, lambda player, t: _dead_at(frame, player, t)
+    )
+
+
 def _blame_npcs(blame: Blame, game_ids: dict[int, int | None]) -> set[int]:
     """Actor IDs of the NPC an ``aggro_holder`` spec names (by game ID); empty for ``cast_target``."""
     return {a for a, g in game_ids.items() if g == blame.npc_game_id} if blame.by == "aggro_holder" else set()
 
 
 def mechanic_failures(
-    frame: pl.DataFrame, mech: Mechanic, duration_ms: int, game_ids: dict[int, int | None], aggro: pl.DataFrame
+    frame: pl.DataFrame,
+    mech: Mechanic,
+    duration_ms: int,
+    game_ids: dict[int, int | None],
+    aggro: pl.DataFrame,
+    positions: pl.DataFrame | None = None,
 ) -> dict[int, int | None]:
     """
     Failure rows under ``mech.failure``: row ``seq`` -> the player charged with it (None if no one). With the
-    rule's ``phases``, only failure rows whose ``phase_id`` is one of them are kept.
+    rule's ``phases``, only failure rows whose ``phase_id`` is one of them are kept. ``positions`` (the pull's
+    position table) is read by a ``range`` and by ``nearest_carrier`` blame; without it nothing can be placed.
     """
     if mech.failure is None:
         return {}
-    failures = _rule_failures(frame, mech, duration_ms, game_ids, aggro)
+    table = empty_positions() if positions is None else positions
+    failures = _rule_failures(frame, mech, duration_ms, game_ids, aggro, table)
     if mech.failure.phases is None or not failures:
         return failures
     inside = frame.filter(pl.col("seq").is_in(list(failures)) & pl.col("phase_id").is_in(mech.failure.phases))
@@ -157,12 +203,21 @@ def mechanic_failures(
 
 
 def _rule_failures(
-    frame: pl.DataFrame, mech: Mechanic, duration_ms: int, game_ids: dict[int, int | None], aggro: pl.DataFrame
+    frame: pl.DataFrame,
+    mech: Mechanic,
+    duration_ms: int,
+    game_ids: dict[int, int | None],
+    aggro: pl.DataFrame,
+    table: pl.DataFrame,
 ) -> dict[int, int | None]:
     rule = mech.failure
     assert rule is not None
     rows = frame.filter(pl.col("mechanic_id") == mech.id)
     hits = rows.filter(is_hit())
+    if rule.range is not None:
+        # Only the hits placed on the range's side count; the rest are not judged at all.
+        placed = hit_ranges(frame, mech, game_ids, table, mechanic_carriers(frame, mech, duration_ms))
+        hits = hits.filter(pl.col("seq").is_in(list(counted(rule.range, placed))))
 
     if rule.rule == "any_hit":
         return _victims(hits)
@@ -308,7 +363,8 @@ def _rule_failures(
         window = rule.ms or 0
         target_of: dict[int, int | None] = {}
         for _, t0, cluster in (
-            hits.group_by("cluster_id")
+            rows.filter(is_hit())  # the occurrence starts at its first hit, judged or not
+            .group_by("cluster_id")
             .agg(pl.col("seq").min(), pl.col("t_ms").min())
             .select("seq", "t_ms", "cluster_id")
             .rows()
@@ -385,6 +441,8 @@ def _rule_failures(
         # One failure per occurrence, on its first hit, charged to the player the blame spec points at.
         blame = rule.blame
         assert blame is not None  # enforced by FailureRule
+        if blame.by == "nearest_carrier":
+            return {seq: b.player for seq, b in _carrier_blame(frame, mech, table, duration_ms).items()}
         npc_ids = _blame_npcs(blame, game_ids)
         return {seq: _blamed(frame, aggro, blame, t0, npc_ids)[0] for seq, t0 in _occurrences(frame, mech)}
 
@@ -452,6 +510,7 @@ def blame_context(
     game_ids: dict[int, int | None],
     aggro: pl.DataFrame,
     positions: pl.DataFrame,
+    duration_ms: int,
 ) -> dict[int, BlameContext]:
     """
     For a ``per_cluster`` mechanic, the blame context of each failure row (``seq``, the occurrence's first hit).
@@ -460,7 +519,9 @@ def blame_context(
     hit and no cast or resurrect since. Otherwise their latest sample at or before the hit, at most
     ``BLAME_POSITION_MAX_AGE_MS`` old, against the latest sample of the NPCs whose own latest sample is on the
     player's map: ``beyond_reach`` or ``in_reach`` against the blame's ``reach_yd``, ``alive`` when it has none,
-    ``no_position`` when the player has no sample or no NPC is on their map. Other mechanics, and ``per_cluster``
+    ``no_position`` when the player has no sample or no NPC is on their map. ``nearest_carrier`` records its own
+    lookup (``placement.nearest_carriers``): ``alive`` with the carrier's distance from the victim, ``no_position``
+    or ``no_holder``; ``duration_ms`` (the pull's) closes auras never removed. Other mechanics, and ``per_cluster``
     with ``by: nobody`` (nobody to place), get no context.
     """
     if (
@@ -471,6 +532,11 @@ def blame_context(
     ):
         return {}
     blame = mech.failure.blame
+    if blame.by == "nearest_carrier":
+        return {
+            seq: BlameContext(b.state, b.dist_yd, b.pos_age_ms)
+            for seq, b in _carrier_blame(frame, mech, positions, duration_ms).items()
+        }
     npc_ids = _blame_npcs(blame, game_ids)
     out = {}
     for seq, t0 in _occurrences(frame, mech):

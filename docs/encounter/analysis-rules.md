@@ -104,6 +104,10 @@ The measurements behind this are in `docs/wcl/positions.md`.
   1,500 ms old; the NPC's latest is used however old, since bosses stand on fixed spots.
 - **Reach.** `reach_yd` is the p95 of the NPC's own swing distances rounded up: Ula'tek 21 yd (p95 20.4, max 30.3,
   n=932), Gore Rattle 18 yd (p95 17.1, max 30.7, n=399).
+- **Failure rules** read positions too (`annotate/placement.py`, `failure-rules.md`): a hit rule's `range` and
+  `nearest_carrier` blame place players by samples at most 1,000 ms old (`PLAYER_POSITION_MAX_AGE_MS`) and NPCs by
+  their latest sample, of any age unless `npc_max_age_ms` limits it. The ages these defaults rest on are in
+  `docs/wcl/positions.md` (freshness on Mythic).
 - **Several maps.** `mapID` is the UI map a unit's client was on. Blame takes each NPC unit's latest sample, keeps
   units whose latest sample is on the blamed player's map, and measures from the latest of those. No recorded pull
   has samples on two maps; unit tests cover it.

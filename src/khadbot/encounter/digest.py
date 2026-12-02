@@ -24,7 +24,7 @@ from khadbot.encounter.analysis.aggro import aggro_summaries
 from khadbot.encounter.analysis.cooldowns import cooldown_uses, window_coverage
 from khadbot.encounter.analysis.deaths import death_records
 from khadbot.encounter.analysis.friendly_damage import UNCLASSIFIED, classified_hits, friendly_damage
-from khadbot.encounter.analysis.mechanics import mechanic_stats
+from khadbot.encounter.analysis.mechanics import mechanic_stats, unplaced_mechanics
 from khadbot.encounter.annotate import Annotated, AnnotationCache, annotate_pull, unmatched_phases
 from khadbot.encounter.annotate.frame import ANNOTATION_VERSION
 from khadbot.encounter.config_files import (
@@ -291,6 +291,7 @@ def build_pull_records(
     # An early wipe legitimately never reaches later phases; only flag a phase WCL's transitions say it reached.
     if enc is not None:
         anomalies += [f"phase_trigger_unmatched:{p}" for p in unmatched_phases(pull, a.phases, enc)]
+        anomalies += [f"unplaced_hits:{m}" for m in unplaced_mechanics(a)]
     # Utility casts are left out: nothing reads a utility entry's cooldown or duration, and a pull casts a dozen
     # different ones.
     unverified = sorted(

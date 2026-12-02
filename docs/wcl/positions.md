@@ -89,6 +89,26 @@ spot under 2,500; ranged = the rest.
   another. Across 74 spot changes, the gap between the last sample at the old spot and the first at the new one is
   6.2 s at the median and 58 s at most. Her own cast rows always carry her exact position.
 
+### Freshness on Mythic
+
+Sample ages at the hits of the Mythic mechanics the position rules were built for (`annotate/placement.py`), on
+the recorded Mythic pulls in `KHADBOT_DATA_DIR`, measured with scratch scripts outside the codebase:
+
+| At the hits of | Unit | n | p50 | p95 | Max | 1 s or less |
+|---|---|---|---|---|---|---|
+| Ula'tek Fester Burst, Mephitic Thrash; Vashnik Deadly Venom; Twin Fangs Coiling Ichor; Protovenom Eruption; Stygian Burst | Player hit | 7,805 | 0 ms | 0 to 15 ms | 951 ms | 100% |
+| Coiling Ichor | Other marked players | 6,109 | 0 ms | 167 ms | 951 ms | 100% |
+| Stygian Burst | Other infected players | 704 | 79 ms | 446 ms | 814 ms | 100% |
+| Protovenom Eruption | Other carriers | 1,334 | 92 ms | 3.1 s | 49.8 s | 94.5% |
+| Mephitic Thrash | Gore Rattle (259555) | 3,784 | 2.0 s | 6.0 s | 6.1 s | 19% |
+| Vashnik Deadly Venom | Vashnik (259181) | 309 | 2.7 s | 7.5 s | 10.5 s | 18% |
+| Fester Burst | The bursting Blightscale Wretch (263942) | 466 of 620 | 6.2 s | 17.7 s | 23.8 s | 13% |
+
+- 68 of the 73 Protovenom carrier samples over 1 s old belong to dead players whose debuff was never removed;
+  nearest-carrier blame skips dead carriers.
+- A Wretch is tanked and moves, but swings only while tanked: before its first burst it has no sample at all
+  (154 of 620 hits), and its latest sample is often from another spot.
+
 ### Which questions positions answer
 
 | Question | Answer | Evidence |

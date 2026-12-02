@@ -261,7 +261,7 @@ RuleName = Literal[
     "debuff_duration_lt",
     "aura_applied_within",
 ]
-BlameBy = Literal["cast_target", "aggro_holder", "nobody"]
+BlameBy = Literal["cast_target", "aggro_holder", "nearest_carrier", "nobody"]
 MechanicKind = Literal["avoidable", "soak", "interrupt", "dispel", "debuff", "unavoidable"]
 Difficulty = Literal["lfr", "normal", "heroic", "mythic"]
 
@@ -300,7 +300,24 @@ _RULE_PARAM: dict[str, str | None] = {
 }
 # Rules whose required ``ms`` must be positive.
 _POSITIVE_MS_RULES: frozenset[str] = frozenset({"hits_on_non_target", "debuff_duration_lt", "aura_applied_within"})
-_BLAME_PARAM: dict[str, str | None] = {"cast_target": "ability_id", "aggro_holder": "npc_game_id", "nobody": None}
+_BLAME_PARAM: dict[str, str | None] = {
+    "cast_target": "ability_id",
+    "aggro_holder": "npc_game_id",
+    "nearest_carrier": "aura_ids",
+    "nobody": None,
+}
+# Rules that judge hits charged to the player hit; each may take a ``range``.
+_RANGE_RULES: frozenset[str] = frozenset(
+    {
+        "any_hit",
+        "hits_per_cluster_gt",
+        "hit_amount_gt",
+        "hit_while_aura",
+        "hit_without_aura",
+        "hits_on_non_tank",
+        "hits_on_non_target",
+    }
+)
 # Rules that judge a hit against the player's auras at the time of the hit.
 _AURA_RULES: frozenset[str] = frozenset({"hit_while_aura", "hit_without_aura"})
 # Triggers a phase in the repeating block may use: each can fire again after the block's last phase. A ``time``
@@ -383,6 +400,9 @@ class Blame(_Strict):
     ``cast_target``: the friendly target of the latest enemy cast of ``ability_id`` in the ``ms`` before.
     ``aggro_holder``: the player holding the NPC with ``npc_game_id`` (game ID, since a boss can have two
     actors with one name): the latest melee swing or taunt on it in the ``ms`` before, from the Threat data.
+    ``nearest_carrier``: the player carrying one of ``aura_ids`` who stood nearest the occurrence's reference
+    victim (its first player hit who carries none, else its first player hit), at most ``max_yd`` away, from
+    the position table.
     ``nobody``: no one; the occurrence is a failure of the whole raid. It takes no other key.
 
     ``reach_yd`` is the NPC's swing reach in yards: the caster of the cast for ``cast_target``, the NPC with
@@ -395,6 +415,8 @@ class Blame(_Strict):
     npc_game_id: int | None = None
     ms: int = Field(10_000, gt=0)
     reach_yd: float | None = Field(None, gt=0)
+    aura_ids: list[int] | None = Field(None, min_length=1)
+    max_yd: float | None = Field(None, gt=0)
 
     @model_validator(mode="after")
     def _required_param(self) -> Blame:
@@ -405,7 +427,60 @@ class Blame(_Strict):
                 raise ValueError(f"blame '{self.by}' takes no other key (got {', '.join(extra)})")
         elif getattr(self, param) is None:
             raise ValueError(f"blame '{self.by}' requires '{param}'")
+        if self.by == "nearest_carrier":
+            if self.max_yd is None:
+                raise ValueError("blame 'nearest_carrier' requires 'max_yd'")
+            extra = sorted(self.model_fields_set - {"by", "aura_ids", "max_yd"})
+            if extra:
+                raise ValueError(f"blame 'nearest_carrier' takes only 'aura_ids' and 'max_yd' (got {', '.join(extra)})")
+        elif self.aura_ids is not None or self.max_yd is not None:
+            raise ValueError("'aura_ids' and 'max_yd' are allowed on blame 'nearest_carrier' only")
         return self
+
+    @model_serializer(mode="wrap")
+    def _drop_unset_carrier_keys(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # Leaving unset carrier keys out keeps the content hash of files that don't use them what it was before.
+        data: dict[str, Any] = handler(self)
+        for key in ("aura_ids", "max_yd"):
+            if data.get(key) is None:
+                data.pop(key, None)
+        return data
+
+
+class HitRange(_Strict):
+    """
+    Which of a mechanic's hits a hit rule judges, by where the player hit stood at the hit: measured from the
+    NPC with ``npc_game_id`` (the hit's own source unit when it is one, else the nearest unit), or from the
+    nearest other player carrying one of ``aura_ids``. Only hits ``within_yd`` (at most that far) or ``beyond_yd``
+    (farther) count. ``npc_max_age_ms`` limits how old the NPC's latest sample may be (unset: no limit). Hits that
+    can't be placed are not judged.
+    """
+
+    npc_game_id: int | None = None
+    aura_ids: list[int] | None = Field(None, min_length=1)
+    within_yd: float | None = Field(None, gt=0)
+    beyond_yd: float | None = Field(None, ge=0)
+    npc_max_age_ms: int | None = Field(None, gt=0)
+
+    @model_validator(mode="after")
+    def _one_of_each(self) -> HitRange:
+        if (self.npc_game_id is None) == (self.aura_ids is None):
+            raise ValueError("'range' needs exactly one of 'npc_game_id' and 'aura_ids'")
+        if (self.within_yd is None) == (self.beyond_yd is None):
+            raise ValueError("'range' needs exactly one of 'within_yd' and 'beyond_yd'")
+        if self.npc_max_age_ms is not None and self.npc_game_id is None:
+            raise ValueError("'range' takes 'npc_max_age_ms' only with 'npc_game_id'")
+        return self
+
+    @property
+    def limit_yd(self) -> float:
+        """The distance that splits ``within`` (at most) from ``beyond`` (farther)."""
+        return self.within_yd if self.within_yd is not None else self.beyond_yd or 0.0
+
+    @model_serializer(mode="wrap")
+    def _drop_unset(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        return {k: v for k, v in data.items() if v is not None}
 
 
 class FailureRule(_Strict):
@@ -429,6 +504,8 @@ class FailureRule(_Strict):
     on_death: bool = False
     blame: Blame | None = None
     phases: list[str] | None = Field(None, min_length=1)
+    # hit rules: only hits within or beyond a distance count
+    range: HitRange | None = None
 
     @model_validator(mode="after")
     def _required_param(self) -> FailureRule:
@@ -456,13 +533,15 @@ class FailureRule(_Strict):
             raise ValueError("'followed_by_ids' and 'on_death' are allowed on failure rule 'aura_removed_by' only")
         if (self.rule == "per_cluster") != (self.blame is not None):
             raise ValueError("'blame' is required by failure rule 'per_cluster' and allowed on no other rule")
+        if self.range is not None and self.rule not in _RANGE_RULES:
+            raise ValueError(f"'range' is allowed only on rules that charge the player hit, not '{self.rule}'")
         return self
 
     @model_serializer(mode="wrap")
     def _drop_unset_options(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         # Leaving unset options out keeps the content hash of rules that don't use them what it was before.
         data: dict[str, Any] = handler(self)
-        for key in ("grace_ms", "min_age_ms", "phases"):
+        for key in ("grace_ms", "min_age_ms", "phases", "range"):
             if data.get(key) is None:
                 data.pop(key, None)
         return data

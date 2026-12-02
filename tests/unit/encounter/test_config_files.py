@@ -710,6 +710,87 @@ class TestEncounterFile:
             enc_data["mechanics"][0]["failure"] = {"rule": "per_cluster", "blame": {**blame, "reach_yd": 17.5}}
             assert parse_encounter(enc_data).mechanics[0].failure.blame.reach_yd == 17.5
 
+    @pytest.mark.parametrize(
+        "failure",
+        [
+            {"rule": "any_hit", "range": {"npc_game_id": 1, "within_yd": 35}},
+            {"rule": "hits_per_cluster_gt", "value": 0, "range": {"npc_game_id": 1, "beyond_yd": 10}},
+            {"rule": "hit_without_aura", "aura_ids": [5], "range": {"aura_ids": [5], "within_yd": 3}},
+            {"rule": "hits_on_non_tank", "ms": 1, "range": {"npc_game_id": 1, "beyond_yd": 0, "npc_max_age_ms": 5_000}},
+            {"rule": "per_cluster", "blame": {"by": "nearest_carrier", "aura_ids": [5, 6], "max_yd": 8}},
+        ],
+    )
+    def test_position_options_parse(self, enc_data, failure):
+        enc_data["mechanics"][0]["failure"] = failure
+        parsed = parse_encounter(enc_data).mechanics[0].failure
+        assert parsed.model_dump(exclude_defaults=True) == failure
+
+    @pytest.mark.parametrize(
+        ("failure", "match"),
+        [
+            ({"rule": "any_hit", "range": {"within_yd": 5}}, "exactly one of 'npc_game_id' and 'aura_ids'"),
+            (
+                {"rule": "any_hit", "range": {"npc_game_id": 1, "aura_ids": [5], "within_yd": 5}},
+                "exactly one of 'npc_game_id' and 'aura_ids'",
+            ),
+            ({"rule": "any_hit", "range": {"npc_game_id": 1}}, "exactly one of 'within_yd' and 'beyond_yd'"),
+            (
+                {"rule": "any_hit", "range": {"npc_game_id": 1, "within_yd": 5, "beyond_yd": 9}},
+                "exactly one of 'within_yd' and 'beyond_yd'",
+            ),
+            ({"rule": "any_hit", "range": {"npc_game_id": 1, "within_yd": 0}}, "within_yd"),
+            ({"rule": "any_hit", "range": {"npc_game_id": 1, "beyond_yd": -1}}, "beyond_yd"),
+            (
+                {"rule": "any_hit", "range": {"aura_ids": [5], "within_yd": 3, "npc_max_age_ms": 1_000}},
+                "'npc_max_age_ms' only with 'npc_game_id'",
+            ),
+            ({"rule": "any_hit", "range": {"npc_game_id": 1, "within_yd": 3, "radius": 2}}, "radius"),
+            (
+                {"rule": "soak_count_lt", "value": 3, "range": {"npc_game_id": 1, "within_yd": 3}},
+                "'range' is allowed only on rules that charge the player hit, not 'soak_count_lt'",
+            ),
+            (
+                {"rule": "per_cluster", "blame": {"by": "nobody"}, "range": {"npc_game_id": 1, "within_yd": 3}},
+                "not 'per_cluster'",
+            ),
+            (
+                {"rule": "per_cluster", "blame": {"by": "nearest_carrier", "max_yd": 5}},
+                "blame 'nearest_carrier' requires 'aura_ids'",
+            ),
+            (
+                {"rule": "per_cluster", "blame": {"by": "nearest_carrier", "aura_ids": [5]}},
+                "blame 'nearest_carrier' requires 'max_yd'",
+            ),
+            (
+                {"rule": "per_cluster", "blame": {"by": "nearest_carrier", "aura_ids": [5], "max_yd": 5, "ms": 9}},
+                r"blame 'nearest_carrier' takes only 'aura_ids' and 'max_yd' \(got ms\)",
+            ),
+            (
+                {"rule": "per_cluster", "blame": {"by": "nearest_carrier", "aura_ids": [], "max_yd": 5}},
+                "aura_ids",
+            ),
+            (
+                {"rule": "per_cluster", "blame": {"by": "aggro_holder", "npc_game_id": 1, "max_yd": 5}},
+                "'aura_ids' and 'max_yd' are allowed on blame 'nearest_carrier' only",
+            ),
+        ],
+    )
+    def test_position_option_validation(self, enc_data, failure, match):
+        enc_data["mechanics"][0]["failure"] = failure
+        with pytest.raises(ConfigurationError, match=match):
+            parse_encounter(enc_data)
+
+    def test_unset_position_options_stay_out_of_the_hash(self, enc_data):
+        enc_data["mechanics"][0]["failure"] = {"rule": "per_cluster", "blame": {"by": "aggro_holder", "npc_game_id": 1}}
+        before = parse_encounter(enc_data)
+        dumped = before.mechanics[0].failure.model_dump()
+        assert "range" not in dumped
+        assert "aura_ids" not in dumped["blame"]
+        assert "max_yd" not in dumped["blame"]
+        enc_data["mechanics"][0]["failure"]["range"] = None
+        enc_data["mechanics"][0]["failure"]["blame"] |= {"aura_ids": None, "max_yd": None}
+        assert encfile_hash(parse_encounter(enc_data)) == encfile_hash(before)
+
     def test_new_rule_kinds_parse(self, enc_data):
         rules = [
             {"rule": "hit_without_aura", "aura_ids": [1, 2]},

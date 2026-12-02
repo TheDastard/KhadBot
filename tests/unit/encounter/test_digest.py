@@ -425,6 +425,17 @@ def test_phase_trigger_unmatched_not_raised_for_a_phase_wcl_never_saw(digest_of,
         assert not any(a.startswith("phase_trigger") for a in digest_of(fight, root=root).anomalies)
 
 
+def test_unplaced_hits_anomaly(digest_of, tmp_path):
+    # A range from an NPC that never appears: no swirl hit can be placed, so none is judged.
+    root = write_enc(
+        tmp_path, lambda d: d["mechanics"][0]["failure"].update(range={"npc_game_id": 999_999, "within_yd": 5})
+    )
+    d = digest_of(1, root=root)
+    assert "unplaced_hits:swirl" in d.anomalies
+    assert next(m for m in d.mechanics if m.mechanic_id == "swirl").failures == 0
+    assert not any(a.startswith("unplaced_hits") for a in digest_of(1).anomalies)
+
+
 def test_wcl_phase_trigger_unmatched(digest_of, tmp_path):
     # WCL phase 2 began at 35 s in both pulls; a p3 waiting for it after p2 (detected at 30 s or 35 s) can miss it.
     root = write_enc(

@@ -12,15 +12,21 @@ The annotated frame: a pull's normalized events plus the annotation columns.
                               ``by: nobody``); null if no one
     window_id          Utf8   damage window owning ability_id; set on hits only
     window_occurrence  Int32  1-based occurrence of the window; set on hits only
-    blame_state        Utf8   on per_cluster failure rows (blame ``aggro_holder`` or ``cast_target``), where the
+    blame_state        Utf8   on per_cluster failure rows (every blame but ``nobody``), where the
                               blamed player was at the hit: ``beyond_reach`` / ``in_reach`` (alive, farther than
                               or within the blame's ``reach_yd`` from the NPC), ``dead`` (a Deaths row at or
-                              before the hit and nothing they did since), ``alive`` (no ``reach_yd`` set),
+                              before the hit and nothing they did since), ``alive`` (no ``reach_yd`` set; for
+                              ``nearest_carrier``, the carrier charged),
                               ``no_position`` (no sample recent enough), ``no_holder`` (``blamed_id`` is null);
                               null on every other row
-    blame_dist_yd      Float32  with blame_state, the blamed player's distance from the NPC in yards (0.1);
+    blame_dist_yd      Float32  with blame_state, the blamed player's distance from the NPC in yards (0.1), or
+                              for ``nearest_carrier`` from the occurrence's victim;
                               null when dead, without a position or without a holder
     blame_pos_age_ms   Int32  with blame_dist_yd, the age of the player's position sample
+    range_state        Utf8   on the hits of a mechanic whose rule has a ``range``: ``within`` (at most its
+                              distance), ``beyond`` (farther) or ``unplaced`` (no usable sample, so not judged);
+                              null on every other row
+    range_dist_yd      Float32  with range_state, the distance the hit was judged by (0.1); null when unplaced
 
 A "hit" is a ``damage`` event on a friendly target. ``ANNOTATION_VERSION`` is bumped whenever the columns
 or their rules change, so cached frames are rebuilt. ``aggro_events`` reads who each NPC was attacking from
@@ -46,10 +52,12 @@ ANNOTATION_COLUMNS: dict[str, pl.DataType] = {
     "blame_state": pl.Utf8(),
     "blame_dist_yd": pl.Float32(),
     "blame_pos_age_ms": pl.Int32(),
+    "range_state": pl.Utf8(),
+    "range_dist_yd": pl.Float32(),
 }
 
 # Bump when annotation columns or failure rules change, so cached frames are rebuilt.
-ANNOTATION_VERSION = 9
+ANNOTATION_VERSION = 10
 
 
 @dataclass(frozen=True)
