@@ -45,11 +45,9 @@ import asyncio
 import contextlib
 import logging
 import math
-import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Annotated, Any
-from urllib.parse import parse_qs, urlsplit
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -83,12 +81,10 @@ from khadbot.jobs.specs import AppAuth, IngestReport, UserAuth
 from khadbot.jobs.status import JobKind, JobRecord, JobStore, PullProgress, covers
 from khadbot.jobs.status import JobState as StoredState
 from khadbot.jobs.steps import pull_steps
+from khadbot.wcl.reports import parse_report_source
 
 logger = logging.getLogger(__name__)
 
-_REPORT_CODE = re.compile(r"^[A-Za-z0-9]{1,40}$")
-_WCL_HOST = re.compile(r"^([a-z0-9-]+\.)*warcraftlogs\.com$")
-_REPORT_PATH = re.compile(r"^/reports/([A-Za-z0-9]{1,40})/?$")
 VISITOR_RETRY_S = 30.0  # what a refused visitor is told to wait: about one pull's load
 _TERMINAL = frozenset({StoredState.DONE, StoredState.FAILED, StoredState.CANCELLED})
 
@@ -101,36 +97,24 @@ def parse_source(source: str, fights: list[int] | None) -> tuple[str, list[int] 
     """
     The report code and fight list an ingest request names.
 
-    ``source`` is a report code or a WCL report URL. A ``fight=N`` in a URL's fragment or query selects that one
-    fight, but only when ``fights`` is empty; ``fight=last`` and anything else non-numeric selects nothing.
+    ``source`` is read by ``wcl.reports.parse_report_source``: a report code or a WCL report URL. The URL's focus
+    fight (a positive ``fight=N``) is the one fight loaded, but only when ``fights`` is empty.
 
     Raises:
         ApiError: 400 ``bad_source`` (not a code or a WCL report URL) or ``bad_fights`` (an ID below 1).
     """
-    text = source.strip()
-    url_fight: int | None = None
-    if _REPORT_CODE.match(text):
-        code = text
-    else:
-        try:
-            parts = urlsplit(text if "://" in text else "https://" + text)
-            host = (parts.hostname or "").lower()
-        except ValueError:
-            host, parts = "", urlsplit("")
-        match = _REPORT_PATH.match(parts.path) if _WCL_HOST.match(host) else None
-        if match is None:
-            raise ApiError(400, "bad_source", "Enter a Warcraft Logs report code or a warcraftlogs.com report URL.")
-        code = match.group(1)
-        for query in (parts.query, parts.fragment):
-            value = (parse_qs(query).get("fight") or [""])[0]
-            if value.isdigit() and int(value) >= 1 and url_fight is None:
-                url_fight = int(value)
+    try:
+        parsed = parse_report_source(source)
+    except ValueError:
+        raise ApiError(
+            400, "bad_source", "Enter a Warcraft Logs report code or a warcraftlogs.com report URL."
+        ) from None
     chosen = list(dict.fromkeys(fights)) if fights else None
-    if chosen is None and url_fight is not None:
-        chosen = [url_fight]
+    if chosen is None and parsed.fight is not None:
+        chosen = [parsed.fight]
     if chosen is not None and any(f < 1 for f in chosen):
         raise ApiError(400, "bad_fights", "Fight IDs start at 1.")
-    return code, chosen
+    return parsed.code, chosen
 
 
 # ---------------------------------------------------------------------------

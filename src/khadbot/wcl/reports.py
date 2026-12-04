@@ -8,7 +8,7 @@ reports) or a user's token (also the reports that user may see). The ``auth`` pa
 "Report metadata"), so the probe asks for nothing unconfirmed.
 
 Also here: ``parse_report_source``, which reads a report code or a warcraftlogs.com report URL (with its optional
-``#fight=N``) the way the report lookup needs it.
+``fight=N``) for the API's report lookup and ingest requests.
 """
 
 from __future__ import annotations

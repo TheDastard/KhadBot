@@ -22,6 +22,8 @@ from khadbot.wcl.reports import ReportSource, parse_report_source
         ("https://www.warcraftlogs.com/reports/abc123?fight=7&type=damage-done", ReportSource("abc123", 7)),
         ("https://fr.warcraftlogs.com/reports/abc123#fight=last", ReportSource("abc123")),
         ("https://www.warcraftlogs.com/reports/abc123#fight=0", ReportSource("abc123")),
+        ("https://classic.warcraftlogs.com/reports/abc123/", ReportSource("abc123")),
+        ("https://www.warcraftlogs.com/reports/abc123?fight=3#fight=7", ReportSource("abc123", 7)),
     ],
 )
 def test_sources_that_parse(text, expected):
@@ -31,7 +33,8 @@ def test_sources_that_parse(text, expected):
 @pytest.mark.parametrize(
     "text",
     ["", "not a code!", "https://example.com/reports/abc", "https://warcraftlogs.com.evil.io/reports/abc",
-     "https://www.warcraftlogs.com/guild/id/1"],
+     "https://www.warcraftlogs.com/guild/id/1", "https://www.warcraftlogs.com/reports/", "abc/../x",
+     "https://[::1/reports/abc"],
 )  # fmt: skip
 def test_sources_that_do_not(text):
     with pytest.raises(ValueError):

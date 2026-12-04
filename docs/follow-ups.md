@@ -169,9 +169,8 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **No hosting platform chosen** for the API, the worker and the web app. Every hosted item in "Logs and
   observability", the web app's "Not deployed" and "Worker health is per machine" wait on it;
   `docs/hosting/observability.md` ("Open questions") lists the decisions due with it.
-- **Report lookup leftovers.** `api/jobs.parse_source` duplicates `wcl.reports.parse_report_source`. A watch poll
-  writes `report.json` without `khadbotFetchedAt`, so the next lookup refetches. `ready` reads the whole report
-  where a query for projected fight IDs would do.
+- **Report lookup leftovers.** A watch poll writes `report.json` without `khadbotFetchedAt`, so the next lookup
+  refetches. `ready` reads the whole report where a query for projected fight IDs would do.
 - **`GET /v1/reports` doesn't re-check access age**, so a report made private stays listed until reopened.
 - **A cancelling job is followed.** `POST /v1/reports` follows a covering job with `cancel_requested` set; start a
   new one instead.
