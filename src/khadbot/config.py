@@ -1,10 +1,13 @@
 """
 config.py
 
-ToDo
+Application settings read from the environment: one frozen dataclass per area (LLM, WCL, Blizzard, encounter
+review, hosted database, storage, queue, budget, sign-in, API, logging and the development switches), each field
+reading its variable when the dataclass is built. ``get_config()`` builds the ``AppConfig`` singleton on first call,
+so importing this module reads nothing; ``reset_config()`` makes the next call re-read the environment.
+``.env.example`` documents the variables.
 """
 
-# src/config.py
 from __future__ import annotations
 
 import os
@@ -22,11 +25,6 @@ class LLMProvider(StrEnum):
     FAKE = "fake"  # scripted model for development and CI: no network, no key (llm_fake.py)
 
 
-class EmbeddingBackend(StrEnum):
-    OPENAI = "openai"
-    LOCAL = "local"  # sentence-transformers
-
-
 class DeploymentMode(StrEnum):
     LOCAL = "local"  # filesystem blobs, SQLite findings, no auth: today's CLI
     HOSTED = "hosted"  # Postgres (and object storage), chosen by KHADBOT_MODE=hosted
@@ -35,11 +33,6 @@ class DeploymentMode(StrEnum):
 class StorageBackend(StrEnum):
     LOCAL = "local"  # blobs are files under KHADBOT_DATA_DIR
     S3 = "s3"  # blobs are objects in an S3-compatible bucket (Cloudflare R2, SeaweedFS)
-
-
-class VectorStore(StrEnum):
-    CHROMA = "chroma"
-    PGVECTOR = "pgvector"
 
 
 def _require(key: str) -> str:
@@ -84,13 +77,6 @@ class LLMConfig:
     # The fake provider (development only): which script it plays and how long each reply takes.
     fake_script: str = field(default_factory=lambda: _optional("FAKE_LLM_SCRIPT", "default"))
     fake_delay_seconds: float = field(default_factory=lambda: float(_optional("FAKE_LLM_DELAY_SECONDS", "0")))
-
-
-@dataclass(frozen=True)
-class RaiderIOConfig:
-    base_url: str = "https://raider.io/api/v1"
-    # No auth required for public endpoints; reserved for future use
-    api_key: str = field(default_factory=lambda: _optional("RAIDERIO_API_KEY"))
 
 
 # The regions Blizzard's API serves from ``{region}.api.blizzard.com``; China has its own host and is not supported.
@@ -494,35 +480,6 @@ class ApiConfig:
 
 
 @dataclass(frozen=True)
-class SimCConfig:
-    binary_path: str = field(default_factory=lambda: _optional("SIMC_BINARY_PATH", "simc"))
-    timeout_seconds: int = field(default_factory=lambda: int(_optional("SIMC_TIMEOUT_SECONDS", "120")))
-    max_concurrent: int = field(default_factory=lambda: int(_optional("SIMC_MAX_CONCURRENT", "2")))
-
-
-@dataclass(frozen=True)
-class WipefestConfig:
-    base_url: str = field(default_factory=lambda: _optional("WIPEFEST_BASE_URL", "http://localhost:3001"))
-
-
-@dataclass(frozen=True)
-class RAGConfig:
-    embedding_backend: EmbeddingBackend = field(
-        default_factory=lambda: EmbeddingBackend(_optional("EMBEDDING_BACKEND", EmbeddingBackend.LOCAL))
-    )
-    openai_api_key: str = field(default_factory=lambda: _optional("OPENAI_API_KEY"))
-    embedding_model_openai: str = "text-embedding-3-small"
-    embedding_model_local: str = field(default_factory=lambda: _optional("LOCAL_EMBEDDING_MODEL", "all-MiniLM-L6-v2"))
-    vector_store: VectorStore = field(
-        default_factory=lambda: VectorStore(_optional("VECTOR_STORE", VectorStore.CHROMA))
-    )
-    chroma_persist_dir: str = field(default_factory=lambda: _optional("CHROMA_PERSIST_DIR", ".chroma"))
-    pgvector_dsn: str = field(default_factory=lambda: _optional("PGVECTOR_DSN"))
-    retrieval_top_k: int = field(default_factory=lambda: int(_optional("RETRIEVAL_TOP_K", "5")))
-    similarity_threshold: float = field(default_factory=lambda: float(_optional("SIMILARITY_THRESHOLD", "0.5")))
-
-
-@dataclass(frozen=True)
 class PersonaConfig:
     # Persona ID to activate when no per-user preference is set.
     # Empty string (the default) means no persona — base prompt only.
@@ -542,10 +499,8 @@ class ObservabilityConfig:
 @dataclass(frozen=True)
 class AppConfig:
     llm: LLMConfig = field(default_factory=LLMConfig)
-    raiderio: RaiderIOConfig = field(default_factory=RaiderIOConfig)
     warcraftlogs: WarcraftLogsConfig = field(default_factory=WarcraftLogsConfig)
     blizzard: BlizzardConfig = field(default_factory=BlizzardConfig)
-    simc: SimCConfig = field(default_factory=SimCConfig)
     encounter: EncounterConfig = field(default_factory=EncounterConfig)
     database: DatabaseConfig = field(default_factory=DatabaseConfig)
     storage: StorageConfig = field(default_factory=StorageConfig)
@@ -553,8 +508,6 @@ class AppConfig:
     dev_sessions: DevSessionsConfig = field(default_factory=DevSessionsConfig)
     queue: QueueConfig = field(default_factory=QueueConfig)
     budget: BudgetConfig = field(default_factory=BudgetConfig)
-    wipefest: WipefestConfig = field(default_factory=WipefestConfig)
-    rag: RAGConfig = field(default_factory=RAGConfig)
     persona: PersonaConfig = field(default_factory=PersonaConfig)
     observability: ObservabilityConfig = field(default_factory=ObservabilityConfig)
 
