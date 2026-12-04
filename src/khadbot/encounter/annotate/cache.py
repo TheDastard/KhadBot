@@ -4,7 +4,8 @@ encounter/annotate/cache.py
 Annotated frames cached in the blob store at ``annotated/<report>/<fight>__<encfile_hash>.parquet`` (under
 ``$KHADBOT_DATA_DIR`` in the local store), with a JSON sidecar holding the phases, cutoff, the ``events_hash`` and
 ``positions_hash`` they were built from, ``ANNOTATION_VERSION`` and a hash of the pull fields annotation reads.
-``annotate_pull`` annotates a stored pull through the cache.
+``annotate_pull`` annotates a stored pull through the cache; with ``lazy_frame`` a hit reads only the sidecar and
+the frame is read on first access.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+from collections.abc import Callable
 
 import orjson
 import polars as pl
@@ -58,8 +60,21 @@ class AnnotationCache:
         return f"{base}.parquet", f"{base}.json"
 
     def get(
-        self, pull: Pull, enc_hash: str, events_hash: str, cutoff_fraction: float, *, positions_hash: str | None
+        self,
+        pull: Pull,
+        enc_hash: str,
+        events_hash: str,
+        cutoff_fraction: float,
+        *,
+        positions_hash: str | None,
+        lazy_fallback: Callable[[], pl.DataFrame] | None = None,
     ) -> Annotated | None:
+        """
+        The cached annotation if its sidecar matches these inputs, else None.
+
+        With ``lazy_fallback`` only the sidecar is read here: the result loads the frame on first access, and calls
+        ``lazy_fallback`` for it if the frame has gone from the cache by then.
+        """
         frame_key, meta_key = self._keys(pull, enc_hash)
         meta_bytes = self.blobs.get(meta_key)
         if meta_bytes is None:
@@ -73,12 +88,20 @@ class AnnotationCache:
             or meta.get("pull_hash") != pull_inputs_hash(pull)
         ):
             return None
+        phases = [PhaseSpan.model_validate(p) for p in meta["phases"]]
+        if lazy_fallback is not None:
+
+            def load() -> pl.DataFrame:
+                frame = self.blobs.get(frame_key)
+                return pl.read_parquet(io.BytesIO(frame)) if frame is not None else lazy_fallback()
+
+            return Annotated.lazy(pull, load, phases, meta["cutoff_ms"], enc_hash, meta.get("unmatched_phase"))
         if (frame := self.blobs.get(frame_key)) is None:
             return None
         return Annotated(
             pull=pull,
             frame=pl.read_parquet(io.BytesIO(frame)),
-            phases=[PhaseSpan.model_validate(p) for p in meta["phases"]],
+            phases=phases,
             cutoff_ms=meta["cutoff_ms"],
             encfile_hash=enc_hash,
             unmatched_phase=meta.get("unmatched_phase"),
@@ -111,12 +134,14 @@ def annotate_pull(
     cache: AnnotationCache | None = None,
     cutoff_fraction: float = 0.5,
     stored: StoredPull | None = None,
+    lazy_frame: bool = False,
 ) -> Annotated:
     """
     Annotate one stored pull, reusing ``cache`` when it holds a fresh result.
 
     ``stored`` is the pull's record when the caller has already read it (``EventStore.stored_pull``), so the pull and
-    its hashes are not read again.
+    its hashes are not read again. With ``lazy_frame`` a cache hit defers reading the frame until it is first used
+    (annotating again then if it has gone from the cache); a miss annotates now either way.
     """
     stored = stored or store.stored_pull(pull_key)
     if stored is None:
@@ -125,16 +150,23 @@ def annotate_pull(
     ev_hash = stored.events_hash or ""
     pos_hash = stored.positions_hash
     enc_hash = encfile_hash(enc)
-    if cache and (hit := cache.get(pull, enc_hash, ev_hash, cutoff_fraction, positions_hash=pos_hash)) is not None:
-        return hit
-    a = annotate(
-        pull,
-        store.events(pull_key),
-        enc,
-        store.actors(code),
-        positions=store.positions(pull_key),
-        cutoff_fraction=cutoff_fraction,
-    )
+
+    def build() -> Annotated:
+        a = annotate(
+            pull,
+            store.events(pull_key),
+            enc,
+            store.actors(code),
+            positions=store.positions(pull_key),
+            cutoff_fraction=cutoff_fraction,
+        )
+        if cache:
+            cache.put(a, ev_hash, cutoff_fraction, positions_hash=pos_hash)
+        return a
+
     if cache:
-        cache.put(a, ev_hash, cutoff_fraction, positions_hash=pos_hash)
-    return a
+        fallback = (lambda: build().frame) if lazy_frame else None
+        hit = cache.get(pull, enc_hash, ev_hash, cutoff_fraction, positions_hash=pos_hash, lazy_fallback=fallback)
+        if hit is not None:
+            return hit
+    return build()

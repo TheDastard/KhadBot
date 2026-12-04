@@ -9,6 +9,7 @@ a read.
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 
 import polars as pl
 import pytest
@@ -21,6 +22,7 @@ from khadbot.encounter.config_files import load_friendly_damage
 from khadbot.encounter.digest import records_inputs
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.ingest.normalize import events_hash
+from khadbot.encounter.models import make_ref
 from khadbot.encounter.records_store import RecordsStore
 from khadbot.storage import LocalBlobStore
 
@@ -177,6 +179,53 @@ def test_a_store_hit_reads_pulls_json_once(make_data, reads):
     reads.clear()
     make_data().records("SYNTH01:1")
     assert [k for k in reads.all() if k.endswith("pulls.json")] == ["SYNTH01/pulls.json"]
+
+
+def _frame_reads(reads: _Reads) -> list[str]:
+    return [k for k in reads.caches if k.startswith("annotated/") and k.endswith(".parquet")]
+
+
+def test_a_store_hit_reads_the_annotated_frame_only_when_used(make_data, reads, monkeypatch):
+    built = make_data().records("SYNTH01:1")
+    reads.clear()
+    _no_build(monkeypatch)
+    data = make_data()
+    r = data.records("SYNTH01:1")
+    deaths = r.digest.deaths
+    data.resolve(deaths[0].ref)
+    data.resolve(make_ref("SYNTH01:1", "pull"))
+    assert r.annotated.phases == built.annotated.phases and r.annotated.cutoff_ms == built.annotated.cutoff_ms
+    assert not r.annotated.frame_loaded and _frame_reads(reads) == []
+
+    data.resolve(make_ref("SYNTH01:1", "event", 0))
+    assert r.annotated.frame.equals(built.annotated.frame)
+    r.annotated.frame  # noqa: B018 - a second read must not load again
+    assert len(_frame_reads(reads)) == 1
+
+
+def test_a_cold_build_keeps_its_frame(make_data):
+    assert make_data().records("SYNTH01:1").annotated.frame_loaded
+
+
+def test_a_frame_gone_from_the_cache_is_annotated_again(make_data, blobs, monkeypatch):
+    built = make_data().records("SYNTH01:1")
+    _no_build(monkeypatch)
+    r = make_data().records("SYNTH01:1")
+    (frame_key,) = [k for k in blobs.list("annotated/") if k.endswith(".parquet")]
+    blobs.delete(frame_key)
+    assert r.annotated.frame.equals(built.annotated.frame)
+    assert blobs.exists(frame_key)
+
+
+def test_threads_share_one_frame_load(make_data, reads, monkeypatch):
+    make_data().records("SYNTH01:1")
+    _no_build(monkeypatch)
+    r = make_data().records("SYNTH01:1")
+    reads.clear()
+    with ThreadPoolExecutor(8) as pool:
+        frames = list(pool.map(lambda _: r.annotated.frame, range(16)))
+    assert all(f is frames[0] for f in frames)
+    assert len(_frame_reads(reads)) == 1
 
 
 # ---------------------------------------------------------------------------

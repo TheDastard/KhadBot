@@ -31,11 +31,17 @@ The annotated frame: a pull's normalized events plus the annotation columns.
 A "hit" is a ``damage`` event on a friendly target. ``ANNOTATION_VERSION`` is bumped whenever the columns
 or their rules change, so cached frames are rebuilt. ``aggro_events`` reads who each NPC was attacking from
 the Threat data; failure blame and the aggro analysis both use it.
+
+``Annotated.lazy`` makes an ``Annotated`` whose frame is loaded on first access: a records-store hit knows the
+phases and cutoff from the annotation cache's sidecar, and most readers (the digest, deaths, cooldowns) never touch
+the frame.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import threading
+from collections.abc import Callable
+from typing import Any
 
 import polars as pl
 
@@ -60,14 +66,110 @@ ANNOTATION_COLUMNS: dict[str, pl.DataType] = {
 ANNOTATION_VERSION = 11
 
 
-@dataclass(frozen=True)
 class Annotated:
+    """
+    A pull's annotated frame with the phases, cutoff and encounter-file hash it was annotated with. Immutable.
+
+    ``frame`` is either given or, for ``Annotated.lazy``, loaded by a callable the first time it is read. The load
+    runs once, under a lock, so analyst tools reading it from executor threads share one load.
+    """
+
+    __slots__ = ("_frame", "_load", "_lock", "cutoff_ms", "encfile_hash", "phases", "pull", "unmatched_phase")
+
     pull: Pull
-    frame: pl.DataFrame
     phases: list[PhaseSpan]
     cutoff_ms: int | None
     encfile_hash: str
-    unmatched_phase: str | None = None
+    unmatched_phase: str | None
+    _frame: pl.DataFrame | None
+    _load: Callable[[], pl.DataFrame] | None
+    _lock: threading.Lock | None
+
+    def __init__(
+        self,
+        pull: Pull,
+        frame: pl.DataFrame,
+        phases: list[PhaseSpan],
+        cutoff_ms: int | None,
+        encfile_hash: str,
+        unmatched_phase: str | None = None,
+    ) -> None:
+        self._init(pull, frame, None, phases, cutoff_ms, encfile_hash, unmatched_phase)
+
+    @classmethod
+    def lazy(
+        cls,
+        pull: Pull,
+        load_frame: Callable[[], pl.DataFrame],
+        phases: list[PhaseSpan],
+        cutoff_ms: int | None,
+        encfile_hash: str,
+        unmatched_phase: str | None = None,
+    ) -> Annotated:
+        """An ``Annotated`` whose frame ``load_frame`` returns on first access."""
+        a = cls.__new__(cls)
+        a._init(pull, None, load_frame, phases, cutoff_ms, encfile_hash, unmatched_phase)
+        return a
+
+    def _init(
+        self,
+        pull: Pull,
+        frame: pl.DataFrame | None,
+        load: Callable[[], pl.DataFrame] | None,
+        phases: list[PhaseSpan],
+        cutoff_ms: int | None,
+        encfile_hash: str,
+        unmatched_phase: str | None,
+    ) -> None:
+        for name, value in (
+            ("pull", pull),
+            ("_frame", frame),
+            ("_load", load),
+            ("_lock", threading.Lock() if load is not None else None),
+            ("phases", phases),
+            ("cutoff_ms", cutoff_ms),
+            ("encfile_hash", encfile_hash),
+            ("unmatched_phase", unmatched_phase),
+        ):
+            object.__setattr__(self, name, value)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise AttributeError(f"Annotated is immutable; cannot set {name}")
+
+    def __repr__(self) -> str:
+        frame = "not loaded" if self._frame is None else f"{self._frame.height} rows"
+        return f"Annotated(pull={self.pull.pull_key!r}, frame={frame}, encfile_hash={self.encfile_hash!r})"
+
+    def replace(self, **changes: Any) -> Annotated:
+        """A copy with ``changes`` applied (any constructor argument), as ``dataclasses.replace`` would make it."""
+        fields: dict[str, Any] = {
+            "pull": self.pull,
+            "frame": self.frame,
+            "phases": self.phases,
+            "cutoff_ms": self.cutoff_ms,
+            "encfile_hash": self.encfile_hash,
+            "unmatched_phase": self.unmatched_phase,
+        }
+        return Annotated(**(fields | changes))
+
+    @property
+    def frame_loaded(self) -> bool:
+        """Whether the frame is in memory (always for an eager ``Annotated``)."""
+        return self._frame is not None
+
+    @property
+    def frame(self) -> pl.DataFrame:
+        """The annotated events; a lazy ``Annotated`` loads them here once."""
+        frame = self._frame
+        if frame is not None:
+            return frame
+        assert self._lock is not None and self._load is not None
+        with self._lock:
+            if self._frame is None:
+                object.__setattr__(self, "_frame", self._load())
+                object.__setattr__(self, "_load", None)  # drop what the loader holds once it has run
+            assert self._frame is not None
+            return self._frame
 
     @property
     def hits(self) -> pl.DataFrame:

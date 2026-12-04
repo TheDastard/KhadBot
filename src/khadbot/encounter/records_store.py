@@ -7,8 +7,10 @@ Persisted ``PullRecords``: the analysis records and digest for one pull as a JSO
 process that did not build a pull's records reads them here instead of re-running the analysis.
 
 What the blob holds: the deaths, mechanics, cooldown uses, window coverage and the capped digest. What it leaves
-out is rebuilt on load from stages that are already stored: the annotated frame (``annotated/``, through the
-annotation cache), the pull, actors and abilities (the event store) and the encounter file (``config/``).
+out is rebuilt on load from stages that are already stored: the annotation (``annotated/``, through the annotation
+cache), the pull, actors and abilities (the event store) and the encounter file (``config/``). The annotation's
+phases and cutoff come from the cache's sidecar; its frame is read only when something first uses it (event and
+mechanic queries, ``event`` and ``mech`` refs), so a digest or death lookup never downloads it.
 """
 
 from __future__ import annotations
@@ -129,7 +131,7 @@ class RecordsStore:
             return None
         code = pull.report_code
         annotated = annotate_pull(
-            pull.pull_key, store, enc, cache=cache, cutoff_fraction=cutoff_fraction, stored=stored
+            pull.pull_key, store, enc, cache=cache, cutoff_fraction=cutoff_fraction, stored=stored, lazy_frame=True
         )
         return PullRecords(
             pull=pull,

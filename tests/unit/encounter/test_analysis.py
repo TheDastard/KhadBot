@@ -7,8 +7,6 @@ on SYNTH01 and on small hand-written frames for edge cases (battle res, no HP da
 
 from __future__ import annotations
 
-import dataclasses
-
 import polars as pl
 import pytest
 from helpers.encounter.events import BOSS, make_actors, make_events, make_positions, make_pull
@@ -568,7 +566,7 @@ class TestCooldowns:
             aura.with_columns(pl.col("t_ms") + shift, pl.col("seq") + 1_000_000 * k)
             for k, shift in [(1, 41_000 - 18_050), (2, 46_000 - 18_050)]
         ]
-        late = dataclasses.replace(a, frame=pl.concat([a.frame, *shifted]))
+        late = a.replace(frame=pl.concat([a.frame, *shifted]))
         first, second = window_coverage(late, synth_enc, synth_defensive)
         assert first.defensive_cooldowns_late == []  # Link Totem was already up
         assert (second.covered, second.defensive_cooldowns_active) == (False, [])

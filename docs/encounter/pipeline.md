@@ -188,8 +188,8 @@ positions, encounter-file, three cooldown-file and friendly-damage hashes, `ANNO
 the cutoff fraction and `pull_hash`. A blob is never updated; changed inputs give a new key and the old blob stays
 (nothing deletes them yet). The JSON holds the deaths, mechanics, cooldown uses, window coverage and the capped
 digest (`StoredRecords`). The annotated frame, the pull, the actors and abilities and the encounter file are not in
-it: a load reads the frame through the annotation cache (annotating again if it is missing), the rest from the event
-store and `config/`.
+it: a load takes the phases and cutoff from the annotation cache's sidecar and reads the frame on first use (D130),
+annotating again if it is missing, and the rest from the event store and `config/`.
 
 `EncounterData.records` reads the pull's `pulls.json` record once (`EventStore.stored_pull`), then its in-process
 cache (32 pulls), the records store, and then builds the records and writes them to the store. A blob that fails to
