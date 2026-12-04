@@ -11,6 +11,7 @@ Needs Docker with Compose. From the repository root:
     mise run stack:logs
     mise run stack:down     # stop, keep the data volumes
     mise run stack:reset    # stop and delete the database, bucket and collected logs
+    mise run stack:prune    # delete untagged images and the build cache, for every project on this machine
 
 Everything listens on 127.0.0.1: the API on 8000, Postgres on 5432 and the SeaweedFS S3 endpoint on 8333. The data lives in named Docker volumes; the local `.khadbot_data` directory is never mounted.
 
@@ -86,7 +87,7 @@ The full experience runs hosted mode on your machine: Postgres and the bucket in
 
 **Port 8000 is shared.** `mise run stack:up` and `dev:all` both want it, and the dev tasks refuse to start while something listens there. Run `mise run stack:down` before the dev loop, or the other way round. They share the same Postgres and bucket volumes (the infrastructure is the stack's `postgres` and `seaweedfs` services, in the same compose project), so seeded data carries over, and `stack:down` also stops the dev loop's containers.
 
-**Reset.** `mise run stack:reset` stops everything in the project and deletes the database and the bucket; `dev:all` recreates them, and `dev:seed` fills them again.
+**Reset.** `mise run stack:reset` stops everything in the project, including containers of services no longer in `deploy/compose.yaml`, and deletes the database and the bucket; `dev:all` recreates them, and `dev:seed` fills them again. A reset keeps the images: the third-party ones are pinned, so deleting them would only download them again, and `stack:up --build` replaces `khadbot:local`. Rebuilds and moved tags leave untagged images and build cache behind; `mise run stack:prune` deletes those, and the next build runs uncached. `docker compose -f deploy/compose.yaml pull` fetches a newer release of an unpinned tag (`postgres:17`).
 
 **Switches for development.** WCL replay answers WCL from the recorded fixture reports, so ingest and live watch spend no WCL points: uncomment `KHADBOT_WCL_REPLAY` in `deploy/dev.env` (see "WCL replay" under "Environment variables" above). The fake model provider answers reviews with no model key: set `LLM_PROVIDER=fake` (see "Fake model provider" under "Environment variables"). Test sessions are described under "Test sessions" below.
 

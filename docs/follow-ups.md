@@ -145,6 +145,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   UIDs the dashboards name (`loki`, `khadbot-pg`).
 - **Hosted log retention isn't set.** Lines hold WCL user IDs and report codes; choose how long they're kept and
   record it in `docs/hosting/operations.md` beside the bucket retention.
+- **`stack:reset` keeps `.khadbot_dev_logs/`.** It deletes Loki's data and Alloy's read positions, so an `obs:up`
+  before the dev loop next empties the files loads the old dev-loop lines again. Delete the directory in the reset,
+  allowing for files a still-running native API or worker holds open on Windows.
 - **Alerts have no contact point.** The rules show only in Grafana's Alerting list until a channel is chosen.
 - **Not yet: traces** (OpenTelemetry to Tempo, with `trace_id` in the log contract) **and Postgres slow-query
   logging** (`log_min_duration_statement` on staging, collected by Alloy).
