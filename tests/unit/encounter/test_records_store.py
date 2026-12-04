@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import polars as pl
 import pytest
-from helpers.encounter.real_fixtures import REAL_PULLS, REAL_REPORTS, ingest_fixture
+from helpers.encounter.real_fixtures import REAL_PULLS, REAL_REPORTS
 
 from khadbot.encounter import evidence
 from khadbot.encounter import records_store as records_store_mod
@@ -344,15 +344,15 @@ def test_without_a_records_store_nothing_is_written(synth_ingested, synth_enc_ro
 
 
 @pytest.mark.skipif(not REAL_REPORTS, reason="real WCL fixtures not pulled from Git LFS")
-def test_every_recorded_pull_round_trips_through_the_store(tmp_path, monkeypatch):
+def test_every_recorded_pull_round_trips_through_the_store(tmp_path, monkeypatch, real_events):
     """Records built from the recorded pulls with the authored files under config/ equal what the store serves."""
-    import asyncio
+    import shutil
 
     from khadbot.encounter.store import ParquetEventStore
 
+    shutil.copytree(real_events / "events", tmp_path / "events" / "events")
     events = ParquetEventStore(LocalBlobStore(tmp_path / "events"))
-    for code in REAL_REPORTS:
-        assert not asyncio.run(ingest_fixture(code, events)).failed
+    assert events.reports() == REAL_REPORTS
     blobs = LocalBlobStore(tmp_path / "blobs")
 
     def data() -> EncounterData:

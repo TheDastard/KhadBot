@@ -4,17 +4,20 @@ tests/helpers/storage/data_dir.py
 A data directory built from the recorded WCL fixtures, and a manifest of its bytes, for the data directory
 compatibility tests (``tests/unit/storage/test_data_dir_compat.py``).
 
-``build_fixture_data_dir`` ingests every recorded fixture pull offline and builds its digest through the annotation
-cache, so the directory holds ``events/`` and ``annotated/`` exactly as ingest and digest leave them. It uses only
-constructors and functions that the path-based persistence classes also had (``form="path"``), so the golden
-manifest can be produced by code from before the blob store; ``form="blobs"`` builds the same directory through a
-``LocalBlobStore`` with the default key prefixes, the way the default factories do.
+``ingest_fixture_data_dir`` ingests every recorded fixture pull offline, and ``build_fixture_data_dir`` then builds
+each pull's digest through the annotation cache, so the directory holds ``events/`` and ``annotated/`` exactly as
+ingest and digest leave them. They use only constructors and functions that the path-based persistence classes also
+had (``form="path"``), so the golden manifest can be produced by code from before the blob store; ``form="blobs"``
+builds the same directory through a ``LocalBlobStore`` with the default key prefixes, the way the default factories
+do. The ``real_events`` fixture (``tests/conftest.py``) is ``ingest_fixture_data_dir`` with ``form="blobs"``, run
+once per test run and shared by every test that needs the recorded pulls ingested.
 """
 
 from __future__ import annotations
 
 import asyncio
 import hashlib
+import shutil
 from pathlib import Path
 from typing import Literal
 
@@ -39,12 +42,28 @@ def stores(root: Path, form: Literal["path", "blobs"]) -> tuple[ParquetEventStor
     return ParquetEventStore(blobs), AnnotationCache(blobs)
 
 
-def build_fixture_data_dir(root: Path, form: Literal["path", "blobs"] = "blobs") -> dict[str, PullDigest]:
-    """Ingest every recorded fixture pull offline into ``root`` and digest it through the annotation cache."""
-    store, cache = stores(root, form)
+def ingest_fixture_data_dir(root: Path, form: Literal["path", "blobs"] = "blobs") -> None:
+    """Ingest every recorded fixture pull offline into ``root``, which then holds only ``events/``."""
+    store, _ = stores(root, form)
     for code in REAL_REPORTS:
         result = asyncio.run(ingest_fixture(code, store))
         assert not result.failed, result.failed
+
+
+def build_fixture_data_dir(
+    root: Path, form: Literal["path", "blobs"] = "blobs", *, ingested: Path | None = None
+) -> dict[str, PullDigest]:
+    """
+    Ingest every recorded fixture pull offline into ``root`` and digest it through the annotation cache.
+
+    With ``ingested`` (a directory ``ingest_fixture_data_dir`` filled through the same ``form``, such as the
+    ``real_events`` fixture), its ``events/`` is copied in instead of ingesting again.
+    """
+    if ingested is None:
+        ingest_fixture_data_dir(root, form)
+    else:
+        shutil.copytree(ingested / "events", root / "events")
+    store, cache = stores(root, form)
     registry = load_cooldowns("defensive")
     return {key: build_digest(key, store, defensive=registry, cache=cache) for key in REAL_PULLS}
 

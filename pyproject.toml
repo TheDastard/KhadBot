@@ -70,6 +70,7 @@ dev = [
     "pytest-mock>=3.14.0",      # cleaner mocker fixture over raw unittest.mock
     "pytest-cov>=5.0.0",        # coverage reporting; run with --cov=src
     "pytest-xdist>=3.8.0",      # runs the unit suite across CPU cores (-n in mise run check)
+    "filelock>=3.20",           # lets xdist workers build shared test data once (tests/helpers/shared.py)
 
     # --- HTTP mocking ---
     "respx>=0.21.0",            # async-native HTTP mocking for httpx

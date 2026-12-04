@@ -12,14 +12,14 @@ Git LFS pages are not pulled.
 
 from __future__ import annotations
 
-import asyncio
+import shutil
 from collections import Counter
 from pathlib import Path
 
 import orjson
 import polars as pl
 import pytest
-from helpers.encounter.real_fixtures import REAL_PULLS, REAL_REPORTS, WCL_FIXTURES, ingest_fixture
+from helpers.encounter.real_fixtures import REAL_PULLS, REAL_REPORTS, WCL_FIXTURES
 from helpers.encounter.synth import GOLDEN
 
 from khadbot.encounter.config_files import load_cooldowns
@@ -34,13 +34,11 @@ MAX_DIGEST_TOKENS = 3_100
 
 
 @pytest.fixture(scope="module")
-def real_store(tmp_path_factory) -> ParquetEventStore:
-    """Every recorded fixture pull, ingested offline once for the module."""
-    store = ParquetEventStore(tmp_path_factory.mktemp("real") / "events")
-    for code in REAL_REPORTS:
-        result = asyncio.run(ingest_fixture(code, store))
-        assert not result.failed, result.failed
-    return store
+def real_store(tmp_path_factory, real_events) -> ParquetEventStore:
+    """Every recorded fixture pull ingested offline: a module-local copy of the run's shared ``real_events``."""
+    events = tmp_path_factory.mktemp("real") / "events"
+    shutil.copytree(real_events / "events", events)
+    return ParquetEventStore(events)
 
 
 @pytest.fixture(scope="module")

@@ -35,10 +35,13 @@ MANIFEST = GOLDEN / "storage" / "data_dir_manifest.json"
 
 
 @pytest.fixture(scope="module")
-def built(tmp_path_factory):
-    """The fixture data directory built through the blob store, with the digests built on the way."""
+def built(tmp_path_factory, real_events):
+    """
+    The fixture data directory built through the blob store, with the digests built on the way. Its ``events/`` is
+    the run's shared ``real_events`` ingest, which goes through the blob store too.
+    """
     root = tmp_path_factory.mktemp("data")
-    digests = build_fixture_data_dir(root, form="blobs")
+    digests = build_fixture_data_dir(root, form="blobs", ingested=real_events)
     return root, digests
 
 

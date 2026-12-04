@@ -5,7 +5,8 @@ Datasets the API tests run against, each served by ``create_app`` through FastAP
 
 - ``synth``: the synthetic SYNTH01 report with its own encounter file and cooldown registries. Always available.
 - ``real``: the recorded fixture reports, ingested offline into a data directory the way
-  ``scripts/data/build_fixture_data.py`` builds one. Needs the Git LFS pages.
+  ``scripts/data/build_fixture_data.py`` builds one (copied from the shared ``real_events`` fixture). Needs the Git
+  LFS pages.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from helpers.encounter.real_fixtures import REAL_REPORTS, WCL_FIXTURES, ingest_fixture
+from helpers.encounter.real_fixtures import REAL_REPORTS, WCL_FIXTURES
 from helpers.encounter.synth import (
     FIXTURES,
     SYNTH_DEFENSIVE_COOLDOWN_IDS,
@@ -124,13 +125,13 @@ def build_synth(root: Path) -> Dataset:
     return Dataset("synth", TestClient(app), app.state.ctx, "SYNTH01", store, enc_root, registries, cache, root)
 
 
-def build_real(root: Path) -> Dataset:
+def build_real(root: Path, ingested: Path) -> Dataset:
+    """The recorded reports over a copy of ``ingested`` (the ``real_events`` fixture), with each one's report.json."""
+    shutil.copytree(ingested / "events", root / "events")
     store = ParquetEventStore(root / "events")
     for code in REAL_REPORTS:
         (root / "raw" / code).mkdir(parents=True)
         shutil.copyfile(WCL_FIXTURES / code / "report.json", root / "raw" / code / "report.json")
-        result = asyncio.run(ingest_fixture(code, store))
-        assert not result.failed, result.failed
     app = create_app(mode="local", data_dir=root)
     ctx: ApiContext = app.state.ctx
     return Dataset("real", TestClient(app), ctx, MULTI_GROUP_REPORT, store, None, {}, ctx.data.cache, root)

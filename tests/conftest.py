@@ -295,13 +295,25 @@ def synth_dataset(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def real_dataset(tmp_path_factory):
-    from helpers.api.datasets import build_real
+def real_events(tmp_path_factory) -> Path:
+    """
+    Every recorded fixture pull ingested offline through a ``LocalBlobStore``: a directory holding ``events/``, built
+    once per run for all xdist workers (tests/helpers/shared.py). Read-only: copy ``events/`` before writing.
+    """
     from helpers.encounter.real_fixtures import REAL_REPORTS
+    from helpers.shared import shared_build
+    from helpers.storage.data_dir import ingest_fixture_data_dir
 
     if not REAL_REPORTS:
         pytest.skip("real WCL fixtures not pulled from Git LFS")
-    return build_real(tmp_path_factory.mktemp("api_real"))
+    return shared_build(tmp_path_factory, "real_events", ingest_fixture_data_dir)
+
+
+@pytest.fixture(scope="session")
+def real_dataset(tmp_path_factory, real_events):
+    from helpers.api.datasets import build_real
+
+    return build_real(tmp_path_factory.mktemp("api_real"), real_events)
 
 
 @pytest.fixture(params=["synth", "real"])
