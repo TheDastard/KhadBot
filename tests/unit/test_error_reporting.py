@@ -118,7 +118,20 @@ def test_scrub_breadcrumb_redacts():
 # End to end with a fake transport
 # ---------------------------------------------------------------------------
 
-CAPTURE_SCRIPT = textwrap.dedent(
+# The SDK auto-enables an integration for every library it finds installed, and the LLM ones import their library
+# (langchain, anthropic, openai, langgraph): about 2.5 s of each child's start, far more on a loaded machine. Neither
+# script calls those libraries, so the children drop them from the SDK's auto-enabling list before it starts. The list
+# is private to the SDK; if it moves, nothing is dropped and the tests only run slower.
+SKIP_LLM_INTEGRATIONS = textwrap.dedent(
+    """
+    import sentry_sdk.integrations as _integrations
+    _auto = getattr(_integrations, "_AUTO_ENABLING_INTEGRATIONS", None)
+    if isinstance(_auto, list):
+        _auto[:] = [n for n in _auto if n.split(".")[2] not in {"anthropic", "langchain", "langgraph", "openai"}]
+    """
+)
+
+CAPTURE_SCRIPT = SKIP_LLM_INTEGRATIONS + textwrap.dedent(
     """
     import json, logging, sys
     import sentry_sdk
@@ -153,7 +166,7 @@ CAPTURE_SCRIPT = textwrap.dedent(
 )
 
 
-API_SCRIPT = textwrap.dedent(
+API_SCRIPT = SKIP_LLM_INTEGRATIONS + textwrap.dedent(
     """
     import json, sys
     import sentry_sdk
