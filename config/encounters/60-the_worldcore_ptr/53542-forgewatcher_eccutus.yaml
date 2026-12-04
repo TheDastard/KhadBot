@@ -1,0 +1,272 @@
+# Forgewatcher Eccutus, third boss of The Worldcore (NPC 266404).
+# Open gaps for this file are tracked under "Forgewatcher Eccutus" in
+# docs/encounter/follow-ups/worldcore.md.
+#
+# Drafted from the patch 12.2 PTR (Dungeon Journal of build 12.2.0.71269) and two Heroic pulls of
+# 26GPx4n7ChL9K8Tp: fight 24 (wipe at 466 s, to Val'denar Perfected) and fight 25 (kill at 417 s). Counts in
+# the comments are over those two pulls ("wipe" and "kill"), which prove little. No guide existed yet.
+#
+# Ability IDs are the ones WarcraftLogs records. Most match the journal here, but several abilities log extra
+# IDs the journal doesn't name (the decoy's Alignment Blade, Forge Order's pulse, the Matrix Obliteration DoT,
+# a second Titanic Matrices hit); every ID below was seen in these two pulls.
+#
+# Failures are charged to the player hit, except Matrix Obliteration, which the whole raid let happen and is
+# charged to no one.
+encounter_id: 53542
+# WCL's PTR encounter ID; the journal gives 3542, likely the live ID (follow-ups, raid-wide).
+name: Forgewatcher Eccutus
+zone: {id: 60, name: "The Worldcore (PTR)"}
+file_version: 1
+
+# WarcraftLogs reports no phases for this encounter. The fight is a cycle of about 150 s: Celestial Static on
+# the raid, Titanic Matrices, Hammer of Conviction twice, the cycle's Titanforged Weapon, Lens Flare, then
+# Protocol: Forge Order (about 35 s at the forge), which crafts the next weapon. Both pulls brought the weapons
+# in the same order: Alignment Blade, Constellating Arrow, Cynosure Staff. Forge Order was cast at 112, 261
+# and 411 s in the wipe and 115 and 268 s in the kill; the third one crafted Val'denar Perfected (the enrage).
+# Each Forge Order and the cycle after it (opening with the Celestial Static cast, 150 s and 299 s in the
+# wipe, 153 s and 306 s in the kill) are a repeat under the same phase IDs.
+# The PTR report marks no actor as a boss (Eccutus, actor 163, is a plain NPC while WCL has no zone for the
+# raid), so boss_cast can't fire there and both pulls read as p1 only; the triggers should match once WCL
+# marks the boss (follow-ups).
+phases:
+  - id: p1
+    name: "Weapons of Order"
+    difficulties: [heroic]
+    start: {trigger: pull}
+  - id: forge_order
+    name: "Protocol: Forge Order"
+    difficulties: [heroic]
+    start: {trigger: boss_cast, ability_id: 1321646}   # Protocol: Forge Order
+    repeat: true
+  - id: weapons
+    name: "Weapons of Order (after a Forge Order)"
+    difficulties: [heroic]
+    start: {trigger: boss_cast, ability_id: 1318610}   # Celestial Static
+    repeat: true
+
+mechanics:
+  # -- Titanic Matrices ------------------------------------------------------------------------
+  - id: titanic_matrices
+    name: Titanic Matrices
+    verified: false
+    description: >-
+      Eccutus raises arcane matrices around the room after an 8 s cast, hitting players close to each. Each player
+      hit counts one failure, charged to that player.
+    # Cast 1323778 (begincast 8 s earlier) at the start of each cycle: 18, 165 and 316 s in the wipe, 18, 168
+    # and 321 s in the kill. Hits 1323408, plus 1323768 at the same moment in the wipe only (2 players at 18 s
+    # and at 165 s, 375k before mitigation like 1323408). 4 to 5 players are hit every cast, standing 1 to 68 yd
+    # apart, so the matrices may form under players rather than at spots they can avoid (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1323778, 1323408, 1323768]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: low
+
+  - id: matrix_obliteration
+    name: Matrix Obliteration
+    verified: false
+    description: >-
+      A matrix caught in Lens Flare's field detonates, hitting the whole raid and leaving a stacking 30 s DoT.
+      Each detonation is a failure of the raid, charged to no one.
+    # The journal's deadly ability: matrices must be disarmed by the weapons before Lens Flare. The hit and
+    # debuff (1319071) land on all 27 players at once, then the DoT (1327475) ticks every 2 s for 30 s. Twice
+    # in the wipe (99.2 s and 398.6 s, 87M of DoT damage), never in the kill. A 3 s window joins the hit and its
+    # DoT into one occurrence.
+    difficulties: [heroic]
+    ability_ids: [1319071, 1327475]
+    kind: avoidable
+    failure:
+      rule: per_cluster
+      blame: {by: nobody}
+    cluster_window_ms: 3000
+    severity: high
+
+  - id: lens_flare
+    name: Lens Flare
+    verified: false
+    description: >-
+      Arcane field Eccutus sweeps through the room before each Forge Order; the raid passes through it. It is not
+      counted as a failure.
+    # One ID for the debuff and the damage: a 281k hit (before mitigation) as a player enters the field, then
+    # 28k ticks. 22 to 24 players took it in every cycle of both pulls (from 100 s, 250 s and 400 s), so passing
+    # through it looks unavoidable on Heroic. What matters is the matrices it detonates (Matrix Obliteration).
+    difficulties: [heroic]
+    ability_ids: [1319070]
+    kind: unavoidable
+    cluster_window_ms: 3000
+    severity: medium
+
+  # -- Titanforged Weapons ---------------------------------------------------------------------
+  - id: alignment_blade
+    name: Alignment Blade
+    verified: false
+    description: >-
+      First weapon: Holographic Watchers mark four players with Targeting Signature and blades strike each mark
+      when it ends; a dispel leaves a decoy behind for the blade. It is not counted as a failure.
+    # Targeting Signature is logged under four IDs, one per mark (1321121, 1326794, 1326795, 1326797), cast by
+    # Holographic Watchers (NPC 276499) at 20, 50 and 78 s of the first cycle in both pulls. The blade on a
+    # marked player (1334330, 394k before mitigation) is logged as that player's own damage and also hits
+    # players near them (two players in the kill). No rule: the blade often lands up to 0.3 s after the
+    # mark's remove, so hit_without_aura would charge the marked players themselves (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1321121, 1326794, 1326795, 1326797, 1334330]
+    kind: dispel
+    severity: medium
+
+  - id: alignment_blade_decoy
+    name: Alignment Blade (decoy)
+    verified: false
+    description: >-
+      Blade that strikes the decoy a dispelled Targeting Signature leaves behind. Each player hit by it counts one
+      failure, charged to that player.
+    # 1334389, from the Targeting Signature Decoy (NPC 276523). Every hit in these pulls was on the dispelled
+    # player, who had stayed by the decoy: 4 hits on 3 players in the wipe (31.1, 31.6 and 60.6 s) and 2 hits on
+    # one player in the kill (88.9 s).
+    difficulties: [heroic]
+    ability_ids: [1334389]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 1000
+    severity: medium
+
+  - id: constellating_arrow
+    name: Constellating Arrow
+    verified: false
+    description: "Second weapon: an arrow ricochets through several marked players. It is not counted as a failure."
+    # 281k a hit before mitigation, three volleys in the second cycle (wipe 177, 207 and 235 s, 14 hits; kill
+    # 180, 210 and 238 s, 16 hits), 3 to 8 players each. No mark aura or cast is logged, so the marked players
+    # can't be told from players in the arrow's path.
+    difficulties: [heroic]
+    ability_ids: [1321081]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: low
+
+  - id: cynosure_staff
+    name: Cynosure Staff
+    verified: false
+    description: "Third weapon: each surge's release hits the whole raid. It is not counted as a failure."
+    # 1326001, 187k before mitigation on all 27 players, three times in the third cycle (wipe 328, 358 and
+    # 386 s; kill 335, 365 and 393 s).
+    difficulties: [heroic]
+    ability_ids: [1326001]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: cynosure_surge
+    name: Cynosure Staff (surge area)
+    verified: false
+    description: >-
+      Extra damage to players standing in a Cynosure Staff surge. Each player hit counts one failure, charged to
+      that player.
+    # 1325999, 562k before mitigation. 3 and 2 players in the wipe (328 and 386 s, none at 358 s); 2 and 2 in
+    # the kill (365 and 393 s, none at 335 s). Some surges hit no one, so standing in it looks avoidable; the
+    # journal doesn't say whether the surge follows a player (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1325999]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: medium
+
+  # -- Forge Order -----------------------------------------------------------------------------
+  - id: energy_beam
+    name: Energy Beam
+    verified: false
+    description: >-
+      Beams cross the room during Forge Order and energize Eccutus if they reach the forge; players intercept them
+      and take a stacking DoT. It is not counted as a failure.
+    # Impact 1323851 (94k before mitigation) and the stacking DoT 1323845 (up to 23 stacks in the wipe, 21 in
+    # the kill). 21 players took the DoT in the wipe and 17 in the kill. A beam that reaches the forge leaves no
+    # row we fetch (no boss energy), so a missed beam can't be counted.
+    difficulties: [heroic]
+    ability_ids: [1323851, 1323845]
+    kind: soak
+    cluster_window_ms: 3000
+    severity: medium
+
+  # -- Raid-wide -------------------------------------------------------------------------------
+  - id: holographic_crash
+    name: Holographic Crash
+    verified: false
+    description: "Raid-wide hit as Eccutus's holograms teleport away. It is not counted as a failure."
+    # 94k before mitigation on every player. Kill: twice, as each new cycle opens (154.8 and 306.6 s). Wipe:
+    # six times, at 5, 32, 63 and 91 s of the first cycle and at 300 and 451 s, and not at the second cycle's
+    # start; what sets off the first-cycle ones is unknown (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1331633]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: low
+
+  - id: containment_field
+    name: Containment Field
+    verified: false
+    description: >-
+      Heroic fields sweep across the forge room, ticking on players inside and slowing them. Each player hit in
+      an occurrence counts one failure, charged to that player.
+    # Cast 1319227 six times about 53 s into each cycle; the same ID logs the debuff and the 94k ticks.
+    # 1327665 is the slow, logged as the player's own debuff. 24 hits on 11 players in the wipe, 21 hits on
+    # 10 players in the kill.
+    difficulties: [heroic]
+    ability_ids: [1319227, 1327665]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: low
+
+  - id: enrage
+    name: Val'denar Perfected
+    verified: false
+    description: "The weapon of the third Forge Order, a stacking raid-wide debuff that wipes the raid: the enrage."
+    # Not in the journal. Cast 1325070 at 447.6 s of the wipe, 36 s after the third Forge Order; the stacking
+    # debuff and damage 1325077 killed 25 players in 14 s. The kill ended at 417 s, before a third Forge Order.
+    difficulties: [heroic]
+    ability_ids: [1325070, 1325077]
+    kind: unavoidable
+    severity: high
+
+  # -- Tanking ---------------------------------------------------------------------------------
+  - id: hammer_of_conviction
+    name: Hammer of Conviction
+    verified: false
+    description: >-
+      Frontal cone on Eccutus's tank that leaves a 30 s physical-damage-taken debuff. Anyone it hits other than
+      the player holding Eccutus's aggro fails, charged to the player hit.
+    # Cast 1319247 (4 s begincast, aimed at the ground), the hit 1319248 (2.1M to 2.3M before mitigation) and
+    # the debuff 1326097. Twice per cycle, 30 s apart: 6 casts per pull, each hitting only the tank. The tanks
+    # don't swap after every Hammer, and the hammered tank died to melee 12 s after the first Hammer in both
+    # pulls; whether a missed swap should count is open (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1319247, 1319248, 1326097]
+    kind: avoidable
+    failure: {rule: hits_on_non_tank, ms: 8000}
+    cluster_window_ms: 2000
+    severity: medium
+
+damage_windows:
+  - id: celestial_static
+    name: Celestial Static
+    # Cast 1318610 at each cycle's start; a hit and then a DoT (1318609) on all 27 players for about 42 s, the
+    # heaviest raid damage of the fight (about 2.2M a second before mitigation across the raid). Ticks come
+    # about 1 s apart; a 5 s window keeps one cast as one occurrence. expected_defensive_cooldowns is a guess
+    # (see its follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1318610, 1318609]
+    cluster_window_ms: 5000
+    expected_defensive_cooldowns: 2
+
+  - id: protocol_forge_order
+    name: "Protocol: Forge Order"
+    # The forge's pulse (1325522, 37k before mitigation) on every player each second for 35 s while Eccutus
+    # crafts, with Energy Beam's DoT climbing on top (about 2M a second by the end). expected_defensive_cooldowns
+    # is a guess (see its follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1325522]
+    cluster_window_ms: 3000
+    expected_defensive_cooldowns: 1
+
+ignored_abilities:
+  - {ability_id: 1, name: Melee, difficulties: [heroic]}   # Eccutus on the tanks
