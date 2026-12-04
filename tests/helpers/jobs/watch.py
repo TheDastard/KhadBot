@@ -17,14 +17,15 @@ from procrastinate.testing import InMemoryConnector
 
 from helpers.encounter.synth import FIXTURES
 from helpers.jobs.budget import MovableClock
+from helpers.jobs.memory_backends import MemoryJobBackend, MemoryWatchBackend
 from helpers.jobs.synth_queue import SynthEnv
 from khadbot.config import QueueConfig, WatchConfig
 from khadbot.jobs.budget_store import BudgetManager
 from khadbot.jobs.queue import JobQueue
 from khadbot.jobs.run import UserAuthUnavailableError
 from khadbot.jobs.specs import Auth, UserAuth
-from khadbot.jobs.status import JobStore, MemoryJobBackend
-from khadbot.jobs.watch_store import MemoryWatchBackend, WatchStore
+from khadbot.jobs.status import JobStore
+from khadbot.jobs.watch_store import WatchStore
 from khadbot.wcl.client import WarcraftLogsAPIError
 
 FAKE_TOKEN = "fake-user-token"

@@ -6,15 +6,14 @@ inside one transaction per change, so two workers deciding at once see each othe
 over-reserve the bucket. It also reads WCL's ``rateLimitData`` to keep the bucket in step with WCL's own count.
 
 The state is one document (``BudgetState``): the bucket, this window's reservations and the waiting jobs. Hosted
-mode keeps it in the ``wcl_budget`` row (migration 0006) and changes it under ``SELECT ... FOR UPDATE``;
-``MemoryBudgetBackend`` keeps it in memory under a lock, for unit tests and tools. The policy never sees which one.
+mode keeps it in the ``wcl_budget`` row (migration 0006) and changes it under ``SELECT ... FOR UPDATE``; unit tests
+use an in-memory stand-in. The policy never sees which one.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import threading
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
@@ -85,34 +84,6 @@ class BudgetBackend(Protocol):
     def guild_of(self, report_code: str) -> str | None:
         """The report's WCL guild, when the read models know it."""
         ...
-
-
-class MemoryBudgetBackend:
-    """The budget state in memory, one writer at a time. ``guilds`` maps report codes to WCL guild IDs."""
-
-    def __init__(self, guilds: dict[str, str] | None = None) -> None:
-        self.state: BudgetState | None = None
-        self.guilds = dict(guilds or {})
-        self._lock = threading.RLock()
-
-    @contextmanager
-    def transaction(self) -> Iterator[BudgetTx]:
-        with self._lock:
-            yield _MemoryTx(self)
-
-    def guild_of(self, report_code: str) -> str | None:
-        return self.guilds.get(report_code)
-
-
-class _MemoryTx:
-    def __init__(self, backend: MemoryBudgetBackend) -> None:
-        self._backend = backend
-
-    def load(self) -> BudgetState | None:
-        return self._backend.state
-
-    def save(self, state: BudgetState) -> None:
-        self._backend.state = state
 
 
 _ENSURE: LiteralString = (
@@ -289,7 +260,6 @@ __all__ = [
     "BudgetBackend",
     "BudgetManager",
     "BudgetTx",
-    "MemoryBudgetBackend",
     "PostgresBudgetBackend",
     "RateLimitReader",
     "RateLimitReading",

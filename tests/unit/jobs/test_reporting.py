@@ -10,13 +10,14 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from helpers.jobs.memory_backends import MemoryJobBackend
 
 from khadbot.encounter.ingest.fetch import RawPageCache, fetch_pull
 from khadbot.encounter.models import FetchSpec, Pull
 from khadbot.jobs.failures import JobCancelled
 from khadbot.jobs.reporting import CancelFlag, CancellingRawCache, ProgressWriter
 from khadbot.jobs.specs import IngestReport
-from khadbot.jobs.status import JobKind, JobState, JobStore, MemoryJobBackend, NewJob
+from khadbot.jobs.status import JobKind, JobState, JobStore, NewJob
 from khadbot.storage import LocalBlobStore
 
 CODE = "ABC123"

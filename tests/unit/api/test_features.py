@@ -13,13 +13,14 @@ import pytest
 from fastapi.testclient import TestClient
 from helpers.api.hosted import Harness, build_harness
 from helpers.jobs.budget import FakeReader, MovableClock, budget_config
+from helpers.jobs.memory_backends import MemoryBudgetBackend
 
 from khadbot.api import create_app
 from khadbot.api.schemas import Features
 from khadbot.auth.routes import current_user, optional_user
 from khadbot.auth.store import User
 from khadbot.config import AuthConfig
-from khadbot.jobs.budget_store import BudgetManager, MemoryBudgetBackend
+from khadbot.jobs.budget_store import BudgetManager
 
 ALL_OFF = {
     "sign_in": False,

@@ -18,8 +18,10 @@ from types import SimpleNamespace
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
+from helpers.auth.memory_store import MemoryAuthStore
 from helpers.encounter.real_fixtures import REAL_REPORTS
 from helpers.jobs.budget import FakeReader, MovableClock, budget_config
+from helpers.jobs.memory_backends import MemoryBudgetBackend
 from helpers.wcl.replay import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, WCL_FIXTURES, guard_network, replay_client
 from pydantic import SecretStr
 
@@ -28,12 +30,11 @@ from khadbot.api.budget import ACCESS_CHECK_POINTS
 from khadbot.api.raids.lookup import best_fight, is_fresh
 from khadbot.auth.routes import SESSION_COOKIE
 from khadbot.auth.service import AuthService
-from khadbot.auth.store import MemoryAuthStore
 from khadbot.config import AuthConfig, LookupConfig
 from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY, FETCHED_WITH_KEY
 from khadbot.encounter.models import Pull
 from khadbot.jobs.budget import Ask
-from khadbot.jobs.budget_store import BudgetManager, MemoryBudgetBackend
+from khadbot.jobs.budget_store import BudgetManager
 from khadbot.wcl.oauth import TokenSet
 from khadbot.wcl.replay import ReplayTransport
 

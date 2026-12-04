@@ -20,6 +20,7 @@ from procrastinate.testing import InMemoryConnector
 from pydantic import SecretStr
 
 from helpers.jobs.ingest import fetch_and_normalize
+from helpers.jobs.memory_backends import MemoryJobBackend, memory_watch_store
 from helpers.jobs.synth_queue import SynthEnv, synth_env
 from khadbot.api import create_app
 from khadbot.api.schemas import ReportList
@@ -31,7 +32,7 @@ from khadbot.config import QueueConfig
 from khadbot.encounter.findings import SqliteFindingsStore
 from khadbot.jobs import IngestReport, UserTokenResolver
 from khadbot.jobs.queue import JobQueue
-from khadbot.jobs.status import JobStore, MemoryJobBackend
+from khadbot.jobs.status import JobStore
 from khadbot.storage import LocalBlobStore
 from khadbot.wcl.oauth import TokenSet
 
@@ -136,7 +137,9 @@ def build_harness(tmp_path: Path, service: AuthService, wcl, store, clock) -> Ha
     env.context = replace(env.context, resolver=UserTokenResolver(lambda: service.tokens))
     backend = MemoryJobBackend()
     connector = InMemoryConnector()
-    queue = JobQueue(JobStore(backend), connector, config=CONFIG, context_factory=lambda: env.context)
+    queue = JobQueue(
+        JobStore(backend), connector, watches=memory_watch_store(), config=CONFIG, context_factory=lambda: env.context
+    )
     directory = StubDirectory.__new__(StubDirectory)
     app = create_app(
         env.context.data,

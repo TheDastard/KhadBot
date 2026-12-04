@@ -11,13 +11,12 @@ The usage ledger: one row per WCL spend or LLM call, with the user, WCL guild, r
   recorded with its tokens and a null cost.
 
 The guild is null for now: nothing fills ``reports.guild_id`` yet. A row never holds a token or any secret.
-``PostgresUsageLedger`` (migration 0008) is the hosted store; ``MemoryUsageLedger`` serves unit tests and tools.
+``PostgresUsageLedger`` (migration 0008) is the store.
 """
 
 from __future__ import annotations
 
 import asyncio
-import threading
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -183,51 +182,6 @@ class UsageLedger(Protocol):
         ...
 
 
-class MemoryUsageLedger:
-    """The ledger in memory. ``guilds`` maps report codes to WCL guild IDs, as ``reports.guild_id`` does."""
-
-    def __init__(self, guilds: dict[str, int] | None = None) -> None:
-        self.entries: list[UsageEntry] = []
-        self.guilds = dict(guilds or {})
-        self._lock = threading.Lock()
-
-    def record(self, entry: UsageEntry) -> bool:
-        if entry.guild_id is None and entry.report_code in self.guilds:
-            entry = entry.model_copy(update={"guild_id": self.guilds[entry.report_code]})
-        with self._lock:
-            if entry.kind is UsageKind.WCL and entry.job_id is not None:
-                if any(e.kind is UsageKind.WCL and e.job_id == entry.job_id for e in self.entries):
-                    return False
-            self.entries.append(entry)
-        return True
-
-    def totals(self, since: datetime, by: GroupBy) -> list[UsageTotal]:
-        groups: dict[str, list[UsageEntry]] = {}
-        with self._lock:
-            rows = [e for e in self.entries if e.at >= since]
-        for e in rows:
-            if by == "kind":
-                key = e.kind.value
-            elif by == "user":
-                key = e.user_id or NO_KEY
-            else:
-                key = str(e.guild_id) if e.guild_id is not None else NO_KEY
-            groups.setdefault(key, []).append(e)
-        out = [
-            UsageTotal(
-                key=key,
-                calls=len(es),
-                wcl_points=sum(e.wcl_points or 0.0 for e in es),
-                input_tokens=sum(e.input_tokens or 0 for e in es),
-                cached_input_tokens=sum(e.cached_input_tokens or 0 for e in es),
-                output_tokens=sum(e.output_tokens or 0 for e in es),
-                cost_usd=sum(e.cost_usd or 0.0 for e in es),
-            )
-            for key, es in groups.items()
-        ]
-        return sorted(out, key=lambda t: (-t.cost_usd, -t.wcl_points, t.key))
-
-
 _INSERT: LiteralString = """
 INSERT INTO usage (at, user_id, guild_id, report_code, job_id, kind, wcl_points, model, input_tokens,
                    cached_input_tokens, cache_write_tokens, output_tokens, cost_usd)
@@ -375,7 +329,6 @@ def format_usage_report(totals: list[UsageTotal], by: GroupBy, since: datetime) 
 __all__ = [
     "GROUPINGS",
     "LlmUsage",
-    "MemoryUsageLedger",
     "PostgresUsageLedger",
     "UsageEntry",
     "UsageKind",

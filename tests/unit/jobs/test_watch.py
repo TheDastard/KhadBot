@@ -17,13 +17,14 @@ from datetime import timedelta
 
 import pytest
 from helpers.jobs.budget import FakeReader, budget_config
+from helpers.jobs.memory_backends import MemoryBudgetBackend
 from helpers.jobs.synth_queue import synth_env
 from helpers.jobs.watch import FAKE_TOKEN, SYNTH_META, api_error, fight, make_watch_env
 
 from khadbot.config import WatchConfig
 from khadbot.encounter.ingest.normalize import parse_report_meta
 from khadbot.jobs import IngestReport, UserAuth
-from khadbot.jobs.budget_store import BudgetManager, MemoryBudgetBackend
+from khadbot.jobs.budget_store import BudgetManager
 from khadbot.jobs.status import JobKind, JobState
 from khadbot.jobs.watch import finished_boss_fights
 from khadbot.jobs.watch_store import StopReason, WatchState

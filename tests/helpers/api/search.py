@@ -19,14 +19,15 @@ from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
+from helpers.auth.memory_store import MemoryAuthStore
 from helpers.jobs.budget import FakeReader, MovableClock, budget_config
+from helpers.jobs.memory_backends import MemoryBudgetBackend
 from helpers.wcl.replay import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, WCL_FIXTURES, replay_client
 from khadbot.api import create_app
 from khadbot.auth.routes import SESSION_COOKIE
 from khadbot.auth.service import AuthService
-from khadbot.auth.store import MemoryAuthStore
 from khadbot.config import AuthConfig, SearchConfig
-from khadbot.jobs.budget_store import BudgetManager, MemoryBudgetBackend
+from khadbot.jobs.budget_store import BudgetManager
 from khadbot.wcl.oauth import TokenSet
 from khadbot.wcl.replay import (
     ReplayTransport,

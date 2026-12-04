@@ -15,14 +15,15 @@ import logging
 
 import pytest
 from helpers.jobs.budget import CountingWclClient, FakeReader, MovableClock, budget_config
+from helpers.jobs.memory_backends import MemoryBudgetBackend, MemoryJobBackend, memory_watch_store
 from helpers.jobs.synth_queue import synth_env
 from procrastinate.testing import InMemoryConnector
 
 from khadbot.config import QueueConfig
 from khadbot.jobs import IngestReport
-from khadbot.jobs.budget_store import BudgetManager, MemoryBudgetBackend
+from khadbot.jobs.budget_store import BudgetManager
 from khadbot.jobs.queue import JobQueue
-from khadbot.jobs.status import JobState, JobStore, MemoryJobBackend
+from khadbot.jobs.status import JobState, JobStore
 
 CONFIG = QueueConfig(max_retries=2, retry_backoff_s=0, progress_interval_s=0.01, stalled_after_s=60)
 
@@ -35,7 +36,14 @@ def env(tmp_path):
 def make(env, config: QueueConfig = CONFIG, budget: BudgetManager | None = None):
     jobs = MemoryJobBackend()
     connector = InMemoryConnector()
-    queue = JobQueue(JobStore(jobs), connector, config=config, context_factory=lambda: env.context, budget=budget)
+    queue = JobQueue(
+        JobStore(jobs),
+        connector,
+        watches=memory_watch_store(),
+        config=config,
+        context_factory=lambda: env.context,
+        budget=budget,
+    )
     return queue, jobs, connector
 
 

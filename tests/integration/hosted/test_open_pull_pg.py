@@ -29,6 +29,7 @@ from khadbot.jobs import IngestReport
 from khadbot.jobs.budget_store import BudgetManager, PostgresBudgetBackend
 from khadbot.jobs.queue import JobQueue
 from khadbot.jobs.status import JobStore, PostgresJobBackend
+from khadbot.jobs.watch_store import PostgresWatchBackend, WatchStore
 from khadbot.wcl.replay import ReplayTransport
 
 CONFIG = QueueConfig(max_retries=1, retry_backoff_s=0, progress_interval_s=0.05)
@@ -61,7 +62,13 @@ def test_one_pull_opens_through_three_done_steps_and_a_second_visitor_follows_th
                 conninfo=database_url, min_size=1, max_size=6, kwargs={"options": f"-c search_path={schema_name}"}
             )
             store = JobStore(PostgresJobBackend(pool))
-            queue = JobQueue(store, connector, config=CONFIG, context_factory=lambda: env.context)
+            queue = JobQueue(
+                store,
+                connector,
+                watches=WatchStore(PostgresWatchBackend(pool)),
+                config=CONFIG,
+                context_factory=lambda: env.context,
+            )
             async with queue.open():
                 spec = IngestReport(code="SYNTH01", fights=[1])
                 first = await queue.enqueue(spec, requested_by=visitor_a)
@@ -122,7 +129,14 @@ def test_a_visitors_open_runs_on_the_app_token_and_a_signed_in_user_follows_it(
                 conninfo=database_url, min_size=1, max_size=6, kwargs={"options": f"-c search_path={schema_name}"}
             )
             store = JobStore(PostgresJobBackend(pool))
-            queue = JobQueue(store, connector, config=CONFIG, context_factory=lambda: env.context, budget=manager)
+            queue = JobQueue(
+                store,
+                connector,
+                watches=WatchStore(PostgresWatchBackend(pool)),
+                config=CONFIG,
+                context_factory=lambda: env.context,
+                budget=manager,
+            )
             async with queue.open():
                 visitor = await queue.enqueue(IngestReport(code="SYNTH01", fights=[1], visitor=True))
                 follower = await queue.enqueue(IngestReport(code="SYNTH01", fights=[1]), requested_by=jaina)

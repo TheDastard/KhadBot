@@ -60,7 +60,7 @@ def wcl():
 
 @pytest.fixture
 def auth_store():
-    from khadbot.auth.store import MemoryAuthStore
+    from helpers.auth.memory_store import MemoryAuthStore
 
     return MemoryAuthStore()
 

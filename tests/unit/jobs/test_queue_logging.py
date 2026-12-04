@@ -15,13 +15,14 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 import pytest
+from helpers.jobs.memory_backends import MemoryJobBackend, memory_watch_store
 from helpers.jobs.synth_queue import StubWclClient, synth_env
 from procrastinate.testing import InMemoryConnector
 
 from khadbot.config import QueueConfig
 from khadbot.jobs import IngestReport, ReviewPull, TransientJobError
 from khadbot.jobs.queue import JobQueue
-from khadbot.jobs.status import JobState, JobStore, MemoryJobBackend
+from khadbot.jobs.status import JobState, JobStore
 from khadbot.logging_setup import current_log_context, log_context
 
 CONFIG = QueueConfig(max_retries=2, retry_backoff_s=0, progress_interval_s=0.01)
@@ -75,7 +76,13 @@ def captured() -> Iterator[_Capture]:
 
 def make_queue(context_factory) -> tuple[JobQueue, MemoryJobBackend]:
     backend = MemoryJobBackend()
-    return JobQueue(JobStore(backend), InMemoryConnector(), config=CONFIG, context_factory=context_factory), backend
+    return JobQueue(
+        JobStore(backend),
+        InMemoryConnector(),
+        watches=memory_watch_store(),
+        config=CONFIG,
+        context_factory=context_factory,
+    ), backend
 
 
 async def drain(queue: JobQueue, backend: MemoryJobBackend, rounds: int = 10) -> None:
@@ -307,15 +314,21 @@ class CancelOnFirstRateLimitRead(StubWclClient):
 
 async def test_a_job_waiting_for_wcl_points_logs_waiting_budget(env, captured):
     from helpers.jobs.budget import CountingWclClient, FakeReader, MovableClock, budget_config
+    from helpers.jobs.memory_backends import MemoryBudgetBackend
 
-    from khadbot.jobs.budget_store import BudgetManager, MemoryBudgetBackend
+    from khadbot.jobs.budget_store import BudgetManager
 
     env.context.client = CountingWclClient(15.0)  # type: ignore[assignment]
     reader = FakeReader(limit=1000, spent=800, reset_in_s=1800)  # spent down to the headroom
     manager = BudgetManager(MemoryBudgetBackend(), budget_config(), clock=MovableClock(), reader=reader)
     backend = MemoryJobBackend()
     queue = JobQueue(
-        JobStore(backend), InMemoryConnector(), config=CONFIG, context_factory=lambda: env.context, budget=manager
+        JobStore(backend),
+        InMemoryConnector(),
+        watches=memory_watch_store(),
+        config=CONFIG,
+        context_factory=lambda: env.context,
+        budget=manager,
     )
     await manager.sync()
     async with queue.open():

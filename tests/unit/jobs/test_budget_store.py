@@ -13,10 +13,11 @@ import asyncio
 import random
 
 from helpers.jobs.budget import FakeReader, MovableClock, budget_config
+from helpers.jobs.memory_backends import MemoryBudgetBackend
 
 from khadbot.jobs import budget
 from khadbot.jobs.budget import Ask, Block
-from khadbot.jobs.budget_store import BudgetManager, MemoryBudgetBackend, RateLimitReading
+from khadbot.jobs.budget_store import BudgetManager, RateLimitReading
 
 
 def make(reader: FakeReader | None = None, **cfg) -> tuple[BudgetManager, MovableClock, MemoryBudgetBackend]:

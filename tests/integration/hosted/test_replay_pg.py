@@ -51,6 +51,7 @@ def make_queue(pool, database_url, schema_name, context, **kw) -> JobQueue:
     connector = PsycopgConnector(
         conninfo=database_url, min_size=1, max_size=6, kwargs={"options": f"-c search_path={schema_name}"}
     )
+    kw.setdefault("watches", WatchStore(PostgresWatchBackend(pool)))
     return JobQueue(JobStore(PostgresJobBackend(pool)), connector, config=CONFIG, context_factory=lambda: context, **kw)
 
 

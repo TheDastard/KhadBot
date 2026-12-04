@@ -8,6 +8,7 @@ The ``jobs`` table rules on the in-memory backend (the contract in tests/helpers
 from __future__ import annotations
 
 import pytest
+from helpers.jobs.memory_backends import MemoryJobBackend
 from helpers.jobs.store_contract import (  # noqa: F401 - collected here
     TestActiveProcess,
     TestCancel,
@@ -20,7 +21,7 @@ from helpers.jobs.store_contract import (  # noqa: F401 - collected here
 )
 
 from khadbot.jobs import IngestReport
-from khadbot.jobs.status import JobStore, MemoryJobBackend, covers
+from khadbot.jobs.status import JobStore, covers
 
 
 @pytest.fixture

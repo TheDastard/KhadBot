@@ -14,14 +14,15 @@ from types import SimpleNamespace
 
 import pytest
 from helpers.jobs.budget import FakeReader, MovableClock, budget_config
+from helpers.jobs.memory_backends import MemoryBudgetBackend, MemoryJobBackend
 
 from khadbot.api.jobs import budget_eta, event_stream, failure_for, job_view, parse_source, request_eta
 from khadbot.api.views import ApiError
 from khadbot.config import QueueConfig
 from khadbot.jobs.budget import Ask
-from khadbot.jobs.budget_store import BudgetManager, MemoryBudgetBackend
+from khadbot.jobs.budget_store import BudgetManager
 from khadbot.jobs.failures import ErrorCode
-from khadbot.jobs.status import JobKind, JobRecord, JobState, JobStore, MemoryJobBackend, NewJob
+from khadbot.jobs.status import JobKind, JobRecord, JobState, JobStore, NewJob
 
 # ---------------------------------------------------------------------------
 # parse_source

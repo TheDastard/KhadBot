@@ -14,6 +14,7 @@ from datetime import timedelta
 import pytest
 from helpers.encounter.real_fixtures import REAL_REPORTS, ingest_fixture
 from helpers.jobs.budget import MovableClock, budget_config
+from helpers.jobs.memory_backends import MemoryBudgetBackend, MemoryJobBackend, memory_watch_store
 from helpers.jobs.watch import FakeResolver
 from helpers.wcl.replay import (
     RECORDED_FILTERS,
@@ -34,11 +35,10 @@ from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.store import ParquetEventStore
 from khadbot.jobs import IngestReport, JobContext
 from khadbot.jobs.budget import Block
-from khadbot.jobs.budget_store import BudgetManager, MemoryBudgetBackend, RateLimitReading
+from khadbot.jobs.budget_store import BudgetManager, RateLimitReading
 from khadbot.jobs.queue import JobQueue
 from khadbot.jobs.run import default_filter_kwargs
-from khadbot.jobs.status import JobState, JobStore, MemoryJobBackend
-from khadbot.jobs.watch_store import MemoryWatchBackend, WatchStore
+from khadbot.jobs.status import JobState, JobStore
 from khadbot.wcl.replay import ReplayTransport
 
 CONFIG = QueueConfig(max_retries=1, retry_backoff_s=0, progress_interval_s=0.01)
@@ -54,6 +54,7 @@ def no_network(monkeypatch):
 
 def make_queue(context: JobContext, budget: BudgetManager | None = None, **kw) -> tuple[JobQueue, MemoryJobBackend]:
     jobs = MemoryJobBackend()
+    kw.setdefault("watches", memory_watch_store())
     queue = JobQueue(
         JobStore(jobs), InMemoryConnector(), config=CONFIG, context_factory=lambda: context, budget=budget, **kw
     )
@@ -184,7 +185,6 @@ async def test_a_live_report_s_fights_are_each_ingested_once(tmp_path):
         env.context.resolver = FakeResolver()
         queue, jobs = make_queue(
             env.context,
-            watches=WatchStore(MemoryWatchBackend()),
             watch_config=WatchConfig(poll_interval_s=180, quiet_period_s=2700, max_length_s=21600),
         )
         async with queue.open():

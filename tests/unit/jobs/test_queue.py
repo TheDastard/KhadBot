@@ -9,13 +9,14 @@ same flows in tests/integration/hosted/test_queue_pg.py.
 from __future__ import annotations
 
 import pytest
+from helpers.jobs.memory_backends import MemoryJobBackend, memory_watch_store
 from helpers.jobs.synth_queue import PULLS, StubWclClient, synth_env
 from procrastinate.testing import InMemoryConnector
 
 from khadbot.config import QueueConfig
 from khadbot.jobs import IngestReport, JobContext, ProcessPull, TransientJobError, UserAuth, UserAuthUnavailableError
 from khadbot.jobs.queue import JobQueue
-from khadbot.jobs.status import JobState, JobStore, MemoryJobBackend
+from khadbot.jobs.status import JobState, JobStore
 
 CONFIG = QueueConfig(max_retries=2, retry_backoff_s=0, progress_interval_s=0.01)
 
@@ -23,7 +24,13 @@ CONFIG = QueueConfig(max_retries=2, retry_backoff_s=0, progress_interval_s=0.01)
 def make_queue(context_factory, config: QueueConfig = CONFIG) -> tuple[JobQueue, MemoryJobBackend, InMemoryConnector]:
     backend = MemoryJobBackend()
     connector = InMemoryConnector()
-    return JobQueue(JobStore(backend), connector, config=config, context_factory=context_factory), backend, connector
+    return (
+        JobQueue(
+            JobStore(backend), connector, watches=memory_watch_store(), config=config, context_factory=context_factory
+        ),
+        backend,
+        connector,
+    )
 
 
 async def drain(queue: JobQueue, backend: MemoryJobBackend, rounds: int = 10) -> None:

@@ -9,9 +9,8 @@ the in-memory one.
 from __future__ import annotations
 
 import pytest
+from helpers.auth.memory_store import MemoryAuthStore
 from helpers.scripts import load_script
-
-from khadbot.auth.store import MemoryAuthStore
 
 seed_stack = load_script("data", "seed_stack")
 

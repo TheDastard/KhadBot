@@ -9,15 +9,15 @@ from __future__ import annotations
 
 import pytest
 from helpers.jobs.budget import CountingWclClient, FakeReader, MovableClock, budget_config
+from helpers.jobs.memory_backends import MemoryBudgetBackend, MemoryJobBackend, MemoryUsageLedger, memory_watch_store
 from helpers.jobs.synth_queue import synth_env
 from procrastinate.testing import InMemoryConnector
 
 from khadbot.config import QueueConfig
 from khadbot.jobs import IngestReport
-from khadbot.jobs.budget_store import BudgetManager, MemoryBudgetBackend
+from khadbot.jobs.budget_store import BudgetManager
 from khadbot.jobs.queue import JobQueue
-from khadbot.jobs.status import JobState, JobStore, MemoryJobBackend
-from khadbot.jobs.usage import MemoryUsageLedger
+from khadbot.jobs.status import JobState, JobStore
 
 CONFIG = QueueConfig(max_retries=1, retry_backoff_s=0, progress_interval_s=0.01)
 STEP = 15.0
@@ -35,6 +35,7 @@ def make(env, *, usage, budget=None):
     queue = JobQueue(
         JobStore(jobs),
         InMemoryConnector(),
+        watches=memory_watch_store(),
         config=CONFIG,
         context_factory=lambda: env.context,
         usage=usage,

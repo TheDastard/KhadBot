@@ -15,9 +15,9 @@ import pytest
 import respx
 from cryptography.fernet import Fernet
 from helpers.auth.fake_wcl import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, Clock, FakeWcl
+from helpers.auth.memory_store import MemoryAuthStore
 
 from khadbot.auth.service import AuthService
-from khadbot.auth.store import MemoryAuthStore
 from khadbot.config import AuthConfig
 
 _LOOPBACK = {"127.0.0.1", "::1", "localhost"}

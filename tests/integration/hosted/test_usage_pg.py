@@ -20,6 +20,7 @@ from khadbot.jobs import IngestReport
 from khadbot.jobs.queue import JobQueue
 from khadbot.jobs.status import JobStore, PostgresJobBackend
 from khadbot.jobs.usage import LlmUsage, PostgresUsageLedger, llm_entry, wcl_entry
+from khadbot.jobs.watch_store import PostgresWatchBackend, WatchStore
 
 EPOCH = datetime(2020, 1, 1, tzinfo=UTC)
 
@@ -80,6 +81,7 @@ async def test_an_ingest_job_leaves_one_wcl_row_matching_its_points(pool, tmp_pa
     queue = JobQueue(
         JobStore(PostgresJobBackend(pool)),
         InMemoryConnector(),
+        watches=WatchStore(PostgresWatchBackend(pool)),
         config=QueueConfig(max_retries=1, retry_backoff_s=0, progress_interval_s=0.01),
         context_factory=lambda: env.context,
         usage=ledger,
@@ -118,6 +120,7 @@ async def test_a_review_job_writes_findings_and_usage_rows_to_postgres(pool, tmp
     queue = JobQueue(
         JobStore(PostgresJobBackend(pool)),
         InMemoryConnector(),
+        watches=WatchStore(PostgresWatchBackend(pool)),
         config=QueueConfig(max_retries=1, retry_backoff_s=0, progress_interval_s=0.01),
         context_factory=lambda: env.context,
         usage=PostgresUsageLedger(pool),

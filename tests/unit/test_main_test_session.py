@@ -12,8 +12,8 @@ import json
 import logging
 
 import pytest
+from helpers.auth.memory_store import MemoryAuthStore
 
-from khadbot.auth.store import MemoryAuthStore
 from khadbot.main import _log_development_switches, build_parser, main
 
 

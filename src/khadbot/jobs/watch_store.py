@@ -5,15 +5,14 @@ The ``watches`` table (migration 0007): one row per live report watch, with its 
 already handed to ingest and why it stopped. The state rules live in ``jobs/watch.py``; this module only keeps rows.
 
 A ``WatchBackend`` supplies the transaction a change runs in, holding one advisory lock per report so two requests
-for the same report never both start a watch: ``PostgresWatchBackend`` in hosted mode, ``MemoryWatchBackend`` for
-unit tests. ``WatchStore`` is the async facade the queue and the API call. ``update`` applies a change only to an
+for the same report never both start a watch: ``PostgresWatchBackend``, or an in-memory stand-in in unit tests.
+``WatchStore`` is the async facade the queue and the API call. ``update`` applies a change only to an
 active watch, so a poll that finishes after the user stopped the watch cannot bring it back.
 """
 
 from __future__ import annotations
 
 import asyncio
-import threading
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from datetime import UTC, datetime
@@ -165,49 +164,6 @@ class WatchStore:
 
 
 # ---------------------------------------------------------------------------
-# In-memory backend (unit tests)
-# ---------------------------------------------------------------------------
-
-
-class MemoryWatchBackend:
-    """The ``watches`` table in a dict, with the same rules as Postgres."""
-
-    def __init__(self) -> None:
-        self.rows: dict[str, WatchRecord] = {}
-        self._lock = threading.RLock()
-
-    @contextmanager
-    def transaction(self, *, report: str | None = None, watch_id: str | None = None) -> Iterator[WatchTx]:
-        with self._lock:
-            yield _MemoryTx(self)
-
-
-class _MemoryTx:
-    def __init__(self, backend: MemoryWatchBackend) -> None:
-        self._rows = backend.rows
-
-    def load(self, watch_id: str) -> WatchRecord | None:
-        return self._rows.get(watch_id)
-
-    def insert(self, rec: WatchRecord) -> None:
-        self._rows[rec.id] = rec
-
-    def save(self, rec: WatchRecord) -> None:
-        self._rows[rec.id] = rec
-
-    def active_for(self, report_code: str) -> WatchRecord | None:
-        return next((r for r in self._rows.values() if r.report_code == report_code and r.active), None)
-
-    def latest_for(self, report_code: str, user_id: str) -> WatchRecord | None:
-        rows = [r for r in self._rows.values() if r.report_code == report_code and r.user_id == user_id]
-        return max(rows, key=lambda r: r.started_at, default=None)
-
-    def active_of(self, user_id: str) -> list[WatchRecord]:
-        rows = [r for r in self._rows.values() if r.user_id == user_id and r.active]
-        return sorted(rows, key=lambda r: r.started_at, reverse=True)
-
-
-# ---------------------------------------------------------------------------
 # Postgres backend
 # ---------------------------------------------------------------------------
 
@@ -305,7 +261,6 @@ class _PostgresTx:
 
 
 __all__ = [
-    "MemoryWatchBackend",
     "PostgresWatchBackend",
     "StopReason",
     "WatchBackend",

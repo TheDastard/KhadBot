@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from helpers.encounter.review_fakes import respond
 from helpers.encounter.usage_fake import UsageFakeModel
+from helpers.jobs.memory_backends import MemoryJobBackend, MemoryUsageLedger, memory_watch_store
 from helpers.jobs.synth_queue import synth_env
 from procrastinate.testing import InMemoryConnector
 
@@ -22,8 +23,7 @@ from khadbot.encounter.findings import SqliteFindingsStore
 from khadbot.jobs import ReviewPull
 from khadbot.jobs.queue import JobQueue
 from khadbot.jobs.reviews import REVIEW_WINDOW, quota_from
-from khadbot.jobs.status import JobKind, JobState, JobStore, MemoryJobBackend, NewJob
-from khadbot.jobs.usage import MemoryUsageLedger
+from khadbot.jobs.status import JobKind, JobState, JobStore, NewJob
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
 PULL = "SYNTH01:1"
@@ -139,6 +139,7 @@ def queue_env(tmp_path, analyst):
     queue = JobQueue(
         JobStore(backend),
         InMemoryConnector(),
+        watches=memory_watch_store(),
         config=QueueConfig(max_retries=1, retry_backoff_s=0, progress_interval_s=0.01),
         context_factory=lambda: env.context,
         usage=ledger,

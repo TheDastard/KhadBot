@@ -13,10 +13,10 @@ from datetime import timedelta
 import pytest
 from cryptography.fernet import Fernet
 from helpers.auth.fake_wcl import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET
+from helpers.auth.memory_store import MemoryAuthStore
 from pydantic import SecretStr
 
 from khadbot.auth.errors import WclSignInRequiredError, WclUnavailableError
-from khadbot.auth.store import MemoryAuthStore
 from khadbot.auth.tokens import TokenCipher, TokenDecryptError, WclTokens
 from khadbot.errors import ConfigurationError
 from khadbot.wcl.oauth import TokenSet

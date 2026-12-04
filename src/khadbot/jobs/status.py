@@ -6,8 +6,8 @@ typed failure, who asked and with whose WCL auth, and the points spent. Each cha
 ``NOTIFY job_events`` with the job's ID, so a client can follow a job without polling.
 
 The state rules live here once, as plain functions over ``JobRecord`` (``_begin``, ``_progress``, ``_finish``,
-``_settle``, ``_cancel``). A ``JobBackend`` supplies the transaction they run in: ``PostgresJobBackend`` in hosted
-mode, ``MemoryJobBackend`` for unit tests and tools. ``JobStore`` is the async facade the queue and the API call.
+``_settle``, ``_cancel``). A ``JobBackend`` supplies the transaction they run in: ``PostgresJobBackend``, or an
+in-memory stand-in in unit tests. ``JobStore`` is the async facade the queue and the API call.
 
 An ingest finishes with its process jobs: when its own work is done it waits (``awaiting_children``) until every
 ``ProcessPull`` it enqueued has finished, then becomes ``done``, or ``failed`` if any pull failed, or ``cancelled``.
@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import threading
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterator
 from contextlib import AbstractAsyncContextManager, AbstractContextManager, asynccontextmanager, contextmanager
 from dataclasses import dataclass
@@ -632,108 +631,6 @@ class JobStore:
 
 
 # ---------------------------------------------------------------------------
-# In-memory backend (unit tests and tools)
-# ---------------------------------------------------------------------------
-
-
-class MemoryJobBackend:
-    """The ``jobs`` table in a dict, with the same rules and announcements as Postgres."""
-
-    def __init__(self) -> None:
-        self.rows: dict[str, JobRecord] = {}
-        self._lock = threading.RLock()
-        self._subscribers: list[tuple[asyncio.AbstractEventLoop, asyncio.Queue[str]]] = []
-
-    @contextmanager
-    def transaction(self, *, job_id: str | None = None, report: str | None = None) -> Iterator[JobTx]:
-        with self._lock:
-            yield _MemoryTx(self)
-
-    def cancel_requested(self, job_id: str) -> bool:
-        with self._lock:
-            rec = self.rows.get(job_id)
-            return rec is not None and rec.cancel_requested
-
-    @asynccontextmanager
-    async def listen(self) -> AsyncIterator[AsyncIterator[str]]:
-        queue: asyncio.Queue[str] = asyncio.Queue()
-        entry = (asyncio.get_running_loop(), queue)
-        self._subscribers.append(entry)
-
-        async def events() -> AsyncIterator[str]:
-            while True:
-                yield await queue.get()
-
-        try:
-            yield events()
-        finally:
-            self._subscribers.remove(entry)
-
-    def announce(self, job_id: str) -> None:
-        for loop, queue in list(self._subscribers):
-            loop.call_soon_threadsafe(queue.put_nowait, job_id)
-
-
-class _MemoryTx:
-    def __init__(self, backend: MemoryJobBackend) -> None:
-        self._backend = backend
-
-    def load(self, job_id: str) -> JobRecord | None:
-        return self._backend.rows.get(job_id)
-
-    def insert(self, rec: JobRecord) -> None:
-        self._backend.rows[rec.id] = rec
-        self._backend.announce(rec.id)
-
-    def save(self, rec: JobRecord) -> None:
-        self._backend.rows[rec.id] = rec
-        self._backend.announce(rec.id)
-
-    def active_ingests(self, report_code: str) -> list[JobRecord]:
-        rows = [
-            r
-            for r in self._backend.rows.values()
-            if r.kind is JobKind.INGEST and r.report_code == report_code and r.active
-        ]
-        return sorted(rows, key=lambda r: r.created_at)
-
-    def active_visitor_ingests(self) -> int:
-        return sum(
-            1
-            for r in self._backend.rows.values()
-            if r.kind is JobKind.INGEST and r.active and r.requested_by is None and r.spec.get("visitor") is True
-        )
-
-    def active_reviews(self, pull_key: str) -> list[JobRecord]:
-        rows = [
-            r for r in self._backend.rows.values() if r.kind is JobKind.REVIEW and r.pull_key == pull_key and r.active
-        ]
-        return sorted(rows, key=lambda r: r.created_at)
-
-    def reviews_since(self, user_id: str, since: datetime) -> list[datetime]:
-        return sorted(
-            r.created_at
-            for r in self._backend.rows.values()
-            if r.kind is JobKind.REVIEW
-            and r.requested_by == user_id
-            and r.created_at >= since
-            and r.state not in (JobState.FAILED, JobState.CANCELLED)
-        )
-
-    def active_process(self, report_code: str) -> list[JobRecord]:
-        rows = [
-            r
-            for r in self._backend.rows.values()
-            if r.kind is JobKind.PROCESS and r.report_code == report_code and r.active
-        ]
-        return sorted(rows, key=lambda r: r.created_at)
-
-    def children(self, parent_id: str) -> list[JobRecord]:
-        rows = [r for r in self._backend.rows.values() if r.parent_id == parent_id]
-        return sorted(rows, key=lambda r: r.created_at)
-
-
-# ---------------------------------------------------------------------------
 # Postgres backend
 # ---------------------------------------------------------------------------
 
@@ -905,7 +802,6 @@ __all__ = [
     "JobState",
     "JobStore",
     "JobTx",
-    "MemoryJobBackend",
     "NewJob",
     "PostgresJobBackend",
     "PullProgress",

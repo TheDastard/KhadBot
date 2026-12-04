@@ -10,12 +10,13 @@ import os
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from helpers.jobs.memory_backends import MemoryJobBackend, memory_watch_store
 from procrastinate.testing import InMemoryConnector
 
 from khadbot.config import QueueConfig, RetentionConfig
 from khadbot.jobs.queue import CLEANUP_TASK, JobQueue
 from khadbot.jobs.retention import CleanupSources, cleanup_records
-from khadbot.jobs.status import JobStore, MemoryJobBackend
+from khadbot.jobs.status import JobStore
 from khadbot.storage import LocalBlobStore
 
 NOW = datetime(2026, 10, 25, 12, 0, tzinfo=UTC)
@@ -99,6 +100,7 @@ def make_queue(blobs, index, cron: str = "17 3 * * *") -> JobQueue:
     return JobQueue(
         JobStore(MemoryJobBackend()),
         InMemoryConnector(),
+        watches=memory_watch_store(),
         config=QueueConfig(),
         retention=RetentionConfig(records_min_age_days=30, cleanup_cron=cron),
         cleanup=CleanupSources(blobs=lambda: blobs, index=lambda: index),

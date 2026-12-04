@@ -30,6 +30,7 @@ from khadbot.jobs.backfill import run_backfill
 from khadbot.jobs.queue import JobQueue
 from khadbot.jobs.retention import CleanupSources, cleanup_records
 from khadbot.jobs.status import JobStore, PostgresJobBackend
+from khadbot.jobs.watch_store import PostgresWatchBackend, WatchStore
 from khadbot.storage import LocalBlobStore
 
 CONFIG = QueueConfig(max_retries=1, retry_backoff_s=0, progress_interval_s=0.05)
@@ -127,6 +128,7 @@ def make_queue(pool, database_url, schema_name, env):
         return JobQueue(
             JobStore(PostgresJobBackend(pool)),
             connector,
+            watches=WatchStore(PostgresWatchBackend(pool)),
             config=CONFIG,
             context_factory=lambda: env.context,
             retention=RetentionConfig(records_min_age_days=0, cleanup_cron=""),

@@ -74,7 +74,7 @@ from khadbot.jobs.specs import IngestReport, JobSpec, ProcessPull, ReviewPull, U
 from khadbot.jobs.status import JobKind, JobRecord, JobState, JobStore, NewJob, PostgresJobBackend
 from khadbot.jobs.usage import UsageLedger, record_wcl_points
 from khadbot.jobs.watch import WatchService
-from khadbot.jobs.watch_store import MemoryWatchBackend, PostgresWatchBackend, WatchRecord, WatchStore
+from khadbot.jobs.watch_store import PostgresWatchBackend, WatchRecord, WatchStore
 from khadbot.logging_setup import log_context
 
 if TYPE_CHECKING:
@@ -280,11 +280,11 @@ class JobQueue:
     Args:
         store: The ``jobs`` table.
         connector: procrastinate's connector (``PsycopgConnector`` in hosted mode, ``InMemoryConnector`` in tests).
+        watches: The ``watches`` table live report watches run on.
         config: Retry and progress settings.
         context_factory: Builds the ``JobContext`` one job runs against. The default builds it from the configuration;
             tests pass a factory that returns fixture stores and a stub WCL client.
         budget: The WCL budget online ingests reserve points from; None runs every job without one.
-        watches: The ``watches`` table; None keeps watches in memory (unit tests).
         watch_config: Poll interval, quiet period and maximum length of a live report watch.
         usage: The usage ledger an ingest's measured WCL points are written to; None writes none.
     """
@@ -294,12 +294,12 @@ class JobQueue:
         store: JobStore,
         connector: Any,
         *,
+        watches: WatchStore,
         config: QueueConfig | None = None,
         context_factory: Callable[[], JobContext] | None = None,
         retention: RetentionConfig | None = None,
         cleanup: CleanupSources | None = None,
         budget: BudgetManager | None = None,
-        watches: WatchStore | None = None,
         watch_config: WatchConfig | None = None,
         usage: UsageLedger | None = None,
     ) -> None:
@@ -318,7 +318,7 @@ class JobQueue:
         for kind in JobKind:
             self._register(kind, retry)
         self._register_cleanup(retention or RetentionConfig(), cleanup or CleanupSources())
-        self.watches = self._register_watch(watches or WatchStore(MemoryWatchBackend()), watch_config or WatchConfig())
+        self.watches = self._register_watch(watches, watch_config or WatchConfig())
 
     def _register(self, kind: JobKind, retry: RetryAfterStrategy) -> None:
         async def run(context: procrastinate.JobContext, job_id: str) -> None:

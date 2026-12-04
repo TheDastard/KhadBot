@@ -10,15 +10,10 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from helpers.jobs.memory_backends import MemoryUsageLedger
 
 from khadbot.jobs.model_prices import PriceTable
-from khadbot.jobs.usage import (
-    LlmUsage,
-    MemoryUsageLedger,
-    format_usage_report,
-    record_llm_usage,
-    record_wcl_points,
-)
+from khadbot.jobs.usage import LlmUsage, format_usage_report, record_llm_usage, record_wcl_points
 
 PRICES = PriceTable.model_validate(
     {

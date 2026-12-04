@@ -23,6 +23,7 @@ from khadbot.db import PostgresReadModelProjector, migrate
 from khadbot.jobs import IngestReport, UserAuth
 from khadbot.jobs.queue import JobQueue
 from khadbot.jobs.status import JobState, JobStore, PostgresJobBackend
+from khadbot.jobs.watch_store import PostgresWatchBackend, WatchStore
 
 CONFIG = QueueConfig(max_retries=1, retry_backoff_s=0, progress_interval_s=0.05)
 
@@ -46,7 +47,11 @@ def make_queue(pool, database_url, schema_name, env):
             conninfo=database_url, min_size=1, max_size=6, kwargs={"options": f"-c search_path={schema_name}"}
         )
         return JobQueue(
-            JobStore(PostgresJobBackend(pool)), connector, config=CONFIG, context_factory=lambda: env.context
+            JobStore(PostgresJobBackend(pool)),
+            connector,
+            watches=WatchStore(PostgresWatchBackend(pool)),
+            config=CONFIG,
+            context_factory=lambda: env.context,
         )
 
     return make

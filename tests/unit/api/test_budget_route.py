@@ -10,13 +10,14 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 from helpers.jobs.budget import FakeReader, MovableClock, budget_config
+from helpers.jobs.memory_backends import MemoryBudgetBackend
 
 from khadbot.api import create_app
 from khadbot.auth.routes import current_user, optional_user
 from khadbot.auth.store import User
 from khadbot.config import AuthConfig, WclLimitScheme
 from khadbot.jobs.budget import Ask
-from khadbot.jobs.budget_store import BudgetManager, MemoryBudgetBackend
+from khadbot.jobs.budget_store import BudgetManager
 
 USER = User(id="u1", wcl_user_id=42, name="Tester")
 

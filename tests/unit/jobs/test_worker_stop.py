@@ -13,12 +13,13 @@ import logging
 import signal
 
 import pytest
+from helpers.jobs.memory_backends import MemoryJobBackend, memory_watch_store
 from procrastinate.testing import InMemoryConnector
 
 from khadbot.config import QueueConfig
 from khadbot.jobs.queue import JobQueue, WorkerStoppedError, run_until_signalled
 from khadbot.jobs.run import JobContext
-from khadbot.jobs.status import JobStore, MemoryJobBackend
+from khadbot.jobs.status import JobStore
 
 
 async def test_a_worker_that_stops_on_its_own_raises(caplog):
@@ -71,7 +72,11 @@ async def test_an_error_from_the_worker_propagates():
 
 async def test_a_procrastinate_worker_whose_listener_cannot_reconnect_raises(monkeypatch):
     queue = JobQueue(
-        JobStore(MemoryJobBackend()), InMemoryConnector(), config=QueueConfig(), context_factory=JobContext
+        JobStore(MemoryJobBackend()),
+        InMemoryConnector(),
+        watches=memory_watch_store(),
+        config=QueueConfig(),
+        context_factory=JobContext,
     )
 
     async def lost(**_kwargs) -> None:

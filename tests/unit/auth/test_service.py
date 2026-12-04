@@ -10,9 +10,9 @@ from dataclasses import replace
 
 import pytest
 from helpers.auth.fake_wcl import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET
+from helpers.auth.memory_store import MemoryAuthStore
 
 from khadbot.auth.service import AuthService, safe_next_path
-from khadbot.auth.store import MemoryAuthStore
 from khadbot.auth.tokens import EXAMPLE_TOKEN_KEY
 from khadbot.config import AuthConfig, is_local_http
 from khadbot.errors import ConfigurationError

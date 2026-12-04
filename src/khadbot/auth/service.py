@@ -112,7 +112,7 @@ class AuthService:
     Sign-in with Warcraft Logs, sessions, WCL tokens and report access over one ``AuthStore``.
 
     Args:
-        store: Persistence (``MemoryAuthStore`` in tests, ``pg.PostgresAuthStore`` hosted).
+        store: Persistence (``pg.PostgresAuthStore``).
         config: The sign-in settings.
         client_id: The WCL API client's ID.
         client_secret: Its secret (WCL refuses the code exchange without it).

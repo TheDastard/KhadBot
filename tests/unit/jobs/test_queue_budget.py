@@ -13,6 +13,7 @@ from datetime import timedelta
 
 import pytest
 from helpers.jobs.budget import CountingWclClient, FakeReader, MovableClock, budget_config
+from helpers.jobs.memory_backends import MemoryBudgetBackend, MemoryJobBackend, memory_watch_store
 from helpers.jobs.synth_queue import synth_env
 from procrastinate import utils
 from procrastinate.testing import InMemoryConnector
@@ -20,9 +21,9 @@ from procrastinate.testing import InMemoryConnector
 from khadbot.config import QueueConfig
 from khadbot.jobs import IngestReport
 from khadbot.jobs.budget import Block
-from khadbot.jobs.budget_store import BudgetManager, MemoryBudgetBackend
+from khadbot.jobs.budget_store import BudgetManager
 from khadbot.jobs.queue import JobQueue
-from khadbot.jobs.status import JobState, JobStore, MemoryJobBackend
+from khadbot.jobs.status import JobState, JobStore
 
 CONFIG = QueueConfig(max_retries=1, retry_backoff_s=0, progress_interval_s=0.01)
 STEP = 15.0  # what each ingest measures: the stub's counter moves this much between its two reads
@@ -49,7 +50,14 @@ def make(env, clock, reader, **cfg):
     jobs = MemoryJobBackend()
     connector = InMemoryConnector()
     manager = BudgetManager(MemoryBudgetBackend(), budget_config(**cfg), clock=clock, reader=reader)
-    queue = JobQueue(JobStore(jobs), connector, config=CONFIG, context_factory=lambda: env.context, budget=manager)
+    queue = JobQueue(
+        JobStore(jobs),
+        connector,
+        watches=memory_watch_store(),
+        config=CONFIG,
+        context_factory=lambda: env.context,
+        budget=manager,
+    )
     return queue, jobs, connector, manager
 
 
