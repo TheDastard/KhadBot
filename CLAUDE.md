@@ -44,7 +44,7 @@ Tasks live in `mise.toml` and run the same from cmd, PowerShell and Git Bash; `m
 | Format | `mise run format` |
 | Run the CLI | `mise run cli` |
 | Dev loop: Postgres and bucket in Docker, API and worker native with reload, web dev server | `mise run dev:all` |
-| Web end-to-end tests (dev loop with SYNTH01 seeded / `main.py serve`) | `mise run test:e2e` / `mise run test:e2e:local` |
+| Web end-to-end tests (dev loop with SYNTH01 seeded) | `mise run test:e2e` |
 | Check `.env` against `.env.example` | `mise run env:check` |
 
 ## Gotchas

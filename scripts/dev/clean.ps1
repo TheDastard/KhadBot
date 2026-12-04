@@ -106,7 +106,6 @@ $dirs = @(
     "htmlcov",
     "apps/web/.next",
     "apps/web/playwright-report",
-    "apps/web/playwright-report-local",
     "apps/web/test-results"
 )
 foreach ($d in $dirs) { Remove-IfPresent (Join-Path $Root $d) }

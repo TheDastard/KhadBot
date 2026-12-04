@@ -2,8 +2,7 @@
 //
 // Where the end-to-end tests find things. The hosted suite (playwright.config.ts) runs against the dev loop: the API
 // on http://localhost:8000 (`mise run dev:all`) and the web dev server on http://localhost:3000, which Playwright
-// starts when nothing is listening there. The local suite (playwright.local.config.ts) starts `main.py serve` on
-// 8001 over the fixture data directory itself.
+// starts when nothing is listening there.
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,9 +19,6 @@ export const WEB_URL = process.env.E2E_WEB_URL ?? "http://localhost:3000";
 
 /** The hosted API. `localhost`, not 127.0.0.1: the test session's cookie is for `localhost`, as sign-in's is. */
 export const HOSTED_API = process.env.E2E_API_BASE ?? "http://localhost:8000";
-
-/** The local-mode API the local suite starts (main.py serve). */
-export const LOCAL_API = process.env.E2E_LOCAL_API_BASE ?? "http://127.0.0.1:8001";
 
 /** Playwright storage-state files: live session cookies, gitignored (apps/web/e2e/.auth/). */
 export const AUTH_DIR = path.join(WEB_ROOT, "e2e", ".auth");

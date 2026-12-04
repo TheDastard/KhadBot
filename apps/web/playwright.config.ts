@@ -11,7 +11,6 @@ import { E2E_WORKERS, HOSTED_API, WEB_URL } from "./e2e/support/env";
 
 export default defineConfig({
   testDir: "./e2e",
-  testIgnore: ["local/**"],
   globalSetup: "./e2e/support/global-setup.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

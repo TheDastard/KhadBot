@@ -77,11 +77,6 @@ run = "pnpm -r run test"
 description = "Playwright against the dev loop's hosted API (WCL replay, test sessions); see docs/hosting/"
 run = "pnpm --filter @khadbot/web e2e"
 
-# Starts main.py serve on 8001 and a web dev server on 3000 itself; needs .khadbot_fixture_data (gen:fixture-data).
-[tasks."test:e2e:local"]
-description = "Playwright smoke test against main.py serve over the fixture data (sign-in off)"
-run = "pnpm --filter @khadbot/web e2e:local"
-
 # Defaults to Ollama; override with LLM_PROVIDER=groq.
 [tasks."test:integ"]
 description = "Integration tests; needs Ollama (default) or LLM_PROVIDER=groq"

@@ -195,7 +195,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **"So busy nights mean less waiting"** is left out of the sign-in copy until WCL's user points are on; restore it
   then.
 - **Fonts cover Latin only.** Add `latin-ext` and `cyrillic` subsets if players notice.
-- **The two e2e suites share port 3000.** Let `main.py serve` allow another web port if both must run together.
 - **The long-pull e2e tests don't run in CI** (`H7z1fqDXjRTFnbtg:15` is 126 MB of LFS). Fetch it in CI or record a
   smaller pull with deaths past the cutoff.
 - **The pull rail lists only loaded pulls** until the night overview exists.

@@ -48,8 +48,7 @@ export default async function globalSetup(): Promise<void> {
   const info = await health();
   if (!info.features?.sign_in) {
     throw new Error(
-      `The API at ${HOSTED_API} has no sign-in: the hosted suite needs the dev loop (\`mise run dev:all\`), not ` +
-        "`main.py serve` (that is `mise run test:e2e:local`).",
+      `The API at ${HOSTED_API} has no sign-in: the hosted suite needs the dev loop (\`mise run dev:all\`).`,
     );
   }
   mkdirSync(AUTH_DIR, { recursive: true });
