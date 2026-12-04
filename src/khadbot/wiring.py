@@ -93,7 +93,16 @@ def findings_store() -> FindingsStore:
         except ImportError as exc:
             raise ConfigurationError(missing_group_message("hosted", "Hosted mode")) from exc
         return PostgresFindingsStore(get_pool())
-    return SqliteFindingsStore(Path(EncounterConfig().data_dir) / "khadbot.sqlite")
+    return local_findings_store()
+
+
+def local_findings_store(data_dir: Path | str | None = None) -> SqliteFindingsStore:
+    """
+    The local SQLite findings file, ``khadbot.sqlite`` under ``data_dir`` (default ``KHADBOT_DATA_DIR``), whatever
+    the mode: for a caller that serves a given data directory, such as the API built over one.
+    """
+    root = Path(data_dir) if data_dir is not None else Path(EncounterConfig().data_dir)
+    return SqliteFindingsStore(root / "khadbot.sqlite")
 
 
 def read_model_projector() -> ReadModelProjector | None:

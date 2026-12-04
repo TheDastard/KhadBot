@@ -97,3 +97,8 @@ def test_verify_check_rejects_a_wrong_briefing_number(synth_dataset):
     assert claim != line["text"]
     finding = Finding(id="brief-1", claim=claim, refs=line["refs"], confidence="high", scope="cross_pull")
     assert check_finding(finding, ds.ctx.data) == "unsupported number 977"
+
+
+def test_findings_default_to_the_sqlite_file_under_the_data_dir(tmp_path):
+    findings = create_app(mode="local", data_dir=tmp_path).state.ctx.findings
+    assert findings.db_path == tmp_path.resolve() / "khadbot.sqlite"

@@ -122,3 +122,18 @@ def test_default_store_is_postgres_in_hosted_mode(monkeypatch):
     store = wiring.findings_store()
     assert isinstance(store, PostgresFindingsStore)
     assert len(FakePool.instances) == 1
+
+
+def test_local_findings_store_is_the_sqlite_file_under_a_given_dir_in_any_mode(monkeypatch, tmp_path):
+    monkeypatch.setenv("KHADBOT_MODE", "hosted")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:fake@db/x")
+    store = wiring.local_findings_store(tmp_path)
+    assert store.db_path == tmp_path / "khadbot.sqlite"
+    assert FakePool.instances == []
+
+
+def test_local_findings_store_defaults_to_the_data_dir(monkeypatch, tmp_path):
+    monkeypatch.setenv("KHADBOT_DATA_DIR", str(tmp_path))
+    default = wiring.findings_store()
+    assert isinstance(default, SqliteFindingsStore)
+    assert wiring.local_findings_store().db_path == default.db_path == tmp_path / "khadbot.sqlite"

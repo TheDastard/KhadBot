@@ -61,7 +61,7 @@ from khadbot.api.views import ApiContext, ApiError
 from khadbot.blizzard import BlizzardClient
 from khadbot.config import ApiConfig, AuthConfig, BlizzardConfig, EncounterConfig
 from khadbot.encounter.evidence import EncounterData
-from khadbot.encounter.findings import FindingsStore, SqliteFindingsStore
+from khadbot.encounter.findings import FindingsStore
 from khadbot.storage import BlobStore, local_blob_store
 
 if TYPE_CHECKING:
@@ -131,7 +131,7 @@ def create_app(
     if data is None:
         data = wiring.encounter_data(blobs)
     if findings is None:
-        findings = SqliteFindingsStore(root / "khadbot.sqlite")
+        findings = wiring.local_findings_store(root)
 
     owned_blizzard = BlizzardClient.from_config(BlizzardConfig()) if icon_source is None else None
     source = icon_source or owned_blizzard
