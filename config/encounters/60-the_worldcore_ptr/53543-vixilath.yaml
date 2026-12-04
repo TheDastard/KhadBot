@@ -1,0 +1,322 @@
+# Vixilath, fourth boss of The Worldcore (NPC 266400).
+# Open gaps for this file are tracked under "Vixilath (53543), Heroic" in
+# docs/encounter/follow-ups/worldcore.md.
+#
+# First pass from the patch 12.2 PTR: the 12.2.0.71269 Dungeon Journal and 11 Heroic pulls of
+# 26GPx4n7ChL9K8Tp (fights 27 to 37, about 27 minutes, no kill). Counts in comments are over those 11
+# pulls. Five pulls wiped to the first Omega Beam (47 s) and three to the second (about 218 s); the
+# furthest got Vixilath to 56% (pull 35, 218 s) and the longest lasted 294 s (pull 33, 58%). Boss health
+# is read from Vixilath's own casts, since WarcraftLogs gives no boss percentage for these pulls. No guide
+# existed when it was drafted, so every rule and threshold here is a judgement on the logs, to be checked
+# once guides and kills exist.
+#
+# Ability IDs are the ones WarcraftLogs records, which are often not the journal's spell IDs (Omega Beam's
+# blasts, Unstable Energy's debuffs, the carried munitions and the shell that hits players differ; the
+# comments give both). Entries list the difficulties they have been checked on.
+#
+# Failures are charged to the player hit, except Volatile Detonation (per_cluster, blamed on nobody),
+# Cosmic Collision (soak_count_lt) and Void Spit (not_interrupted), which charge no one.
+encounter_id: 53543
+# WCL's PTR encounter ID; the journal gives 3543, likely the live ID (follow-ups, raid-wide).
+name: Vixilath
+zone: {id: 60, name: "The Worldcore (PTR)"}
+file_version: 1
+
+# One stage: neither the journal nor WarcraftLogs lists any. Vixilath runs one loop from the pull: Unstable
+# Energy at 7 s, Voidclaw Slam at 9 s and every 20 s, Cosmic Collision at 22 s and every 42 s, Unstable
+# Energy every 37 s after the first; Omega Beam whenever his energy fills (cast at 47 s, then 215 to 221 s).
+# The Titanstrike Cannons open at about 21 s, 98 s, 188 s and 266 s.
+phases:
+  - id: p1
+    name: Vixilath
+    difficulties: [heroic]
+    start: {trigger: pull}
+
+mechanics:
+  # -- Omega Beam ------------------------------------------------------------------------------
+  - id: omega_beam
+    name: Omega Beam
+    verified: false
+    description: >-
+      Ten seconds of raid-wide blasts when Vixilath's energy fills, survivable only inside an Aegisguard
+      Canister's zone. Each player hit without the canister's protection fails, charged to that player.
+    # Cast 1308392 (journal ID, an 8 s begincast) and the raid-wide blasts 1323976, every 0.5 s for 10 s.
+    # 15 beams, 122 killing blows. The 8 beams with no canister fired before them wiped the raid (pulls
+    # 27, 28, 29, 31 and 34 at 47 s; 30, 32 and 35 at about 218 s) and charge every player hit: 157 of the
+    # 177 failures. The 7 covered beams were survived, with 1 to 6 players outside the zone (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1308392, 1323976]
+    kind: avoidable
+    failure: {rule: hit_without_aura, aura_ids: [1308611]}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: omega_beam_frontal
+    name: Omega Beam (frontal)
+    verified: false
+    description: >-
+      The beam itself, aimed ahead of Vixilath and taken by his tank. Anyone else it hits fails, once per
+      beam, charged to the player hit.
+    # Frontal 1308394 (journal ID), hit and debuff. One tank takes all 20 ticks (Bentwo, Pjer on pull 37);
+    # 45 failures: 0 to 6 other players per beam, but 17 on pull 36. 16 killing blows. The boss stops
+    # swinging 8 s before the beam, so the aggro look-back is 20 s.
+    difficulties: [heroic]
+    ability_ids: [1308394]
+    kind: avoidable
+    failure: {rule: hits_on_non_tank, ms: 20000}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: aegisguard_canister
+    name: Aegisguard Canister
+    verified: false
+    description: "Damage-reduction zone from a fired Aegisguard Canister; the raid stands in it for Omega Beam."
+    # The zone's aura on players, 1308611 (journal 1308611 for the aura; 1308949 is the journal's munition).
+    # 334 applications on 6 pulls, about 11 s each, applied 1 to 11 s before the beam. It also logs 10
+    # zero-damage hits.
+    difficulties: [heroic]
+    ability_ids: [1308611]
+    kind: debuff
+    severity: low
+
+  # -- Cannons and munitions -------------------------------------------------------------------
+  - id: heat_vent
+    name: Heat Vent
+    verified: false
+    description: >-
+      Raid-wide fire from both open Titanstrike Cannons until munitions seal them. It is not counted as a
+      failure.
+    # Damage 1308564 (the journal's aura is 1308563) from the two Titanstrike Cannons (NPC 268255,
+    # instances 1 and 2). 23 vents, open 8 to 29 s; 28 s looks like the cap, reached by 11. 12 killing
+    # blows. How long a vent stays open is the raid's failure, which no rule counts yet (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1308564]
+    kind: unavoidable
+    cluster_window_ms: 3000
+    severity: medium
+
+  - id: munitions
+    name: Carried munitions
+    verified: false
+    description: "A player carrying an Aegisguard Canister, Colossal Titanshell or Realmbreaker Round to a cannon."
+    # Carrier auras from the Munitions Cache, logged with the carrier as source: Aegisguard Canister
+    # 1309276, Colossal Titanshell 1309278 and Realmbreaker Round 1309262 (the journal's munitions are
+    # 1308949, 1309014 and 1309011). 46 carries, 1 to 60 s each.
+    difficulties: [heroic]
+    ability_ids: [1309276, 1309278, 1309262]
+    kind: debuff
+    severity: low
+
+  - id: titanic_resistance
+    name: Titanic Resistance
+    verified: false
+    description: "DoT on a player who used a cache or cannon, barring them from using another."
+    # Debuff 1308923 (journal ID) and its DoT 1308924. 68 applications on 10 pulls.
+    difficulties: [heroic]
+    ability_ids: [1308923, 1308924]
+    kind: debuff
+    severity: low
+
+  - id: volatile_detonation
+    name: Volatile Detonation
+    verified: false
+    description: >-
+      Carried munitions exploding when struck or left too long, a fire DoT on the whole raid. Each
+      detonation is a failure, charged to no one: the logs don't say what set it off.
+    # Journal ID 1312103 matches; logged with the carrier as source (5 players over the night). 13
+    # detonations on 8 pulls, 8 to 26 players hit each, 3 killing blows. 3 followed a Dark Force hit on
+    # the carrier; the rest came with no recorded hit on the carrier, so an Umbral Formation collision or
+    # expiry (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1312103]
+    kind: avoidable
+    failure:
+      rule: per_cluster
+      blame: {by: nobody}
+    cluster_window_ms: 3000
+    severity: high
+
+  - id: colossal_titanshell
+    name: Colossal Titanshell (on players)
+    verified: false
+    description: >-
+      A fired Colossal Titanshell that hits players instead of Vixilath, raising their damage taken. Each
+      player hit fails, charged to that player.
+    # 1335081 (the journal's shell is 1308577), from the Environment: 14 hits on 6 players over 4 pulls,
+    # 8 of them with the vulnerability debuff.
+    difficulties: [heroic]
+    ability_ids: [1335081]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: realmbreaker_round
+    name: Realmbreaker Round
+    verified: false
+    description: "Fired Realmbreaker Round: a raid-wide hit, knock-back and DoT that lets players break Umbral Formations."
+    # Hit 1308621 (journal ID) from the Environment and Destabilize 1310059 (journal ID) from the cannons.
+    # Fired once on pulls 30, 32 and 33 (121 to 131 s); each cleared most formations (umbral_formation).
+    difficulties: [heroic]
+    ability_ids: [1308621, 1310059]
+    kind: unavoidable
+    severity: low
+
+  # -- Umbral Formations -----------------------------------------------------------------------
+  - id: umbral_formation
+    name: Umbral Formation
+    verified: false
+    description: "Raid-wide pulses from every Umbral Formation left standing. It is not counted as a failure."
+    # Pulses 1307586 (journal ID) and the seed debuff 1307527 that Voidclaw Slam leaves on the tank. The
+    # largest damage source (764M, 28 killing blows). Pulses per player rise from 22 per 20 s at 20 s to
+    # 151 on pull 35, which fired no Realmbreaker Round; the pulls that fired one dropped back to 14 to 42
+    # (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1307527, 1307586]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  # -- Unstable Energy -------------------------------------------------------------------------
+  - id: unstable_energy
+    name: Unstable Energy
+    verified: false
+    description: "6 s DoT on two or three players that ends in a Void Eruption and a new Umbral Formation."
+    # Cast 1307616 (journal ID), the DoT 1307622 and the debuffs 1324208 (2 players, first cast),
+    # 1324212 (3 players after) and 1324214 (4 players, 232 s on pull 33), none of them in the journal.
+    difficulties: [heroic]
+    ability_ids: [1307616, 1307622, 1324208, 1324212, 1324214]
+    kind: debuff
+    severity: low
+
+  - id: void_eruption
+    name: Void Eruption
+    verified: false
+    description: >-
+      Burst around each Unstable Energy player as the DoT ends. A player hit by more than one burst stood
+      near another carrier: a failure charged to that player.
+    # Journal ID 1308081 (1307630 in the journal is the trigger). 39 eruptions, 113 hits: 93 on carriers,
+    # 20 on bystanders. The carrier's own burst lands 1 to 31 ms after the debuff ends, so hit_without_aura
+    # would charge almost every carrier; only double hits are counted (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1308081]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 1}
+    cluster_window_ms: 1000
+    severity: low
+
+  # -- Cosmic Collision ------------------------------------------------------------------------
+  - id: cosmic_collision
+    name: Cosmic Collision
+    verified: false
+    description: >-
+      Star crashing onto a marked player, its damage split among everyone under it. An impact shared by
+      fewer than 10 players is a failure, charged to no one.
+    # Cast and marker 1308158 (journal ID) and the impact 1308353 (journal ID), about 12M before the
+    # split. 32 impacts, 23 killing blows: 21 shared by 13 to 23 players, none of them lethal; 11 by 1 to
+    # 12 players, 7 of them lethal. Fewer than 10 counts 7 impacts; the line is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1308158, 1308353]
+    kind: soak
+    failure: {rule: soak_count_lt, value: 10}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: cosmic_miasma
+    name: Cosmic Miasma
+    verified: false
+    description: >-
+      Growing patch of darkness left by each Cosmic Collision. A player hit more than twice in one
+      occurrence stayed in: a failure charged to that player.
+    # Journal ID 1308363 matches (hit and debuff). Ticks every 1 s. Per player and occurrence (2 s
+    # window), 226 of 477 runs are one tick and 134 two; more than two is the guessed line (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1308363]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 2}
+    cluster_window_ms: 2000
+    severity: medium
+
+  # -- Tanking ---------------------------------------------------------------------------------
+  - id: voidclaw_slam
+    name: Voidclaw Slam
+    verified: false
+    description: >-
+      Tank hit that leaves the tank taking more damage from the next Slam. A Slam landing on a tank who
+      still carries that debuff means the tanks didn't swap: a failure charged to the tank hit.
+    # Cast and physical hit 1307463 (journal ID), shadow hit 1307469 and the debuff 1307480, which lasts
+    # 19.5 to 22 s while Slams come every 20 s. 12 failures over 70 Slams: 6 refreshed the debuff and 6
+    # landed 0 to 2 ms before it expired (follow-ups). The debuff is logged after the hit that applies it,
+    # so a swap is not charged.
+    difficulties: [heroic]
+    ability_ids: [1307463, 1307469, 1307480]
+    kind: debuff
+    failure: {rule: hit_while_aura, aura_ids: [1307480]}
+    cluster_window_ms: 2000
+    severity: medium
+
+  # -- Adds ------------------------------------------------------------------------------------
+  - id: void_spit
+    name: Void Spit
+    verified: false
+    description: >-
+      Interruptible bolt and slowing DoT from each Winged Horror. Each cast that is not interrupted is a
+      failure, charged to no one.
+    # Journal ID 1312261 matches (cast, hit and DoT). Winged Horrors (NPC 270849) arrive from 31 to 41 s,
+    # 2 to 12 per pull. 213 casts begun, 52 interrupted, 130 completed; 26 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1312261]
+    kind: interrupt
+    failure: {rule: not_interrupted}
+    severity: medium
+
+  - id: dark_force
+    name: Dark Force
+    verified: false
+    description: >-
+      Orb a Winged Horror sends at a player, detonating any munitions they carry. Hits on carriers aren't
+      counted yet: the logs drop the carry before the hit.
+    # Journal ID 1312407 matches; no cast is logged. 40 hits on 14 players over 10 pulls; 3 hit carriers
+    # and each set off a Volatile Detonation, but the carry aura is removed 20 ms before the hit, so
+    # hit_while_aura on it never fires (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1312407]
+    kind: unavoidable
+    cluster_window_ms: 1000
+    severity: medium
+
+  - id: frantic_leap
+    name: Frantic Leap
+    verified: false
+    description: "A Voidbound Burrower leaps onto its target and stuns them, detonating any munitions they carry."
+    # Cast and stun 1312506 (journal ID) and the hit 1312521. Voidbound Burrowers (NPC 270850; 276338 on
+    # pull 27 only) arrive from 34 to 73 s, up to 26 per pull. 15 leaps, 28 hits; none on a carrier, so no
+    # failure (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1312506, 1312521]
+    kind: debuff
+    cluster_window_ms: 1000
+    severity: low
+
+  - id: shadowclaw
+    name: Shadowclaw
+    verified: false
+    description: "A Voidbound Burrower's claw on the player it is attacking. It is not counted as a failure."
+    # Journal ID 1326911 matches. 154 casts, 142 hits on 23 players, 7 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1326911]
+    kind: unavoidable
+    severity: low
+
+damage_windows:
+  - id: omega_beam
+    name: Omega Beam
+    # Blasts 1323976 every 0.5 s for 10 s; a 2 s window keeps one beam as one occurrence. 15 occurrences.
+    # expected_defensive_cooldowns is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1323976]
+    cluster_window_ms: 2000
+    expected_defensive_cooldowns: 1
+
+ignored_abilities:
+  - {ability_id: 1, name: Melee, difficulties: [heroic]}   # Vixilath on the tanks, Burrowers on their targets
