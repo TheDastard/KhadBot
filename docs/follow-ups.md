@@ -77,8 +77,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   estimate. The usage ledger already holds cached and cache-write tokens per call.
 - **Choose the analyst model and the quota.** The worker uses whatever `ANALYST_MODEL` or the provider setting names;
   `KHADBOT_REVIEWS_PER_DAY` defaults to 10 until the real numbers are set.
-- **`jobs.reviews.analyst_model_id` repeats `llm_factory`'s provider and model resolution** so the API can name the
-  model without building a client. Move it into `llm_factory` (one function both use) so they cannot drift.
 - **A running review can't be cancelled.** It stops only at the next model call's progress report; the cancel route
   answers 404 for review jobs.
 

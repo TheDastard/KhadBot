@@ -12,7 +12,7 @@ Pull reviews, hosted mode (mounted with the job queue; sets ``features.reviews``
   route.
 
 The cache key is the one the worker computes (``review_graph.pull_cache_key``) with the analyst model from the
-configuration (``jobs.reviews.analyst_model_id``); the job carries that model so a worker configured otherwise fails
+configuration (``llm_factory.resolve_model``); the job carries that model so a worker configured otherwise fails
 the job before any model call.
 """
 
@@ -28,6 +28,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 
+from khadbot import llm_factory
 from khadbot.api.deps import ACCESS_BUDGET_RESPONSE, Caller, SignedIn, csrf, readable_report
 from khadbot.api.jobs import Queue, job_view, request_eta
 from khadbot.api.routes import Ctx
@@ -46,7 +47,7 @@ from khadbot.encounter.analyst import estimate_review_cost
 from khadbot.encounter.analyst.review_graph import pull_cache_key, review_prompt_version
 from khadbot.encounter.models import Depth
 from khadbot.jobs.queue import JobQueue
-from khadbot.jobs.reviews import REVIEW_WINDOW, analyst_model_id, quota_from
+from khadbot.jobs.reviews import REVIEW_WINDOW, quota_from
 from khadbot.jobs.reviews import ReviewQuota as QuotaState
 from khadbot.jobs.specs import ReviewPull
 from khadbot.jobs.status import JobRecord
@@ -80,7 +81,7 @@ def _inspect(ctx: ApiContext, code: str, fight: int, depth: Depth) -> _Inspected
     with ctx.lock:
         ctx.records(code, fight)  # 404 pull_not_found / report_not_found
         pull_key = f"{code}:{fight}"
-        model = analyst_model_id()
+        model = llm_factory.resolve_model(role="analyst").model
         key = pull_cache_key(ctx.data, pull_key, model_id=model, version=review_prompt_version(), depth=depth)
         hit = ctx.findings.get(key)
         estimate = estimate_review_cost([pull_key], ctx.data)

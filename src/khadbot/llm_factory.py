@@ -7,7 +7,7 @@ Provider is resolved from: argument > LLM_PROVIDER env var > 'ollama'
 """
 
 import logging
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from langchain_core.language_models import BaseChatModel
 
@@ -64,6 +64,31 @@ def fake_provider_roles() -> list[str]:
     return roles
 
 
+@dataclass(frozen=True)
+class ModelChoice:
+    """The provider and model name ``get_llm`` would build for a call, worked out without building anything."""
+
+    provider: str
+    model: str
+
+
+def resolve_model(provider: str | None = None, *, role: str | None = None) -> ModelChoice:
+    """
+    The provider and model that ``get_llm(provider, role=role)`` builds, without a client or a key, so callers can
+    name the model (a findings cache key, a price) without building it.
+
+    Provider: argument > role override (LLM_PROVIDER_<ROLE>) > LLM_PROVIDER. Model: the role's <ROLE>_MODEL, else the
+    provider's own model setting. A provider with no model setting (the fake one, or an unknown name) is named by the
+    provider, and a role's model override does not apply to it.
+    """
+    llm_cfg = get_config().llm
+    chosen = provider or llm_cfg.role_providers.get(role or "") or llm_cfg.provider.value
+    if chosen not in _MODEL_PROVIDERS:
+        return ModelChoice(chosen, chosen)
+    own: str = getattr(llm_cfg, f"{chosen}_model")
+    return ModelChoice(chosen, llm_cfg.role_models.get(role or "") or own)
+
+
 def get_llm(provider: str | None = None, *, role: str | None = None) -> BaseChatModel:
     """
     Initialize and return a chat model for the given provider.
@@ -87,10 +112,10 @@ def get_llm(provider: str | None = None, *, role: str | None = None) -> BaseChat
     cfg = get_config()
     llm_cfg = cfg.llm
 
-    provider = provider or llm_cfg.role_providers.get(role or "") or llm_cfg.provider.value
-    model_override = llm_cfg.role_models.get(role or "")
-    if model_override and provider in _MODEL_PROVIDERS:
-        llm_cfg = replace(llm_cfg, **{f"{provider}_model": model_override})
+    choice = resolve_model(provider, role=role)
+    provider = choice.provider
+    if provider in _MODEL_PROVIDERS:
+        llm_cfg = replace(llm_cfg, **{f"{provider}_model": choice.model})
     logger.debug(f"Initializing LLM for provider: {provider}")
 
     if provider == "fake":

@@ -34,7 +34,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel
 
-from khadbot import wiring
+from khadbot import llm_factory, wiring
 from khadbot.auth.errors import WclSignInRequiredError, WclUnavailableError
 from khadbot.encounter.analyst import ModelMismatchError, UsageCallback, review_pull
 from khadbot.encounter.analyst.graph import STEP_BUDGETS
@@ -47,7 +47,6 @@ from khadbot.encounter.models import IngestResult, Pull, PullFindings
 from khadbot.encounter.records_store import ReadModelProjector
 from khadbot.encounter.store import EventStore
 from khadbot.jobs.progress import NullProgress, Progress, PullDescriber, PullInfo
-from khadbot.jobs.reviews import analyst_model_id
 from khadbot.jobs.specs import AppAuth, Auth, IngestReport, JobSpec, ProcessPull, ReviewPull, UserAuth
 from khadbot.jobs.usage import UsageLedger, record_llm_usage
 from khadbot.wcl.client import WarcraftLogsClient
@@ -400,7 +399,7 @@ async def run_review_pull(
                 report_code=spec.pull_key.rpartition(":")[0],
             )
 
-    callback = UsageCallback(on_call, default_model=spec.model or analyst_model_id())
+    callback = UsageCallback(on_call, default_model=spec.model or llm_factory.resolve_model(role="analyst").model)
     out = await review_pull(
         spec.pull_key,
         depth=spec.depth,

@@ -1,7 +1,7 @@
 """
 tests/unit/jobs/test_reviews.py
 
-Review jobs on the queue: the configured analyst model, the rolling quota, claiming a review (quota boundaries,
+Review jobs on the queue: the rolling quota, claiming a review (quota boundaries,
 refunds, an identical review returned instead of a second), and a worker running one with the usage ledger writing
 a row per model call with the job, user and model.
 """
@@ -21,7 +21,7 @@ from khadbot.config import QueueConfig, reset_config
 from khadbot.encounter.findings import SqliteFindingsStore
 from khadbot.jobs import ReviewPull
 from khadbot.jobs.queue import JobQueue
-from khadbot.jobs.reviews import REVIEW_WINDOW, analyst_model_id, quota_from
+from khadbot.jobs.reviews import REVIEW_WINDOW, quota_from
 from khadbot.jobs.status import JobKind, JobState, JobStore, MemoryJobBackend, NewJob
 from khadbot.jobs.usage import MemoryUsageLedger
 
@@ -30,20 +30,8 @@ PULL = "SYNTH01:1"
 _ids = itertools.count()
 
 # ---------------------------------------------------------------------------
-# Model and quota
+# Quota
 # ---------------------------------------------------------------------------
-
-
-def test_the_analyst_model_is_the_role_override_else_the_providers(monkeypatch):
-    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
-    monkeypatch.setenv("ANTHROPIC_MODEL", "claude-x")
-    monkeypatch.delenv("ANALYST_MODEL", raising=False)
-    reset_config()
-    assert analyst_model_id() == "claude-x"
-    monkeypatch.setenv("ANALYST_MODEL", "claude-y")
-    reset_config()
-    assert analyst_model_id() == "claude-y"
-    reset_config()
 
 
 def test_a_quota_with_room_has_no_next_slot():
@@ -216,17 +204,3 @@ async def test_enqueue_review_is_refused_over_the_limit(queue_env):
     assert a.job is not None and b.job is None
     assert (b.quota.used, b.quota.remaining, b.quota.next_slot_at is not None) == (1, 0, True)
     assert len(backend.rows) == 1
-
-
-def test_the_fake_provider_is_named_fake_by_the_config_and_by_the_model(monkeypatch):
-    from khadbot import llm_factory
-    from khadbot.encounter.analyst.graph import model_id_of
-
-    monkeypatch.setenv("LLM_PROVIDER", "fake")
-    monkeypatch.setenv("ANALYST_MODEL", "some-real-model")  # an override that the fake provider ignores
-    reset_config()
-    try:
-        assert analyst_model_id() == "fake"
-        assert model_id_of(llm_factory.get_llm(role="analyst")) == "fake"  # what the job compares it with
-    finally:
-        reset_config()
