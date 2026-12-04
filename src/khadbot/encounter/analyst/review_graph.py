@@ -16,6 +16,7 @@ Also the cost estimate printed before a review.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import operator
 from dataclasses import dataclass
@@ -138,8 +139,11 @@ def pull_cache_key(data: EncounterData, pull_key: str, *, model_id: str, version
 
 
 async def plan_scope_node(state: ReviewState, config: RunnableConfig) -> dict[str, Any]:
-    run = _review(config)
-    req = state["request"]
+    # Pull and digest lookups and findings reads block, so they run off the event loop.
+    return await asyncio.to_thread(_plan_scope, _review(config), state["request"])
+
+
+def _plan_scope(run: ReviewRun, req: AnalysisRequest) -> dict[str, Any]:
     requested = list(dict.fromkeys(req.pulls))
     pulls = [p for p in requested if run.data.pull(p) is not None]
     unknowns = [f"pull {p} is not ingested" for p in requested if p not in pulls]
@@ -171,12 +175,19 @@ async def analyze_pull_node(state: PullTask, config: RunnableConfig) -> dict[str
     )
     analyst_run = make_run(run.data, run.model, version, build_analyst_tools())
     report = await invoke(pull_req, analysis_config(pull_req, analyst_run, config))
+    # The cache key reads the digest and the findings write hits the store, so both run off the event loop.
+    return await asyncio.to_thread(_keep_pull_findings, run, pull, report, version, req.depth)
+
+
+def _keep_pull_findings(
+    run: ReviewRun, pull: str, report: AnalysisReport, version: str, depth: Depth
+) -> dict[str, Any]:
     pf = PullFindings(
         pull_key=pull,
         findings=report.findings,
         unknowns=report.unknowns,
         produced_by=report.produced_by,
-        cache_key=pull_cache_key(run.data, pull, model_id=run.model_id, version=version, depth=req.depth),
+        cache_key=pull_cache_key(run.data, pull, model_id=run.model_id, version=version, depth=depth),
         created_at=now(),
     )
     usable = not report.partial and not any(u.startswith(NO_STRUCTURED_REPORT) for u in report.unknowns)
@@ -212,12 +223,13 @@ async def synthesize_node(state: ReviewState, config: RunnableConfig) -> dict[st
     if not any(pf.findings for pf in collected):
         unknowns = [*state["unknowns"], *(u for pf in collected for u in pf.unknowns)]
         unknowns.append("no findings were produced for the requested pulls" if state["pulls"] else NO_PULLS)
+        hashes = await asyncio.to_thread(lambda: {p: run.data.store.events_hash(p) or "" for p in state["pulls"]})
         produced = ProducedBy(
             model_id=run.model_id,
             prompt_version=synthesis_prompt_version(),
             graph_version=GRAPH_VERSION,
             encfile_hash=None,
-            events_hashes={p: run.data.store.events_hash(p) or "" for p in state["pulls"]},
+            events_hashes=hashes,
         )
         empty = AnalysisReport(
             request_id=req.request_id, findings=[], unknowns=unknowns, partial=False, produced_by=produced
@@ -309,19 +321,23 @@ async def review_pull(
     ``ModelMismatchError`` (before any model call) if ``expected_model_id`` is given and is not the analyst's.
     """
     data = store if isinstance(store, EncounterData) else EncounterData(store)
-    if data.pull(pull_key) is None:
+    if await asyncio.to_thread(data.pull, pull_key) is None:
         raise KeyError(f"pull {pull_key} is not in the event store; ingest it first")
     model = llm_factory.get_llm(role="analyst")
     run = ReviewRun(data=data, findings=findings, model=model, model_id=model_id_of(model))
     if expected_model_id is not None and expected_model_id != run.model_id:
         raise ModelMismatchError(f"the analyst model is {run.model_id}, not the expected {expected_model_id}")
     req = AnalysisRequest(request_id=uuid4().hex, question=STANDARD_REVIEW_QUESTION, pulls=[pull_key], depth=depth)
-    key = pull_cache_key(data, pull_key, model_id=run.model_id, version=review_prompt_version(), depth=depth)
-    hit = findings.get(key)
+    hit = await asyncio.to_thread(_cached_findings, run, pull_key, review_prompt_version(), depth)
     if hit is not None and not hit.flagged:
         return PullReview(hit, cached=True, partial=False)
     out = await analyze_pull_node({"request": req, "pull": pull_key}, _review_config(req, run, callbacks=callbacks))
     return PullReview(out["fresh"][0], cached=False, partial=bool(out["partial_pulls"]))
+
+
+def _cached_findings(run: ReviewRun, pull_key: str, version: str, depth: Depth) -> PullFindings | None:
+    key = pull_cache_key(run.data, pull_key, model_id=run.model_id, version=version, depth=depth)
+    return run.findings.get(key)
 
 
 async def review(

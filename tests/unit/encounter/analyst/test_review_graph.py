@@ -2,8 +2,9 @@
 tests/unit/encounter/analyst/test_review_graph.py
 
 The review graph on SYNTH01 with a reactive fake model: per-pull analysis is cached, each cache-key
-input invalidates it, the concurrency cap holds, flagged findings are excluded and regenerated, and
-the synthesis only gets compare_pulls and submit_report. Also the no-LLM cost estimate.
+input invalidates it, the concurrency cap holds, store lookups stay off the event loop, flagged findings
+are excluded and regenerated, and the synthesis only gets compare_pulls and submit_report. Also the
+no-LLM cost estimate.
 
 The fake answers from the prompt it is given, because parallel pull analyses interleave and a scripted
 reply list would hand replies to the wrong pull. It tells the three kinds of call apart by prompt:
@@ -12,11 +13,13 @@ per-pull analysis ("The question is about pull X"), synthesis ("combining findin
 
 from __future__ import annotations
 
+import threading
 from types import SimpleNamespace
 
 import pytest
 from helpers.encounter.findings import make
 from helpers.encounter.review_fakes import P1, P2, kind_of, query, respond
+from helpers.encounter.threads import record_threads
 from helpers.fake_llm import ReactiveFakeModel
 from langchain_core.messages import AIMessage, SystemMessage
 
@@ -29,6 +32,7 @@ from khadbot.encounter.analyst.review_graph import (
     estimate_review_cost,
     render_findings,
     review,
+    review_pull,
 )
 from khadbot.encounter.findings import SqliteFindingsStore
 from khadbot.encounter.models import AnalysisRequest
@@ -198,6 +202,18 @@ async def test_concurrency_cap_is_respected(role_fakes, findings, synth_data, mo
     await review(request(P1, P2), store=synth_data, findings=findings)
 
     assert fake.peak == expected_peak
+
+
+async def test_review_lookups_run_off_the_event_loop(model, findings, synth_data, monkeypatch):
+    calls = record_threads(monkeypatch, synth_data, "pull", "digest", "records")
+    stored = record_threads(monkeypatch, findings, "get", "put")
+
+    await review(request(P1, P2), store=synth_data, findings=findings)
+    await review_pull(P1, store=synth_data, findings=findings)
+
+    calls += stored
+    assert {name for name, _ in calls} == {"pull", "digest", "records", "get", "put"}
+    assert [name for name, ident in calls if ident == threading.get_ident()] == []
 
 
 # ===========================================================================

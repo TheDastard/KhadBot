@@ -88,7 +88,9 @@ section 6 of the [design plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE
   the report carries the pulls' unknowns.
 - **Concurrency**: `review` passes `max_concurrency=EncounterConfig.analyst_max_concurrency` in the run config;
   the per-pull `Send` tasks respect it. Per-pull runs are traced as `encounter_analyst` children of
-  `encounter_review`.
+  `encounter_review`. The pulls share one event loop, so nodes run their pull, digest, records, events-hash and
+  findings-store work through `asyncio.to_thread` (query tools already run in LangChain's executor); a slow lookup
+  in one pull never stalls another pull's model stream.
 - **Usage**: `UsageCallback` (`analyst/usage.py`), passed to `review_pull(callbacks=...)`, reports each model call's
   `usage_metadata` and reported model name to a sink; the review job's sink writes the usage ledger.
 - **Cost estimate** (`estimate_review_cost`): `sum(len(rendered digest) / 4)` over the pulls plus

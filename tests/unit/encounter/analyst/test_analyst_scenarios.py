@@ -13,10 +13,12 @@ not called again" is asserted by scripting exactly the expected turns.
 from __future__ import annotations
 
 import json
+import threading
 from typing import Any
 from uuid import uuid4
 
 import pytest
+from helpers.encounter.threads import record_threads
 from helpers.fake_llm import FakeToolModel, make_fake
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
@@ -382,3 +384,21 @@ def test_model_id_of():
     assert analyst.model_id_of(Named()) == "llama-3.3-70b-versatile"
     assert analyst.model_id_of(Modeled()) == "qwen3:8b"
     assert analyst.model_id_of(object()) == "object"
+
+
+# ===========================================================================
+# Event loop
+# ===========================================================================
+
+
+async def test_scope_and_verify_lookups_run_off_the_event_loop(script, synth_data, monkeypatch):
+    calls = record_threads(monkeypatch, synth_data, "pull", "digest", "records")
+    hashes = record_threads(monkeypatch, synth_data.store, "events_hash")
+    script(submit(("Alphadps died to Synth Swirl at 8.0s with 40,000 overkill.", [D1])))
+
+    report = await run_analysis(request(P1), store=synth_data)
+
+    assert not report.rejected
+    calls += hashes
+    assert {name for name, _ in calls} == {"pull", "digest", "records", "events_hash"}
+    assert [name for name, ident in calls if ident == threading.get_ident()] == []

@@ -24,6 +24,7 @@ Prompt texts live in prompts.py. ``review`` (review_graph.py) fans this graph ou
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal, TypedDict
 from uuid import UUID
@@ -166,7 +167,11 @@ def _finding_scope(refs: list[str]) -> Literal["pull", "cross_pull"]:
 
 
 async def scope_node(state: AnalystState, config: RunnableConfig) -> dict[str, Any]:
-    run = _run(config)
+    # Pull, digest and records lookups block (store reads, records builds), so they run off the event loop.
+    return await asyncio.to_thread(_scope, _run(config), state)
+
+
+def _scope(run: AnalystRun, state: AnalystState) -> dict[str, Any]:
     req = state["request"]
     pulls = [p for p in dict.fromkeys(req.pulls) if run.data.pull(p) is not None]
     unknowns = [f"pull {p} is not ingested" for p in dict.fromkeys(req.pulls) if p not in pulls]
@@ -228,7 +233,11 @@ def _error_message(call_id: str | None, note: str) -> ToolMessage:
 
 
 async def verify_node(state: AnalystState, config: RunnableConfig) -> dict[str, Any]:
-    run = _run(config)
+    # Resolving refs and the report's provenance reads records, so verify runs off the event loop.
+    return await asyncio.to_thread(_verify, _run(config), state)
+
+
+def _verify(run: AnalystRun, state: AnalystState) -> dict[str, Any]:
     last = state["messages"][-1]
     calls = last.tool_calls if isinstance(last, AIMessage) else []
     submit = next((c for c in calls if c["name"] == SUBMIT_TOOL), None)
