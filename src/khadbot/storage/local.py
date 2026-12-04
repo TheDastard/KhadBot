@@ -3,7 +3,8 @@ storage/local.py
 
 ``LocalBlobStore``: a ``BlobStore`` over a directory, where key ``a/b/c.json`` is the file ``<root>/a/b/c.json``.
 Over ``KHADBOT_DATA_DIR`` it reads and writes exactly the files the path-based caches did, so an existing data
-directory works unchanged. ``atomic_write`` is the write-then-rename every put goes through.
+directory works unchanged. ``atomic_write`` is the write-then-rename every put goes through. Reads and renames go
+through ``storage/windows.py``, so on Windows a reader holding a file open never blocks an overwrite of it.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
+from khadbot.storage import windows
 from khadbot.storage.blob import TMP_SUFFIX, BlobInfo, validate_key, validate_prefix
 
 # ---------------------------------------------------------------------------
@@ -23,10 +25,10 @@ from khadbot.storage.blob import TMP_SUFFIX, BlobInfo, validate_key, validate_pr
 # ---------------------------------------------------------------------------
 
 
-# On Windows, replacing a file that a reader has open, or opening one while it is being replaced, fails with
-# PermissionError (a sharing violation). Both sides hold a file for one read or one rename, so each retries for up
-# to five seconds, starting at 2 ms and doubling to at most 50 ms between tries. A fixed count of doubling retries
-# gave up after about two seconds, which a reader re-reading the same file in a loop could outlast.
+# On Windows, replacing a file that another process opened with a plain ``open``, or that an antivirus or indexer
+# holds, fails with PermissionError (a sharing violation); the store's own reads and renames no longer conflict with
+# each other (``storage/windows.py``). Both sides hold a file for one read or one rename, so each retries for up to
+# five seconds, starting at 2 ms and doubling to at most 50 ms between tries.
 _SHARING_DEADLINE_S = 5.0
 _SHARING_FIRST_DELAY_S = 0.002
 _SHARING_MAX_DELAY_S = 0.05
@@ -49,13 +51,13 @@ def _retry_sharing[T](op: Callable[[], T], *, give_up: Callable[[], bool] = lamb
 def atomic_write(path: Path, data: bytes) -> None:
     """
     Write ``data`` to ``path`` so readers never see a partial file: write a uniquely named sibling ending in
-    ``.tmp``, then ``os.replace`` it onto ``path``. The temporary file is removed if anything fails.
+    ``.tmp``, then rename it onto ``path`` (``windows.replace``). The temporary file is removed if anything fails.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex[:12]}{TMP_SUFFIX}")
     try:
         tmp.write_bytes(data)
-        _retry_sharing(lambda: os.replace(tmp, path))
+        _retry_sharing(lambda: windows.replace(tmp, path))
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -82,7 +84,7 @@ class LocalBlobStore:
         path = self.path(key)
         try:
             # Windows also reports reading a directory as PermissionError; that one is not retried.
-            return _retry_sharing(path.read_bytes, give_up=path.is_dir)
+            return _retry_sharing(lambda: windows.read_bytes(path), give_up=path.is_dir)
         except FileNotFoundError:
             return None
         except (IsADirectoryError, PermissionError):
