@@ -100,6 +100,10 @@ tags:
         description: The Venomous Abyss (zone 53)
         paths:
           - config/encounters/53-the_venomous_abyss/**
+      worldcore:
+        description: The Worldcore (PTR zone 60 until the raid goes live)
+        paths:
+          - config/encounters/60-the_worldcore_ptr/**
 
   # ── The coach agent and the model layer ──────────────────────────────────
   agent:

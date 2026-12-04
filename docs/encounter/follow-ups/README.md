@@ -6,3 +6,4 @@ stays under the doc size limit. Each encounter file's header comment names its r
 | File | Covers |
 |---|---|
 | [venomous-abyss.md](venomous-abyss.md) | The Venomous Abyss (zone 53): each boss's open work, and the raid's game art |
+| [worldcore.md](worldcore.md) | The Worldcore (PTR zone 60): each boss's open work |

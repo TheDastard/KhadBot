@@ -1,0 +1,286 @@
+# Azhemoth, first boss of The Worldcore (NPC 271466; WarcraftLogs still names it "Azerite Elemental").
+# Open gaps for this file are tracked under "Azhemoth (53540), Heroic" in
+# docs/encounter/follow-ups/worldcore.md.
+#
+# First pass from the patch 12.2 PTR: the 12.2.0.71269 Dungeon Journal and 12 Heroic pulls of
+# 26GPx4n7ChL9K8Tp (fights 1 to 12, kill 12; 1, 2, 5 and 10 wiped before 60 s). Counts in comments are over
+# those 12 pulls. No guide existed when it was drafted, so every rule and threshold here is a judgement on
+# the logs, to be checked once guides and live logs exist.
+#
+# Ability IDs are the ones WarcraftLogs records, which are often not the journal's spell IDs (Rupturing
+# Spikes, Crystalline Sling, Crystalline Rebound, Jagged Fists, Radiant Deluge and Crumbled Azerite differ;
+# the comments give both). Entries list the difficulties they have been checked on.
+#
+# Failures are charged to the player hit, except Crystalline Collision (per_cluster, blamed on nobody) and
+# Bonecrumble Slam (debuff_stacks_gt), which charge no one.
+encounter_id: 53540
+# WCL's PTR encounter ID; the journal gives 3540, likely the live ID (follow-ups, raid-wide).
+name: Azhemoth
+zone: {id: 60, name: "The Worldcore (PTR)"}
+file_version: 1
+
+# WarcraftLogs reports no phases for this encounter yet. Stage one is a 32 s loop (Bonecrumble Slam at 5 s,
+# Earthfracture Stomp 12 s, Crystalline Sling 24 s, Rupturing Spikes 28 s), run three times; then
+# Crystalline Rebound (98 s) and Brilliant Ascent (cast at 109 s, 112 s on pull 7), when the adds spawn and
+# stage two starts. Azhemoth lands with Shattering Descent (1311557 cast at 155 to 175 s; landing casts
+# 1311561 and 1311563 about 4.5 s later) and the stage-one loop restarts. The kill saw two Ascents (109 s and
+# 285 s) and two Descents (156 s and 340 s). The triggers are boss casts, but WarcraftLogs marks Azhemoth as
+# a plain NPC on these PTR reports (subType "NPC", not "Boss"), so neither trigger fires on them yet
+# (follow-ups).
+phases:
+  - id: p1
+    name: "Stage One: Crystalline Assault"
+    difficulties: [heroic]
+    start: {trigger: pull}
+  - id: p2
+    name: "Stage Two: Skybound Radiance"
+    difficulties: [heroic]
+    start: {trigger: boss_cast, ability_id: 1311501}   # Brilliant Ascent
+    repeat: true
+  - id: p1_again
+    name: "Stage One: Crystalline Assault (after a Descent)"
+    difficulties: [heroic]
+    start: {trigger: boss_cast, ability_id: 1311557}   # Shattering Descent
+    repeat: true
+
+mechanics:
+  # -- Crystals --------------------------------------------------------------------------------
+  - id: crystalline_sling
+    name: Crystalline Sling
+    verified: false
+    description: >-
+      Azhemoth throws Azerite crystals at marked players, knocking back whoever they hit. Bystanders in a
+      crystal's path should not be hit, but the logs can't tell them apart yet, so no failure is counted.
+    # Cast (1308555), the marker debuff from each Azerite Crystal (NPC 271477; 1308553) and the knock-back hit
+    # (1310225, journal 1310225). 38 Slings, 4 marked players each in the first stage one and 5 after a
+    # Descent. The marker is removed at the cast, 0.2 to 1 s before the hits, so hit_without_aura would charge
+    # every marked player: 32 hits on unmarked players and 7 players hit twice in one Sling (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1308555, 1308553, 1310225]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: crystalline_tremor
+    name: Crystalline Tremor
+    verified: false
+    description: >-
+      Raid-wide hit when a crystal reaches a wall, weaker further from the impact. It is not counted as a
+      failure.
+    # Journal ID 1308609 matches. Every player is hit by each crystal (1,094 hits, 36 occurrences); before
+    # mitigation the hits run from 0.2M to 0.72M with no clean break (median 0.27M, p90 0.46M), so no
+    # hit_amount_gt threshold. 54 killing blows, most in wipes after a Collision.
+    difficulties: [heroic]
+    ability_ids: [1308609]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: crystalline_collision
+    name: Crystalline Collision
+    verified: false
+    description: >-
+      Two crystals meeting blast the whole raid and stun it, usually a wipe. Each collision is a failure,
+      charged to no one: the logs don't say whose crystals met.
+    # Journal ID 1310229 matches (hit, DoT and stun debuff, from the Environment). 10 collisions: one in each
+    # of 9 of the 11 wipes (17 to 21 players hit, 49 killing blows), plus a second on pull 10 that hit one
+    # player. None on the kill.
+    difficulties: [heroic]
+    ability_ids: [1310229]
+    kind: avoidable
+    failure:
+      rule: per_cluster
+      blame: {by: nobody}
+    cluster_window_ms: 3000
+    severity: high
+
+  # -- Raid-wide pressure ----------------------------------------------------------------------
+  - id: earthfracture_stomp
+    name: Earthfracture Stomp
+    verified: false
+    description: "Raid-wide hit plus a 30 s DoT every stage-one loop. It is not counted as a failure."
+    # Journal ID 1310265 matches. The DoT ticks every 3 s for 30 s and the next Stomp lands 32 s later, so it
+    # is continuous raid damage through stage one, not a damage window: the largest damage source (1.07B
+    # over the 12 pulls), 24 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1310265]
+    kind: unavoidable
+    severity: medium
+
+  # -- Rupturing Spikes and Fractured Earth ----------------------------------------------------
+  - id: rupturing_spikes
+    name: Rupturing Spikes
+    verified: false
+    description: "DoT on several marked players; a spike erupts under each when it ends."
+    # Cast 1310959 (journal 1310958) and the 6 s DoT 1310960 on 4 players per cast (116 applications).
+    difficulties: [heroic]
+    ability_ids: [1310959, 1310960]
+    kind: debuff
+    severity: low
+
+  - id: rupturing_spikes_eruption
+    name: Rupturing Spikes (eruption)
+    verified: false
+    description: >-
+      Spike erupting under each marked player as their DoT ends. A player hit by more than one eruption at once
+      stood too close to another marked player: a failure charged to that player.
+    # Eruption 1310964. 28 eruptions, 125 hits: 7 players hit twice (all on the kill) and 19 hits on unmarked
+    # players. Only the doubles are counted: hit_without_aura on the DoT (1310960) charged 25 on the kill,
+    # since most marked players' own eruption lands 10 to 150 ms after the DoT's removal (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1310964]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 1}
+    cluster_window_ms: 1000
+    severity: medium
+
+  - id: fractured_earth
+    name: Fractured Earth
+    verified: false
+    description: >-
+      Fissures left by Stomp and the spikes, ticking every second on players inside. A player hit more than
+      twice in one occurrence stayed in: a failure charged to that player.
+    # Journal ID 1310268 matches, from the Environment. Ticks every 1 s. Per player and occurrence (2 s
+    # window), 148 of 310 runs are one tick, someone walking through; more than two ticks is the guessed line
+    # (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1310268]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 2}
+    cluster_window_ms: 2000
+    severity: low
+
+  # -- Tanking ---------------------------------------------------------------------------------
+  - id: bonecrumble_slam
+    name: Bonecrumble Slam
+    verified: false
+    description: >-
+      Tank hit that leaves the tank taking more damage from the next Slam. A second stack means the tanks
+      didn't swap: one failure per occurrence, charged to no one.
+    # Cast and physical hit 1313406 (journal ID), fire hit 1313412 and the debuff 1313417, which lasts 50 s
+    # while Slams come every 32 s. The two tanks alternate on the kill; a second stack landed 7 times, on 7
+    # pulls, all on one tank at 36.7 s. hit_while_aura on the debuff charged 7 on the kill, where the tanks
+    # did swap: the new debuff is logged before the hit that applies it.
+    difficulties: [heroic]
+    ability_ids: [1313406, 1313412, 1313417]
+    kind: debuff
+    failure: {rule: debuff_stacks_gt, value: 1}
+    cluster_window_ms: 2000
+    severity: medium
+
+  # -- Stage Two -------------------------------------------------------------------------------
+  - id: crystalline_rebound
+    name: Crystalline Rebound
+    verified: false
+    description: "Raid-wide pulses as the crystals return to Azhemoth before he takes off."
+    # Cast only (1308615, journal ID); its damage is the crystalline_rebound damage window.
+    difficulties: [heroic]
+    ability_ids: [1308615]
+    kind: unavoidable
+    severity: low
+
+  - id: brilliant_ascent
+    name: Brilliant Ascent
+    verified: false
+    description: "Azhemoth takes off and the Unbound Azerite and Azerite Shardlings spawn."
+    # Cast 1311501 (journal ID), at 109 s and every 176 s after on the pulls that reached it.
+    difficulties: [heroic]
+    ability_ids: [1311501]
+    kind: unavoidable
+    severity: low
+
+  - id: radiant_deluge
+    name: Radiant Deluge
+    verified: false
+    description: >-
+      Orbs falling during stage two that hit players and leave a stacking DoT. Each player hit during a Deluge
+      counts one failure, charged to that player.
+    # Cast 1327559 (journal 1327518) and the impact and DoT 1327752. Taken as dodgeable from the journal's
+    # wording; the logs show a few players hit per cast, spread over 8 s: 46 failures, 16 on the kill (two
+    # casts, 21 players), which is many for a dodge (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1327559, 1327752]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 3000
+    severity: medium
+
+  - id: shattering_descent
+    name: Shattering Descent
+    verified: false
+    description: >-
+      Azhemoth's landing blast, an impact and a 20 s DoT on players caught under it. Each player hit counts one
+      failure, charged to that player.
+    # Casts 1311557 (journal ID), 1311561 and 1311563; impact and DoT 1311565. The impact is 5.6M before
+    # mitigation: 13 players on pulls 4 and 7 (22 killing blows, both wipes), one on 9 and on 11, none on
+    # the kill.
+    difficulties: [heroic]
+    ability_ids: [1311557, 1311561, 1311563, 1311565]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: high
+
+  # -- Adds ------------------------------------------------------------------------------------
+  - id: pulsing_core
+    name: Pulsing Core
+    verified: false
+    description: "Constant pulses around each Unbound Azerite. It is not counted as a failure."
+    # 1315884 (the journal's aura is 1315882). 4,268 hits on all 21 players, ranged as well as melee, so it
+    # is taken as unavoidable.
+    difficulties: [heroic]
+    ability_ids: [1315884]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: low
+
+  - id: radiant_blast
+    name: Radiant Blast
+    verified: false
+    description: >-
+      Frontal cone an Unbound Azerite aims at its tank. Anyone else it hits fails, once per cone, charged to
+      the player hit.
+    # Journal ID 1309207 matches. Unbound Azerite (NPC 271787) are two or three per Ascent and share actor
+    # IDs, told apart by instance. 39 hits on 4 players over 6 pulls.
+    difficulties: [heroic]
+    ability_ids: [1309207]
+    kind: avoidable
+    failure: {rule: hits_on_non_tank, ms: 8000}
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: azerite_shardling
+    name: Azerite Shardling
+    verified: false
+    description: >-
+      Shardlings fixate on a player and their melee leaves a stacking bleed. No failure is counted.
+    # Fixate 1313462 (journal 1313460) and Jagged Fists 1327922 (journal 1327918). 9 to 25 Shardlings (NPC
+    # 273091) per Ascent. On the later pulls and the kill nearly every fixated player gets the bleed, which
+    # never passed 3 stacks, so neither aura_applied nor debuff_stacks_gt separates a mistake.
+    difficulties: [heroic]
+    ability_ids: [1313462, 1327922]
+    kind: debuff
+    severity: medium
+
+damage_windows:
+  - id: crystalline_rebound
+    name: Crystalline Rebound
+    # Rebound damage 1315744 (journal 1308615): four raid-wide pulses 2 s apart from 98 s, about 15M per
+    # occurrence; 9 occurrences. expected_defensive_cooldowns is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1315744]
+    cluster_window_ms: 5000
+    expected_defensive_cooldowns: 1
+
+  - id: crumbled_azerite
+    name: Crumbled Azerite
+    # Crumbled Azerite 1315457 (journal 1315453) after each Descent: a damage-done buff that ticks on every
+    # player every 2 s for 18 to 27 s (94M and 72M on the kill). 5 occurrences. expected_defensive_cooldowns
+    # is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1315457]
+    cluster_window_ms: 5000
+    expected_defensive_cooldowns: 1
+
+ignored_abilities:
+  - {ability_id: 1, name: Melee, difficulties: [heroic]}   # Azhemoth on the tanks, Shardlings on fixated players
