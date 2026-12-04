@@ -10,6 +10,7 @@ How encounter mode turns a WarcraftLogs report into records, a digest and verifi
 | [failure-rules.md](failure-rules.md) | Failure rules and blame: when a mechanic's row is a failure and who is charged |
 | [analyst.md](analyst.md) | What refs resolve to, query tool shapes, verify rules, step accounting, the eval harness, findings caching and synthesis |
 | [recorded-nights.md](recorded-nights.md) | What the recorded Ula'tek nights showed: report facts, log investigations, friendly damage |
+| [ptr-drafting.md](ptr-drafting.md) | Drafting a new raid's files from PTR logs and the Dungeon Journal: sources, ingest, how PTR data differs from live |
 
 ## Running the stages
 

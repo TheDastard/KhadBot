@@ -86,6 +86,17 @@ tags:
         paths:
           - tests/eval/**
           - tests/golden/questions.yaml
+      authoring:
+        description: Tools and the skill for drafting encounter files from PTR logs and the Dungeon Journal
+        paths:
+          - scripts/data/dump_journal.py
+          - scripts/data/survey_pulls.py
+          - scripts/data/list_report_fights.py
+          - tests/unit/scripts/data/test_dump_journal.py
+          - tests/unit/scripts/data/test_survey_pulls.py
+          - tests/unit/scripts/data/test_list_report_fights.py
+          - docs/encounter/ptr-drafting.md
+          - .claude/skills/draft-encounters/**
 
   # ── Authored boss data ───────────────────────────────────────────────────
   raid:
