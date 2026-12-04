@@ -15,14 +15,8 @@ from rich.theme import Theme
 # ---------------------------------------------------------------------------
 WOW_THEME = Theme(
     {
-        # Item quality / parse tiers
-        "quality.poor": "white",
-        "quality.common": "bright_white",
-        "quality.uncommon": "green",
-        "quality.rare": "bright_blue",
-        "quality.epic": "bright_magenta",
+        # Item quality
         "quality.legendary": "orange1",
-        "quality.artifact": "#e6cc80",  # pale gold
         # UI chrome
         "ui.header": "bold bright_cyan",
         "ui.subheader": "bold cyan",
@@ -36,9 +30,6 @@ WOW_THEME = Theme(
         "tool.running": "bright_cyan",
         "tool.done": "green",
         "tool.failed": "red",
-        # Data labels
-        "label.key": "dim cyan",
-        "label.value": "bright_white",
     }
 )
 

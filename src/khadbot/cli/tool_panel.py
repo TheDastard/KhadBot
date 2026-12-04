@@ -6,16 +6,12 @@ Usage
 The ToolPanel is used as a context manager wrapping the agent's run loop.
 Call `.start_tool()` when a tool begins and `.finish_tool()` / `.fail_tool()`
 when it completes. The panel updates in-place — no new lines are printed
-while tools are running.
+while tools are running. Each row is labelled with the tool's name.
 
     async with ToolPanel() as panel:
-        panel.start_tool("raiderio", "Fetching Thrall-Stormrage...")
-        result = await get_character_raiderio("Thrall", "Stormrage", "us")
-        panel.finish_tool("raiderio", "Thrall-Stormrage — 2847 M+")
-
-        panel.start_tool("warcraftlogs", "Fetching report abc123...")
-        data = await get_warcraftlogs_report("abc123")
-        panel.finish_tool("warcraftlogs", "12 fights loaded")
+        panel.start_tool("some_tool", "Querying...")
+        result = await some_tool(...)
+        panel.finish_tool("some_tool", "12 rows")
 
 Integrating with LangChain callbacks
 -------------------------------------
@@ -44,26 +40,6 @@ from rich.table import Table
 from rich.text import Text
 
 from .console import console
-
-# ---------------------------------------------------------------------------
-# Tool display names and icons
-# Keeps the panel readable — internal function names aren't user-friendly.
-# ---------------------------------------------------------------------------
-
-TOOL_DISPLAY: dict[str, tuple[str, str]] = {
-    "get_character_raiderio": ("🗺", "Raider.IO"),
-    "get_warcraftlogs_report": ("📊", "WarcraftLogs"),
-    "run_simc": ("⚙", "SimulationCraft"),
-    "search_guide_rag": ("📖", "Icy Veins Guide"),
-}
-
-_DEFAULT_ICON = "🔧"
-_DEFAULT_LABEL = "Tool"
-
-
-def _display(tool_name: str) -> tuple[str, str]:
-    return TOOL_DISPLAY.get(tool_name, (_DEFAULT_ICON, tool_name))
-
 
 # ---------------------------------------------------------------------------
 # Internal state
@@ -208,14 +184,13 @@ class ToolPanel:
             grid.add_row(spinner, Text(""), Text(self._thinking_message, style="tool.running"), Text(""))
         else:
             for entry in self._tools:
-                icon_text, label = _display(entry.tool_name)
                 status_icon, label_style, detail_style = _state_styles(entry.state)
 
                 detail = entry.result_summary if entry.state in (ToolState.DONE, ToolState.FAILED) else entry.detail
 
                 grid.add_row(
                     status_icon,
-                    Text(label, style=label_style),
+                    Text(entry.tool_name, style=label_style),
                     Text(detail, style=detail_style),
                     Text(entry.elapsed if entry.state != ToolState.PENDING else "", style="ui.muted"),
                 )

@@ -8,48 +8,13 @@ they return structured data and this module decides how to display it.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
 
 from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.rule import Rule
-from rich.table import Table
 from rich.text import Text
 
 from .console import console
-
-# ---------------------------------------------------------------------------
-# Parse percentile → WoW colour (mirrors WarcraftLogs colour scheme)
-# ---------------------------------------------------------------------------
-
-ParseTier = Literal["poor", "common", "uncommon", "rare", "epic", "legendary"]
-
-
-def parse_tier(percentile: int) -> ParseTier:
-    if percentile >= 95:
-        return "legendary"
-    if percentile >= 75:
-        return "epic"
-    if percentile >= 50:
-        return "rare"
-    if percentile >= 25:
-        return "uncommon"
-    if percentile >= 5:
-        return "common"
-    return "poor"
-
-
-def render_parse(percentile: int, spec: str = "", boss: str = "") -> Text:
-    """Return a styled Text object for a parse percentile."""
-    tier = parse_tier(percentile)
-    style = f"quality.{tier}"
-    label = f"{percentile}th"
-    if spec:
-        label = f"{spec} — {label}"
-    if boss:
-        label = f"{boss}  {label}"
-    return Text(label, style=style)
-
 
 # ---------------------------------------------------------------------------
 # Welcome banner
@@ -105,138 +70,6 @@ def render_agent_response(response: str) -> None:
             padding=(1, 2),
         )
     )
-    console.print()
-
-
-# ---------------------------------------------------------------------------
-# Character context card
-# ---------------------------------------------------------------------------
-
-
-def render_character_card(
-    name: str,
-    realm: str,
-    region: str,
-    spec: str,
-    mythic_plus_score: float | None = None,
-    raid_progress: str | None = None,
-) -> None:
-    """Compact character summary card shown when a session is oriented to a character."""
-    table = Table.grid(padding=(0, 2))
-    table.add_column(style="label.key", justify="right")
-    table.add_column(style="label.value")
-
-    table.add_row("Character", f"{name}-{realm} [{region.upper()}]")
-    table.add_row("Spec", spec)
-    if mythic_plus_score is not None:
-        score_style = _mplus_score_style(mythic_plus_score)
-        table.add_row("M+ Score", Text(str(mythic_plus_score), style=score_style))
-    if raid_progress:
-        table.add_row("Raid", raid_progress)
-
-    console.print(
-        Panel(table, title="[ui.subheader]Character[/ui.subheader]", border_style="bright_blue", padding=(0, 1))
-    )
-    console.print()
-
-
-def _mplus_score_style(score: float) -> str:
-    if score >= 3000:
-        return "quality.legendary"
-    if score >= 2500:
-        return "quality.epic"
-    if score >= 2000:
-        return "quality.rare"
-    if score >= 1500:
-        return "quality.uncommon"
-    return "quality.common"
-
-
-# ---------------------------------------------------------------------------
-# SimC results table
-# ---------------------------------------------------------------------------
-
-
-def render_simc_results(results: list[dict]) -> None:
-    """
-    Render SimulationCraft comparison output as a table.
-
-    Each dict in `results` should have:
-        label: str          — e.g. "Current Gear", "With Trinket X"
-        mean_dps: float
-        min_dps: float
-        max_dps: float
-        delta: float | None — DPS difference vs. the first (baseline) row
-    """
-    table = Table(
-        title="SimulationCraft Results",
-        border_style="bright_blue",
-        header_style="ui.subheader",
-        show_lines=False,
-    )
-    table.add_column("Profile", style="label.value", no_wrap=True)
-    table.add_column("Mean DPS", justify="right")
-    table.add_column("Range", justify="right", style="ui.muted")
-    table.add_column("Δ vs Baseline", justify="right")
-
-    for i, row in enumerate(results):
-        delta_text = Text("—", style="ui.muted")
-        if i > 0 and row.get("delta") is not None:
-            delta = row["delta"]
-            sign = "+" if delta >= 0 else ""
-            delta_text = Text(
-                f"{sign}{delta:,.0f}",
-                style="quality.uncommon" if delta >= 0 else "quality.poor",
-            )
-
-        table.add_row(
-            row["label"],
-            f"{row['mean_dps']:,.0f}",
-            f"{row['min_dps']:,.0f} – {row['max_dps']:,.0f}",
-            delta_text,
-        )
-
-    console.print()
-    console.print(table)
-    console.print()
-
-
-# ---------------------------------------------------------------------------
-# Parse breakdown table
-# ---------------------------------------------------------------------------
-
-
-def render_parse_table(parses: list[dict]) -> None:
-    """
-    Render a WarcraftLogs parse breakdown.
-
-    Each dict: { boss, spec, percentile, dps, ilvl }
-    """
-    table = Table(
-        title="WarcraftLogs Parses",
-        border_style="bright_blue",
-        header_style="ui.subheader",
-        show_lines=False,
-    )
-    table.add_column("Boss", style="label.value", no_wrap=True)
-    table.add_column("Spec")
-    table.add_column("Parse", justify="right")
-    table.add_column("DPS", justify="right", style="ui.muted")
-    table.add_column("iLvl", justify="right", style="ui.muted")
-
-    for row in parses:
-        pct = row["percentile"]
-        tier = parse_tier(pct)
-        table.add_row(
-            row["boss"],
-            row["spec"],
-            Text(f"{pct}th", style=f"quality.{tier}"),
-            f"{row['dps']:,.0f}",
-            str(row["ilvl"]),
-        )
-
-    console.print()
-    console.print(table)
     console.print()
 
 

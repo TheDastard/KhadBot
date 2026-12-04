@@ -40,7 +40,6 @@ from khadbot.cli.tool_panel import (
     ToolPanel,
     ToolPanelCallbackHandler,
     ToolState,
-    _display,
 )
 
 # ===========================================================================
@@ -53,21 +52,6 @@ def _make_panel() -> ToolPanel:
     panel = ToolPanel()
     panel._live = None  # ensure _refresh() is a no-op
     return panel
-
-
-# ===========================================================================
-# _display
-# ===========================================================================
-
-
-class TestDisplay:
-    def test_known_tool_returns_label(self) -> None:
-        _, label = _display("get_character_raiderio")
-        assert label == "Raider.IO"
-
-    def test_unknown_tool_returns_name_as_label(self) -> None:
-        _, label = _display("some_future_tool")
-        assert label == "some_future_tool"
 
 
 # ===========================================================================
