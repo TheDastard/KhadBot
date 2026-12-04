@@ -48,12 +48,23 @@ def test_a_prefix_is_a_string_prefix_not_a_directory(moto_s3):
     assert ab.list() == []
 
 
-def test_list_pages_past_one_thousand_keys(moto_s3):
+def test_list_follows_every_page(moto_s3):
+    # S3 returns at most 1,000 keys a page. Rather than write over a thousand objects, cap every ListObjectsV2 call
+    # the store makes at two keys, so five keys take three pages; a listing that stopped after one page would miss
+    # three of them.
     store = moto_s3_store()
-    keys = [f"events/ABC/{i:04d}.parquet" for i in range(1105)]
+    pages = []
+    store._client.meta.events.register(
+        "before-parameter-build.s3.ListObjectsV2", lambda params, **_: params.__setitem__("MaxKeys", 2)
+    )
+    store._client.meta.events.register("after-call.s3.ListObjectsV2", lambda parsed, **_: pages.append(parsed))
+    keys = [f"events/ABC/{i:04d}.parquet" for i in range(5)]
     for key in keys:
         store.put(key, b"x")
     assert store.list("events/") == keys
+    assert len(pages) == 3
+    assert [info.key for info in store.list_info("events/")] == keys
+    assert len(pages) == 6
 
 
 def test_an_error_that_is_not_missing_propagates(moto_s3):
