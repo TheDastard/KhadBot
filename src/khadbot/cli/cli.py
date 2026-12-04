@@ -5,12 +5,10 @@ Wires together:
   - prompt_toolkit for input (history, tab completion, multi-line)
   - Rich for all output (via renderer.py)
   - ToolPanel + ToolPanelCallbackHandler for live tool progress
-  - The agent (injected via `run_agent`) so this module stays UI-only
+  - The agent (injected via `agent_fn`) so this module stays UI-only
 
-Running directly:
-    python -m wow_agent.cli.cli
-
-Or import and call `run_cli(agent_fn)` with your own agent coroutine.
+The app runs it through `main.py cli` (`mise run cli`), which injects the coach and the encounter commands.
+`python -m khadbot.cli.cli` runs it with the placeholder echo agent, for UI work without the agent stack.
 """
 
 from __future__ import annotations
@@ -59,12 +57,15 @@ HELP_TEXT = """
   [ui.prompt]/exit[/ui.prompt]           Quit the CLI
   [ui.prompt]/clear[/ui.prompt]          Clear the screen
 
-[ui.subheader]Example questions[/ui.subheader]
+[ui.subheader]Examples[/ui.subheader]
 
-  Why is my DPS lower than others in my raid with similar gear?
-  What trinkets should I be targeting this tier?
-  Run a sim on my current gear vs. this upgrade.
-  What does Icy Veins say about my opener rotation?
+  /ingest aAbBcC123456      Ingest a WarcraftLogs report
+  /pulls                    List its pulls
+  /digest 3                 Show the digest for fight 3
+  /review Why did we wipe?  Review the pulls with the analyst
+
+  Any other message goes to the coach, which answers from the model and
+  its persona; it has no character, log or sim data of its own.
 """
 
 # ---------------------------------------------------------------------------
