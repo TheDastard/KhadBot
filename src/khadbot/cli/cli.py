@@ -180,51 +180,38 @@ async def run_cli(agent_fn: AgentFn | None = None, commands: dict[str, CommandFn
 
 # ---------------------------------------------------------------------------
 # Placeholder agent (used when no real agent is injected)
-# Useful for UI development without needing the full LangChain stack running.
+# Drives the tool panel and the response rendering without a model, tools or data, for UI work.
 # ---------------------------------------------------------------------------
+
+# Steps the placeholder agent shows in the tool panel: (tool name, detail, result summary).
+_DEMO_STEPS: tuple[tuple[str, str, str], ...] = (
+    ("placeholder", "demo step 1 of 2", "nothing fetched"),
+    ("placeholder", "demo step 2 of 2", "nothing fetched"),
+)
 
 
 async def _echo_agent(question: str, callbacks: list) -> str:
-    """
-    Simulates an agent response with fake tool calls so the panel can be
-    demoed without a real LangChain agent attached.
-    """
-    import random
+    """Drive the tool panel with placeholder steps, then echo the question back.
 
+    Args:
+        question: The user's message.
+        callbacks: LangChain callbacks; the first one's ``panel`` is driven when given.
+
+    Returns:
+        A markdown reply that echoes the question and says no model or data is attached.
+    """
     panel: ToolPanel = callbacks[0].panel if callbacks else ToolPanel()
 
-    # Simulate tool selection based on rough keyword matching
-    tools_to_run: list[tuple[str, str, str]] = []
-
-    if any(w in question.lower() for w in ["log", "parse", "dps", "warcraftlogs"]):
-        tools_to_run.append(("get_warcraftlogs_report", "Fetching report…", "12 fights loaded"))
-
-    if any(w in question.lower() for w in ["character", "score", "m+", "raider"]):
-        tools_to_run.append(("get_character_raiderio", "Fetching Thrall-Stormrage…", "2847 M+ score"))
-
-    if any(w in question.lower() for w in ["sim", "gear", "upgrade", "trinket"]):
-        tools_to_run.append(("run_simc", "Running simulation…", "Mean DPS: 483,221"))
-
-    if any(w in question.lower() for w in ["rotation", "talent", "build", "icy veins", "guide"]):
-        tools_to_run.append(("search_guide_rag", "Searching Fire Mage guide…", "3 chunks retrieved"))
-
-    if not tools_to_run:
-        tools_to_run.append(("search_guide_rag", "Searching guides…", "2 chunks retrieved"))
-
-    # Simulate each tool running
-    for tool_name, detail, result in tools_to_run:
+    for tool_name, detail, result in _DEMO_STEPS:
         panel.start_tool(tool_name, detail)
-        await asyncio.sleep(random.uniform(0.8, 2.0))  # simulate latency
+        await asyncio.sleep(0.8)  # long enough to see the running state
         panel.finish_tool(tool_name, result)
 
-    await asyncio.sleep(0.3)  # simulate final LLM synthesis
-
     return (
-        "## Coaching Response\n\n"
-        "*(This is a placeholder response — wire up your agent via `run_cli(agent_fn)`.)*\n\n"
+        "## Placeholder agent\n\n"
         f"You asked: **{question}**\n\n"
-        "Once the real agent is connected, this panel will show live tool progress "
-        "as WarcraftLogs, Raider.IO, SimC, and the Icy Veins RAG corpus are queried."
+        "This is the placeholder agent: no model, tools or data are attached, so the steps above were a demo "
+        "of the tool panel. Run `mise run cli` for the coach and the encounter commands."
     )
 
 
