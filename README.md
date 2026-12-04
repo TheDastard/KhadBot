@@ -1,13 +1,13 @@
 # KhadBot — Agentic WoW Assistant
 
-An agentic AI assistant for World of Warcraft players. Ask natural-language questions about your character and your raid/dungeon performance and get advice grounded in real data (Raider.IO, WarcraftLogs, SimulationCraft, guides) rather than generic tips.
+An agentic AI assistant for World of Warcraft players. Review your raid pulls from WarcraftLogs data with an analyst that cites evidence for every claim, or chat with a coach.
 
-KhadBot has two modes, chosen explicitly by the user with `/mode`:
+KhadBot has two modes, chosen by command rather than an LLM router:
 
 | Mode | Purpose |
 |---|---|
-| `coach` | Conversational performance coach: character progression, logs, sims and guides. |
-| `encounter` | Encounter review: ingests a WarcraftLogs report into a local event store, annotates it with a hand-authored encounter file, builds deterministic per-pull digests, and answers questions through an analyst that cites evidence for every claim. Optionally scores pulls against a raid plan. |
+| `coach` | Conversational coach: a plain CLI message goes to it. It has no data tools yet, so it answers from the model and its persona alone. |
+| `encounter` | Encounter review, run by the slash commands `/ingest`, `/digest`, `/pulls` and `/review`: ingests a WarcraftLogs report into a local event store, annotates it with a hand-authored encounter file, builds deterministic per-pull digests, and answers questions through an analyst that cites evidence for every claim. Optionally scores pulls against a raid plan. |
 
 ---
 
@@ -77,22 +77,20 @@ Run `mise tasks` to list every task. Variants of one task share a prefix (`insta
 mise run cli
 ```
 
-The CLI starts in `coach` mode. Commands: `/help`, `/mode coach|encounter`, `/ingest <report>`, `/digest <pull>`, `/clear`, `/exit`.
+A plain message goes to the coach. Commands: `/help`, `/ingest <report>`, `/pulls [<report>]`, `/digest [<report>] <fight>`, `/review [question]`, `/clear`, `/exit`; `/help` shows each one's options.
 
-Example questions:
+Examples:
 
-- `Why is my DPS low? Check Thralladin on area-52 and look at report aAbBcC123456`
-- `What does Icy Veins say about the Ret Paladin opener?`
-- `Run a sim for my character and compare the Treacherous Transmitter`
-- (encounter mode) `What killed us on the Phase 2 wipes, and were raid cooldowns covering the big damage?`
+- `/ingest aAbBcC123456`, then `/pulls` and `/digest 3`
+- `/review What killed us on the Phase 2 wipes, and were raid cooldowns covering the big damage?`
+- `How should a Mythic progression raider prepare for a new tier?` (coach)
 
 ## Encounter review
 
 1. **Ingest** — `/ingest <report>` fetches events from WarcraftLogs (paginated, cached, idempotent) and stores one normalized parquet file per pull under `KHADBOT_DATA_DIR` (default `.khadbot_data/`, gitignored).
 2. **Annotate** — events are tagged using the encounter file in `config/encounters/<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml` (phases, mechanics, failure rules, damage windows, each listing the difficulties it applies to) and the cooldown registry in `config/registries/defensive_cooldowns.yaml`.
 3. **Digest** — each pull gets a deterministic digest: deaths, mechanic failures, cooldown usage, window coverage, friendly damage (classed by the friendly-damage registry in `config/registries/friendly_damage.yaml`, with self-inflicted damage per player), and anomaly flags. Encounter and registry files are authored by hand; unknown values stay `null` rather than guessed.
-4. **Analyze** — an analyst agent queries the stored data with read-only tools and submits findings. Every finding carries evidence refs, and numbers in a claim are checked against the referenced records before it is accepted. Findings are cached per pull.
-5. **Converse** — a conversation agent answers from findings and dispatches deeper analysis when needed.
+4. **Review** — `/review [question]` runs an analyst agent that queries the stored data with read-only tools and submits findings. Every finding carries evidence refs, and numbers in a claim are checked against the referenced records before it is accepted. Findings are cached per pull.
 
 ## Development
 
@@ -121,11 +119,10 @@ KhadBot/
 │   ├── agent/             # coach agent: YAML-driven config, prompt assembly, personas, tool registry
 │   ├── encounter/         # encounter review: ingest, store, annotate, digest, analyst, findings, plans
 │   ├── cli/               # Rich + prompt_toolkit REPL
-│   ├── session.py         # mode dispatch (coach | encounter)
 │   ├── config.py          # frozen dataclass config read from the environment
 │   └── llm_factory.py     # provider factory (anthropic | openai | groq | ollama), role-aware
 ├── config/
-│   ├── agents/            # coach.yaml, encounter.yaml: base prompts, tool subsets, personas
+│   ├── agents/            # coach.yaml: base prompt, tool subset, personas
 │   ├── encounters/        # one authored file per encounter, grouped by zone
 │   ├── registries/        # cooldown and friendly-damage registries
 │   ├── personas/          # khadgar, thrall, xalatath
