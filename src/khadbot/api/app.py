@@ -62,7 +62,7 @@ from khadbot.blizzard import BlizzardClient
 from khadbot.config import ApiConfig, AuthConfig, BlizzardConfig, EncounterConfig
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.findings import FindingsStore, SqliteFindingsStore
-from khadbot.storage import BlobStore, LocalBlobStore
+from khadbot.storage import BlobStore, local_blob_store
 
 if TYPE_CHECKING:
     from khadbot.auth.service import AuthService
@@ -127,7 +127,7 @@ def create_app(
         raise ValueError("jobs, reports and budget belong to the hosted API: pass auth with them")
     root = (Path(data_dir) if data_dir is not None else Path(EncounterConfig().data_dir)).resolve()
     if blobs is None:
-        blobs = LocalBlobStore(root) if data_dir is not None else wiring.blob_store()
+        blobs = local_blob_store(root) if data_dir is not None else wiring.blob_store()
     if data is None:
         data = wiring.encounter_data(blobs)
     if findings is None:

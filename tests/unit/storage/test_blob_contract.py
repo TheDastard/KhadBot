@@ -27,6 +27,9 @@ BLOB_STORES: dict[str, Callable[[Path], BlobStore]] = {
     "s3": lambda tmp_path: moto_s3_store(),
     "s3-with-prefix": lambda tmp_path: moto_s3_store(prefix="khadbot/dev"),
     "compressed-local": lambda tmp_path: CompressedBlobStore(LocalBlobStore(tmp_path / "store"), COMPRESSED),
+    "compressed-local-read-plain": lambda tmp_path: CompressedBlobStore(
+        LocalBlobStore(tmp_path / "store"), COMPRESSED, read_plain=True
+    ),
     "compressed-s3": lambda tmp_path: CompressedBlobStore(moto_s3_store(), COMPRESSED),
 }
 

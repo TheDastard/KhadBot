@@ -39,7 +39,7 @@ import orjson
 from khadbot import wiring
 from khadbot.encounter.ingest import ingest_recorded, recorded_reports
 from khadbot.encounter.store import ParquetEventStore
-from khadbot.storage import LocalBlobStore
+from khadbot.storage import local_blob_store
 
 DEFAULT_FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "encounter" / "wcl"
 
@@ -64,7 +64,7 @@ async def build(fixtures: Path, out: Path, only: Sequence[str] = ()) -> list[str
     if not reports:
         return [f"No recorded reports under {fixtures}. Run `git lfs pull` first."]
     # Local blob store over ``out`` whatever the environment says: this command never writes a bucket.
-    blobs = LocalBlobStore(out)
+    blobs = local_blob_store(out)
     store = ParquetEventStore(blobs)  # not wiring.event_store: hosted settings would add a Postgres report lock
     data = wiring.encounter_data(blobs)
     failures: list[str] = []

@@ -38,7 +38,7 @@ Route, access and contract rules are in `api.md`.
 
 ## Dependencies and layers
 
-- Hosted libraries (`psycopg`, `psycopg_pool`, `boto3`, `zstandard`, the queue and crypto libraries) live in the `hosted` group and are imported only on the hosted path that needs them. A missing group raises an error that names it (`errors.missing_group_message`).
+- Hosted libraries (`psycopg`, `psycopg_pool`, `boto3`, the queue and crypto libraries) live in the `hosted` group and are imported only on the hosted path that needs them. A missing group raises an error that names it (`errors.missing_group_message`).
 - Only `khadbot/wiring.py` and the entry points read the mode. Code below them takes a store as an argument. The layer contract in `pyproject.toml` enforces the imports.
 - Unit tests use no Postgres, S3 or Docker. Tests that need them live in `tests/integration/hosted/` under the `hosted` marker.
 

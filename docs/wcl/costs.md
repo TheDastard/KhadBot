@@ -30,8 +30,7 @@ enemy Casts unfiltered) and with `scripts/wcl/spike_wcl_cost.py` (no filters):
 
 ## Raw page compression
 
-How well zstd compresses the raw pages that hosted mode stores in object storage (`CompressedBlobStore`, `raw/`
-only). Measured on a copy of `raw/H7z1fqDXjRTFnbtg` (the 16-pull night above): 453 objects, 439.3 MB, one page per
+How well zstd compresses the raw pages that both modes store (`CompressedBlobStore`, `raw/` only). Measured on a copy of `raw/H7z1fqDXjRTFnbtg` (the 16-pull night above): 453 objects, 439.3 MB, one page per
 object as WCL returned it, compressed and decompressed one object at a time in memory with `zstandard` 0.25.0
 (single thread, Python 3.14, Windows dev machine). Times are process CPU time, because other jobs were sharing the
 machine; read them as relative, not as a benchmark.
@@ -52,6 +51,8 @@ machine; read them as relative, not as a benchmark.
 - A night of raw pages that is about 440 MB costs about 22 MB at the default level, so storage for raw pages is
   about 5% of the uncompressed size. Compressing the whole night at level 9 takes about 8 s of CPU against a WCL
   fetch of about 2 minutes; reading it all back takes under 1 s.
+- On a copy of two other reports from a local data directory (479 objects), `scripts/data/compress_raw_pages.py`
+  took 288.9 MB to 14.7 MB (19.6x) in about 3.5 s wall clock.
 
 ## Live watch polls
 

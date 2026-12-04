@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from khadbot.storage import LocalBlobStore, atomic_write, default_blob_store, local, resolve_blobs
+from khadbot.storage import CompressedBlobStore, LocalBlobStore, atomic_write, default_blob_store, local, resolve_blobs
 
 # ---------------------------------------------------------------------------
 # Layout
@@ -135,8 +135,8 @@ def test_atomic_write_creates_parents(tmp_path):
 def test_default_blob_store_is_the_data_directory(tmp_path, monkeypatch):
     monkeypatch.setenv("KHADBOT_DATA_DIR", str(tmp_path / "data"))
     blobs = default_blob_store()
-    assert isinstance(blobs, LocalBlobStore)
-    assert blobs.root == tmp_path / "data"
+    assert isinstance(blobs, CompressedBlobStore) and isinstance(blobs.inner, LocalBlobStore)
+    assert blobs.inner.root == tmp_path / "data"
 
 
 def test_resolve_blobs_keeps_a_store_and_its_default_prefix(tmp_path):

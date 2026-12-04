@@ -25,6 +25,7 @@ dependencies = [
     # --- Encounter review ---
     "polars>=1.20",               # event store frames (parquet)
     "orjson>=3.10",               # fast JSON for raw WCL pages and event hashing
+    "zstandard>=0.25.0",          # zstd for the raw WCL page cache, in the data directory and in object storage
     "pyyaml>=6.0",                # agent / encounter / registry config files
     "python-dotenv>=1.0.0",       # load .env, once, in main() and tests/conftest.py
 ]
@@ -47,7 +48,6 @@ hosted = [
     "psycopg[binary]>=3.3.6",     # PostgreSQL driver; the binary extra avoids needing libpq on the host
     "psycopg-pool>=3.3.3",        # connection pool for the hosted findings store and migrations
     "boto3>=1.43.115",            # S3-compatible object storage client (Cloudflare R2, SeaweedFS) for hosted blobs
-    "zstandard>=0.25.0",          # zstd for the raw WCL pages in hosted object storage
     "cryptography>=50.0.2",       # Fernet / MultiFernet encryption of stored WCL tokens (sign-in)
     "procrastinate>=3.10.0",      # Postgres-backed job queue: ingest, process and review workers (no Redis)
     "sentry-sdk>=3.0.0",          # error reports from the API and worker (Sentry or GlitchTip); off without SENTRY_DSN

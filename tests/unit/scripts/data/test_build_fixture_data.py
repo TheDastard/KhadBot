@@ -69,8 +69,8 @@ class TestBuild:
         assert list((built / "annotated").rglob("*")), "digesting fills the annotation cache"
         assert list((built / "records").rglob("*")), "digesting stores the pull records"
         for code in REAL_REPORTS:
-            assert (built / "raw" / code / "report.json").is_file()
-        assert not list((built / "raw").rglob("page_*.json")), "event pages are read from the fixtures, not copied"
+            assert (built / "raw" / code / "report.json.zst").is_file(), "raw/ is stored compressed in local mode"
+        assert not list((built / "raw").rglob("page_*")), "event pages are read from the fixtures, not copied"
 
     def test_building_again_changes_nothing(self, built, tmp_path):
         before = manifest(built)

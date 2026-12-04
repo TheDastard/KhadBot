@@ -1,8 +1,8 @@
 """
 tests/unit/storage/test_factory.py
 
-``default_blob_store`` and the default factories built on it. With nothing set the store is local and nothing is
-compressed (existing data directories are untouched); with ``KHADBOT_STORAGE=s3`` pointed at a moto bucket, an
+``default_blob_store`` and the default factories built on it. With nothing set the store is the local data directory
+with ``raw/`` compressed and uncompressed raw objects still read (``test_compressed_local.py`` covers those); with ``KHADBOT_STORAGE=s3`` pointed at a moto bucket, an
 offline ingest of a recorded report and its digest run through the default factories, the raw pages are stored
 compressed under ``raw/`` as ``.zst``, and nothing else is.
 """
@@ -82,20 +82,25 @@ def test_an_unknown_backend_is_an_error(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_default_is_the_local_store_and_nothing_is_compressed(monkeypatch, tmp_path):
+def test_default_is_the_local_store_with_raw_compressed(monkeypatch, tmp_path):
     monkeypatch.setenv("KHADBOT_DATA_DIR", str(tmp_path))
     blobs = default_blob_store()
-    assert isinstance(blobs, LocalBlobStore)
-    assert blobs.root == tmp_path
+    assert isinstance(blobs, CompressedBlobStore)
+    assert blobs.prefixes == ("raw/",) and blobs.read_plain
+    assert isinstance(blobs.inner, LocalBlobStore) and blobs.inner.root == tmp_path
     blobs.put("raw/ABC/report.json", b"{}")
-    assert (tmp_path / "raw" / "ABC" / "report.json").read_bytes() == b"{}"
+    blobs.put("events/ABC/1.parquet", b"pq")
+    assert zstandard.ZstdDecompressor().decompress((tmp_path / "raw" / "ABC" / "report.json.zst").read_bytes()) == b"{}"
+    assert not (tmp_path / "raw" / "ABC" / "report.json").exists()
+    assert (tmp_path / "events" / "ABC" / "1.parquet").read_bytes() == b"pq"
 
 
 def test_explicit_local_is_the_same(monkeypatch, tmp_path):
     monkeypatch.setenv("KHADBOT_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("KHADBOT_STORAGE", "local")
     monkeypatch.setenv("KHADBOT_S3_BUCKET", "ignored-in-local-mode")
-    assert isinstance(default_blob_store(), LocalBlobStore)
+    blobs = default_blob_store()
+    assert isinstance(blobs, CompressedBlobStore) and isinstance(blobs.inner, LocalBlobStore)
 
 
 def test_s3_wraps_the_bucket_with_compression_for_raw_only(moto_s3, s3_env, monkeypatch):
@@ -103,7 +108,7 @@ def test_s3_wraps_the_bucket_with_compression_for_raw_only(moto_s3, s3_env, monk
     blobs = default_blob_store()
     assert isinstance(blobs, CompressedBlobStore)
     assert blobs.prefixes == ("raw/",)
-    assert isinstance(blobs.inner, S3BlobStore)
+    assert isinstance(blobs.inner, S3BlobStore) and not blobs.read_plain
     assert (blobs.inner.bucket, blobs.inner.prefix) == (BUCKET, "khadbot/dev")
 
 
