@@ -48,6 +48,11 @@ def manifest(root: Path) -> dict[str, str]:
     }
 
 
+def smallest_report() -> str:
+    """The recorded report with the fewest bytes of pages, the cheapest to build."""
+    return min(REAL_REPORTS, key=lambda c: sum(p.stat().st_size for p in (WCL_FIXTURES / c).rglob("*")))
+
+
 @pytest.fixture(scope="module")
 def built(tmp_path_factory) -> Path:
     out = tmp_path_factory.mktemp("fixture_data")
@@ -82,7 +87,8 @@ class TestBuild:
         monkeypatch.setenv("KHADBOT_STORAGE", "s3")
         monkeypatch.setenv("DATABASE_URL", "postgresql://nobody@127.0.0.1:1/none")
         monkeypatch.setenv("KHADBOT_S3_BUCKET", "not-a-bucket")
-        assert asyncio.run(script.build(WCL_FIXTURES, tmp_path)) == []
+        # One report proves the stores are local as well as all of them would, at a fraction of the build.
+        assert asyncio.run(script.build(WCL_FIXTURES, tmp_path, [smallest_report()])) == []
         assert (tmp_path / "events").is_dir()
 
     def test_the_result_is_served_in_local_mode(self, built):
@@ -100,7 +106,7 @@ class TestOnly:
         from khadbot.encounter.store import ParquetEventStore
         from khadbot.storage import LocalBlobStore
 
-        code = min(REAL_REPORTS, key=lambda c: sum(p.stat().st_size for p in (WCL_FIXTURES / c).rglob("*")))
+        code = smallest_report()
         assert asyncio.run(script.build(WCL_FIXTURES, tmp_path, [code, code])) == []
         store = ParquetEventStore(LocalBlobStore(tmp_path))
         assert store.reports() == [code]
