@@ -62,7 +62,7 @@ from khadbot.encounter.models import (
     make_ref,
 )
 from khadbot.encounter.records_store import RecordsStore
-from khadbot.encounter.store import EventStore, split_pull_key
+from khadbot.encounter.store import EventStore, StoredPull
 
 __all__ = [
     "ClaimNumber",
@@ -370,12 +370,14 @@ class EncounterData:
         self._records: OrderedDict[tuple[str, ...], PullRecords] = OrderedDict()
 
     def pull(self, pull_key: str) -> Pull | None:
+        stored = self._stored(pull_key)
+        return stored.pull if stored is not None else None
+
+    def _stored(self, pull_key: str) -> StoredPull | None:
         try:
-            code, fight = split_pull_key(pull_key)
-            pulls = self.store.pulls(code)
+            return self.store.stored_pull(pull_key)
         except ValueError:  # not a pull key, or a code no storage key can hold (storage.InvalidKeyError)
             return None
-        return next((p for p in pulls if p.fight_id == fight), None)
 
     def cooldown_registries(self) -> tuple[CooldownRegistry, CooldownRegistry, CooldownRegistry]:
         """The defensive, offensive and utility cooldown files records are built with (given ones, else ``config/``)."""
@@ -387,15 +389,17 @@ class EncounterData:
 
     def records(self, pull_key: str) -> PullRecords:
         """Uncapped analysis records for an ingested pull. Raises ``KeyError`` if it is not ingested."""
-        pull = self.pull(pull_key)
-        if pull is None:
+        # The pull's record is read once and handed down, so a lookup reads ``pulls.json`` once.
+        stored = self._stored(pull_key)
+        if stored is None:
             raise KeyError(f"pull {pull_key} is not in the event store; ingest it first")
+        pull = stored.pull
         pull_key = pull.pull_key
         defensive, offensive, utility = self.cooldown_registries()
         friendly = self._friendly or load_friendly_damage()
         enc = load_encounter_view(pull.encounter_id, pull.difficulty, self.enc_root)
         fraction = EncounterConfig().cutoff_fraction if self.cutoff_fraction is None else self.cutoff_fraction
-        inputs = records_inputs(pull, self.store, enc, defensive, offensive, utility, friendly, fraction)
+        inputs = records_inputs(stored, enc, defensive, offensive, utility, friendly, fraction)
         key = (pull_key, *inputs.values())
         if (hit := self._records.get(key)) is not None:
             self._records.move_to_end(key)
@@ -403,7 +407,7 @@ class EncounterData:
         records = None
         if self.records_store is not None:
             records = self.records_store.get(
-                pull, inputs, store=self.store, enc=enc, cache=self.cache, cutoff_fraction=fraction
+                stored, inputs, store=self.store, enc=enc, cache=self.cache, cutoff_fraction=fraction
             )
         if records is None:
             records = build_pull_records(
@@ -416,6 +420,7 @@ class EncounterData:
                 friendly=friendly,
                 cache=self.cache,
                 cutoff_fraction=self.cutoff_fraction,
+                stored=stored,
             )
             if self.records_store is not None:
                 self.records_store.put(records)

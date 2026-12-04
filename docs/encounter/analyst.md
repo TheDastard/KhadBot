@@ -10,7 +10,7 @@ section 6 of the [design plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE
   11th death) still resolves, and query tools can return it.
 - **`EncounterData`** (`evidence.py`) is the read side for analysis: the store plus the encounter-file root,
   registry, annotation cache and cutoff fraction. It caches `PullRecords` in-process (bounded LRU keyed by
-  pull_key, `events_hash` and `encfile_hash`). `resolve(ref, data)` takes `EncounterData` or a bare `EventStore`
+  pull_key and `digest.records_inputs`). `resolve(ref, data)` takes `EncounterData` or a bare `EventStore`
   (which then uses `config/` files).
 - **What refs resolve to**: `pull` → a summary (outcome, duration, boss %, phase reached, cutoff, death counts,
   coverage, anomalies); `mech:<id>` → the `MechanicStat`, the encounter file's `description` when it has one, and

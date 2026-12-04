@@ -27,6 +27,7 @@ from khadbot.encounter import config_files
 from khadbot.encounter.config_files import (
     DEFAULT_DEFENSIVE_COOLDOWNS_PATH,
     DEFAULT_FRIENDLY_DAMAGE_PATH,
+    EncounterFile,
     check_cooldown_ids,
     clear_config_cache,
     cooldowns_hash,
@@ -988,6 +989,23 @@ class TestEncounterFile:
         enc_data["mechanics"][0]["cluster_window_ms"] = 1500
         assert encfile_hash(parse_encounter(enc_data)) != encfile_hash(a)
         assert encfile_hash(None) == "none"
+
+    def test_hash_is_computed_once_per_model_object(self, enc_data, monkeypatch):
+        a = parse_encounter(enc_data)
+        first = encfile_hash(a)
+        dumps = []
+        real = EncounterFile.model_dump
+
+        def counting(self, *args, **kwargs):
+            dumps.append(1)
+            return real(self, *args, **kwargs)
+
+        monkeypatch.setattr(EncounterFile, "model_dump", counting)
+        assert encfile_hash(a) == first and dumps == []
+        # An equal object parsed again hashes the same; a changed one differs.
+        assert encfile_hash(parse_encounter(enc_data)) == first and dumps == [1]
+        enc_data["mechanics"][0]["cluster_window_ms"] = 1500
+        assert encfile_hash(parse_encounter(enc_data)) != first
 
     def test_fetch_filter_inputs(self):
         enc = load_encounter_file(SYNTH_ENCOUNTER_FILE)

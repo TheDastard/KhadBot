@@ -52,7 +52,7 @@ from khadbot.encounter.models import (
     WindowCoverage,
     make_ref,
 )
-from khadbot.encounter.store import EventStore, split_pull_key
+from khadbot.encounter.store import EventStore, StoredPull
 
 # Bump when analysis or record-building code changes what PullRecords or the digest hold for the same inputs
 # (anything under encounter/analysis/, build_pull_records, caps, record models). It joins ``produced_from``, so
@@ -206,8 +206,7 @@ def pull_hash(pull: Pull) -> str:
 
 
 def records_inputs(
-    pull: Pull,
-    store: EventStore,
+    stored: StoredPull,
     enc: EncounterFile | None,
     defensive: CooldownRegistry,
     offensive: CooldownRegistry,
@@ -220,10 +219,12 @@ def records_inputs(
     events and positions, the encounter file, the three cooldown files and the friendly-damage registry, the two
     code versions, the cutoff fraction and the whole ``Pull``. The in-process records key and the records store's
     blob key both come from this, so they can't disagree about what a change invalidates.
+
+    ``stored`` is the pull's record as ``EventStore.stored_pull`` read it: the pull and its stored hashes.
     """
     return {
-        "events_hash": store.events_hash(pull.pull_key) or "",
-        "positions_hash": store.positions_hash(pull.pull_key) or "",
+        "events_hash": stored.events_hash or "",
+        "positions_hash": stored.positions_hash or "",
         "encfile_hash": encfile_hash(enc),
         "defensive_cooldowns_hash": cooldowns_hash(defensive),
         "offensive_cooldowns_hash": cooldowns_hash(offensive),
@@ -232,7 +233,7 @@ def records_inputs(
         "annotation_version": str(ANNOTATION_VERSION),
         "records_version": str(RECORDS_VERSION),
         "cutoff_fraction": repr(cutoff_fraction),
-        "pull_hash": pull_hash(pull),
+        "pull_hash": pull_hash(stored.pull),
     }
 
 
@@ -248,18 +249,20 @@ def build_pull_records(
     cache: AnnotationCache | None = None,
     cutoff_fraction: float | None = None,
     unregistered_cap: int = UNREGISTERED_CAP,
+    stored: StoredPull | None = None,
 ) -> PullRecords:
     """
     Analysis records and digest for one ingested pull. The encounter file is looked up by the pull's
     ``encounter_id``. Evidence refs resolve against these uncapped records.
 
     ``unregistered_cap`` widens the unregistered and unclassified friendly-damage lists for authoring
-    the encounter file and the friendly-damage registry (``--unregistered``).
+    the encounter file and the friendly-damage registry (``--unregistered``). ``stored`` is the pull's record when
+    the caller has already read it (``EventStore.stored_pull``).
     """
-    code, fight = split_pull_key(pull_key)
-    pull = next((p for p in store.pulls(code) if p.fight_id == fight), None)
-    if pull is None:
+    stored = stored or store.stored_pull(pull_key)
+    if stored is None:
         raise KeyError(f"pull {pull_key} is not in the event store; ingest it first")
+    pull, code = stored.pull, stored.pull.report_code
     defensive = defensive or load_cooldowns("defensive")
     offensive = offensive or load_cooldowns("offensive")
     utility = utility or load_cooldowns("utility")
@@ -267,7 +270,7 @@ def build_pull_records(
     friendly = friendly or load_friendly_damage()
     enc = load_encounter_view(pull.encounter_id, pull.difficulty, enc_root)
     fraction = EncounterConfig().cutoff_fraction if cutoff_fraction is None else cutoff_fraction
-    a = annotate_pull(pull_key, store, enc, cache=cache, cutoff_fraction=fraction)
+    a = annotate_pull(pull_key, store, enc, cache=cache, cutoff_fraction=fraction, stored=stored)
     actors = store.actors(code)
     abilities = store.abilities(code)
 
@@ -283,7 +286,7 @@ def build_pull_records(
     else:
         coverage = "full" if unregistered_pct < FULL_COVERAGE_MAX_PCT else "partial"
 
-    anomalies = [f"truncated:{t}" for t in store.truncated(pull_key)]
+    anomalies = [f"truncated:{t}" for t in stored.truncated]
     present = set(a.frame["data_type"].cast(pl.Utf8).unique().to_list())
     anomalies += [f"missing_data_type:{t}" for t in REQUIRED_DATA_TYPES if t not in present]
     if a.frame["hp_pct"].null_count() == a.frame.height:
@@ -332,7 +335,7 @@ def build_pull_records(
         aggro=aggro_summaries(a, actors),
         coverage=coverage,
         anomalies=anomalies,
-        produced_from=records_inputs(pull, store, enc, defensive, offensive, utility, friendly, fraction),
+        produced_from=records_inputs(stored, enc, defensive, offensive, utility, friendly, fraction),
     )
     return PullRecords(
         pull=pull,

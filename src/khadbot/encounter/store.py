@@ -22,6 +22,9 @@ as an empty table until the pull is re-ingested. A record written before fingerp
 parallel, so the read-modify-write runs under a per-report lock (``ReportLock``). The default is a lock within this
 process; hosted mode passes a Postgres advisory lock, which holds across worker processes (``khadbot.db.locks``).
 ``set_input_fingerprint`` takes the same lock.
+
+``stored_pull`` returns a pull with the hashes and truncation its record holds, from one read of ``pulls.json``, so a
+lookup that needs all of them (the records key, the annotation cache check) reads the record once.
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ import os
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from typing import Protocol
 
 import orjson
@@ -112,6 +116,16 @@ _positions_hash = positions_hash
 # ---------------------------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class StoredPull:
+    """One stored pull record: the ``Pull`` and the content hashes and truncated data types stored with it."""
+
+    pull: Pull
+    events_hash: str | None
+    positions_hash: str | None
+    truncated: tuple[str, ...] = ()
+
+
 # Serializes the writers of one report's ``pulls.json``: called with the report code, held around the update.
 ReportLock = Callable[[str], AbstractContextManager[None]]
 
@@ -150,6 +164,8 @@ class EventStore(Protocol):
     def reports(self) -> list[str]: ...
 
     def pulls(self, code: str) -> list[Pull]: ...
+
+    def stored_pull(self, pull_key: str) -> StoredPull | None: ...
 
     def events_hash(self, pull_key: str) -> str | None: ...
 
@@ -308,6 +324,18 @@ class ParquetEventStore:
         code, fight = split_pull_key(pull_key)
         return next((r for r in self._records(code) if r["pull"]["fight_id"] == fight), None)
 
+    def stored_pull(self, pull_key: str) -> StoredPull | None:
+        """The pull ``pull_key`` names with its stored hashes, from one read of ``pulls.json``; None if not stored."""
+        rec = self._record(pull_key)
+        if rec is None:
+            return None
+        return StoredPull(
+            pull=Pull.model_validate(rec["pull"]),
+            events_hash=rec["events_hash"],
+            positions_hash=rec.get("positions_hash"),
+            truncated=tuple(rec["truncated"]),
+        )
+
     def events_hash(self, pull_key: str) -> str | None:
         rec = self._record(pull_key)
         return rec["events_hash"] if rec else None
@@ -389,6 +417,7 @@ __all__ = [
     "EventStore",
     "ParquetEventStore",
     "ReportLock",
+    "StoredPull",
     "empty_positions",
     "local_report_lock",
     "positions_hash",

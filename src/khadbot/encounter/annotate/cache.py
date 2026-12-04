@@ -20,7 +20,7 @@ from khadbot.encounter.annotate.frame import ANNOTATION_VERSION, Annotated
 from khadbot.encounter.annotate.pipeline import annotate
 from khadbot.encounter.config_files import EncounterFile, encfile_hash
 from khadbot.encounter.models import PhaseSpan, Pull
-from khadbot.encounter.store import EventStore, split_pull_key
+from khadbot.encounter.store import EventStore, StoredPull
 from khadbot.storage import BlobStore, join_key, resolve_blobs
 
 # ---------------------------------------------------------------------------
@@ -110,14 +110,20 @@ def annotate_pull(
     *,
     cache: AnnotationCache | None = None,
     cutoff_fraction: float = 0.5,
+    stored: StoredPull | None = None,
 ) -> Annotated:
-    """Annotate one stored pull, reusing ``cache`` when it holds a fresh result."""
-    code, fight = split_pull_key(pull_key)
-    pull = next((p for p in store.pulls(code) if p.fight_id == fight), None)
-    if pull is None:
+    """
+    Annotate one stored pull, reusing ``cache`` when it holds a fresh result.
+
+    ``stored`` is the pull's record when the caller has already read it (``EventStore.stored_pull``), so the pull and
+    its hashes are not read again.
+    """
+    stored = stored or store.stored_pull(pull_key)
+    if stored is None:
         raise KeyError(f"pull {pull_key} is not in the event store; ingest it first")
-    ev_hash = store.events_hash(pull_key) or ""
-    pos_hash = store.positions_hash(pull_key)
+    pull, pull_key, code = stored.pull, stored.pull.pull_key, stored.pull.report_code
+    ev_hash = stored.events_hash or ""
+    pos_hash = stored.positions_hash
     enc_hash = encfile_hash(enc)
     if cache and (hit := cache.get(pull, enc_hash, ev_hash, cutoff_fraction, positions_hash=pos_hash)) is not None:
         return hit

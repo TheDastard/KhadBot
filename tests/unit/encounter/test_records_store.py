@@ -2,7 +2,8 @@
 tests/unit/encounter/test_records_store.py
 
 Persisted pull records: a stored blob equals the built records, a second ``EncounterData`` serves records it did not
-build, every ``produced_from`` input misses, and storage failures never fail a read.
+build, a lookup reads ``pulls.json`` once, every ``produced_from`` input misses, and storage failures never fail
+a read.
 """
 
 from __future__ import annotations
@@ -120,10 +121,62 @@ def test_records_inputs_is_what_the_digest_records(
     synth_ingested, synth_defensive, synth_offensive, synth_utility, make_data
 ):
     r = make_data().records("SYNTH01:1")
-    inputs = records_inputs(
-        r.pull, synth_ingested, r.enc, synth_defensive, synth_offensive, synth_utility, load_friendly_damage(), 0.5
-    )
-    assert set(inputs) == set(r.digest.produced_from)
+    stored = synth_ingested.stored_pull("SYNTH01:1")
+    inputs = records_inputs(stored, r.enc, synth_defensive, synth_offensive, synth_utility, load_friendly_damage(), 0.5)
+    assert inputs == r.digest.produced_from
+
+
+# ---------------------------------------------------------------------------
+# Blob reads per lookup
+# ---------------------------------------------------------------------------
+
+
+class _Reads:
+    """The key of every blob ``get``: ``events`` from the event store, ``caches`` from the annotation and records stores."""
+
+    def __init__(self) -> None:
+        self.events: list[str] = []
+        self.caches: list[str] = []
+
+    def all(self) -> list[str]:
+        return self.events + self.caches
+
+    def clear(self) -> None:
+        self.events.clear()
+        self.caches.clear()
+
+
+def _count_gets(monkeypatch, blob_store, into: list[str]) -> None:
+    real = blob_store.get
+
+    def get(key):
+        into.append(key)
+        return real(key)
+
+    monkeypatch.setattr(blob_store, "get", get)
+
+
+@pytest.fixture
+def reads(synth_ingested, blobs, monkeypatch) -> _Reads:
+    out = _Reads()
+    _count_gets(monkeypatch, synth_ingested.blobs, out.events)
+    _count_gets(monkeypatch, blobs, out.caches)
+    return out
+
+
+def test_an_in_process_hit_reads_pulls_json_once_and_nothing_else(make_data, reads):
+    data = make_data()
+    data.records("SYNTH01:1")
+    reads.clear()
+    data.records("SYNTH01:1")
+    assert reads.all() == ["SYNTH01/pulls.json"]
+
+
+def test_a_store_hit_reads_pulls_json_once(make_data, reads):
+    make_data().records("SYNTH01:1")
+    reads.clear()
+    make_data().records("SYNTH01:1")
+    assert [k for k in reads.all() if k.endswith("pulls.json")] == ["SYNTH01/pulls.json"]
 
 
 # ---------------------------------------------------------------------------

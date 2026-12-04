@@ -26,7 +26,7 @@ from khadbot.encounter.annotate import AnnotationCache, annotate_pull
 from khadbot.encounter.config_files import EncounterFile
 from khadbot.encounter.digest import PullRecords
 from khadbot.encounter.models import CooldownUse, DeathRecord, MechanicStat, Pull, PullDigest, WindowCoverage
-from khadbot.encounter.store import EventStore
+from khadbot.encounter.store import EventStore, StoredPull
 from khadbot.storage import BlobStore, join_key, resolve_blobs
 
 log = logging.getLogger(__name__)
@@ -102,7 +102,7 @@ class RecordsStore:
 
     def get(
         self,
-        pull: Pull,
+        stored: StoredPull,
         inputs: Mapping[str, str],
         *,
         store: EventStore,
@@ -111,34 +111,37 @@ class RecordsStore:
         cutoff_fraction: float,
     ) -> PullRecords | None:
         """
-        The stored records for ``pull`` built from ``inputs``, or None on a miss. An unreadable, malformed or
-        mismatched blob is a miss, logged, so the caller rebuilds and overwrites it.
+        The stored records for the pull in ``stored`` built from ``inputs``, or None on a miss. An unreadable,
+        malformed or mismatched blob is a miss, logged, so the caller rebuilds and overwrites it.
         """
+        pull = stored.pull
         key = self.key(pull, inputs)
         try:
             data = self.blobs.get(key)
             if data is None:
                 return None
-            stored = StoredRecords.model_validate_json(data)
+            body = StoredRecords.model_validate_json(data)
         except (OSError, ValidationError, ValueError) as exc:
             log.warning("records blob %s is unreadable, rebuilding: %s", key, exc)
             return None
-        if stored.digest.produced_from != dict(inputs):
+        if body.digest.produced_from != dict(inputs):
             log.warning("records blob %s was built from other inputs, rebuilding", key)
             return None
         code = pull.report_code
-        annotated = annotate_pull(pull.pull_key, store, enc, cache=cache, cutoff_fraction=cutoff_fraction)
+        annotated = annotate_pull(
+            pull.pull_key, store, enc, cache=cache, cutoff_fraction=cutoff_fraction, stored=stored
+        )
         return PullRecords(
             pull=pull,
             annotated=annotated,
             enc=enc,
             actors=store.actors(code),
             abilities=store.abilities(code),
-            deaths=stored.deaths,
-            mechanics=stored.mechanics,
-            cooldowns=stored.cooldowns,
-            windows=stored.windows,
-            digest=stored.digest,
+            deaths=body.deaths,
+            mechanics=body.mechanics,
+            cooldowns=body.cooldowns,
+            windows=body.windows,
+            digest=body.digest,
         )
 
     def put(self, records: PullRecords) -> bool:

@@ -191,10 +191,10 @@ digest (`StoredRecords`). The annotated frame, the pull, the actors and abilitie
 it: a load reads the frame through the annotation cache (annotating again if it is missing), the rest from the event
 store and `config/`.
 
-`EncounterData.records` reads, in order, its in-process cache (32 pulls), the records store, and then builds the
-records and writes them to the store. A blob that fails to parse or whose `produced_from` differs from the inputs is
-a miss, logged, and is overwritten by the rebuild. A failed write is logged and the read still succeeds. A store
-built without a records store (tests, `build_digest`) neither reads nor writes `records/`.
+`EncounterData.records` reads the pull's `pulls.json` record once (`EventStore.stored_pull`), then its in-process
+cache (32 pulls), the records store, and then builds the records and writes them to the store. A blob that fails to
+parse or whose `produced_from` differs from the inputs is a miss, logged, and is overwritten by the rebuild. A failed
+write is logged and the read still succeeds. Without a records store (tests, `build_digest`) nothing reads `records/`.
 
 | Record | From | Holds |
 |---|---|---|

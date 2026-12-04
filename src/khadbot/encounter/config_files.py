@@ -19,12 +19,16 @@ entries does not invalidate Heroic annotations.
 Loaders parse with libyaml's safe loader when it is installed, and memoize each validated file on its resolved
 path, modification time and size. A load costs one ``stat``, and a file is reparsed only after it changed;
 ``clear_config_cache`` forgets everything. Files that fail to parse or validate are never cached.
+
+Models are frozen, so what is derived from one model object (its content hash, an encounter file's view of one
+difficulty) is memoized on that object and computed once per parsed file, or per registry a caller built.
 """
 
 from __future__ import annotations
 
 import hashlib
 import re
+import weakref
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Literal, TypeVar
@@ -767,6 +771,11 @@ _SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 _CONFIG_CACHE: dict[tuple[Any, ...], tuple[tuple[int, int], BaseModel]] = {}
 
 
+# Values derived from a model object, by (id(model), what) -> (weak reference to the model, value). An entry goes
+# when its model is collected; the reference check keeps a reused id from returning another model's value.
+_DERIVED: dict[tuple[int, str], tuple[weakref.ref[BaseModel], Any]] = {}
+
+
 def clear_config_cache() -> None:
     """
     Forget every cached config file.
@@ -774,6 +783,22 @@ def clear_config_cache() -> None:
     For tests and tools that rewrite a file faster than the file system's timestamp resolution.
     """
     _CONFIG_CACHE.clear()
+    _DERIVED.clear()
+
+
+def _derived[T](model: BaseModel, what: str, compute: Callable[[], T]) -> T:
+    """``compute()`` for a frozen ``model``, computed once per model object. Races cost at most a duplicate."""
+    key = (id(model), what)
+    hit = _DERIVED.get(key)
+    if hit is not None and hit[0]() is model:
+        return hit[1]  # type: ignore[no-any-return]
+    value = compute()
+
+    def forget(_ref: weakref.ref[BaseModel]) -> None:
+        _DERIVED.pop(key, None)
+
+    _DERIVED[key] = (weakref.ref(model, forget), value)
+    return value
 
 
 def _cached_load[M: BaseModel](key: tuple[Any, ...], path: Path, build: Callable[[], M]) -> M:
@@ -894,7 +919,9 @@ def load_encounter(encounter_id: int, root: Path | None = None) -> EncounterFile
 def load_encounter_view(encounter_id: int, difficulty: int | None, root: Path | None = None) -> EncounterFile | None:
     """One difficulty's view of the encounter file; None when no file covers that encounter and difficulty."""
     enc = load_encounter(encounter_id, root)
-    return enc.for_difficulty(difficulty) if enc is not None else None
+    if enc is None:
+        return None
+    return _derived(enc, f"view:{difficulty!r}", lambda: enc.for_difficulty(difficulty))
 
 
 def load_all_encounters(root: Path | None = None) -> dict[int, EncounterFile]:
@@ -912,9 +939,13 @@ def load_all_encounters(root: Path | None = None) -> dict[int, EncounterFile]:
 
 
 def _content_hash(model: BaseModel, exclude: dict[str, Any] | None = None) -> str:
-    data = model.model_dump(mode="json", by_alias=True, exclude=exclude)
-    canonical = orjson.dumps(data, option=orjson.OPT_SORT_KEYS)
-    return hashlib.sha256(canonical).hexdigest()[:12]
+    """First 12 hex of SHA-256 over the canonical JSON dump, memoized per model object and ``exclude``."""
+
+    def compute() -> str:
+        data = model.model_dump(mode="json", by_alias=True, exclude=exclude)
+        return hashlib.sha256(orjson.dumps(data, option=orjson.OPT_SORT_KEYS)).hexdigest()[:12]
+
+    return _derived(model, f"hash:{exclude!r}", compute)
 
 
 def encfile_hash(enc: EncounterFile | None) -> str:
