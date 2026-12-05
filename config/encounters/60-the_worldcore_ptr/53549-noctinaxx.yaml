@@ -1,0 +1,194 @@
+# Noctinaxx (NPC 265255), tested with The Worldcore on the patch 12.2 PTR.
+# Open gaps for this file are tracked under "Noctinaxx (53549), Heroic" in
+# docs/encounter/follow-ups/worldcore.md.
+#
+# First pass from the patch 12.2 PTR: the 12.2.0.71269 Dungeon Journal and 2 Heroic pulls of mzYRfPraFW94Xh2N
+# (fights 43 and 44, 10 players each; a wipe at 162 s with Noctinaxx at 55.9%, then a kill at 368 s). Counts in
+# comments are over those 2 pulls, which is thin: every rule and threshold here is a judgement on the logs, to be
+# checked once guides and live logs exist.
+#
+# The journal files Noctinaxx under its own instance (journal instance 1328, order 1), not The Worldcore (1327),
+# but WarcraftLogs puts these fights in zone 60, "The Worldcore (PTR)", so the file follows WarcraftLogs
+# (follow-ups).
+#
+# Unlike the raid's first PTR report, this one marks Noctinaxx as a boss (subType "Boss"), so boss health and
+# aggro are read as on live logs.
+#
+# Ability IDs are the ones WarcraftLogs records, which are often not the journal's spell IDs (Shatterfall's cast,
+# Divebomb's cast and hit, Echo Assault's cast and hit, Sonic Blast's hit and Falling Fragments differ; the
+# comments give both). Entries list the difficulties they have been checked on.
+#
+# Failures are charged to the player hit, except Azerite Shards (per_cluster, blamed on nobody), which charges
+# no one.
+encounter_id: 53549
+# WCL's PTR encounter ID; the journal gives 3549, likely the live ID (follow-ups, raid-wide).
+name: Noctinaxx
+zone: {id: 60, name: "The Worldcore (PTR)"}
+file_version: 1
+
+# One stage: WarcraftLogs lists none and the journal names none. Noctinaxx runs a 120 s loop from the pull,
+# identical on both pulls to within 0.1 s: Shatterfall cast at 8 s, Sonic Blast 25 s, Divebomb 39 s, Echo Assault
+# 56 s, Sonic Blast 84 s, Divebomb 98 s, Resonating Screech (10 s channel from 110 s, blast at 120 s), then the
+# loop restarts with Shatterfall at 128 s. The kill ran three loops.
+phases:
+  - id: p1
+    name: Noctinaxx
+    difficulties: [heroic]
+    start: {trigger: pull}
+
+mechanics:
+  # -- Azerite Crystals -------------------------------------------------------------------------
+  - id: shatterfall
+    name: Shatterfall
+    verified: false
+    description: >-
+      Noctinaxx slams the ground and Azerite Crystals crash down across the arena, hurting anyone under one.
+      Each player hit is a failure, charged to that player.
+    # Cast 1300047 (journal 1294387; 3 s begincast) and the impact 1295052. The first Shatterfall of each pull hit
+    # no one; the one after the first Screech hit 1 player on the wipe (130.1 s) and 3 on the kill (250.7 s): 1.48M
+    # before mitigation, killing every player it hit, all already low from Azerite Shards, except a tank whose hit
+    # was logged at 0 damage (still counted). Failures: 1 on the wipe, 3 on the kill.
+    difficulties: [heroic]
+    ability_ids: [1300047, 1295052]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: azerite_shards
+    name: Azerite Shards
+    verified: false
+    description: >-
+      Every Azerite Crystal still standing when Resonating Screech lands shatters into a 15 s raid-wide DoT. Each
+      Screech that leaves the DoT is a failure, charged to no one: the raid didn't break the crystals in time.
+    # Debuff 1294385 (journal ID) and ticks 1294386, every 1 s for 15 s on every player. Crystals (NPC 265256)
+    # are killed between Divebombs; their deaths at the Screech match the DoT: 5 crystals shattered at 120.4 s
+    # on the wipe, none at 120.4 s on the kill, 4 at 240.5 s and 7 at 360.5 s. 3 failures (1 on the wipe, 2 on
+    # the kill); 7 killing blows, and both pulls lost players to it (5 on the wipe, 3 on the kill).
+    difficulties: [heroic]
+    ability_ids: [1294385, 1294386]
+    kind: avoidable
+    failure:
+      rule: per_cluster
+      blame: {by: nobody}
+    cluster_window_ms: 3000
+    severity: high
+
+  - id: divebomb
+    name: Divebomb
+    verified: false
+    description: >-
+      Noctinaxx dives at a spot; the impact is split between every player and crystal it hits, and leaves those
+      crystals Brittle. Too few soakers can kill them, but no failure is counted yet.
+    # Cast 1297078 (journal 1297079; 5 s begincast) and the impact 1297084, about 7.1M before mitigation split
+    # evenly. Soakers per Divebomb: 6, 7, 3 on the wipe; 9, 10, 7, 4, 6, 6 on the kill. Only the 3-player soak
+    # killed (2.37M each, 2 killing blows), and it came after the Screech had already killed half the group, so
+    # one lethal soak sets no line (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1297078, 1297084]
+    kind: soak
+    cluster_window_ms: 3000
+    severity: high
+
+  - id: falling_fragments
+    name: Falling Fragments
+    verified: false
+    description: "DoT on three players after each Sonic Blast, ending when the next Divebomb lands."
+    # 1323564 (the journal's section is 1323566). Applied 0.55 s after each Sonic Blast to 3 players (2 once),
+    # ticking every 1 s; removed 0.2 s after the following Divebomb lands, whether or not the carrier soaked it.
+    # 26 applications, 1 killing blow.
+    difficulties: [heroic]
+    ability_ids: [1323564]
+    kind: debuff
+    severity: low
+
+  # -- Tanking ----------------------------------------------------------------------------------
+  - id: sonic_blast
+    name: Sonic Blast
+    verified: false
+    description: >-
+      Heavy hit on the tank that leaves a Discordant Ringing DoT, which makes the next Sonic Blast hit harder. A
+      Blast on a tank who still carries Ringing means the tanks didn't swap: a failure charged to the tank hit.
+    # Cast 1323462 (journal ID; 5 s begincast) and the hit 1323466, 1.76M to 2.46M before mitigation. Ringing
+    # (1328963) lasts 90 s while Blasts come 59 to 61 s apart, so every Blast must go to the other tank. The two
+    # tanks alternated on all 9 Blasts: 0 failures. Ringing is logged after the hit that applies it, in the same
+    # millisecond; min_age_ms keeps the new debuff out either way.
+    difficulties: [heroic]
+    ability_ids: [1323462, 1323466]
+    kind: debuff
+    failure: {rule: hit_while_aura, aura_ids: [1328963], min_age_ms: 1}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: discordant_ringing
+    name: Discordant Ringing
+    verified: false
+    description: "Armor-ignoring DoT on the tank Sonic Blast hit. It is not counted as a failure."
+    # Journal ID 1328963 matches. Ticks every 1 s for 90 s (675 ticks on the two tanks), never stacked here.
+    difficulties: [heroic]
+    ability_ids: [1328963]
+    kind: debuff
+    severity: low
+
+  # -- Raid-wide pressure -----------------------------------------------------------------------
+  - id: resonating_screech
+    name: Resonating Screech
+    verified: false
+    description: >-
+      Ten seconds of raid-wide ticks as Noctinaxx breathes in, then a raid-wide screech that shatters every Azerite
+      Crystal. It is not counted as a failure; the crystals it shatters are Azerite Shards.
+    # Cast 1294383 (journal ID; 10 s begincast from 110 s and every 120 s), the inhale debuff and ticks 1305849
+    # (about every 1 s, 0.05M before mitigation) and the blast 1294383 (0.64M). 4 Screeches.
+    difficulties: [heroic]
+    ability_ids: [1294383, 1305849]
+    kind: unavoidable
+    cluster_window_ms: 3000
+    severity: medium
+
+  - id: echo_assault
+    name: Echo Assault
+    verified: false
+    description: >-
+      Soundwave that hits every player as it sweeps out and again as it collapses 6 s later. It is not counted
+      as a failure.
+    # Cast 1302849 (journal 1302850; 5 s begincast at 51 s and every 120 s) and the hits 1294410: every living
+    # player once on the way out and once on the way back (73 hits over 4 casts, 0.44M before mitigation). The
+    # Heroic Malignant Echoes never appeared (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1302849, 1294410]
+    kind: unavoidable
+    cluster_window_ms: 8000
+    severity: low
+
+  - id: azerite_resonance
+    name: Azerite Resonance
+    verified: false
+    description: "Constant raid-wide fire damage every second. It is not counted as a failure."
+    # The boss buff 1298667 (journal ID, applied at the pull, one of the enemy buffs this report carries) and its
+    # ticks 1298666 on every player from 1 s: the largest damage source (191M over 4,602 hits), no killing blows.
+    difficulties: [heroic]
+    ability_ids: [1298666]
+    kind: unavoidable
+    severity: low
+
+damage_windows:
+  - id: resonating_screech
+    name: Resonating Screech
+    # Inhale ticks 1305849 and the blast 1294383, 110 to 120 s into each loop; 4 occurrences.
+    # expected_defensive_cooldowns is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1305849, 1294383]
+    cluster_window_ms: 3000
+    expected_defensive_cooldowns: 1
+
+  - id: echo_assault
+    name: Echo Assault
+    # Both waves (1294410, 6 s apart) as one occurrence; 4 occurrences. expected_defensive_cooldowns is a guess
+    # (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1294410]
+    cluster_window_ms: 8000
+    expected_defensive_cooldowns: 1
+
+ignored_abilities:
+  - {ability_id: 1, name: Melee, difficulties: [heroic]}   # Noctinaxx on the tanks
