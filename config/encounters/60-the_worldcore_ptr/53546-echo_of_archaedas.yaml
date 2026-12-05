@@ -1,0 +1,505 @@
+# Echo of Archaedas, seventh boss of The Worldcore (NPC 272770).
+# Open gaps for this file are tracked under "Echo of Archaedas (53546), Heroic" in
+# docs/encounter/follow-ups/worldcore.md.
+#
+# First pass from the patch 12.2 PTR: the 12.2.0.71269 Dungeon Journal and 19 Heroic pulls of mzYRfPraFW94Xh2N
+# (fights 23 to 41, about 47 minutes, no kill). Counts in comments are over those 19 pulls; pulls 23 to 31 logged
+# 11 players and 32 to 41 logged 12. Seventeen wipes ended in Stage One (78 to 202 s, boss at 64 to 84%); pull 39
+# reached the intermission at 213 s and wiped at 233 s; pull 41 alone reached Stage Two (281 s) and wiped at 456 s
+# with the boss at 52.8%. No guide existed when it was drafted, so every rule and threshold here is a judgement on
+# the logs, to be checked once guides and kills exist. What no pull reached (most of Stage Two's later casts) is
+# judged on pull 41 only.
+#
+# Unlike the raid's first PTR report, this one marks the Echo as the boss (subType "Boss"), so aggro and boss_cast
+# triggers work as on live logs. Boss health still comes only from WCL's end-of-pull percentage and the boss's own
+# casts: ingest stores no damage on the boss, so boss_hp_below can't fire. The enemy Buffs data is present (shields,
+# plating and channels on the adds).
+#
+# Ability IDs are the ones WarcraftLogs records, which are often not the journal's spell IDs (The Dark Eclipse,
+# Projected Plating, Titanic Resonance, Containment, Bulwark, Resonance of the Worldsoul, Runaway Meltdown, Eclipsed
+# Verdict, Corrupted Mass, Darkened Cosmos and Eradicate differ, and most damage rows carry their own IDs; the
+# comments give both).
+#
+# Failures are charged to the player hit or debuffed, except Void Convulsions and Corruption Overload (per_cluster,
+# blamed on nobody), Titanic Barrage (not_interrupted) and the add buffs (enemy_aura_applied), which charge no one.
+encounter_id: 53546
+# WCL's PTR encounter ID; the journal gives 3546, likely the live ID (follow-ups, raid-wide).
+name: Echo of Archaedas
+zone: {id: 60, name: "The Worldcore (PTR)"}
+file_version: 1
+
+# Stage One runs one loop from the pull: Lockdown at 12 s and every 63 s, Forging Strike at 27.7 s and about every
+# 31.7 s, The Dark Eclipse from 19.8 s, the first constructs at 40 to 46 s (Projected Plating cast at 42.3 s),
+# Reverberating Slams from 51 s. The intermission began at 213.3 s on both pulls that lived that long (39 and 41),
+# with the boss at 64.3% and 70.6%, so it looks timed rather than health-driven. On pull 41 Core Discharge ended it
+# at 277.3 s and Totality (281.3 s) opened Stage Two. WarcraftLogs lists no phases.
+phases:
+  - id: stage_one
+    name: "Stage One: The Titans' Will"
+    difficulties: [heroic]
+    start: {trigger: pull}
+  - id: meltdown
+    name: "Intermission: Meltdown"
+    difficulties: [heroic]
+    # Overwrite's channel buff on the first Corrupted Custodian (NPC 279109), 213.3 s on pulls 39 and 41. The boss
+    # casts nothing at the switch; the Custodians' buffs come from the enemy Buffs data.
+    start: {trigger: npc_aura_applied, ability_id: 1326117, npc_game_id: 279109}
+  - id: stage_two
+    name: "Stage Two: Totality"
+    difficulties: [heroic]
+    # Totality's completed cast (journal ID), 281.3 s on pull 41.
+    start: {trigger: boss_cast, ability_id: 1324139}
+
+mechanics:
+  # -- The Dark Eclipse ------------------------------------------------------------------------
+  - id: void_convulsions
+    name: Void Convulsions
+    verified: false
+    description: >-
+      Raid-wide burst each time a player or construct crosses the edge of The Dark Eclipse. Each burst is a
+      failure, charged to no one: the logs don't name who crossed.
+    # Journal ID 1327328 matches, from the Environment. The largest damage source (713M, 55 killing blows). A
+    # burst's hits land within a few ms of each other, on the whole raid (11 or 12 players) unless some are dead;
+    # bursts come as close as 100 to 250 ms apart, so a 100 ms window keeps one burst as one occurrence: 559
+    # bursts, 10 to 57 per pull. Of the 390 groups 1 s apart, 282 land within 25 ms of a player's Eclipse aura
+    # applying or dropping (entering or leaving) and 108 with no player crossing, so a construct. The aura row
+    # follows the burst by 1 to 25 ms on most, so cast_target blame would miss them (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1327328]
+    kind: avoidable
+    failure:
+      rule: per_cluster
+      blame: {by: nobody}
+    cluster_window_ms: 100
+    severity: high
+
+  - id: dark_eclipse
+    name: The Dark Eclipse
+    verified: false
+    description: "Shadow damage to players standing in the spreading eclipse; Unauthorized Access reduces it. Not counted as a failure."
+    # In-eclipse aura and its "cast" 1322483 from The Dark Eclipse (NPC 277002), damage 1322488 (the journal's
+    # spell is 1317303). 8,619 hits, 15 killing blows. 7,849 hits land on players with Unauthorized Access
+    # (median 34k) and 770 on players without it (median 161k); no rule counts the latter yet (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1322483, 1322488]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: resonance_of_the_worldsoul
+    name: Resonance of the Worldsoul
+    verified: false
+    description: "Arcane damage to players outside The Dark Eclipse. Not counted as a failure."
+    # Damage 1326587 from the boss (the journal's aura is 1325973). 7,632 hits from 2 s, 11 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1326587]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  # -- Lockdown --------------------------------------------------------------------------------
+  - id: lockdown
+    name: Lockdown
+    verified: false
+    description: "Marks five or six players, then strikes them and binds them into a Lockdown Network."
+    # Cast 1321568 (journal section spell; the overview names 1319949) at 12 s and every 63 s, 44 casts. The mark
+    # 1321541 lands 6 s before (224 applications) and the strike 1321545 hits the marked players as it ends (211 of
+    # 215 hits), 6 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1321568, 1321541, 1321545]
+    kind: debuff
+    cluster_window_ms: 1000
+    severity: low
+
+  - id: lockdown_network
+    name: Lockdown Network
+    verified: false
+    description: >-
+      Beams linking the struck players, ticking and slowing them until no beam crosses another. A network kept
+      longer than 15 s fails, charged to each linked player.
+    # Debuff 1319895 (journal ID) and its ticks 1321592. 202 debuffs: all of one network end within 1 ms of each
+    # other, after 0 to 57 s (median 10.8 s, p90 25.6 s). Longer than 15 s: 41 debuffs on 8 pulls. The line is a
+    # guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1319895, 1321592]
+    kind: debuff
+    failure: {rule: debuff_duration_gt, ms: 15000}
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: unauthorized_access
+    name: Unauthorized Access
+    verified: false
+    description: "75 s buff on players freed from a Lockdown Network, reducing The Dark Eclipse's damage to them."
+    # Journal ID 1326106 matches. 180 applications, each 75.0 s, applied 11 ms after the network breaks.
+    difficulties: [heroic]
+    ability_ids: [1326106]
+    kind: debuff
+    severity: low
+
+  - id: purging_protocol
+    name: Purging Protocol
+    verified: false
+    description: >-
+      Growing Arcane DoT on players with Unauthorized Access who stay outside The Dark Eclipse. Kept longer than
+      10 s, it is a failure charged to that player.
+    # Debuff 1333946 (journal ID) and its ticks 1333950: 265 debuffs over 1 ms to 40 s (median 5.7 s, p75 9.1 s);
+    # 188 end as the player enters the eclipse and 35 at their death. Ticks grow from 148k to 546k unmitigated
+    # over 28 s. 16 killing blows. Longer than 10 s: 51 debuffs on 14 pulls. The first debuffs land at 16 to 27 s,
+    # before or as the eclipse appears. The 10 s line is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1333946, 1333950]
+    kind: debuff
+    failure: {rule: debuff_duration_gt, ms: 10000}
+    cluster_window_ms: 2000
+    severity: medium
+
+  # -- Tanking ---------------------------------------------------------------------------------
+  - id: forging_strike
+    name: Forging Strike
+    verified: false
+    description: >-
+      Hammer blow on the boss's target that leaves Fractured Will, raising the next Strike's damage. A Strike on
+      a tank still carrying Fractured Will means the tanks didn't swap: a failure charged to the tank hit.
+    # Cast 1317329 (journal ID) at 27.7 s and about every 31.7 s, 77 casts; physical hit 1321915 and arcane hit
+    # 1321916; target mark 1321860 (not in the journal) 6 s before; Fractured Will 1329815 (journal ID), 50 s,
+    # so alternating tanks never carry it into a Strike. 5 physical hits landed on a tank still carrying it.
+    # 4 killing blows. 9 hits fell on players without the mark (bystanders; follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1317329, 1321915, 1321916, 1321860, 1329815]
+    kind: debuff
+    failure: {rule: hit_while_aura, aura_ids: [1329815], min_age_ms: 1}
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: replication_circuit
+    name: Replication Circuit
+    verified: false
+    description: >-
+      Slowing circuit left by each Forging Strike that discharges on anyone still inside and forges Holographic
+      Guardians. Each player hit by the discharge fails, charged to that player.
+    # Discharge 1329402 (journal ID): 33 discharges hit 1 to 3 players (46 hits, 738k each), 6 killing blows.
+    # The circuit's slow 1329337 (515 debuffs) is left out: it also logs 60 zero-damage hits on the tanks, which
+    # this rule would count.
+    difficulties: [heroic]
+    ability_ids: [1329402]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: directive_bulwark
+    name: "Directive: Bulwark"
+    verified: false
+    description: "Holographic Guardian barrier that hits, knocks back and stuns a player entering it. Each player hit fails, charged to that player."
+    # Hit and stun 1322168 (the journal's is 1318179) from the Holographic Guardians (NPC 275381). 96 occurrences,
+    # 100 hits, 5 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1322168]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    severity: medium
+
+  - id: directive_whirlwind
+    name: "Directive: Whirlwind"
+    verified: false
+    description: "Holographic Guardians spinning through the raid. Each player hit fails, charged to that player."
+    # Cast 1322317 (journal ID) and the hit and debuff 1322255 (159 debuffs, 31 damaging hits on 12 pulls, 197k
+    # each). The journal's text for it is a reference, so the response is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1322317, 1322255]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    severity: low
+
+  # -- Containment Apparatus -------------------------------------------------------------------
+  - id: containment
+    name: Containment
+    verified: false
+    description: "Containment Apparatus tether on the nearest player; an interrupt moves it to the interrupter. Not counted as a failure."
+    # Cast and debuff 1326854 and ticks 1326856 (the journal's is 1326841) from the Containment Apparatuses (NPC
+    # 276012). 234 casts, 61 interrupted; 3 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1326854, 1326856]
+    kind: debuff
+    cluster_window_ms: 1000
+    severity: low
+
+  - id: extermination_beam
+    name: Extermination Beam
+    verified: false
+    description: "Containment Apparatus beam. Each player hit fails, once per beam, charged to that player."
+    # Damage 1326894 (the journal's 1326892 is the Apparatus's channel buff). 118 occurrences, 213 hits of 394k,
+    # 98 on one player; 9 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1326894]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 1000
+    severity: high
+
+  - id: titanic_barrage
+    name: Titanic Barrage
+    verified: false
+    description: >-
+      Stacking Arcane DoT a destabilized Containment Apparatus fires at several players. Each cast not interrupted
+      is a failure, charged to no one.
+    # Cast 1319739 (journal ID) and the DoT 1322677 (up to 9 stacks). 353 casts begun, 65 interrupted, 237
+    # completed; 25 killing blows, the most of any add ability.
+    difficulties: [heroic]
+    ability_ids: [1319739, 1322677]
+    kind: interrupt
+    failure: {rule: not_interrupted}
+    severity: high
+
+  # -- Worldcore Warder ------------------------------------------------------------------------
+  - id: reverberating_slams
+    name: Reverberating Slams
+    verified: false
+    description: "Two raid-wide impacts from each Worldcore Warder slam. Not counted as a failure."
+    # Cast 1331541 (journal ID) from the Warders (NPC 275377), damage 1331543. 87 casts from 51 s, about every
+    # 16 s. 246k unmitigated per impact, up to 1.48M; 21 killing blows, five at once on pulls 24, 25 and 32.
+    difficulties: [heroic]
+    ability_ids: [1331541, 1331543]
+    kind: unavoidable
+    cluster_window_ms: 3000
+    severity: medium
+
+  - id: titanic_resonance
+    name: Titanic Resonance
+    verified: false
+    description: "A Worldcore Warder left outside The Dark Eclipse until its Resonance fills, raising its damage. Each is a failure, charged to no one."
+    # Buff 1326775 on the Warder (the journal's mechanic is 1319665), from the enemy Buffs data. 7 applications on
+    # 7 pulls.
+    difficulties: [heroic]
+    ability_ids: [1326775]
+    kind: unavoidable
+    failure: {rule: enemy_aura_applied}
+    severity: high
+
+  - id: corruption_overload
+    name: Corruption Overload
+    verified: false
+    description: >-
+      Raid-wide explosion and DoT from a Worldcore Warder drained of Resonance inside The Dark Eclipse. Each
+      explosion is a failure, charged to no one.
+    # Journal ID 1323334 matches (hit and DoT). 6 explosions on 6 pulls, each at a Warder's death; 362 hits,
+    # 16 killing blows. Pulls 31, 36 and 37 wiped within 30 s of one.
+    difficulties: [heroic]
+    ability_ids: [1323334]
+    kind: avoidable
+    failure:
+      rule: per_cluster
+      blame: {by: nobody}
+    cluster_window_ms: 3000
+    severity: high
+
+  - id: projected_plating
+    name: Projected Plating
+    verified: false
+    description: "Damage reduction the Echo gives Worldcore Warders near him. Plating kept more than 8 s is a failure, charged to no one."
+    # Buff 1326934 on the Warder from the boss (the journal's is 1321071). 59 applications, the first at 42.3 s as
+    # the Warder appears; kept 0.5 to 15.5 s (median 4 s), 11 longer than 8 s. The line is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1326934]
+    kind: unavoidable
+    failure: {rule: enemy_aura_applied, ms: 8000}
+    severity: low
+
+  - id: neutralizing_shield
+    name: Neutralizing Shield
+    verified: false
+    description: >-
+      Absorb shield a Worldcore Warder raises at two health thresholds, putting a growing heal absorb on the raid
+      while it holds. A shield held more than 6 s is a failure, charged to no one.
+    # Shield 1334568 and the heal absorb 1334571 (journal IDs). 42 shields, held 2.3 to 16.8 s (median 3.5 s),
+    # 7 longer than 6 s. The line is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1334568, 1334571]
+    kind: unavoidable
+    failure: {rule: enemy_aura_applied, ms: 6000}
+    severity: medium
+
+  # -- Intermission: Meltdown ------------------------------------------------------------------
+  - id: malevolent_upload
+    name: Malevolent Upload
+    verified: false
+    description: "Impact of a Corrupted Custodian landing at the intermission. Each player hit fails, charged to that player."
+    # Journal ID 1329135 matches. 1 hit on pull 41.
+    difficulties: [heroic]
+    ability_ids: [1329135]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    severity: low
+
+  - id: overwrite
+    name: Overwrite
+    verified: false
+    description: "Corrupted Custodian channel that raises Runaway Meltdown's damage. A channel kept more than 10 s is a failure, charged to no one."
+    # Journal ID 1326117 matches (cast and buff on the Custodian, NPC 279109). 38 casts and 66 buff rows on pulls
+    # 39 and 41; buffs last 1.6 to 55 s (median 5.9 s). The line is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1326117]
+    kind: unavoidable
+    failure: {rule: enemy_aura_applied, ms: 10000}
+    severity: medium
+
+  - id: runaway_meltdown
+    name: Runaway Meltdown
+    verified: false
+    description: "Raid-wide pulses from the Worldcore Mainframe until enough Mainframe Components are returned. Not counted as a failure."
+    # Damage 1325520 (the journal's aura is 1325471), about every 3.5 s from 214 s: 159 hits on pulls 39 and 41,
+    # 1 killing blow.
+    difficulties: [heroic]
+    ability_ids: [1325520]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: dark_lightning
+    name: Dark Lightning
+    verified: false
+    description: "Lightning striking several marked players. Anyone else in a strike fails, charged to the player hit."
+    # Mark 1325254 and strike 1325258 (journal ID), 5 s apart. 41 marks, 40 hits on pulls 39 and 41: 39 on a
+    # marked player, 1 on a bystander. The mark drops 9 ms before its strike, hence the grace. 1 killing blow.
+    difficulties: [heroic]
+    ability_ids: [1325254, 1325258]
+    kind: avoidable
+    failure: {rule: hit_without_aura, aura_ids: [1325254], grace_ms: 200}
+    cluster_window_ms: 1000
+    severity: medium
+
+  - id: whispers_of_the_worldsoul
+    name: Whispers of the Worldsoul
+    verified: false
+    description: "Shadow damage to the whole raid through the intermission and Stage Two. Not counted as a failure."
+    # Journal ID 1326588 matches, from 211.2 s. 829 hits on pulls 39 and 41.
+    difficulties: [heroic]
+    ability_ids: [1326588]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: low
+
+  - id: core_discharge
+    name: Core Discharge
+    verified: false
+    description: "Raid-wide burst and knock-back from the restored Mainframe, ending the intermission."
+    # Journal ID 1321042 matches, from the Worldcore Mainframe (NPC 276590): 277.3 s on pull 41, 9 players.
+    difficulties: [heroic]
+    ability_ids: [1321042]
+    kind: unavoidable
+    severity: low
+
+  # -- Stage Two -------------------------------------------------------------------------------
+  - id: totality
+    name: Totality
+    verified: false
+    description: "The Echo's channel into the Mainframe, pulsing Shadow damage on the raid. Not counted as a failure."
+    # Cast 1324139 (journal ID) at 281.3 s and pulses 1329903 for 6 s, pull 41 only.
+    difficulties: [heroic]
+    ability_ids: [1324139, 1329903]
+    kind: unavoidable
+    cluster_window_ms: 3000
+    severity: medium
+
+  - id: eclipsed_verdict
+    name: Eclipsed Verdict
+    verified: false
+    description: >-
+      Void slam on the boss's target that leaves Null Fracture, raising the next Verdict's damage. A Verdict on a
+      tank still carrying Null Fracture means the tanks didn't swap: a failure charged to the tank hit.
+    # Cast 1323442 at 300 s and every 30 s, hit 1323477 and target mark 1323435 (the journal's spell is 1318047),
+    # pull 41 only: 6 Verdicts, 8 hits up to 17.25M, 2 killing blows on tanks (360 and 390 s). Null Fracture
+    # lasts 40 s, so alternating tanks never carry it into a Verdict; none did, so the rule is untested.
+    difficulties: [heroic]
+    ability_ids: [1323442, 1323477, 1323435]
+    kind: debuff
+    failure: {rule: hit_while_aura, aura_ids: [1323491], min_age_ms: 1}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: null_fracture
+    name: Null Fracture
+    verified: false
+    description: "DoT from Eclipsed Verdict's impact that raises damage taken from the next Verdict."
+    # Debuff 1323491 (journal ID) and the DoT 1325631. 5 applications on 3 players, pull 41.
+    difficulties: [heroic]
+    ability_ids: [1323491, 1325631]
+    kind: debuff
+    cluster_window_ms: 2000
+    severity: low
+
+  - id: corrupted_mass
+    name: Corrupted Mass
+    verified: false
+    description: "Masses launched by Eclipsed Verdict that burst on the raid and leave a heal absorb. Not counted as a failure."
+    # Burst 1323698 (the journal's spell is 1323561) and Corruption 1323705 (journal ID). 18 bursts on pull 41,
+    # hitting 2 to 8 players; 2 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1323698, 1323705]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: darkened_cosmos
+    name: Darkened Cosmos
+    verified: false
+    description: "Void shards crashing on several marked players and leaving darkened stars. Anyone else in a crash fails, charged to the player hit."
+    # Mark 1330866 and crash 1330873 (the journal's spell is 1330345), 6 s apart. 24 marks, 24 hits on pull 41,
+    # every one on a marked player: the rule has not fired yet.
+    difficulties: [heroic]
+    ability_ids: [1330866, 1330873]
+    kind: avoidable
+    failure: {rule: hit_without_aura, aura_ids: [1330866], grace_ms: 200}
+    cluster_window_ms: 1000
+    severity: medium
+
+  - id: umbral_constellation
+    name: Umbral Constellation
+    verified: false
+    description: "Beams linking the darkened stars. Each player caught fails, once per occurrence, charged to that player."
+    # Journal ID 1330971 matches (cast, debuff and damage). 8 occurrences, 30 hits of 837k on pull 41; 1 killing
+    # blow.
+    difficulties: [heroic]
+    ability_ids: [1330971]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: directive_eradicate
+    name: "Directive: Eradicate"
+    verified: false
+    description: "Waves of lightning from Corrupted Guardians that hit and stun. Each player hit fails, charged to that player."
+    # Hit and stun 1333901 (the journal's spell is 1333721). 4 occurrences, 8 hits on pull 41, up to 2.95M; it
+    # dealt the last death at 455.5 s.
+    difficulties: [heroic]
+    ability_ids: [1333901]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: high
+
+damage_windows:
+  - id: reverberating_slams
+    name: Reverberating Slams
+    # Two impacts about 2 s apart; a 3 s window keeps them as one occurrence. 83 occurrences.
+    # expected_defensive_cooldowns is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1331543]
+    cluster_window_ms: 3000
+    expected_defensive_cooldowns: 1
+  - id: totality
+    name: Totality
+    # Pulses for 6 s; 1 occurrence (pull 41). expected_defensive_cooldowns is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1329903]
+    cluster_window_ms: 3000
+    expected_defensive_cooldowns: 1
+
+ignored_abilities:
+  - {ability_id: 1, name: Melee, difficulties: [heroic]}   # the Echo and the Warders on their tanks
+  # Zero-damage rows: a Forging Strike side effect from the Environment (21 on one tank) and the Replication
+  # Circuit slow's ticks (60 on the tanks).
+  - {ability_id: 1325724, name: Forging Strike, difficulties: [heroic]}
+  - {ability_id: 1329337, name: Replication Circuit, difficulties: [heroic]}
