@@ -15,14 +15,13 @@ The TypeScript side is a pnpm workspace: `apps/web` (the dashboard), later `apps
 - Every status (kill or wipe, pass or fail, running or done) has a text label. Colour alone never carries meaning.
 - Add packages with `pnpm --filter <package> add` at an exact version. Never hand-merge `pnpm-lock.yaml`; run `pnpm install`.
 
-## Local and hosted
+## Capabilities
 
-One web app runs against the hosted API and against a local one. Local mode is the CLI plus `main.py serve` (`mise run serve:fixtures` serves a recorded data directory): the read routes and no sign-in, a quick look at a data directory. The full experience (sign-in, ingest, live watch, the budget, reviews, chat) runs on the local test environment, hosted mode on your own machine, which `docs/hosting/` documents. The API says what it offers; the app does not guess.
+The app runs only against the hosted API: in development the dev loop (hosted mode on your own machine), which `docs/hosting/` documents. Local mode is the CLI and serves no API. The API says what it offers; the app does not guess.
 
-- Read `GET /v1/health` at start, before the first screen. Its `features` (`sign_in`, `ingest_jobs`, `live_watch`, `budget`, `reviews`, `chat`) say which areas exist, each true only when that area's routes are mounted. Branch only on `features`: never on `mode`, the API base URL, the environment or a 404. `mode` (`local` or `hosted`) is a label the entry point gives; show it if you like, never test it.
-- With `sign_in` off the app shows the reports without a session: no landing page, no sign-in or sign-out, the reports list is the first screen, and the header is labelled "Local".
+- Read `GET /v1/health` at start, before the first screen. Its `features` (`sign_in`, `ingest_jobs`, `live_watch`, `budget`, `reviews`, `chat`, `report_lookup`, `raid_search`) say which areas exist, each true only when that area's routes are mounted. Branch only on `features`: never on the API base URL, the environment or a 404.
 - Hide navigation to any area whose feature is off. A direct link to one shows "Not available on this server yet", not a blank page or an error.
-- `main.py serve` has no cookie, no CSRF header and no write routes; it answers `GET` only, from `http://localhost:3000` or `http://127.0.0.1:3000`. `NEXT_PUBLIC_API_BASE` picks the API in every environment; assume no `localhost` default in code.
+- `NEXT_PUBLIC_API_BASE` picks the API in every environment; assume no `localhost` default in code.
 - A new optional area adds its flag to `Features` in the same change that mounts its routes; the app shows it only when the flag is true.
 
 ## The workspace
@@ -30,7 +29,7 @@ One web app runs against the hosted API and against a local one. Local mode is t
 - `package.json` (private, `packageManager` pins pnpm), `pnpm-workspace.yaml` and `pnpm-lock.yaml` at the root. The chosen versions and the reasons are in `docs/decisions.md` (web workspace).
 - `packages/api-client` (`@khadbot/api-client`): `src/schema.d.ts` generated from `contracts/openapi.json` (`mise run gen:types`; `check:web` fails when it drifts), `createApiClient` (openapi-fetch; the cookie, and the `X-KhadBot-CSRF` header on every POST, PUT, PATCH and DELETE), `unwrap` (data, or an `ApiError` with `status`, `code`, `message`, `retryAfterS` and `requestId`, the response's `X-Request-ID` when valid; `api_unreachable` when nothing answered) and `apiUrl` / `openEventStream`. Type a response as `ApiGet<"/v1/...">`, not `Schema<"...">`: openapi-fetch reads tuples more loosely than the schema. `Schema<"...">` is for request bodies and enums.
 - `apps/web` (`@khadbot/web`): Next.js App Router, strict TypeScript, Tailwind v4, shadcn/ui components written into `components/ui/` by hand from shadcn's source (its CLI fetches from its own registry), TanStack Query. Pages are client components; `app/layout.tsx` is the only server component that matters.
-- In the app, reach the API only through `lib/api.ts` (`api()`, `apiHref`, `apiEvents`). It reads `/v1/health` without the cookie and sends the cookie afterwards only when `features.sign_in` is on (a server without sign-in refuses credentialed CORS).
+- In the app, reach the API only through `lib/api.ts` (`api()`, `apiHref`, `apiEvents`). It reads `/v1/health` without the cookie and sends the cookie afterwards only when `features.sign_in` is on.
 - Gate: `mise run check:web` (drift check, ESLint with no warnings, `tsc`, Vitest); `mise run check:all` runs it after `mise run check`.
 
 ## Who owns what in apps/web/src
@@ -52,7 +51,7 @@ Each area works in its own directories; wiring into someone else's file is a few
 
 A slot is a spot marked `Slot: <name>` in a comment, where one area's component goes; a new slot starts as a `<SlotPlaceholder slot="...">` (a dashed box with `data-slot`) until its area replaces that line. Every slot of the first round is filled. Marked spots with nothing in them yet: the night overview's links (`views` in the top bar, `night-overview` on the night card, and the breadcrumb's report code, plain text until then).
 
-- `/` (`app/page.tsx`): `raids-page` inside the page column under the top bar. The Raids page renders its own "Raids" heading. With `features.report_lookup` off it lists the server's reports instead of the search.
+- `/` (`app/page.tsx`): `raids-page` inside the page column under the top bar. The Raids page renders its own "Raids" heading. With `features.report_lookup` off it shows "Not available on this server yet" instead of the search.
 - `/r/[code]/p/[fight]` (`pull-route.tsx`, slots in `slots.tsx`): the shell reads the digest (`usePullDigest`) and picks a branch. Digest written: `pull-body` (`PullPage` from `components/pull/`, props `code`, `fight`, `digest`, `timeline`), which lays out the 240 px rail, the header, the `timeline` node, then the sections and the 380 px panel; `pull-timeline` (`PullTimelineSlot` in `slots.tsx`, props `code`, `fight`, `digest`). Digest 404 (`pull_not_found` or `report_not_found`) and `features.ingest_jobs` on: `pull-not-loaded` (`PullNotLoaded` from `components/open-pull/`, props `code`, `fight`); it invalidates `queryKeys.pull(code, fight)` when the digest is written, which swaps the pull page in without a reload. With `ingest_jobs` off that branch shows "Not available on this server yet".
 - Top bar (`components/shared/top-bar.tsx`): pages pass `breadcrumb` (`<Breadcrumb items=...>`); the views slot is empty this round (the night overview's tab returns there); `AccountSlot` renders only with `features.sign_in`.
 

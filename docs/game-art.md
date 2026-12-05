@@ -144,8 +144,7 @@ credentials are an R2 API token with write access to the bucket, as `AWS_ACCESS_
 ### Serving them
 
 The converted PNGs in `art/portraits/` are served from the hosted bucket, which is private (it also holds raw WCL
-pages), by two public routes in `api/art.py`, mounted in every mode (hosted, and `main.py serve` over
-`KHADBOT_DATA_DIR`'s blob store) with no capability flag:
+pages), by two public routes in `api/art.py`, always mounted, with no capability flag:
 
 - `GET /v1/art/encounters`: one entry per registry boss, in registry order: `encounter_id`, `name`, `portrait_url`
   (a path on the API's own origin, `/v1/art/portraits/<name>.png?v=<hash>`, null until the PNG is uploaded) and
@@ -166,7 +165,7 @@ opening-a-pull screen), once the listing holds any art.
 
 Thumbnail URLs are resolved lazily on the first listing request, through `BlizzardClient`, four lookups at a time, and
 kept in the API process's memory for a day (no table, no refresh job; the 30-day limit holds because a process's
-cache never lives that long, and it is the same in local mode). A failed or empty lookup leaves that thumbnail out and
+cache never lives that long). A failed or empty lookup leaves that thumbnail out and
 is remembered for five minutes (a 429's `Retry-After` extends that, up to an hour) so Blizzard is not asked on every
 request; it never fails the route. A URL that is not `https` is dropped. The attribution reads: "Game art is the
 property of Blizzard Entertainment, Inc. KhadBot is not affiliated with or endorsed by Blizzard Entertainment."

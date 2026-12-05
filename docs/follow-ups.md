@@ -158,8 +158,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Read-model query plans not captured.** Run `pytest tests/integration/hosted -m hosted -s -k query_plans` on a
   seeded database and check progression uses `pulls_encounter`.
 - **Read-model equality runs on SYNTH01 only in CI** (no LFS in the `hosted` job).
-- **Night summary on large reports in local mode.** The 32-pull records LRU makes a 47-pull night rebuild most pulls
-  per request; cache `night.PullFacts` by records hash rather than raising the LRU.
 
 ## Hosted API
 
@@ -247,7 +245,6 @@ The review's high and medium findings are fixed (D91 to D96). Open, most severe 
 - **Low.** `visitor_queue_full` and `rate_limited` reuse `BudgetWaitBody`; split it at the next contract change.
 - **Low.** The "not plain-HTTP localhost" interlocks have run only in unit tests; confirm on staging.
 - **Low, suspected.** Record builds hold one API-wide lock; include it in the staging load test.
-- **Low.** `main.py serve` has no `Host` check (DNS rebinding); add `TrustedHostMiddleware`.
 - **Deferred to staging:** TLS and HSTS, CSP, production origins and redirect URI, cookies across web and API
   hosts, platform secrets, the container's user and permissions, proxy settings for event streams, Postgres roles,
   and a real WCL sign-in end to end.

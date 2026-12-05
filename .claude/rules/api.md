@@ -13,8 +13,8 @@ should be added to `docs/`.
 
 ## Documenting a route
 
-- The handler's docstring is the route's description in the contract: what it returns and to whom (signed in,
-  visitor, local mode). Keep implementation notes in the module docstring or comments, not in the handler's.
+- The handler's docstring is the route's description in the contract: what it returns and to whom (signed in or
+  visitor). Keep implementation notes in the module docstring or comments, not in the handler's.
 - Every field of a response or request schema carries `Field(description=...)` unless its name says everything.
   Units go in the description (`ms from fight start`, `percent, 0 to 100`).
 - Every error a route can answer is listed in `responses=` with `ErrorBody` and a description that names its

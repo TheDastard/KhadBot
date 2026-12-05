@@ -287,8 +287,7 @@ reads the raw cache, the event store files, the position table or WCL. Results a
 Other readers of analysis, such as a dashboard or desktop app, read `PullRecords` through `EncounterData`, the same
 records the analyst cites, rather than the digest or the cache files. Records persist (stage 5), so a reader process
 does not rebuild what another one built. Views that aggregate across pulls (the report detail, the night summary,
-progression) can instead read per-pull tables in Postgres projected from the records (stage 9); in local mode they
-load every pull's records and annotated frame, as before.
+progression) read per-pull tables in Postgres projected from the records (stage 9).
 
 ## 9. Read models (hosted mode)
 
@@ -314,14 +313,12 @@ itself bumps `READ_MODEL_VERSION` (`read_models.py`), which re-projects every pu
 In hosted mode the `ProcessPull` job projects each pull after it stores the records
 (`db.PostgresReadModelProjector`); the CLI in local mode never does.
 
-`api/night.py` builds the report detail and the night summary from per-pull inputs that a `ReadSource` supplies:
-`RecordsSource` reads records through `EncounterData` and findings from the findings store (local mode, the
-default), and `SqlSource` reads `db/queries.py` (the pull rows, each pull's first death and its hit or failed
-mechanics, and the unflagged findings' hashes). Aggregation happens in Python on both paths, so they give the same
-result when the tables were projected from the records the other path would load. A findings set is stale on the
-SQL path when its events or encounter-file hash differs from the pull row's, which are the hashes the records were
-built from. A pull not yet projected is missing from the SQL path's report. `create_app(read_source=...)` picks the
-source; without one the API reads records, as before.
+`api/night.py` builds the report detail and the night summary from per-pull inputs that `SqlSource` reads through
+`db/queries.py` (the pull rows, each pull's first death and its hit or failed mechanics, and the unflagged findings'
+hashes); aggregation happens in Python. A findings set is stale when its events or encounter-file hash differs from
+the pull row's, which are the hashes the records were built from. A pull not yet projected is missing from its
+report. The API's unit tests give `create_app(read_source=...)` a `SqlSource` over in-memory projections
+(`tests/helpers/db/read_models.py`), so they need no Postgres.
 
 `queries.progression(conn, encounter_id, difficulty)` returns, per night (one report) in start order, the pulls,
 kills and best boss health (0 with a kill), and each failed mechanic's failures and pulls failed. It reads

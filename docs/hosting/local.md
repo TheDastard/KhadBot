@@ -41,35 +41,17 @@ The `stack` job in `.github/workflows/check.yml` builds the image (nothing is pu
 
 There are two ways to run KhadBot on your own machine.
 
-**Local mode** is the CLI plus `main.py serve`: the dashboard API's read routes over `KHADBOT_DATA_DIR`, on 127.0.0.1, with no database, bucket, queue, Docker or sign-in. It is a quick look at a data directory. It is not a user surface: nothing in it signs in, ingests or runs a job.
+**Local mode** is the CLI: ingest, digest and review over `KHADBOT_DATA_DIR`, with no database, bucket, queue, Docker or sign-in. It serves no API and no dashboard.
 
-**The full experience** (sign-in, ingest with live progress, live watch, the budget, reviews and chat) runs on the local test environment: hosted mode on your own machine, with Postgres and the bucket in Docker (see "The local stack" above) and the same API and worker code that production runs. Local mode is described first; the dev loop for the test environment follows it.
+**The dashboard and everything behind it** (sign-in, ingest with live progress, live watch, the budget, reviews and chat) run only on the hosted stack: on your own machine, the dev loop below, with Postgres and the bucket in Docker (see "The local stack" above) and the same API and worker code that production runs. `main.py api` refuses to start without `KHADBOT_MODE=hosted`.
 
-**What local mode serves.** The read routes (`/v1/reports`, `/v1/reports/{code}`, `/night`, the pull `digest`, `timeline`, `events` and `findings`, and `/v1/evidence/{ref}`) over the data directory, and `GET /v1/health`. Findings are the cached ones; nothing runs the analyst or calls Warcraft Logs. There is no sign-in, so every request may read every ingested report. CORS allows `http://localhost:3000` and `http://127.0.0.1:3000` for `GET`, without credentials. The hosted-only routes (`/v1/auth/*`, `/v1/me`, `/v1/jobs/*`, `/v1/reports/{code}/watch`, `/v1/reports/{code}/pulls/{fight}/review`, `/v1/budget`) are not mounted and answer 404 like any unknown route.
+**What `/v1/health` reports.** `features` has one boolean per optional area, true only when its routes are mounted, and clients branch on `features` only (`.claude/rules/web.md`); a direct link to an area whose flag is off shows "Not available on this server yet".
 
-**What `/v1/health` reports.** `mode` is `local` or `hosted`, given by the entry point: `main.py serve` says `local`, `main.py api` in hosted mode says `hosted`. It is a label only. `features` has one boolean per optional area, true only when its routes are mounted, and clients branch on `features` only (`.claude/rules/web.md`): with `sign_in` off the web app shows the reports without a session and labels the header "Local", and a direct link to an area whose flag is off shows "Not available on this server yet".
+**A data directory for the CLI.** `mise run gen:fixture-data` (needs `git lfs pull`; through WCL replay, no network, about 5 seconds) builds `.khadbot_fixture_data` from the recorded fixture reports: it ingests every real recorded report, stores their metadata and digests each pull, so the annotation cache and pull records are filled. It never calls Warcraft Logs and ignores `KHADBOT_MODE`, `DATABASE_URL` and the S3 settings. Point `KHADBOT_DATA_DIR` at it to read it with the CLI. `--only CODE` builds just the named reports.
 
-    serve   {"mode": "local",  "features": {"sign_in": false, "ingest_jobs": false, "live_watch": false, "budget": false, "reviews": false, "chat": false}}
-    api     {"mode": "hosted", "features": {"sign_in": true,  "ingest_jobs": true,  "live_watch": true,  "budget": true,  "reviews": true,  "chat": false}}
+### The dev loop
 
-**Steps.**
-
-1. Build a data directory from the recorded fixture reports (needs `git lfs pull`; through WCL replay, no network): `mise run gen:fixture-data` writes `.khadbot_fixture_data`. It ingests every real recorded report, stores their metadata and digests each pull, so the annotation cache and pull records are filled. It never calls Warcraft Logs and ignores `KHADBOT_MODE`, `DATABASE_URL` and the S3 settings. The synthetic `SYNTH01` report is only in the stack, because it needs an encounter file of its own.
-2. Serve it: `mise run serve:fixtures` runs `main.py serve` on `http://127.0.0.1:8000` over `.khadbot_fixture_data`. To serve your own data, set `KHADBOT_DATA_DIR` first (for example to `.khadbot_data`); the task uses it when it is set.
-3. Point the web dev server at it with `NEXT_PUBLIC_API_BASE=http://127.0.0.1:8000`. The web app reads `/v1/health`, finds sign-in off, shows the reports without a session and labels the header "Local".
-
-**One report, for CI.** The recorded reports are about 200 MB of Git LFS pages, which a CI job need not fetch on every run. `--only` builds just the named reports; the smallest, `QkVa6GHRK8yfrTbw` (one pull, about 10 MB), is enough for the read screens:
-
-    git lfs pull --include "tests/fixtures/encounter/wcl/QkVa6GHRK8yfrTbw/**"
-    uv run python scripts/data/build_fixture_data.py --out .khadbot_fixture_data --only QkVa6GHRK8yfrTbw
-
-A named report whose pages are missing fails the build with the `git lfs pull --include` line to run, and nothing is written. `SYNTH01` can't be named here (see step 1).
-
-Check it: `curl http://127.0.0.1:8000/v1/health` shows `"mode":"local"` and every feature false. Serving your own `.khadbot_data` is read-only apart from the caches a digest fills; use a copy if you want it untouched.
-
-### The dev loop (the full experience)
-
-The full experience runs hosted mode on your machine: Postgres and the bucket in Docker, the API and the worker natively, so a Python edit takes effect in seconds and no image is built. It runs the code production runs, against a real database and bucket. Needs Docker Desktop running (`scripts/dev/setup.ps1` checks it and pulls the images; `-WithDocker` or `-Full` installs it) and `uv sync --extra dev` (the reload uses `watchfiles`).
+The dev loop runs hosted mode on your machine: Postgres and the bucket in Docker, the API and the worker natively, so a Python edit takes effect in seconds and no image is built. It runs the code production runs, against a real database and bucket. Needs Docker Desktop running (`scripts/dev/setup.ps1` checks it and pulls the images; `-WithDocker` or `-Full` installs it) and `uv sync --extra dev` (the reload uses `watchfiles`).
 
     mise run dev:all        # Postgres and SeaweedFS in Docker, the bucket, migrations, then the API and the worker
     mise run dev:seed -- --only SYNTH01   # in a second terminal; without --only, every recorded report
@@ -96,8 +78,6 @@ The full experience runs hosted mode on your machine: Postgres and the bucket in
 ### The web app
 
 The dashboard (`apps/web`, `.claude/rules/web.md`) is a Next.js app served by its dev server on `http://localhost:3000`. `NEXT_PUBLIC_API_BASE` names the API it talks to, with no default in code: `dev:all` and `dev:web` set `http://localhost:8000`, the dev loop's API, and `mise run web:dev` defaults to the same. Use `localhost`, not `127.0.0.1`, for the API: the session cookie (from sign-in or a test session) is set for `localhost`, and the API's `KHADBOT_WEB_ORIGINS` in `deploy/dev.env` lists `http://localhost:3000`.
-
-Against local mode, point it at `main.py serve` instead (`NEXT_PUBLIC_API_BASE=http://127.0.0.1:8000 mise run web:dev` after `mise run serve:fixtures`): it reads `/v1/health`, finds sign-in off, and labels the header "Local". It sends no cookie to such a server, which allows only uncredentialed `GET`s from `http://localhost:3000` and `http://127.0.0.1:3000`.
 
 The browser loads one third-party script, Wowhead's tooltips (`docs/game-art.md`); everything else comes from the API. Fonts are bundled from npm, so neither the dev server nor a build reaches Google Fonts.
 

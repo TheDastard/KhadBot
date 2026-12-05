@@ -11,8 +11,8 @@ Two modes, picked by what the user types; there is no LLM router. In the CLI (`c
 
 Two deployment modes, chosen by configuration and unrelated to the two modes above:
 
-- **Local** (default): the CLI on one machine. Blobs are files under `KHADBOT_DATA_DIR` (default `.khadbot_data/`), findings are SQLite, no auth, no Docker.
-- **Hosted** (`KHADBOT_MODE=hosted`): findings and read models in Postgres, blobs in an S3-compatible bucket, a job queue, WCL sign-in. `docs/hosting/` describes it.
+- **Local** (default): the CLI on one machine. Blobs are files under `KHADBOT_DATA_DIR` (default `.khadbot_data/`), findings are SQLite, no auth, no Docker, no API.
+- **Hosted** (`KHADBOT_MODE=hosted`): the API and the web dashboard, findings and read models in Postgres, blobs in an S3-compatible bucket, a job queue, WCL sign-in. `docs/hosting/` describes it; the dev loop runs it on one machine.
 
 Every store has a local and a hosted implementation behind one interface; `khadbot/wiring.py`, the composition root, picks them. Nothing below the entry points reads the mode.
 
