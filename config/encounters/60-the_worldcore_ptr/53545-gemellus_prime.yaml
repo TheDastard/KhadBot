@@ -1,0 +1,263 @@
+# Gemellus Prime, fifth boss of The Worldcore (NPC 266913; its large spawn Gemellus is NPC 275579).
+# Open gaps for this file are tracked under "Gemellus Prime (53545), Heroic" in
+# docs/encounter/follow-ups/worldcore.md.
+#
+# First pass from the patch 12.2 PTR: the 12.2.0.71269 Dungeon Journal and 10 Heroic pulls of
+# mzYRfPraFW94Xh2N (fights 1 to 10, about 35 minutes, kill on fight 10 at 395 s). Counts in comments are over
+# those 10 pulls. The group was small: 10 players on pull 1, 11 on pulls 2 and 3, 12 after. Pull 2 reset at 72 s
+# with no deaths; the furthest wipe got Gemellus Prime to 36.8% (pull 6, 347 s). No guide existed when it was
+# drafted, so every rule and threshold here is a judgement on the logs, to be checked once guides and live logs
+# exist.
+#
+# Unlike the raid's earlier PTR reports, this one marks Gemellus Prime and Gemellus as bosses (subType "Boss"),
+# so boss health and aggro are read as on live logs.
+#
+# Ability IDs are the ones WarcraftLogs records, which are often not the journal's spell IDs (Galactic Blast's
+# cast and hit, Psychic Sear's debuff, Cosmic Rip's DoT, the empowered Astral Cinders and Gravity Pulse, and the
+# spawns' copies differ; the comments give both). Entries list the difficulties they have been checked on.
+#
+# Failures are charged to the player hit, except Cosmic Rip (debuff_stacks_gt), Shield of Many
+# (enemy_aura_applied), The Vast Infinity of Stars (cast_completed) and Silent Oblivion (not_interrupted), which
+# charge no one.
+encounter_id: 53545
+# WCL's PTR encounter ID; the journal gives 3545, likely the live ID (follow-ups, raid-wide).
+name: Gemellus Prime
+zone: {id: 60, name: "The Worldcore (PTR)"}
+file_version: 1
+
+# One stage: WarcraftLogs lists none. Gemellus Prime runs one loop from the pull: Psychic Sear at 5 s and every
+# 35 s, Astral Cinders at 12 s and every 22 s, Cosmic Rip at 16 s and every 47 s, Galactic Blast at 20 s and
+# every 18 s, Gravity Pulse at 24 s and every 46 s, the first Mercurial Gemellus at 35 s. Proliferate begins at
+# 90 s and every 102 s after (99, 201 and 303 s on the kill); its spawns (Gemellus Minoris, NPC 275580, and
+# Gemellus, NPC 275579) appear 2 to 9 s after it and Shield of Many protects the boss until they die or 20 s
+# pass. The kill formed Cosmic Invaders, then Leader of the Swarm, then Two From One (follow-ups).
+phases:
+  - id: p1
+    name: Gemellus Prime
+    difficulties: [heroic]
+    start: {trigger: pull}
+
+mechanics:
+  # -- Proliferate and the Constellations -------------------------------------------------------
+  - id: proliferate
+    name: Proliferate
+    verified: false
+    description: >-
+      Eight seconds of raid-wide pulses as Gemellus Prime gathers power, then a raid-wide burst that forms a
+      Constellation of spawns shaped by where players stand. It is not counted as a failure.
+    # Cast 1318509 (journal ID; 9 s begincast, 16 over the 10 pulls), pulses 1329961 every 1 s from 1 s after
+    # the begincast and the burst 1318509 at the cast. 1 killing blow.
+    difficulties: [heroic]
+    ability_ids: [1318509, 1329961]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: shield_of_many
+    name: Shield of Many
+    verified: false
+    description: >-
+      Damage reduction on Gemellus Prime while its spawns live, for up to 20 s. A shield still up after 19.5 s
+      means the spawns were not killed in time: a failure, charged to no one.
+    # Buff 1319548 (journal ID) on the boss, applied 3 s after each Proliferate (102.2 s on every pull). It ended
+    # at 17 to 19 s on the kill, each time just after the last spawn died; on 8 of 9 wipe shields it ran its
+    # full 20.0 to 20.1 s with spawns still alive, and once 24.1 s (pull 6, 102 s; follow-ups). The 19.5 s line
+    # sits between the two: 9 failures on pulls 1, 4, 5, 6, 7 and 9, none on the kill.
+    difficulties: [heroic]
+    ability_ids: [1319548]
+    kind: avoidable
+    failure: {rule: enemy_aura_applied, ms: 19500}
+    severity: high
+
+  - id: vast_infinity_of_stars
+    name: The Vast Infinity of Stars
+    verified: false
+    description: >-
+      Cast 6 s after a Proliferate that formed no valid Constellation; it summons Gemellus Unbound. Each
+      completed cast is a failure, charged to no one: the raid's positions made the wrong shape.
+    # Cast 1322902 (5 s begincast), not in the journal. 3 casts: pull 3 at 105 s (one Gemellus Minoris
+    # spawned), pull 9 at 207 s and pull 5 at 309.5 s; each pull wiped within 25 s, with Gemellus Unbound
+    # (NPC 276021, never damaged) casting copies of the boss's abilities (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1322902]
+    kind: avoidable
+    failure: {rule: cast_completed}
+    severity: high
+
+  - id: candescent_stardust
+    name: Candescent Stardust
+    verified: false
+    description: >-
+      Constant raid-wide pulses from Gemellus Prime that grow with each shattered Constellation. It is not
+      counted as a failure.
+    # Journal ID 1325963 matches. The largest damage source (779M over 10,972 hits, 22 killing blows), from 2 s.
+    difficulties: [heroic]
+    ability_ids: [1325963]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  # -- Tanking ----------------------------------------------------------------------------------
+  - id: galactic_blast
+    name: Galactic Blast
+    verified: false
+    description: >-
+      Heavy hit and knock-back on the tank that leaves them taking more from the next Blast. A Blast landing on
+      a tank who still carries that debuff means the tanks didn't swap: a failure charged to the tank hit.
+    # Cast 1315806 (journal's ability is 1315808), hit 1315807 and the debuff 1315808, logged about 250 ms after
+    # the hit and lasting about 30 s while Blasts come every 18 s; Gemellus Unbound's copy is cast 1319767 with
+    # the same hit. 68 Blasts, 5 killing blows. 4 failures: pulls 3 and 4 at 75 s and pull 7 at 160 s, the same
+    # tank hit twice in a row (stack 2; pull 3's tank died 3 s later), and a false one on pull 4 at 143 s: that
+    # tank died at 81 s with no removal logged, so the debuff reads as open (follow-ups). None on the kill.
+    difficulties: [heroic]
+    ability_ids: [1315806, 1315807, 1315808, 1319767]
+    icon_ability_id: 1315808
+    kind: debuff
+    failure: {rule: hit_while_aura, aura_ids: [1315808]}
+    cluster_window_ms: 2000
+    severity: high
+
+  # -- Cosmic Rip -------------------------------------------------------------------------------
+  - id: cosmic_rip
+    name: Cosmic Rip
+    verified: false
+    description: >-
+      Gemellus teleports onto several players in turn, leaving a stacking DoT on everyone near each impact. An
+      impact landing on a player who already has the DoT means the raid did not spread: a failure per Rip,
+      charged to no one.
+    # Cast 1318359 (journal ID; 2 s begincast) from Gemellus Prime and Gemellus, 1319770 from Gemellus Unbound;
+    # the DoT 1318409 is the hit and the debuff. 4 to 10 players take the DoT per Rip; 16 killing blows. 30
+    # failures, 1 to 8 a pull (8 on the kill); the logs don't show how many players a Rip targets, so a second
+    # stack is the only overlap they give (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1318359, 1318409, 1319770]
+    kind: avoidable
+    failure: {rule: debuff_stacks_gt, value: 1}
+    cluster_window_ms: 3000
+    severity: medium
+
+  - id: null_zone
+    name: Null Zone
+    verified: false
+    description: >-
+      Lingering hole left at each Cosmic Rip impact. Each player hit by it in one occurrence fails, charged to
+      that player.
+    # Damage and debuff 1318431 (the journal's zone is 1318429, not logged). 205 hits on 12 players, 3 killing
+    # blows; median hit 367k before mitigation. 152 failures, 6 to 26 a pull (22 on the kill); 61 of them on the
+    # two tanks (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1318431]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: medium
+
+  # -- Gravity Pulse ----------------------------------------------------------------------------
+  - id: gravity_pulse
+    name: Gravity Pulse
+    verified: false
+    description: >-
+      Two-second channel of raid-wide pulses that push players away from Gemellus. It is not counted as a
+      failure.
+    # Cast 1318160 (journal ID) from Gemellus Prime and Gemellus; 3 ticks of 1318162 per player, or of 1320328
+    # once Leader of the Swarm has been shattered (from 146 s on pulls 1 and 7, 246 to 253 s on pulls 5, 6 and
+    # 10). 2 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1318160, 1318162, 1320328]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: out_of_space
+    name: Out of Space
+    verified: false
+    description: >-
+      Debuff on a player pushed past the edge of the arena. Each application is a failure, charged to that
+      player.
+    # Debuff 1322894, not in the journal, from the Environment, applied 0.3 to 1 s after a Gravity Pulse on 7
+    # of its 11 applications (pulls 1, 5, 7 and 8; 7 players), lasting 1 to 21 s; 4 of the carriers died while
+    # carrying it. 11 failures, none on the kill. What it does is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1322894]
+    kind: avoidable
+    failure: {rule: aura_applied}
+    severity: medium
+
+  # -- Psychic Sear -----------------------------------------------------------------------------
+  - id: psychic_sear
+    name: Psychic Sear
+    verified: false
+    description: >-
+      Six-second DoT on several players that also burns everyone near them. Each player hit without carrying
+      the debuff stood too close to a target: a failure once per Sear, charged to that player.
+    # Cast and debuff 1315863 from Gemellus Prime (4 targets each), 1319555 from Gemellus Minoris and 1319768
+    # from Gemellus Unbound; the damage is 1315869 (journal ID) from all three, every 1 s. 16 killing blows. 89
+    # failures, 4 to 21 a pull (21 on the kill); 31 of them on the two tanks (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1315863, 1315869, 1319555, 1319768]
+    icon_ability_id: 1315869
+    kind: avoidable
+    failure: {rule: hit_without_aura, aura_ids: [1315863, 1319555, 1319768], grace_ms: 200}
+    cluster_window_ms: 2000
+    severity: medium
+
+  # -- Astral Cinders ---------------------------------------------------------------------------
+  - id: astral_cinders
+    name: Astral Cinders
+    verified: false
+    description: "Magic DoT on random players, for healers to dispel. It is not counted as a failure."
+    # Journal ID 1315895 matches; 1322963 is the version after Cosmic Invaders is shattered (from 134 s),
+    # 1319554 Gemellus Minoris's and 1319769 Gemellus Unbound's. Dispels: 82 of 1315895, 43 of 1322963, 16 of
+    # 1319554, 2 of 1319769. 7 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1315895, 1322963, 1319554, 1319769]
+    kind: dispel
+    severity: low
+
+  - id: wrack
+    name: Wrack
+    verified: false
+    description: "Healing absorb on a player who dispelled an empowered Astral Cinders."
+    # Journal ID 1322960 matches: 43 applications on 5 players, one per dispel of 1322963.
+    difficulties: [heroic]
+    ability_ids: [1322960]
+    kind: debuff
+    severity: low
+
+  # -- Mercurial Gemellus -----------------------------------------------------------------------
+  - id: silent_oblivion
+    name: Silent Oblivion
+    verified: false
+    description: >-
+      Raid-wide drain and silence cast by each Mercurial Gemellus; an interrupt splits the caster in two. Each
+      cast that is not interrupted is a failure, charged to no one.
+    # Journal ID 1325658 matches (begincast, hit and silence). Mercurial Gemellus (NPC 278186) arrive at 34 to
+    # 35 s and again about every 102 s, 1 to 10 instances a pull. 131 casts begun, 64 interrupted, 2 completed
+    # (pull 5 at 279 and 280.5 s, 8 hits on 4 players).
+    difficulties: [heroic]
+    ability_ids: [1325658]
+    kind: interrupt
+    failure: {rule: not_interrupted}
+    severity: medium
+
+damage_windows:
+  - id: proliferate
+    name: Proliferate
+    # Pulses 1329961 every 1 s for 8 s and the burst 1318509; a 2 s window keeps one Proliferate as one
+    # occurrence. 16 occurrences. expected_defensive_cooldowns is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1318509, 1329961]
+    cluster_window_ms: 2000
+    expected_defensive_cooldowns: 1
+
+  - id: gravity_pulse
+    name: Gravity Pulse
+    # Three ticks over 2 s. expected_defensive_cooldowns is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1318162, 1320328]
+    cluster_window_ms: 2000
+    expected_defensive_cooldowns: 1
+
+ignored_abilities:
+  # Gemellus Prime and Gemellus on the tanks, the spawns on their targets.
+  - {ability_id: 1, name: Melee, difficulties: [heroic]}
