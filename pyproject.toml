@@ -40,7 +40,7 @@ cli = [
 api = [
     # --- Dashboard API ---
     "fastapi>=0.143.3",           # read-only dashboard API (src/khadbot/api/), OpenAPI contract
-    "uvicorn>=0.54.0",            # ASGI server for `main.py serve`
+    "uvicorn>=0.54.0",            # ASGI server for `main.py api`
 ]
 
 hosted = [

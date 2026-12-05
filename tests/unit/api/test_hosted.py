@@ -15,9 +15,9 @@ from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
+from helpers.api.apps import build_app
 from helpers.api.hosted import Harness, build_harness
 
-from khadbot.api import create_app
 from khadbot.auth.routes import CSRF_HEADER
 from khadbot.jobs import IngestReport, ProcessPull
 from khadbot.jobs.status import JobState
@@ -157,15 +157,6 @@ class TestCorsAndCsrf:
         resp = h.actor().client.get("/v1/health", headers={"Origin": "http://localhost:3000"})
         assert resp.headers["access-control-allow-origin"] == "http://localhost:3000"
         assert resp.headers["access-control-allow-credentials"] == "true"
-
-    def test_local_mode_cors_is_unchanged(self, tmp_path):
-        client = TestClient(create_app(mode="local", data_dir=tmp_path))
-        resp = client.options(
-            "/v1/reports", headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "POST"}
-        )
-        assert resp.status_code == 400  # POST is not allowed
-        ok = client.get("/v1/health", headers={"Origin": "http://localhost:3000"})
-        assert "access-control-allow-credentials" not in ok.headers
 
     def test_state_changing_routes_need_the_csrf_header(self, h):
         jaina = h.actor("Jaina")
@@ -505,7 +496,7 @@ class TestIngestRoutes:
 class TestHostedApp:
     def test_jobs_need_auth(self, tmp_path):
         with pytest.raises(ValueError, match="hosted API"):
-            create_app(mode="local", data_dir=tmp_path, jobs=object())  # type: ignore[arg-type]
+            build_app(data_dir=tmp_path, jobs=object())  # type: ignore[arg-type]
 
     def test_the_contract_holds_every_hosted_route(self):
         from khadbot.api.app import hosted_documentation_app
@@ -514,7 +505,7 @@ class TestHostedApp:
         assert set(paths["/v1/reports"]) == {"get", "post"}
         assert {"/v1/jobs/{job_id}", "/v1/jobs/{job_id}/events", "/v1/jobs/{job_id}/cancel", "/v1/me"} <= set(paths)
 
-    def test_local_mode_has_no_job_routes(self, tmp_path):
-        client = TestClient(create_app(mode="local", data_dir=tmp_path))
+    def test_without_sign_in_there_are_no_job_routes(self, tmp_path):
+        client = TestClient(build_app(data_dir=tmp_path))
         assert client.post("/v1/reports", json={"source": CODE}).status_code == 405
         assert client.get("/v1/jobs/x").status_code == 404

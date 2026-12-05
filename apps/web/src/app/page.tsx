@@ -1,9 +1,9 @@
 // apps/web/src/app/page.tsx
 //
-// The home page: Raids, the first screen for everyone (signed in, signed out, and on a server without sign-in).
+// The home page: Raids, the first screen for everyone, signed in or not.
 //
 // Slot: raids-page, filled by the Raids page (components/raids/: its "Raids" heading, the search and the results).
-// It reads `features.report_lookup` itself: with lookup off (main.py serve) it lists the reports on the server from GET /v1/reports instead of the search.
+// It reads `features.report_lookup` itself: with lookup off it shows the "Not available on this server yet" notice.
 
 "use client";
 

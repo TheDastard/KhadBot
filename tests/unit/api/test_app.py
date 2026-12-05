@@ -15,8 +15,9 @@ from typing import get_args
 import orjson
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
+from helpers.api.apps import build_app
 
-from khadbot.api import create_app, openapi_document
+from khadbot.api import openapi_document
 from khadbot.api.app import hosted_documentation_app
 from khadbot.encounter import evidence
 from khadbot.encounter.analyst.verify import check_finding
@@ -68,12 +69,12 @@ def test_every_error_response_uses_the_error_body():
                     assert schema == {"$ref": f"#/components/schemas/{allowed}"}, (path, status)
 
 
-def test_every_path_is_versioned_and_local_mode_is_read_only():
+def test_every_path_is_versioned_and_the_app_without_sign_in_is_read_only():
     doc = orjson.loads(CONTRACT.read_bytes())
     assert all(path.startswith("/v1/") for path in doc["paths"])
-    # The contract is the hosted API's. Local mode (no sign-in, no jobs) stays read-only.
-    local = create_app(mode="local", data_dir=Path(".")).openapi()
-    assert {method for ops in local["paths"].values() for method in ops} == {"get"}
+    # The contract is the hosted API's. The app the unit tests build without sign-in or jobs serves reads only.
+    reads = build_app(data_dir=Path(".")).openapi()
+    assert {method for ops in reads["paths"].values() for method in ops} == {"get"}
 
 
 def test_extra_routers_are_mounted(tmp_path):
@@ -83,7 +84,7 @@ def test_extra_routers_are_mounted(tmp_path):
     def _extra() -> dict:
         return {"ok": True}
 
-    client = TestClient(create_app(mode="local", data_dir=tmp_path, routers=[extra]))
+    client = TestClient(build_app(data_dir=tmp_path, routers=[extra]))
     assert client.get("/v1/extra").json() == {"ok": True}
     assert client.get("/v1/health").status_code == 200
 
@@ -100,5 +101,5 @@ def test_verify_check_rejects_a_wrong_briefing_number(synth_dataset):
 
 
 def test_findings_default_to_the_sqlite_file_under_the_data_dir(tmp_path):
-    findings = create_app(mode="local", data_dir=tmp_path).state.ctx.findings
+    findings = build_app(data_dir=tmp_path).state.ctx.findings
     assert findings.db_path == tmp_path.resolve() / "khadbot.sqlite"

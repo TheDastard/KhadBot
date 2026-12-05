@@ -8,6 +8,8 @@ tests' expected values:
 - ``InMemoryQueries`` answers ``db/queries.py``'s report, report-rows and findings-hashes queries from those
   projections and a findings store, with the same filters and order as the SQL, so ``night.SqlSource`` runs
   unchanged against it.
+- ``records_source`` is the ``night.SqlSource`` the API's test apps serve the report detail and night summary from:
+  its queries project each report's stored pulls on every call, so what the tests ingest shows up at once.
 - ``expected_progression`` is the progression query worked out in Python.
 """
 
@@ -20,6 +22,7 @@ from typing import Any
 
 import pytest
 
+from khadbot.api.night import SqlSource
 from khadbot.db import queries
 from khadbot.db.read_models import ReadModelRows, ReportRow, project, report_row
 from khadbot.encounter.evidence import EncounterData
@@ -92,6 +95,30 @@ class InMemoryQueries:
                 produced = pf.produced_by
                 out.append(queries.FindingsHashes(key, produced.events_hashes.get(key), produced.encfile_hash))
         return out
+
+
+class RecordsQueries(InMemoryQueries):
+    """``InMemoryQueries`` over the reports ``data`` holds now, projected afresh on every query."""
+
+    def __init__(self, data: EncounterData, raw: RawPageCache | None, findings: FindingsStore | None) -> None:
+        super().__init__(Projected(), findings)
+        self.data = data
+        self.raw = raw
+
+    def _project(self, code: str) -> InMemoryQueries:
+        stored = code in self.data.store.reports()
+        return InMemoryQueries(project_reports(self.data, self.raw, [code]) if stored else Projected(), self.findings)
+
+    def report(self, conn: object, code: str) -> ReportRow | None:
+        return self._project(code).report(conn, code)
+
+    def report_rows(self, conn: object, code: str) -> queries.ReportRows:
+        return self._project(code).report_rows(conn, code)
+
+
+def records_source(data: EncounterData, raw: RawPageCache | None, findings: FindingsStore | None) -> SqlSource:
+    """A ``SqlSource`` whose read models are projected from ``data``'s records on every query, with no database."""
+    return SqlSource(NO_POOL, queries=RecordsQueries(data, raw, findings))
 
 
 def expected_progression(projected: Projected, encounter_id: int, difficulty: int | None) -> queries.Progression:

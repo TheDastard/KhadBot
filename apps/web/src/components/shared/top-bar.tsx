@@ -1,7 +1,7 @@
 // apps/web/src/components/shared/top-bar.tsx
 //
 // The top bar of every page, as the canvas's desktop artboards draw it: the KhadBot home link (the wordmark; there is
-// no logo image), "Encounter review" (and "Local" when the server has no sign-in), then the page's breadcrumb, and on
+// no logo image), "Encounter review", then the page's breadcrumb, and on
 // the right the views, the account control and the theme menu.
 //
 // Slots (each a few lines at its marked spot):
@@ -77,14 +77,7 @@ export function TopBar({ breadcrumb }: { breadcrumb?: ReactNode }) {
       <Link href="/" className="inline-flex items-center gap-2 font-display text-xl leading-none font-semibold text-ink no-underline">
         KhadBot
       </Link>
-      <span className="inline-flex items-center gap-2 text-[13px] text-mut">
-        Encounter review
-        {features.sign_in ? null : (
-          <span data-testid="local-label" className="rounded-sm border border-line bg-s2 px-2 py-px text-xs font-semibold text-ink">
-            Local
-          </span>
-        )}
-      </span>
+      <span className="inline-flex items-center gap-2 text-[13px] text-mut">Encounter review</span>
       {breadcrumb}
       <div className="ml-auto flex items-center gap-2">
         {/* Slot: views. Empty this round: the night overview's tab returns here with that screen. */}

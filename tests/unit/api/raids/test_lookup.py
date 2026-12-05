@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
+from helpers.api.apps import build_app
 from helpers.auth.memory_store import MemoryAuthStore
 from helpers.encounter.real_fixtures import REAL_REPORTS
 from helpers.jobs.budget import FakeReader, MovableClock, budget_config
@@ -25,7 +26,6 @@ from helpers.jobs.memory_backends import MemoryBudgetBackend
 from helpers.wcl.replay import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, WCL_FIXTURES, guard_network, replay_client
 from pydantic import SecretStr
 
-from khadbot.api import create_app
 from khadbot.api.budget import ACCESS_CHECK_POINTS
 from khadbot.api.raids.lookup import best_fight, is_fresh
 from khadbot.auth.routes import SESSION_COOKIE
@@ -99,7 +99,7 @@ class Env:
         self.budget = BudgetManager(
             MemoryBudgetBackend(), budget_config(), clock=self.moment, reader=FakeReader(limit=limit)
         )
-        self.app = create_app(mode="hosted", data_dir=tmp_path, auth=self.service)
+        self.app = build_app(data_dir=tmp_path, auth=self.service)
         self.app.state.budget = self.budget
         self.app.state.lookup_clock = self.moment
         self.cache = self.app.state.ctx.raw
@@ -132,7 +132,7 @@ def recorded(code: str) -> dict:
 
 def test_the_flag_is_on_where_the_route_is_mounted(env, tmp_path):
     assert env.browser().get("/v1/health").json()["features"]["report_lookup"] is True
-    local = TestClient(create_app(mode="local", data_dir=tmp_path))
+    local = TestClient(build_app(data_dir=tmp_path))
     assert local.get("/v1/health").json()["features"]["report_lookup"] is False
     assert local.get(URL, params={"source": SYNTH}).status_code == 404
 

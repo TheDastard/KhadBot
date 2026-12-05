@@ -3,7 +3,7 @@
 // The Raids page (canvas "Raids, log search" and "Raids, before a search"): the "Raids" heading, a card with the Log,
 // Guild and Character tabs and the search form, and the results under it. The form stays open above the results.
 // The search lives in the URL (`/?source=<code or URL>`, plus `tab=guild|character` for the later tabs), so reload
-// and back restore it. With `features.report_lookup` off (main.py serve) the page lists the server's reports instead.
+// and back restore it. With `features.report_lookup` off the page shows the "Not available on this server yet" notice.
 
 "use client";
 
@@ -13,7 +13,7 @@ import { Suspense, useEffect, useId, useRef, useState, type FormEvent, type Keyb
 import { ArtFooter } from "@/components/shared/boss-art";
 import { Button } from "@/components/ui/button";
 import { SkeletonBlock, SkeletonCard } from "@/components/shared/skeletons";
-import { useFeatures } from "@/lib/capabilities";
+import { RequireFeature, useFeatures } from "@/lib/capabilities";
 import { pullPagePath } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 
@@ -24,26 +24,22 @@ import { LookupError } from "./lookup-error";
 import { useReportLookup } from "./lookup";
 import { NightCard } from "./night-card";
 import { summaryLine } from "./night";
-import { ServerReports } from "./server-reports";
 import { isApiErrorLike } from "./errors";
 
 type Tab = "log" | "guild" | "character";
 const TAB_LABELS: Record<Tab, string> = { log: "Log", guild: "Guild", character: "Character" };
 
 export function RaidsPage() {
-  const features = useFeatures();
   return (
     <>
       <h1 id="raids-h" className="m-0 font-display text-[28px] leading-[1.2]">
         Raids
       </h1>
-      {features.report_lookup ? (
+      <RequireFeature feature="report_lookup" area="Report lookup">
         <Suspense fallback={<SkeletonCard height={180} />}>
           <Search />
         </Suspense>
-      ) : (
-        <ServerReports />
-      )}
+      </RequireFeature>
       <ArtFooter className="mt-2" />
     </>
   );

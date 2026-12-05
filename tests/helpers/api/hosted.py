@@ -1,7 +1,7 @@
 """
 tests/helpers/api/hosted.py
 
-The hosted API for tests: ``create_app(auth=..., jobs=..., reports=...)`` over SYNTH01's stores, the in-memory
+The hosted API for tests: ``build_app(auth=..., jobs=..., reports=...)`` over SYNTH01's stores, the in-memory
 sign-in store, the in-memory ``jobs`` table and procrastinate's in-memory connector. WCL is faked (respx), so a test
 decides who can read which report with ``wcl.readable``. ``Actor`` is a browser: a TestClient with (or without) a
 session cookie.
@@ -19,12 +19,12 @@ from fastapi.testclient import TestClient
 from procrastinate.testing import InMemoryConnector
 from pydantic import SecretStr
 
+from helpers.api.apps import build_app
 from helpers.jobs.ingest import fetch_and_normalize
 from helpers.jobs.memory_backends import MemoryJobBackend, memory_watch_store
 from helpers.jobs.synth_queue import SynthEnv, synth_env
-from khadbot.api import create_app
-from khadbot.api.schemas import ReportList
-from khadbot.api.views import ApiContext, report_info
+from khadbot.api.schemas import GroupInfo, ReportInfo, ReportList
+from khadbot.api.views import ApiContext, difficulty_name, group_pulls
 from khadbot.auth.routes import CSRF_HEADER, SESSION_COOKIE
 from khadbot.auth.service import AuthService
 from khadbot.auth.store import User
@@ -39,6 +39,22 @@ from khadbot.wcl.oauth import TokenSet
 CSRF = {CSRF_HEADER: "1"}
 CONFIG = QueueConfig(max_retries=2, retry_backoff_s=0, progress_interval_s=0.01)
 BASE = "http://localhost:8000"
+
+
+def report_info(ctx: ApiContext, code: str) -> ReportInfo:
+    """A report's listing entry from its stored pulls."""
+    pulls = ctx.pulls(code)
+    groups = [
+        GroupInfo(
+            encounter_id=eid,
+            encounter_name=members[0].encounter_name,
+            difficulty=diff,
+            difficulty_name=difficulty_name(diff),
+            pulls=len(members),
+        )
+        for (eid, diff), members in group_pulls(pulls)
+    ]
+    return ReportInfo(code=code, title=ctx.title(code), pulls=len(pulls), groups=groups)
 
 
 class StubDirectory:
@@ -141,10 +157,9 @@ def build_harness(tmp_path: Path, service: AuthService, wcl, store, clock) -> Ha
         JobStore(backend), connector, watches=memory_watch_store(), config=CONFIG, context_factory=lambda: env.context
     )
     directory = StubDirectory.__new__(StubDirectory)
-    app = create_app(
+    app = build_app(
         env.context.data,
         SqliteFindingsStore(tmp_path / "findings.sqlite"),
-        mode="hosted",
         data_dir=tmp_path,
         blobs=LocalBlobStore(tmp_path / "blobs"),
         auth=service,

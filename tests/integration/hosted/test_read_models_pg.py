@@ -15,13 +15,12 @@ from __future__ import annotations
 import dataclasses
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
-from threading import RLock
 
 import pytest
-from helpers.db.read_models import expected_progression, project_reports
+from helpers.db.read_models import expected_progression, project_reports, records_source
 from helpers.encounter.findings import make
 
-from khadbot.api.night import RecordsSource, SqlSource, build_night, build_report_detail, facts_from_records
+from khadbot.api.night import SqlSource, build_night, build_report_detail
 from khadbot.api.views import ApiError
 from khadbot.db import PostgresFindingsStore, migrate, queries
 from khadbot.db.read_models import project_pull
@@ -71,12 +70,13 @@ def counts(pool, code: str, fight: int) -> dict[str, int]:
 # ===========================================================================
 
 
-def test_sql_night_and_report_detail_equal_the_records(db, dataset):
+def test_sql_night_and_report_detail_equal_the_in_memory_read_models(db, dataset):
+    """What the SQL returns gives what ``InMemoryQueries`` (the unit tests' stand-in) gives over the same rows."""
     assert all(project_all(db, dataset))
-    sql, records = SqlSource(db), RecordsSource(dataset.ctx)
+    sql, memory = SqlSource(db), records_source(dataset.ctx.data, dataset.ctx.raw, None)
     for code in codes(dataset):
-        assert build_night(sql, code) == build_night(records, code)
-        assert build_report_detail(sql, code) == build_report_detail(records, code)
+        assert build_night(sql, code) == build_night(memory, code)
+        assert build_report_detail(sql, code) == build_report_detail(memory, code)
         assert sql.title(code) == dataset.ctx.title(code)
 
 
@@ -171,7 +171,7 @@ def test_findings_in_postgres_count_as_in_sqlite(db, synth_dataset, tmp_path):
     project_all(db, ds)
     sqlite = SqliteFindingsStore(tmp_path / "khadbot.sqlite")
     pg = PostgresFindingsStore(db)
-    first, second = (facts_from_records(ds.ctx.data.records(p.pull_key)) for p in ds.store.pulls(ds.code)[:2])
+    first, second = SqlSource(db).pulls(ds.code)[:2]
 
     def put(f, key, events_hash, encfile_hash, *, flag=False, minutes=0):
         produced = ProducedBy(
@@ -194,9 +194,8 @@ def test_findings_in_postgres_count_as_in_sqlite(db, synth_dataset, tmp_path):
     put(second, "c", "old-events", None)  # stale: events changed
     put(second, "d", second.events_hash, second.encfile_hash, flag=True)  # flagged: left out
 
-    ctx = dataclasses.replace(ds.ctx, findings=sqlite, lock=RLock())
     night = build_night(SqlSource(db), ds.code)
-    assert night == build_night(RecordsSource(ctx), ds.code)
+    assert night == build_night(records_source(ds.ctx.data, ds.ctx.raw, sqlite), ds.code)
     assert sum(s.findings_available for s in night.sections) == 2
     assert sum(s.findings_stale for s in night.sections) == 2
 

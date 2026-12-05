@@ -3,7 +3,7 @@ tests/unit/scripts/data/test_build_fixture_data.py
 
 scripts/data/build_fixture_data.py: it builds a local data directory from every recorded fixture report through WCL
 replay (no network, no Postgres or bucket even when the environment names them), digests each pull so the annotation
-cache and the pull records are filled, a second run changes nothing, and ``create_app`` serves the result in local mode. Needs
+cache and the pull records are filled, a second run changes nothing, and the API reads the result. Needs
 the fixtures' Git LFS pages; without them the build test skips.
 """
 
@@ -16,10 +16,9 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from helpers.api.apps import build_app
 from helpers.encounter.real_fixtures import REAL_PULLS, REAL_REPORTS, WCL_FIXTURES
 from helpers.scripts import load_script
-
-from khadbot.api import create_app
 
 script = load_script("data", "build_fixture_data")
 
@@ -91,13 +90,10 @@ class TestBuild:
         assert asyncio.run(script.build(WCL_FIXTURES, tmp_path, [smallest_report()])) == []
         assert (tmp_path / "events").is_dir()
 
-    def test_the_result_is_served_in_local_mode(self, built):
-        client = TestClient(create_app(mode="local", data_dir=built))
-        health = client.get("/v1/health").json()
-        assert health["mode"] == "local" and not any(health["features"].values())
-        assert [r["code"] for r in client.get("/v1/reports").json()["reports"]] == sorted(REAL_REPORTS)
-        code = REAL_REPORTS[0]
-        assert client.get(f"/v1/reports/{code}/night").status_code == 200
+    def test_the_api_reads_the_result(self, built):
+        client = TestClient(build_app(data_dir=built))
+        for code in REAL_REPORTS:
+            assert client.get(f"/v1/reports/{code}/night").status_code == 200
 
 
 @needs_pages

@@ -15,12 +15,12 @@ from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
+from helpers.api.apps import build_app
 from helpers.api.search import DND, ENCOUNTER, GUILD_ID, Env, character, guild
 from helpers.encounter.real_fixtures import is_recorded
 from helpers.jobs.budget import FakeReader
 from helpers.wcl.replay import WCL_FIXTURES, guard_network
 
-from khadbot.api import create_app
 from khadbot.api.raids.nights import character_actor_ids
 from khadbot.config import SearchConfig
 from khadbot.wcl.replay import search_character_path, search_guild_reports_path
@@ -45,7 +45,7 @@ def env(tmp_path) -> Env:
 
 def test_the_flag_is_on_where_the_routes_are_mounted(env, tmp_path):
     assert env.browser().get("/v1/health").json()["features"]["raid_search"] is True
-    local = TestClient(create_app(mode="local", data_dir=tmp_path / "local"))
+    local = TestClient(build_app(data_dir=tmp_path / "local"))
     assert local.get("/v1/health").json()["features"]["raid_search"] is False
     assert local.get("/v1/servers").status_code == 404
     assert local.get("/v1/search/guild", params=DND).status_code == 404

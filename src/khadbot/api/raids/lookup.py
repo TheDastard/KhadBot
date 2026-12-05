@@ -38,7 +38,6 @@ from fastapi.responses import JSONResponse
 
 from khadbot.api.budget import get_budget
 from khadbot.api.deps import Caller, auth_service, require_readable
-from khadbot.api.night import read_source
 from khadbot.api.routes import get_context
 from khadbot.api.schemas import (
     BudgetWaitBody,
@@ -304,12 +303,10 @@ def best_fight(pulls: list[Pull]) -> int:
 
 
 def ready_fights(ctx: ApiContext, code: str) -> set[int]:
-    """The fights of ``code`` whose digest is written: the read model's pulls, else the stored ones (tests)."""
+    """The fights of ``code`` whose digest is written: the read model's pulls."""
     try:
         with ctx.lock:
-            if ctx.read_source is not None:
-                return {f.fight_id for f in read_source(ctx).pulls(code)}
-            return {p.fight_id for p in ctx.pulls(code)}
+            return {f.fight_id for f in ctx.read_source.pulls(code)}
     except ApiError:  # nothing of the report is loaded
         return set()
 

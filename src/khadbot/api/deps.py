@@ -4,9 +4,7 @@ api/deps.py
 The request dependencies that tie the dashboard routes to sign-in and report access, and the report directory behind
 ``GET /v1/reports``.
 
-Local mode has no sign-in: ``app.state.auth`` is absent, ``caller`` is always None and ``readable_report`` lets every
-request through, so the routes behave exactly as they did before sign-in existed. Hosted mode mounts the sign-in
-service (``create_app(auth=...)``); then
+The API mounts the sign-in service (``create_app(auth=...)``); then
 
 - ``caller`` is ``auth.routes.optional_user`` (the signed-in user, or None for a visitor);
 - ``signed_in`` is ``auth.routes.current_user`` (401 ``not_signed_in`` for a visitor);
@@ -15,8 +13,9 @@ service (``create_app(auth=...)``); then
   report a route names. A report the caller cannot read answers 404 ``report_not_found``, so the API never confirms
   that a private report exists. When WCL cannot answer the check, nothing is cached and the route answers 503.
 
-The sign-in modules load the crypto library, so they are imported inside the dependencies and local mode never
-loads them.
+An app built without sign-in (the API's unit tests) has no ``app.state.auth``: ``caller`` is always None and
+``readable_report`` lets every request through. The sign-in modules load the crypto library, so they are imported
+inside the dependencies.
 """
 
 from __future__ import annotations
@@ -42,13 +41,13 @@ if TYPE_CHECKING:
 
 
 def auth_service(request: Request) -> AuthService | None:
-    """The hosted sign-in service, or None in local mode."""
+    """The sign-in service, or None in an app built without it."""
     service: AuthService | None = getattr(request.app.state, "auth", None)
     return service
 
 
 async def caller(request: Request) -> User | None:
-    """The signed-in user, or None for a visitor (and always None in local mode)."""
+    """The signed-in user, or None for a visitor (and always None without sign-in)."""
     service = auth_service(request)
     if service is None:
         return None
@@ -93,7 +92,7 @@ ACCESS_BUDGET_RESPONSE: dict[int | str, dict[str, Any]] = {
 
 
 async def require_readable(request: Request, code: str) -> None:
-    """Raise ``ReportNotFoundError`` (404) unless the caller may read report ``code``. A no-op in local mode."""
+    """Raise ``ReportNotFoundError`` (404) unless the caller may read report ``code``. A no-op without sign-in."""
     service = auth_service(request)
     if service is None:
         return

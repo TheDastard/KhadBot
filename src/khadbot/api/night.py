@@ -1,7 +1,8 @@
 """
 api/night.py
 
-The night summary and the report detail, built from per-pull inputs that a ``ReadSource`` supplies.
+The night summary and the report detail, built from per-pull inputs that ``SqlSource`` reads from the read-model
+tables.
 
 The night summary is deterministic aggregates over a whole report, one section per encounter and difficulty, each
 with its KPIs, trend, mechanic table and a briefing built from fixed templates. Every value carries the refs it came
@@ -9,10 +10,8 @@ from. Every number in a briefing line appears in the records its refs resolve to
 the analyst's verify step does (``analyst/verify.check_finding``): "on N of M pulls" cites N ``death`` refs and M
 ``pull`` refs. So a line never states a sum or a median, which no single record holds.
 
-Two sources give the same inputs: ``RecordsSource`` reads each pull's records through ``EncounterData`` (local
-mode, the default), and ``SqlSource`` reads the read-model tables in Postgres (``db/queries.py``). Everything after
-the inputs is shared, so both give the same summary and detail when the tables were projected from the records the
-other source would load.
+``SqlSource`` reads the read-model tables in Postgres (``db/queries.py``), which the process job projects from each
+pull's records (``db/read_models.py``).
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from khadbot.api.schemas import (
     BestPull,
@@ -39,15 +38,12 @@ from khadbot.api.schemas import (
 )
 from khadbot.api.views import (
     PULL_CAP,
-    ApiContext,
     ApiError,
-    cached_findings,
     difficulty_name,
     findings_stale,
     group_pulls,
 )
-from khadbot.encounter.digest import PullRecords
-from khadbot.encounter.models import Pull, make_ref
+from khadbot.encounter.models import make_ref
 
 if TYPE_CHECKING:
     from psycopg_pool import ConnectionPool
@@ -96,8 +92,7 @@ class MechanicFact:
 @dataclass(frozen=True)
 class PullFacts:
     """
-    What the report detail and night summary need from one pull. Records hold the whole annotated frame, so a
-    section keeps these instead and leaves the records to the ``EncounterData`` LRU.
+    What the report detail and night summary need from one pull, read from its read-model rows.
     """
 
     pull_key: str
@@ -133,43 +128,6 @@ class FindingsState:
 
     available: bool
     stale: bool
-
-
-def facts_from_records(r: PullRecords) -> PullFacts:
-    """A pull's inputs from its records; the hashes come from the digest's ``produced_from``."""
-    enc = r.enc
-    d = r.digest
-    phase_names = {x.id: x.name for x in enc.phases} if enc else {}
-    mech_names = {x.id: x.name for x in enc.mechanics} if enc else {}
-    first = r.deaths[0] if r.deaths else None  # records are in time order
-    return PullFacts(
-        pull_key=r.pull.pull_key,
-        fight_id=r.pull.fight_id,
-        encounter_id=r.pull.encounter_id,
-        encounter_name=r.pull.encounter_name,
-        difficulty=r.pull.difficulty,
-        kill=r.pull.kill,
-        start_ms=r.pull.start_ms,
-        duration_ms=r.pull.duration_ms,
-        boss_pct=r.pull.boss_pct,
-        boss_hp_pct=r.pull.boss_hp_pct,
-        has_encounter_file=enc is not None,
-        coverage=d.coverage,
-        phase_reached=d.phase_reached,
-        phase_name=phase_names.get(d.phase_reached or ""),
-        deaths=len(r.deaths),
-        deaths_before_cutoff=sum(1 for x in r.deaths if not x.after_cutoff),
-        anomalies=tuple(d.anomalies),
-        first_death=(
-            FirstDeathFact(first.killing_ability_id, first.killing_ability_name, first.ref) if first else None
-        ),
-        mechanics=tuple(
-            MechanicFact(m.mechanic_id, mech_names.get(m.mechanic_id), m.hits, m.failures, m.damage_taken, m.ref)
-            for m in sorted(r.mechanics, key=lambda m: m.mechanic_id)
-        ),
-        events_hash=d.produced_from.get("events_hash", ""),
-        encfile_hash=d.produced_from.get("encfile_hash", ""),
-    )
 
 
 def facts_from_rows(pull: PullRow, deaths: Iterable[DeathRow], mechanics: Iterable[MechanicRow]) -> PullFacts:
@@ -213,67 +171,44 @@ def facts_from_rows(pull: PullRow, deaths: Iterable[DeathRow], mechanics: Iterab
 # ---------------------------------------------------------------------------
 
 
-class ReadSource(Protocol):
-    """Where the report detail and night summary read their inputs."""
-
-    def title(self, code: str) -> str | None:
-        """The report title, if known."""
-        ...
-
-    def pulls(self, code: str) -> list[PullFacts]:
-        """The report's pulls in time order (start, then fight ID). Raises ``ApiError`` ``report_not_found``."""
-        ...
-
-    def findings(self, pulls: Sequence[PullFacts]) -> dict[str, FindingsState]:
-        """The cached-findings state of each of ``pulls``, by pull key."""
-        ...
-
-
-class RecordsSource:
-    """Inputs from each pull's records through ``EncounterData``, and findings from the context's store."""
-
-    def __init__(self, ctx: ApiContext) -> None:
-        self.ctx = ctx
-        self._pulls: dict[str, Pull] = {}
-
-    def title(self, code: str) -> str | None:
-        return self.ctx.title(code)
-
-    def pulls(self, code: str) -> list[PullFacts]:
-        pulls = self.ctx.pulls(code)
-        self._pulls.update((p.pull_key, p) for p in pulls)
-        return [facts_from_records(self.ctx.data.records(p.pull_key)) for p in pulls]
-
-    def findings(self, pulls: Sequence[PullFacts]) -> dict[str, FindingsState]:
-        out = {}
-        for f in pulls:
-            pull = self._pulls.get(f.pull_key) or self.ctx.data.pull(f.pull_key)
-            found = cached_findings(self.ctx, pull) if pull is not None else []
-            out[f.pull_key] = FindingsState(available=bool(found), stale=any(x.stale for x in found))
-        return out
-
-
 class SqlSource:
     """
     Inputs from the read-model tables and findings from the ``findings`` table, in Postgres. A pull that is not
     projected yet is not in its report, and a report with no projected pull is not found.
+
+    ``pool`` defaults to the process-wide one (``db.get_pool``), opened on first use. ``queries`` answers the
+    read-model queries (default ``db.queries``); the API's unit tests pass an in-memory stand-in.
     """
 
-    def __init__(self, pool: ConnectionPool) -> None:
-        self.pool = pool
+    def __init__(self, pool: ConnectionPool | None = None, queries: Any = None) -> None:
+        self._pool = pool
+        self._queries = queries
+
+    @property
+    def pool(self) -> ConnectionPool:
+        if self._pool is None:
+            from khadbot.db import get_pool  # hosted only: loads psycopg
+
+            self._pool = get_pool()
+        return self._pool
+
+    @property
+    def queries(self) -> Any:
+        if self._queries is None:
+            from khadbot.db import queries
+
+            self._queries = queries
+        return self._queries
 
     def title(self, code: str) -> str | None:
-        from khadbot.db import queries  # local mode never imports the database code
-
         with self.pool.connection() as conn:
-            row = queries.report(conn, code)
+            row = self.queries.report(conn, code)
         return row.title if row is not None else None
 
     def pulls(self, code: str) -> list[PullFacts]:
-        from khadbot.db import queries
-
+        """The report's pulls in time order (start, then fight ID). Raises ``ApiError`` ``report_not_found``."""
         with self.pool.connection() as conn:
-            rows = queries.report_rows(conn, code)
+            rows = self.queries.report_rows(conn, code)
         if not rows.pulls:
             raise ApiError(404, "report_not_found", f"Report {code} has not been ingested.")
         deaths: dict[int, list[DeathRow]] = {}
@@ -285,10 +220,9 @@ class SqlSource:
         return [facts_from_rows(p, deaths.get(p.fight_id, []), mechanics.get(p.fight_id, [])) for p in rows.pulls]
 
     def findings(self, pulls: Sequence[PullFacts]) -> dict[str, FindingsState]:
-        from khadbot.db import queries
-
+        """The cached-findings state of each of ``pulls``, by pull key."""
         with self.pool.connection() as conn:
-            stored = queries.findings_hashes(conn, [f.pull_key for f in pulls])
+            stored = self.queries.findings_hashes(conn, [f.pull_key for f in pulls])
         by_key = {f.pull_key: f for f in pulls}
         out = {key: FindingsState(available=False, stale=False) for key in by_key}
         for s in stored:
@@ -296,11 +230,6 @@ class SqlSource:
             stale = findings_stale(s.events_hash, s.encfile_hash, f.events_hash, f.encfile_hash)
             out[s.pull_key] = FindingsState(available=True, stale=out[s.pull_key].stale or stale)
         return out
-
-
-def read_source(ctx: ApiContext) -> ReadSource:
-    """The context's ``read_source`` when it has one, else its records."""
-    return ctx.read_source if ctx.read_source is not None else RecordsSource(ctx)
 
 
 # ---------------------------------------------------------------------------
@@ -337,7 +266,7 @@ def numbered[P: PullFacts](members: list[P], ordinals: dict[int, int] | None) ->
     return list(enumerate(members, start=1))
 
 
-def build_report_detail(source: ReadSource, code: str, ordinals: dict[int, int] | None = None) -> ReportDetail:
+def build_report_detail(source: SqlSource, code: str, ordinals: dict[int, int] | None = None) -> ReportDetail:
     """
     The report's groups in the order first pulled, each with its pull summaries in time order. ``ordinals`` (fight to
     ordinal within its group, from the report's cached metadata) keeps each pull's label the log search's.
@@ -570,7 +499,7 @@ def briefing(
 # ---------------------------------------------------------------------------
 
 
-def build_night(source: ReadSource, code: str, ordinals: dict[int, int] | None = None) -> NightSummary:
+def build_night(source: SqlSource, code: str, ordinals: dict[int, int] | None = None) -> NightSummary:
     pulls = source.pulls(code)
     findings = source.findings(pulls)
     kills = sum(1 for p in pulls if p.kill)

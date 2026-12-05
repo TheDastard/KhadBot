@@ -25,10 +25,12 @@ def test_message_names_the_group_and_the_install_command():
     assert "uv sync --extra hosted" in message
 
 
-def test_serve_without_the_api_group(monkeypatch):
+def test_api_without_the_api_group(monkeypatch):
+    from khadbot.main import _run_api
+
     monkeypatch.setitem(sys.modules, "uvicorn", None)
     with pytest.raises(SystemExit, match="'api' dependency group"):
-        main(["serve"])
+        _run_api("0.0.0.0", 8000)
 
 
 def test_migrate_without_the_hosted_group(monkeypatch):

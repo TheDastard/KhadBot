@@ -18,9 +18,9 @@ import re
 import pytest
 from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
+from helpers.api.apps import build_app
 from helpers.api.hosted import Harness, build_harness
 
-from khadbot.api import create_app
 from khadbot.api.limits import RequestLimits
 from khadbot.api.request_log import INTERNAL_ERROR_MESSAGE, RequestLog
 from khadbot.auth.routes import OptionalUser
@@ -91,7 +91,7 @@ def probe_lines(stream: io.StringIO) -> list[dict]:
 @pytest.fixture
 def local(tmp_path) -> TestClient:
     # Server exceptions would raise in the test: none should get past RequestLog.
-    return TestClient(create_app(mode="local", data_dir=tmp_path, routers=[probe]))
+    return TestClient(build_app(data_dir=tmp_path, routers=[probe]))
 
 
 @pytest.fixture
@@ -318,8 +318,3 @@ def test_hosted_unhandled_exception_answers_with_cors_and_the_request_id(h, stre
     line = only_request_line(stream)
     assert line["request_id"] == resp.headers["x-request-id"]
     assert "the handler broke" in line["exc"]
-
-
-def test_local_cors_exposes_the_request_id(local):
-    resp = local.get("/v1/health", headers={"Origin": WEB_ORIGIN})
-    assert "x-request-id" in resp.headers["access-control-expose-headers"].lower()

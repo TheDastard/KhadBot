@@ -26,7 +26,7 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
 describe("createApiClient", () => {
   it("sends the cookie on every call and the CSRF header only on state-changing ones", async () => {
     const { seen, fetch } = recorder((req) =>
-      req.method === "GET" ? json(200, { status: "ok", data_dir: "x" }) : new Response(null, { status: 204 }),
+      req.method === "GET" ? json(200, { status: "ok", api_version: "1.0.0" }) : new Response(null, { status: 204 }),
     );
     const api = createApiClient({ baseUrl: "http://api.test/", fetch });
     await unwrap(api.GET("/v1/health"));
@@ -38,7 +38,7 @@ describe("createApiClient", () => {
   });
 
   it("omits the cookie when asked (a server without sign-in)", async () => {
-    const { seen, fetch } = recorder(() => json(200, { status: "ok", data_dir: "x" }));
+    const { seen, fetch } = recorder(() => json(200, { status: "ok", api_version: "1.0.0" }));
     const api = createApiClient({ baseUrl: "http://api.test", withCredentials: false, fetch });
     await unwrap(api.GET("/v1/health"));
     expect(seen[0]?.credentials).toBe("omit");
@@ -54,10 +54,10 @@ describe("createApiClient", () => {
 
 describe("unwrap", () => {
   it("returns the data of a success", async () => {
-    const { fetch } = recorder(() => json(200, { status: "ok", data_dir: "d", mode: "local", features: {} }));
+    const { fetch } = recorder(() => json(200, { status: "ok", api_version: "9.9.9", features: {} }));
     const api = createApiClient({ baseUrl: "http://api.test", fetch });
     const health = await unwrap(api.GET("/v1/health"));
-    expect(health.data_dir).toBe("d");
+    expect(health.api_version).toBe("9.9.9");
   });
 
   it("maps the API's error body to an ApiError", async () => {

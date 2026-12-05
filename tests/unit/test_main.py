@@ -92,52 +92,19 @@ class TestDigestSubcommand:
             main(["digest", "ABC123", "four"])
 
 
-class TestServeSubcommand:
-    def test_default_port(self):
-        with patch("khadbot.main._run_serve") as run:
-            main(["serve"])
-        run.assert_called_once_with(8000)
-
-    def test_port(self):
-        with patch("khadbot.main._run_serve") as run:
-            main(["serve", "--port", "8123"])
-        run.assert_called_once_with(8123)
-
-    def test_binds_to_loopback_only(self, tmp_path, monkeypatch):
-        from khadbot.main import _run_serve
-
-        monkeypatch.setenv("KHADBOT_DATA_DIR", str(tmp_path))
-        with patch("uvicorn.run") as run:
-            _run_serve(8123)
-        app = run.call_args.args[0]
-        assert run.call_args.kwargs == {
-            "host": "127.0.0.1",
-            "port": 8123,
-            "log_config": None,
-            "access_log": False,
-        }  # via the root handler
-        assert app.state.ctx.data_dir == tmp_path
-        assert app.state.mode == "local"
+def test_serve_is_gone():
+    """The dashboard API is served only by the hosted stack (``api``); local mode is the CLI."""
+    with pytest.raises(SystemExit):
+        main(["serve"])
 
 
 class TestLocalLogging:
-    """The commands run from a terminal log redacted text: ``serve`` at INFO, the rest to stderr at WARNING."""
+    """The commands run from a terminal log redacted text to stderr at WARNING."""
 
-    def test_serve_logs_text_at_info_through_the_root_handler(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("KHADBOT_DATA_DIR", str(tmp_path))
-        with patch("uvicorn.run") as run:
-            main(["serve", "--port", "8123"])
-        handler = khadbot_handler()
-        assert isinstance(handler.formatter, TextFormatter)
-        assert handler.stream is sys.stdout
-        assert logging.getLogger().level == logging.INFO
-        assert run.call_args.kwargs["log_config"] is None
-
-    def test_serve_keeps_an_explicit_json_format(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("KHADBOT_DATA_DIR", str(tmp_path))
+    def test_an_explicit_json_format_wins(self, monkeypatch):
         monkeypatch.setenv("KHADBOT_LOG_FORMAT", "json")
-        with patch("uvicorn.run"):
-            main(["serve"])
+        with patch("khadbot.main._run_ingest"):
+            main(["ingest", "ABC123", "--offline"])
         assert isinstance(khadbot_handler().formatter, JsonFormatter)
 
     def test_offline_ingest_logs_warnings_as_text_on_stderr(self):
@@ -231,21 +198,14 @@ class TestApiSubcommand:
             main(["api", "--host", "127.0.0.1", "--port", "8123"])
         run.assert_called_once_with("127.0.0.1", 8123)
 
-    def test_local_mode_serves_the_data_directory(self, tmp_path, monkeypatch):
+    def test_without_hosted_settings_exits_with_the_reason(self, monkeypatch):
         from khadbot.main import _run_api
 
-        monkeypatch.setenv("KHADBOT_DATA_DIR", str(tmp_path))
         monkeypatch.delenv("KHADBOT_MODE", raising=False)
-        with patch("uvicorn.run") as run:
+        with patch("uvicorn.run") as run, pytest.raises(SystemExit) as exc:
             _run_api("0.0.0.0", 8123)
-        assert run.call_args.kwargs == {
-            "host": "0.0.0.0",
-            "port": 8123,
-            "log_config": None,
-            "access_log": False,
-        }  # uvicorn logs via the root handler; api/request_log.py writes the access line
-        assert run.call_args.args[0].state.ctx.read_source is None
-        assert run.call_args.args[0].state.mode == "local"  # no hosted settings: the read routes only
+        assert "KHADBOT_MODE=hosted" in str(exc.value)
+        run.assert_not_called()
 
     def test_hosted_mode_without_a_database_url_exits_with_the_reason(self, monkeypatch):
         from khadbot.main import _run_api
@@ -257,8 +217,8 @@ class TestApiSubcommand:
         assert "DATABASE_URL" in str(exc.value)
         run.assert_not_called()
 
-    def test_hosted_mode_builds_the_app_labelled_hosted(self, monkeypatch):
-        """With the hosted settings given, ``api`` passes ``mode="hosted"``; the services it builds are stubbed out."""
+    def test_hosted_mode_builds_the_hosted_app(self, monkeypatch):
+        """With the hosted settings given, ``api`` passes sign-in and the job queue; the services are stubbed out."""
         from khadbot.main import _run_api
 
         monkeypatch.setenv("KHADBOT_MODE", "hosted")
@@ -272,7 +232,7 @@ class TestApiSubcommand:
             pytest.raises(SystemExit),
         ):
             _run_api("0.0.0.0", 8123)
-        assert create.call_args.kwargs["mode"] == "hosted"
+        assert create.call_args.kwargs["auth"] is not None
         assert create.call_args.kwargs["budget"] is not None  # access checks, lookups and searches reserve from it
 
 

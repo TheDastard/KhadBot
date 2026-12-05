@@ -9,10 +9,10 @@ in memory with an injected clock; sign-in is replaced by dependency overrides.
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
+from helpers.api.apps import build_app
 from helpers.jobs.budget import FakeReader, MovableClock, budget_config
 from helpers.jobs.memory_backends import MemoryBudgetBackend
 
-from khadbot.api import create_app
 from khadbot.auth.routes import current_user, optional_user
 from khadbot.auth.store import User
 from khadbot.config import AuthConfig, WclLimitScheme
@@ -39,7 +39,7 @@ class FakeAuth:
 
 
 def client_for(tmp_path, manager: BudgetManager, *, signed_in: bool = True, has_tokens: bool = True) -> TestClient:
-    app = create_app(mode="hosted", data_dir=tmp_path, auth=FakeAuth(has_tokens))  # type: ignore[arg-type]
+    app = build_app(data_dir=tmp_path, auth=FakeAuth(has_tokens))  # type: ignore[arg-type]
     app.state.budget = manager
     app.dependency_overrides[optional_user] = lambda: USER if signed_in else None
     if signed_in:
@@ -53,7 +53,7 @@ def manager(**cfg) -> tuple[BudgetManager, MovableClock]:
 
 
 def test_local_mode_has_no_budget_route(tmp_path):
-    assert TestClient(create_app(mode="local", data_dir=tmp_path)).get("/v1/budget").status_code == 404
+    assert TestClient(build_app(data_dir=tmp_path)).get("/v1/budget").status_code == 404
 
 
 def test_a_visitor_gets_401(tmp_path):

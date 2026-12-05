@@ -17,7 +17,6 @@ test.describe("signed out", () => {
     const header = page.getByRole("banner");
     await expect(header.getByRole("link", { name: "KhadBot" })).toHaveAttribute("href", "/");
     await expect(header).toContainText("Encounter review");
-    await expect(page.getByTestId("local-label")).toHaveCount(0);
     await expect(header.locator('[data-slot="account"]')).toHaveCount(1);
     await expect(page.getByRole("heading", { name: "Raids", level: 1 })).toBeVisible();
     // Only Wowhead's script was asked for off the machine, and it was refused.

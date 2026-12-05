@@ -1,8 +1,7 @@
 // apps/web/src/components/raids/night.ts
 //
 // What the Raids page shows of a night, as plain data, and the logic that orders and labels it: a night (a report)
-// holds encounter groups, a group holds pulls. Both the log lookup and the server's reports list adapt into this
-// shape, and guild and character results (components/raids/guild/, components/raids/character/) can too, so the
+// holds encounter groups, a group holds pulls. The log lookup adapts into this shape, and guild and character results (components/raids/guild/, components/raids/character/) can too, so the
 // night card, encounter row and pull chip are written once.
 
 import type { ApiGet } from "@khadbot/api-client";
@@ -43,7 +42,6 @@ export interface Night {
 // ----------------------------------------------------------------------------
 
 export type LookupData = ApiGet<"/v1/lookup/report">;
-export type ReportDetailData = ApiGet<"/v1/reports/{code}">;
 
 const DIFFICULTY_LABELS: Record<string, string> = { lfr: "LFR", normal: "Normal", heroic: "Heroic", mythic: "Mythic" };
 
@@ -69,30 +67,6 @@ export function nightFromLookup(data: LookupData): Night {
         durationMs: p.duration_ms,
       })),
     })),
-  };
-}
-
-export function nightFromReport(data: ReportDetailData): Night {
-  return {
-    code: data.code,
-    title: data.title ?? null,
-    startedAt: null,
-    groups: data.groups.map((g) => {
-      const pulls = g.pulls.map((p) => ({
-        fight: p.fight,
-        ordinal: p.ordinal,
-        kill: p.outcome === "kill",
-        bossPct: p.boss_pct,
-        durationMs: p.duration_ms,
-      }));
-      return {
-        encounterId: g.encounter_id,
-        name: g.encounter_name,
-        difficulty: difficultyLabel(g.difficulty_name),
-        bestFight: bestPullOf(pulls)?.fight ?? null,
-        pulls,
-      };
-    }),
   };
 }
 

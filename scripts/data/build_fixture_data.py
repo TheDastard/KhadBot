@@ -1,15 +1,15 @@
 """
 scripts/data/build_fixture_data.py
 
-Build a local data directory from the recorded WCL fixtures, offline, for web development and tests.
+Build a local data directory from the recorded WCL fixtures, offline, for the CLI and tests.
 
     mise run gen:fixture-data                     # writes .khadbot_fixture_data
-    mise run serve:fixtures                       # serves it on 127.0.0.1:8000 (local mode, no sign-in)
 
 or without mise:
 
     uv run python scripts/data/build_fixture_data.py --out .khadbot_fixture_data [--only CODE ...]
-    set KHADBOT_DATA_DIR=.khadbot_fixture_data && uv run python main.py serve
+
+Point ``KHADBOT_DATA_DIR`` at the result to read it with the CLI (``main.py digest``, ``/review``).
 
 Every real recorded report under --fixtures (default: tests/fixtures/encounter/wcl) goes through the steps the stack
 seed runs, on a local directory instead of Postgres and a bucket: the pulls are ingested into ``<out>/events`` through

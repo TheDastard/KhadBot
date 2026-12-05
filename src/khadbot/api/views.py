@@ -10,7 +10,6 @@ from the read-model tables.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
 from threading import RLock
 from typing import TYPE_CHECKING, Protocol
 
@@ -23,11 +22,9 @@ from khadbot.api.schemas import (
     DeathMarker,
     DifficultyName,
     EventsPage,
-    GroupInfo,
     MechanicMarker,
     PhaseMarker,
     PullTimeline,
-    ReportInfo,
     WindowMarker,
 )
 from khadbot.encounter.analysis.mechanics import mechanic_clusters
@@ -41,7 +38,7 @@ from khadbot.encounter.models import Pull, PullDigest, make_ref
 from khadbot.storage import InvalidKeyError
 
 if TYPE_CHECKING:
-    from khadbot.api.night import ReadSource
+    from khadbot.api.night import SqlSource
 
 PULL_CAP = 500  # pull summaries per group (report detail)
 EVENT_ROW_CAP = 200
@@ -69,11 +66,10 @@ class ApiContext:
 
     data: EncounterData
     findings: FindingsStore
-    data_dir: Path | None = None
+    # Where the report detail and night summary read from: the read-model tables.
+    read_source: SqlSource
     raw: RawPageCache | None = None
     lock: RLock = field(default_factory=RLock)
-    # Where the report detail and night summary read from; None means these records (``night.RecordsSource``).
-    read_source: ReadSource | None = None
 
     def title(self, code: str) -> str | None:
         """The report title from the cached report metadata (``raw/<code>/report.json``), if present."""
@@ -145,21 +141,6 @@ def group_pulls[P: _Groupable](pulls: list[P]) -> list[tuple[GroupKey, list[P]]]
 
 def difficulty_name(difficulty: int | None) -> DifficultyName | None:
     return WCL_DIFFICULTY.get(difficulty) if difficulty is not None else None
-
-
-def report_info(ctx: ApiContext, code: str) -> ReportInfo:
-    pulls = ctx.pulls(code)
-    groups = [
-        GroupInfo(
-            encounter_id=eid,
-            encounter_name=members[0].encounter_name,
-            difficulty=diff,
-            difficulty_name=difficulty_name(diff),
-            pulls=len(members),
-        )
-        for (eid, diff), members in group_pulls(pulls)
-    ]
-    return ReportInfo(code=code, title=ctx.title(code), pulls=len(pulls), groups=groups)
 
 
 # ---------------------------------------------------------------------------

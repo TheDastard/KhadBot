@@ -19,6 +19,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from helpers.api.apps import build_app
 from helpers.encounter.real_fixtures import REAL_REPORTS, WCL_FIXTURES
 from helpers.encounter.synth import (
     FIXTURES,
@@ -30,7 +31,6 @@ from helpers.encounter.synth import (
     SYNTH_UTILITY_COOLDOWNS_FILE,
     install_synth_encounter,
 )
-from khadbot.api import create_app
 from khadbot.api.views import ApiContext
 from khadbot.encounter.annotate import AnnotationCache
 from khadbot.encounter.config_files import CooldownRegistry, load_cooldowns
@@ -121,7 +121,7 @@ def build_synth(root: Path) -> Dataset:
     }
     cache = AnnotationCache(root / "annotated")
     data = EncounterData(store, enc_root=enc_root, cache=cache, **registries)
-    app = create_app(data, SqliteFindingsStore(root / "khadbot.sqlite"), mode="local", data_dir=root)
+    app = build_app(data, SqliteFindingsStore(root / "khadbot.sqlite"), data_dir=root)
     return Dataset("synth", TestClient(app), app.state.ctx, "SYNTH01", store, enc_root, registries, cache, root)
 
 
@@ -132,6 +132,6 @@ def build_real(root: Path, ingested: Path) -> Dataset:
     for code in REAL_REPORTS:
         (root / "raw" / code).mkdir(parents=True)
         shutil.copyfile(WCL_FIXTURES / code / "report.json", root / "raw" / code / "report.json")
-    app = create_app(mode="local", data_dir=root)
+    app = build_app(data_dir=root)
     ctx: ApiContext = app.state.ctx
     return Dataset("real", TestClient(app), ctx, MULTI_GROUP_REPORT, store, None, {}, ctx.data.cache, root)

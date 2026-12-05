@@ -28,8 +28,8 @@ export interface ApiClientOptions {
   /** The API's origin, from NEXT_PUBLIC_API_BASE or the app's own setting. No default: the caller always says. */
   baseUrl: string;
   /**
-   * Send the session cookie (`credentials: "include"`, the default). A server without sign-in (`main.py serve`)
-   * answers CORS without credentials, so a client for it, or for `/v1/health` before the app knows, omits them.
+   * Send the session cookie (`credentials: "include"`, the default). A client for `/v1/health`, read before the app
+   * knows whether the server has sign-in, omits it.
    */
   withCredentials?: boolean;
   /** A fetch to use instead of the global one (tests). */

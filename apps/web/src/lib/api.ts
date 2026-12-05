@@ -4,8 +4,8 @@
 // http://localhost:8000, so the session cookie the API sets on localhost reaches it); there is no default, and a
 // build without it fails loudly at the first call rather than guessing a host.
 //
-// Credentials follow the server's features: `/v1/health` is read without the cookie (a server without sign-in, such
-// as `main.py serve`, refuses credentialed CORS), and the capability gate then turns the cookie on only when the
+// Credentials follow the server's features: `/v1/health` is read without the cookie (a server without sign-in would
+// refuse credentialed CORS), and the capability gate then turns the cookie on only when the
 // server has sign-in (`features.sign_in`). Everything after the gate goes through api().
 
 import { apiUrl, createApiClient, openEventStream, type ApiClient } from "@khadbot/api-client";

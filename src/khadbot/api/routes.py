@@ -9,8 +9,8 @@ records, because the ``EncounterData`` LRU is shared.
 
 In hosted mode every route that names a report depends on ``deps.readable_report`` (the evidence route on
 ``readable_ref``): the caller must be able to read the report, or the route answers 404 before it reads anything.
-``GET /reports`` lists the reports the signed-in user opened or ingested. Local mode has no sign-in, so these
-dependencies pass every request and the routes read exactly what they always did.
+``GET /reports`` lists the reports the signed-in user opened or ingested. An app built without sign-in (the API's
+unit tests) has no access check, so these dependencies pass every request.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request
 
 from khadbot.api.deps import ACCESS_BUDGET_RESPONSE, Caller, Directory, readable_ref, readable_report
-from khadbot.api.night import build_night, build_report_detail, read_source
+from khadbot.api.night import build_night, build_report_detail
 from khadbot.api.schemas import (
     ErrorBody,
     EventsPage,
@@ -38,7 +38,6 @@ from khadbot.api.views import (
     cached_findings,
     events_page,
     full_digest,
-    report_info,
     timeline,
 )
 from khadbot.encounter.evidence import UnresolvableRef, parse_ref
@@ -68,42 +67,30 @@ router = APIRouter(
 
 
 @router.get("/health", response_model=Health, tags=["meta"])
-def health(ctx: Ctx, request: Request) -> Health:
+def health(request: Request) -> Health:
     """
-    Status, the data directory in use, the API version, and what this server offers: ``mode`` and one ``features``
-    flag per optional area, true only when that area's routes are mounted. Clients branch on ``features``.
+    Status, the API version, and what this server offers: one ``features`` flag per optional area, true only when that
+    area's routes are mounted. Clients branch on ``features``.
     """
-    app = request.app
-    return Health(
-        data_dir=str(ctx.data_dir) if ctx.data_dir is not None else "",
-        mode=app.state.mode,
-        features=app.state.features,
-    )
+    return Health(features=request.app.state.features)
 
 
 @router.get("/reports", response_model=ReportList, tags=["reports"])
-def list_reports(ctx: Ctx, directory: Directory, user: Caller) -> ReportList:
+def list_reports(directory: Directory, user: Caller) -> ReportList:
     """
-    Ingested reports with their encounter and difficulty groups. Signed in (hosted), the reports the user opened or
-    ingested, newest first; a visitor has none. Local mode lists every ingested report.
+    The reports the signed-in user opened or ingested, newest first, with their encounter and difficulty groups; a
+    visitor has none.
     """
-    if directory is not None:
-        return (
-            directory.reports_for(user.id, REPORT_CAP)
-            if user is not None
-            else ReportList(reports=[], truncated=False, total=0)
-        )
-    with ctx.lock:
-        codes = ctx.data.store.reports()
-        reports = [report_info(ctx, code) for code in codes[:REPORT_CAP]]
-    return ReportList(reports=reports, truncated=len(codes) > REPORT_CAP, total=len(codes))
+    if directory is None or user is None:
+        return ReportList(reports=[], truncated=False, total=0)
+    return directory.reports_for(user.id, REPORT_CAP)
 
 
 @router.get("/reports/{code}", response_model=ReportDetail, responses=_NOT_FOUND, tags=["reports"], dependencies=_GATE)
 def get_report(code: str, ctx: Ctx) -> ReportDetail:
     """The report's groups in the order first pulled, each with its pull summaries in time order."""
     with ctx.lock:
-        return build_report_detail(read_source(ctx), code, ctx.ordinals(code))
+        return build_report_detail(ctx.read_source, code, ctx.ordinals(code))
 
 
 @router.get(
@@ -112,7 +99,7 @@ def get_report(code: str, ctx: Ctx) -> ReportDetail:
 def get_night(code: str, ctx: Ctx) -> NightSummary:
     """Report totals plus one section per encounter and difficulty: KPIs, trend, mechanic table and briefing."""
     with ctx.lock:
-        return build_night(read_source(ctx), code, ctx.ordinals(code))
+        return build_night(ctx.read_source, code, ctx.ordinals(code))
 
 
 @router.get(

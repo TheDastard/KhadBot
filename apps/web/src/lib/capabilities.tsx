@@ -1,7 +1,7 @@
 // apps/web/src/lib/capabilities.tsx
 //
 // What the server offers, read from `GET /v1/health` before the first screen (.claude/rules/web.md). The app
-// branches only on `features`, never on `mode`, the API base URL, the environment or a 404.
+// branches only on `features`, never on the API base URL, the environment or a 404.
 //
 //   <CapabilitiesGate>   waits for /v1/health, then renders the app; shows "KhadBot isn't responding" if it can't
 //   useFeatures()        the Features object (every flag false until known, which the gate never shows)
@@ -34,13 +34,7 @@ export const NO_FEATURES: Features = {
   raid_search: false,
 };
 
-interface Capabilities {
-  features: Features;
-  /** The entry point's label (`local` or `hosted`): show it if useful, never branch on it. */
-  modeLabel: string;
-}
-
-const CapabilitiesContext = createContext<Capabilities>({ features: NO_FEATURES, modeLabel: "" });
+const CapabilitiesContext = createContext<Features>(NO_FEATURES);
 
 /** The features of a health answer, with any flag the server didn't send as false. */
 export function featuresOf(health: Schema<"Health"> | undefined): Features {
@@ -68,19 +62,11 @@ export function CapabilitiesGate({ children }: { children: ReactNode }) {
   const features = featuresOf(health.data);
   // Before any child renders (and queries): the cookie goes only to a server with sign-in.
   setApiCredentials(features.sign_in);
-  return (
-    <CapabilitiesContext.Provider value={{ features, modeLabel: health.data.mode ?? "" }}>
-      {children}
-    </CapabilitiesContext.Provider>
-  );
-}
-
-export function useCapabilities(): Capabilities {
-  return useContext(CapabilitiesContext);
+  return <CapabilitiesContext.Provider value={features}>{children}</CapabilitiesContext.Provider>;
 }
 
 export function useFeatures(): Features {
-  return useContext(CapabilitiesContext).features;
+  return useContext(CapabilitiesContext);
 }
 
 export function useFeature(feature: FeatureName): boolean {

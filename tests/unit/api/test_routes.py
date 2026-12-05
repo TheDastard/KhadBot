@@ -10,12 +10,10 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-import orjson
 import pytest
 from helpers.api.datasets import MULTI_GROUP_REPORT
 
 from khadbot.api.views import EVENT_ROW_CAP, MAX_EVENT_WINDOW_MS
-from khadbot.encounter.config_files import WCL_DIFFICULTY
 from khadbot.encounter.evidence import pull_summary
 
 
@@ -40,36 +38,17 @@ def assert_error(response, status: int, code: str) -> None:
 # ===========================================================================
 
 
-def test_health(dataset, client):
+def test_health(client):
     body = client.get("/v1/health").json()
-    assert body["data_dir"] == str(dataset.data_dir)
-    assert (body["status"], body["api_version"], body["mode"]) == ("ok", "1.0.0", "local")
+    assert (body["status"], body["api_version"]) == ("ok", "1.0.0")
     assert not any(body["features"].values())
 
 
-def test_reports_lists_every_stored_report_with_groups(dataset, client):
-    body = client.get("/v1/reports").json()
-    assert [r["code"] for r in body["reports"]] == dataset.store.reports()
-    assert body["total"] == len(dataset.store.reports())
-    assert body["truncated"] is False
-    for report in body["reports"]:
-        pulls = sorted(dataset.store.pulls(report["code"]), key=lambda p: p.start_ms)
-        assert report["pulls"] == len(pulls)
-        assert sum(g["pulls"] for g in report["groups"]) == len(pulls)
-        first_seen = list(dict.fromkeys((p.encounter_id, p.difficulty) for p in pulls))
-        assert [(g["encounter_id"], g["difficulty"]) for g in report["groups"]] == first_seen
-        for g in report["groups"]:
-            assert g["difficulty_name"] == WCL_DIFFICULTY.get(g["difficulty"])
-        meta = orjson.loads((dataset.data_dir / "raw" / report["code"] / "report.json").read_bytes())
-        assert report["title"] == meta["title"]
-
-
-def test_reports_empty_data_directory(tmp_path):
+def test_reports_without_sign_in_lists_nothing(tmp_path):
     from fastapi.testclient import TestClient
+    from helpers.api.apps import build_app
 
-    from khadbot.api import create_app
-
-    body = TestClient(create_app(mode="local", data_dir=tmp_path)).get("/v1/reports").json()
+    body = TestClient(build_app(data_dir=tmp_path)).get("/v1/reports").json()
     assert body == {"reports": [], "truncated": False, "total": 0}
     assert not (tmp_path / "khadbot.sqlite").exists()  # reading never creates the findings database
 
@@ -318,14 +297,6 @@ def test_unresolvable_refs(dataset, client):
         "ev:bad*code:1:pull",
     ):
         assert_error(evidence(client, ref), 404, "unresolvable_ref")
-
-
-def test_cors_allows_only_the_local_dev_origins(client):
-    for origin in ("http://localhost:3000", "http://127.0.0.1:3000"):
-        r = client.get("/v1/health", headers={"Origin": origin})
-        assert r.headers["access-control-allow-origin"] == origin
-    r = client.get("/v1/health", headers={"Origin": "https://example.com"})
-    assert "access-control-allow-origin" not in r.headers
 
 
 @pytest.mark.parametrize("path", ["/v1/health", "/v1/reports"])

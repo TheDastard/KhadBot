@@ -12,8 +12,8 @@ from pathlib import Path
 import orjson
 import pytest
 from fastapi.testclient import TestClient
+from helpers.api.apps import build_app
 
-from khadbot.api import create_app
 from khadbot.api.abilities import normalize_icon
 
 
@@ -21,7 +21,7 @@ def _client(tmp_path: Path, abilities: list[dict]) -> TestClient:
     raw = tmp_path / "raw" / "ABCD1234"
     raw.mkdir(parents=True)
     (raw / "report.json").write_bytes(orjson.dumps({"masterData": {"abilities": abilities}}))
-    return TestClient(create_app(mode="local", data_dir=tmp_path))
+    return TestClient(build_app(data_dir=tmp_path))
 
 
 def test_abilities_carry_normalised_icons_in_id_order(tmp_path):
@@ -51,7 +51,7 @@ def test_a_report_without_abilities_lists_none(tmp_path):
 
 
 def test_abilities_of_an_unknown_report_is_404(tmp_path):
-    client = TestClient(create_app(mode="local", data_dir=tmp_path))
+    client = TestClient(build_app(data_dir=tmp_path))
     response = client.get("/v1/reports/NOPE0000/abilities")
     assert (response.status_code, response.json()["code"]) == (404, "report_not_found")
 

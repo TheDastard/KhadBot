@@ -4,7 +4,7 @@ main.py
 Entry point for KhadBot. Dispatches to a subcommand; ``cli`` (the interactive
 REPL) is the default.
 
-Run: python main.py [cli | ingest <code> | digest <code> <fight> | serve [--port 8000] | api [--host H --port P] [--reload] | migrate | worker [--check] [--reload] | backfill --encounter ID | usage --since DATE [--by user|guild|kind] | test-session [--user NAME]]
+Run: python main.py [cli | ingest <code> | digest <code> <fight> | api [--host H --port P] [--reload] | migrate | worker [--check] [--reload] | backfill --encounter ID | usage --since DATE [--by user|guild|kind] | test-session [--user NAME]]
 """
 
 from __future__ import annotations
@@ -19,12 +19,11 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from khadbot.errors import ConfigurationError, missing_group_message
 
-SERVE_HOST = "127.0.0.1"
 API_HOST = "0.0.0.0"  # the container binds every interface; the published port decides who can reach it
 PACKAGE_DIR = Path(__file__).resolve().parent
 CONFIG_DIR = PACKAGE_DIR.parents[1] / "config"  # the authored encounter files and registries, next to src/
 RELOAD_DEBOUNCE_MS = 500
-LOCAL_COMMANDS = {"cli", "ingest", "digest", "serve", "test-session"}  # every command the hosted logging skips
+LOCAL_COMMANDS = {"cli", "ingest", "digest", "test-session"}  # every command the hosted logging skips
 LOCAL_LOG_LEVEL = "WARNING"
 
 # ---------------------------------------------------------------------------
@@ -96,19 +95,6 @@ def _run_digest(code: str, fight: int, as_json: bool, unregistered: bool) -> Non
         print(render_digest(d))
 
 
-def _run_serve(port: int) -> None:
-    try:
-        import uvicorn
-
-        from khadbot.api import create_app
-    except ImportError as exc:
-        sys.exit(missing_group_message("api", "serve") + f"\n({exc})")
-
-    # Local only: WCL credentials stay in the server's environment, and nothing is exposed beyond this machine.
-    # uvicorn logs through the root handler, so its lines are redacted too.
-    uvicorn.run(create_app(mode="local"), host=SERVE_HOST, port=port, log_config=None, access_log=False)
-
-
 def _run_api(host: str, port: int) -> None:
     try:
         import uvicorn
@@ -119,34 +105,31 @@ def _run_api(host: str, port: int) -> None:
     except ImportError as exc:
         sys.exit(missing_group_message("api", "api") + f"\n({exc})")
 
-    # Stores come from the composition root. With KHADBOT_MODE=hosted the API is the hosted one: sign-in, report
-    # access checks, the ingest routes on the job queue, and findings and read models from Postgres.
-    hosted = DatabaseConfig().hosted
+    # The API is the hosted stack's: sign-in, report access checks, the ingest routes on the job queue, and findings
+    # and read models from Postgres, all from the composition root. Local mode is the CLI only.
+    if not DatabaseConfig().hosted:
+        sys.exit("The API serves the hosted stack: set KHADBOT_MODE=hosted and DATABASE_URL (and the S3 settings).")
     try:
-        if hosted:
-            try:
-                from khadbot.api.deps import SqlReportDirectory
-                from khadbot.api.night import SqlSource
-                from khadbot.db import get_pool
-                from khadbot.jobs.budget_store import build_budget_manager
-                from khadbot.jobs.queue import build_queue
-            except ImportError as exc:
-                sys.exit(missing_group_message("hosted", "api in hosted mode") + f"\n({exc})")
-            pool = get_pool()
-            app = create_app(
-                mode="hosted",
-                findings=wiring.findings_store(),
-                read_source=SqlSource(pool),
-                auth=wiring.auth_service(),
-                jobs=build_queue(pool=pool),  # the API only queues and cancels; workers run the jobs
-                reports=SqlReportDirectory(pool),
-                budget=build_budget_manager(pool),  # lookups, searches and uncached access checks reserve from it
-            )
-        else:
-            app = create_app(mode="local", findings=wiring.findings_store())  # no hosted settings: the read routes only
+        from khadbot.api.deps import SqlReportDirectory
+        from khadbot.api.night import SqlSource
+        from khadbot.db import get_pool
+        from khadbot.jobs.budget_store import build_budget_manager
+        from khadbot.jobs.queue import build_queue
+    except ImportError as exc:
+        sys.exit(missing_group_message("hosted", "api") + f"\n({exc})")
+    try:
+        pool = get_pool()
+        app = create_app(
+            findings=wiring.findings_store(),
+            read_source=SqlSource(pool),
+            auth=wiring.auth_service(),
+            jobs=build_queue(pool=pool),  # the API only queues and cancels; workers run the jobs
+            reports=SqlReportDirectory(pool),
+            budget=build_budget_manager(pool),  # lookups, searches and uncached access checks reserve from it
+        )
     except (ConfigurationError, OSError, ValueError) as exc:
         sys.exit(str(exc))
-    if hosted and sys.platform == "win32":
+    if sys.platform == "win32":
         # psycopg's async connections (the job event stream, the queue) need the selector event loop, which Windows
         # does not use by default.
         server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_config=None, access_log=False))
@@ -250,9 +233,9 @@ def _load_env_file() -> None:
 def _configure_local_logging(command: str) -> None:
     """Logging for the commands run from a terminal: plain text, redacted like the hosted lines.
 
-    ``serve`` logs at the configured level, uvicorn's lines included. The others write to stderr at WARNING, so a
-    library's warnings are redacted and stdout keeps only the command's own output (Rich, ``digest --json``, a
-    session cookie). ``KHADBOT_LOG_FORMAT`` and ``KHADBOT_LOG_LEVEL`` override these defaults when set.
+    They write to stderr at WARNING, so a library's warnings are redacted and stdout keeps only the command's own
+    output (Rich, ``digest --json``, a session cookie). ``KHADBOT_LOG_FORMAT`` and ``KHADBOT_LOG_LEVEL`` override
+    these defaults when set.
     """
     import dataclasses
     import os
@@ -263,9 +246,6 @@ def _configure_local_logging(command: str) -> None:
     config = LoggingConfig()
     if not os.getenv("KHADBOT_LOG_FORMAT", "").strip():
         config = dataclasses.replace(config, log_format="text")
-    if command == "serve":
-        configure_logging(config, service=command)
-        return
     if not os.getenv("KHADBOT_LOG_LEVEL", "").strip():
         config = dataclasses.replace(config, log_level=LOCAL_LOG_LEVEL)
     configure_logging(config, service=command, stream=sys.stderr)
@@ -493,10 +473,8 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="List the top unregistered and unclassified friendly abilities (authoring)",
     )
-    serve = sub.add_parser("serve", help=f"Serve the read-only dashboard API on {SERVE_HOST} (KHADBOT_DATA_DIR)")
-    serve.add_argument("--port", type=int, default=8000, help="Port (default: 8000)")
     api = sub.add_parser(
-        "api", help="Serve the dashboard API from the configured stores (the container's command; binds all interfaces)"
+        "api", help="Serve the dashboard API (hosted mode; the container's command; binds all interfaces)"
     )
     api.add_argument("--host", default=API_HOST, help=f"Interface to bind (default: {API_HOST})")
     api.add_argument("--port", type=int, default=8000, help="Port (default: 8000)")
@@ -575,8 +553,6 @@ def main(argv: Sequence[str] | None = None) -> None:
         _run_ingest(args.code, args.fights, args.offline, args.refresh_meta)
     elif command == "digest":
         _run_digest(args.code, args.fight, args.json, args.unregistered)
-    elif command == "serve":
-        _run_serve(args.port)
     elif command == "api":
         _run_api(args.host, args.port)
     elif command == "migrate":

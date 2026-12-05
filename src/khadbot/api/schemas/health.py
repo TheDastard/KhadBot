@@ -38,14 +38,8 @@ class Features(BaseModel):
 
 
 class Health(BaseModel):
-    """
-    Status, the data directory and what this server offers. ``mode`` is the entry point's label: ``local`` for
-    ``main.py serve`` (read routes over a data directory, no sign-in) and ``hosted`` for the hosted API. It is shown to
-    people; clients branch on ``features``, never on ``mode``.
-    """
+    """Status, the API version and what this server offers. Clients branch on ``features``."""
 
     status: Literal["ok"] = "ok"
-    data_dir: str
     api_version: str = API_VERSION
-    mode: Literal["local", "hosted"] = "local"
     features: Features = Field(default_factory=Features)  # type: ignore[arg-type]

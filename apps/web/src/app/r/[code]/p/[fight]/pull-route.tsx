@@ -5,7 +5,7 @@
 //   digest loading         a skeleton the size of the pull page
 //   digest written (200)   the pull page: pull-body with pull-timeline inside it
 //   not written (404)      pull-not-loaded, when the server can open pulls (`features.ingest_jobs`); otherwise
-//                          "Not available on this server yet" (main.py serve serves only what its data directory holds)
+//                          "Not available on this server yet"
 //   any other error        an error state with the API's code
 //
 // The breadcrumb is "Raids / <code> / fight N" (the code is plain text: the night overview isn't built this round),

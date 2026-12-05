@@ -14,8 +14,9 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from helpers.api.apps import build_app
 
-from khadbot.api import create_app, openapi_document
+from khadbot.api import openapi_document
 from khadbot.api.art import ATTRIBUTION, IconUrlCache
 from khadbot.api.boss_art import BossArt, portrait_key
 from khadbot.blizzard import BlizzardAPIError, BlizzardNotFoundError, BlizzardRateLimitedError
@@ -69,7 +70,7 @@ class StubIcons:
 
 
 def _client(tmp_path: Path, icons: StubIcons | None) -> TestClient:
-    return TestClient(create_app(mode="local", data_dir=tmp_path, boss_art=REGISTRY, icon_source=icons))
+    return TestClient(build_app(data_dir=tmp_path, boss_art=REGISTRY, icon_source=icons))
 
 
 def _store(tmp_path: Path) -> LocalBlobStore:

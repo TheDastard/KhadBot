@@ -251,8 +251,8 @@ export interface paths {
         };
         /**
          * Health
-         * @description Status, the data directory in use, the API version, and what this server offers: ``mode`` and one ``features``
-         *     flag per optional area, true only when that area's routes are mounted. Clients branch on ``features``.
+         * @description Status, the API version, and what this server offers: one ``features`` flag per optional area, true only when that
+         *     area's routes are mounted. Clients branch on ``features``.
          */
         get: operations["health_v1_health_get"];
         put?: never;
@@ -376,8 +376,8 @@ export interface paths {
         };
         /**
          * List Reports
-         * @description Ingested reports with their encounter and difficulty groups. Signed in (hosted), the reports the user opened or
-         *     ingested, newest first; a visitor has none. Local mode lists every ingested report.
+         * @description The reports the signed-in user opened or ingested, newest first, with their encounter and difficulty groups; a
+         *     visitor has none.
          */
         get: operations["list_reports_v1_reports_get"];
         put?: never;
@@ -1464,9 +1464,7 @@ export interface components {
         };
         /**
          * Health
-         * @description Status, the data directory and what this server offers. ``mode`` is the entry point's label: ``local`` for
-         *     ``main.py serve`` (read routes over a data directory, no sign-in) and ``hosted`` for the hosted API. It is shown to
-         *     people; clients branch on ``features``, never on ``mode``.
+         * @description Status, the API version and what this server offers. Clients branch on ``features``.
          */
         Health: {
             /**
@@ -1474,15 +1472,7 @@ export interface components {
              * @default 1.0.0
              */
             api_version: string;
-            /** Data Dir */
-            data_dir: string;
             features?: components["schemas"]["Features"];
-            /**
-             * Mode
-             * @default local
-             * @enum {string}
-             */
-            mode: "local" | "hosted";
             /**
              * Status
              * @default ok

@@ -13,9 +13,9 @@ from typing import get_args
 import orjson
 import pytest
 from fastapi.testclient import TestClient
+from helpers.api.apps import build_app
 from helpers.encounter.real_fixtures import WCL_FIXTURES
 
-from khadbot.api import create_app
 from khadbot.api.names import cooldowns_response, failure_summary, short_phase_name
 from khadbot.api.schemas import PlayerClass
 from khadbot.encounter.config_files import (
@@ -254,7 +254,7 @@ def test_cooldown_names_come_from_every_cooldown_file(dataset, client):
 
 
 def test_cooldowns_of_the_config_files_cover_every_category(tmp_path):
-    client = TestClient(create_app(mode="local", data_dir=tmp_path))
+    client = TestClient(build_app(data_dir=tmp_path))
     got = client.get("/v1/cooldowns").json()["cooldowns"]
     assert {c["category"] for c in got.values()} == {"defensive", "offensive", "utility"}
 
@@ -329,7 +329,7 @@ def test_players_of_every_fixture_report_are_those_in_a_fight(tmp_path, code):
     meta = orjson.loads(raw)
     (tmp_path / "raw" / code).mkdir(parents=True)
     (tmp_path / "raw" / code / "report.json").write_bytes(raw)
-    players = TestClient(create_app(mode="local", data_dir=tmp_path)).get(f"/v1/reports/{code}/players").json()
+    players = TestClient(build_app(data_dir=tmp_path)).get(f"/v1/reports/{code}/players").json()
     in_fights = {i for f in meta["fights"] or [] for i in f.get("friendlyPlayers") or []}
     listed = {a["id"] for a in meta["masterData"]["actors"] if a["type"] == "Player"}
     assert [p["id"] for p in players["players"]] == sorted(listed & in_fights)
@@ -351,7 +351,7 @@ def test_bystanders_are_left_out(real_dataset):
 def _write_meta(root, code: str, meta: dict) -> TestClient:
     (root / "raw" / code).mkdir(parents=True)
     (root / "raw" / code / "report.json").write_bytes(orjson.dumps(meta))
-    return TestClient(create_app(mode="local", data_dir=root))
+    return TestClient(build_app(data_dir=root))
 
 
 def test_a_player_in_no_fight_is_left_out(tmp_path):
@@ -380,7 +380,7 @@ def test_players_cover_everyone_a_pull_names(dataset, client):
 
 
 def test_players_without_cached_metadata(tmp_path):
-    client = TestClient(create_app(mode="local", data_dir=tmp_path))
+    client = TestClient(build_app(data_dir=tmp_path))
     _assert_error(client.get("/v1/reports/NOPE/players"), 404, "report_not_found")
     _assert_error(client.get("/v1/reports/bad*code/players"), 404, "report_not_found")
 
@@ -389,5 +389,5 @@ def test_players_without_cached_metadata(tmp_path):
 def test_players_with_unreadable_metadata(tmp_path, payload):
     (tmp_path / "raw" / "BROKEN").mkdir(parents=True)
     (tmp_path / "raw" / "BROKEN" / "report.json").write_bytes(payload)
-    client = TestClient(create_app(mode="local", data_dir=tmp_path))
+    client = TestClient(build_app(data_dir=tmp_path))
     _assert_error(client.get("/v1/reports/BROKEN/players"), 404, "report_not_found")
