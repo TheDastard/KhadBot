@@ -480,14 +480,6 @@ class ApiConfig:
 
 
 @dataclass(frozen=True)
-class PersonaConfig:
-    # Persona ID to activate when no per-user preference is set.
-    # Empty string (the default) means no persona — base prompt only.
-    # Set KHADBOT_PERSONA=khadgar (or thrall/xalatath) to enable a persona server-wide.
-    default_persona_id: str = field(default_factory=lambda: _optional("KHADBOT_PERSONA", ""))
-
-
-@dataclass(frozen=True)
 class AppConfig:
     llm: LLMConfig = field(default_factory=LLMConfig)
     warcraftlogs: WarcraftLogsConfig = field(default_factory=WarcraftLogsConfig)
@@ -499,7 +491,6 @@ class AppConfig:
     dev_sessions: DevSessionsConfig = field(default_factory=DevSessionsConfig)
     queue: QueueConfig = field(default_factory=QueueConfig)
     budget: BudgetConfig = field(default_factory=BudgetConfig)
-    persona: PersonaConfig = field(default_factory=PersonaConfig)
 
 
 @dataclass(frozen=True)

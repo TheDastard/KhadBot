@@ -1,6 +1,5 @@
 ---
 paths:
-  - "src/khadbot/agent/tools/**"
   - "src/khadbot/encounter/analyst/query_tools.py"
   - "src/khadbot/encounter/conversation.py"
   - "src/khadbot/encounter/ingest/fetch.py"
@@ -19,13 +18,12 @@ paths:
 - Tools stay thin: parse arguments, call a plain function, format the result. Put the logic in that function so it can be tested without LangChain.
 - A tool is available to an agent only when it is implemented and wired to that agent: listed in the agent's YAML for agents built from config, or bound in code for the analyst subgraph.
 - Tool names are stable identifiers referenced from YAML, tests and traces. Rename one only deliberately, everywhere at once.
-- No agent tool calls Warcraft Logs, SimulationCraft or Raider.IO. Offline pipelines fetch and cache that data; tools query the cache locally.
+- No tool a model can call reaches Warcraft Logs, SimulationCraft or Raider.IO. Offline pipelines fetch and cache that data; tools query the cache locally.
 
 ## Tool families
 
 | Family | Where | Bound to | Returns |
 |---|---|---|---|
-| Agent tools | `agent/tools/` (empty for now) | Coach agent, via `config/agents/coach.yaml` | Readable text for the model, from locally cached data |
 | Front tools | `encounter/conversation.py` | Encounter conversation agent, via `config/agents/encounter.yaml` | Findings, pull lists, ingest status |
 | Analyst query tools | `encounter/analyst/query_tools.py` | Analyst subgraph only | `ToolResult` JSON envelope with evidence refs |
 
@@ -34,7 +32,7 @@ paths:
 
 ## External API clients
 
-These apply to the clients the offline pipelines use (`wcl/`, `encounter/ingest/`), not to agent tools.
+These apply to the clients the offline pipelines use (`wcl/`, `encounter/ingest/`), not to model tools.
 
 - HTTP goes through `httpx` async clients used as context managers. Credentials come from `config.py`, never from tool arguments or module globals, except user-supplied tokens for private data, which are passed per call and never logged or stored.
 - Clients raise typed exceptions and don't retry. Callers own retries and backoff, and honour `Retry-After` on rate limits.

@@ -117,32 +117,7 @@ tags:
         paths:
           - config/encounters/60-the_worldcore_ptr/**
 
-  # ── The coach agent and the model layer ──────────────────────────────────
-  agent:
-    description: The coach agent, its config and prompt assembly
-    paths:
-      - src/khadbot/agent/**
-      - tests/unit/agent/**
-      - tests/integration/agent/**
-    subtags:
-      coach:
-        description: Coach agent, personas, prompt template and config/agents/coach.yaml
-        paths:
-          - src/khadbot/agent/coach.py
-          - src/khadbot/agent/personas.py
-          - src/khadbot/agent/prompt_assembler.py
-          - src/khadbot/agent/agent_config.py
-          - config/agents/coach.yaml
-          - config/personas/**
-          - config/templates/**
-      tools:
-        description: The agent's LangChain tools and their registry (agent/tools/)
-        paths:
-          - src/khadbot/agent/tools/**
-          - tests/unit/agent/tools/**
-          - tests/unit/tools/**
-      rag:
-        description: Retrieval and guide data
+  # ── The model layer ──────────────────────────────────────────────────────
   llm:
     description: llm_factory.py, model and provider selection, the fake development provider, model prices
     paths:

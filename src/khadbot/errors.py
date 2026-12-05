@@ -29,8 +29,7 @@ def missing_group_message(group: str, needed_for: str) -> str:
 
 class ConfigurationError(Exception):
     """
-    Raised when a config file fails schema validation, a declared persona
-    file is missing, or a tool name has no Python implementation.
+    Raised when a config file fails schema validation or names something that does not exist.
     Surfaced at startup — misconfigurations fail before the first request.
     """
 

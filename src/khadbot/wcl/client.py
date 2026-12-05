@@ -1,7 +1,7 @@
 """
 wcl/client.py
 
-WarcraftLogs API client, shared by the coach tools and encounter ingest.
+WarcraftLogs API client, shared by encounter ingest, sign-in and report access, the jobs and report lookup.
 
 Handles two OAuth flows:
 

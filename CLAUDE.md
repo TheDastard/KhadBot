@@ -4,12 +4,11 @@ Agentic World of Warcraft assistant. It reviews a player's raid performance from
 
 ## Architecture
 
-Two modes, picked by what the user types; there is no LLM router. In the CLI (`cli/cli.py`'s `run_cli`, wired up by `main.py`'s `_run_cli`), the slash commands `/ingest`, `/digest`, `/pulls` and `/review` (`cli/commands/encounter.py`) run encounter review, and a plain message is a question answered as `/review <question>` answers it. The web dashboard reaches encounter review through `api/`.
+KhadBot does one thing: encounter review over structured WCL data, and questions answered from it. Ingest fetches WCL events into a raw page cache and normalizes them to parquet per pull; annotate tags them from an encounter file and the cooldown registries; digest builds a deterministic summary; the analyst (a LangGraph subgraph) investigates through read-only query tools and submits findings with evidence refs, which a verify step checks against the records; findings are cached per pull. `docs/encounter/` describes every stage.
 
-- **coach**: a conversational coach built with `langchain.agents.create_agent`, declared in `config/agents/coach.yaml`. It has no data tools: `agent/tools.TOOLS` is empty, so it answers from the model and its persona alone.
-- **encounter**: review over structured WCL data. Ingest fetches WCL events into a raw page cache and normalizes them to parquet per pull; annotate tags them from an encounter file and the cooldown registries; digest builds a deterministic summary; the analyst (a LangGraph subgraph) investigates through read-only query tools and submits findings with evidence refs, which a verify step checks against the records; findings are cached per pull. `docs/encounter/` describes every stage.
+There is no LLM router. In the CLI (`cli/cli.py`'s `run_cli`, wired up by `main.py`'s `_run_cli`), the slash commands `/ingest`, `/digest`, `/pulls` and `/review` (`cli/commands/encounter.py`) run the stages, and a plain message is a question answered as `/review <question>` answers it. The web dashboard reaches encounter review through `api/`.
 
-Two deployment modes, chosen by configuration and unrelated to the two modes above:
+Two deployment modes, chosen by configuration:
 
 - **Local** (default): the CLI on one machine. Blobs are files under `KHADBOT_DATA_DIR` (default `.khadbot_data/`), findings are SQLite, no auth, no Docker, no API.
 - **Hosted** (`KHADBOT_MODE=hosted`): the API and the web dashboard, findings and read models in Postgres, blobs in an S3-compatible bucket, a job queue, WCL sign-in. `docs/hosting/` describes it; the dev loop runs it on one machine.
@@ -18,8 +17,8 @@ Every store has a local and a hosted implementation behind one interface; `khadb
 
 ## Where things are
 
-- `src/khadbot/`: `main.py` (subcommands), `wiring.py`, `config.py`, `llm_factory.py`, `llm_fake.py` (the `fake` model provider), and the packages `agent/`, `encounter/` (`ingest/`, `annotate/`, `analysis/`, `analyst/`), `storage/`, `db/`, `jobs/`, `auth/`, `wcl/`, `simc/`, `blizzard/`, `cli/`, `api/`.
-- `config/`: agents, personas, prompt templates, encounter files (`encounters/<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml`), registries, model prices.
+- `src/khadbot/`: `main.py` (subcommands), `wiring.py`, `config.py`, `llm_factory.py`, `llm_fake.py` (the `fake` model provider), and the packages `encounter/` (`ingest/`, `annotate/`, `analysis/`, `analyst/`), `storage/`, `db/`, `jobs/`, `auth/`, `wcl/`, `simc/`, `blizzard/`, `cli/`, `api/`.
+- `config/`: encounter files (`encounters/<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml`), registries, model prices.
 - `apps/web/` (Next.js dashboard) and `packages/api-client/` (generated from `contracts/openapi.json`) form a pnpm workspace.
 - `deploy/` (image, compose stack), `scripts/` (`dev/`, `data/`, `wcl/`), `tests/` (`unit/`, `integration/`, `eval/`, `fixtures/`, `golden/`, `helpers/`).
 - Docs: `docs/decisions.md` (decisions and why), `docs/follow-ups.md` (open work; per-raid encounter items in `docs/encounter/follow-ups/`), and the reference docs `docs/encounter/`, `docs/hosting/`, `docs/wcl/`, `docs/game-art.md`.
@@ -61,7 +60,7 @@ Tasks live in `mise.toml` and run the same from cmd, PowerShell and Git Bash; `m
 
 ## Code conventions
 
-- Layers: each package imports only the packages below it, enforced by `import-linter` with no exceptions. From the top: `main`; `api` and `cli`; `jobs` and `agent`; `wiring`; `auth`; `db`; `encounter`; `wcl`, `simc` and `blizzard`; then `config`, `errors`, `storage`, `llm_factory`, `llm_fake`, `logging_setup` and `error_reporting`. `encounter` defines the interfaces `db` implements. A new top-level package joins the contract in `pyproject.toml` in the same commit.
+- Layers: each package imports only the packages below it, enforced by `import-linter` with no exceptions. From the top: `main`; `api` and `cli`; `jobs`; `wiring`; `auth`; `db`; `encounter`; `wcl`, `simc` and `blizzard`; then `config`, `errors`, `storage`, `llm_factory`, `llm_fake`, `logging_setup` and `error_reporting`. `encounter` defines the interfaces `db` implements. A new top-level package joins the contract in `pyproject.toml` in the same commit.
 - Optional dependency groups: core holds what local ingest, digest and the analyst need; `cli`, `api`, `hosted` and `providers` are extras, and `dev` includes them all. Import an optional library only on the path that needs it, and when it is missing raise an error naming the group (`errors.missing_group_message`). Add one with `uv add --optional <group>`.
 - Every module starts with a docstring naming its path and purpose, then `from __future__ import annotations`. Separate sections with `# ----` banner comments.
 - Google-style docstrings. Ruff line length 120, double quotes.

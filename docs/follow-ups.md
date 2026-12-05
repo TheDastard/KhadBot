@@ -248,8 +248,3 @@ The review's high and medium findings are fixed (D91 to D96). Open, most severe 
 - **Deferred to staging:** TLS and HSTS, CSP, production origins and redirect URI, cookies across web and API
   hosts, platform secrets, the container's user and permissions, proxy settings for event streams, Postgres roles,
   and a real WCL sign-in end to end.
-
-## Agent
-
-- **Agent tools over cached data.** New tools go in `agent/tools/` and read cached data (D53); each needs its
-  pipeline first. Bring back the tool routing and tool-error integration tests with them.

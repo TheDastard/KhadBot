@@ -42,7 +42,6 @@ it owns. `mise run lint:tags` lists them. The broad shape:
 |---|---|---|
 | `encounter` | Encounter mode, its config and data | `ingest`, `config`, `annotate`, `analysis`, `digest`, `evidence`, `analyst`, `findings`, `tests`, `fixtures`, `eval`, `authoring` |
 | `raid` | Authored per-boss encounter files (`config/encounters/`); the summary names the boss | one per raid zone: `venomous-abyss`, `worldcore` |
-| `agent` | The coach agent | `coach`, `tools`, `rag` |
 | `llm`, `config` | `llm_factory.py` and model prices; `config.py` and `.env.example` | |
 | `wcl`, `simc`, `blizzard`, `storage` | The shared WCL client, SimC data, the Blizzard API client, blob stores | `wcl`: `probes` (`scripts/wcl/`) |
 | `db`, `jobs`, `auth` | Hosted mode | `db`: `migrations`, `read-models`; `jobs`: `queue`, `budget`, `watch` |

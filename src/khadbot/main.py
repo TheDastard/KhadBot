@@ -507,7 +507,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         argv_list = list(sys.argv[1:] if argv is None else argv)
         _run_reloading([a for a in argv_list if a != "--reload"])
         return
-    _load_env_file()  # before anything reads settings: logging, config, the coach
+    _load_env_file()  # before anything reads settings: logging, config, the model factory
     if command in {"api", "migrate", "worker", "backfill", "usage", "rotate-token-keys"} and not getattr(
         args, "check", False
     ):

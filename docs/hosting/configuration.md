@@ -164,7 +164,7 @@ A development switch (`docs/decisions.md`, D97): `LLM_PROVIDER=fake`, or `LLM_PR
 
 **Usage.** Every reply reports 1000 input and 200 output tokens (no cache tokens) under the model name `fake`. The price table lists `fake` at zero, so ledger rows carry a cost of 0, and findings are cached under the model key `fake`, never a real model's.
 
-**Other roles.** A role with no script (the coach, until the conversation agent has one) answers with a fixed placeholder line. A script is added with `llm_fake.register_script(role, name, script)`.
+**Other roles.** A role with no script (the conversation role, until the conversation agent has one) answers with a fixed placeholder line. A script is added with `llm_fake.register_script(role, name, script)`.
 
 ### Seed (`scripts/data/seed_stack.py`)
 

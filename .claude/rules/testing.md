@@ -12,7 +12,6 @@ paths:
 - HTTP: mock with `respx`. Never hit Raider.IO, WCL, or LLM APIs from a unit test.
 - LLMs: patch `khadbot.llm_factory.get_llm` with a callable that accepts `(provider=None, *, role=None)`, so one test can script the analyst and conversation roles separately. Use the tool-capable fake in `tests/helpers/fake_llm.py` for tool-calling scenarios.
 - Config: call `reset_config()` after `monkeypatch.setenv` so `get_config()` re-reads the environment.
-- Agent YAML: load fixture configs with `load_agent_config(config_root=tmp_path, tools=None)` instead of the cached `get_agent_config()`.
 - Golden snapshots: compare against files under `tests/golden/`. Regenerate only with the explicit update option, and review the diff before committing it.
 - Perf tests are marked `@pytest.mark.perf` and are skipped by default.
 - Don't weaken or delete an assertion to make a test pass. If the expected behaviour changed, say so and update the test deliberately.

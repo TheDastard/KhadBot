@@ -1,13 +1,8 @@
 # KhadBot — Agentic WoW Assistant
 
-An agentic AI assistant for World of Warcraft players. Review your raid pulls from WarcraftLogs data with an analyst that cites evidence for every claim, or chat with a coach.
+An agentic AI assistant for World of Warcraft raiders. It reviews your raid pulls from WarcraftLogs data with an analyst that cites evidence for every claim, and answers your questions from that review.
 
-KhadBot has two modes, chosen by command rather than an LLM router:
-
-| Mode | Purpose |
-|---|---|
-| `coach` | Conversational coach: a plain CLI message goes to it. It has no data tools yet, so it answers from the model and its persona alone. |
-| `encounter` | Encounter review, run by the slash commands `/ingest`, `/digest`, `/pulls` and `/review`: ingests a WarcraftLogs report into a local event store, annotates it with a hand-authored encounter file, builds deterministic per-pull digests, and answers questions through an analyst that cites evidence for every claim. Optionally scores pulls against a raid plan. |
+Encounter review ingests a WarcraftLogs report into a local event store, annotates it with a hand-authored encounter file, builds deterministic per-pull digests, and has the analyst review them. The slash commands `/ingest`, `/digest`, `/pulls` and `/review` run each stage, and any other message is a question about the pulls (see [Run the CLI](#run-the-cli)). Optionally scores pulls against a raid plan.
 
 ---
 
@@ -116,17 +111,13 @@ Pre-commit hooks (ruff, whitespace, YAML) are configured in `.pre-commit-config.
 ```
 KhadBot/
 ├── src/khadbot/
-│   ├── agent/             # coach agent: YAML-driven config, prompt assembly, personas, tool registry
 │   ├── encounter/         # encounter review: ingest, store, annotate, digest, analyst, findings, plans
 │   ├── cli/               # Rich + prompt_toolkit REPL
 │   ├── config.py          # frozen dataclass config read from the environment
 │   └── llm_factory.py     # provider factory (anthropic | openai | groq | ollama), role-aware
 ├── config/
-│   ├── agents/            # coach.yaml: base prompt, tool subset, personas
 │   ├── encounters/        # one authored file per encounter, grouped by zone
-│   ├── registries/        # cooldown and friendly-damage registries
-│   ├── personas/          # khadgar, thrall, xalatath
-│   └── templates/         # Jinja prompt template
+│   └── registries/        # cooldown and friendly-damage registries
 ├── scripts/               # dev/ (setup, clean, contracts), data/ (fixtures, registries), wcl/ (WCL probes)
 ├── tests/                 # unit/, integration/, eval/, fixtures/, golden/
 ├── main.py                # CLI entrypoint (mise run cli)

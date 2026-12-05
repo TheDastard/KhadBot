@@ -154,16 +154,6 @@ class TestLocalLogging:
         finally:
             os.environ.pop("KHADBOT_TEST_DOTENV_MARKER", None)
 
-    def test_importing_the_coach_leaves_the_environment_alone(self, monkeypatch):
-        import importlib
-
-        import dotenv
-
-        monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: pytest.fail("the coach loaded .env"))
-        import khadbot.agent.coach as coach
-
-        importlib.reload(coach)
-
     def test_the_real_environment_wins_over_dotenv(self, tmp_path, monkeypatch):
         env_file = tmp_path / ".env"
         env_file.write_text("KHADBOT_LOG_LEVEL=DEBUG\n", encoding="utf-8")
