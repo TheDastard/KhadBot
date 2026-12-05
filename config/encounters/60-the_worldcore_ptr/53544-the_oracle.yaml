@@ -1,0 +1,495 @@
+# The Oracle, sixth boss of The Worldcore (NPC 274608).
+# Open gaps for this file are tracked under "The Oracle (53544), Heroic" in
+# docs/encounter/follow-ups/worldcore.md.
+#
+# First pass from the patch 12.2 PTR: the 12.2.0.71269 Dungeon Journal and 11 Heroic pulls of mzYRfPraFW94Xh2N
+# (fights 11 to 21, about 36 minutes, 10 wipes and a kill on fight 21 at 429 s with no deaths). Counts in comments
+# are over those 11 pulls; every pull logged 12 players. Five wipes ended in Stage One (34 to 119 s), four during
+# Future Sight (153 to 239 s), and one in Stage Two: pull 19 got The Oracle to 9.1% at 474 s. No guide existed when
+# it was drafted, so every rule and threshold here is a judgement on the logs, to be checked once guides and live
+# logs exist.
+#
+# Unlike the raid's first PTR report, this one marks The Oracle as the boss (subType "Boss"), so boss health, aggro
+# and boss_cast triggers work as on live logs. Turalyon (274613) and Arator (274614) are plain NPCs.
+#
+# Ability IDs are the ones WarcraftLogs records, which are often not the journal's spell IDs (Riftshred's cast, the
+# Phantasms' four Devour Soul channels, Cosmic Threads' cast, Light's Hammer's mark, Waves of Agony's damage, Desolation
+# Beam's buff and Mind Crush, which the journal lacks; the comments give both). Entries list the difficulties they
+# have been checked on.
+#
+# Failures are charged to the player hit or debuffed, except Black Hole, Future Materialized and Spirit Convergence
+# (per_cluster, blamed on nobody), Phantasmal Burst (debuff_stacks_gt), Annihilation Pulse (cast_completed), Light's
+# Hammer on enemies (enemy_aura_applied), Blinding Light (not_interrupted) and Mindshatter Assault (soak_count_lt),
+# which charge no one.
+encounter_id: 53544
+# WCL's PTR encounter ID; the journal gives 3544, likely the live ID (follow-ups, raid-wide).
+name: The Oracle
+zone: {id: 60, name: "The Worldcore (PTR)"}
+file_version: 1
+
+# Stage One runs one loop from the pull: Riftshred at 6 s and every 30 s, Dark Discharge at 12 s and every 30 s,
+# Cosmic Threads at 16 s and every 60 s, Phantasmal Invocation at 24 s and every 60 s, Shade Invocation at 46 s and
+# every 60 s. Calamity Foretold begins at 120 s on every pull that lived that long (7) and completes at 126 s.
+# Turalyon appears at 129 to 131 s; once he dies (172.8 to 193.4 s) Arator appears about 4 s later and buffs himself
+# with Hymn of the Forgotten 4 s after that (180.9 to 201.4 s, 4 pulls). Arator died on pulls 19 and 21 (242.7 and
+# 248.8 s) and The Oracle cast Cosmic Release at once (244.3 and 250.4 s), starting Stage Two: Desolation Beam,
+# Riftshred, Mind Crush and the two invocations, each about every 70 s. WarcraftLogs lists no phases.
+phases:
+  - id: stage_one
+    name: "Stage One: Rift Expanse"
+    difficulties: [heroic]
+    start: {trigger: pull}
+  - id: future_turalyon
+    name: "Future Sight: Turalyon"
+    difficulties: [heroic]
+    # Calamity Foretold's completed cast, 126 s on 7 pulls.
+    start: {trigger: boss_cast, ability_id: 1322333}
+  - id: future_arator
+    name: "Future Sight: Arator"
+    difficulties: [heroic]
+    # Arator's self-buff, about 4 s after he appears (pulls 18 to 21). Arator is no boss, so boss_cast can't see his
+    # casts; the enemy Buffs data holds this one.
+    start: {trigger: npc_aura_applied, ability_id: 1321215, npc_game_id: 274614}
+  - id: stage_two
+    name: "Stage Two: Desolation Strikes"
+    difficulties: [heroic]
+    # Cosmic Release (1331522, not in the journal), cast as Arator dies: pulls 19 and 21.
+    start: {trigger: boss_cast, ability_id: 1331522}
+
+mechanics:
+  # -- Riftshred --------------------------------------------------------------------------------
+  - id: void_rift
+    name: Void Rift
+    verified: false
+    description: >-
+      Rift torn open by Riftshred; players stand in it to shrink it, taking damage. Not counted as a failure.
+    # Riftshred cast 1318075 (journal ID, instant) with the 2 s cast 1318077; the rift's damage and debuff 1317842
+    # (journal ID): 3,836 hits, 892 debuff applications, 6 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1318075, 1318077, 1317842]
+    icon_ability_id: 1317842
+    kind: soak
+    severity: medium
+
+  - id: black_hole
+    name: Black Hole
+    verified: false
+    description: >-
+      A Void Rift left unsoaked grows into a Black Hole that pulses lethal damage on the raid. Each Black Hole is a
+      failure, charged to no one: the logs don't say who should have stood in the rift.
+    # Pulses 1318112 (the journal's ability is 1318111), from the Environment about every 0.5 to 1 s. 4 Black
+    # Holes, each a wipe: pull 11 at 23 s, 13 at 49 s, 12 at 116 s and 19 at 464 s. 29 killing blows. 4 failures.
+    difficulties: [heroic]
+    ability_ids: [1318112]
+    kind: avoidable
+    failure:
+      rule: per_cluster
+      blame: {by: nobody}
+    cluster_window_ms: 3000
+    severity: high
+
+  # -- Tanking ----------------------------------------------------------------------------------
+  - id: dark_discharge
+    name: Dark Discharge
+    verified: false
+    description: >-
+      Five-second beam on a tank that damages everyone near them, then leaves Dark Remnants. Each other player hit
+      stood too close to the beamed tank: a failure once per Discharge, charged to that player.
+    # Cast 1322173 (journal ID; 3 s begincast), beam debuff 1322175 for 5 s, damage 1322176 (6 ticks on the target)
+    # and Dark Remnants 1322183 (journal ID) for 40 s. 37 Discharges, alternating between the two tanks on every
+    # pull. Bystanders were hit on 7 of them; pull 15 at 105 s hit 5 and killed 4. 6 killing blows. 13 failures,
+    # none on the kill.
+    difficulties: [heroic]
+    ability_ids: [1322173, 1322175, 1322176, 1322183]
+    kind: debuff
+    failure: {rule: hit_without_aura, aura_ids: [1322175], grace_ms: 200}
+    cluster_window_ms: 2000
+    severity: high
+
+  # -- Cosmic Threads ---------------------------------------------------------------------------
+  - id: cosmic_threads
+    name: Cosmic Threads
+    verified: false
+    description: >-
+      Strands of cosmic energy drawn across the room from four players. Each player hit stood in a strand: a failure
+      once per Threads, charged to that player.
+    # Begincast 1316622 (3 s), casts 1316610 on 4 players (the journal's ability is 1316609) and the damage 1318243
+    # from the strands ([DNT] Line Attack Stalker, NPC 274851). 19 Threads, 61 hits on 10 players, 1 killing blow;
+    # one tank took 30 of them (follow-ups). 23 failures, 0 to 6 a pull (3 on the kill).
+    difficulties: [heroic]
+    ability_ids: [1316622, 1316610, 1318243]
+    icon_ability_id: 1318243
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: whispers_of_fate
+    name: Whispers of Fate
+    verified: false
+    description: "Constant raid-wide pulses from The Oracle. Not counted as a failure."
+    # The Oracle's aura 1318264 (journal ID) from the pull, pulses 1318265 every 3 s. 5,761 hits, 4 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1318264, 1318265]
+    icon_ability_id: 1318265
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: low
+
+  # -- Devouring Phantasms ----------------------------------------------------------------------
+  - id: devour_soul
+    name: Devour Soul
+    verified: false
+    description: >-
+      Channel from a Devouring Phantasm that only its target can interrupt. A channel left to run its full 20 s is a
+      failure, charged to the target.
+    # Phantasmal Invocation 1318033 (3 s cast at 24 s and every 60 s) brings 4 Phantasms (NPC 275204, logged under a
+    # player's name), each channelling one of 1317648 (journal ID), 1317861, 1317908 or 1317910 on its own player.
+    # No cast rows are logged, so not_interrupted can't be used. 94 channels: 79 interrupted by the target, 7 by
+    # someone else (pets), 5 ended at the target's death and 3 ran 20.0 to 20.1 s (pulls 12, 16 and 19). Interrupted
+    # channels lasted up to 19.7 s, since raids stagger them (phantasmal_burst).
+    difficulties: [heroic]
+    ability_ids: [1318033, 1317648, 1317861, 1317908, 1317910]
+    icon_ability_id: 1317648
+    kind: interrupt
+    failure: {rule: debuff_duration_gt, ms: 19900}
+    severity: medium
+
+  - id: devour_soul_drain
+    name: Devour Soul (drain)
+    verified: false
+    description: "Healing absorb and DoT on each Devour Soul target while the channel lasts."
+    # 1318060 (journal ID): 94 applications, 269 hits, 1 killing blow.
+    difficulties: [heroic]
+    ability_ids: [1318060]
+    kind: debuff
+    severity: low
+
+  - id: phantasmal_burst
+    name: Phantasmal Burst
+    verified: false
+    description: >-
+      Three-second raid-wide DoT each time a Devour Soul ends; it stacks. A second stack means two channels ended
+      within 3 s of each other: a failure per occurrence, charged to no one.
+    # 1318040 (journal ID), from the Environment: the largest damage source (569M), 14 killing blows. On the kill
+    # the four interrupts came 3.5 to 4 s apart and nothing stacked. Stacks on pulls 12 (33 and 91 s), 15 (97 s),
+    # 17 (43 s) and 19 (381 and 446 s).
+    difficulties: [heroic]
+    ability_ids: [1318040]
+    kind: unavoidable
+    failure: {rule: debuff_stacks_gt, value: 1}
+    cluster_window_ms: 3000
+    severity: high
+
+  # -- Ravenous Shades --------------------------------------------------------------------------
+  - id: consume
+    name: Consume
+    verified: false
+    description: >-
+      A Ravenous Shade that reaches the player it fixates on feeds on them for heavy damage. Each Consume is a
+      failure, charged to the player consumed.
+    # Shade Invocation 1324016 (2 s cast at 46 s and every 60 s, not in the journal) brings 1 to 6 Ravenous Shades
+    # (NPC 277657). Consume 1326672 (the journal's is 1326666): 12 applications on 6 players over 7 pulls, 66
+    # hits, 2 killing blows; one on the kill, 0.3 s after the shade appeared (follow-ups). Fixate (1326654) is never
+    # logged.
+    difficulties: [heroic]
+    ability_ids: [1324016, 1326672]
+    icon_ability_id: 1326672
+    kind: avoidable
+    failure: {rule: aura_applied}
+    severity: high
+
+  - id: annihilation_pulse
+    name: Annihilation Pulse
+    verified: false
+    description: >-
+      Raid-wide pulse The Oracle casts when nobody is in melee range. Each completed cast is a failure, charged to no
+      one.
+    # Journal ID 1330744 matches: one cast, pull 17 at 57 s after both tanks had died; 3 hits, 1 killing blow.
+    difficulties: [heroic]
+    ability_ids: [1330744]
+    kind: avoidable
+    failure: {rule: cast_completed}
+    cluster_window_ms: 2000
+    severity: high
+
+  # -- Calamity Foretold ------------------------------------------------------------------------
+  - id: calamity_foretold
+    name: Calamity Foretold
+    verified: false
+    description: >-
+      Raid-wide pulses as The Oracle casts Calamity Foretold and summons the visions. Not counted as a failure.
+    # Cast 1322333 (journal ID; 6 s begincast at 120 s), pulses 1323820 at 122, 124 and 126 s. 201 hits.
+    difficulties: [heroic]
+    ability_ids: [1322333, 1323820]
+    icon_ability_id: 1322333
+    kind: unavoidable
+    cluster_window_ms: 3000
+    severity: medium
+
+  - id: future_materialized
+    name: Future Materialized
+    verified: false
+    description: >-
+      Lethal raid-wide drain when Turalyon or Arator fills their energy before dying. Each occurrence is a failure,
+      charged to no one: the raid did not kill or stop the vision in time.
+    # 1322779 (the journal's ability is 1322765), from Turalyon on pulls 14, 16 and 20 (191 to 192 s) and Arator on
+    # pull 18 (238 s). Each was a wipe: 25 killing blows from 51 hits.
+    difficulties: [heroic]
+    ability_ids: [1322779]
+    kind: avoidable
+    failure:
+      rule: per_cluster
+      blame: {by: nobody}
+    cluster_window_ms: 3000
+    severity: high
+
+  # -- Future Sight: Turalyon -------------------------------------------------------------------
+  - id: atonement_strike
+    name: Atonement Strike
+    verified: false
+    description: "Turalyon's frontal on his tank, leaving Light's Scars and setting off Echoes of Atonement."
+    # Cast 1319530 (journal ID; 4 s begincast at 144 s and every 20 s), hit 1319532 and Light's Scars 1319533
+    # (journal ID). 16 casts, each hitting one tank only.
+    difficulties: [heroic]
+    ability_ids: [1319530, 1319532, 1319533]
+    icon_ability_id: 1319530
+    kind: debuff
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: echoes_of_atonement
+    name: Echoes of Atonement
+    verified: false
+    description: >-
+      Raid-wide burst from each player Atonement Strike hits, smaller the less the Strike did. Not counted as a
+      failure.
+    # Journal ID 1319534 matches: 90 hits, 7 to 12 players per Strike.
+    difficulties: [heroic]
+    ability_ids: [1319534]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: lights_hammer
+    name: Light's Hammer
+    verified: false
+    description: >-
+      Turalyon marks three players and throws a hammer where each stands, leaving a patch of light. A player hit more
+      than once by one hammer stayed in the light: a failure charged to that player.
+    # Cast 1317592 (journal ID; 1 s begincast at 139 s and every 20 s), mark 1317594 for 6 s on 3 players and the
+    # damage and debuff 1320595, every 1 s. 19 hammers, 55 hits on 11 players, 1 killing blow. Marked players take
+    # one hit as it lands; more than one is the guessed line (follow-ups). 12 failures: 6 on pull 14, 1 on the kill.
+    difficulties: [heroic]
+    ability_ids: [1317592, 1317594, 1320595]
+    icon_ability_id: 1317592
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 1}
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: lights_hammer_enemies
+    name: Light's Hammer (enemies healed)
+    verified: false
+    description: >-
+      Healing buff on Turalyon and his soldiers while they stand in a hammer's light. Each enemy that gains it is a
+      failure, charged to no one: the adds were not kept out of the light.
+    # Buff 1317597 from the enemy Buffs data, on Fervid Warriors, Battlemages, Ravenous Shades and Turalyon: 30
+    # applications on pulls 12, 14 and 16, none on the kill: 30 failures, 15 of them Fervid Warriors on pull 14
+    # (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1317597]
+    kind: avoidable
+    failure: {rule: enemy_aura_applied}
+    severity: medium
+
+  - id: blinding_light
+    name: Blinding Light
+    verified: false
+    description: >-
+      Interruptible flash from each Lightforged Battlemage that disorients the raid. Each completed cast is a
+      failure, charged to no one.
+    # Journal ID 1317550 matches. Battlemages (NPC 274620) arrive with Rally the Light (1322753, every 20 s from
+    # 131 s). 62 casts begun, 50 interrupted, 3 completed (pulls 14 and 20), 7 disorients.
+    difficulties: [heroic]
+    ability_ids: [1317550]
+    kind: interrupt
+    failure: {rule: not_interrupted}
+    severity: medium
+
+  - id: commanders_inspiration
+    name: Commander's Inspiration
+    verified: false
+    description: "Raid-wide pulses from every living Lightforged Battlemage. Not counted as a failure."
+    # 1317570 (the journal's aura is 1317567): 3,839 hits, 4 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1317570]
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: ardent_leap
+    name: Ardent Leap
+    verified: false
+    description: "A Fervid Warrior charges a player and leaves a stacking bleed. Not counted as a failure."
+    # Cast 1317556 (the journal's is 1317555) from Fervid Warriors (NPC 274665), hit and bleed 1317557: 75 leaps,
+    # 267 hits, up to 4 stacks, 7 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1317556, 1317557]
+    kind: debuff
+    cluster_window_ms: 1000
+    severity: medium
+
+  # -- Future Sight: Arator ---------------------------------------------------------------------
+  - id: hymn_of_the_forgotten
+    name: Hymn of the Forgotten
+    verified: false
+    description: "Raid-wide pulses from Arator while he lives. Not counted as a failure."
+    # Cast and self-buff 1321215 (journal ID; 4 s begincast), pulses 1321220: 880 hits, 3 killing blows.
+    difficulties: [heroic]
+    ability_ids: [1321215, 1321220]
+    icon_ability_id: 1321215
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: waves_of_agony
+    name: Waves of Agony
+    verified: false
+    description: >-
+      Waves of holy energy rolling out from Arator. Each player hit failed to dodge them: a failure once per wave,
+      charged to that player.
+    # Arator's self-buff 1320608 (journal ID) and the damage and debuff 1321065: 31 hits on 8 players, all on pulls
+    # 18 (233 s, the wipe: 5 killing blows) and 20.
+    difficulties: [heroic]
+    ability_ids: [1320608, 1321065]
+    icon_ability_id: 1321065
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: spirit_convergence
+    name: Spirit Convergence
+    verified: false
+    description: >-
+      A Loneliness Manifest reaching Arator hits and stuns the whole raid. Each occurrence is a failure, charged to no
+      one.
+    # 1321092 (the journal's is 1321085): once, pull 18 at 228 s, 11 players hit and stunned. Loneliness Manifests
+    # never appear in the logs as units.
+    difficulties: [heroic]
+    ability_ids: [1321092]
+    kind: avoidable
+    failure:
+      rule: per_cluster
+      blame: {by: nobody}
+    cluster_window_ms: 3000
+    severity: high
+
+  # -- Stage Two --------------------------------------------------------------------------------
+  - id: cosmic_release
+    name: Cosmic Release
+    verified: false
+    description: "Four raid-wide pulses as The Oracle enters Stage Two. Not counted as a failure."
+    # Cast and buff 1331522 (1.5 s begincast), pulses 1331537; neither is in the journal. 92 hits on pulls 19 and 21.
+    difficulties: [heroic]
+    ability_ids: [1331522, 1331537]
+    icon_ability_id: 1331537
+    kind: unavoidable
+    cluster_window_ms: 2000
+    severity: medium
+
+  - id: desolation_beam
+    name: Desolation Beam
+    verified: false
+    description: >-
+      Eight-second beam of void energy The Oracle sweeps in front of him. Each player hit failed to stay clear: a
+      failure once per beam, charged to that player.
+    # The Oracle's buff 1319588 for 8 s (the journal's ability is 1319578; no cast is logged) and the damage and
+    # debuff 1319598 every 0.5 s. 6 beams on pulls 19 and 21, 21 hits on 5 players, tanks included. 9 failures, 6 of
+    # them on the kill (3 players on its first beam).
+    difficulties: [heroic]
+    ability_ids: [1319588, 1319598]
+    icon_ability_id: 1319598
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: mind_crush
+    name: Mind Crush
+    verified: false
+    description: "Heavy hit on a tank that leaves a 30 s debuff and marks them for Mindshatter Assault."
+    # Cast 1326343 (1 s begincast, every 70 s), hit 1326345 (1.9M to 2.9M before mitigation) and debuff 1326347;
+    # none in the journal. 6 casts, alternating tanks.
+    difficulties: [heroic]
+    ability_ids: [1326343, 1326345, 1326347]
+    icon_ability_id: 1326343
+    kind: debuff
+    cluster_window_ms: 1000
+    severity: medium
+
+  - id: mindshatter_assault
+    name: Mindshatter Assault
+    verified: false
+    description: >-
+      Six-second mark on the Mind Crush tank that erupts, its damage split among everyone near. An eruption shared by
+      fewer than 10 players is a failure, charged to no one.
+    # Mark 1319371 (journal 1319370) and the split damage 1319374 (journal ID). 6 eruptions: 12 players on each of
+    # the kill's three, 10, 11 and 7 on pull 19 (the 7 after deaths). The line is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1319371, 1319374]
+    icon_ability_id: 1319374
+    kind: soak
+    failure: {rule: soak_count_lt, value: 10}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: shattered_mind
+    name: Shattered Mind
+    verified: false
+    description: >-
+      Fear on each player left outside a Mindshatter Assault. Each one is a failure, charged to that player.
+    # Journal ID 1319387 matches: 4 applications on 3 players, all on pull 19.
+    difficulties: [heroic]
+    ability_ids: [1319387]
+    kind: avoidable
+    failure: {rule: aura_applied}
+    severity: medium
+
+  - id: void_mist
+    name: Void Mist
+    verified: false
+    description: >-
+      Silencing mist left where a Mindshatter Assault erupts. A player hit more than once in one occurrence stayed
+      in it: a failure charged to that player.
+    # Journal ID 1319411 matches (damage and silence), every 1 s. 35 hits on 7 players: 32 on pull 19, 19 of them on
+    # the two tanks, and 3 single ticks on the kill. More than one tick is the guessed line (follow-ups): 6 failures,
+    # all on pull 19.
+    difficulties: [heroic]
+    ability_ids: [1319411]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 1}
+    cluster_window_ms: 2000
+    severity: medium
+
+damage_windows:
+  - id: calamity_foretold
+    name: Calamity Foretold
+    # Three pulses over 4 s; 7 occurrences. expected_defensive_cooldowns is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1323820]
+    cluster_window_ms: 3000
+    expected_defensive_cooldowns: 1
+
+  - id: cosmic_release
+    name: Cosmic Release
+    # Four pulses over 3 s; 2 occurrences. expected_defensive_cooldowns is a guess (follow-ups).
+    difficulties: [heroic]
+    ability_ids: [1331537]
+    cluster_window_ms: 2000
+    expected_defensive_cooldowns: 1
+
+ignored_abilities:
+  # The Oracle, Turalyon and Arator on the tanks, the Fervid Warriors on their targets.
+  - {ability_id: 1, name: Melee, difficulties: [heroic]}
