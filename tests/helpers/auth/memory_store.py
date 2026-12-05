@@ -2,7 +2,7 @@
 tests/helpers/auth/memory_store.py
 
 ``MemoryAuthStore``: an ``AuthStore`` in process memory, for unit tests only. ``PostgresAuthStore`` (``auth.pg``) is
-the store that runs.
+the store that runs; the contract in tests/helpers/auth/store_contract.py holds both to the same behaviour.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import datetime
 
+from helpers.memory_tables import DuplicateKeyError
 from khadbot.auth.store import AccessRecord, LoginState, SessionRecord, StoredTokens, User
 
 
@@ -47,6 +48,8 @@ class MemoryAuthStore:
 
     def put_login_state(self, state: LoginState) -> None:
         with self._lock:
+            if state.state_hash in self.login_states:
+                raise DuplicateKeyError(state.state_hash)
             self.login_states[state.state_hash] = state
 
     def take_login_state(self, state_hash: str, now: datetime) -> LoginState | None:
@@ -61,6 +64,8 @@ class MemoryAuthStore:
 
     def create_session(self, session: SessionRecord) -> None:
         with self._lock:
+            if session.id_hash in self.sessions:
+                raise DuplicateKeyError(session.id_hash)
             self.sessions[session.id_hash] = session
 
     def get_session(self, id_hash: str) -> SessionRecord | None:
@@ -111,7 +116,11 @@ class MemoryAuthStore:
             self.access[(user_id, report_code)] = record
 
     def get_public_access(self, report_code: str) -> AccessRecord | None:
-        return self.public_access.get(report_code)
+        record = self.public_access.get(report_code)
+        if record is None:
+            return None
+        # The public table keeps no ``via``: a readable report was read with the app token.
+        return replace(record, via="app" if record.readable else None)
 
     def put_public_access(self, report_code: str, record: AccessRecord) -> None:
         with self._lock:

@@ -1,9 +1,10 @@
 """
 tests/integration/hosted/test_auth_pg.py
 
-Sign-in and report access on the Postgres auth tables: the full login flow through the API with WCL faked by respx,
-replay and expiry rejections, tokens encrypted in their columns, the advisory refresh lock holding across two
-workers with their own pools, and cached access rows. Skipped without ``DATABASE_URL``; every value is fake.
+Sign-in and report access on the Postgres auth tables: the ``AuthStore`` contract (tests/helpers/auth/store_contract.py),
+the full login flow through the API with WCL faked by respx, replay and expiry rejections, tokens encrypted in their
+columns, the advisory refresh lock holding across two workers with their own pools, and cached access rows. Skipped
+without ``DATABASE_URL``; every value is fake.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from cryptography.fernet import Fernet
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from helpers.auth.fake_wcl import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, Clock, FakeWcl
+from helpers.auth.store_contract import AuthStoreContract
 from pydantic import SecretStr
 
 from khadbot.auth import routes
@@ -33,6 +35,18 @@ from khadbot.wcl.oauth import TokenSet
 def migrated(pool):
     migrate(pool)
     return pool
+
+
+class TestPostgresAuthStore(AuthStoreContract):
+    @pytest.fixture
+    def store(self, migrated) -> PostgresAuthStore:
+        return PostgresAuthStore(migrated)
+
+    @pytest.fixture
+    def duplicate_key(self) -> type[Exception]:
+        from psycopg.errors import UniqueViolation
+
+        return UniqueViolation
 
 
 @pytest.fixture

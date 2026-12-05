@@ -8,6 +8,7 @@ paths:
 - Layout: `tests/unit/` (no network, no LLM), `tests/integration/` (real LLM backend: Ollama by default, Groq via `LLM_PROVIDER=groq`), `tests/eval/` (golden questions, Anthropic, run deliberately). Mirror the source path: `src/khadbot/encounter/digest.py` → `tests/unit/encounter/test_digest.py`.
 - `asyncio_mode = "auto"`: write `async def test_...` without the asyncio marker.
 - Shared fixtures go in `tests/conftest.py`; payload data in `tests/fixtures/`; reusable helpers in `tests/helpers/`.
+- A store with several implementations is tested by one contract class in `tests/helpers/` (`tests/unit/storage/test_blob_contract.py` is the model); each implementation's test module supplies the fixtures. Hosted stores' in-memory stand-ins live in `tests/helpers/`, never in `src/`.
 - HTTP: mock with `respx`. Never hit Raider.IO, WCL, or LLM APIs from a unit test.
 - LLMs: patch `khadbot.llm_factory.get_llm` with a callable that accepts `(provider=None, *, role=None)`, so one test can script the analyst and conversation roles separately. Use the tool-capable fake in `tests/helpers/fake_llm.py` for tool-calling scenarios.
 - Config: call `reset_config()` after `monkeypatch.setenv` so `get_config()` re-reads the environment.
