@@ -27,6 +27,9 @@ READERS = {"_require", "_optional", "_csv", "_flag", "_optional_float"}
 LIBRARY_READS = {
     "AWS_ACCESS_KEY_ID": "boto3 (StorageConfig's docstring)",
     "AWS_SECRET_ACCESS_KEY": "boto3 (StorageConfig's docstring)",
+    "LANGCHAIN_TRACING_V2": "langsmith (LangChain tracing)",
+    "LANGSMITH_API_KEY": "langsmith (LangChain tracing)",
+    "LANGSMITH_PROJECT": "langsmith (LangChain tracing)",
 }
 
 # ---------------------------------------------------------------------------

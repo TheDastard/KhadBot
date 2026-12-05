@@ -33,7 +33,7 @@ dependencies = [
 [project.optional-dependencies]
 cli = [
     # --- CLI ---
-    "rich>=13.7.0",               # terminal rendering: panels, tables, live tool panel, markdown output
+    "rich>=13.7.0",               # terminal rendering: panels, tables, markdown output
     "prompt_toolkit>=3.0.0",      # REPL input: history, async prompt, keyboard handling
 ]
 
@@ -81,7 +81,7 @@ dev = [
     "mypy>=1.10.0",             # static type checking
 
     # --- LangSmith ---
-    "langsmith>=0.1.0",         # trace URL construction, eval dataset management
+    "langsmith>=0.1.0",         # eval dataset management (tests/eval/)
 
     # --- Local dev convenience ---
     "ipython>=8.0.0",           # nicer REPL for debugging agent traces
@@ -131,11 +131,10 @@ addopts = """
     --cov-report=html:htmlcov
     -v"""
 
-# Markers: `perf`, `eval` and `legacy_agent` tests are skipped unless selected with `-m <marker>` (see tests/conftest.py)
+# Markers: `perf` and `eval` tests are skipped unless selected with `-m <marker>` (see tests/conftest.py)
 markers = [
     "perf: timing/memory budget tests; run with -m perf",
     "eval: golden-question evals against a real LLM; run with -m eval",
-    "legacy_agent: known-broken tests of the coach agent and CLI wiring, parked until its refactor; run with -m legacy_agent",
     "hosted: needs Postgres (DATABASE_URL) or S3 settings (KHADBOT_S3_BUCKET); skipped without them, run by the CI hosted job",
 ]
 

@@ -488,15 +488,6 @@ class PersonaConfig:
 
 
 @dataclass(frozen=True)
-class ObservabilityConfig:
-    langsmith_api_key: str = field(default_factory=lambda: _optional("LANGSMITH_API_KEY"))
-    langsmith_project: str = field(default_factory=lambda: _optional("LANGSMITH_PROJECT", "KhadBot"))
-    langchain_tracing: bool = field(
-        default_factory=lambda: _optional("LANGCHAIN_TRACING_V2", "false").lower() == "true"
-    )
-
-
-@dataclass(frozen=True)
 class AppConfig:
     llm: LLMConfig = field(default_factory=LLMConfig)
     warcraftlogs: WarcraftLogsConfig = field(default_factory=WarcraftLogsConfig)
@@ -509,7 +500,6 @@ class AppConfig:
     queue: QueueConfig = field(default_factory=QueueConfig)
     budget: BudgetConfig = field(default_factory=BudgetConfig)
     persona: PersonaConfig = field(default_factory=PersonaConfig)
-    observability: ObservabilityConfig = field(default_factory=ObservabilityConfig)
 
 
 @dataclass(frozen=True)

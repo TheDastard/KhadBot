@@ -3,7 +3,7 @@ tests/unit/cli/commands/test_encounter_commands.py
 
 /ingest argument parsing, result formatting, the command handler wired to a patched fetch and process job,
 and the ingest path end to end over SYNTH01;
-/digest, /pulls and /review against SYNTH01 ingested into a temp store.
+/digest, /pulls, /review and a plain-message question against SYNTH01 ingested into a temp store.
 """
 
 from __future__ import annotations
@@ -15,7 +15,9 @@ from helpers.encounter.synth import add_friendly_damage
 
 from khadbot.cli.commands import encounter as commands
 from khadbot.cli.commands.encounter import (
+    NO_REPORT_HINT,
     UsageError,
+    ask_command,
     digest_command,
     format_ingest_result,
     ingest_and_process,
@@ -353,3 +355,19 @@ class TestReviewCommand:
         monkeypatch.setattr(commands, "_last_report", None)
         assert "No report ingested" in await review_command("", data=synth_data)
         assert "Usage: /review" in await review_command("--depth huge", data=synth_data)
+
+    async def test_plain_question_reviews_every_pull_of_the_last_report(
+        self, synth_data, tmp_path, fake, events, monkeypatch
+    ):
+        monkeypatch.setattr(commands, "_last_report", "SYNTH01")
+        out = await ask_command("What repeated?", data=synth_data, findings=SqliteFindingsStore(tmp_path / "f.sqlite"))
+        assert events[0].startswith("print: [ui.muted]Estimated cost for 2 pulls")
+        assert "### Review" in out
+        assert any("What repeated?" in str(m.content) for _, messages in fake.calls for m in messages)
+
+    async def test_plain_question_with_nothing_ingested_points_to_ingest(self, synth_data, fake, monkeypatch):
+        monkeypatch.setattr(commands, "_last_report", None)
+        out = await ask_command("Why did we wipe?", data=synth_data)
+        assert out == NO_REPORT_HINT
+        assert "/ingest" in out and "/review --report" in out
+        assert fake.calls == []

@@ -15,8 +15,6 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from langchain_core.messages import AIMessage, HumanMessage
-
 from khadbot.errors import ConfigurationError, missing_group_message
 
 API_HOST = "0.0.0.0"  # the container binds every interface; the published port decides who can reach it
@@ -32,30 +30,10 @@ LOCAL_LOG_LEVEL = "WARNING"
 
 
 def _run_cli() -> None:
-    from khadbot.agent import ask_coach, build_agent_executor
     from khadbot.cli import run_cli
+    from khadbot.cli.commands.encounter import COMMANDS, ask_command
 
-    executor = build_agent_executor(verbose=True)
-    chat_history: list = []
-
-    async def agent_fn(question: str, callbacks: list) -> str:
-        """Bridge between the Rich CLI and ask_coach."""
-        result = await ask_coach(executor, question, chat_history, callbacks=callbacks)
-
-        chat_history.append(HumanMessage(content=question))
-        chat_history.append(AIMessage(content=result["answer"]))
-
-        return result["answer"]
-
-    from khadbot.cli.commands.encounter import digest_command, ingest_command, pulls_command, review_command
-
-    commands = {
-        "/ingest": ingest_command,
-        "/digest": digest_command,
-        "/pulls": pulls_command,
-        "/review": review_command,
-    }
-    asyncio.run(run_cli(agent_fn, commands=commands))
+    asyncio.run(run_cli(COMMANDS, ask=ask_command))
 
 
 def _run_ingest(code: str, fights: str | None, offline: bool, refresh_meta: bool = False) -> None:

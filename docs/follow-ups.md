@@ -253,5 +253,3 @@ The review's high and medium findings are fixed (D91 to D96). Open, most severe 
 
 - **Agent tools over cached data.** New tools go in `agent/tools/` and read cached data (D53); each needs its
   pipeline first. Bring back the tool routing and tool-error integration tests with them.
-- **Parked tests.** `legacy_agent` tests (`tests/integration/cli/test_callback_handler_wired.py`, two LangSmith
-  footer tests in `test_repl_loop.py`) are skipped; fix or delete them in the agent refactor and drop the marker.

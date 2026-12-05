@@ -162,11 +162,7 @@ def assembler(config_root) -> PromptAssembler:
 # ---------------------------------------------------------------------------
 # CLI console fixture
 # ---------------------------------------------------------------------------
-# Shared across:
-#   tests/unit/cli/test_renderer.py
-#   tests/unit/cli/test_tool_panel.py
-#   tests/integration/cli/test_tool_panel_live.py
-#   tests/integration/cli/test_repl_loop.py
+# Shared across the CLI tests under tests/unit/cli/.
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -222,11 +218,10 @@ def role_fakes(monkeypatch) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Opt-in markers: perf (timing budgets), eval (golden questions on real models) and legacy_agent (known-broken tests
-# of the coach agent and its CLI wiring, parked until that code is refactored)
+# Opt-in markers: perf (timing budgets) and eval (golden questions on real models)
 # ---------------------------------------------------------------------------
 
-OPT_IN_MARKERS = ("perf", "eval", "legacy_agent")
+OPT_IN_MARKERS = ("perf", "eval")
 
 
 def pytest_collection_modifyitems(config, items):

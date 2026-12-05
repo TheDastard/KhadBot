@@ -4,7 +4,7 @@ Agentic World of Warcraft assistant. It reviews a player's raid performance from
 
 ## Architecture
 
-Two modes, picked by what the user types; there is no LLM router. In the CLI (`cli/cli.py`'s `run_cli`, wired up by `main.py`'s `_run_cli`), a plain message goes to the coach and the slash commands `/ingest`, `/digest`, `/pulls` and `/review` (`cli/commands/encounter.py`) run encounter review. The web dashboard reaches encounter review through `api/`.
+Two modes, picked by what the user types; there is no LLM router. In the CLI (`cli/cli.py`'s `run_cli`, wired up by `main.py`'s `_run_cli`), the slash commands `/ingest`, `/digest`, `/pulls` and `/review` (`cli/commands/encounter.py`) run encounter review, and a plain message is a question answered as `/review <question>` answers it. The web dashboard reaches encounter review through `api/`.
 
 - **coach**: a conversational coach built with `langchain.agents.create_agent`, declared in `config/agents/coach.yaml`. It has no data tools: `agent/tools.TOOLS` is empty, so it answers from the model and its persona alone.
 - **encounter**: review over structured WCL data. Ingest fetches WCL events into a raw page cache and normalizes them to parquet per pull; annotate tags them from an encounter file and the cooldown registries; digest builds a deterministic summary; the analyst (a LangGraph subgraph) investigates through read-only query tools and submits findings with evidence refs, which a verify step checks against the records; findings are cached per pull. `docs/encounter/` describes every stage.

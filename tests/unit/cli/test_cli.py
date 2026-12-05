@@ -1,111 +1,154 @@
 """
 tests/unit/cli/test_cli.py
 
-Unit tests for cli/cli.py.
-
-What we test:
-  - _echo_agent(): runs only placeholder steps, the same ones for any question
-  - _echo_agent(): every step it starts is finished (DONE) on return
-  - _echo_agent(): drives the panel from the first callback when provided, and works without callbacks
-  - _echo_agent(): returns a non-empty reply that echoes the question and says no model or data is attached
-
-What we don't test:
-  - run_cli() REPL loop — covered by integration tests (test_repl_loop.py)
-  - main() — one-liner asyncio.run wrapper, not worth a unit test
+The REPL loop: registered slash commands run their handler, any other message goes to the ``ask`` handler, an
+unknown slash command is an error, handler errors are rendered and the loop continues, built-ins win, and /help
+lists registered commands. PromptSession is scripted; no TTY, no model.
 """
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
-from khadbot.cli.cli import _echo_agent
-from khadbot.cli.tool_panel import ToolPanel, ToolState
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+from khadbot.cli.cli import _help_text, run_cli
 
 
-def _panel() -> ToolPanel:
-    """Return a ToolPanel with Live disabled."""
-    p = ToolPanel()
-    p._live = None
-    return p
+async def _run(commands, *lines: str, ask=None):
+    questions: list[str] = []
+
+    async def record(question: str) -> str:
+        questions.append(question)
+        return "the answer"
+
+    script = iter(lines)
+
+    async def prompt(*args, **kwargs):
+        try:
+            return next(script)
+        except StopIteration:
+            raise EOFError from None
+
+    with (
+        patch("khadbot.cli.cli.PromptSession") as session_cls,
+        patch("khadbot.cli.cli.render_response") as render,
+        patch("khadbot.cli.cli.render_error") as render_error,
+    ):
+        session_cls.return_value.prompt_async = prompt
+        await run_cli(commands, ask=ask or record)
+    return questions, render, render_error
 
 
-def _handler(panel: ToolPanel) -> MagicMock:
-    handler = MagicMock()
-    handler.panel = panel
-    return handler
+@pytest.mark.asyncio
+async def test_registered_command_runs_handler_with_arg_text_and_skips_ask():
+    seen = []
+
+    async def ingest(arg: str) -> str:
+        seen.append(arg)
+        return "## done"
+
+    questions, render, _ = await _run({"/ingest": ingest}, "/ingest ABC --fights 1,2")
+    assert seen == ["ABC --fights 1,2"]
+    assert questions == []
+    render.assert_called_once_with("## done")
 
 
-async def _run(question: str, panel: ToolPanel | None = None) -> tuple[str, ToolPanel]:
-    """Run _echo_agent with zero sleep and return (response, panel)."""
-    p = panel or _panel()
-    with patch("asyncio.sleep", new=AsyncMock(return_value=None)):
-        response = await _echo_agent(question, [_handler(p)])
-    return response, p
+@pytest.mark.asyncio
+async def test_plain_message_goes_to_ask_and_its_answer_is_rendered():
+    questions, render, _ = await _run({}, "  Why did we wipe?  ", "", "And on pull 3?")
+    assert questions == ["Why did we wipe?", "And on pull 3?"]
+    assert render.call_count == 2
+    render.assert_called_with("the answer")
 
 
-# ===========================================================================
-# Panel steps
-# ===========================================================================
+@pytest.mark.asyncio
+async def test_command_name_is_case_insensitive():
+    seen = []
+
+    async def ingest(arg: str) -> None:
+        seen.append(arg)
+
+    await _run({"/Ingest": ingest}, "/INGEST x")
+    assert seen == ["x"]
 
 
-class TestEchoAgentSteps:
-    async def test_runs_only_placeholder_steps(self) -> None:
-        _, panel = await _run("check my log and run a sim")
-        assert panel._tools
-        assert {e.tool_name for e in panel._tools} == {"placeholder"}
+@pytest.mark.asyncio
+async def test_none_result_renders_nothing():
+    async def quiet(arg: str) -> None:
+        return None
 
-    @pytest.mark.parametrize("question", ["hello", "why is my DPS low?", "what trinket should I use"])
-    async def test_steps_do_not_depend_on_question(self, question: str) -> None:
-        _, reference = await _run("hello")
-        _, panel = await _run(question)
-        assert [(e.tool_name, e.detail) for e in panel._tools] == [(e.tool_name, e.detail) for e in reference._tools]
-
-    async def test_all_steps_reach_done_state(self) -> None:
-        """Every step started by _echo_agent must be finished (DONE) on return."""
-        _, panel = await _run("hello")
-        for entry in panel._tools:
-            assert entry.state == ToolState.DONE, f"{entry.tool_name} was left in state {entry.state}"
-
-    async def test_uses_panel_from_callback(self) -> None:
-        """_echo_agent must drive the panel from callbacks[0], not a new one."""
-        p = _panel()
-        await _run("hello", panel=p)
-        assert len(p._tools) > 0
-
-    async def test_runs_without_callbacks(self) -> None:
-        with patch("asyncio.sleep", new=AsyncMock(return_value=None)):
-            response = await _echo_agent("hello", [])
-        assert response
+    _, render, _ = await _run({"/quiet": quiet}, "/quiet")
+    render.assert_not_called()
 
 
-# ===========================================================================
-# Response content
-# ===========================================================================
+@pytest.mark.asyncio
+async def test_handler_error_is_rendered_and_loop_continues():
+    async def boom(arg: str) -> str:
+        raise RuntimeError("kaput")
+
+    questions, _, render_error = await _run({"/boom": boom}, "/boom", "a question")
+    render_error.assert_called_once()
+    assert "kaput" in render_error.call_args.args[0]
+    assert questions == ["a question"]
 
 
-class TestEchoAgentResponse:
-    async def test_returns_non_empty_string(self) -> None:
-        response, _ = await _run("hello")
-        assert isinstance(response, str)
-        assert len(response) > 0
+@pytest.mark.asyncio
+async def test_ask_error_is_rendered_and_loop_continues():
+    calls = []
 
-    async def test_response_contains_question(self) -> None:
-        """The placeholder response echoes the question back."""
-        response, _ = await _run("why is my DPS low?")
-        assert "why is my DPS low?" in response
+    async def ask(question: str) -> str:
+        calls.append(question)
+        raise RuntimeError("no model")
 
-    async def test_response_says_nothing_is_attached(self) -> None:
-        response, _ = await _run("hello")
-        assert "placeholder agent" in response
-        assert "no model" in response
+    _, _, render_error = await _run({}, "first", "second", ask=ask)
+    assert calls == ["first", "second"]
+    assert render_error.call_count == 2
+    assert "no model" in render_error.call_args.args[0]
 
-    @pytest.mark.parametrize("name", ["Raider.IO", "SimC", "Icy Veins", "RAG"])
-    async def test_response_names_no_data_source(self, name: str) -> None:
-        response, _ = await _run("hello")
-        assert name not in response
+
+@pytest.mark.asyncio
+async def test_unknown_slash_command_is_an_error_not_a_question():
+    questions, _, render_error = await _run({"/ingest": None}, "/unknown thing")
+    assert questions == []
+    assert "Unknown command /unknown" in render_error.call_args.args[0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("exit_command", ["/exit", "/quit", "/q", "/EXIT"])
+async def test_exit_commands_stop_the_loop(exit_command):
+    questions, _, _ = await _run({}, exit_command, "never asked")
+    assert questions == []
+
+
+@pytest.mark.asyncio
+async def test_builtin_exit_beats_registered_command():
+    called = []
+
+    async def sneaky(arg: str) -> None:
+        called.append(arg)
+
+    await _run({"/exit": sneaky}, "/exit")
+    assert called == []
+
+
+@pytest.mark.asyncio
+async def test_help_and_clear_do_not_exit_or_ask():
+    with patch("khadbot.cli.cli.render_banner"):
+        questions, _, _ = await _run({}, "/help", "/clear", "still here?")
+    assert questions == ["still here?"]
+
+
+def test_help_lists_registered_commands_with_first_doc_line():
+    async def ingest(arg: str) -> None:
+        """Ingest a report.
+
+        More detail.
+        """
+
+    text = _help_text({"/ingest": ingest})
+    assert "/ingest" in text and "Ingest a report." in text and "More detail" not in text
+
+
+def test_help_without_commands_is_unchanged():
+    assert "Registered commands" not in _help_text({})

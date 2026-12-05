@@ -77,13 +77,13 @@ Run `mise tasks` to list every task. Variants of one task share a prefix (`insta
 mise run cli
 ```
 
-A plain message goes to the coach. Commands: `/help`, `/ingest <report>`, `/pulls [<report>]`, `/digest [<report>] <fight>`, `/review [question]`, `/clear`, `/exit`; `/help` shows each one's options.
+A plain message is a question about every pull of the report you last ingested, answered as `/review <question>` answers it. Commands: `/help`, `/ingest <report>`, `/pulls [<report>]`, `/digest [<report>] <fight>`, `/review [question]`, `/clear`, `/exit`; `/help` shows each one's options.
 
 Examples:
 
 - `/ingest aAbBcC123456`, then `/pulls` and `/digest 3`
 - `/review What killed us on the Phase 2 wipes, and were raid cooldowns covering the big damage?`
-- `How should a Mythic progression raider prepare for a new tier?` (coach)
+- `Who died first on our wipes?` (a plain message, after `/ingest`)
 
 ## Encounter review
 

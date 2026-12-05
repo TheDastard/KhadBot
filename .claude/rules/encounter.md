@@ -16,7 +16,7 @@ Contracts (models, file formats, refs, verify rules) are defined in section 6 of
 
 ## Design
 
-- No LLM router: a plain CLI message goes to the coach; the slash commands `/ingest`, `/digest`, `/pulls` and `/review` (`cli/commands/encounter.py`) run encounter review.
+- No LLM router: the slash commands `/ingest`, `/digest`, `/pulls` and `/review` (`cli/commands/encounter.py`) run encounter review, and a plain CLI message is answered as `/review <question>` (`ask_command`).
 - Event store: polars + parquet, one file per pull, behind the `EventStore` protocol. Analysis code depends on the protocol, never on polars I/O directly.
 - Stores are arguments: the engine takes a `BlobStore`, an `EventStore` and a `FindingsStore` and never picks one or reads `KHADBOT_MODE`. `khadbot/wiring.py` builds them for the mode.
 - Local mode keeps all runtime data under `KHADBOT_DATA_DIR`: blobs as files, findings and plans in SQLite via stdlib `sqlite3`, conversation checkpoints via `langgraph-checkpoint-sqlite`. Hosted mode keeps the blobs in an S3-compatible bucket and findings and read models in Postgres (`.claude/rules/hosted.md`).

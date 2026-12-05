@@ -2,9 +2,11 @@
 cli/commands/encounter.py
 
 CLI command handlers for encounter review. Each handler takes the text after the command
-and returns markdown to render (or None). They are registered with ``run_cli(commands=...)``.
+and returns markdown to render (or None). ``COMMANDS`` registers the slash commands with ``run_cli``, and
+``ask_command`` answers a plain message.
 
-``/digest`` and ``/pulls`` default to the report most recently ingested in this session.
+``/digest``, ``/pulls``, ``/review`` and a plain message default to the report most recently ingested in this
+session.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from typing import NoReturn
 from uuid import uuid4
 
 from khadbot import wiring
+from khadbot.cli.commands import CommandFn
 from khadbot.encounter.analyst import ReviewEstimate, estimate_review_cost, review
 from khadbot.encounter.digest import build_digest, render_digest
 from khadbot.encounter.evidence import EncounterData
@@ -23,6 +26,7 @@ from khadbot.encounter.ingest import EventsOutcome
 from khadbot.encounter.models import (
     AnalysisReport,
     AnalysisRequest,
+    Depth,
     IngestResult,
     Pull,
     PullDigest,
@@ -330,18 +334,37 @@ async def review_command(arg: str, *, data: EncounterData | None = None, finding
     try:
         ns = review_parser().parse_args(shlex.split(arg))
         fights = parse_fights(ns.fights)
-        words = list(ns.words)
         code = ns.report or _last_report
         if code is None:
             raise UsageError("No report ingested in this session; pass a report code.")
     except UsageError as exc:
         return f"**{exc}**"
+    question = " ".join(ns.words) or DEFAULT_REVIEW_QUESTION
+    return await run_review(
+        code, question, fights=fights, depth=ns.depth, estimate_only=ns.estimate, data=data, findings=findings
+    )
+
+
+async def run_review(
+    code: str,
+    question: str,
+    *,
+    fights: list[int] | None = None,
+    depth: Depth = "standard",
+    estimate_only: bool = False,
+    data: EncounterData | None = None,
+    findings: FindingsStore | None = None,
+) -> str:
+    """
+    Review a report's stored pulls (``fights`` narrows them) with the analyst and format its answer to ``question``.
+    The cost estimate prints first; with ``estimate_only`` it is the whole answer and no model is called.
+    """
     data = data or wiring.encounter_data()
     pulls = [p.pull_key for p in data.store.pulls(code) if fights is None or p.fight_id in fights]
     if not pulls:
         return f"No pulls stored for `{code}`."
     estimate = format_estimate(estimate_review_cost(pulls, data))
-    if ns.estimate:
+    if estimate_only:
         return estimate
     from khadbot.cli.console import console
 
@@ -350,7 +373,36 @@ async def review_command(arg: str, *, data: EncounterData | None = None, finding
     ctx, progress = JobContext(data=data), console_progress()
     for key in pulls:
         await run_process_pull(ProcessPull(pull_key=key), ctx, progress)
-    req = AnalysisRequest(
-        request_id=uuid4().hex, question=" ".join(words) or DEFAULT_REVIEW_QUESTION, pulls=pulls, depth=ns.depth
-    )
+    req = AnalysisRequest(request_id=uuid4().hex, question=question, pulls=pulls, depth=depth)
     return format_review(await review(req, store=data, findings=findings or wiring.findings_store()))
+
+
+# ---------------------------------------------------------------------------
+# Plain messages
+# ---------------------------------------------------------------------------
+
+NO_REPORT_HINT = (
+    "**No report ingested in this session.** Run `/ingest <report-code>` first and then ask your question, "
+    "or ask about a report ingested earlier with `/review --report <report-code> <question>`."
+)
+
+
+async def ask_command(
+    question: str, *, data: EncounterData | None = None, findings: FindingsStore | None = None
+) -> str:
+    """Answer a question about every pull of the last ingested report, as ``/review <question>`` does."""
+    if _last_report is None:
+        return NO_REPORT_HINT
+    return await run_review(_last_report, question, data=data, findings=findings)
+
+
+# ---------------------------------------------------------------------------
+# Registry
+# ---------------------------------------------------------------------------
+
+COMMANDS: dict[str, CommandFn] = {
+    "/ingest": ingest_command,
+    "/digest": digest_command,
+    "/pulls": pulls_command,
+    "/review": review_command,
+}

@@ -13,7 +13,7 @@ are recorded in the hosted work plan's section 2.
 
 | # | Decision | Choice | Why | Date |
 |---|----------|--------|-----|------|
-| D1 | Mode dispatch | By command, no LLM router: a plain CLI message goes to the coach; `/ingest`, `/digest`, `/pulls` and `/review` run encounter review | Predictable, testable, no routing errors | 2026-12-04 |
+| D1 | CLI input | No LLM router: a plain CLI message is a question about every pull of the last ingested report, answered as `/review <question>` answers it; with nothing ingested it points to `/ingest`. The slash commands do the rest | Predictable and testable, and a question needs no command to type; with no report there is nothing to ground an answer in | 2026-12-05 |
 | D4 | Models per role | `get_llm(provider, *, role=)`; `LLM_PROVIDER_<ROLE>` and `<ROLE>_MODEL` env overrides | Analyst and conversation have different cost and quality needs | 2026-10-10 |
 | D5 | Prompt versioning | `prompt_version` = SHA-256[:12] of prompts, tool docstrings, schemas and verify rules; `GRAPH_VERSION` bumped by hand | Cache keys invalidate when behaviour changes | 2026-10-10 |
 | D6 | Ingest execution | Resumable through the raw page cache, idempotent through `events_hash` | A re-run never refetches what it has or rewrites what is unchanged | 2026-10-10 |

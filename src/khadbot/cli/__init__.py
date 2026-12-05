@@ -1,8 +1,8 @@
 """
-cli/__init__.py — Rich-powered CLI for the WoW Coaching Agent.
+cli/__init__.py — Rich-powered CLI for KhadBot's raid review.
 
 Public surface:
-    from cli import run_cli          # main REPL
+    from khadbot.cli import run_cli          # main REPL
 """
 
 from khadbot.cli.cli import run_cli
