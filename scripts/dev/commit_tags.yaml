@@ -126,7 +126,6 @@ tags:
       - config/pricing/**
       - tests/unit/test_llm_factory.py
       - tests/unit/test_llm_fake.py
-      - tests/unit/test_fake_llm.py
 
   # ── Shared clients and data ──────────────────────────────────────────────
   wcl:

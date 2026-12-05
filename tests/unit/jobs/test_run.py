@@ -12,10 +12,11 @@ from __future__ import annotations
 
 import pytest
 from helpers.encounter.review_fakes import respond
-from helpers.fake_llm import ReactiveFakeModel
+from helpers.fake_scripts import calls, fake_model
 
 from khadbot import wiring
 from khadbot.db import PostgresReadModelProjector
+from khadbot.encounter.analyst.graph import STEP_BUDGETS
 from khadbot.encounter.ingest import EventsOutcome, PullNotFetchedError, ingest_report
 from khadbot.encounter.ingest.fetch import MissingFixtureError, RawPageCache
 from khadbot.encounter.models import IngestResult
@@ -38,6 +39,7 @@ from khadbot.jobs import (
     run_review_pull,
 )
 from khadbot.jobs.failures import ErrorCode, classify
+from khadbot.llm_fake import FakeChatModel
 
 PULLS = ["SYNTH01:1", "SYNTH01:2"]
 
@@ -368,8 +370,8 @@ class TestReadModelHook:
 
 class TestReviewPull:
     @pytest.fixture
-    def fake(self, role_fakes) -> ReactiveFakeModel:
-        role_fakes["analyst"] = ReactiveFakeModel(respond)
+    def fake(self, role_fakes) -> FakeChatModel:
+        role_fakes["analyst"] = fake_model(respond)
         return role_fakes["analyst"]
 
     async def test_reviews_and_caches_then_serves_from_the_cache(self, make_data, findings, fake):
@@ -379,14 +381,16 @@ class TestReviewPull:
         first = await run_review_pull(spec, ctx, progress)
         assert not first.cached and not first.partial
         assert [f.claim for f in first.findings.findings] == ["The pull was reviewed"]
-        assert progress.events == [("review", "SYNTH01:1", 0.0), ("review", "SYNTH01:1", 1.0)]
-        calls = len(fake.calls)
-        assert calls > 0
+        before = len(calls(fake))
+        assert before > 0
+        budget = STEP_BUDGETS["standard"] + 1
+        steps = [("review", "SYNTH01:1", n / budget) for n in range(1, before + 1)]  # one per model call
+        assert progress.events == [("review", "SYNTH01:1", 0.0), *steps, ("review", "SYNTH01:1", 1.0)]
 
         second = await run_review_pull(spec, ctx)
         assert second.cached
         assert second.findings == first.findings
-        assert len(fake.calls) == calls  # no model call
+        assert len(calls(fake)) == before  # no model call
         assert len(findings.for_pull("SYNTH01:1")) == 1  # nothing new written
 
     async def test_depth_is_part_of_the_cache_key(self, make_data, findings, fake):
@@ -399,12 +403,12 @@ class TestReviewPull:
         ctx = JobContext(data=make_data(), findings=findings)
         with pytest.raises(ModelMismatchError, match="expected"):
             await run_review_pull(ReviewPull(pull_key="SYNTH01:1", model="some-other-model"), ctx)
-        assert fake.calls == []
+        assert calls(fake) == []
 
     async def test_unknown_pull_raises_key_error_before_any_model_call(self, make_data, findings, fake):
         with pytest.raises(KeyError, match="not in the event store"):
             await run_review_pull(ReviewPull(pull_key="SYNTH01:99"), JobContext(data=make_data(), findings=findings))
-        assert fake.calls == []
+        assert calls(fake) == []
 
     async def test_a_later_review_reuses_the_jobs_cached_findings(self, make_data, findings, fake):
         """A pull reviewed by the job costs no per-pull model calls in a multi-pull review: only the synthesis runs."""
@@ -413,14 +417,14 @@ class TestReviewPull:
 
         data = make_data()
         await run_review_pull(ReviewPull(pull_key="SYNTH01:1"), JobContext(data=data, findings=findings))
-        pull_calls = len(fake.calls)
+        pull_calls = len(calls(fake))
         report = await review(
             AnalysisRequest(request_id="r1", question="What repeated?", pulls=["SYNTH01:1"]),
             store=data,
             findings=findings,
         )
         assert report.findings
-        assert 0 < len(fake.calls) - pull_calls <= pull_calls
+        assert 0 < len(calls(fake)) - pull_calls <= pull_calls
 
 
 # ===========================================================================

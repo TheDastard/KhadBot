@@ -1,7 +1,7 @@
 """
 tests/unit/encounter/analyst/test_review_graph.py
 
-The review graph on SYNTH01 with a reactive fake model: per-pull analysis is cached, each cache-key
+The review graph on SYNTH01 with the fake model: per-pull analysis is cached, each cache-key
 input invalidates it, the concurrency cap holds, store lookups stay off the event loop, flagged findings
 are excluded and regenerated, and the synthesis only gets compare_pulls and submit_report. Also the
 no-LLM cost estimate.
@@ -20,7 +20,8 @@ import pytest
 from helpers.encounter.findings import make
 from helpers.encounter.review_fakes import P1, P2, kind_of, query, respond
 from helpers.encounter.threads import record_threads
-from helpers.fake_llm import ReactiveFakeModel
+from helpers.fake_scripts import calls, fake_model
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, SystemMessage
 
 from khadbot.encounter.analyst import review_graph as review_module
@@ -36,10 +37,11 @@ from khadbot.encounter.analyst.review_graph import (
 )
 from khadbot.encounter.findings import SqliteFindingsStore
 from khadbot.encounter.models import AnalysisRequest
+from khadbot.llm_fake import FakeChatModel
 
 
-def kinds(model: ReactiveFakeModel) -> list[str]:
-    return [kind_of(msgs) for _, msgs in model.calls]
+def kinds(model: FakeChatModel) -> list[str]:
+    return [kind_of(msgs) for _, msgs in calls(model)]
 
 
 def request(*pulls: str, depth: str = "standard", question: str = "What went wrong tonight?") -> AnalysisRequest:
@@ -52,8 +54,8 @@ def findings(tmp_path) -> SqliteFindingsStore:
 
 
 @pytest.fixture
-def model(role_fakes) -> ReactiveFakeModel:
-    fake = ReactiveFakeModel(respond, model_name="model-a")
+def model(role_fakes) -> FakeChatModel:
+    fake = fake_model(respond, model_name="model-a")
     role_fakes["analyst"] = fake
     return fake
 
@@ -77,7 +79,7 @@ async def test_first_review_analyses_each_pull_then_synthesizes(model, findings,
 
 async def test_second_identical_review_reuses_cached_pull_findings(model, findings, synth_data):
     await review(request(P1, P2), store=synth_data, findings=findings)
-    model.calls.clear()
+    calls(model).clear()
 
     report = await review(request(P1, P2), store=synth_data, findings=findings)
 
@@ -87,11 +89,11 @@ async def test_second_identical_review_reuses_cached_pull_findings(model, findin
 
 async def test_a_new_pull_is_analysed_alone(model, findings, synth_data):
     await review(request(P1), store=synth_data, findings=findings)
-    model.calls.clear()
+    calls(model).clear()
 
     await review(request(P1, P2), store=synth_data, findings=findings)
 
-    pulls_seen = [m.content for _, msgs in model.calls for m in msgs if isinstance(m, SystemMessage)]
+    pulls_seen = [m.content for _, msgs in calls(model) for m in msgs if isinstance(m, SystemMessage)]
     assert kinds(model).count("pull") == 1
     assert any(f"pull {P2}." in s for s in pulls_seen)
 
@@ -99,8 +101,8 @@ async def test_a_new_pull_is_analysed_alone(model, findings, synth_data):
 async def test_synthesis_only_gets_compare_pulls_and_submit_report(model, findings, synth_data):
     await review(request(P1, P2), store=synth_data, findings=findings)
 
-    synthesis_tools = next(tools for tools, msgs in model.calls if kind_of(msgs) == "synthesis")
-    pull_tools = next(tools for tools, msgs in model.calls if kind_of(msgs) == "pull")
+    synthesis_tools = next(tools for tools, msgs in calls(model) if kind_of(msgs) == "synthesis")
+    pull_tools = next(tools for tools, msgs in calls(model) if kind_of(msgs) == "pull")
     assert sorted(synthesis_tools) == ["compare_pulls", "submit_report"]
     assert "query_events" in pull_tools
 
@@ -108,7 +110,7 @@ async def test_synthesis_only_gets_compare_pulls_and_submit_report(model, findin
 async def test_synthesis_prompt_carries_the_pull_findings(model, findings, synth_data):
     await review(request(P1, P2, question="What repeats?"), store=synth_data, findings=findings)
 
-    _, msgs = next(c for c in model.calls if kind_of(c[1]) == "synthesis")
+    _, msgs = next(c for c in calls(model) if kind_of(c[1]) == "synthesis")
     system = next(m.content for m in msgs if isinstance(m, SystemMessage))
     assert f"Pull {P1}:" in system
     assert f"Pull {P2}:" in system
@@ -124,7 +126,7 @@ async def test_synthesis_prompt_carries_the_pull_findings(model, findings, synth
 async def reviewed_twice(model, findings, synth_data, *, change, req=None):
     """Run a review, apply ``change()``, review again, and return the second review's call kinds."""
     await review(req or request(P1, P2), store=synth_data, findings=findings)
-    model.calls.clear()
+    calls(model).clear()
     change()
     await review(req or request(P1, P2), store=synth_data, findings=findings)
     return kinds(model)
@@ -181,7 +183,7 @@ async def test_changing_the_model_id_invalidates(model, findings, synth_data):
 
 async def test_changing_the_depth_invalidates(model, findings, synth_data):
     await review(request(P1, P2), store=synth_data, findings=findings)
-    model.calls.clear()
+    calls(model).clear()
 
     await review(request(P1, P2, depth="deep"), store=synth_data, findings=findings)
 
@@ -193,15 +195,33 @@ async def test_changing_the_depth_invalidates(model, findings, synth_data):
 # ===========================================================================
 
 
+class InFlight(BaseCallbackHandler):
+    """Counts the model calls in flight, and the most at once in ``peak``."""
+
+    run_inline = True
+
+    def __init__(self) -> None:
+        self.now = 0
+        self.peak = 0
+
+    def on_chat_model_start(self, *args, **kwargs) -> None:
+        self.now += 1
+        self.peak = max(self.peak, self.now)
+
+    def on_llm_end(self, *args, **kwargs) -> None:
+        self.now -= 1
+
+
 @pytest.mark.parametrize(("cap", "expected_peak"), [(1, 1), (2, 2)])
 async def test_concurrency_cap_is_respected(role_fakes, findings, synth_data, monkeypatch, cap, expected_peak):
     monkeypatch.setattr(review_module, "EncounterConfig", lambda: SimpleNamespace(analyst_max_concurrency=cap))
-    fake = ReactiveFakeModel(respond, delay=0.05)
+    in_flight = InFlight()
+    fake = fake_model(respond, delay_seconds=0.05).model_copy(update={"callbacks": [in_flight]})
     role_fakes["analyst"] = fake
 
     await review(request(P1, P2), store=synth_data, findings=findings)
 
-    assert fake.peak == expected_peak
+    assert in_flight.peak == expected_peak
 
 
 async def test_review_lookups_run_off_the_event_loop(model, findings, synth_data, monkeypatch):
@@ -225,7 +245,7 @@ async def test_flagged_finding_regenerates_only_its_pull(model, findings, synth_
     await review(request(P1, P2), store=synth_data, findings=findings)
     flagged_id = findings.for_pull(P1)[0].findings[0].id
     assert findings.flag(flagged_id)
-    model.calls.clear()
+    calls(model).clear()
 
     await review(request(P1, P2), store=synth_data, findings=findings)
 
@@ -253,7 +273,7 @@ async def test_collect_excludes_flagged_findings(findings, synth_data):
 async def test_no_ingested_pulls_makes_no_model_calls(model, findings, synth_data):
     report = await review(request("NOPE:9"), store=synth_data, findings=findings)
 
-    assert model.calls == []
+    assert calls(model) == []
     assert report.findings == []
     assert "pull NOPE:9 is not ingested" in report.unknowns
     assert NO_PULLS in report.unknowns or "no findings were produced for the requested pulls" in report.unknowns
@@ -268,7 +288,7 @@ async def test_missing_pull_is_reported_and_the_rest_reviewed(model, findings, s
 
 
 async def test_unstructured_pull_reports_are_not_cached(role_fakes, findings, synth_data):
-    fake = ReactiveFakeModel(lambda msgs, tools: AIMessage(content="I think they died."))
+    fake = fake_model(lambda msgs, tools: AIMessage(content="I think they died."))
     role_fakes["analyst"] = fake
 
     report = await review(request(P1), store=synth_data, findings=findings)
@@ -276,7 +296,7 @@ async def test_unstructured_pull_reports_are_not_cached(role_fakes, findings, sy
     assert findings.for_pull(P1, include_flagged=True) == []
     assert report.findings == []
     assert any(u.startswith(NO_STRUCTURED_REPORT) for u in report.unknowns)
-    assert len(fake.calls) == 1  # synthesis is skipped when no pull produced findings
+    assert len(calls(fake)) == 1  # synthesis is skipped when no pull produced findings
 
 
 async def test_partial_pull_analysis_marks_the_report_partial_and_is_not_cached(role_fakes, findings, synth_data):
@@ -287,7 +307,7 @@ async def test_partial_pull_analysis_marks_the_report_partial_and_is_not_cached(
             return query("list_pulls")
         return respond(messages, tools)
 
-    role_fakes["analyst"] = ReactiveFakeModel(respond_with_queries_first)
+    role_fakes["analyst"] = fake_model(respond_with_queries_first)
 
     report = await review(request(P1, P2, depth="quick"), store=synth_data, findings=findings)
 

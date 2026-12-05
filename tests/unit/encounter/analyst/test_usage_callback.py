@@ -12,7 +12,7 @@ from uuid import uuid4
 
 import pytest
 from helpers.encounter.review_fakes import respond
-from helpers.encounter.usage_fake import USAGE, UsageFakeModel
+from helpers.fake_scripts import USAGE, calls, fake_model
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 
@@ -61,7 +61,7 @@ async def test_a_failing_sink_is_swallowed():
 
 
 async def test_a_review_reports_every_model_call(role_fakes, synth_data, tmp_path):
-    model = UsageFakeModel(respond=respond, model_name="test-analyst")
+    model = fake_model(respond, model_name="test-analyst", usage=USAGE)
     role_fakes["analyst"] = model
     seen: list = []
 
@@ -75,7 +75,7 @@ async def test_a_review_reports_every_model_call(role_fakes, synth_data, tmp_pat
         callbacks=[UsageCallback(sink, default_model="x")],
     )
     assert not out.cached
-    assert len(seen) == model.calls > 0
+    assert len(seen) == len(calls(model)) > 0
     assert set(seen) == {("test-analyst", 1000, 400)}
 
 
@@ -138,7 +138,7 @@ async def test_an_unstarted_call_logs_without_a_duration(caplog):
 
 async def test_a_review_logs_one_llm_call_per_model_call(role_fakes, synth_data, tmp_path, caplog):
     caplog.set_level(logging.INFO, logger="khadbot.encounter.analyst.usage")
-    model = UsageFakeModel(respond=respond, model_name="test-analyst")
+    model = fake_model(respond, model_name="test-analyst", usage=USAGE)
     role_fakes["analyst"] = model
 
     async def sink(name, usage):
@@ -151,6 +151,6 @@ async def test_a_review_logs_one_llm_call_per_model_call(role_fakes, synth_data,
         callbacks=[UsageCallback(sink, default_model="x")],
     )
     records = llm_calls(caplog)
-    assert len(records) == model.calls > 0
+    assert len(records) == len(calls(model)) > 0
     assert all(r.outcome == "ok" and r.model == "test-analyst" and r.input_tokens == 1000 for r in records)
     assert all(isinstance(r.duration_ms, int) for r in records)

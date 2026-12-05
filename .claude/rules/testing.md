@@ -10,7 +10,7 @@ paths:
 - Shared fixtures go in `tests/conftest.py`; payload data in `tests/fixtures/`; reusable helpers in `tests/helpers/`.
 - A store with several implementations is tested by one contract class in `tests/helpers/` (`tests/unit/storage/test_blob_contract.py` is the model); each implementation's test module supplies the fixtures. Hosted stores' in-memory stand-ins live in `tests/helpers/`, never in `src/`.
 - HTTP: mock with `respx`. Never hit Raider.IO, WCL, or LLM APIs from a unit test.
-- LLMs: patch `khadbot.llm_factory.get_llm` with a callable that accepts `(provider=None, *, role=None)`, so one test can script the analyst and conversation roles separately. Use the tool-capable fake in `tests/helpers/fake_llm.py` for tool-calling scenarios.
+- LLMs: patch `khadbot.llm_factory.get_llm` with a callable that accepts `(provider=None, *, role=None)`, so one test can script the analyst and conversation roles separately. Script `llm_fake.FakeChatModel` (the stack's fake provider) with `tests/helpers/fake_scripts.py`: `fake_model` records each call, `replay` plays one conversation turn by turn, and a script that answers from the prompt (`helpers/encounter/review_fakes.py`) serves parallel analyses.
 - Config: call `reset_config()` after `monkeypatch.setenv` so `get_config()` re-reads the environment.
 - Golden snapshots: compare against files under `tests/golden/`. Regenerate only with the explicit update option, and review the diff before committing it.
 - Perf tests are marked `@pytest.mark.perf` and are skipped by default.

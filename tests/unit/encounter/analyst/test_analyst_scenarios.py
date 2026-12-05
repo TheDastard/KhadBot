@@ -1,12 +1,12 @@
 """
 tests/unit/encounter/analyst/test_analyst_scenarios.py
 
-The analyst graph driven by a scripted model (FakeToolModel) on SYNTH01: a normal investigation,
+The analyst graph driven by the fake model replaying a script on SYNTH01: a normal investigation,
 budget exhaustion, a hallucinated ref rejected and retried once, a truncated result followed by a
 narrower query, a plain-text answer, an unanswerable question, plus scope, tool-error, invalid
 submission and tracing paths.
 
-A scripted model raises StopIteration if it is called more often than scripted, so "the model was
+A replayed script fails the test if the model is called more often than scripted, so "the model was
 not called again" is asserted by scripting exactly the expected turns.
 """
 
@@ -19,7 +19,7 @@ from uuid import uuid4
 
 import pytest
 from helpers.encounter.threads import record_threads
-from helpers.fake_llm import FakeToolModel, make_fake
+from helpers.fake_scripts import calls, fake_model, replay
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
@@ -29,6 +29,7 @@ from khadbot.encounter.analyst.prompts import ACCEPTED, BUDGET_PROMPT, IGNORED, 
 from khadbot.encounter.analyst.query_tools import build_analyst_tools
 from khadbot.encounter.analyst.versioning import GRAPH_VERSION
 from khadbot.encounter.models import AnalysisRequest
+from khadbot.llm_fake import FAKE_MODEL_NAME, FakeChatModel
 
 ALL_TOOLS = [t.name for t in build_analyst_tools()]
 P1, P2 = "SYNTH01:1", "SYNTH01:2"
@@ -54,22 +55,32 @@ def request(*pulls: str, question: str = "Why did we wipe?", depth: str = "stand
     return AnalysisRequest(request_id="abcdef0123456789", question=question, pulls=list(pulls), depth=depth)
 
 
-def tool_results(model: FakeToolModel) -> list[ToolMessage]:
+def seen(model: FakeChatModel) -> list[list]:
+    """The messages of every model call, in order."""
+    return [messages for _, messages in calls(model)]
+
+
+def bound(model: FakeChatModel) -> list[list[str]]:
+    """The tool names bound for every model call, in order."""
+    return [tools for tools, _ in calls(model)]
+
+
+def tool_results(model: FakeChatModel) -> list[ToolMessage]:
     """Tool messages the model saw on its last call, in order."""
-    return [m for m in model.seen[-1] if isinstance(m, ToolMessage)]
+    return [m for m in seen(model)[-1] if isinstance(m, ToolMessage)]
 
 
-def results_after(model: FakeToolModel, call_index: int) -> list[dict]:
+def results_after(model: FakeChatModel, call_index: int) -> list[dict]:
     """Parsed ToolResult JSON the model saw on call ``call_index`` (0-based) that it had not seen before."""
-    before = len([m for m in model.seen[call_index - 1] if isinstance(m, ToolMessage)]) if call_index else 0
-    new = [m for m in model.seen[call_index] if isinstance(m, ToolMessage)][before:]
+    before = len([m for m in seen(model)[call_index - 1] if isinstance(m, ToolMessage)]) if call_index else 0
+    new = [m for m in seen(model)[call_index] if isinstance(m, ToolMessage)][before:]
     return [json.loads(m.content) for m in new]
 
 
 @pytest.fixture
 def script(role_fakes):
-    def set_script(*turns: AIMessage | str) -> FakeToolModel:
-        model = make_fake(turns)
+    def set_script(*turns: AIMessage | str) -> FakeChatModel:
+        model = fake_model(replay(*turns))
         role_fakes["analyst"] = model
         return model
 
@@ -98,9 +109,9 @@ async def test_normal_investigation(script, synth_data):
     # Tool order matters here: the event query narrows on what the death query showed.
     assert [m.name for m in tool_results(model)] == ["query_deaths", "query_events"]
     assert all(json.loads(m.content)["ok"] for m in tool_results(model))
-    assert model.bind_history == [ALL_TOOLS] * 3
+    assert bound(model) == [ALL_TOOLS] * 3
 
-    system, human = model.seen[0][:2]
+    system, human = seen(model)[0][:2]
     assert isinstance(system, SystemMessage) and isinstance(human, HumanMessage)
     assert "PULL SYNTH01:1" in system.content and f"[{D1}]" in system.content
     assert "budget of 8 query rounds" in system.content
@@ -108,7 +119,7 @@ async def test_normal_investigation(script, synth_data):
 
     pb = report.produced_by
     assert (pb.model_id, pb.prompt_version, pb.graph_version) == (
-        "FakeToolModel",
+        FAKE_MODEL_NAME,
         analyst_prompt_version(),
         GRAPH_VERSION,
     )
@@ -123,8 +134,8 @@ async def test_budget_exhaustion_forces_submit_and_marks_partial(script, synth_d
 
     assert report.partial is True
     assert [f.claim for f in report.findings] == ["Alphadps died at 8.0s."]
-    assert model.bind_history == [ALL_TOOLS] * 4 + [["submit_report"]]
-    final_input = model.seen[-1]
+    assert bound(model) == [ALL_TOOLS] * 4 + [["submit_report"]]
+    final_input = seen(model)[-1]
     assert isinstance(final_input[-1], HumanMessage) and final_input[-1].content == BUDGET_PROMPT
     assert sum(isinstance(m, HumanMessage) and m.content == BUDGET_PROMPT for m in final_input) == 1
 
@@ -136,7 +147,7 @@ async def test_budget_exhaustion_without_submit(script, synth_data):
     report = await run_analysis(request(P1, depth="quick"), store=synth_data)
 
     assert (report.findings, report.unknowns, report.partial) == ([], [NO_STRUCTURED_REPORT], True)
-    assert len(model.seen) == 5
+    assert len(seen(model)) == 5
     assert len(tool_results(model)) == 4  # the fifth query was never executed
 
 
@@ -152,7 +163,7 @@ async def test_hallucinated_ref_rejected_then_fixed_on_retry(script, synth_data)
     retry_note = tool_results(model)[-1].content
     assert "unresolvable ref ev:SYNTH01:1:death:9" in retry_note
     assert "Call submit_report again" in retry_note
-    assert model.bind_history == [ALL_TOOLS] * 2
+    assert bound(model) == [ALL_TOOLS] * 2
 
 
 async def test_rejection_stands_after_single_retry(script, synth_data):
@@ -164,7 +175,7 @@ async def test_rejection_stands_after_single_retry(script, synth_data):
 
     assert [f.claim for f in report.findings] == ["Alphadps died at 8.0s."]
     assert report.rejected == ['abcdef01-1 "Alphadps died at 9.5s.": unsupported number 9.5s']
-    assert len(model.seen) == 2  # no third turn
+    assert len(seen(model)) == 2  # no third turn
 
 
 async def test_truncated_result_then_narrower_query(script, synth_data):
@@ -220,7 +231,7 @@ async def test_multi_pull_context_and_cross_pull_finding(script, synth_data):
     )
     report = await run_analysis(request(P1, P2, question="Did Swirl get better?"), store=synth_data)
 
-    system = model.seen[0][0].content
+    system = seen(model)[0][0].content
     assert "- SYNTH01:1: wipe, 60000 ms, fight 35.0%, boss HP 41.0%, reached p2, 4 deaths [ev:SYNTH01:1:pull]" in system
     assert "- SYNTH01:2: kill" in system and "PULL SYNTH01:1" not in system
     assert [f.scope for f in report.findings] == ["cross_pull"]
@@ -239,7 +250,7 @@ async def test_no_ingested_pulls_skips_the_model(script, synth_data):
     report = await run_analysis(request("SYNTH01:9", "NOPE:1"), store=synth_data)
     assert report.findings == []
     assert report.unknowns == ["pull SYNTH01:9 is not ingested", "pull NOPE:1 is not ingested", NO_PULLS]
-    assert model.seen == []
+    assert seen(model) == []
 
 
 async def test_out_of_scope_queries_and_refs_are_refused(script, synth_data):
@@ -305,14 +316,14 @@ async def test_calls_alongside_submit_are_ignored(script, synth_data):
     )
     report = await run_analysis(request(P1), store=synth_data)
     assert report.unknowns == ["n/a"]
-    assert len(model.seen) == 1  # verify accepted, the graph ended
+    assert len(seen(model)) == 1  # verify accepted, the graph ended
 
 
 async def test_ignored_calls_get_replies(synth_data, role_fakes):
     # The ignored call still gets a ToolMessage, so the transcript stays valid for real providers.
     ignored = call("query_deaths", pull=P1)
     accepted = call("submit_report", findings=[], unknowns=["n/a"])
-    role_fakes["analyst"] = make_fake([turn(ignored, accepted)])
+    role_fakes["analyst"] = fake_model(replay(turn(ignored, accepted)))
     from khadbot.encounter.analyst.graph import AnalystRun, build_analyst_graph, model_id_of
 
     model = role_fakes["analyst"]
@@ -362,7 +373,7 @@ async def test_trace_metadata(script, synth_data):
         "request_id": "abcdef0123456789",
         "prompt_version": analyst_prompt_version(),
         "graph_version": GRAPH_VERSION,
-        "model_id": "FakeToolModel",
+        "model_id": FAKE_MODEL_NAME,
         "pulls": [P1],
     }
 

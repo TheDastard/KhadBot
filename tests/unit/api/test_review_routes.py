@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 from helpers.api.hosted import Harness, build_harness
 from helpers.encounter.review_fakes import respond
-from helpers.encounter.usage_fake import UsageFakeModel
+from helpers.fake_scripts import USAGE, fake_model
 
 from khadbot.config import reset_config
 
@@ -25,7 +25,7 @@ MODEL = "test-analyst"
 def h(tmp_path, service, wcl, auth_store, clock, role_fakes, monkeypatch) -> Harness:
     monkeypatch.setenv("ANALYST_MODEL", MODEL)
     reset_config()
-    role_fakes["analyst"] = UsageFakeModel(respond=respond, model_name=MODEL)
+    role_fakes["analyst"] = fake_model(respond, model_name=MODEL, usage=USAGE)
     harness = build_harness(tmp_path, service, wcl, auth_store, clock)
     harness.env.context.findings = harness.app.state.ctx.findings
     harness.ingest_offline()

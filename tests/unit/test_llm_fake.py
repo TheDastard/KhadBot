@@ -3,7 +3,8 @@ tests/unit/test_llm_fake.py
 
 The fake model provider: resolution through get_llm, the fixed usage and model name every reply carries, the scripts
 (findings pass verify, the failing script's finding is rejected as verify rejects it), the script registry and the
-price table's zero price for ``fake``. A real provider is unaffected.
+price table's zero price for ``fake``. A real provider is unaffected. Tests may set the model name and usage, and the
+``role_fakes`` fixture hands each role its own model.
 """
 
 from __future__ import annotations
@@ -95,6 +96,12 @@ class TestGetLlm:
         assert model.script is llm_fake.failing_analyst_script
         assert model.delay_seconds == 0.25
 
+    def test_role_fakes_hands_each_role_its_own_model(self, role_fakes):
+        role_fakes["analyst"] = llm_fake.FakeChatModel(script=lambda m, t: AIMessage(content="a"))
+        role_fakes["conversation"] = llm_fake.FakeChatModel(script=lambda m, t: AIMessage(content="c"))
+        assert llm_factory.get_llm(role="analyst").invoke("x").content == "a"
+        assert llm_factory.get_llm(role="conversation").invoke("x").content == "c"
+
     def test_unknown_script_is_a_configuration_error(self, monkeypatch):
         monkeypatch.setenv("FAKE_LLM_SCRIPT", "nope")
         reset_config()
@@ -148,6 +155,19 @@ class TestReplies:
         model = llm_fake.build_fake_model("analyst")
         bound = model.bind_tools([ping])
         assert bound.bound_tools == ["ping"] and model.bound_tools == []
+
+    def test_the_script_sees_the_bound_tools_and_its_tool_calls_pass_through(self):
+        def script(messages, tools):
+            return AIMessage(content="", tool_calls=[{"name": tools[0], "args": {"x": 1}, "id": "c1"}])
+
+        reply = llm_fake.FakeChatModel(script=script).bind_tools([{"name": "ping"}]).invoke([HumanMessage("hi")])
+        assert [(c["name"], c["args"], c["id"]) for c in reply.tool_calls] == [("ping", {"x": 1}, "c1")]
+
+    def test_a_set_model_name_and_usage_survive_bind_tools(self):
+        usage = {"input_tokens": 7, "output_tokens": 3, "total_tokens": 10, "input_token_details": {"cache_read": 4}}
+        model = llm_fake.FakeChatModel(script=llm_fake.placeholder_script, model_name="other", usage=usage)
+        reply = model.bind_tools([{"name": "ping"}]).invoke([HumanMessage("hi")])
+        assert (reply.usage_metadata, reply.response_metadata["model_name"]) == (usage, "other")
 
     async def test_delay_waits_before_each_reply(self):
         model = llm_fake.build_fake_model("conversation", delay_seconds=0.05)

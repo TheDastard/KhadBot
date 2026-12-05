@@ -1,8 +1,9 @@
 """
 tests/helpers/encounter/review_fakes.py
 
-Replies for a ReactiveFakeModel that plays the analyst in review tests on SYNTH01: one cited
-``pull`` ref per pull analysis, and one finding citing every pull for the synthesis.
+A fake model script that plays the analyst in review tests on SYNTH01: one cited ``pull`` ref per pull
+analysis, and one finding citing every pull for the synthesis. It answers from the prompt, so parallel
+analyses can interleave.
 """
 
 from __future__ import annotations

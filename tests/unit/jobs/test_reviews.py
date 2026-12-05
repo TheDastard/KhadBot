@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from helpers.encounter.review_fakes import respond
-from helpers.encounter.usage_fake import UsageFakeModel
+from helpers.fake_scripts import USAGE, calls, fake_model
 from helpers.jobs.memory_backends import MemoryJobBackend, MemoryUsageLedger, memory_watch_store
 from helpers.jobs.synth_queue import synth_env
 from procrastinate.testing import InMemoryConnector
@@ -57,7 +57,7 @@ def test_a_limit_of_zero_allows_nothing_and_never_frees():
 def analyst(role_fakes, monkeypatch):
     monkeypatch.setenv("ANALYST_MODEL", "test-analyst")
     reset_config()
-    model = UsageFakeModel(respond=respond, model_name="test-analyst")
+    model = fake_model(respond, model_name="test-analyst", usage=USAGE)
     role_fakes["analyst"] = model
     yield model
     reset_config()
@@ -105,7 +105,7 @@ async def test_a_review_job_writes_findings_and_one_usage_row_per_model_call(que
     row = backend.rows[queued.job.id]
     assert row.state is JobState.DONE and row.progress.pulls[PULL].fraction == 1.0
     assert [f.claim for pf in env.context.findings.for_pull(PULL) for f in pf.findings] == ["The pull was reviewed"]
-    assert len(ledger.entries) == analyst.calls > 0
+    assert len(ledger.entries) == len(calls(analyst)) > 0
     for e in ledger.entries:
         assert (e.kind.value, e.model, e.user_id, e.job_id, e.report_code) == (
             "llm",
@@ -126,7 +126,7 @@ async def test_a_review_on_another_model_fails_before_any_model_call(queue_env, 
     await drain(queue)
     row = backend.rows[queued.job.id]
     assert (row.state, row.error_code) == (JobState.FAILED, "model_mismatch")
-    assert analyst.calls == 0 and ledger.entries == []
+    assert calls(analyst) == [] and ledger.entries == []
     assert await queue.store.reviews_since("u1", NOW) == []  # failed: the slot is back
 
 

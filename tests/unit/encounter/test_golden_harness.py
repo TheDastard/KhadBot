@@ -19,11 +19,12 @@ from helpers.encounter.golden import (
     min_pass_rate,
     pass_rate,
 )
-from helpers.fake_llm import make_fake
+from helpers.fake_scripts import fake_model, replay
 from langchain_core.messages import AIMessage
 
 from khadbot.encounter.analyst import run_analysis
 from khadbot.encounter.models import AnalysisReport, AnalysisRequest, Finding, ProducedBy
+from khadbot.llm_fake import FAKE_MODEL_NAME
 
 D1 = "ev:SYNTH01:1:death:1"
 ANSWERABLE = {
@@ -170,7 +171,7 @@ async def test_question_through_scripted_analyst(synth_data, role_fakes):
         "id": "s1",
         "type": "tool_call",
     }
-    role_fakes["analyst"] = make_fake([AIMessage(content="", tool_calls=[submit])])
+    role_fakes["analyst"] = fake_model(replay(AIMessage(content="", tool_calls=[submit])))
     req = AnalysisRequest(request_id="0" * 32, question=q.question, pulls=q.pulls, depth=q.depth)
     outcome = check_report(q, await run_analysis(req, store=synth_data), synth_data)
-    assert outcome.passed and outcome.model_id == "FakeToolModel"
+    assert outcome.passed and outcome.model_id == FAKE_MODEL_NAME

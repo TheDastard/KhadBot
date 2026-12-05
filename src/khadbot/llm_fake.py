@@ -15,6 +15,8 @@ so reviews and chat run end to end on the local stack and in CI without a paid m
   verify rejects.
 - Every reply reports fixed token counts under the model name ``fake`` (``FAKE_MODEL_NAME``), so the usage ledger
   has rows, the price table prices it at zero and findings are cached under their own model key.
+- Unit tests drive the same model with scripts of their own (``tests/helpers/fake_scripts.py``), and may set its
+  ``model_name`` and ``usage``; ``build_fake_model`` always uses the defaults.
 """
 
 from __future__ import annotations
@@ -215,8 +217,9 @@ def fake_usage_metadata() -> dict[str, Any]:
 class FakeChatModel(BaseChatModel):
     """
     Scripted chat model. ``bind_tools`` records the tool names (the script only offers calls to bound tools) and
-    returns a copy; every reply carries ``fake_usage_metadata()`` and ``response_metadata["model_name"] == "fake"``.
-    ``delay_seconds`` pauses before each reply so progress is visible.
+    returns a copy; every reply carries ``usage`` (``fake_usage_metadata()`` unless set) as its ``usage_metadata`` and
+    ``model_name`` (``fake`` unless set) as ``response_metadata["model_name"]``. ``delay_seconds`` pauses before each
+    reply so progress is visible.
     """
 
     model_name: str = FAKE_MODEL_NAME
@@ -224,6 +227,7 @@ class FakeChatModel(BaseChatModel):
     script: Script = placeholder_script
     delay_seconds: float = 0.0
     bound_tools: list[str] = Field(default_factory=list)
+    usage: dict[str, Any] = Field(default_factory=fake_usage_metadata)
 
     @property
     def _llm_type(self) -> str:
@@ -238,7 +242,7 @@ class FakeChatModel(BaseChatModel):
         message = AIMessage(
             content=turn.content,
             tool_calls=turn.tool_calls,
-            usage_metadata=fake_usage_metadata(),  # type: ignore[arg-type]
+            usage_metadata=dict(self.usage),  # type: ignore[arg-type]
             response_metadata={"model_name": self.model_name},
         )
         return ChatResult(generations=[ChatGeneration(message=message)])

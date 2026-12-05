@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from helpers.encounter.synth import add_friendly_damage
+from helpers.fake_scripts import calls, fake_model
 
 from khadbot.cli.commands import encounter as commands
 from khadbot.cli.commands.encounter import (
@@ -299,7 +300,7 @@ class TestPullsCommand:
 
 
 class TestReviewCommand:
-    """/review against SYNTH01 with a reactive fake analyst; the estimate prints before any model call."""
+    """/review against SYNTH01 with the fake model as analyst; the estimate prints before any model call."""
 
     @pytest.fixture
     def events(self, monkeypatch) -> list[str]:
@@ -312,13 +313,12 @@ class TestReviewCommand:
     @pytest.fixture
     def fake(self, role_fakes, events):
         from helpers.encounter.review_fakes import respond
-        from helpers.fake_llm import ReactiveFakeModel
 
         def logging_respond(messages, tools):
             events.append("model call")
             return respond(messages, tools)
 
-        role_fakes["analyst"] = ReactiveFakeModel(logging_respond)
+        role_fakes["analyst"] = fake_model(logging_respond)
         return role_fakes["analyst"]
 
     async def test_estimate_flag_returns_estimate_without_a_model_call(self, synth_data, tmp_path, fake):
@@ -326,7 +326,7 @@ class TestReviewCommand:
             "--report SYNTH01 --estimate", data=synth_data, findings=SqliteFindingsStore(tmp_path / "f.sqlite")
         )
         assert out.startswith("Estimated cost for 2 pulls: about ")
-        assert fake.calls == []
+        assert calls(fake) == []
 
     async def test_prints_estimate_before_the_first_model_call(self, synth_data, tmp_path, fake, events):
         out = await review_command(
@@ -363,11 +363,11 @@ class TestReviewCommand:
         out = await ask_command("What repeated?", data=synth_data, findings=SqliteFindingsStore(tmp_path / "f.sqlite"))
         assert events[0].startswith("print: [ui.muted]Estimated cost for 2 pulls")
         assert "### Review" in out
-        assert any("What repeated?" in str(m.content) for _, messages in fake.calls for m in messages)
+        assert any("What repeated?" in str(m.content) for _, messages in calls(fake) for m in messages)
 
     async def test_plain_question_with_nothing_ingested_points_to_ingest(self, synth_data, fake, monkeypatch):
         monkeypatch.setattr(commands, "_last_report", None)
         out = await ask_command("Why did we wipe?", data=synth_data)
         assert out == NO_REPORT_HINT
         assert "/ingest" in out and "/review --report" in out
-        assert fake.calls == []
+        assert calls(fake) == []
