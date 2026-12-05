@@ -7,12 +7,12 @@ paths:
   - "tests/golden/**"
   - "tests/eval/**"
   - "scripts/data/record_wcl_fixture.py"
-  - "docs/decisions.md"
+  - "docs/decisions/encounter.md"
 ---
 
 # Encounter review
 
-Contracts (models, file formats, refs, verify rules) are defined in section 6 of the design plan: https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE. If you change a contract, update `docs/decisions.md` in the same change and say so, so the plan can be updated too.
+Contracts (models, file formats, refs, verify rules) are defined in section 6 of the design plan: https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE. If you change a contract, update `docs/decisions/` in the same change and say so, so the plan can be updated too.
 
 ## Design
 
@@ -38,7 +38,7 @@ Contracts (models, file formats, refs, verify rules) are defined in section 6 of
 ## Game data
 
 - Spell IDs, mechanic tagging and cooldown values come from recorded fixtures or a human. Player spell IDs, cooldowns and durations may also come from game client data (`scripts/data/build_registries.py`), entered with `verified: false`. Unknown values are `null` with `verified: false`.
-- Boss ability IDs and journal structure may be read from published client data (Wowhead, wago.tools, a journal add-on's dump), entered with `verified: false` until logs confirm them. Full journal text may be kept under `KHADBOT_DATA_DIR/journal/` while drafting, never in git, and is deleted once the raid's files are drafted. Never run a client extractor yourself (D122, D123 in `docs/decisions.md`).
+- Boss ability IDs and journal structure may be read from published client data (Wowhead, wago.tools, a journal add-on's dump), entered with `verified: false` until logs confirm them. Full journal text may be kept under `KHADBOT_DATA_DIR/journal/` while drafting, never in git, and is deleted once the raid's files are drafted. Never run a client extractor yourself (D122, D123 in `docs/decisions/game-data.md`).
 - A new raid's files are drafted from PTR logs with the `draft-encounters` skill; the facts it relies on are in `docs/encounter/ptr-drafting.md`.
 - The synthetic fixture uses fake spell IDs from 900001 upward and says so in its README.
 - Don't copy curated tagging from Wipefest (AGPL-3.0) or WoWAnalyzer into encounter files.

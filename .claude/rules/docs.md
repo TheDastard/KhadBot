@@ -13,7 +13,7 @@ Three kinds of doc, each with its own rules:
 
 - **Reference docs** describe how things are now: `docs/wcl/`, `docs/hosting/`, `docs/encounter/` (except its
   `follow-ups/`), `docs/game-art.md`.
-- **Logs and queues**: `docs/decisions.md` (why things are the way they are), `docs/follow-ups.md` and
+- **Logs and queues**: `docs/decisions/` (why things are the way they are), `docs/follow-ups.md` and
   `docs/encounter/follow-ups/` (work left to do; the second holds one file per raid) and `docs/plan-changes.md`
   (emptied by each plan sync).
 - **Context for Claude**: `CLAUDE.md`, `.claude/rules/` and `.claude/skills/`. These are loaded into sessions, so
@@ -54,13 +54,13 @@ relative link and backticked `docs/` or `.claude/` path exists.
   removal updates every doc that names it.
 - The KhadBot API is documented by its contract, not here; see `api.md`.
 
-## decisions.md
+## decisions/
 
-- One table row per decision still in force: `| D<n> | Decision | Choice | Why | Date |`. The choice says what was
+- One table row per decision still in force, in the subject file its README lists: `| D<n> | Decision | Choice | Why | Date |`. The choice says what was
   decided in one or two sentences; the why gives the reason in one or two. A row stays under 600 characters.
 - A row records a choice someone could reasonably undo without knowing the reason. How something is built belongs
   in the reference doc, which the row links to.
-- Number a new row after the highest ID in the file. IDs are never reused or renumbered; tests and docs cite them.
+- Number a new row after the highest ID in any of its files. IDs are never reused or renumbered; tests and docs cite them.
 - When a decision is reversed, edit its row to the new choice (and date) or delete it if nothing replaces it. No
   "superseded" rows.
 
@@ -79,7 +79,7 @@ relative link and backticked `docs/` or `.claude/` path exists.
 - **Skills** (`.claude/skills/<name>/SKILL.md`) hold procedures used now and then (landing a branch, coordinating
   subagents). They load only when invoked, so a long procedure costs nothing the rest of the time.
 - Nested `CLAUDE.md` files in source folders are not used; path-scoped rules do the same job.
-- Rules state what to do and the reason in a clause; the history and the full reasoning stay in `docs/decisions.md`.
+- Rules state what to do and the reason in a clause; the history and the full reasoning stay in `docs/decisions/`.
 
 ## Moving and splitting
 

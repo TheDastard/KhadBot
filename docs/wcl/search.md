@@ -26,7 +26,7 @@ Labels are quoted from the field descriptions: `[Database Points]`, `[User-Eligi
 
 - **Both listings spend database points.** Listing a guild's reports (`reportData.reports`) and a character's
   (`Character.recentReports`) are the two `[Database Points]` fields a search uses; KhadBot uses them with the
-  user's approval (`docs/decisions.md`). Everything else above is not labelled.
+  user's approval (`docs/decisions/web.md`). Everything else above is not labelled.
 - **Encounter filter.** Neither listing filters by encounter (`reportData.reports` takes `zoneID` only), so a
   character search's encounter is applied to each listed report's fights from the report metadata.
 - **Guild URLs.** The schema doesn't describe the site's URLs. A real guild URL,

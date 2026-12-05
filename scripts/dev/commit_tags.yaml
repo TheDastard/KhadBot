@@ -413,9 +413,9 @@ tags:
       - docs/**
     subtags:
       decisions:
-        description: The decisions log (docs/decisions.md) as a whole
+        description: The decisions log (docs/decisions/) as a whole
         paths:
-          - docs/decisions.md
+          - docs/decisions/**
       follow-ups:
         description: The follow-ups list (docs/follow-ups.md) as a whole
         paths:

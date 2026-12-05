@@ -47,7 +47,7 @@ is guessed. [The raid never killed it (<n> wipes).]
 ## Read first
 `CLAUDE.md`; `.claude/rules/encounter.md`, `git-commits.md`, `docs.md`; `docs/encounter/ptr-drafting.md`,
 `analysis-rules.md`, `failure-rules.md`, `pipeline.md`; the encounter-file, failure-rule, blame, stack/aura and
-position rows in `docs/decisions.md`. Templates: <one or two existing encounter files of the same shape> and their
+position rows in `docs/decisions/encounter.md`. Templates: <one or two existing encounter files of the same shape> and their
 sections in `docs/encounter/follow-ups/`. [Sibling draft, read-only, for this raid's conventions: <path>.] Read only
 what you need; spend your budget on the logs and judgement.
 

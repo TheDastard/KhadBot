@@ -6,8 +6,8 @@ Check the limits in ``.claude/rules/docs.md`` that a script can check, over the 
 - every doc under ``docs/`` stays under ``MAX_DOC_LINES`` lines and ``MAX_DOC_BYTES`` bytes;
 - ``CLAUDE.md`` stays under ``MAX_CLAUDE_MD_BYTES``, since every session loads it;
 - every rule in ``.claude/rules/`` has ``paths:`` frontmatter, except the ones in ``ALWAYS_LOADED_RULES``;
-- every row of the ``docs/decisions.md`` table has five cells, a ``D<n>`` ID used once, and at most
-  ``MAX_DECISION_ROW_CHARS`` characters;
+- every row of the decisions log (the subject files in ``docs/decisions/``) has five cells, a ``D<n>`` ID used once
+  across all of them, and at most ``MAX_DECISION_ROW_CHARS`` characters;
 - ``docs/follow-ups.md`` and the per-raid files in ``docs/encounter/follow-ups/`` have no "Resolved" section
   (fixed items are deleted);
 - every relative Markdown link, and every backticked ``docs/`` or ``.claude/`` path, names a file or folder that
@@ -43,6 +43,7 @@ KNOWN_DUPLICATE_DECISIONS = frozenset({"D17"})
 # Folders that exist only at run time (gitignored), so a doc may name them without them being in the checkout.
 RUNTIME_PATHS = (".claude/worktrees",)
 
+DECISIONS_DIR = "docs/decisions/"
 DECISION_ROW = re.compile(r"^\|\s*(D\d+)\s*\|")
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 BACKTICK_PATH = re.compile(r"`((?:docs|\.claude)/[A-Za-z0-9_./-]*)`")
@@ -99,12 +100,21 @@ def check_rule_scope(rel: str, text: str) -> list[Problem]:
     return [Problem(rel, 1, "no `paths:` frontmatter, so it loads in every session; scope it or make it a skill")]
 
 
-def check_decisions(rel: str, text: str) -> list[Problem]:
-    """Each decision row has five cells, a unique ID and stays short."""
-    if rel != "docs/decisions.md":
+def is_decision_log(rel: str) -> bool:
+    """A subject file of the decisions log; the folder's README is its index."""
+    return rel.startswith(DECISIONS_DIR) and Path(rel).name != "README.md"
+
+
+def check_decisions(rel: str, text: str, seen: dict[str, str] | None = None) -> list[Problem]:
+    """
+    Each decision row has five cells, a unique ID and stays short.
+
+    ``seen`` maps the IDs of files already checked to their file, so an ID is unique across the whole log.
+    """
+    if not is_decision_log(rel):
         return []
     problems = []
-    seen: set[str] = set()
+    seen = {} if seen is None else seen
     for number, line in enumerate(text.split("\n"), start=1):
         match = DECISION_ROW.match(line)
         if not match:
@@ -125,8 +135,11 @@ def check_decisions(rel: str, text: str) -> list[Problem]:
                 )
             )
         if decision in seen and decision not in KNOWN_DUPLICATE_DECISIONS:
-            problems.append(Problem(rel, number, f"{decision} is used twice: number a new row after the highest ID"))
-        seen.add(decision)
+            where = "" if seen[decision] == rel else f" (also in {seen[decision]})"
+            problems.append(
+                Problem(rel, number, f"{decision} is used twice{where}: number a new row after the highest ID")
+            )
+        seen.setdefault(decision, rel)
     return problems
 
 
@@ -178,19 +191,20 @@ def tracked_markdown(root: Path) -> list[str]:
     return sorted(p for p in out.split("\0") if p and not p.startswith("tests/") and (root / p).is_file())
 
 
-def check_file(rel: str, root: Path) -> list[Problem]:
+def check_file(rel: str, root: Path, decisions: dict[str, str] | None = None) -> list[Problem]:
     text = _read(root, rel)
     return [
         *check_size(rel, text),
         *check_rule_scope(rel, text),
-        *check_decisions(rel, text),
+        *check_decisions(rel, text, decisions),
         *check_follow_ups(rel, text),
         *check_references(rel, text, root),
     ]
 
 
 def check_repo(root: Path = ROOT) -> list[Problem]:
-    return [problem for rel in tracked_markdown(root) for problem in check_file(rel, root)]
+    decisions: dict[str, str] = {}
+    return [problem for rel in tracked_markdown(root) for problem in check_file(rel, root, decisions)]
 
 
 def main() -> int:

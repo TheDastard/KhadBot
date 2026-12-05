@@ -3,7 +3,7 @@
 How a WarcraftLogs report becomes the digest, records and findings encounter mode works from: what each stage does,
 what it stores, what it reads from `config/`, and what invalidates it. Runtime data lives under `KHADBOT_DATA_DIR`
 (default `.khadbot_data/`). The models are in `src/khadbot/encounter/models.py`; the reasons behind them are in
-`docs/decisions.md`.
+`docs/decisions/encounter.md`.
 
 ```
 WCL ──fetch──> raw/ ──normalize──> events/ ──annotate──> annotated/ ──analysis──> PullRecords ──caps──> PullDigest ──render──> text

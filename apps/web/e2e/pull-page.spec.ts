@@ -179,7 +179,7 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
       description: `first paint ${paint} ms; chip to panel uncached ${uncached.toFixed(0)} ms, cached ${cached.toFixed(0)} ms`,
     });
     console.log(testInfo.annotations.at(-1)?.description);
-    // The budgets (docs/decisions.md): first paint under 1.5 s, chip to panel under 500 ms uncached and 100 ms cached.
+    // The budgets (docs/decisions/web.md): first paint under 1.5 s, chip to panel under 500 ms uncached and 100 ms cached.
     expect(paint).toBeLessThan(1500);
     expect(uncached).toBeLessThan(500);
     expect(cached).toBeLessThan(100);

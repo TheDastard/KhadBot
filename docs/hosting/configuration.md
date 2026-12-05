@@ -81,7 +81,7 @@ A signed-in user can review a pull (`POST /v1/reports/{code}/pulls/{fight}/revie
 
 ### Live report watch
 
-A signed-in user can watch a report that is still being logged (`POST /v1/reports/{code}/watch`; `GET` shows the watch and `DELETE` stops it; `GET /v1/watches` lists the caller's active watches, newest first). The watch polls the report's metadata on the user's own WCL token and queues an ingest of each new boss fight (`docs/decisions.md`, D64). It runs on the `watch` queue, which workers take jobs from by default; a worker started with `--queues` or `KHADBOT_WORKER_QUEUES` must list `watch` to run polls. Settings, all optional:
+A signed-in user can watch a report that is still being logged (`POST /v1/reports/{code}/watch`; `GET` shows the watch and `DELETE` stops it; `GET /v1/watches` lists the caller's active watches, newest first). The watch polls the report's metadata on the user's own WCL token and queues an ingest of each new boss fight (`docs/decisions/hosting.md`, D64). It runs on the `watch` queue, which workers take jobs from by default; a worker started with `--queues` or `KHADBOT_WORKER_QUEUES` must list `watch` to run polls. Settings, all optional:
 
 | Variable | Meaning |
 |---|---|
@@ -129,7 +129,7 @@ Boss thumbnails are resolved through Blizzard's Game Data API (`khadbot.blizzard
 
 ### WCL replay
 
-A development switch for the API, the worker and the CLI (`docs/decisions.md`, D71): with `KHADBOT_WCL_REPLAY` set to a directory of recorded reports, every WCL data request is answered from that directory or refused, and none reaches the network. Ingest, the queue, the budget, progress, live watch and access checks run their production code; only the answers are recorded ones. Sign-in still goes to real WCL: the code exchange, the refresh and the current-user query pass through, so real sign-in keeps working, and a signed-in user's ingests and watches are then replayed too. Off unless set; the local stack's and CI's environment files are the only places to set it, never staging or production: a hosted API or worker whose `KHADBOT_WCL_REDIRECT_URI` is not plain-HTTP localhost refuses to start with replay set, because replay answers report access checks from the recordings.
+A development switch for the API, the worker and the CLI (`docs/decisions/repo.md`, D71): with `KHADBOT_WCL_REPLAY` set to a directory of recorded reports, every WCL data request is answered from that directory or refused, and none reaches the network. Ingest, the queue, the budget, progress, live watch and access checks run their production code; only the answers are recorded ones. Sign-in still goes to real WCL: the code exchange, the refresh and the current-user query pass through, so real sign-in keeps working, and a signed-in user's ingests and watches are then replayed too. Off unless set; the local stack's and CI's environment files are the only places to set it, never staging or production: a hosted API or worker whose `KHADBOT_WCL_REDIRECT_URI` is not plain-HTTP localhost refuses to start with replay set, because replay answers report access checks from the recordings.
 
 `main.py api` and `main.py worker` log a warning at start-up that replay is on, with the directory, the simulated limit and the live report, and stop at once when the settings can't work (no such directory, a live report that isn't recorded there). Every other process that opens a WCL client logs the same line the first time it does.
 
@@ -153,7 +153,7 @@ Try it on the local stack: set `KHADBOT_WCL_REPLAY=tests/fixtures/encounter/wcl`
 
 ### Fake model provider
 
-A development switch (`docs/decisions.md`, D97): `LLM_PROVIDER=fake`, or `LLM_PROVIDER_ANALYST=fake` for one role, answers every model call from a script in `src/khadbot/llm_fake.py`, with no network and no key. Reviews run end to end on the local stack for nothing. Off unless set; the local stack's and CI's environment files are the only places to set it. `main.py api` and `main.py worker` log a warning at start-up naming the roles it answers for.
+A development switch (`docs/decisions/repo.md`, D97): `LLM_PROVIDER=fake`, or `LLM_PROVIDER_ANALYST=fake` for one role, answers every model call from a script in `src/khadbot/llm_fake.py`, with no network and no key. Reviews run end to end on the local stack for nothing. Off unless set; the local stack's and CI's environment files are the only places to set it. `main.py api` and `main.py worker` log a warning at start-up naming the roles it answers for.
 
 | Setting | Meaning |
 |---|---|

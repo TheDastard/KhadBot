@@ -70,7 +70,7 @@ def _row(decision: str, choice: str = "Choice") -> str:
 
 
 def test_decision_rows():
-    rel = "docs/decisions.md"
+    rel = "docs/decisions/repo.md"
     assert check.check_decisions(rel, _row("D1") + "\n" + _row("D2")) == []
     assert "cells" in check.check_decisions(rel, "| D3 | Name | Choice | 2026-11-18 |")[0].message
     long = check.check_decisions(rel, _row("D4", "x" * check.MAX_DECISION_ROW_CHARS))
@@ -78,6 +78,18 @@ def test_decision_rows():
     twice = check.check_decisions(rel, _row("D5") + "\n" + _row("D5"))
     assert [(p.line, "twice" in p.message) for p in twice] == [(2, True)]
     assert check.check_decisions(rel, _row("D17") + "\n" + _row("D17")) == []
+
+
+def test_decision_ids_are_unique_across_the_log():
+    seen: dict[str, str] = {}
+    assert check.check_decisions("docs/decisions/repo.md", _row("D1"), seen) == []
+    [problem] = check.check_decisions("docs/decisions/web.md", _row("D1"), seen)
+    assert "also in docs/decisions/repo.md" in problem.message
+
+
+def test_only_the_subject_files_are_the_log():
+    assert check.check_decisions("docs/decisions/README.md", "| D1 | x |") == []
+    assert check.check_decisions("docs/follow-ups.md", "| D1 | x |") == []
 
 
 def test_follow_ups_have_no_resolved_section():

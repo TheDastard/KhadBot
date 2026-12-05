@@ -21,12 +21,12 @@ Every store has a local and a hosted implementation behind one interface; `khadb
 - `config/`: encounter files (`encounters/<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml`), registries, model prices.
 - `apps/web/` (Next.js dashboard) and `packages/api-client/` (generated from `contracts/openapi.json`) form a pnpm workspace.
 - `deploy/` (image, compose stack), `scripts/` (`dev/`, `data/`, `wcl/`), `tests/` (`unit/`, `integration/`, `eval/`, `fixtures/`, `golden/`, `helpers/`).
-- Docs: `docs/decisions.md` (decisions and why), `docs/follow-ups.md` (open work; per-raid encounter items in `docs/encounter/follow-ups/`), and the reference docs `docs/encounter/`, `docs/hosting/`, `docs/wcl/`, `docs/game-art.md`.
+- Docs: `docs/decisions/` (decisions and why, by subject), `docs/follow-ups.md` (open work; per-raid encounter items in `docs/encounter/follow-ups/`), and the reference docs `docs/encounter/`, `docs/hosting/`, `docs/wcl/`, `docs/game-art.md`.
 
 ## Design reference
 
 - Contracts come from the [Encounter Review Refactor plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE) (read it with the Artifact tool); section 6 defines the models, file formats, evidence refs and verify rules.
-- When you make or change a decision, update `docs/decisions.md` in the same change. Add a gap you are not fixing to `docs/follow-ups.md`; delete it in the commit that fixes it.
+- When you make or change a decision, update `docs/decisions/` in the same change. Add a gap you are not fixing to `docs/follow-ups.md`; delete it in the commit that fixes it.
 - `.claude/rules/` holds path-scoped rules for each area; `.claude/rules/docs.md` says how to write and update docs.
 
 ## Commands

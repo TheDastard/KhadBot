@@ -26,7 +26,7 @@ The app runs only against the hosted API: in development the dev loop (hosted mo
 
 ## The workspace
 
-- `package.json` (private, `packageManager` pins pnpm), `pnpm-workspace.yaml` and `pnpm-lock.yaml` at the root. The chosen versions and the reasons are in `docs/decisions.md` (web workspace).
+- `package.json` (private, `packageManager` pins pnpm), `pnpm-workspace.yaml` and `pnpm-lock.yaml` at the root. The chosen versions and the reasons are in `docs/decisions/web.md` (web workspace).
 - `packages/api-client` (`@khadbot/api-client`): `src/schema.d.ts` generated from `contracts/openapi.json` (`mise run gen:types`; `check:web` fails when it drifts), `createApiClient` (openapi-fetch; the cookie, and the `X-KhadBot-CSRF` header on every POST, PUT, PATCH and DELETE), `unwrap` (data, or an `ApiError` with `status`, `code`, `message`, `retryAfterS` and `requestId`, the response's `X-Request-ID` when valid; `api_unreachable` when nothing answered) and `apiUrl` / `openEventStream`. Type a response as `ApiGet<"/v1/...">`, not `Schema<"...">`: openapi-fetch reads tuples more loosely than the schema. `Schema<"...">` is for request bodies and enums.
 - `apps/web` (`@khadbot/web`): Next.js App Router, strict TypeScript, Tailwind v4, shadcn/ui components written into `components/ui/` by hand from shadcn's source (its CLI fetches from its own registry), TanStack Query. Pages are client components; `app/layout.tsx` is the only server component that matters.
 - In the app, reach the API only through `lib/api.ts` (`api()`, `apiHref`, `apiEvents`). It reads `/v1/health` without the cookie and sends the cookie afterwards only when `features.sign_in` is on.

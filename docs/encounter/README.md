@@ -1,7 +1,7 @@
 # Encounter mode
 
 How encounter mode turns a WarcraftLogs report into records, a digest and verified findings. The models are in
-`src/khadbot/encounter/models.py`; why they are shaped this way is in `docs/decisions.md`.
+`src/khadbot/encounter/models.py`; why they are shaped this way is in `docs/decisions/encounter.md`.
 
 | File | Covers |
 |---|---|

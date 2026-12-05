@@ -3,7 +3,7 @@
 What the hosted service records about itself and where to read it:
 
 - **Log lines**: every hosted command writes one JSON object per line to stdout, with the IDs of the request or job it serves ([Log lines](#log-lines)).
-- **Collection and viewing**: the compose file's opt-in `obs` profile collects the local stack's and the dev loop's lines into Loki and shows them in Grafana, with dashboards and alert rules kept in the repo. Plain `stack:up` and the CI `stack` job start none of it. Why these tools: `docs/decisions.md` (D113).
+- **Collection and viewing**: the compose file's opt-in `obs` profile collects the local stack's and the dev loop's lines into Loki and shows them in Grafana, with dashboards and alert rules kept in the repo. Plain `stack:up` and the CI `stack` job start none of it. Why these tools: `docs/decisions/hosting.md` (D113).
 - **Error tracking**: the API, the worker and the web app report errors through the Sentry SDKs once a DSN is set ([operations.md](operations.md#error-tracking), D116).
 - **Production**: nothing ships or collects logs outside a developer's machine yet ([Production](#production)).
 

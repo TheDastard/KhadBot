@@ -3,7 +3,7 @@
 Open work that is not a plan task yet. One item per gap, deleted in the commit that fixes it or decides against
 it (`.claude/rules/docs.md`). Encounter-specific items live in `docs/encounter/follow-ups/`, one file per raid,
 under the encounter's heading, which the encounter file's header comment points to. Decisions and their reasons
-are in `docs/decisions.md`.
+are in `docs/decisions/`.
 
 Current track: the hosted service ([work plan](https://claude.ai/artifact/KaomaNz2SSroTk45DSy9zv)), then the web
 dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)) and the agents on the web.
@@ -73,7 +73,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 ## Pull reviews
 
 - **Measure the prompt-cache hit rate and the cost per pull.** Review a recorded night on the real analyst model
-  (it spends money: ask first) and record both in `docs/decisions.md` (D98), replacing the architecture page's
+  (it spends money: ask first) and record both in `docs/decisions/web.md` (D98), replacing the architecture page's
   estimate. The usage ledger already holds cached and cache-write tokens per call.
 - **Choose the analyst model and the quota.** The worker uses whatever `ANALYST_MODEL` or the provider setting names;
   `KHADBOT_REVIEWS_PER_DAY` defaults to 10 until the real numbers are set.

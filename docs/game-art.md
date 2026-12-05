@@ -1,7 +1,7 @@
 # Game art
 
 Where the dashboard's game images and spell tooltips come from, what each source allows, and what the server does
-and doesn't do with them. The decision behind it is in `docs/decisions.md` (game art); the web rules
+and doesn't do with them. The decision behind it is in `docs/decisions/game-data.md` (game art); the web rules
 (`.claude/rules/web.md`) name the one third-party script the browser loads.
 
 | Image | Source | Where it is drawn |

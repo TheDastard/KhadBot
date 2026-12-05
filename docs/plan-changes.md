@@ -88,7 +88,7 @@ data gets the anomaly `missing_data_type:DamageDone` and no section.
 
 ## encounter/failure-rules
 
-Built. Decisions D99 to D102 in `docs/decisions.md`. `ANNOTATION_VERSION` becomes 8.
+Built. Decisions D99 to D102 in `docs/decisions/encounter.md`. `ANNOTATION_VERSION` becomes 8.
 
 ### Refactor plan 6.2: encounter-file example, phases
 
