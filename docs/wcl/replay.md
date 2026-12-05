@@ -24,9 +24,12 @@ name. How each request maps to the recording (a directory laid out like the raw 
 - `filter_hash` is the raw cache's: the first 12 hex of SHA-256 of the filter expression, `none` without one. A
   refused page names it, so a filter no recording holds is visible at once.
 - Pages keep their recorded boundaries whatever `limit` the request sends. The recordings were made with 10,000.
-- Which requests arrive is decided above replay: under replay, ingest asks for the recorded fetch shape (the
-  recordings' filters, per pull; `docs/hosting/configuration.md`, "WCL replay"), because the current registries' filters have
-  hashes no recording holds.
+- Which requests arrive is decided above replay, and ingest asks for production's shape: the filters the cooldown
+  registries and encounter files give, with the small specs of several pulls batched. The recorded fixtures hold
+  those pages for every recorded pull, and batch streams for `H7z1fqDXjRTFnbtg` fights 10 and 15
+  (`tests/fixtures/encounter/wcl/README.md`). An edit to a registry or to a recorded boss's ability IDs changes a
+  filter hash, and replay refuses that spec until the pulls are recorded again with
+  `scripts/data/record_wcl_fixture.py`, which fetches only the specs the fixtures lack.
 - The recorded fixtures' `report.json` files have no `phases` (they were recorded before `GET_REPORT_META` asked
   for them), so replayed metadata has none for them, just as offline ingest of them has none.
 - **Charges:** 1 point per answered request (`costs.md`, "Measured cost": a one-page request costs about 1, every

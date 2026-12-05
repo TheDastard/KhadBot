@@ -57,8 +57,8 @@ Batch entries are transient: they exist only until their stream has been split b
 per-fight entries, which stay the only thing normalize reads. `fetch_batches` fetches the nine small specs
 (`BATCHED_SPEC_KEYS`) once per spec, filter and chunk of up to `wcl_batch_max_fights` pulls; pulls already partly
 fetched, single pulls, offline and metadata-refresh runs go per pull, and a failed batch falls back to per-pull requests.
-`fetch_report(batch=False)` fetches every spec per pull; the job context passes it under WCL replay, whose recordings
-hold per-pull pages only (`docs/hosting/configuration.md`, "WCL replay").
+`fetch_report(batch=False)` fetches every spec per pull. Ingest jobs batch with or without WCL replay; replay serves a
+batch from a recorded stream of exactly those fights (`docs/wcl/replay.md`).
 
 Specs per pull (`DEFAULT_SPECS` plus `specs_for`):
 
@@ -74,8 +74,8 @@ Specs per pull (`DEFAULT_SPECS` plus `specs_for`):
 The authored files decide part of what is downloaded: a friendly buff no cooldown file names is never fetched.
 `filter_hash` (the first 12 hex of SHA-256 of the filter) is part of the path, so a changed filter refetches only its
 own spec. The utility cooldown file and the friendly-damage registry add no request. Enemy Buffs
-(`OFFLINE_OPTIONAL_SPEC_KEYS`) postdate the recorded fixtures: offline ingest and a metadata refresh leave them out of
-a pull whose cache lacks them, and WCL replay never asks for them (`enemy_buffs=False`). Not fetched: damage done to
+(`OFFLINE_OPTIONAL_SPEC_KEYS`) postdate older caches: offline ingest and a metadata refresh leave them out of a pull
+whose cache lacks them, and `enemy_buffs=False` (the fixtures' pinned offline filters) always does. Not fetched: damage done to
 enemies, enemy-side Threat and enemy Debuffs; that data is unavailable to every later stage.
 
 Requests are retried with backoff on WCL rate limits; `EncounterConfig` sets the page size, concurrency and retry

@@ -12,8 +12,9 @@ counts as absent.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping
 from pathlib import Path
+from typing import Any
 
 from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.ingest.pipeline import ingest_report
@@ -22,14 +23,6 @@ from khadbot.encounter.store import EventStore
 
 # Synthetic reports use their own encounter file and registry, so they are never part of a recorded set.
 SYNTHETIC_REPORTS = ("SYNTH01",)
-
-# The Buffs filter the recorded fixtures were made with: the cast IDs of the 17 cooldowns the registry held then
-# (Buffs filter hash 3c12a331a193). The registry has since grown and gained aura IDs, so these pulls have Buffs rows
-# for these spells only.
-RECORDED_BUFF_IDS: list[int] = [
-    633, 1022, 6940, 29166, 31821, 33206, 47788, 51052, 62618, 97462, 98008, 102342, 116841, 116849, 207399, 357170,
-    374227,
-]  # fmt: skip
 
 _LFS_POINTER = b"version https://git-lfs"
 
@@ -69,14 +62,15 @@ async def ingest_recorded(
     store: EventStore,
     fights: list[int] | None = None,
     *,
-    defensive_spell_ids: Sequence[int] = RECORDED_BUFF_IDS,
+    filters: Mapping[str, Any],
 ) -> IngestResult:
     """
     Ingest a report's recorded fights (or ``fights``) offline into ``store``.
 
-    Buffs use the filter the pages were recorded with (``RECORDED_BUFF_IDS`` by default), whatever the registry
-    holds now. Enemy Casts are read unfiltered, which every recorded pull has, so editing an encounter file's
-    ability IDs never leaves the recordings without that data type.
+    ``filters`` are ``ingest_report``'s filter arguments (``defensive_spell_ids``, ``offensive_spell_ids``,
+    ``enemy_cast_ids``, ``enemy_buffs``) and must name pages the recording holds. The callers that ingest the recorded
+    test fixtures pin the filters their older pages were recorded with (``tests/helpers/encounter/real_fixtures.py``),
+    so a registry or encounter-file edit never leaves them without a data type.
     """
     return await ingest_report(
         code,
@@ -84,5 +78,5 @@ async def ingest_recorded(
         store=store,
         cache=RawPageCache(Path(root)),
         offline=True,
-        defensive_spell_ids=defensive_spell_ids,
+        **filters,
     )

@@ -7,7 +7,7 @@ which fights have pages, and that the ingest is offline over those fights.
 
 from __future__ import annotations
 
-from khadbot.encounter.ingest import RECORDED_BUFF_IDS, ingest_recorded, recorded_fights, recorded_reports
+from khadbot.encounter.ingest import ingest_recorded, recorded_fights, recorded_reports
 from khadbot.encounter.ingest.recorded import is_recorded
 from khadbot.encounter.store import ParquetEventStore
 
@@ -52,10 +52,11 @@ async def test_ingest_recorded_is_offline_over_recorded_fights(tmp_path, monkeyp
 
     monkeypatch.setattr("khadbot.encounter.ingest.recorded.ingest_report", fake_ingest)
     store = ParquetEventStore(tmp_path / "events")
-    assert await ingest_recorded("REAL", tmp_path, store) == "result"
+    filters = {"defensive_spell_ids": [1, 2], "enemy_buffs": False}
+    assert await ingest_recorded("REAL", tmp_path, store, filters=filters) == "result"
     code, fights, kwargs = calls[0]
     assert (code, fights) == ("REAL", [3, 12])
     assert kwargs["offline"] is True
     assert kwargs["store"] is store
     assert kwargs["cache"].blobs.root == tmp_path
-    assert kwargs["defensive_spell_ids"] == RECORDED_BUFF_IDS
+    assert kwargs["defensive_spell_ids"] == [1, 2] and kwargs["enemy_buffs"] is False

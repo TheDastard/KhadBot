@@ -29,10 +29,10 @@ from khadbot.encounter.annotate import AnnotationCache
 from khadbot.encounter.config_files import load_cooldowns
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.ingest.fetch import RawPageCache
-from khadbot.encounter.ingest.recorded import RECORDED_BUFF_IDS
 from khadbot.encounter.records_store import RecordsStore
 from khadbot.encounter.store import ParquetEventStore
 from khadbot.jobs import JobContext
+from khadbot.jobs.run import default_filter_kwargs
 from khadbot.storage import LocalBlobStore
 from khadbot.wcl.client import WarcraftLogsClient
 from khadbot.wcl.replay import ReplayTransport
@@ -41,14 +41,6 @@ WCL_FIXTURES = FIXTURES / "wcl"
 FAKE_CLIENT_ID = "fake-client-id"
 FAKE_CLIENT_SECRET = "fake-client-secret-do-not-use"
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
-
-# What ``wiring.replay_fetch_filters`` gives ingest under replay: the filters the real recordings were fetched with.
-RECORDED_FILTERS = {
-    "defensive_spell_ids": list(RECORDED_BUFF_IDS),
-    "offensive_spell_ids": [],
-    "enemy_cast_ids": {},
-    "enemy_buffs": False,
-}
 
 # The filters SYNTH01's pages were recorded with: replay answers these and nothing else for it.
 SYNTH_FILTERS = {
@@ -105,8 +97,8 @@ class ReplayEnv:
 def replay_env(root: Path, client: WarcraftLogsClient, *, synthetic: bool) -> ReplayEnv:
     """
     Job stores under ``root`` with an empty raw cache and ``client`` (an entered replay client). ``synthetic`` uses
-    SYNTH01's encounter file, registries and recorded filters; otherwise the authored files and
-    ``RECORDED_FILTERS``, what wiring gives ingest under replay. Batching is off, as wiring turns it off under replay.
+    SYNTH01's encounter file, registries and recorded filters, fetched per pull (SYNTH01 has no recorded batch
+    streams); otherwise what a stock worker uses: the authored files, the configured filters and batching.
     """
     blobs = LocalBlobStore(root / "blobs")
     raw = RawPageCache(blobs)
@@ -124,11 +116,11 @@ def replay_env(root: Path, client: WarcraftLogsClient, *, synthetic: bool) -> Re
             cache=AnnotationCache(blobs),
             records_store=records,
         )
-        filters = SYNTH_FILTERS
+        filters, batch = SYNTH_FILTERS, False
     else:
         data = EncounterData(events, cache=AnnotationCache(blobs), records_store=records)
-        filters = RECORDED_FILTERS
+        filters, batch = default_filter_kwargs(), True
     context = JobContext(
-        data=data, store=events, cache=raw, client=client, filters=lambda: filters, batch=False, projector=None
+        data=data, store=events, cache=raw, client=client, filters=lambda: filters, batch=batch, projector=None
     )
     return ReplayEnv(context, raw, events, records)

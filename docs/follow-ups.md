@@ -91,9 +91,8 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **WCL approval for commercial use.** Confirm against the schema that ingest uses no database-point fields, and
   ask WCL before any paid tier, with the questions on storing and serving derived data.
 - **WCL's limit on filter length** is unknown; the defensive Buffs filter holds 95 IDs.
-- **Batched fetch gaps.** No fixture test shows batched frames equal per-pull frames (build batch streams from
-  the recorded pages and compare). Live ingests are batched too; record that in D55 or send them per pull. The
-  saving hasn't been measured through the shipped code path.
+- **Batched fetch gaps.** Live ingests are batched too; record that in D55 or send them per pull. The saving
+  hasn't been measured through the shipped code path.
 - **Filter Healing to `type in ("heal", "damage")`.** Saves about 20% of Healing's points and kept every record on
   the fixtures apart from one Buffs-filter artifact. Before setting it: probe the `in (...)` form live, pin recorded
   ingest to unfiltered Healing, and check an absorb defensive still shows from Buffs alone.
@@ -220,8 +219,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Scripts leave the Postgres pool open** (`scripts/dev/queue_smoke.py`), printing `PythonFinalizationError`.
 - **Test-user ID collisions aren't detected** (a hash into `-1` to `-(2**40)`); a check in `issue_session` would.
 - **WCL replay limits.** The point counter is per process; a short reset period confuses the budget until its next
-  sync; the live report hides fights only in metadata; a stock worker can't replay SYNTH01; replay never exercises
-  a registry change; `deploy/stack.env` has no replay settings.
+  sync; the live report hides fights only in metadata; a stock worker can't replay SYNTH01; a registry or encounter-file
+  edit makes replay refuse the changed spec until the fixtures are recorded again (points); no e2e spec opens
+  `H7z1fqDXjRTFnbtg` fights 10 and 15 in one request, so only unit tests replay a batch; `deploy/stack.env` has no
+  replay settings.
 - **E2E reports turn public after five minutes** when the cached "not readable" mark expires; let a test session's
   mark last its `--hours`.
 - **Not verified:** a real WCL sign-in through the dev loop; `dev:smoke` in CI.

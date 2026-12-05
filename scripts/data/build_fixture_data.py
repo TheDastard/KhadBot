@@ -16,7 +16,8 @@ seed runs, on a local directory instead of Postgres and a bucket: the pulls are 
 ``<out>/events``, the report metadata is stored in ``<out>/raw`` so the API can show titles, and each pull is digested,
 which fills the annotation cache (``<out>/annotated``) and the persisted pull records (``<out>/records``). Pages are
 read from the fixtures and never copied. Running it again skips pulls whose events are unchanged and finds the rest
-of the work cached.
+of the work cached. The pulls are ingested with the filters their older pages were recorded with
+(``RECORDED_FILTERS`` in ``tests/helpers/encounter/real_fixtures.py``), as the tests and the stack seed do.
 
 The synthetic SYNTH01 report is left out: it needs an encounter file and registries of its own that a served data
 directory cannot name, so only the stack seeds it. Needs the fixtures' Git LFS pages (``git lfs pull``); never calls
@@ -41,7 +42,12 @@ from khadbot.encounter.ingest import ingest_recorded, recorded_reports
 from khadbot.encounter.store import ParquetEventStore
 from khadbot.storage import local_blob_store
 
-DEFAULT_FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "encounter" / "wcl"
+REPO = Path(__file__).resolve().parents[2]
+DEFAULT_FIXTURES = REPO / "tests" / "fixtures" / "encounter" / "wcl"
+
+sys.path.insert(0, str(REPO / "tests"))  # tests/helpers is plain Python: the fixtures' pinned filters live there
+
+from helpers.encounter.real_fixtures import RECORDED_FILTERS  # noqa: E402
 
 
 async def build(fixtures: Path, out: Path, only: Sequence[str] = ()) -> list[str]:
@@ -70,7 +76,7 @@ async def build(fixtures: Path, out: Path, only: Sequence[str] = ()) -> list[str
     failures: list[str] = []
     for code in reports:
         wiring.raw_cache(blobs).write_report_meta(code, orjson.loads((fixtures / code / "report.json").read_bytes()))
-        result = await ingest_recorded(code, fixtures, store)
+        result = await ingest_recorded(code, fixtures, store, filters=RECORDED_FILTERS)
         failures += [f"{key}: {error}" for key, error in result.failed.items()]
         digested = 0
         for key in [*result.pulls, *result.skipped]:

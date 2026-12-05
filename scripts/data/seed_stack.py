@@ -52,6 +52,8 @@ def report_codes(fixtures: Path, only: list[str]) -> list[str]:
 
 async def seed_report(code: str, fixtures: Path, scratch: Path) -> list[str]:
     """Ingest, store the metadata and process every pull of one report. Returns the failures."""
+    from helpers.encounter.real_fixtures import RECORDED_FILTERS
+
     from khadbot import wiring
     from khadbot.encounter.ingest import ingest_recorded, ingest_report
     from khadbot.encounter.ingest.fetch import RawPageCache
@@ -94,7 +96,7 @@ async def seed_report(code: str, fixtures: Path, scratch: Path) -> list[str]:
             records_store=wiring.records_store(blobs),
         )
     else:
-        result = await ingest_recorded(code, fixtures, store)
+        result = await ingest_recorded(code, fixtures, store, filters=RECORDED_FILTERS)
         data = wiring.encounter_data(blobs)
 
     # The read models take the report title and roster from the stored metadata.

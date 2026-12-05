@@ -74,11 +74,19 @@ Each report directory has the full `report.json` (every fight), but only the lis
 offline ingest must pass `fight_ids`. `bossPercentage` was merged into each `report.json` afterwards
 (2026-10-11) from a live `fights { id bossPercentage }` query, when the report query started asking for it. Everything under a real report directory is stored in Git LFS (see
 `.gitattributes` here); run `git lfs pull` if the pages are pointer files. Pre-commit hooks skip these
-directories so the recorded bytes are never rewritten. Filters: `Buffs` uses the 17 cooldown-registry IDs from
-`config/registries/cooldowns.yaml`. Enemy `Casts` is recorded twice for Ula'tek pulls: unfiltered (`none`) and
-filtered to the encounter file's ability IDs, which is what an ingest with the current config fetches.
-`Threat` (Friendlies side) and everything else are unfiltered (`none`). They have no enemy `Buffs` (fetched since);
-offline ingest goes on without them.
+directories so the recorded bytes are never rewritten. Filters: `Threat` (Friendlies side) and every
+other data type without a filter are unfiltered (`none`). The filtered specs are recorded twice:
+
+- **Pinned** (the first recording): `Buffs` with the 17 cooldown IDs the registry held then (`3c12a331a193`), enemy
+  `Casts` unfiltered, no offensive or enemy `Buffs`. Offline ingest of the fixtures (unit tests, goldens, the stack
+  seed, `build_fixture_data.py`) uses these, through `RECORDED_FILTERS` in `tests/helpers/encounter/real_fixtures.py`,
+  so editing a registry or encounter file never changes them.
+- **Current** (recorded 2026-12-04 with `scripts/data/record_wcl_fixture.py`): defensive `Buffs` (`02b7a01829d3`),
+  offensive `Buffs` (`22b9f66e88ff`), enemy `Buffs` (`none`) and enemy `Casts` filtered to the encounter file
+  (`ca3cd3a332a0` for Ula'tek, `6f1318a83d96` for Nymrissa): what a stock ingest job asks for, which WCL replay
+  serves. `H7z1fqDXjRTFnbtg/batch/` holds the nine batched specs' streams for fights 10 and 15 together. A
+  registry or encounter-file edit changes these hashes; record the pulls again (`--dry-run` first lists what is
+  missing).
 
 | Pull | Outcome | Length | Why it is here |
 |---|---|---|---|

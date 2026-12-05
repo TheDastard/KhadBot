@@ -2,7 +2,8 @@
 tests/unit/encounter/ingest/test_batched_fetch.py
 
 Batched fetch: one paginated stream per small spec across several pulls, split by each row's ``fight`` into the
-per-pull cache entries. WCL is replaced by a stub client (no network); asyncio.sleep is patched.
+per-pull cache entries. WCL is replaced by a stub client (no network); asyncio.sleep is patched. On a recorded
+report, WCL replay serves the recorded streams, and their split rows equal the pages recorded per pull.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from collections.abc import Callable
 from unittest.mock import AsyncMock
 
 import pytest
+from helpers.encounter.real_fixtures import REAL_REPORTS, WCL_FIXTURES
 from helpers.encounter.synth import (
     FIXTURES,
     SYNTH_DEFENSIVE_COOLDOWN_IDS,
@@ -27,12 +29,15 @@ from khadbot.encounter.ingest.fetch import (
     fetch_batch,
     fetch_batches,
     fetch_pull,
+    specs_for,
 )
 from khadbot.encounter.ingest.normalize import parse_report_meta
 from khadbot.encounter.models import FetchSpec, Pull
 from khadbot.encounter.store import ParquetEventStore
+from khadbot.jobs.run import default_filter_kwargs
 from khadbot.storage import join_key
-from khadbot.wcl.client import WarcraftLogsAPIError
+from khadbot.wcl.client import WarcraftLogsAPIError, WarcraftLogsClient
+from khadbot.wcl.replay import ReplayTransport
 
 CODE = "ABC123"
 CFG = EncounterConfig()
@@ -424,3 +429,47 @@ class TestIngestReport:
         result = await ingest_report(SYNTH, client=client, offline=True, **kwargs)
         assert client.calls == []
         assert len(result.failed) == 2
+
+
+# ---------------------------------------------------------------------------
+# A recorded report: batched rows against the pages recorded per pull
+# ---------------------------------------------------------------------------
+
+BATCHED_REAL = "H7z1fqDXjRTFnbtg"  # fights 10 (37 s) and 15 (618 s) have recorded batch streams
+
+
+@pytest.mark.skipif(BATCHED_REAL not in REAL_REPORTS, reason="recorded fixtures need `git lfs pull`")
+async def test_recorded_batch_streams_split_into_the_rows_recorded_per_pull(tmp_path):
+    recorded = RawPageCache(WCL_FIXTURES)
+    pulls = [
+        p for p in parse_report_meta(BATCHED_REAL, recorded.report_meta(BATCHED_REAL))[0] if p.fight_id in (10, 15)
+    ]
+    filters = default_filter_kwargs()
+    specs = {
+        p.fight_id: [
+            s
+            for s in specs_for(
+                filters["defensive_spell_ids"],
+                filters["enemy_cast_ids"].get(p.encounter_id),
+                filters["offensive_spell_ids"],
+            )
+            if s.key in BATCHED_SPEC_KEYS
+        ]
+        for p in pulls
+    }
+    cache = RawPageCache(tmp_path)
+    client = WarcraftLogsClient("fake-client-id", "fake-secret", transport=ReplayTransport(WCL_FIXTURES))
+    async with client:
+        truncated = await fetch_batches(client, cache, BATCHED_REAL, pulls, specs)
+
+    assert truncated == {}
+    assert {s.key for s in specs[10]} == BATCHED_SPEC_KEYS
+    compared = 0
+    for pull in pulls:
+        for spec in specs[pull.fight_id]:
+            assert recorded.is_complete(BATCHED_REAL, pull.fight_id, spec), (pull.pull_key, spec.key)
+            batched = [row for page in cache.pages(BATCHED_REAL, pull.fight_id, spec) for row in page["data"]]
+            per_pull = [row for page in recorded.pages(BATCHED_REAL, pull.fight_id, spec) for row in page["data"]]
+            assert batched == per_pull, (pull.pull_key, spec.key)
+            compared += len(per_pull)
+    assert compared > 1000  # every spec but fight 10's Interrupts has rows

@@ -2,9 +2,10 @@
 tests/unit/jobs/test_queue_replay.py
 
 Ingest and live watch through the queue (procrastinate's in-memory connector) with WCL answered by replay: a recorded
-report gives the same events as its offline ingest; a low replay limit sends an ingest to ``waiting_budget`` and it
-completes once the window resets; a live report's fights are each ingested once; wiring gives ingest the recorded
-fetch shape only under replay. Nothing leaves the machine: every test runs under a socket guard.
+report gives the same events as its offline ingest with the same filters; an ingest of two recorded pulls in one job
+is batched and served from their recorded streams; a low replay limit sends an ingest to ``waiting_budget`` and it
+completes once the window resets; a live report's fights are each ingested once; ingest jobs use the configured
+filters and batching with or without replay. Nothing leaves the machine: every test runs under a socket guard.
 """
 
 from __future__ import annotations
@@ -12,12 +13,11 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
-from helpers.encounter.real_fixtures import REAL_REPORTS, ingest_fixture
+from helpers.encounter.real_fixtures import REAL_REPORTS
 from helpers.jobs.budget import MovableClock, budget_config
 from helpers.jobs.memory_backends import MemoryBudgetBackend, MemoryJobBackend, memory_watch_store
 from helpers.jobs.watch import FakeResolver
 from helpers.wcl.replay import (
-    RECORDED_FILTERS,
     SYNTH_FILTERS,
     WCL_FIXTURES,
     guard_network,
@@ -43,6 +43,7 @@ from khadbot.wcl.replay import ReplayTransport
 
 CONFIG = QueueConfig(max_retries=1, retry_backoff_s=0, progress_interval_s=0.01)
 SMALLEST_REAL = "QkVa6GHRK8yfrTbw"  # one pull, about 10 MB of pages
+BATCHED_REAL = "H7z1fqDXjRTFnbtg"  # fights 10 and 15 have recorded batch streams
 
 
 @pytest.fixture(autouse=True)
@@ -71,12 +72,11 @@ async def drain(queue: JobQueue, jobs: MemoryJobBackend, rounds: int = 12) -> No
     raise AssertionError("jobs are still queued or running")
 
 
-async def offline_hashes(code: str, tmp_path, **filters) -> dict[str, str | None]:
+async def offline_hashes(code: str, tmp_path, fights: list[int] | None = None) -> dict[str, str | None]:
+    """The events of an offline ingest of the recorded pages with the filters a replayed ingest of ``code`` uses."""
     store = ParquetEventStore(tmp_path / "offline")
-    if code == "SYNTH01":
-        result = await ingest_report(code, store=store, cache=RawPageCache(WCL_FIXTURES), offline=True, **SYNTH_FILTERS)
-    else:
-        result = await ingest_fixture(code, store)
+    filters = SYNTH_FILTERS if code == "SYNTH01" else default_filter_kwargs()
+    result = await ingest_report(code, fights, store=store, cache=RawPageCache(WCL_FIXTURES), offline=True, **filters)
     assert not result.failed
     return {p.pull_key: store.events_hash(p.pull_key) for p in store.pulls(code)}
 
@@ -108,8 +108,39 @@ async def test_a_replayed_ingest_through_the_queue_gives_the_offline_events(code
     assert {r.kind.value: r.state for r in jobs.rows.values()}["ingest"] is JobState.DONE
     assert all(r.state is JobState.DONE for r in jobs.rows.values()), [r.error_message for r in jobs.rows.values()]
     replayed = {p.pull_key: env.events.events_hash(p.pull_key) for p in env.events.pulls(code)}
-    assert replayed == await offline_hashes(code, tmp_path)
+    assert replayed == await offline_hashes(code, tmp_path, None if code == "SYNTH01" else [14])
     assert jobs.rows[job.id].points_spent is not None and jobs.rows[job.id].points_spent > 0
+
+
+class CountingReplay(ReplayTransport):
+    """A replay transport that keeps the fight IDs of every events request it answers."""
+
+    def __init__(self, root) -> None:
+        super().__init__(root)
+        self.events_fights: list[list[int]] = []
+
+    def _events(self, code: str, meta: dict, variables: dict) -> bytes:
+        answer = super()._events(code, meta, variables)
+        self.events_fights.append(sorted(variables["fightIDs"]))
+        return answer
+
+
+@pytest.mark.skipif(BATCHED_REAL not in REAL_REPORTS, reason="recorded fixtures need `git lfs pull`")
+async def test_two_pulls_in_one_job_are_fetched_batched_from_their_recorded_streams(tmp_path, caplog):
+    transport = CountingReplay(WCL_FIXTURES)
+    async with replay_client(transport) as client:
+        env = replay_env(tmp_path / "env", client, synthetic=False)
+        queue, jobs = make_queue(env.context)
+        async with queue.open():
+            await queue.enqueue(IngestReport(code=BATCHED_REAL, fights=[10, 15]))
+        await drain(queue, jobs)
+
+    assert all(r.state is JobState.DONE for r in jobs.rows.values()), [r.error_message for r in jobs.rows.values()]
+    batched = [f for f in transport.events_fights if len(f) > 1]
+    assert len(batched) == 9 and all(f == [10, 15] for f in batched)  # one recorded page per batched spec
+    assert "falling back per pull" not in caplog.text
+    replayed = {p.pull_key: env.events.events_hash(p.pull_key) for p in env.events.pulls(BATCHED_REAL)}
+    assert replayed == await offline_hashes(BATCHED_REAL, tmp_path, [10, 15])
 
 
 async def test_an_unrecorded_report_fails_the_ingest_as_wcl_would(tmp_path):
@@ -215,10 +246,11 @@ def clean_env(monkeypatch):
 def test_ingest_uses_the_configured_fetch_shape_without_replay(clean_env):
     ctx = JobContext()
     assert ctx.batch is True and ctx.filters() == default_filter_kwargs()
-    assert wiring.wcl_replay() is None and wiring.replay_fetch_filters() is None
+    assert wiring.wcl_replay() is None
 
 
-def test_under_replay_ingest_asks_for_the_recorded_filters_per_pull(clean_env):
+def test_under_replay_ingest_uses_the_same_configured_fetch_shape(clean_env):
     clean_env.setenv("KHADBOT_WCL_REPLAY", str(WCL_FIXTURES))
     ctx = JobContext()
-    assert ctx.batch is False and dict(ctx.filters()) == RECORDED_FILTERS
+    assert wiring.wcl_replay() is not None
+    assert ctx.batch is True and ctx.filters() == default_filter_kwargs()

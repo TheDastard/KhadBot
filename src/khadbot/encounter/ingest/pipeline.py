@@ -172,8 +172,7 @@ async def fetch_report(
     ``token_provider`` makes every WCL request use a signed-in user's token and ``points_spent`` count the user's
     budget; the report metadata records that a user token fetched it. Without it ingest uses the app token.
 
-    ``batch=False`` fetches every spec per pull, with no cross-fight requests: the shape recorded reports were fetched
-    in, which WCL replay answers.
+    ``batch=False`` fetches every spec per pull, with no cross-fight requests.
 
     ``on_pulls`` is called once with the pulls this call fetches, as soon as the report metadata names them and before
     any page is requested, so a job can describe its pulls (encounter, difficulty) while they load.

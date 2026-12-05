@@ -485,7 +485,6 @@ class TestWclReplayAnnouncement:
             main(["api"])
         run.assert_called_once()
         assert f"WCL replay is on: WCL data requests are answered from {tmp_path}" in caplog.text
-        assert "recorded fetch filters, per pull" in caplog.text
 
     def test_a_missing_directory_stops_the_process(self, _env, tmp_path):
         _env.setenv("KHADBOT_WCL_REPLAY", str(tmp_path / "missing"))

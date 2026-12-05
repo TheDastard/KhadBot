@@ -15,7 +15,7 @@ import io
 import polars as pl
 import pytest
 import zstandard
-from helpers.encounter.real_fixtures import REAL_REPORTS, WCL_FIXTURES, fixture_fights
+from helpers.encounter.real_fixtures import REAL_REPORTS, RECORDED_FILTERS, WCL_FIXTURES, fixture_fights
 from helpers.storage.s3 import BUCKET, REGION, moto_s3_store, stored_keys
 
 from khadbot import wiring
@@ -23,7 +23,7 @@ from khadbot.config import StorageBackend, StorageConfig
 from khadbot.encounter.annotate import AnnotationCache
 from khadbot.encounter.config_files import load_cooldowns
 from khadbot.encounter.digest import build_digest
-from khadbot.encounter.ingest import RECORDED_BUFF_IDS, ingest_report
+from khadbot.encounter.ingest import ingest_report
 from khadbot.encounter.store import ParquetEventStore
 from khadbot.storage import CompressedBlobStore, LocalBlobStore, default_blob_store
 from khadbot.storage.s3 import S3BlobStore
@@ -152,7 +152,7 @@ def test_offline_ingest_and_digest_through_s3(moto_s3, s3_env):
             store=wiring.event_store(),
             cache=wiring.raw_cache(),
             offline=True,
-            defensive_spell_ids=RECORDED_BUFF_IDS,
+            **RECORDED_FILTERS,
         )
     )
     assert not result.failed, result.failed

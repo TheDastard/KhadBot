@@ -19,7 +19,6 @@ from khadbot.encounter.ingest.process import (
     process_pull_events,
 )
 from khadbot.encounter.ingest.recorded import (
-    RECORDED_BUFF_IDS,
     ingest_recorded,
     recorded_fights,
     recorded_reports,
@@ -27,7 +26,6 @@ from khadbot.encounter.ingest.recorded import (
 
 __all__ = [
     "NORMALIZE_VERSION",
-    "RECORDED_BUFF_IDS",
     "EventsOutcome",
     "FetchedReport",
     "PullNotFetchedError",

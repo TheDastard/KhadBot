@@ -63,7 +63,6 @@ __all__ = [
     "UserAuthUnavailableError",
     "UserTokenResolver",
     "UserTokenSource",
-    "configured_filter_kwargs",
     "default_filter_kwargs",
     "default_token_resolver",
     "process_specs_for",
@@ -218,11 +217,6 @@ def default_filter_kwargs() -> dict:
     )
 
 
-def configured_filter_kwargs() -> Mapping[str, Any]:
-    """The fetch filters ingest jobs use: the recorded ones under WCL replay (``wiring``), else the configured ones."""
-    return wiring.replay_fetch_filters() or default_filter_kwargs()
-
-
 @dataclass
 class JobContext:
     """
@@ -235,8 +229,8 @@ class JobContext:
     cache: RawPageCache | None = None  # where ingest writes raw pages and process reads them; None is the wired cache
     findings: FindingsStore | None = None
     client: WarcraftLogsClient | None = None  # None: ingest opens one from the app credentials when it needs WCL
-    filters: Callable[[], Mapping[str, Any]] = configured_filter_kwargs
-    batch: bool = field(default_factory=lambda: wiring.batch_fetch())  # off under WCL replay: fetch per pull
+    filters: Callable[[], Mapping[str, Any]] = default_filter_kwargs
+    batch: bool = True  # the small specs of several pulls in one request each (fetch_batches)
     resolver: TokenResolver = field(default_factory=lambda: default_token_resolver())
     projector: ReadModelProjector | None = field(default_factory=wiring.read_model_projector)
     # Where a review writes each model call's tokens, and whom the rows are for (``jobs.usage``). The queue fills
