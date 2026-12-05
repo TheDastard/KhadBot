@@ -35,8 +35,11 @@ for a boss filed under another instance.
 2. Wait for the user's go-ahead on which reports and fights to ingest.
 3. Ingest before any encounter file for these IDs exists (every enemy cast is fetched only then). Run it in the
    background: `uv run python main.py ingest <code> [--fights ...]`. Report the points it spent.
-4. Note per boss: encounter ID as stored, fights, kills, furthest progress. Hold any boss whose testing hasn't
-   finished; the user says when.
+4. Note per boss: encounter ID as stored, fights, kills, furthest progress, and whether the report flags the boss
+   (keep the brief's matching line). Hold any boss whose testing hasn't finished; the user says when.
+5. A report uploaded live grows during the night. To follow it, check `list_report_fights.py` about hourly (a
+   session cron job), and ingest each boss once it has a kill or a later boss has started. Run
+   `ingest <code> --refresh-meta` first: ingest reads the fight list from the cache and doesn't see newer fights.
 
 ## 3. Scaffold the raid
 

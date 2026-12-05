@@ -48,19 +48,25 @@ uv run python scripts/data/dump_journal.py --instance 1327 --instance 1328   # o
    players, enemy casts with timings, auras on players, enemy units with spawn times and lowest health, and deaths.
    `digest <code> <fight> --unregistered` lists the damage no file registers yet.
 
+A report still being logged (a testing night uploaded live) grows as the night goes on, and ingest reads its fight
+list from the cache. Run `ingest <code> --refresh-meta` before ingesting fights added since the last ingest, or they
+are reported as not found. Ingest a boss once its testing is over: a kill, or a later boss has started.
+
 ## How PTR data differs from live
 
-Measured on the Worldcore's first Heroic testing night (`26GPx4n7ChL9K8Tp`, build 12.2.0).
+Measured on the Worldcore's first two Heroic testing nights (`26GPx4n7ChL9K8Tp` and `mzYRfPraFW94Xh2N`, build
+12.2.0).
 
 | Area | PTR | Effect on drafting |
 |---|---|---|
 | Zone and encounter IDs | Until WCL adds the raid, its reports have no zone and the journal's IDs (3540 to 3543); after, a PTR zone (60, "The Worldcore (PTR)") and encounter IDs offset by 50000 (53540 to 53543), on earlier reports too | Files go under `<ptr zone>-<slug>/` with the PTR IDs. Pulls ingested before WCL added the raid keep the old IDs until `ingest <code> --refresh-meta` |
-| Boss actor | No actor has WCL's `Boss` sub-type | `boss_cast`, `boss_aura_applied` and `boss_hp_below` triggers never fire, every pull stays in its first phase, digests have no aggro section and read boss health as 100%. Check triggers by passing the boss actor by hand in a script |
+| Boss actor | On the first night's report no actor has WCL's `Boss` sub-type, even when rechecked a day later; the second night's report flags every boss | Check each report's actors. Without the flag, `boss_cast`, `boss_aura_applied` and `boss_hp_below` triggers never fire, every pull stays in its first phase, digests have no aggro section and read boss health as 100%. Check triggers by passing the boss actor by hand in a script |
 | Phases | WCL reports none | `wcl_phase` triggers can't be used |
 | Boss names | WCL may use a placeholder: Azhemoth is "Azerite Elemental" | Name the file from the journal |
 | Spell IDs | The logs often use other IDs than the journal: on Azhemoth a dozen abilities, on Keth'rezar Abyssal Crush under 5 IDs | Every ID in a file comes from the logs; match journal abilities by name and behaviour, list mismatches in follow-ups |
 | Difficulty | Testing is mostly Heroic, one window per boss, sometimes ending without a kill | Entries list `difficulties: [heroic]`; what no pull reached gets no entry |
 | Raid size | Groups change mid-night: one Vixilath pull logged 11 players, the others 26 | Note such pulls; their counts don't compare |
+| Player names | Some adds are logged under a player's name (The Oracle's Phantasms) | Never quote an NPC name that looks like a character's; compare repo text against `actors.parquet` player names |
 | Player abilities | New class sets show up beside boss mechanics (Shadow Conduit Totem is a Restoration Shaman set bonus) | Check an unfamiliar ability's source before treating it as a mechanic |
 
 ## What a draft is
@@ -84,4 +90,4 @@ Measured on the Worldcore's first Heroic testing night (`26GPx4n7ChL9K8Tp`, buil
 ## Open questions
 
 - Whether WCL keeps the 5xxxx encounter IDs on PTR reports after the raid goes live.
-- Whether WCL flags PTR bosses later in testing.
+- Whether WCL flags the bosses on reports uploaded before it began flagging them.

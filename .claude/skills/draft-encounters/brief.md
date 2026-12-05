@@ -27,11 +27,12 @@ is guessed. [The raid never killed it (<n> wipes).]
   Never ingest, never call WCL, never call a paid model, never browse the web.
 - Report `<code>`, <difficulty>, fights <fights> (<n> pulls, <kills>, about <minutes> minutes). The stored pulls
   carry encounter ID <stored id>, so the file is `<stored id>-<slug>.yaml` with zone `<zone>`.
-- Read `docs/encounter/ptr-drafting.md`, "How PTR data differs from live". In short: WCL marks no actor as the boss,
-  so `boss_cast`, `boss_aura_applied` and `boss_hp_below` triggers never fire and the digest has no aggro section.
-  Keep the right triggers, check them with the boss actor supplied by hand in a script, and note it in follow-ups.
-  Don't change the engine.
-- Every enemy cast was fetched, so offline data is complete for any ability you add. Enemy buffs are not fetched.
+- Read `docs/encounter/ptr-drafting.md`, "How PTR data differs from live". [This report flags the boss, so boss
+  triggers, boss health and aggro work.] [This report marks no actor as the boss, so `boss_cast`,
+  `boss_aura_applied` and `boss_hp_below` triggers never fire and the digest has no aggro section. Keep the right
+  triggers, check them with the boss actor supplied by hand in a script, and note it in follow-ups.] Don't change
+  the engine.
+- Every enemy cast and enemy buff was fetched, so offline data is complete for any ability you add.
 - Dungeon Journal for build <build>: `<journal file>` (section tree, spell IDs, difficulties, icon flags;
   `$s1`-style values are unresolved). Raw tables are in `<journal dir>\raw\`.
 - **The journal's spell IDs are often not the IDs WCL records.** Match by name and behaviour; every ability ID in
@@ -40,7 +41,8 @@ is guessed. [The raid never killed it (<n> wipes).]
 - Journal text rule (`docs/game-art.md`, "Game client data and Blizzard's terms"): use the journal to understand
   each ability and its intended response, never copy its text into the repo. Descriptions and comments are your own
   words.
-- Never name a player from the logs anywhere in the repo; say "two players", "the tank".
+- Never name a player from the logs anywhere in the repo; say "two players", "the tank". Some adds are logged
+  under a player's name: never quote an NPC name that looks like a character's.
 
 ## Read first
 `CLAUDE.md`; `.claude/rules/encounter.md`, `git-commits.md`, `docs.md`; `docs/encounter/ptr-drafting.md`,
