@@ -339,7 +339,7 @@
     {
       "type": "timeseries",
       "title": "Job outcomes",
-      "description": "job.finish and job.settled lines by outcome: done, failed, retrying, cancelled, interrupted, waiting_budget, gone, awaiting_children. An ingest that waited for its process jobs logs awaiting_children, then its final state as job.settled.",
+      "description": "job.finish and job.settled lines by outcome: done, failed, retrying, cancelled, interrupted, waiting_budget, gone, awaiting_children. An ingest that waited for its process jobs logs awaiting_children, then its final state as job.settled. The recovered series count job.recovered lines: jobs a worker took back from a dead worker, by what became of them (retrying, failed, cancelled).",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -355,6 +355,17 @@
           "editorMode": "code",
           "queryType": "range",
           "legendFormat": "{{outcome}}"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "B",
+          "expr": "sum by (outcome) (count_over_time({env=~\"$env\"} | event=\"job.recovered\" | json outcome=\"outcome\" [$__auto]))",
+          "editorMode": "code",
+          "queryType": "range",
+          "legendFormat": "recovered ({{outcome}})"
         }
       ],
       "fieldConfig": {
