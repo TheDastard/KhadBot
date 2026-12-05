@@ -21,6 +21,8 @@ encounter file's header comment points to it. The rules for items are the same a
 - **PTR data.** Every file is drafted from Heroic PTR logs of build 12.2.0 (`26GPx4n7ChL9K8Tp`,
   `mzYRfPraFW94Xh2N`) and the 12.2.0.71269 Dungeon Journal. Recheck every entry against live logs: tuning, timings
   and spell IDs may change before release.
+- **Xal'atath has no encounter file.** She (journal encounter 3547) was not tested on the PTR, so no logs exist to
+  draft her from. Draft her file from the first logs that include her, live or PTR.
 - **Journal text.** The full journal text is kept under `KHADBOT_DATA_DIR/journal/12.2.0.71269/` while the files are
   drafted (`docs/game-art.md`, "Game client data and Blizzard's terms"); delete it once they are.
 
