@@ -1,17 +1,20 @@
 """
 tests/integration/hosted/test_usage_pg.py
 
-The usage ledger on real Postgres (migration 0008): rows round-trip, a job's WCL spend is written once, the guild
-comes from ``reports.guild_id`` when the caller names none, totals group by user, guild and kind, and an ingest job run
-by a worker leaves one WCL row that matches its ``jobs.points_spent``.
+The usage ledger on real Postgres (migration 0008): the ledger contract (tests/helpers/jobs/usage_contract.py) over the
+``usage`` table, an ingest job run by a worker leaves one WCL row that matches its ``jobs.points_spent``, and a review
+job writes its findings and usage rows to Postgres.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 
+import pytest
+from helpers.db.seed import PostgresSeed
 from helpers.jobs.budget import CountingWclClient
 from helpers.jobs.synth_queue import synth_env
+from helpers.jobs.usage_contract import UsageLedgerContract
 from procrastinate.testing import InMemoryConnector
 
 from khadbot.config import QueueConfig
@@ -19,13 +22,13 @@ from khadbot.db import migrate
 from khadbot.jobs import IngestReport
 from khadbot.jobs.queue import JobQueue
 from khadbot.jobs.status import JobStore, PostgresJobBackend
-from khadbot.jobs.usage import LlmUsage, PostgresUsageLedger, llm_entry, wcl_entry
+from khadbot.jobs.usage import PostgresUsageLedger
 from khadbot.jobs.watch_store import PostgresWatchBackend, WatchStore
 
 EPOCH = datetime(2020, 1, 1, tzinfo=UTC)
 
 
-def seed(conn) -> None:
+def seed_rows(conn) -> None:
     conn.execute(
         "INSERT INTO users (id, wcl_user_id, name, created_at, last_login_at)"
         " VALUES ('u1', 1, 'One', now(), now()), ('u2', 2, 'Two', now(), now())"
@@ -33,42 +36,19 @@ def seed(conn) -> None:
     conn.execute("INSERT INTO reports (code, guild_id) VALUES ('GUILDED', 77), ('LONER', NULL)")
 
 
-def test_rows_round_trip_and_a_jobs_wcl_spend_is_written_once(pool):
+@pytest.fixture
+def ledger(pool) -> PostgresUsageLedger:
     migrate(pool)
-    ledger = PostgresUsageLedger(pool)
-    with pool.connection() as conn:
-        seed(conn)
-        conn.execute(
-            "INSERT INTO jobs (id, kind, report_code, auth_kind, spec, created_at, updated_at) "
-            "VALUES ('j1', 'ingest', 'GUILDED', 'app', '{}', now(), now())"
-        )
-
-    assert ledger.record(wcl_entry(30.5, job_id="j1", user_id="u1", report_code="GUILDED"))
-    assert not ledger.record(wcl_entry(30.5, job_id="j1", user_id="u1", report_code="GUILDED"))  # a repeat settlement
-    assert ledger.record(llm_entry("claude-sonnet-5-5", LlmUsage(input_tokens=1000, output_tokens=100), job_id="j1"))
-
-    with pool.connection() as conn:
-        rows = conn.execute("SELECT kind, wcl_points, guild_id, cost_usd FROM usage ORDER BY id").fetchall()
-    assert [r[0] for r in rows] == ["wcl", "llm"]
-    assert rows[0][1] == 30.5 and rows[0][2] == 77  # the guild came from reports.guild_id
-    assert rows[1][3] is not None and rows[1][3] > 0
+    return PostgresUsageLedger(pool)
 
 
-def test_totals_group_by_user_guild_and_kind(pool):
-    migrate(pool)
-    ledger = PostgresUsageLedger(pool)
-    with pool.connection() as conn:
-        seed(conn)
-    ledger.record(wcl_entry(30, user_id="u1", report_code="GUILDED"))
-    ledger.record(wcl_entry(12, user_id="u2", report_code="LONER"))
-    ledger.record(llm_entry("claude-sonnet-5-5", LlmUsage(input_tokens=1_000_000, output_tokens=0), user_id="u1"))
+@pytest.fixture
+def seed(ledger, pool) -> PostgresSeed:
+    return PostgresSeed(pool)
 
-    assert {t.key: t.wcl_points for t in ledger.totals(EPOCH, "user")} == {"u1": 30, "u2": 12}
-    by_guild = {t.key: t for t in ledger.totals(EPOCH, "guild")}
-    assert by_guild["77"].wcl_points == 30 and by_guild["(none)"].calls == 2
-    by_kind = {t.key: t for t in ledger.totals(EPOCH, "kind")}
-    assert by_kind["wcl"].wcl_points == 42 and by_kind["llm"].cost_usd > 0
-    assert ledger.totals(datetime(2999, 1, 1, tzinfo=UTC), "kind") == []
+
+class TestUsageLedger(UsageLedgerContract):
+    pass
 
 
 async def test_an_ingest_job_leaves_one_wcl_row_matching_its_points(pool, tmp_path):
@@ -76,7 +56,7 @@ async def test_an_ingest_job_leaves_one_wcl_row_matching_its_points(pool, tmp_pa
     env = synth_env(tmp_path)
     env.context.client = CountingWclClient(15.0)  # type: ignore[assignment]
     with pool.connection() as conn:
-        seed(conn)
+        seed_rows(conn)
     ledger = PostgresUsageLedger(pool)
     queue = JobQueue(
         JobStore(PostgresJobBackend(pool)),
@@ -116,7 +96,7 @@ async def test_a_review_job_writes_findings_and_usage_rows_to_postgres(pool, tmp
     env.context.findings = PostgresFindingsStore(pool)
     await fetch_and_normalize(IngestReport(code="SYNTH01", offline=True), env.context)
     with pool.connection() as conn:
-        seed(conn)
+        seed_rows(conn)
     queue = JobQueue(
         JobStore(PostgresJobBackend(pool)),
         InMemoryConnector(),

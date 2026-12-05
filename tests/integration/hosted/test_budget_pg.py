@@ -1,9 +1,10 @@
 """
 tests/integration/hosted/test_budget_pg.py
 
-The WCL budget on real Postgres (migration 0006): the state round-trips through the ``wcl_budget`` row, and two
-workers, each with its own connection pool and ``BudgetManager``, draining one queue of ingest requests at the same
-time never hold more than the usable bucket, never grant a job twice, and serve every job in the end.
+The WCL budget on real Postgres (migration 0006): the budget contract (tests/helpers/jobs/budget_contract.py) over the
+``wcl_budget`` row, which stays one row, and two workers, each with its own connection pool and ``BudgetManager``,
+draining one queue of ingest requests at the same time never hold more than the usable bucket, never grant a job
+twice, and serve every job in the end.
 """
 
 from __future__ import annotations
@@ -12,38 +13,41 @@ import asyncio
 import random
 from collections import deque
 
+import pytest
+from helpers.db.seed import PostgresSeed
 from helpers.jobs.budget import FakeReader, MovableClock, budget_config
+from helpers.jobs.budget_contract import BudgetContract
 
 from khadbot.db import migrate, open_pool
 from khadbot.jobs import budget
 from khadbot.jobs.budget import Ask
-from khadbot.jobs.budget_store import BudgetManager, PostgresBudgetBackend, RateLimitReading
+from khadbot.jobs.budget_store import BudgetManager, PostgresBudgetBackend
 
 
-def test_the_state_round_trips_through_the_row(pool):
+@pytest.fixture
+def backend(pool) -> PostgresBudgetBackend:
     migrate(pool)
-    clock = MovableClock()
-    manager = BudgetManager(PostgresBudgetBackend(pool), budget_config(), clock=clock, reader=FakeReader())
+    return PostgresBudgetBackend(pool)
 
+
+@pytest.fixture
+def seed(backend, pool) -> PostgresSeed:
+    return PostgresSeed(pool)
+
+
+class TestBudgetManager(BudgetContract):
+    pass
+
+
+def test_the_state_is_one_row(backend, pool):
     async def go():
+        manager = BudgetManager(backend, budget_config(), reader=FakeReader())
         await manager.sync()
-        await manager.request(Ask(job_id="a", report_code="R", user_id=None, points=50, asked_at=clock()))
-        await manager.settle("a", 31.5)
-        return await manager.state()
+        await manager.request(Ask(job_id="a", report_code="R", points=50, asked_at=MovableClock()()))
 
-    state = asyncio.run(go())
-    assert state.bucket.limit_per_hour == 1000 and state.bucket.spent == 31.5
-    assert state.reservations[0].actual == 31.5
+    asyncio.run(go())
     with pool.connection() as conn:
         assert conn.execute("SELECT count(*) FROM wcl_budget").fetchone()[0] == 1
-
-
-def test_guild_of_reads_the_reports_table(pool):
-    migrate(pool)
-    with pool.connection() as conn:
-        conn.execute("INSERT INTO reports (code, guild_id) VALUES ('GUILDED', 77)")
-    backend = PostgresBudgetBackend(pool)
-    assert backend.guild_of("GUILDED") == "77" and backend.guild_of("NOPE") is None
 
 
 def test_two_workers_draining_a_queue_never_over_reserve(pool, database_url, schema_name):
@@ -99,17 +103,3 @@ def test_two_workers_draining_a_queue_never_over_reserve(pool, database_url, sch
     assert 0 < peak <= usable
     assert sorted(granted) == sorted(f"j{i}" for i in range(40))
     assert duplicates == []
-
-
-def test_a_sync_moves_the_limit_without_a_deploy(pool):
-    migrate(pool)
-    reader = FakeReader(limit=3600)
-    manager = BudgetManager(PostgresBudgetBackend(pool), budget_config(), reader=reader)
-
-    async def go():
-        await manager.sync()
-        reader.reading = RateLimitReading(10800, 0, 3600)  # a Gold subscription: 3x
-        await manager.sync()
-        return await manager.state()
-
-    assert asyncio.run(go()).bucket.limit_per_hour == 10800

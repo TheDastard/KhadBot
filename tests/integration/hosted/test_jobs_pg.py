@@ -3,7 +3,8 @@ tests/integration/hosted/test_jobs_pg.py
 
 The ``jobs`` table against a real database: the same contract the in-memory backend passes
 (tests/helpers/jobs/store_contract.py), plus what only Postgres does: the migration's constraints, a NOTIFY listener
-that receives each change in commit order, and two writers racing to start an ingest of one report.
+that receives each change in commit order, two writers racing to start an ingest of one report, and racing review
+claims for the last slot of a quota.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
 import pytest
+from helpers.db.seed import PostgresSeed
 from helpers.jobs.store_contract import (  # noqa: F401 - collected here
     TestActiveProcess,
     TestCancel,
@@ -22,8 +24,11 @@ from helpers.jobs.store_contract import (  # noqa: F401 - collected here
     TestClaimIngest,
     TestLifecycle,
     TestRequestId,
+    TestReviews,
+    TestRows,
     TestVisitorIngests,
     ingest,
+    review,
 )
 from helpers.jobs.store_contract import TestEvents as ContractEvents
 
@@ -35,6 +40,16 @@ from khadbot.jobs.status import JobState, JobStore, PostgresJobBackend
 def store(pool) -> JobStore:
     migrate(pool)
     return JobStore(PostgresJobBackend(pool))
+
+
+@pytest.fixture
+def seed(store, pool) -> PostgresSeed:
+    return PostgresSeed(pool)
+
+
+@pytest.fixture
+def duplicate_key() -> type[Exception]:
+    return psycopg.errors.UniqueViolation
 
 
 # psycopg's async connections (the listener) cannot run on the Proactor loop that Windows tests default to.
@@ -130,54 +145,16 @@ class TestSharedListener:
 
 
 class TestReviewClaims:
-    """``claim_review`` against Postgres: the quota counts SQL rows, and a per-user lock serializes racing requests."""
+    """A per-user lock serializes racing ``claim_review`` requests across threads."""
 
-    @staticmethod
-    def review(job_id: str, user: str, pull: str = "ABC:1"):
-        from khadbot.jobs import ReviewPull
-        from khadbot.jobs.status import JobKind, NewJob
-
-        return NewJob(
-            id=job_id,
-            kind=JobKind.REVIEW,
-            report_code=pull.rpartition(":")[0],
-            pull_key=pull,
-            requested_by=user,
-            spec=ReviewPull(pull_key=pull).model_dump(mode="json"),
-        )
-
-    @staticmethod
-    def users(pool, *ids: str) -> None:
-        with pool.connection() as conn:
-            for n, uid in enumerate(ids, start=1):
-                conn.execute(
-                    "INSERT INTO users (id, wcl_user_id, name, created_at, last_login_at)"
-                    " VALUES (%s, %s, %s, now(), now())",
-                    (uid, n, uid),
-                )
-
-    async def test_the_quota_is_enforced_refunded_and_shared_findings_cost_nothing(self, store, pool):
+    async def test_racing_requests_cannot_both_take_the_last_slot(self, store, seed):
         from datetime import UTC, datetime, timedelta
 
-        self.users(pool, "u1", "u2")
-        since = datetime.now(UTC) - timedelta(hours=24)
-        first = await store.claim_review(self.review("r1", "u1", "ABC:1"), limit=1, since=since)
-        assert first.created and len(first.counted) == 1
-        assert (await store.claim_review(self.review("r2", "u1", "ABC:2"), limit=1, since=since)).job is None
-        theirs = await store.claim_review(self.review("r3", "u2", "ABC:1"), limit=1, since=since)
-        assert not theirs.created and theirs.job is not None and theirs.job.id == "r1"  # in flight: followed
-        assert await store.reviews_since("u2", since) == []
-        await store.finish("r1", JobState.FAILED, error_code="internal_error")
-        assert (await store.claim_review(self.review("r4", "u1", "ABC:2"), limit=1, since=since)).created
-
-    async def test_racing_requests_cannot_both_take_the_last_slot(self, store, pool):
-        from datetime import UTC, datetime, timedelta
-
-        self.users(pool, "u1")
+        seed.users("u1")
         since = datetime.now(UTC) - timedelta(hours=24)
 
         def claim(n: int):
-            return asyncio.run(store.claim_review(self.review(f"r{n}", "u1", f"ABC:{n}"), limit=2, since=since))
+            return asyncio.run(store.claim_review(review(f"r{n}", "u1", f"ABC:{n}"), limit=2, since=since))
 
         with ThreadPoolExecutor(max_workers=8) as workers:
             results = list(workers.map(claim, range(8)))

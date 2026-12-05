@@ -8,6 +8,7 @@ The ``jobs`` table rules on the in-memory backend (the contract in tests/helpers
 from __future__ import annotations
 
 import pytest
+from helpers.db.seed import MemorySeed
 from helpers.jobs.memory_backends import MemoryJobBackend
 from helpers.jobs.store_contract import (  # noqa: F401 - collected here
     TestActiveProcess,
@@ -17,8 +18,11 @@ from helpers.jobs.store_contract import (  # noqa: F401 - collected here
     TestEvents,
     TestLifecycle,
     TestRequestId,
+    TestReviews,
+    TestRows,
     TestVisitorIngests,
 )
+from helpers.memory_tables import DuplicateKeyError
 
 from khadbot.jobs import IngestReport
 from khadbot.jobs.status import JobStore, covers
@@ -27,6 +31,16 @@ from khadbot.jobs.status import JobStore, covers
 @pytest.fixture
 def store() -> JobStore:
     return JobStore(MemoryJobBackend())
+
+
+@pytest.fixture
+def seed() -> MemorySeed:
+    return MemorySeed()
+
+
+@pytest.fixture
+def duplicate_key() -> type[Exception]:
+    return DuplicateKeyError
 
 
 class TestCovers:

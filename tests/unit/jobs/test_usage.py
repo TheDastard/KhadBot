@@ -1,16 +1,19 @@
 """
 tests/unit/jobs/test_usage.py
 
-The usage ledger on its in-memory store: WCL rows are written once per job, LLM rows get a cost from the price table
-(fake usage, no model call), totals group by user, guild and kind, and the report formats them.
+The usage ledger: the ledger contract (tests/helpers/jobs/usage_contract.py) on the in-memory ledger, which Postgres
+runs in tests/integration/hosted/test_usage_pg.py; what ``record_wcl_points`` and ``record_llm_usage`` write (an LLM
+row's cost comes from the price table; fake usage, no model call); and the report that formats the totals.
 """
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
+from helpers.db.seed import MemorySeed
 from helpers.jobs.memory_backends import MemoryUsageLedger
+from helpers.jobs.usage_contract import UsageLedgerContract
 
 from khadbot.jobs.model_prices import PriceTable
 from khadbot.jobs.usage import LlmUsage, format_usage_report, record_llm_usage, record_wcl_points
@@ -84,29 +87,6 @@ async def test_a_model_without_a_price_is_recorded_with_a_null_cost():
     assert entry.cost_usd is None and entry.input_tokens == 5
 
 
-async def test_totals_group_by_user_guild_and_kind():
-    ledger = MemoryUsageLedger(guilds={"R1": 7})
-    await record_wcl_points(ledger, 30, job_id="j1", user_id="u1", report_code="R1")
-    await record_wcl_points(ledger, 12, job_id="j2", user_id="u2", report_code="R2")
-    await record_llm_usage(
-        ledger, model="m", usage=LlmUsage(input_tokens=1_000_000, output_tokens=0), user_id="u1", prices=PRICES
-    )
-
-    by_kind = {t.key: t for t in ledger.totals(EPOCH, "kind")}
-    assert by_kind["wcl"].wcl_points == 42 and by_kind["llm"].cost_usd == pytest.approx(2.0)
-    by_user = {t.key: t for t in ledger.totals(EPOCH, "user")}
-    assert by_user["u1"].wcl_points == 30 and by_user["u1"].calls == 2 and by_user["u2"].wcl_points == 12
-    by_guild = {t.key: t for t in ledger.totals(EPOCH, "guild")}
-    assert by_guild["7"].wcl_points == 30  # R1's guild came from the reports
-    assert by_guild["(none)"].calls == 2  # R2 has none, and the model call named no report
-
-
-async def test_totals_skip_rows_before_since():
-    ledger = MemoryUsageLedger()
-    await record_wcl_points(ledger, 5, job_id="j1")
-    assert ledger.totals(datetime.now(UTC) + timedelta(hours=1), "kind") == []
-
-
 async def test_the_report_lists_each_group_and_a_total():
     ledger = MemoryUsageLedger()
     await record_wcl_points(ledger, 30, job_id="j1", user_id="u1")
@@ -121,3 +101,26 @@ async def test_the_report_lists_each_group_and_a_total():
 
 def test_an_empty_ledger_says_so():
     assert "No usage recorded." in format_usage_report([], "user", EPOCH)
+
+
+# ---------------------------------------------------------------------------
+# The ledger contract
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def ledger() -> MemoryUsageLedger:
+    return MemoryUsageLedger()
+
+
+@pytest.fixture
+def seed(ledger) -> MemorySeed:
+    def report(code: str, guild_id: int | None) -> None:
+        if guild_id is not None:
+            ledger.guilds[code] = guild_id
+
+    return MemorySeed(report)
+
+
+class TestUsageLedger(UsageLedgerContract):
+    pass

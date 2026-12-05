@@ -1,14 +1,13 @@
 """
 tests/unit/jobs/test_reviews.py
 
-Review jobs on the queue: the rolling quota, claiming a review (quota boundaries,
-refunds, an identical review returned instead of a second), and a worker running one with the usage ledger writing
-a row per model call with the job, user and model.
+Review jobs on the queue: the rolling quota, and a worker running one with the usage ledger writing a row per model
+call with the job, user and model. Claiming a review against the quota is in the ``jobs`` store contract
+(tests/helpers/jobs/store_contract.py).
 """
 
 from __future__ import annotations
 
-import itertools
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -23,11 +22,10 @@ from khadbot.encounter.findings import SqliteFindingsStore
 from khadbot.jobs import ReviewPull
 from khadbot.jobs.queue import JobQueue
 from khadbot.jobs.reviews import REVIEW_WINDOW, quota_from
-from khadbot.jobs.status import JobKind, JobState, JobStore, NewJob
+from khadbot.jobs.status import JobState, JobStore
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
 PULL = "SYNTH01:1"
-_ids = itertools.count()
 
 # ---------------------------------------------------------------------------
 # Quota
@@ -48,71 +46,6 @@ def test_a_full_quota_frees_a_slot_when_the_oldest_counted_review_ages_out():
 def test_a_limit_of_zero_allows_nothing_and_never_frees():
     q = quota_from([], limit=0)
     assert (q.remaining, q.next_slot_at) == (0, None)
-
-
-# ---------------------------------------------------------------------------
-# Claiming
-# ---------------------------------------------------------------------------
-
-
-def new(user: str = "u1", pull: str = PULL, **spec) -> NewJob:
-    return NewJob(
-        id=f"job{next(_ids)}",
-        kind=JobKind.REVIEW,
-        report_code=pull.rpartition(":")[0],
-        pull_key=pull,
-        requested_by=user,
-        spec=ReviewPull(pull_key=pull, **spec).model_dump(mode="json"),
-    )
-
-
-@pytest.fixture
-def store() -> JobStore:
-    return JobStore(MemoryJobBackend())
-
-
-async def claim(store, job, limit=2):
-    return await store.claim_review(job, limit=limit, since=datetime.now(UTC) - REVIEW_WINDOW)
-
-
-async def test_reviews_are_claimed_until_the_limit_then_refused(store):
-    first = await claim(store, new(pull="SYNTH01:1"))
-    second = await claim(store, new(pull="SYNTH01:2"))
-    third = await claim(store, new(pull="SYNTH01:3"))
-    assert [c.created for c in (first, second, third)] == [True, True, False]
-    assert third.job is None and len(third.counted) == 2
-
-
-async def test_another_users_quota_is_their_own(store):
-    await claim(store, new("u1", "SYNTH01:1"), limit=1)
-    assert (await claim(store, new("u1", "SYNTH01:2"), limit=1)).job is None
-    assert (await claim(store, new("u2", "SYNTH01:2"), limit=1)).created
-
-
-async def test_an_identical_active_review_is_returned_and_costs_nothing(store):
-    mine = await claim(store, new("u1"), limit=1)
-    theirs = await claim(store, new("u2"), limit=1)
-    assert not theirs.created and theirs.job is not None and theirs.job.id == mine.job.id
-    assert theirs.counted == []  # u2 used nothing
-    assert await store.reviews_since("u2", NOW) == []
-    # a review at another depth is a different job, and the limit-1 user has no slot left for it
-    assert (await claim(store, new("u1", depth="deep"), limit=1)).job is None
-
-
-async def test_failed_and_cancelled_reviews_give_the_slot_back(store):
-    first = await claim(store, new(), limit=1)
-    assert (await claim(store, new(pull="SYNTH01:2"), limit=1)).job is None
-    await store.finish(first.job.id, JobState.FAILED, error_code="internal_error")
-    again = await claim(store, new(pull="SYNTH01:2"), limit=1)
-    assert again.created
-    await store.finish(again.job.id, JobState.CANCELLED)
-    assert (await claim(store, new(pull="SYNTH01:3"), limit=1)).created
-
-
-async def test_a_review_older_than_the_window_is_not_counted(store):
-    await claim(store, new(), limit=1)
-    later = datetime.now(UTC) + REVIEW_WINDOW + timedelta(minutes=1)
-    assert await store.reviews_since("u1", later - REVIEW_WINDOW) == []
 
 
 # ---------------------------------------------------------------------------

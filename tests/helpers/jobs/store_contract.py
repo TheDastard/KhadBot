@@ -2,14 +2,19 @@
 tests/helpers/jobs/store_contract.py
 
 The behaviour every ``jobs`` table backend must have, as test classes. tests/unit/jobs/test_status.py runs them on the
-in-memory backend and tests/integration/hosted/test_jobs_pg.py on Postgres; each defines a ``store`` fixture.
+in-memory backend and tests/integration/hosted/test_jobs_pg.py on Postgres. Each defines a ``store`` fixture, a
+``seed`` fixture (``helpers.db.seed``) for the users reviews name, and ``duplicate_key``, the exception an insert of an
+existing key raises.
 """
 
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime, timedelta
 
-from khadbot.jobs import IngestReport, ProcessPull
+import pytest
+
+from khadbot.jobs import IngestReport, ProcessPull, ReviewPull
 from khadbot.jobs.status import JobKind, JobState, NewJob
 from khadbot.logging_setup import log_context
 
@@ -331,3 +336,115 @@ class TestRequestId:
         await store.create(ingest("i1"))
         await store.create(process("p1", None))
         assert (await store.get("i1")).request_id is None and (await store.get("p1")).request_id is None
+
+
+class TestRows:
+    async def test_a_created_job_reads_back_as_it_was_returned(self, store):
+        created = await store.create(ingest("a", fights=[3, 4]))
+        assert await store.get("a") == created
+        assert created.state is JobState.QUEUED and created.spec["fights"] == [3, 4]
+
+    async def test_a_job_id_is_created_once(self, store, duplicate_key):
+        await store.create(ingest("a"))
+        with pytest.raises(duplicate_key):
+            await store.create(ingest("a", "XYZ"))
+        assert (await store.get("a")).report_code == "ABC"
+
+    async def test_an_unknown_job_reads_as_none_and_changes_nothing(self, store):
+        assert await store.get("nope") is None
+        await store.set_queue_job_id("nope", 7)
+        await store.report_progress("nope", None, "x", 0.5)
+        assert await store.get("nope") is None
+        assert not await store.cancel_requested("nope")
+
+    async def test_the_queue_job_id_is_kept(self, store):
+        await store.create(ingest("a"))
+        await store.set_queue_job_id("a", 4242)
+        assert (await store.get("a")).queue_job_id == 4242
+
+    async def test_a_cancel_of_a_running_job_is_visible_to_the_worker(self, store):
+        await store.create(ingest("a"))
+        await store.begin("a")
+        assert not await store.cancel_requested("a")
+        await store.request_cancel("a")
+        assert await store.cancel_requested("a")
+
+    async def test_a_queued_job_waits_for_the_budget_and_resumes(self, store):
+        await store.create(ingest("a"))
+        assert await store.wait_for_budget("a") and await store.wait_for_budget("a")  # already waiting: still true
+        assert (await store.get("a")).state is JobState.WAITING_BUDGET
+        assert await store.resume_from_budget("a")
+        assert (await store.get("a")).state is JobState.QUEUED
+        await store.begin("a")
+        assert not await store.wait_for_budget("a")  # running: no longer in line
+
+
+def review(job_id: str, user: str, pull: str = "ABC:1", **spec) -> NewJob:
+    return NewJob(
+        id=job_id,
+        kind=JobKind.REVIEW,
+        report_code=pull.rpartition(":")[0],
+        pull_key=pull,
+        requested_by=user,
+        spec=ReviewPull(pull_key=pull, **spec).model_dump(mode="json"),
+    )
+
+
+class TestReviews:
+    """``claim_review``: a rolling per-user quota, with an identical active review followed instead of repeated."""
+
+    @staticmethod
+    def since() -> datetime:
+        return datetime.now(UTC) - timedelta(hours=24)
+
+    async def test_reviews_are_claimed_until_the_limit_then_refused(self, store, seed):
+        seed.users("u1")
+        claims = [
+            await store.claim_review(review(f"r{n}", "u1", f"ABC:{n}"), limit=2, since=self.since()) for n in (1, 2, 3)
+        ]
+        assert [c.created for c in claims] == [True, True, False]
+        assert claims[2].job is None and len(claims[2].counted) == 2
+        assert await store.get("r3") is None
+
+    async def test_another_users_quota_is_their_own(self, store, seed):
+        seed.users("u1", "u2")
+        await store.claim_review(review("r1", "u1", "ABC:1"), limit=1, since=self.since())
+        assert (await store.claim_review(review("r2", "u1", "ABC:2"), limit=1, since=self.since())).job is None
+        assert (await store.claim_review(review("r3", "u2", "ABC:2"), limit=1, since=self.since())).created
+
+    async def test_an_identical_active_review_is_followed_and_costs_nothing(self, store, seed):
+        seed.users("u1", "u2")
+        mine = await store.claim_review(review("r1", "u1"), limit=1, since=self.since())
+        theirs = await store.claim_review(review("r2", "u2"), limit=1, since=self.since())
+        assert not theirs.created and theirs.job is not None and theirs.job.id == mine.job.id == "r1"
+        assert theirs.counted == [] and await store.reviews_since("u2", self.since()) == []
+        # a review at another depth is a different job, and the limit-1 user has no slot left for it
+        assert (await store.claim_review(review("r3", "u1", depth="deep"), limit=1, since=self.since())).job is None
+
+    async def test_failed_and_cancelled_reviews_give_the_slot_back(self, store, seed):
+        seed.users("u1")
+        await store.claim_review(review("r1", "u1", "ABC:1"), limit=1, since=self.since())
+        assert (await store.claim_review(review("r2", "u1", "ABC:2"), limit=1, since=self.since())).job is None
+        await store.finish("r1", JobState.FAILED, error_code="internal_error")
+        assert (await store.claim_review(review("r3", "u1", "ABC:2"), limit=1, since=self.since())).created
+        await store.finish("r3", JobState.CANCELLED)
+        assert (await store.claim_review(review("r4", "u1", "ABC:3"), limit=1, since=self.since())).created
+
+    async def test_reviews_since_counts_only_the_window_oldest_first(self, store, seed):
+        seed.users("u1")
+        await store.claim_review(review("r1", "u1", "ABC:1"), limit=5, since=self.since())
+        await store.claim_review(review("r2", "u1", "ABC:2"), limit=5, since=self.since())
+        counted = await store.reviews_since("u1", self.since())
+        assert len(counted) == 2 and counted == sorted(counted)
+        assert await store.reviews_since("u1", datetime.now(UTC) + timedelta(minutes=1)) == []
+
+    async def test_active_reviews_lists_the_pulls_queued_and_running_reviews(self, store, seed):
+        seed.users("u1")
+        await store.claim_review(review("r1", "u1", "ABC:1"), limit=5, since=self.since())
+        await store.claim_review(review("r2", "u1", "ABC:1", depth="deep"), limit=5, since=self.since())
+        await store.claim_review(review("r3", "u1", "ABC:2"), limit=5, since=self.since())
+        await store.begin("r2")
+        assert [j.id for j in await store.active_reviews("ABC:1")] == ["r1", "r2"]
+        await store.finish("r1", JobState.DONE)
+        assert [j.id for j in await store.active_reviews("ABC:1")] == ["r2"]
+        assert await store.active_reviews("ABC:9") == []

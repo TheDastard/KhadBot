@@ -6,6 +6,9 @@ the WCL budget row (``MemoryBudgetBackend``), the ``watches`` table (``MemoryWat
 (``MemoryUsageLedger``). The state rules stay in ``khadbot.jobs`` and run unchanged over these; each backend only keeps
 rows in a dict and answers the same queries as its Postgres counterpart. The contract suites in
 ``tests/helpers/jobs/*_contract.py`` run against both, so a difference from Postgres fails a test.
+
+Like Postgres, an insert of a key that already exists raises (``DuplicateKeyError``), and the ``watches`` table holds
+one active watch per report. Memory transactions do not roll back; no store rule raises after it writes.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime
 
+from helpers.memory_tables import DuplicateKeyError
 from khadbot.jobs.budget import BudgetState
 from khadbot.jobs.budget_store import BudgetTx
 from khadbot.jobs.status import JobKind, JobRecord, JobState, JobTx
@@ -81,11 +85,14 @@ class _MemoryJobTx:
         return self._backend.rows.get(job_id)
 
     def insert(self, rec: JobRecord) -> None:
+        if rec.id in self._backend.rows:
+            raise DuplicateKeyError(rec.id)
         self._backend.rows[rec.id] = rec
         self._backend.announce(rec.id)
 
     def save(self, rec: JobRecord) -> None:
-        self._backend.rows[rec.id] = rec
+        if rec.id in self._backend.rows:  # an UPDATE of a missing row changes nothing
+            self._backend.rows[rec.id] = rec
         self._backend.announce(rec.id)
 
     def active_ingests(self, report_code: str) -> list[JobRecord]:
@@ -174,10 +181,15 @@ class _MemoryWatchTx:
         return self._rows.get(watch_id)
 
     def insert(self, rec: WatchRecord) -> None:
+        if rec.id in self._rows:
+            raise DuplicateKeyError(rec.id)
+        if rec.active and self.active_for(rec.report_code) is not None:  # the watches_one_active index
+            raise DuplicateKeyError(rec.report_code)
         self._rows[rec.id] = rec
 
     def save(self, rec: WatchRecord) -> None:
-        self._rows[rec.id] = rec
+        if rec.id in self._rows:  # an UPDATE of a missing row changes nothing
+            self._rows[rec.id] = rec
 
     def active_for(self, report_code: str) -> WatchRecord | None:
         return next((r for r in self._rows.values() if r.report_code == report_code and r.active), None)
