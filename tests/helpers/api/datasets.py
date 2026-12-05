@@ -4,7 +4,7 @@ tests/helpers/api/datasets.py
 Datasets the API tests run against, each served by ``create_app`` through FastAPI's TestClient:
 
 - ``synth``: the synthetic SYNTH01 report with its own encounter file and cooldown registries. Always available.
-- ``real``: the recorded fixture reports, ingested offline into a data directory the way
+- ``real``: the recorded fixture reports, ingested through WCL replay into a data directory the way
   ``scripts/data/build_fixture_data.py`` builds one (copied from the shared ``real_events`` fixture). Needs the Git
   LFS pages.
 """

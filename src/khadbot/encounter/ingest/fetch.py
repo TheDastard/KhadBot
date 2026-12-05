@@ -162,8 +162,8 @@ def specs_for(
 
     Each cooldown file gets its own Buffs filter, so editing one refetches only its own pages. The offensive
     request is left out when it has no IDs: an omitted filter would fetch every buff. ``enemy_buffs=False`` leaves
-    out the enemy Buffs request: the fetch shape of pages recorded before it existed, which offline ingest of the
-    recorded test fixtures pins.
+    out the enemy Buffs request: the fetch shape of pages recorded before it existed, which ingest of the recorded
+    test fixtures pins.
     """
     specs = [
         spec.model_copy(

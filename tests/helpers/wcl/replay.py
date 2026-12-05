@@ -16,10 +16,8 @@ import pytest
 
 from helpers.encounter.synth import (
     FIXTURES,
-    SYNTH_DEFENSIVE_COOLDOWN_IDS,
     SYNTH_DEFENSIVE_COOLDOWNS_FILE,
-    SYNTH_ENEMY_CAST_IDS,
-    SYNTH_OFFENSIVE_COOLDOWN_IDS,
+    SYNTH_FILTERS,
     SYNTH_OFFENSIVE_COOLDOWNS_FILE,
     SYNTH_UTILITY_COOLDOWNS_FILE,
     install_synth_encounter,
@@ -41,13 +39,6 @@ WCL_FIXTURES = FIXTURES / "wcl"
 FAKE_CLIENT_ID = "fake-client-id"
 FAKE_CLIENT_SECRET = "fake-client-secret-do-not-use"
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
-
-# The filters SYNTH01's pages were recorded with: replay answers these and nothing else for it.
-SYNTH_FILTERS = {
-    "defensive_spell_ids": SYNTH_DEFENSIVE_COOLDOWN_IDS,
-    "offensive_spell_ids": SYNTH_OFFENSIVE_COOLDOWN_IDS,
-    "enemy_cast_ids": SYNTH_ENEMY_CAST_IDS,
-}
 
 
 def guard_network(monkeypatch: pytest.MonkeyPatch) -> list[object]:

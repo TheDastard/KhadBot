@@ -297,8 +297,9 @@ def synth_dataset(tmp_path_factory):
 @pytest.fixture(scope="session")
 def real_events(tmp_path_factory) -> Path:
     """
-    Every recorded fixture pull ingested offline through a ``LocalBlobStore``: a directory holding ``events/``, built
-    once per run for all xdist workers (tests/helpers/shared.py). Read-only: copy ``events/`` before writing.
+    Every recorded fixture pull ingested through WCL replay into a ``LocalBlobStore``: a directory holding
+    ``events/``, built once per run for all xdist workers (tests/helpers/shared.py). Read-only: copy ``events/``
+    before writing.
     """
     from helpers.encounter.real_fixtures import REAL_REPORTS
     from helpers.shared import shared_build

@@ -9,9 +9,9 @@ Ingest orchestration in two halves:
 - ``process.normalize_pull_into_store``: one pull's manifest pages normalized into the event store. The process job
   runs it (``process.process_pull_events``).
 
-``ingest_report`` runs both in one call, for in-process callers that want a populated event store at once: offline
-recorded ingest (tests, ``scripts/data/build_fixture_data.py``), the stack seed and the smoke scripts. It writes no
-manifest, because its caches are often recorded fixture directories that must stay unchanged.
+``ingest_report`` runs both in one call, for in-process callers that want a populated event store at once: ingest of
+the recorded fixtures through WCL replay (tests, ``scripts/data/build_fixture_data.py``, the stack seed) and the smoke
+scripts. It writes no manifest, so an offline ingest leaves a raw page cache it reads as it was.
 
 Resumable through the raw page cache and idempotent: a repeated fetch with every page cached makes no request and
 writes nothing (an unchanged manifest is not rewritten), and a pull whose recomputed hashes and metadata match the
@@ -319,6 +319,7 @@ async def ingest_report(
     offensive_spell_ids: Sequence[int] | None = None,
     token_provider: TokenProvider | None = None,
     enemy_buffs: bool = True,
+    batch: bool = True,
 ) -> IngestResult:
     """
     Fetch the requested fights of ``code`` (``fetch_report``, without writing manifests) and normalize each fetched
@@ -326,7 +327,8 @@ async def ingest_report(
     The result's ``pulls`` are the pulls written and ``skipped`` those whose stored data already matched. A failure in
     one pull is recorded in ``failed`` and the rest continue.
 
-    The jobs split this in two: the ingest job fetches, and a process job per pull normalizes from the manifest.
+    ``batch=False`` fetches every spec per pull (``fetch_report``). The jobs split this in two: the ingest job fetches,
+    and a process job per pull normalizes from the manifest.
     """
     fetched = await fetch_report(
         code,
@@ -343,6 +345,7 @@ async def ingest_report(
         token_provider=token_provider,
         write_manifests=False,
         enemy_buffs=enemy_buffs,
+        batch=batch,
     )
     store.write_actors(code, fetched.actors)
     store.write_abilities(code, parse_abilities(fetched.meta))

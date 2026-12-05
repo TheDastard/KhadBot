@@ -1,9 +1,9 @@
 """
 tests/unit/scripts/data/test_build_fixture_data.py
 
-scripts/data/build_fixture_data.py: it builds a local data directory from every recorded fixture report offline (no
-network, no Postgres or bucket even when the environment names them), digests each pull so the annotation cache and
-the pull records are filled, a second run changes nothing, and ``create_app`` serves the result in local mode. Needs
+scripts/data/build_fixture_data.py: it builds a local data directory from every recorded fixture report through WCL
+replay (no network, no Postgres or bucket even when the environment names them), digests each pull so the annotation
+cache and the pull records are filled, a second run changes nothing, and ``create_app`` serves the result in local mode. Needs
 the fixtures' Git LFS pages; without them the build test skips.
 """
 

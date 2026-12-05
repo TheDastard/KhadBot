@@ -59,7 +59,7 @@ section 6 of the [design plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE
 - **Golden eval harness**: question schema, loading and the deterministic checks live in `tests/helpers/encounter/golden.py`
   (unit-tested on SYNTH01); `tests/eval/` runs them on a real analyst model. Eval tests carry an `eval` marker and,
   like `perf`, are skipped unless selected (`-m eval`; `mise run test:eval` passes it). Recorded reports the questions
-  name are ingested offline into a session store. The pass rate per model and ref-resolution counts are printed
+  name are ingested through WCL replay into a session store. The pass rate per model and ref-resolution counts are printed
   at the end and written to `$KHADBOT_DATA_DIR/eval/golden-<timestamp>.json`. `KHADBOT_EVAL_MIN_PASS_RATE` gates
   the run once thresholds are set (unset: report only); `KHADBOT_GOLDEN_QUESTIONS` points at another question
   file. With `LANGSMITH_API_KEY` set, each question's result is attached to its traced run as `golden_pass`

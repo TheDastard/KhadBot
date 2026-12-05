@@ -4,12 +4,12 @@ tests/helpers/storage/data_dir.py
 A data directory built from the recorded WCL fixtures, and a manifest of its bytes, for the data directory
 compatibility tests (``tests/unit/storage/test_data_dir_compat.py``).
 
-``ingest_fixture_data_dir`` ingests every recorded fixture pull offline, and ``build_fixture_data_dir`` then builds
-each pull's digest through the annotation cache, so the directory holds ``events/`` and ``annotated/`` exactly as
-ingest and digest leave them. They use only constructors and functions that the path-based persistence classes also
-had (``form="path"``), so the golden manifest can be produced by code from before the blob store; ``form="blobs"``
-builds the same directory through a ``LocalBlobStore`` with the default key prefixes, the way the default factories
-do. The ``real_events`` fixture (``tests/conftest.py``) is ``ingest_fixture_data_dir`` with ``form="blobs"``, run
+``ingest_fixture_data_dir`` ingests every recorded fixture pull through WCL replay, and ``build_fixture_data_dir``
+then builds each pull's digest through the annotation cache, so the directory holds ``events/`` and ``annotated/``
+exactly as ingest and digest leave them. They use only constructors and functions that the path-based persistence
+classes also had (``form="path"``), so the golden manifest can be produced by code from before the blob store;
+``form="blobs"`` builds the same directory through a ``LocalBlobStore`` with the default key prefixes, the way the
+default factories do. The ``real_events`` fixture (``tests/conftest.py``) is ``ingest_fixture_data_dir`` with ``form="blobs"``, run
 once per test run and shared by every test that needs the recorded pulls ingested.
 """
 
@@ -28,7 +28,7 @@ from khadbot.encounter.digest import build_digest
 from khadbot.encounter.models import PullDigest
 from khadbot.encounter.store import ParquetEventStore
 
-# Stage directories the manifest covers. raw/ is not written by an offline ingest.
+# Stage directories the manifest covers. Fixture ingest writes no raw/ here: its pages go to a throwaway cache.
 MANIFEST_DIRS = ("events", "annotated")
 
 
@@ -43,7 +43,7 @@ def stores(root: Path, form: Literal["path", "blobs"]) -> tuple[ParquetEventStor
 
 
 def ingest_fixture_data_dir(root: Path, form: Literal["path", "blobs"] = "blobs") -> None:
-    """Ingest every recorded fixture pull offline into ``root``, which then holds only ``events/``."""
+    """Ingest every recorded fixture pull into ``root``, which then holds only ``events/``."""
     store, _ = stores(root, form)
     for code in REAL_REPORTS:
         result = asyncio.run(ingest_fixture(code, store))
@@ -54,7 +54,7 @@ def build_fixture_data_dir(
     root: Path, form: Literal["path", "blobs"] = "blobs", *, ingested: Path | None = None
 ) -> dict[str, PullDigest]:
     """
-    Ingest every recorded fixture pull offline into ``root`` and digest it through the annotation cache.
+    Ingest every recorded fixture pull into ``root`` and digest it through the annotation cache.
 
     With ``ingested`` (a directory ``ingest_fixture_data_dir`` filled through the same ``form``, such as the
     ``real_events`` fixture), its ``events/`` is copied in instead of ingesting again.

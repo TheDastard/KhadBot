@@ -123,7 +123,7 @@ The measurements behind this are in `docs/wcl/positions.md`.
   every recorded fixture pull (`tests/golden/{normalized,digests}/`) using `config/`, and checks each digest stays
   under the token ceiling. It skips without the Git LFS pages. An edit to an encounter file or registry changes
   these goldens: regenerate with `pytest --update-goldens` and review the diff.
-- Fixture ingest (`tests/helpers/encounter/real_fixtures.py`) reads enemy Casts unfiltered, so an encounter file's
+- Fixture ingest (`tests/helpers/encounter/real_fixtures.py`, through WCL replay) reads enemy Casts unfiltered, so an encounter file's
   ability IDs never leave the fixtures without that data type.
 - Offline ingest of SYNTH01 through the CLI misses the cache: the CLI derives filters from `config/` while SYNTH01
   was recorded with synthetic IDs. Tests pass them explicitly.

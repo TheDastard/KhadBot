@@ -48,11 +48,14 @@ from dotenv import load_dotenv
 from khadbot.config import get_config
 from khadbot.encounter.ingest.fetch import RawPageCache, fetch_pull, specs_for
 from khadbot.encounter.ingest.normalize import parse_report_meta
-from khadbot.encounter.ingest.recorded import recorded_fights, recorded_reports
 from khadbot.encounter.models import FetchSpec, Pull
 from khadbot.wcl.client import RATE_LIMIT_QUERY, TOKEN_URL, WarcraftLogsClient
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "tests"))  # tests/helpers is plain Python: fixture discovery lives there
+
+from helpers.encounter.real_fixtures import recorded_fights, recorded_reports  # noqa: E402
+
 DEFAULT_FIXTURE_ROOT = REPO_ROOT / "tests" / "fixtures" / "encounter" / "wcl"
 DEFAULT_PORT = 8976
 CALLBACK_PATH = "/callback"

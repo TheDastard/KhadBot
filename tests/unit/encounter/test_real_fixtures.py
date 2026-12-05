@@ -35,7 +35,7 @@ MAX_DIGEST_TOKENS = 3_100
 
 @pytest.fixture(scope="module")
 def real_store(tmp_path_factory, real_events) -> ParquetEventStore:
-    """Every recorded fixture pull ingested offline: a module-local copy of the run's shared ``real_events``."""
+    """Every recorded fixture pull, ingested through WCL replay: a module-local copy of the shared ``real_events``."""
     events = tmp_path_factory.mktemp("real") / "events"
     shutil.copytree(real_events / "events", events)
     return ParquetEventStore(events)

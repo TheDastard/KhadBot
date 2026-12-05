@@ -2,8 +2,8 @@
 tests/integration/hosted/test_replay_pg.py
 
 Replayed WCL through the queue on real Postgres: every recorded report (SYNTH01, and the real ones when their Git LFS
-pages are present) ingested by a worker with WCL answered by replay gives the same events as its offline ingest, with
-nothing sent off the machine; and a replayed live report's fights are each ingested once by a watch.
+pages are present) ingested by a worker with WCL answered by replay gives the same events as its in-process fixture
+ingest (``ingest_recording``, also through replay), with nothing sent off the machine; and a replayed live report's fights are each ingested once by a watch.
 
 Each test runs its coroutine on a selector event loop, which psycopg's async connections need on Windows.
 """
@@ -15,16 +15,14 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
 import pytest
-from helpers.encounter.real_fixtures import REAL_REPORTS, fixture_fights, ingest_fixture
+from helpers.encounter.real_fixtures import REAL_REPORTS, fixture_fights, ingest_fixture, ingest_synth
 from helpers.jobs.watch import FakeResolver
-from helpers.wcl.replay import SYNTH_FILTERS, WCL_FIXTURES, guard_network, replay_client, replay_env
+from helpers.wcl.replay import WCL_FIXTURES, guard_network, replay_client, replay_env
 from procrastinate import PsycopgConnector
 
 from khadbot.auth.pg import PostgresAuthStore
 from khadbot.config import QueueConfig, WatchConfig
 from khadbot.db import PostgresReadModelProjector, migrate
-from khadbot.encounter.ingest import ingest_report
-from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.store import ParquetEventStore
 from khadbot.jobs import IngestReport
 from khadbot.jobs.queue import JobQueue
@@ -73,7 +71,7 @@ async def drain(queue: JobQueue, pool, rounds: int = 12, queues: list[str] | Non
 
 
 @pytest.mark.parametrize("code", ["SYNTH01", *REAL_REPORTS])
-def test_every_recorded_report_ingested_through_the_queue_matches_its_offline_ingest(
+def test_every_recorded_report_ingested_through_the_queue_matches_its_fixture_ingest(
     code, pool, database_url, schema_name, tmp_path, no_network
 ):
     migrate(pool)
@@ -95,9 +93,7 @@ def test_every_recorded_report_ingested_through_the_queue_matches_its_offline_in
 
     offline = ParquetEventStore(tmp_path / "offline")
     if synthetic:
-        result = asyncio.run(
-            ingest_report(code, store=offline, cache=RawPageCache(WCL_FIXTURES), offline=True, **SYNTH_FILTERS)
-        )
+        result = asyncio.run(ingest_synth(offline))
     else:
         result = asyncio.run(ingest_fixture(code, offline))
     assert not result.failed

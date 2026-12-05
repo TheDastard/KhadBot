@@ -2,7 +2,7 @@
 tests/eval/conftest.py
 
 Fixtures for the golden-question eval: the question set, the recorded reports it needs ingested
-offline into a session store, and an outcome collector that prints the pass rate per model.
+through WCL replay into a session store, and an outcome collector that prints the pass rate per model.
 
 These tests call a real LLM (the analyst role from ``llm_factory``) and cost money on hosted
 providers, so they run only when selected: ``uv run pytest tests/eval -m eval`` (``mise run test:eval``).
@@ -25,12 +25,11 @@ from pathlib import Path
 import orjson
 import pytest
 from helpers.encounter.golden import GoldenOutcome, GoldenQuestion, load_questions, pass_rate
+from helpers.encounter.real_fixtures import ingest_recording
 from helpers.encounter.synth import (
     FIXTURES,
-    SYNTH_DEFENSIVE_COOLDOWN_IDS,
     SYNTH_DEFENSIVE_COOLDOWNS_FILE,
-    SYNTH_ENEMY_CAST_IDS,
-    SYNTH_OFFENSIVE_COOLDOWN_IDS,
+    SYNTH_FILTERS,
     SYNTH_OFFENSIVE_COOLDOWNS_FILE,
     SYNTH_UTILITY_COOLDOWNS_FILE,
     install_synth_encounter,
@@ -39,8 +38,6 @@ from helpers.encounter.synth import (
 from khadbot.config import EncounterConfig
 from khadbot.encounter.config_files import load_cooldowns
 from khadbot.encounter.evidence import EncounterData
-from khadbot.encounter.ingest import ingest_report
-from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.store import ParquetEventStore
 
 _OUTCOMES: list[GoldenOutcome] = []
@@ -55,25 +52,19 @@ def _ingest(code: str, store: ParquetEventStore) -> None:
     if not (FIXTURES / "wcl" / code).is_dir():
         pytest.fail(f"golden questions need report {code}, but tests/fixtures/encounter/wcl/{code} is not recorded")
     if code == "SYNTH01":
-        filters = {
-            "defensive_spell_ids": SYNTH_DEFENSIVE_COOLDOWN_IDS,
-            "offensive_spell_ids": SYNTH_OFFENSIVE_COOLDOWN_IDS,
-            "enemy_cast_ids": SYNTH_ENEMY_CAST_IDS,
-        }
+        filters = SYNTH_FILTERS
     else:
         from khadbot.jobs import default_filter_kwargs
 
         filters = default_filter_kwargs()
-    result = asyncio.run(
-        ingest_report(code, store=store, cache=RawPageCache(FIXTURES / "wcl"), offline=True, **filters)
-    )
+    result = asyncio.run(ingest_recording(code, store, filters=filters))
     if result.failed:
         pytest.fail(f"ingesting {code} failed: {result.failed}")
 
 
 @pytest.fixture(scope="session")
 def eval_data(golden_questions, tmp_path_factory) -> dict[str, EncounterData]:
-    """``{report_code: EncounterData}`` for every report the questions mention, ingested offline."""
+    """``{report_code: EncounterData}`` for every report the questions mention, ingested through WCL replay."""
     root = tmp_path_factory.mktemp("eval")
     store = ParquetEventStore(root / "events")
     codes = sorted({p.rpartition(":")[0] for q in golden_questions for p in q.pulls})

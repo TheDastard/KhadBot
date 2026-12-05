@@ -31,7 +31,14 @@ name. How each request maps to the recording (a directory laid out like the raw 
   filter hash, and replay refuses that spec until the pulls are recorded again with
   `scripts/data/record_wcl_fixture.py`, which fetches only the specs the fixtures lack.
 - The recorded fixtures' `report.json` files have no `phases` (they were recorded before `GET_REPORT_META` asked
-  for them), so replayed metadata has none for them, just as offline ingest of them has none.
+  for them), so replayed metadata has none for them.
+- **Fixture ingest.** Replay is the one way the recorded fixtures are ingested in process: `ingest_recording` in
+  `tests/helpers/encounter/real_fixtures.py` runs `ingest_report` on a client with a replay transport over the
+  fixtures (its budget set out of reach), per pull (`batch=False`), into a throwaway raw page cache, so the
+  recordings are only read. The tests, the goldens, `scripts/data/build_fixture_data.py` and
+  `scripts/data/seed_stack.py` use it. The real reports pass the filters their first pages were recorded with
+  (`RECORDED_FILTERS`), so a registry or encounter-file edit never changes the goldens; SYNTH01 passes its synthetic
+  filters (`SYNTH_FILTERS`). `ingest --offline` is separate: it reads only the raw page cache and never opens a client.
 - **Charges:** 1 point per answered request (`costs.md`, "Measured cost": a one-page request costs about 1, every
   request at least 1), a `rateLimitData` read showing the count before its own point (`probes.md`, the budget probe's
   interleaved reads), one pool for app and user tokens (the current scheme). HTTP 429 when no point is free, with no

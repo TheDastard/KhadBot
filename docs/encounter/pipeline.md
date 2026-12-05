@@ -50,14 +50,14 @@ filter expression) and whether its pagination was truncated. The process job nor
 registry or encounter-file edit between the ingest and the process job cannot point it at pages that were never
 fetched, and the truncation flags reach the event store's `truncated` list. A manifest that is unchanged is not
 rewritten. A `_complete` marker holding `truncated` keeps the flag for a later run that finds the spec complete, so a
-resumed fetch no longer loses it. Offline ingest of recorded fixture directories (`ingest_report`,
-`ingest_recorded`) writes no manifest, so the recordings stay as they are.
+resumed fetch no longer loses it. `ingest_report` (fetch and normalize in one call) writes no manifest, so an offline
+run leaves the raw page cache it reads as it was.
 
 Batch entries are transient: they exist only until their stream has been split by each row's `fight` into the
 per-fight entries, which stay the only thing normalize reads. `fetch_batches` fetches the nine small specs
 (`BATCHED_SPEC_KEYS`) once per spec, filter and chunk of up to `wcl_batch_max_fights` pulls; pulls already partly
 fetched, single pulls, offline and metadata-refresh runs go per pull, and a failed batch falls back to per-pull requests.
-`fetch_report(batch=False)` fetches every spec per pull. Ingest jobs batch with or without WCL replay; replay serves a
+`fetch_report(batch=False)` and `ingest_report(batch=False)` fetch every spec per pull. Ingest jobs batch with or without WCL replay; replay serves a
 batch from a recorded stream of exactly those fights (`docs/wcl/replay.md`).
 
 Specs per pull (`DEFAULT_SPECS` plus `specs_for`):
@@ -75,7 +75,7 @@ The authored files decide part of what is downloaded: a friendly buff no cooldow
 `filter_hash` (the first 12 hex of SHA-256 of the filter) is part of the path, so a changed filter refetches only its
 own spec. The utility cooldown file and the friendly-damage registry add no request. Enemy Buffs
 (`OFFLINE_OPTIONAL_SPEC_KEYS`) postdate older caches: offline ingest and a metadata refresh leave them out of a pull
-whose cache lacks them, and `enemy_buffs=False` (the fixtures' pinned offline filters) always does. Not fetched: damage done to
+whose cache lacks them, and `enemy_buffs=False` (the fixtures' pinned filters) always does. Not fetched: damage done to
 enemies, enemy-side Threat and enemy Debuffs; that data is unavailable to every later stage.
 
 Requests are retried with backoff on WCL rate limits; `EncounterConfig` sets the page size, concurrency and retry

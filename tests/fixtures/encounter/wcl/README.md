@@ -19,7 +19,8 @@ Raw page cache layout, rooted here instead of `$KHADBOT_DATA_DIR/raw`:
 share a directory. Filter hashes: `Buffs` has two page sets, one per cooldown file:
 `ability.id IN (900301,900302,900311)` (defensive) and `ability.id IN (902001,902002,902011)` (offensive);
 enemy `Casts` uses `ability.id IN (900101,900201,900401,900501,900601)`; everything else, enemy `Buffs` included,
-is `none`.
+is `none`. Fixture ingest replays SYNTH01 per pull with these filters (`SYNTH_FILTERS` in
+`tests/helpers/encounter/synth.py`); it has no batch streams.
 
 ## Pulls
 
@@ -71,16 +72,16 @@ Seven pulls recorded on 2026-10-11 from three public reports of one guild's Hero
 copied from that raw cache. API notes and costs: `docs/wcl/`.
 
 Each report directory has the full `report.json` (every fight), but only the listed fights have pages, so
-offline ingest must pass `fight_ids`. `bossPercentage` was merged into each `report.json` afterwards
-(2026-10-11) from a live `fights { id bossPercentage }` query, when the report query started asking for it. Everything under a real report directory is stored in Git LFS (see
+ingest must pass `fight_ids` (fixture ingest passes the fights with pages). `bossPercentage` was merged into each
+`report.json` afterwards (2026-10-11) from a live `fights { id bossPercentage }` query, when the report query started asking for it. Everything under a real report directory is stored in Git LFS (see
 `.gitattributes` here); run `git lfs pull` if the pages are pointer files. Pre-commit hooks skip these
 directories so the recorded bytes are never rewritten. Filters: `Threat` (Friendlies side) and every
 other data type without a filter are unfiltered (`none`). The filtered specs are recorded twice:
 
 - **Pinned** (the first recording): `Buffs` with the 17 cooldown IDs the registry held then (`3c12a331a193`), enemy
-  `Casts` unfiltered, no offensive or enemy `Buffs`. Offline ingest of the fixtures (unit tests, goldens, the stack
-  seed, `build_fixture_data.py`) uses these, through `RECORDED_FILTERS` in `tests/helpers/encounter/real_fixtures.py`,
-  so editing a registry or encounter file never changes them.
+  `Casts` unfiltered, no offensive or enemy `Buffs`. Fixture ingest through WCL replay (unit tests, goldens, the
+  stack seed, `build_fixture_data.py`; `ingest_recording` in `tests/helpers/encounter/real_fixtures.py`) asks for
+  these, through `RECORDED_FILTERS`, so editing a registry or encounter file never changes them.
 - **Current** (recorded 2026-12-04 with `scripts/data/record_wcl_fixture.py`): defensive `Buffs` (`02b7a01829d3`),
   offensive `Buffs` (`22b9f66e88ff`), enemy `Buffs` (`none`) and enemy `Casts` filtered to the encounter file
   (`ca3cd3a332a0` for Ula'tek, `6f1318a83d96` for Nymrissa): what a stock ingest job asks for, which WCL replay
@@ -114,5 +115,5 @@ not LFS (`.gitattributes`), and offline tests need no `git lfs pull`.
 | `characters/<region>/<server>/<name>.json` | A character with its recent reports |
 
 The reports those listings name have their `report.json` here too (metadata only, no pages), so a replayed search
-can build every night. Report discovery for ingest and seeding (`recorded.recorded_reports`) counts only reports with
-at least one fight's pages, so these metadata-only directories are not taken for ingestable reports.
+can build every night. Report discovery for ingest and seeding (`recorded_reports` in
+`tests/helpers/encounter/real_fixtures.py`) counts only reports with at least one fight's pages, so these metadata-only directories are not taken for ingestable reports.

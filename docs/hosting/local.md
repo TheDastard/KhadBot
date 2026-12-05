@@ -5,7 +5,7 @@
 Needs Docker with Compose. From the repository root:
 
     mise run stack:up       # build the image; start Postgres, SeaweedFS, the migrate step and the API
-    mise run stack:seed     # load the recorded fixture reports (offline, no WCL calls)
+    mise run stack:seed     # load the recorded fixture reports (through WCL replay, no WCL calls)
     mise run stack:smoke    # health, a signed-out 404, then the report list and a night summary as the smoke test user
     mise run stack:queue-smoke  # queue a job and check the worker finishes it
     mise run stack:logs
@@ -21,7 +21,7 @@ To search the stack's logs in Grafana, add `mise run obs:up`; see [observability
 
 The seed also provisions the test user `smoke` (see [Test sessions](#test-sessions)) with each seeded report cached as readable for it and as not public, so `stack:smoke` can read them without a Warcraft Logs sign-in and a signed-out visitor gets 404 without asking WCL. The readable answers stand for an hour (`KHADBOT_ACCESS_RECHECK_S`) and the not-public ones for 5 minutes (`KHADBOT_ACCESS_DENIED_RECHECK_S`); the stack's placeholder WCL credentials cannot renew either, so a visitor's request after that gets 503, and the routes answer 503 for everyone once the hour is up. Seed again to reset them.
 
-`stack:seed` runs `scripts/data/seed_stack.py` in the image with the fixtures mounted read-only from the repository. For each report it ingests the pulls offline into the bucket, stores the report metadata, then runs the same process job the queue runs: annotate, build and store the records, project the read-model tables. A second run changes nothing.
+`stack:seed` runs `scripts/data/seed_stack.py` in the image with the fixtures mounted read-only from the repository. For each report it ingests the pulls into the bucket through WCL replay (`docs/wcl/replay.md`, "Fixture ingest"), stores the report metadata, then runs the same process job the queue runs: annotate, build and store the records, project the read-model tables. A second run changes nothing.
 
 It seeds the synthetic report `SYNTH01` and every real recorded report whose pages are present (`git lfs pull`). The real reports are large (about 200 MB of pages); for a quick seed pass the report code:
 
@@ -54,7 +54,7 @@ There are two ways to run KhadBot on your own machine.
 
 **Steps.**
 
-1. Build a data directory from the recorded fixture reports (needs `git lfs pull`; offline, about 5 seconds): `mise run gen:fixture-data` writes `.khadbot_fixture_data`. It ingests every real recorded report, stores their metadata and digests each pull, so the annotation cache and pull records are filled. It never calls Warcraft Logs and ignores `KHADBOT_MODE`, `DATABASE_URL` and the S3 settings. The synthetic `SYNTH01` report is only in the stack, because it needs an encounter file of its own.
+1. Build a data directory from the recorded fixture reports (needs `git lfs pull`; through WCL replay, no network): `mise run gen:fixture-data` writes `.khadbot_fixture_data`. It ingests every real recorded report, stores their metadata and digests each pull, so the annotation cache and pull records are filled. It never calls Warcraft Logs and ignores `KHADBOT_MODE`, `DATABASE_URL` and the S3 settings. The synthetic `SYNTH01` report is only in the stack, because it needs an encounter file of its own.
 2. Serve it: `mise run serve:fixtures` runs `main.py serve` on `http://127.0.0.1:8000` over `.khadbot_fixture_data`. To serve your own data, set `KHADBOT_DATA_DIR` first (for example to `.khadbot_data`); the task uses it when it is set.
 3. Point the web dev server at it with `NEXT_PUBLIC_API_BASE=http://127.0.0.1:8000`. The web app reads `/v1/health`, finds sign-in off, shows the reports without a session and labels the header "Local".
 

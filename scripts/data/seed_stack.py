@@ -1,9 +1,10 @@
 """
 scripts/data/seed_stack.py
 
-Load the recorded fixture reports into a hosted stack, offline: no WCL calls, nothing written to a local data
-directory. Run it inside the stack's image (``mise run stack:seed``), where it finds Postgres and the bucket through
-the same environment as the API.
+Load the recorded fixture reports into a hosted stack through WCL replay (``ingest_recording`` in
+``tests/helpers/encounter/real_fixtures.py``): no request reaches WCL, nothing is written to a local data directory.
+Run it inside the stack's image (``mise run stack:seed``), where it finds Postgres and the bucket through the same
+environment as the API.
 
     docker compose -f deploy/compose.yaml --profile seed run --rm seed [--only CODE ...]
 
@@ -43,7 +44,7 @@ def refuse_unless_hosted() -> None:
 
 def report_codes(fixtures: Path, only: list[str]) -> list[str]:
     """The reports to seed: ``only`` when given, else SYNTH01 and every real recorded report with its pages."""
-    from khadbot.encounter.ingest import recorded_reports
+    from helpers.encounter.real_fixtures import recorded_reports
 
     if only:
         return only
@@ -52,11 +53,9 @@ def report_codes(fixtures: Path, only: list[str]) -> list[str]:
 
 async def seed_report(code: str, fixtures: Path, scratch: Path) -> list[str]:
     """Ingest, store the metadata and process every pull of one report. Returns the failures."""
-    from helpers.encounter.real_fixtures import RECORDED_FILTERS
+    from helpers.encounter.real_fixtures import RECORDED_FILTERS, ingest_recording, ingest_synth
 
     from khadbot import wiring
-    from khadbot.encounter.ingest import ingest_recorded, ingest_report
-    from khadbot.encounter.ingest.fetch import RawPageCache
     from khadbot.jobs import JobContext, ProcessPull, run_process_pull
 
     blobs = wiring.blob_store()
@@ -64,10 +63,7 @@ async def seed_report(code: str, fixtures: Path, scratch: Path) -> list[str]:
     if code == SYNTHETIC:
         # SYNTH01 has an encounter file and registries of its own, and was recorded with filters of its own.
         from helpers.encounter.synth import (
-            SYNTH_DEFENSIVE_COOLDOWN_IDS,
             SYNTH_DEFENSIVE_COOLDOWNS_FILE,
-            SYNTH_ENEMY_CAST_IDS,
-            SYNTH_OFFENSIVE_COOLDOWN_IDS,
             SYNTH_OFFENSIVE_COOLDOWNS_FILE,
             SYNTH_UTILITY_COOLDOWNS_FILE,
             install_synth_encounter,
@@ -76,15 +72,7 @@ async def seed_report(code: str, fixtures: Path, scratch: Path) -> list[str]:
         from khadbot.encounter.config_files import load_cooldowns
         from khadbot.encounter.evidence import EncounterData
 
-        result = await ingest_report(
-            code,
-            store=store,
-            cache=RawPageCache(fixtures),
-            offline=True,
-            defensive_spell_ids=SYNTH_DEFENSIVE_COOLDOWN_IDS,
-            offensive_spell_ids=SYNTH_OFFENSIVE_COOLDOWN_IDS,
-            enemy_cast_ids=SYNTH_ENEMY_CAST_IDS,
-        )
+        result = await ingest_synth(store, root=fixtures)
         install_synth_encounter(scratch)
         data = EncounterData(
             store,
@@ -96,7 +84,7 @@ async def seed_report(code: str, fixtures: Path, scratch: Path) -> list[str]:
             records_store=wiring.records_store(blobs),
         )
     else:
-        result = await ingest_recorded(code, fixtures, store, filters=RECORDED_FILTERS)
+        result = await ingest_recording(code, store, filters=RECORDED_FILTERS, root=fixtures)
         data = wiring.encounter_data(blobs)
 
     # The read models take the report title and roster from the stored metadata.

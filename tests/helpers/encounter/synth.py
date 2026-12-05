@@ -22,6 +22,14 @@ SYNTH_UTILITY_COOLDOWNS_FILE = FIXTURES / "registries" / "synth_utility_cooldown
 SYNTH_ENCOUNTER_ID = 90001
 SYNTH_ENCOUNTER_RELPATH = "9000-synthetic_citadel/90001-synthetic_boss.yaml"
 
+# ``ingest_report``'s filter arguments that SYNTH01's pages were recorded with: WCL replay answers these and nothing
+# else for it.
+SYNTH_FILTERS = {
+    "defensive_spell_ids": SYNTH_DEFENSIVE_COOLDOWN_IDS,
+    "offensive_spell_ids": SYNTH_OFFENSIVE_COOLDOWN_IDS,
+    "enemy_cast_ids": SYNTH_ENEMY_CAST_IDS,
+}
+
 
 def install_synth_encounter(root: Path, text: str | None = None) -> Path:
     """Write the synthetic encounter file (or ``text``) at its canonical path under ``root``; return that path."""
