@@ -56,11 +56,12 @@ relative link and backticked `docs/` or `.claude/` path exists.
 
 ## decisions/
 
-- One table row per decision still in force, in the subject file its README lists: `| D<n> | Decision | Choice | Why | Date |`. The choice says what was
-  decided in one or two sentences; the why gives the reason in one or two. A row stays under 600 characters.
+- One table row per decision still in force, in the subject file its README lists:
+  `| ENC-<n> | Decision | Choice | Why | Date |`, with that file's prefix. The choice says what was decided in one or
+  two sentences; the why gives the reason in one or two. A row stays under 600 characters.
 - A row records a choice someone could reasonably undo without knowing the reason. How something is built belongs
   in the reference doc, which the row links to.
-- Number a new row after the highest ID in any of its files. IDs are never reused or renumbered; tests and docs cite them.
+- Number a new row after the highest ID in its file. IDs are never reused or renumbered; docs cite them.
 - When a decision is reversed, edit its row to the new choice (and date) or delete it if nothing replaces it. No
   "superseded" rows.
 

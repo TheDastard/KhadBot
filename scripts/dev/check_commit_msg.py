@@ -140,9 +140,10 @@ ATTRIBUTION = [
     re.compile(r"claude\.ai/(?:code|chat|share)", re.IGNORECASE),
 ]
 
-# Plan-stage IDs: milestones, tasks, human tasks, spikes and decision rows (M1, M2.3, H4, S1, D7) and their spelled-out
-# forms. S3 is the storage protocol, not a spike.
-PLAN_ID = re.compile(r"\b(?!S3\b)[MHSD]\d+(?:\.\d+)*\b")
+# Plan-stage IDs: milestones, tasks, human tasks, spikes and decision rows (M1, M2.3, H4, S1, D7, and the decisions
+# log's ENC-12, whose prefixes are check_docs.py's DECISION_PREFIXES) and their spelled-out forms. S3 is the storage
+# protocol, not a spike.
+PLAN_ID = re.compile(r"\b(?:(?!S3\b)[MHSD]\d+(?:\.\d+)*|(?:ENC|DATA|HOST|REPO|WEB)-\d+)\b")
 PLAN_PHRASE = re.compile(r"\b(?:milestone|spike|phase)\s+\d+\b", re.IGNORECASE)
 
 # Sub-tags every tag accepts without listing them, and the paths they add to the tag's for the path warning.

@@ -3,8 +3,8 @@ scripts/data/dump_journal.py
 
 Dump a raid's Dungeon Journal from wago.tools' published client tables into one Markdown file per encounter, for
 drafting encounter files (`docs/encounter/ptr-drafting.md`). The output holds Blizzard's full journal text, so it goes
-under ``KHADBOT_DATA_DIR/journal/<build>/`` (gitignored) and is deleted once the raid's files are drafted (D123 in
-`docs/decisions/game-data.md`). This reads data others published; it never touches the game client (D122).
+under ``KHADBOT_DATA_DIR/journal/<build>/`` (gitignored) and is deleted once the raid's files are drafted (DATA-9 in
+`docs/decisions/game-data.md`). This reads data others published; it never touches the game client (DATA-8).
 
 Each file has the encounter's IDs (``DungeonEncounterID`` is the live WCL encounter ID), its creatures, then the
 section tree: per section its spell ID, difficulties, icon flags (tank, deadly, interruptible, ...) and text, with

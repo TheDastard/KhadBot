@@ -38,7 +38,7 @@ Contracts (models, file formats, refs, verify rules) are defined in section 6 of
 ## Game data
 
 - Spell IDs, mechanic tagging and cooldown values come from recorded fixtures or a human. Player spell IDs, cooldowns and durations may also come from game client data (`scripts/data/build_registries.py`), entered with `verified: false`. Unknown values are `null` with `verified: false`.
-- Boss ability IDs and journal structure may be read from published client data (Wowhead, wago.tools, a journal add-on's dump), entered with `verified: false` until logs confirm them. Full journal text may be kept under `KHADBOT_DATA_DIR/journal/` while drafting, never in git, and is deleted once the raid's files are drafted. Never run a client extractor yourself (D122, D123 in `docs/decisions/game-data.md`).
+- Boss ability IDs and journal structure may be read from published client data (Wowhead, wago.tools, a journal add-on's dump), entered with `verified: false` until logs confirm them. Full journal text may be kept under `KHADBOT_DATA_DIR/journal/` while drafting, never in git, and is deleted once the raid's files are drafted. Never run a client extractor yourself (DATA-8, DATA-9 in `docs/decisions/game-data.md`).
 - A new raid's files are drafted from PTR logs with the `draft-encounters` skill; the facts it relies on are in `docs/encounter/ptr-drafting.md`.
 - The synthetic fixture uses fake spell IDs from 900001 upward and says so in its README.
 - Don't copy curated tagging from Wipefest (AGPL-3.0) or WoWAnalyzer into encounter files.

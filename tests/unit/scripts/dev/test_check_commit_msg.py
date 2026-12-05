@@ -133,7 +133,15 @@ def test_ai_attribution_is_rejected(registry, line):
 
 
 @pytest.mark.parametrize(
-    "text", ["Covers M2.3 and H4.", "Adds decision D72.", "Finishes milestone 1.", "From spike 2."]
+    "text",
+    [
+        "Covers M2.3 and H4.",
+        "Adds decision D72.",
+        "Records ENC-12.",
+        "See HOST-3.",
+        "Finishes milestone 1.",
+        "From spike 2.",
+    ],
 )
 def test_plan_ids_are_rejected(registry, text):
     report = run("[encounter] Add a thing\n\n" + text, registry)

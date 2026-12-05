@@ -13,7 +13,7 @@ Hard limits, from the project rules:
 
 - Never invent a spell ID, timing or mechanic. Every ability ID comes from the logs.
 - Journal text stays in `KHADBOT_DATA_DIR/journal/`, never in git; files describe abilities in their own words.
-- Never run a client extractor (D122). Never pass a WCL bot check or CAPTCHA yourself: hand it to the user.
+- Never run a client extractor (DATA-8). Never pass a WCL bot check or CAPTCHA yourself: hand it to the user.
 - Never name players from the logs, in files, follow-ups or commit messages.
 - Ask before spending WCL points, with an estimate. Commit, push and land only when the user asks.
 

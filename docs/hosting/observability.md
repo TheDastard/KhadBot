@@ -3,13 +3,13 @@
 What the hosted service records about itself and where to read it:
 
 - **Log lines**: every hosted command writes one JSON object per line to stdout, with the IDs of the request or job it serves ([Log lines](#log-lines)).
-- **Collection and viewing**: the compose file's opt-in `obs` profile collects the local stack's and the dev loop's lines into Loki and shows them in Grafana, with dashboards and alert rules kept in the repo. Plain `stack:up` and the CI `stack` job start none of it. Why these tools: `docs/decisions/hosting.md` (D113).
-- **Error tracking**: the API, the worker and the web app report errors through the Sentry SDKs once a DSN is set ([operations.md](operations.md#error-tracking), D116).
+- **Collection and viewing**: the compose file's opt-in `obs` profile collects the local stack's and the dev loop's lines into Loki and shows them in Grafana, with dashboards and alert rules kept in the repo. Plain `stack:up` and the CI `stack` job start none of it. Why these tools: `docs/decisions/hosting.md` (HOST-23).
+- **Error tracking**: the API, the worker and the web app report errors through the Sentry SDKs once a DSN is set ([operations.md](operations.md#error-tracking), HOST-26).
 - **Production**: nothing ships or collects logs outside a developer's machine yet ([Production](#production)).
 
 ## Log lines
 
-The format (D112) is defined in `src/khadbot/logging_setup.py`; [operations.md](operations.md#logs) has every field, the redaction rules and the log level and format settings. In short: base fields (`time`, `level`, `logger`, `message`, `exc`), process fields set once at start (`service`, `version` from `KHADBOT_VERSION`, `env` from `KHADBOT_ENV`), context IDs from `log_context()` (`request_id`, `job_id`, `user_id`, `report_code`, `pull_key`), and event fields passed through `extra=`, of which only the names in `EVENT_FIELDS` are written.
+The format (HOST-22) is defined in `src/khadbot/logging_setup.py`; [operations.md](operations.md#logs) has every field, the redaction rules and the log level and format settings. In short: base fields (`time`, `level`, `logger`, `message`, `exc`), process fields set once at start (`service`, `version` from `KHADBOT_VERSION`, `env` from `KHADBOT_ENV`), context IDs from `log_context()` (`request_id`, `job_id`, `user_id`, `report_code`, `pull_key`), and event fields passed through `extra=`, of which only the names in `EVENT_FIELDS` are written.
 
 | Event | Written by | Fields | Level |
 |---|---|---|---|
@@ -79,7 +79,7 @@ recurring problems into follow-ups.
 
 ## Following an ID
 
-One request ID (D114, D115) connects a user's failure to every line it caused:
+One request ID (HOST-24, HOST-25) connects a user's failure to every line it caused:
 
 1. The API takes the caller's `X-Request-ID` (8 to 64 letters, digits and hyphens) or generates one, and returns it in the response's `X-Request-ID`, an unhandled exception's 500 included. Its `http.request` line and every line logged while handling the request carry it, and `user_id` once the caller is known to be signed in.
 2. A job queued by the request stores it in `jobs.request_id`; an ingest's process jobs inherit it.
@@ -134,7 +134,7 @@ Grafana does not expand environment variables in alert rule files, so the daily 
 
 ## Error tracking
 
-With `SENTRY_DSN` set, the API and the worker send unhandled exceptions and `ERROR` records to Sentry or GlitchTip, redacted like the log lines and tagged with the same IDs, so an event's `request_id` or `job_id` tag finds its lines here; `NEXT_PUBLIC_SENTRY_DSN` does the same for the web app's client-side errors. Without a DSN nothing is imported or sent. What is collected and how: [operations.md](operations.md#error-tracking). No DSN is set anywhere yet, since the service is not chosen (D116).
+With `SENTRY_DSN` set, the API and the worker send unhandled exceptions and `ERROR` records to Sentry or GlitchTip, redacted like the log lines and tagged with the same IDs, so an event's `request_id` or `job_id` tag finds its lines here; `NEXT_PUBLIC_SENTRY_DSN` does the same for the web app's client-side errors. Without a DSN nothing is imported or sent. What is collected and how: [operations.md](operations.md#error-tracking). No DSN is set anywhere yet, since the service is not chosen (HOST-26).
 
 ## Production
 
@@ -149,11 +149,11 @@ Docker Desktop (engine 29.9.3, Linux containers) on Windows 11 exposes the engin
 Decisions deferred until a hosting platform is chosen. Each has its work item in `docs/follow-ups.md`, named after the arrow.
 
 - Which platform hosts the API, the worker and the web app. Every item below waits on it. → "No hosting platform chosen"
-- Where production logs go, Grafana Cloud or a Loki run ourselves (D113), and how they get there: the platform's log drain or an Alloy sidecar. → "Hosted logs aren't collected"
+- Where production logs go, Grafana Cloud or a Loki run ourselves (HOST-23), and how they get there: the platform's log drain or an Alloy sidecar. → "Hosted logs aren't collected"
 - How long hosted logs are kept; they hold WCL user IDs and report codes. → "Hosted log retention isn't set"
 - Who signs in to a hosted Grafana, and how. → "No hosted Grafana access model"
 - Whether dashboard queries read a replica rather than the primary database. → "The read-only Postgres role exists only on the local stack"
-- Which error tracker takes the DSNs: Sentry's hosted plan or GlitchTip run ourselves (D116). → "Error tracker service not chosen"
+- Which error tracker takes the DSNs: Sentry's hosted plan or GlitchTip run ourselves (HOST-26). → "Error tracker service not chosen"
 - Where alerts are sent. Until a channel is chosen, the rules notify no one. → "Alerts have no contact point"
 - How worker health is checked once more than one machine runs workers: the health file is local to each. → "Worker health is per machine"
 

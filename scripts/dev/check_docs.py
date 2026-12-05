@@ -6,8 +6,9 @@ Check the limits in ``.claude/rules/docs.md`` that a script can check, over the 
 - every doc under ``docs/`` stays under ``MAX_DOC_LINES`` lines and ``MAX_DOC_BYTES`` bytes;
 - ``CLAUDE.md`` stays under ``MAX_CLAUDE_MD_BYTES``, since every session loads it;
 - every rule in ``.claude/rules/`` has ``paths:`` frontmatter, except the ones in ``ALWAYS_LOADED_RULES``;
-- every row of the decisions log (the subject files in ``docs/decisions/``) has five cells, a ``D<n>`` ID used once
-  across all of them, and at most ``MAX_DECISION_ROW_CHARS`` characters;
+- every row of the decisions log (the subject files in ``docs/decisions/``) has five cells, an ID made of its
+  file's prefix in ``DECISION_PREFIXES`` and a number used once in that file, and at most ``MAX_DECISION_ROW_CHARS``
+  characters;
 - ``docs/follow-ups.md`` and the per-raid files in ``docs/encounter/follow-ups/`` have no "Resolved" section
   (fixed items are deleted);
 - every relative Markdown link, and every backticked ``docs/`` or ``.claude/`` path, names a file or folder that
@@ -38,13 +39,19 @@ MAX_DECISION_ROW_CHARS = 600
 
 # Rules loaded in every session: every session may commit.
 ALWAYS_LOADED_RULES = frozenset({"git-commits.md"})
-# IDs that were used twice before IDs were checked; they stay as they are because docs cite them.
-KNOWN_DUPLICATE_DECISIONS = frozenset({"D17"})
+# The decisions log's subject files and the prefix of their row IDs (``ENC-12``). Each file numbers its own rows.
+DECISION_PREFIXES = {
+    "encounter.md": "ENC",
+    "game-data.md": "DATA",
+    "hosting.md": "HOST",
+    "repo.md": "REPO",
+    "web.md": "WEB",
+}
 # Folders that exist only at run time (gitignored), so a doc may name them without them being in the checkout.
 RUNTIME_PATHS = (".claude/worktrees",)
 
 DECISIONS_DIR = "docs/decisions/"
-DECISION_ROW = re.compile(r"^\|\s*(D\d+)\s*\|")
+DECISION_ROW = re.compile(r"^\|\s*([A-Z]+-\d+|D\d+)\s*\|")
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 BACKTICK_PATH = re.compile(r"`((?:docs|\.claude)/[A-Za-z0-9_./-]*)`")
 FRONTMATTER_PATHS = re.compile(r"\A---\n(?:.*\n)*?paths:\s*\n(?:.*\n)*?---\n")
@@ -105,16 +112,15 @@ def is_decision_log(rel: str) -> bool:
     return rel.startswith(DECISIONS_DIR) and Path(rel).name != "README.md"
 
 
-def check_decisions(rel: str, text: str, seen: dict[str, str] | None = None) -> list[Problem]:
-    """
-    Each decision row has five cells, a unique ID and stays short.
-
-    ``seen`` maps the IDs of files already checked to their file, so an ID is unique across the whole log.
-    """
+def check_decisions(rel: str, text: str) -> list[Problem]:
+    """Each decision row has five cells, an ID with its file's prefix used once in the file, and stays short."""
     if not is_decision_log(rel):
         return []
+    prefix = DECISION_PREFIXES.get(Path(rel).name)
+    if prefix is None:
+        return [Problem(rel, 1, "a decisions file with no ID prefix: add it to DECISION_PREFIXES in check_docs.py")]
     problems = []
-    seen = {} if seen is None else seen
+    seen: set[str] = set()
     for number, line in enumerate(text.split("\n"), start=1):
         match = DECISION_ROW.match(line)
         if not match:
@@ -134,12 +140,13 @@ def check_decisions(rel: str, text: str, seen: dict[str, str] | None = None) -> 
                     "keep the choice and reason, link the reference doc for the rest",
                 )
             )
-        if decision in seen and decision not in KNOWN_DUPLICATE_DECISIONS:
-            where = "" if seen[decision] == rel else f" (also in {seen[decision]})"
+        if not re.fullmatch(rf"{prefix}-\d+", decision):
+            problems.append(Problem(rel, number, f"{decision} doesn't start with this file's prefix, {prefix}-"))
+        if decision in seen:
             problems.append(
-                Problem(rel, number, f"{decision} is used twice{where}: number a new row after the highest ID")
+                Problem(rel, number, f"{decision} is used twice: number a new row after the file's highest ID")
             )
-        seen.setdefault(decision, rel)
+        seen.add(decision)
     return problems
 
 
@@ -191,20 +198,19 @@ def tracked_markdown(root: Path) -> list[str]:
     return sorted(p for p in out.split("\0") if p and not p.startswith("tests/") and (root / p).is_file())
 
 
-def check_file(rel: str, root: Path, decisions: dict[str, str] | None = None) -> list[Problem]:
+def check_file(rel: str, root: Path) -> list[Problem]:
     text = _read(root, rel)
     return [
         *check_size(rel, text),
         *check_rule_scope(rel, text),
-        *check_decisions(rel, text, decisions),
+        *check_decisions(rel, text),
         *check_follow_ups(rel, text),
         *check_references(rel, text, root),
     ]
 
 
 def check_repo(root: Path = ROOT) -> list[Problem]:
-    decisions: dict[str, str] = {}
-    return [problem for rel in tracked_markdown(root) for problem in check_file(rel, root, decisions)]
+    return [problem for rel in tracked_markdown(root) for problem in check_file(rel, root)]
 
 
 def main() -> int:

@@ -23,7 +23,7 @@ Hosted mode (`KHADBOT_MODE=hosted`) runs the same engine behind Postgres, an S3-
 ## Logging
 
 - Log an event with `extra=` using names from `logging_setup.EVENT_FIELDS`; the formatter drops any other name. A new field goes into the contract in the same change: `EVENT_FIELDS`, the table in `docs/hosting/operations.md` ("Logs") and `docs/hosting/observability.md`.
-- IDs (`request_id`, `job_id`, `user_id`, `report_code`, `pull_key`) belong in `log_context()`, never in Loki labels: only `service`, `level` and `env` are labels (D113), so the number of streams stays small.
+- IDs (`request_id`, `job_id`, `user_id`, `report_code`, `pull_key`) belong in `log_context()`, never in Loki labels: only `service`, `level` and `env` are labels (HOST-23), so the number of streams stays small.
 - Never log GraphQL query variables, request or response headers, tokens or bodies; redaction is a backstop, not permission.
 
 ## Database

@@ -72,7 +72,7 @@ def _case_insensitive_regex(value: str) -> str:
 
 
 def selector(env: str | None, levels: tuple[str, ...] | None = None, service: str | None = None) -> str:
-    """The stream selector. Only `service`, `level` and `env` are labels (D113)."""
+    """The stream selector. Only `service`, `level` and `env` are labels (HOST-23)."""
     parts = [f"env={_quote(env)}" if env else 'env=~".+"']
     if service:
         parts.append(f"service={_quote(service)}")

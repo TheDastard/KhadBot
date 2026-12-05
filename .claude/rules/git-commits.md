@@ -78,7 +78,7 @@ own sub-tag (`[encounter][tests]`) whenever the change belongs to one system; us
 ## Never include
 
 - **AI attribution.** No `Co-Authored-By: Claude ...` trailer, no "Generated with Claude Code" footer, no session links. This applies to commit messages and pull request titles and descriptions.
-- **Plan-stage IDs.** No milestone, task, human-task, spike or decision IDs such as `M1`, `M2.3`, `H4`, `S1`, `D7`, and no phrases like "milestone 1" or "spike 2". Name what the change does instead: "Add paginated WCL event fetcher", not "M1.4 fetcher".
+- **Plan-stage IDs.** No milestone, task, human-task, spike or decision IDs such as `M1`, `M2.3`, `H4`, `S1`, `D7`, or decision rows such as `ENC-12`, and no phrases like "milestone 1" or "spike 2". Name what the change does instead: "Add paginated WCL event fetcher", not "M1.4 fetcher".
 
 Before every commit, reread the full message and remove anything from either list.
 

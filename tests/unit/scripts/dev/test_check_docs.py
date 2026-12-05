@@ -71,20 +71,29 @@ def _row(decision: str, choice: str = "Choice") -> str:
 
 def test_decision_rows():
     rel = "docs/decisions/repo.md"
-    assert check.check_decisions(rel, _row("D1") + "\n" + _row("D2")) == []
-    assert "cells" in check.check_decisions(rel, "| D3 | Name | Choice | 2026-11-18 |")[0].message
-    long = check.check_decisions(rel, _row("D4", "x" * check.MAX_DECISION_ROW_CHARS))
+    assert check.check_decisions(rel, _row("REPO-1") + "\n" + _row("REPO-2")) == []
+    assert "cells" in check.check_decisions(rel, "| REPO-3 | Name | Choice | 2026-11-18 |")[0].message
+    long = check.check_decisions(rel, _row("REPO-4", "x" * check.MAX_DECISION_ROW_CHARS))
     assert "characters" in long[0].message
-    twice = check.check_decisions(rel, _row("D5") + "\n" + _row("D5"))
+    twice = check.check_decisions(rel, _row("REPO-5") + "\n" + _row("REPO-5"))
     assert [(p.line, "twice" in p.message) for p in twice] == [(2, True)]
-    assert check.check_decisions(rel, _row("D17") + "\n" + _row("D17")) == []
 
 
-def test_decision_ids_are_unique_across_the_log():
-    seen: dict[str, str] = {}
-    assert check.check_decisions("docs/decisions/repo.md", _row("D1"), seen) == []
-    [problem] = check.check_decisions("docs/decisions/web.md", _row("D1"), seen)
-    assert "also in docs/decisions/repo.md" in problem.message
+def test_each_file_numbers_its_own_rows():
+    assert check.check_decisions("docs/decisions/repo.md", _row("REPO-1")) == []
+    assert check.check_decisions("docs/decisions/web.md", _row("WEB-1")) == []
+
+
+def test_a_row_takes_its_files_prefix():
+    [wrong] = check.check_decisions("docs/decisions/web.md", _row("ENC-1"))
+    assert "prefix, WEB-" in wrong.message
+    [old] = check.check_decisions("docs/decisions/web.md", _row("D7"))
+    assert "prefix, WEB-" in old.message
+
+
+def test_a_new_decisions_file_needs_a_prefix():
+    [problem] = check.check_decisions("docs/decisions/new.md", _row("NEW-1"))
+    assert "DECISION_PREFIXES" in problem.message
 
 
 def test_only_the_subject_files_are_the_log():

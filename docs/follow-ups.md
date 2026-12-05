@@ -73,7 +73,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 ## Pull reviews
 
 - **Measure the prompt-cache hit rate and the cost per pull.** Review a recorded night on the real analyst model
-  (it spends money: ask first) and record both in `docs/decisions/web.md` (D98), replacing the architecture page's
+  (it spends money: ask first) and record both in `docs/decisions/web.md` (WEB-22), replacing the architecture page's
   estimate. The usage ledger already holds cached and cache-write tokens per call.
 - **Choose the analyst model and the quota.** The worker uses whatever `ANALYST_MODEL` or the provider setting names;
   `KHADBOT_REVIEWS_PER_DAY` defaults to 10 until the real numbers are set.
@@ -91,7 +91,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **WCL approval for commercial use.** Confirm against the schema that ingest uses no database-point fields, and
   ask WCL before any paid tier, with the questions on storing and serving derived data.
 - **WCL's limit on filter length** is unknown; the defensive Buffs filter holds 95 IDs.
-- **Batched fetch gaps.** Live ingests are batched too; record that in D55 or send them per pull. The saving
+- **Batched fetch gaps.** Live ingests are batched too; record that in ENC-22 or send them per pull. The saving
   hasn't been measured through the shipped code path.
 - **Filter Healing to `type in ("heal", "damage")`.** Saves about 20% of Healing's points and kept every record on
   the fixtures apart from one Buffs-filter artifact. Before setting it: probe the `in (...)` form live, pin recorded
@@ -125,9 +125,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 ## Logs and observability
 
 - **Error tracker service not chosen.** The API, worker and web app report through the Sentry SDKs once a DSN is
-  set; whether that is Sentry's hosted plan or GlitchTip run ourselves is open (D116), and no DSN is set anywhere.
+  set; whether that is Sentry's hosted plan or GlitchTip run ourselves is open (HOST-26), and no DSN is set anywhere.
 - **Hosted logs aren't collected.** Staging and production lines stay on the platform's stdout. It waits on the
-  hosting platform and on choosing Grafana Cloud or a Loki run ourselves (D113). `config.alloy` finds containers
+  hosting platform and on choosing Grafana Cloud or a Loki run ourselves (HOST-23). `config.alloy` finds containers
   through the Docker socket of the `khadbot` compose project, which a platform doesn't offer: use the platform's log
   drain or an Alloy sidecar. Measure line volume on staging before choosing retention.
 - **Hosted deploys set neither `KHADBOT_ENV` nor `KHADBOT_VERSION`.** Only `deploy/stack.env`, the dev loop and CI's
@@ -228,7 +228,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Security (code review, 2026-11)
 
-The review's high and medium findings are fixed (D91 to D96). Open, most severe first:
+The review's high and medium findings are fixed (HOST-17 to HOST-21 and WEB-21). Open, most severe first:
 
 - **Medium. The rate limit counts the proxy.** Set `FORWARDED_ALLOW_IPS` with the staging deploy; uvicorn has no
   `limit_concurrency`, and each API process counts on its own.

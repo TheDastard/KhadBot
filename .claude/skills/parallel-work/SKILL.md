@@ -35,7 +35,8 @@ in order, the rest in parallel. Work that didn't come from a plan stays with who
     is shared by every worktree);
   - run `uv sync --extra dev` first, and again after any rebase that changes dependencies: `uv run` on its own
     doesn't install the `dev` extra, so a new dev dependency (moto) is missing until you sync;
-  - number new `docs/decisions/` rows after the highest one on its branch; the orchestrator renumbers on conflict;
+  - number a new `docs/decisions/` row after the highest one in its subject file on its branch; the orchestrator
+    renumbers on conflict;
   - stop every background job it started before it reports.
 
 ## While agents run

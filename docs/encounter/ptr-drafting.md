@@ -12,7 +12,7 @@ the failure rules in [failure-rules.md](failure-rules.md).
 | Dungeon Journal, from wago.tools' published client tables (`scripts/data/dump_journal.py`) | Every boss's sections, intended responses, role notes, icon flags (tank, deadly, interruptible, ...), difficulties, spell IDs, and `DungeonEncounterID` | Spell IDs often differ from what WCL logs; `$s1`-style tooltip values stay unresolved |
 | WCL PTR reports, ingested like any report | What the bosses cast and what it cost the raid, with timings | Heroic testing windows of a few hours per boss, often without a kill; see [How PTR data differs from live](#how-ptr-data-differs-from-live) |
 
-D122 and D123 in `docs/decisions/game-data.md` set what may be used: published client data may be read for facts, never a
+DATA-8 and DATA-9 in `docs/decisions/game-data.md` set what may be used: published client data may be read for facts, never a
 client extractor run against the game install. The journal dump holds Blizzard's full text, so it lives only under
 `KHADBOT_DATA_DIR/journal/<build>/` (gitignored) and is deleted once the raid's files are drafted
 ([game-art.md](../game-art.md#game-client-data-and-blizzards-terms)). Encounter files use the journal to understand
