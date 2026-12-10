@@ -14,7 +14,8 @@ Every route needs a signed-in user and the caller must be able to read the repor
 otherwise, the one access rule of every report route); ``POST`` and ``DELETE`` also need the CSRF header. A watch
 uses its owner's token, so only a user with a Warcraft Logs sign-in can start one (409 ``wcl_sign_in_required``),
 only the owner sees or stops it (another user's watch is a 404 ``watch_not_found``, and starting a watch on a report
-someone else is watching is a 409 ``watch_in_progress``).
+someone else is watching is a 409 ``watch_in_progress``). A user holds at most ``KHADBOT_WATCH_MAX_PER_USER`` active
+watches (409 ``too_many_watches``). Letting a second user join a report's watch needs a watchers table (a migration).
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ from khadbot.api.jobs import Queue
 from khadbot.api.schemas import ErrorBody
 from khadbot.api.views import ApiError
 from khadbot.config import WatchConfig
-from khadbot.jobs.watch_store import WatchRecord
+from khadbot.jobs.watch_store import WatchLimitError, WatchRecord
 
 # ---------------------------------------------------------------------------
 # Schema
@@ -130,8 +131,9 @@ router = APIRouter(prefix="/v1", tags=["watch"])
         **_WRITE_ERRORS,
         409: {
             "model": ErrorBody,
-            "description": "You have no Warcraft Logs sign-in to poll with (wcl_sign_in_required), or someone else "
-            "is watching this report (watch_in_progress)",
+            "description": "You have no Warcraft Logs sign-in to poll with (wcl_sign_in_required), someone else "
+            "is watching this report (watch_in_progress), or you already watch as many reports as one user may "
+            "(too_many_watches)",
         },
     },
 )
@@ -139,12 +141,17 @@ async def start_watch(code: str, request: Request, response: Response, user: Sig
     """
     Watch a report that is still being logged. The watch polls its metadata on your own Warcraft Logs token and
     ingests each new boss fight, until you stop it, no boss fight turns up for a while, or it reaches its maximum length.
+    One user may watch only a few reports at once (409 `too_many_watches`); stop one to start another.
     """
     await require_readable(request, code)
     if not await request.app.state.auth.tokens.has_tokens(user.id):
         raise ApiError(409, "wcl_sign_in_required", "Sign in to Warcraft Logs to watch a report: it is polled as you.")
     try:
         watch, created = await queue.watches.start(code, user.id)
+    except WatchLimitError as exc:
+        raise ApiError(
+            409, "too_many_watches", f"You are already watching {exc.limit} reports. Stop one to watch this one."
+        ) from None
     except Exception:
         raise ApiError(503, "queue_unavailable", "The job queue is unavailable; try again shortly.") from None
     if watch.user_id != user.id:

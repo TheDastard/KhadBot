@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from khadbot.jobs.watch_store import StopReason, WatchRecord, WatchState, WatchStore
+from khadbot.jobs.watch_store import StopReason, WatchLimitError, WatchRecord, WatchState, WatchStore
 
 CODE = "SYNTH01"
 
@@ -103,6 +103,27 @@ class WatchStoreContract:
         await store.start(record("gone", report_code="CCCCCCCC", state=WatchState.STOPPED))
         await store.start(record("theirs", "u2", report_code="DDDDDDDD"))
         assert [w.id for w in await store.active_of("u1")] == ["new", "old"]
+
+    async def test_a_user_at_the_cap_cannot_start_another_watch(self, store):
+        await store.start(record("a", report_code="AAAAAAAA"), max_per_user=2)
+        await store.start(record("b", report_code="BBBBBBBB"), max_per_user=2)
+        with pytest.raises(WatchLimitError) as refused:
+            await store.start(record("c", report_code="CCCCCCCC"), max_per_user=2)
+        assert refused.value.limit == 2 and await store.get("c") is None
+        again, created = await store.start(record("a2", report_code="AAAAAAAA"), max_per_user=2)
+        assert not created and again.id == "a"  # a report already watched is returned, cap or not
+        theirs, created = await store.start(record("d", "u2", report_code="CCCCCCCC"), max_per_user=2)
+        assert created and theirs.id == "d"  # the cap is per user
+        await store.update("b", stop)
+        _, created = await store.start(record("e", report_code="EEEEEEEE"), max_per_user=2)
+        assert created  # a stopped watch frees its place
+
+    async def test_racing_starts_by_one_user_never_pass_the_cap(self, store):
+        starts = [store.start(record(f"w{i}", report_code=f"REPORT{i:02d}"), max_per_user=2) for i in range(6)]
+        results = await asyncio.gather(*starts, return_exceptions=True)
+        assert sum(1 for r in results if isinstance(r, tuple)) == 2
+        assert all(isinstance(r, WatchLimitError) for r in results if not isinstance(r, tuple))
+        assert len(await store.active_of("u1")) == 2
 
     async def test_a_watch_id_is_inserted_once(self, store, backend, duplicate_key):
         await store.start(record("w1"))

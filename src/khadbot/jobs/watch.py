@@ -171,6 +171,9 @@ class WatchService:
         """
         Watch a report on ``user_id``'s token. The report's active watch is returned as ``(watch, False)`` whoever
         owns it; the caller decides whether that is theirs. A new watch has its first poll queued at once.
+
+        Raises:
+            WatchLimitError: The user already holds ``config.max_per_user`` active watches.
         """
         now = self.clock()
         fresh = WatchRecord(
@@ -183,7 +186,7 @@ class WatchService:
             next_poll_at=now,
             updated_at=now,
         )
-        rec, created = await self.store.start(fresh)
+        rec, created = await self.store.start(fresh, max_per_user=self.config.max_per_user)
         if created:
             try:
                 queue_job_id = await self._schedule(rec, None)

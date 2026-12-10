@@ -5,7 +5,8 @@ The ``watches`` table (migration 0007): one row per live report watch, with its 
 already handed to ingest and why it stopped. The state rules live in ``jobs/watch.py``; this module only keeps rows.
 
 A ``WatchBackend`` supplies the transaction a change runs in, holding one advisory lock per report so two requests
-for the same report never both start a watch: ``PostgresWatchBackend``, or an in-memory stand-in in unit tests.
+for the same report never both start a watch, and on start one per user too, so two starts by one user cannot both
+pass the per-user cap: ``PostgresWatchBackend``, or an in-memory stand-in in unit tests.
 ``WatchStore`` is the async facade the queue and the API call. ``update`` applies a change only to an
 active watch, so a poll that finishes after the user stopped the watch cannot bring it back.
 """
@@ -95,9 +96,22 @@ class WatchTx(Protocol):
 
 
 class WatchBackend(Protocol):
-    def transaction(self, *, report: str | None = None, watch_id: str | None = None) -> AbstractContextManager[WatchTx]:
-        """A transaction holding the report's lock; ``watch_id`` names the report when the caller only has the watch."""
+    def transaction(
+        self, *, report: str | None = None, watch_id: str | None = None, user: str | None = None
+    ) -> AbstractContextManager[WatchTx]:
+        """
+        A transaction holding the report's lock; ``watch_id`` names the report when the caller only has the watch.
+        ``user`` also takes that user's lock, after the report's.
+        """
         ...
+
+
+class WatchLimitError(Exception):
+    """The user already holds as many active watches as one user may."""
+
+    def __init__(self, limit: int) -> None:
+        super().__init__(f"A user may hold at most {limit} active watches.")
+        self.limit = limit
 
 
 # ---------------------------------------------------------------------------
@@ -111,24 +125,38 @@ class WatchStore:
     def __init__(self, backend: WatchBackend) -> None:
         self._backend = backend
 
-    async def _run[T](self, fn: Callable[[WatchTx], T], *, report: str | None = None, watch_id: str | None = None) -> T:
+    async def _run[T](
+        self,
+        fn: Callable[[WatchTx], T],
+        *,
+        report: str | None = None,
+        watch_id: str | None = None,
+        user: str | None = None,
+    ) -> T:
         def work() -> T:
-            with self._backend.transaction(report=report, watch_id=watch_id) as tx:
+            with self._backend.transaction(report=report, watch_id=watch_id, user=user) as tx:
                 return fn(tx)
 
         return await asyncio.to_thread(work)
 
-    async def start(self, rec: WatchRecord) -> tuple[WatchRecord, bool]:
-        """Insert ``rec``, or return the report's active watch as ``(watch, False)``."""
+    async def start(self, rec: WatchRecord, *, max_per_user: int | None = None) -> tuple[WatchRecord, bool]:
+        """
+        Insert ``rec``, or return the report's active watch as ``(watch, False)``.
+
+        Raises:
+            WatchLimitError: The report has no active watch and ``rec``'s user already holds ``max_per_user``.
+        """
 
         def work(tx: WatchTx) -> tuple[WatchRecord, bool]:
             existing = tx.active_for(rec.report_code)
             if existing is not None:
                 return existing, False
+            if max_per_user is not None and len(tx.active_of(rec.user_id)) >= max_per_user:
+                raise WatchLimitError(max_per_user)
             tx.insert(rec)
             return rec, True
 
-        return await self._run(work, report=rec.report_code)
+        return await self._run(work, report=rec.report_code, user=rec.user_id if max_per_user is not None else None)
 
     async def get(self, watch_id: str) -> WatchRecord | None:
         return await self._run(lambda tx: tx.load(watch_id), watch_id=watch_id)
@@ -217,13 +245,17 @@ class PostgresWatchBackend:
         self._pool = pool
 
     @contextmanager
-    def transaction(self, *, report: str | None = None, watch_id: str | None = None) -> Iterator[WatchTx]:
+    def transaction(
+        self, *, report: str | None = None, watch_id: str | None = None, user: str | None = None
+    ) -> Iterator[WatchTx]:
         with self._pool.connection() as conn:  # commits when the block ends, rolls back if it raises
             if report is None and watch_id is not None:
                 found = conn.execute(_REPORT_OF, (watch_id,)).fetchone()
                 report = found[0] if found else None
             if report is not None:
                 conn.execute(_LOCK_REPORT, (f"watches:{report}",))
+            if user is not None:
+                conn.execute(_LOCK_REPORT, (f"watches-user:{user}",))
             yield _PostgresTx(conn)
 
 

@@ -610,6 +610,7 @@ export interface paths {
          * Start Watch
          * @description Watch a report that is still being logged. The watch polls its metadata on your own Warcraft Logs token and
          *     ingests each new boss fight, until you stop it, no boss fight turns up for a while, or it reaches its maximum length.
+         *     One user may watch only a few reports at once (409 `too_many_watches`); stop one to start another.
          */
         post: operations["start_watch_v1_reports__code__watch_post"];
         /**
@@ -4476,7 +4477,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description You have no Warcraft Logs sign-in to poll with (wcl_sign_in_required), or someone else is watching this report (watch_in_progress) */
+            /** @description You have no Warcraft Logs sign-in to poll with (wcl_sign_in_required), someone else is watching this report (watch_in_progress), or you already watch as many reports as one user may (too_many_watches) */
             409: {
                 headers: {
                     [name: string]: unknown;

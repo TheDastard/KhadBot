@@ -3,10 +3,13 @@ tests/unit/api/test_watch_routes.py
 
 The live report watch routes through FastAPI's TestClient on the hosted API harness: signed-out callers get 401, a
 report the caller cannot read answers 404, the CSRF header is required to start and stop, a user without a Warcraft
-Logs sign-in cannot start one, a second request returns the first and only the owner sees or stops a watch.
+Logs sign-in cannot start one, a second request returns the first, only the owner sees or stops a watch, and a
+user holds at most ``max_per_user`` watches.
 """
 
 from __future__ import annotations
+
+from dataclasses import replace
 
 import pytest
 from helpers.api.hosted import CSRF, Harness, build_harness
@@ -143,3 +146,17 @@ def test_watches_lists_only_your_active_watches_newest_first(h):
     assert thrall.get("/v1/watches").json() == {"watches": []}  # someone else's watches stay theirs
     delete(jaina, f"/v1/reports/{other}/watch")
     assert [w["report_code"] for w in jaina.get("/v1/watches").json()["watches"]] == [CODE]  # stopped ones drop out
+
+
+def test_a_user_holds_at_most_max_per_user_watches(h):
+    h.queue.watches.config = replace(h.queue.watches.config, max_per_user=1)
+    jaina, thrall = h.actor("Jaina"), h.actor("Thrall")
+    for name in ("Jaina", "Thrall"):
+        h.wcl.readable[h.token_of(name)] = {CODE, "OTHER001"}
+    assert jaina.post(URL).status_code == 202
+    resp = jaina.post("/v1/reports/OTHER001/watch")
+    assert (resp.status_code, resp.json()["code"]) == (409, "too_many_watches")
+    assert jaina.post(URL).status_code == 200  # her own watch is still returned
+    assert thrall.post("/v1/reports/OTHER001/watch").status_code == 202  # the cap is hers alone
+    assert delete(jaina).status_code == 200
+    assert jaina.post("/v1/reports/OTHER001/watch").json()["code"] == "watch_in_progress"  # Thrall's now

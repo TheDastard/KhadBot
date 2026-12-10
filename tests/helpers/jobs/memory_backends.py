@@ -172,7 +172,9 @@ class MemoryWatchBackend:
         self._lock = threading.RLock()
 
     @contextmanager
-    def transaction(self, *, report: str | None = None, watch_id: str | None = None) -> Iterator[WatchTx]:
+    def transaction(
+        self, *, report: str | None = None, watch_id: str | None = None, user: str | None = None
+    ) -> Iterator[WatchTx]:
         with self._lock:
             yield _MemoryWatchTx(self)
 

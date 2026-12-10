@@ -286,10 +286,15 @@ class WatchConfig:
     poll_points: float = field(default_factory=lambda: float(_optional("KHADBOT_WATCH_POLL_POINTS", "2")))
     # A watch stops after this many failed reads in a row.
     max_failures: int = field(default_factory=lambda: int(_optional("KHADBOT_WATCH_MAX_FAILURES", "5")))
+    # Active watches one user may hold at once. Each polls on their token and spends the app's budget headroom, so
+    # a few cover a raid night or two while one user cannot hold every log they can read.
+    max_per_user: int = field(default_factory=lambda: int(_optional("KHADBOT_WATCH_MAX_PER_USER", "3")))
 
     def __post_init__(self) -> None:
         if min(self.poll_interval_s, self.quiet_period_s, self.max_length_s) <= 0 or self.max_failures < 1:
             raise ValueError("WatchConfig's intervals and failure limit must be positive.")
+        if self.max_per_user < 1:
+            raise ValueError("WatchConfig.max_per_user must be at least 1.")
         if self.poll_points < 1:
             raise ValueError("WatchConfig.poll_points must be at least 1: WCL charges every request at least 1 point.")
 

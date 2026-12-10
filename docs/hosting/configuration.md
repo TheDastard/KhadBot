@@ -92,6 +92,7 @@ A signed-in user can watch a report that is still being logged (`POST /v1/report
 | `KHADBOT_WATCH_MAX_LENGTH_S` | A watch stops after this long in all (default 21600). |
 | `KHADBOT_WATCH_POLL_POINTS` | Points one poll reserves from the WCL budget (default 2; a poll costs 2.01 points for a raid night, `docs/wcl/costs.md`, "Live watch polls"). Never below 1. |
 | `KHADBOT_WATCH_MAX_FAILURES` | A watch stops after this many failed polls in a row (default 5). |
+| `KHADBOT_WATCH_MAX_PER_USER` | Active watches one user may hold at once (default 3); the next start answers 409 `too_many_watches`. |
 
 Polls and the ingests a watch queues are live requests to the WCL budget, which may use the headroom (`KHADBOT_BUDGET_HEADROOM_SHARE`). A poll the budget has no points for is skipped; the watch shows it in `polls_skipped`. Watches are rows in the `watches` table (migration 0007), one active per report.
 

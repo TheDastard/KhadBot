@@ -228,7 +228,8 @@ The review's high and medium findings are fixed (HOST-17 to HOST-21 and WEB-21).
 - **Medium.** The CI `audit` job skips three `orjson` 3.11.8 advisories (PYSEC-2026-4403, 4405 and 4406) that no
   release fixes yet; 3.13.0 is affected too. Upgrade `orjson` and drop the `--ignore-vuln` flags once one does.
 - **Low.** "Sign out everywhere" is not on the canvas, has no confirmation and no e2e test.
-- **Low.** One watch per report held by whoever asks first, no per-user cap; let later watchers join.
+- **Low.** One watch per report, held by whoever asks first; a later watcher gets 409 `watch_in_progress`. Letting
+  them join (see it, keep it when the owner stops, take over polling) needs a watchers table: a migration.
 - **Low.** Known advisories the CI `audit` job reports without failing: in dev tooling, `filelock` 4.2.10 (fixed in
   4.3.0) and, under ESLint, `cross-spawn` <7.1.1 and `minimatch` <11.0.8; in production, a low `minimatch` advisory
   under `@sentry/nextjs` (fixed in 11.0.10). Upgrade them in the locks.
