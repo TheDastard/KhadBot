@@ -303,9 +303,9 @@ async def test_a_poll_asks_the_budget_as_a_live_request_and_settles_at_its_estim
     state = await budget.state()
     (reservation,) = state.reservations
     assert reservation.ask.live and reservation.ask.user_token and reservation.ask.user_id == "u1"
-    assert reservation.ask.points == 1.0 and reservation.settled and reservation.actual == 1.0
-    assert state.bucket.spent == 1.0 and state.waiting == ()
-    assert watch_of(w, rec.id).points_spent == 1.0
+    assert reservation.ask.points == 2.0 and reservation.settled and reservation.actual == 2.0
+    assert state.bucket.spent == 2.0 and state.waiting == ()
+    assert watch_of(w, rec.id).points_spent == 2.0
 
 
 async def test_a_poll_uses_the_headroom_ordinary_jobs_leave(env):
@@ -456,6 +456,11 @@ def test_finished_boss_fights_drops_trash_and_running_fights():
     meta = {**SYNTH_META, "fights": [fight(1), fight(2, encounter=0), fight(3, start=5, end=5)]}
     pulls, _ = parse_report_meta(CODE, meta)
     assert [p.fight_id for p in finished_boss_fights(pulls)] == [1]
+
+
+def test_a_poll_reserves_two_points_by_default(monkeypatch):
+    monkeypatch.delenv("KHADBOT_WATCH_POLL_POINTS", raising=False)
+    assert WatchConfig().poll_points == 2  # the metadata query costs 2.01 points (docs/wcl/costs.md)
 
 
 def test_the_watch_config_refuses_unusable_values():

@@ -61,7 +61,7 @@ A live report watch (`jobs/watch.py`) sends the report metadata query (`GET_REPO
 
 - **Cost.** The query costs 2.01 points for a finished raid night (`report-data.md`, "Report metadata"), so the
   longest watch's polls cost about 240 points (7% of an hour's 3,600), against about 180 for the ingest of a 25-pull
-  night. The budget reserves `KHADBOT_WATCH_POLL_POINTS` per poll, 1 by default (`docs/follow-ups.md`).
+  night. The budget reserves `KHADBOT_WATCH_POLL_POINTS` per poll, 2 by default.
 - **To measure a poll directly** (about 20 points; it prints the estimate and waits for a typed `yes`), on a public
   report:
 

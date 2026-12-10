@@ -282,8 +282,8 @@ class WatchConfig:
     quiet_period_s: float = field(default_factory=lambda: float(_optional("KHADBOT_WATCH_QUIET_PERIOD_S", "2700")))
     max_length_s: float = field(default_factory=lambda: float(_optional("KHADBOT_WATCH_MAX_LENGTH_S", "21600")))
     # Points one metadata read reserves from the budget. The query costs 2.01 points for a finished raid night
-    # (docs/wcl/costs.md, "Live watch polls"); raising this default waits for the next watch change (docs/follow-ups.md).
-    poll_points: float = field(default_factory=lambda: float(_optional("KHADBOT_WATCH_POLL_POINTS", "1")))
+    # (docs/wcl/costs.md, "Live watch polls").
+    poll_points: float = field(default_factory=lambda: float(_optional("KHADBOT_WATCH_POLL_POINTS", "2")))
     # A watch stops after this many failed reads in a row.
     max_failures: int = field(default_factory=lambda: int(_optional("KHADBOT_WATCH_MAX_FAILURES", "5")))
 

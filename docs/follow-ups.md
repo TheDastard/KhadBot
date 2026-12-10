@@ -112,9 +112,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   script against R2 on staging. A backfill selects every projected pull, current ones included.
 - **No worker test with a fixture report through the stack.** The worker uses configured filters and SYNTH01
   needs its own; letting a test point the worker at fixture config would close it.
-- **Live watch gaps.** Poll cost is 2.01 points but `KHADBOT_WATCH_POLL_POINTS` defaults to 1: set 2. Whether WCL
-  lists an in-progress fight with a future end is unverified. A watch stops when its user signs out rather than
-  falling back to the app token. A watch linked late ingests every past fight from the headroom.
+- **Live watch gaps.** Whether WCL lists an in-progress fight with a future end is unverified. A watch stops when its
+  user signs out rather than falling back to the app token. A watch linked late ingests every past fight from the
+  headroom.
 - **WCL budget gaps.** Concurrent jobs are charged each other's points (no per-request cost from WCL). A job that
   fails before any request is charged its estimate. A cancelled waiting job keeps its place in line until reached.
 - **Usage ledger gaps.** The default `ANTHROPIC_MODEL` (`claude-sonnet-4-20250514`) has no price in
