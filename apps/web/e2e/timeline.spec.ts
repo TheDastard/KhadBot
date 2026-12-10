@@ -38,7 +38,7 @@ async function open(page: import("@playwright/test").Page) {
 
 test("clicking a death marker selects it in the URL", async ({ page }) => {
   await open(page);
-  // The last death stands alone; earlier ones can sit within a pixel of each other.
+  // The last death stands alone; crowded earlier ones stack into rows, and past five rows they can still overlap.
   const death = page.locator("[data-lane=death]").last();
   const ref = await death.getAttribute("data-marker");
   await death.click();

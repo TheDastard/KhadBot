@@ -18,6 +18,9 @@
 // A cooldown marker draws its spell's icon from `GET /v1/art/spells` (a Blizzard image URL), read once here and
 // passed down; without one, or when the image fails to load, it shows the spell's initials.
 //
+// Deaths closer together than a marker's width stack into rows of the death lane (markers.ts), which grows to fit
+// them, so each death has its own target for the pointer; the arrow keys and the list follow time order as before.
+//
 // Focus (the 2 px info ring) and selection (the accent ring with its halo) are separate and may sit on different
 // markers. The component takes its state and callbacks as props; the URL lives in pull-timeline.tsx.
 //
@@ -72,6 +75,9 @@ import { clampWindow, formatTick, makeTimeScale, tickTimes, type TimeScale } fro
 const H_PHASE = 30;
 const H_MECH = 24;
 const H_DEATH = 40;
+/** A stacked death lane's row, and the padding above and below its rows. */
+const H_DEATH_ROW = 14;
+const DEATH_PAD = 4;
 const H_CD = 48;
 const H_WINDOW = 30;
 const H_TICKS = 18;
@@ -80,20 +86,25 @@ export interface TimelineLayout {
   phase: number;
   mech: number[];
   death: number;
+  /** The death lane's height: one 40 px row, or a 14 px row per stacked row. */
+  deathHeight: number;
+  /** The death lane's rows (1 when no deaths crowd). */
+  deathRows: number;
   cooldown: number;
   window: number;
   ticks: number;
   total: number;
 }
 
-export function layoutLanes(mechanicRows: number): TimelineLayout {
+export function layoutLanes(mechanicRows: number, deathRows = 1): TimelineLayout {
   const phase = 0;
   const mech = Array.from({ length: mechanicRows }, (_, i) => H_PHASE + i * H_MECH);
   const death = H_PHASE + mechanicRows * H_MECH;
-  const cooldown = death + H_DEATH;
+  const deathHeight = deathRows > 1 ? Math.max(H_DEATH, deathRows * H_DEATH_ROW + 2 * DEATH_PAD) : H_DEATH;
+  const cooldown = death + deathHeight;
   const window = cooldown + H_CD;
   const ticks = window + H_WINDOW;
-  return { phase, mech, death, cooldown, window, ticks, total: ticks + H_TICKS };
+  return { phase, mech, death, deathHeight, deathRows, cooldown, window, ticks, total: ticks + H_TICKS };
 }
 
 /** The chart's height before it has data, so the placeholder and the chart are the same size. */
@@ -213,7 +224,7 @@ export default function TimelineChart(props: TimelineChartProps) {
   // A click or Escape shows at once; the URL catches up and then wins.
   const [local, setLocal] = useState<{ from: string | null; value: string | null } | null>(null);
   const selectedRef = local && local.from === urlRef ? local.value : urlRef;
-  const layout = useMemo(() => layoutLanes(rows.length), [rows.length]);
+  const layout = useMemo(() => layoutLanes(rows.length, model.deathRows), [rows.length, model.deathRows]);
   const trackRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(trackRef);
@@ -359,7 +370,7 @@ const MarkerLayer = memo(function MarkerLayer({
         row.marks.map((m) => <MechanicButton key={m.id} m={m} top={layout.mech[i]!} scale={scale} actions={actions} />),
       )}
       {model.deaths.map((m) => (
-        <DeathButton key={m.id} m={m} top={layout.death} scale={scale} actions={actions} />
+        <DeathButton key={m.id} m={m} top={layout.death} stacked={layout.deathRows > 1} scale={scale} actions={actions} />
       ))}
       {model.cooldowns.map((m) => (
         <CooldownButton
@@ -406,7 +417,7 @@ const ChartSvg = memo(function ChartSvg({
   const ticks = useMemo(() => tickTimes(durationMs), [durationMs]);
   const laneRects: Array<{ y: number; h: number; fill: string }> = [
     ...layout.mech.map((y) => ({ y, h: H_MECH, fill: "fill-s1" })),
-    { y: layout.death, h: H_DEATH, fill: "fill-s2" },
+    { y: layout.death, h: layout.deathHeight, fill: "fill-s2" },
     { y: layout.cooldown, h: H_CD, fill: "fill-s1" },
     { y: layout.window, h: H_WINDOW, fill: "fill-s2" },
   ];
@@ -515,7 +526,7 @@ const LaneLabels = memo(function LaneLabels({
       {rows.map((row) => (
         <LaneLabel key={row.mechanicId} row={row} facts={mechanics?.(row.mechanicId)} />
       ))}
-      <span className={plain} style={{ height: H_DEATH }}>
+      <span className={plain} style={{ height: layout.deathHeight }}>
         Deaths
       </span>
       <span className={plain} style={{ height: H_CD }}>
@@ -793,18 +804,30 @@ const MechanicButton = memo(function MechanicButton({ m, top, scale, actions }: 
   );
 });
 
-const DeathButton = memo(function DeathButton({ m, top, scale, actions }: MarkerProps<DeathMark>) {
+/** A death: one tall bar in a lane of its own, or a short one in its row when crowded deaths stack. */
+const DeathButton = memo(function DeathButton({
+  m,
+  top,
+  stacked,
+  scale,
+  actions,
+}: MarkerProps<DeathMark> & { stacked: boolean }) {
   const { selected, button } = useMarkerButton(m, actions, "death");
+  const place = stacked
+    ? { top: top + DEATH_PAD + m.row * H_DEATH_ROW, height: H_DEATH_ROW }
+    : { top: top + 2, height: H_DEATH - 6 };
   return (
     <button
       {...button}
+      data-row={m.row}
       className="group pointer-events-auto absolute flex w-2 -translate-x-1/2 items-end justify-center border-0 bg-transparent p-0 outline-none"
-      style={{ top: top + 2, height: H_DEATH - 6, left: pct(scale, m.tMs) }}
+      style={{ ...place, left: pct(scale, m.tMs) }}
     >
       <span
         className={cn(
           "block w-[3px] rounded-[1px]",
-          m.afterCutoff ? "h-[22px] bg-mut opacity-50" : "h-8 bg-bad",
+          m.afterCutoff ? "bg-mut opacity-50" : "bg-bad",
+          stacked ? (m.afterCutoff ? "h-2" : "h-3") : m.afterCutoff ? "h-[22px]" : "h-8",
           "group-focus-visible:outline-2 group-focus-visible:outline-offset-[3px] group-focus-visible:outline-info",
           selected && RING,
         )}

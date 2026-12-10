@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { abbreviate, assignCooldownTiers, buildTimeline, humanize, indexOfRef, stepIndex } from "./markers";
+import {
+  abbreviate,
+  assignCooldownTiers,
+  assignDeathRows,
+  buildTimeline,
+  DEATH_GAP_FRACTION,
+  MAX_DEATH_ROWS,
+  humanize,
+  indexOfRef,
+  stepIndex,
+} from "./markers";
 import type { PullTimelineData } from "./queries";
 
 const R = "ev:TEST:15";
@@ -101,6 +111,50 @@ describe("assignCooldownTiers", () => {
 
   it("falls back to the tier with the older cast when both are crowded", () => {
     expect(assignCooldownTiers([0, 10, 20], 50)).toEqual([0, 1, 0]);
+  });
+});
+
+describe("assignDeathRows", () => {
+  it("keeps deaths a marker's width apart in one row", () => {
+    expect(assignDeathRows([0, 50, 100], 50, 5)).toEqual([0, 0, 0]);
+  });
+
+  it("stacks crowded deaths into the first free row", () => {
+    expect(assignDeathRows([0, 10, 20, 60, 70], 50, 5)).toEqual([0, 1, 2, 0, 1]);
+  });
+
+  it("past the last row, puts a death in the row whose last death is oldest", () => {
+    expect(assignDeathRows([0, 10, 20, 30], 50, 3)).toEqual([0, 1, 2, 0]);
+    expect(assignDeathRows([], 50, 3)).toEqual([]);
+  });
+});
+
+describe("buildTimeline death rows", () => {
+  const deathsAt = (times: number[]) => {
+    const data = sample();
+    data.deaths = times.map((t, i) => ({ t_ms: t, name: `P${i}`, after_cutoff: false, ref: `${R}:death:${i + 1}` }));
+    return buildTimeline(data);
+  };
+  const gap = 100_000 * DEATH_GAP_FRACTION;
+
+  it("uses one row when no deaths crowd", () => {
+    const model = buildTimeline(sample());
+    expect(model.deathRows).toBe(1);
+    expect(model.deaths.map((d) => d.row)).toEqual([0, 0, 0]);
+  });
+
+  it("gives every death of a burst its own row, in time order, up to the cap", () => {
+    const model = deathsAt([5_000, 5_000 + gap / 2, 5_000 + gap, 40_000]);
+    expect(model.deaths.map((d) => [d.n, d.row])).toEqual([
+      [1, 0],
+      [2, 1],
+      [3, 0],
+      [4, 0],
+    ]);
+    expect(model.deathRows).toBe(2);
+    const wipe = deathsAt(Array.from({ length: 12 }, (_, i) => 90_000 + i * 10));
+    expect(wipe.deathRows).toBe(MAX_DEATH_ROWS);
+    expect(Math.max(...wipe.deaths.map((d) => d.row))).toBe(MAX_DEATH_ROWS - 1);
   });
 });
 

@@ -198,7 +198,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Mechanic panel gaps**: no strip of the pull; aura and cast rules' failures are in no cluster (needs
   `failure_rows`); `MechanicCluster` has no ref to its first hit; timeline mechanic markers carry no `blamed` or
   `blame_state`, so their card can't say who was charged.
-- **Crowded deaths overlap** for the pointer; a stacked or clustered death lane would fix it.
+- **A mass wipe still overlaps on the timeline**: crowded deaths stack into up to five rows of the death lane;
+  past that they share rows and only the arrow keys and the marker list reach each one. Cluster the overflow
+  with a count if it matters.
 
 ## Dev loop
 

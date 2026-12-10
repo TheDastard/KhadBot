@@ -201,3 +201,45 @@ describe("TimelineChart cooldown icons", () => {
     spellIcons.data = undefined;
   });
 });
+
+describe("TimelineChart death lane", () => {
+  it("stacks crowded deaths into rows so each has its own target", () => {
+    const crowded: PullTimelineData = {
+      ...data,
+      deaths: [
+        { t_ms: 20_000, name: "Aaa", after_cutoff: false, ref: `${R}:death:1` },
+        { t_ms: 20_100, name: "Bbb", after_cutoff: false, ref: `${R}:death:2` },
+        { t_ms: 20_200, name: "Ccc", after_cutoff: true, ref: `${R}:death:3` },
+      ],
+    };
+    render(
+      <TooltipProvider>
+        <TimelineChart
+          code="T"
+          model={buildTimeline(crowded)}
+          durationMs={crowded.duration_ms}
+          cutoffMs={null}
+          phases={[]}
+          selectedRef={null}
+          zoom={null}
+          onSelect={vi.fn()}
+          onZoom={vi.fn()}
+          onZoomAround={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+    const deaths = screen.getAllByRole("button", { name: /^Death \d/ });
+    expect(deaths.map((b) => b.dataset.row)).toEqual(["0", "1", "2"]);
+    const tops = deaths.map((b) => parseFloat(b.style.top));
+    expect(new Set(tops).size).toBe(3);
+    // Rows don't overlap: each is at least the previous one's height further down.
+    expect(tops[1]! - tops[0]!).toBeGreaterThanOrEqual(parseFloat(deaths[0]!.style.height));
+  });
+
+  it("keeps the single tall bar when no deaths crowd", () => {
+    setup();
+    const deaths = screen.getAllByRole("button", { name: /^Death \d/ });
+    expect(deaths.map((b) => b.dataset.row)).toEqual(["0", "0"]);
+    expect(deaths.map((b) => b.style.height)).toEqual(["34px", "34px"]);
+  });
+});

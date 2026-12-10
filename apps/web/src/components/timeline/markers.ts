@@ -4,7 +4,8 @@
 // the "Markers as a list" disclosure follow, across lanes), the mechanic rows, and where each cooldown icon sits.
 // Pure functions; nothing here draws.
 //
-// Lanes, top to bottom: phases (bands, not markers), one row per mechanic, deaths, cooldowns, damage windows.
+// Lanes, top to bottom: phases (bands, not markers), one row per mechanic, deaths (stacked into rows where they
+// crowd), cooldowns, damage windows.
 
 import { formatClockTenths } from "@/lib/format";
 import { parseRef } from "@/lib/refs";
@@ -44,6 +45,8 @@ export interface MechanicMark extends MarkerBase {
 export interface DeathMark extends MarkerBase {
   lane: "death";
   n: number;
+  /** The death lane's row (0 at the top): deaths closer together than a marker's width stack into rows. */
+  row: number;
   player: string;
   afterCutoff: boolean;
 }
@@ -80,6 +83,8 @@ export interface TimelineModel {
   ordered: Marker[];
   rows: MechanicRow[];
   deaths: DeathMark[];
+  /** How many rows the death lane needs (at least 1, at most `MAX_DEATH_ROWS`). */
+  deathRows: number;
   cooldowns: CooldownMark[];
   windows: WindowMark[];
 }
@@ -129,6 +134,29 @@ export function assignCooldownTiers(times: readonly number[], gapMs: number): Ar
 /** An icon is about 22 px on a 1000 px axis; casts closer than this share the lower tier. */
 export const COOLDOWN_GAP_FRACTION = 0.022;
 
+/**
+ * Which row each death (given in time order) sits in: the first row whose last death is at least `gapMs` earlier,
+ * so no two deaths in a row are closer than a marker's width. Past `maxRows`, a death goes in the row whose last
+ * death is oldest, the row it overlaps least.
+ */
+export function assignDeathRows(times: readonly number[], gapMs: number, maxRows: number): number[] {
+  const last: number[] = [];
+  return times.map((t) => {
+    let row = last.findIndex((prev) => t - prev >= gapMs);
+    if (row < 0) row = last.length < maxRows ? last.length : last.indexOf(Math.min(...last));
+    last[row] = t;
+    return row;
+  });
+}
+
+/**
+ * A death marker is 8 px wide, and the track is at least 600 px (the chart's 760 px minimum less the lane labels),
+ * so deaths closer than this share a row only on wider screens, never touching.
+ */
+export const DEATH_GAP_FRACTION = 8 / 600;
+/** The most rows the death lane grows to; a crowd past this shares rows, still reached by the arrow keys. */
+export const MAX_DEATH_ROWS = 5;
+
 export function buildTimeline(timeline: PullTimelineData): TimelineModel {
   const rowsById = new Map<string, MechanicRow>();
   for (const m of timeline.mechanics) {
@@ -165,7 +193,13 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
     });
   }
 
-  const deaths: DeathMark[] = timeline.deaths.map((d, i) => {
+  const deathsInTime = [...timeline.deaths].sort((a, b) => a.t_ms - b.t_ms || a.ref.localeCompare(b.ref));
+  const deathRowOf = assignDeathRows(
+    deathsInTime.map((d) => d.t_ms),
+    timeline.duration_ms * DEATH_GAP_FRACTION,
+    MAX_DEATH_ROWS,
+  );
+  const deaths: DeathMark[] = deathsInTime.map((d, i) => {
     const parsed = parseRef(d.ref);
     const n = parsed?.kind === "death" ? parsed.n : i + 1;
     const after = d.after_cutoff ? ", after cutoff" : "";
@@ -176,12 +210,14 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
       endMs: d.t_ms,
       ref: d.ref,
       n,
+      row: deathRowOf[i]!,
       player: d.name,
       afterCutoff: d.after_cutoff,
       label: `Death ${n}, ${d.name}, ${formatClockTenths(d.t_ms)}${after}`,
       listText: `Death ${n}, ${d.name}${d.after_cutoff ? " (after cutoff)" : ""}`,
     };
   });
+  const deathRows = Math.max(1, ...deathRowOf.map((r) => r + 1));
 
   const uses = new Map<number, number>();
   for (const c of timeline.cooldowns) {
@@ -234,7 +270,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
   });
 
   const ordered = orderMarkers<Marker>([...rows.flatMap((r) => r.marks), ...deaths, ...cooldowns, ...windows]);
-  return { ordered, rows, deaths, cooldowns, windows };
+  return { ordered, rows, deaths, deathRows, cooldowns, windows };
 }
 
 /** The index of the first marker whose ref is `ref`, or -1. */
