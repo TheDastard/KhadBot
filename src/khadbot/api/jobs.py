@@ -13,7 +13,10 @@ Routes (all under ``/v1``; the two that change state need the CSRF header):
   to cancel covers nothing, so a request it would have covered queues a new one. A signed-out
   visitor may open one pull of a report they can read, which is a public one: it loads on the app's token and counts
   against the visitors' shared budget allowance (``Ask.visitor``). Anything more (several pulls, a whole report)
-  needs sign-in (401 ``not_signed_in``).
+  needs sign-in (401 ``not_signed_in``). The pull must be a boss fight of the report's metadata (404
+  ``pull_not_found`` otherwise): the cached ``report.json`` when it lists the fight, else the metadata the report
+  lookup serves (``api.raids.lookup.report_metadata``: fetched only when the cached copy is stale, on the visitors'
+  allowance). A visitor's ingest that has not started within an hour expires (``jobs.queue.VISITOR_JOB_TTL``).
 - ``GET /jobs/{id}``: the job's state, per-pull steps (download, prepare, analyse) and typed error.  Review jobs (``api/reviews.py``) are followed through the same two read routes.
 - ``GET /jobs/{id}/events``: the same as a server-sent event stream.
 - ``POST /jobs/{id}/cancel``: cancel it (signed in only). Pulls already written stay written; the raw page cache
@@ -55,7 +58,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from khadbot.api.budget import get_budget
-from khadbot.api.deps import Caller, SignedIn, csrf, require_readable
+from khadbot.api.deps import Caller, SignedIn, auth_service, csrf, require_readable
+from khadbot.api.raids import lookup
 from khadbot.api.schemas import (
     BudgetWaitBody,
     ErrorBody,
@@ -75,6 +79,7 @@ from khadbot.api.views import ApiError, difficulty_name
 from khadbot.auth.errors import NotSignedInError, ReportNotFoundError
 from khadbot.auth.store import User
 from khadbot.config import ApiConfig, QueueConfig
+from khadbot.encounter.ingest.normalize import parse_report_meta
 from khadbot.jobs.budget_store import BudgetManager
 from khadbot.jobs.failures import ErrorCode
 from khadbot.jobs.queue import JobQueue  # hosted only: this module is imported only when the app has a queue
@@ -131,6 +136,7 @@ _CODES = {
     ErrorCode.NOT_IN_CACHE.value: JobErrorCode.not_in_cache,
     ErrorCode.PULLS_FAILED.value: JobErrorCode.pulls_failed,
     ErrorCode.INTERRUPTED.value: JobErrorCode.interrupted,
+    ErrorCode.EXPIRED.value: JobErrorCode.expired,
     ErrorCode.MODEL_MISMATCH.value: JobErrorCode.model_mismatch,
     ErrorCode.NOT_INGESTED.value: JobErrorCode.pull_not_ingested,
 }
@@ -514,10 +520,20 @@ def _written(request: Request, code: str, fights: list[int] | None) -> bool:
         },
         **_ERRORS,
         400: {"model": ErrorBody, "description": "Not a report code or URL (bad_source, bad_fights)"},
+        404: {
+            "model": ErrorBody,
+            "description": "A report you cannot read (report_not_found), or a signed-out visitor named a fight that is "
+            "not a boss pull of the report (pull_not_found)",
+        },
         429: {
             "model": BudgetWaitBody,
-            "description": "No WCL points free to check access now (budget_exhausted, with wait_s), or too many "
-            "signed-out visitors' pulls are loading (visitor_queue_full)",
+            "description": "No WCL points free to check access or read the report's pulls now (budget_exhausted, with "
+            "wait_s), or too many signed-out visitors' pulls are loading (visitor_queue_full)",
+        },
+        503: {
+            "model": ErrorBody,
+            "description": "Warcraft Logs could not answer (wcl_unavailable), the job queue is down (queue_unavailable), "
+            "or there is no report cache to check a visitor's pull against (lookup_unavailable)",
         },
     },
 )
@@ -528,7 +544,8 @@ async def start_ingest(body: IngestRequest, request: Request, response: Response
     (200), also for a caller who did not start it: they may follow it but not cancel it. Otherwise a job is queued
     (202); it fetches with the caller's own Warcraft Logs token when they have one, else with the app's. A signed-out
     visitor may open one pull of a public report, on the app's token and the visitors' shared allowance of the
-    budget; a request for more needs sign-in (401 `not_signed_in`).
+    budget; it must be a boss pull the report lists (404 `pull_not_found`), and it fails as `expired` if it has not
+    started loading within an hour. A request for more needs sign-in (401 `not_signed_in`).
     """
     code, fights = parse_source(body.source, body.fights)
     if user is None and (fights is None or len(fights) != 1):
@@ -537,6 +554,8 @@ async def start_ingest(body: IngestRequest, request: Request, response: Response
     if _written(request, code, fights):
         response.status_code = 200
         return IngestResponse(ready=True, job=None)
+    if user is None and fights is not None and (refusal := await _visitor_fight(request, code, fights[0])) is not None:
+        return refusal
     spec = await _spec_for(request, user, code, fights)
     if user is None and (refusal := await _visitor_room(queue, spec)) is not None:
         return refusal
@@ -554,6 +573,59 @@ async def start_ingest(body: IngestRequest, request: Request, response: Response
         own=_owns(user, queued.job),
     )
     return IngestResponse(ready=False, job=job)
+
+
+def _boss_fights(code: str, meta: dict[str, Any] | None) -> set[int]:
+    """The boss fights report metadata lists (trash fights are not pulls)."""
+    if meta is None:
+        return set()
+    pulls, _ = parse_report_meta(code, meta)
+    return {p.fight_id for p in pulls if p.encounter_id != 0}
+
+
+async def _visitor_fight(request: Request, code: str, fight: int) -> JSONResponse | None:
+    """
+    Check that the fight a visitor names is a boss pull of the report: in its cached metadata, else in the metadata
+    the report lookup serves (a WCL request only when the cached copy is stale). Returns the 429 `budget_exhausted`
+    refusal when that request has no points.
+
+    Raises:
+        ApiError: 404 ``pull_not_found`` when the report lists no such boss fight; 503 when WCL cannot answer.
+    """
+    if auth_service(request) is None:
+        return None  # an app built without sign-in (unit tests) checks neither access nor pulls
+    ctx = request.app.state.ctx
+    if ctx.raw is None:
+        raise ApiError(503, "lookup_unavailable", "This server has no report cache to check the pull against.")
+    cached = await asyncio.to_thread(ctx.raw.report_meta, code)
+    if fight in _boss_fights(code, cached):
+        return None
+    config, clock = lookup.get_lookup_config(request), lookup.get_clock(request)
+    if cached is not None and lookup.is_fresh(cached, clock(), config):
+        raise ApiError(404, "pull_not_found", f"Report {code} has no boss pull {fight}.")
+    try:
+        meta = await lookup.report_metadata(
+            request,
+            code,
+            None,
+            ctx,
+            get_budget(request),
+            config,
+            clock,
+        )
+    except lookup.BudgetWaitError as wait:
+        return JSONResponse(
+            status_code=429,
+            headers={"Retry-After": str(max(1, math.ceil(wait.wait_s))), "Cache-Control": "no-store"},
+            content=BudgetWaitBody(
+                code="budget_exhausted",
+                message="Warcraft Logs has no points to spare right now. Try again shortly.",
+                wait_s=wait.wait_s,
+            ).model_dump(),
+        )
+    if fight not in _boss_fights(code, meta):
+        raise ApiError(404, "pull_not_found", f"Report {code} has no boss pull {fight}.")
+    return None
 
 
 async def _visitor_room(queue: JobQueue, spec: IngestReport) -> JSONResponse | None:

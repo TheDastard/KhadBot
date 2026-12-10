@@ -4,7 +4,8 @@ tests/unit/jobs/test_queue_budget.py
 The queue's job pick-up path with a WCL budget, on procrastinate's in-memory connector: an online ingest reserves
 before it starts and settles to its measured spend; one over its user's allowance goes to ``waiting_budget`` with a
 recheck queued for the window's reset and runs once the window turns; a cancelled waiting job is dropped; offline
-ingests and process jobs reserve nothing; signed-out visitors' opens share one allowance.
+ingests and process jobs reserve nothing; signed-out visitors' opens share one allowance, and expire when they
+have not started within an hour.
 """
 
 from __future__ import annotations
@@ -22,7 +23,8 @@ from khadbot.config import QueueConfig
 from khadbot.jobs import IngestReport
 from khadbot.jobs.budget import Block
 from khadbot.jobs.budget_store import BudgetManager
-from khadbot.jobs.queue import JobQueue
+from khadbot.jobs.failures import ErrorCode
+from khadbot.jobs.queue import VISITOR_JOB_TTL, JobQueue
 from khadbot.jobs.status import JobState, JobStore
 
 CONFIG = QueueConfig(max_retries=1, retry_backoff_s=0, progress_interval_s=0.01)
@@ -217,3 +219,55 @@ async def test_a_visitors_opens_share_one_allowance_and_wait_past_it(env, clock,
     state = await manager.state()
     (reservation,) = [r for r in state.reservations if r.ask.job_id == first.id]
     assert reservation.ask.visitor and reservation.ask.user_id is None and not reservation.ask.user_token
+
+
+# ---------------------------------------------------------------------------
+# Visitors' ingests expire
+# ---------------------------------------------------------------------------
+
+
+def _age(jobs: MemoryJobBackend, job_id: str, by: timedelta) -> None:
+    row = jobs.rows[job_id]
+    jobs.rows[job_id] = row.model_copy(update={"created_at": row.created_at - by})
+
+
+async def test_a_visitors_ingest_that_has_not_started_within_an_hour_expires(env, clock, reader):
+    queue, jobs, _, manager = make(env, clock, reader)
+    async with queue.open():
+        job = (await queue.enqueue(IngestReport(code="SYNTH01", fights=[1], visitor=True))).job
+    _age(jobs, job.id, VISITOR_JOB_TTL + timedelta(seconds=1))
+    await drain(queue, jobs)
+
+    row = jobs.rows[job.id]
+    assert (row.state, row.error_code) == (JobState.FAILED, ErrorCode.EXPIRED)
+    assert row.started_at is None and env.context.client.spent == 0  # never ran, never asked WCL
+    assert not (await manager.state()).reservations
+
+
+async def test_a_waiting_visitors_ingest_is_rechecked_by_its_deadline_and_then_expires(env, clock, reader):
+    queue, jobs, connector, manager = make(env, clock, reader, visitor_share=0.02)  # 20 points for every visitor
+    async with queue.open():
+        await queue.enqueue(IngestReport(code="SYNTH01", fights=[1], visitor=True))
+        job = (await queue.enqueue(IngestReport(code="SYNTH01", fights=[2], visitor=True))).job
+    _age(jobs, job.id, timedelta(minutes=45))  # its hour ends before the window resets in 30 minutes
+    await drain(queue, jobs)
+
+    waiting = jobs.rows[job.id]
+    assert waiting.state is JobState.WAITING_BUDGET
+    recheck = connector.jobs[waiting.queue_job_id]
+    assert recheck["scheduled_at"] == waiting.created_at + VISITOR_JOB_TTL  # not the window's reset
+
+    _age(jobs, job.id, timedelta(minutes=15))
+    recheck["scheduled_at"] = utils.utcnow() - timedelta(seconds=1)
+    await drain(queue, jobs)
+    assert (jobs.rows[job.id].state, jobs.rows[job.id].error_code) == (JobState.FAILED, ErrorCode.EXPIRED)
+    assert (await manager.wait_of(job.id)) is None  # its place in line is gone
+
+
+async def test_a_signed_in_users_ingest_does_not_expire(env, clock, reader):
+    queue, jobs, _, _ = make(env, clock, reader)
+    async with queue.open():
+        job = (await queue.enqueue(IngestReport(code="SYNTH01", fights=[1]), requested_by="u")).job
+    _age(jobs, job.id, VISITOR_JOB_TTL * 3)
+    await drain(queue, jobs)
+    assert jobs.rows[job.id].state is JobState.DONE

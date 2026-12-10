@@ -390,7 +390,8 @@ export interface paths {
          *     (200), also for a caller who did not start it: they may follow it but not cancel it. Otherwise a job is queued
          *     (202); it fetches with the caller's own Warcraft Logs token when they have one, else with the app's. A signed-out
          *     visitor may open one pull of a public report, on the app's token and the visitors' shared allowance of the
-         *     budget; a request for more needs sign-in (401 `not_signed_in`).
+         *     budget; it must be a boss pull the report lists (404 `pull_not_found`), and it fails as `expired` if it has not
+         *     started loading within an hour. A request for more needs sign-in (401 `not_signed_in`).
          */
         post: operations["start_ingest_v1_reports_post"];
         delete?: never;
@@ -1582,7 +1583,7 @@ export interface components {
          * @description Why a job failed or is waiting. The job's state says which: failed, or queued for a retry, or waiting.
          * @enum {string}
          */
-        JobErrorCode: "wcl_not_signed_in" | "report_not_found" | "rate_limited" | "budget_wait" | "wcl_unreachable" | "wcl_error" | "not_in_cache" | "pulls_failed" | "interrupted" | "model_mismatch" | "pull_not_ingested" | "internal_error";
+        JobErrorCode: "wcl_not_signed_in" | "report_not_found" | "rate_limited" | "budget_wait" | "wcl_unreachable" | "wcl_error" | "not_in_cache" | "pulls_failed" | "interrupted" | "expired" | "model_mismatch" | "pull_not_ingested" | "internal_error";
         /**
          * JobFailure
          * @description A typed error. Never carries a token, URL or connection string.
@@ -3674,7 +3675,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description No such job, or a report you cannot read */
+            /** @description A report you cannot read (report_not_found), or a signed-out visitor named a fight that is not a boss pull of the report (pull_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3692,7 +3693,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description No WCL points free to check access now (budget_exhausted, with wait_s), or too many signed-out visitors' pulls are loading (visitor_queue_full) */
+            /** @description No WCL points free to check access or read the report's pulls now (budget_exhausted, with wait_s), or too many signed-out visitors' pulls are loading (visitor_queue_full) */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -3701,7 +3702,7 @@ export interface operations {
                     "application/json": components["schemas"]["BudgetWaitBody"];
                 };
             };
-            /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
+            /** @description Warcraft Logs could not answer (wcl_unavailable), the job queue is down (queue_unavailable), or there is no report cache to check a visitor's pull against (lookup_unavailable) */
             503: {
                 headers: {
                     [name: string]: unknown;

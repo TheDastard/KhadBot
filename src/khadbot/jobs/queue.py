@@ -28,12 +28,15 @@ Rules the queue keeps:
 - With a WCL budget (``jobs/budget_store.py``), an online ingest reserves its estimated points when a worker picks it
   up and settles to its measured spend when it ends. One that can't reserve goes to ``waiting_budget`` and is queued
   again when points free up, or at its next recheck time.
+- A signed-out visitor's ingest that has not started within ``VISITOR_JOB_TTL`` of being queued fails as ``expired``
+  when a worker picks it up, and gives up its place in the budget's line. While it waits for points its recheck is
+  never later than that deadline, so it expires on time. Once started it runs to the end.
 - An ingest's measured WCL points are written to the usage ledger (``jobs/usage.py``) when it settles, the same figure
   the budget settles to, also when it failed or was cancelled after it started fetching. A run the queue retries
   writes no row: a job has one, from its last run. Every job logs with its job, user, report and request IDs as context: the request ID is the
   one of the API request that queued it (or its parent ingest).
 - Each run of a job logs one ``job.start`` when a worker picks it up and exactly one ``job.finish`` however it ends
-  (``outcome``: done, failed, retrying, cancelled, interrupted, waiting_budget, gone, awaiting_children), before any
+  (``outcome``: done, failed, retrying, cancelled, interrupted, waiting_budget, gone, expired, awaiting_children), before any
   exception leaves the task. A run that ends normally takes its outcome and error code from the row it left, so an
   ingest whose pulls all failed logs ``failed`` (``pulls_failed``). An ingest still waiting for its process jobs logs
   ``awaiting_children``; the store logs its final state as ``job.settled`` when they finish (``jobs/status.py``).
@@ -101,6 +104,8 @@ TASK_NAMES = {
     JobKind.REVIEW: "khadbot.review_pull",
 }
 _JOB_TASKS = frozenset(TASK_NAMES.values())
+
+VISITOR_JOB_TTL = timedelta(hours=1)  # how long a visitor's ingest may wait to start before it expires
 
 # ---------------------------------------------------------------------------
 # Retry
@@ -711,6 +716,9 @@ class JobQueue:
             run.log_finish()
 
     async def _execute_job(self, context: procrastinate.JobContext, job_id: str, run: _Run) -> None:
+        if await self._expire_visitor(job_id):
+            run.end("expired", ErrorCode.EXPIRED)
+            return
         reserved = await self._reserve_budget(job_id)
         if reserved is None:
             run.end("waiting_budget")
@@ -799,6 +807,27 @@ class JobQueue:
             if reserved:
                 await asyncio.shield(self._settle_budget(job_id, points))
 
+    async def _expire_visitor(self, job_id: str) -> bool:
+        """
+        Fail a visitor's ingest that has not started within ``VISITOR_JOB_TTL`` of being queued, as ``expired``, and
+        drop its place in the budget's line. True when it expired; any other job is left alone.
+        """
+        job = await self.store.get(job_id)
+        if job is None or job.kind is not JobKind.INGEST or job.state not in (JobState.QUEUED, JobState.WAITING_BUDGET):
+            return False
+        if not job.spec.get("visitor") or datetime.now(UTC) - job.created_at < VISITOR_JOB_TTL:
+            return False
+        if self.budget is not None:
+            await self._release_budget(job_id)
+        await self.store.finish(
+            job_id,
+            JobState.FAILED,
+            error_code=ErrorCode.EXPIRED,
+            error_message="This pull waited over an hour to start loading and was dropped. Open it again to retry.",
+        )
+        logger.info("Visitor ingest %s expired before it started", job_id)
+        return True
+
     async def _record_usage(self, job: JobRecord, points: float | None) -> None:
         """Write the ingest's measured WCL points to the ledger: the figure the budget settles to, at the same point."""
         if self.usage is None:
@@ -845,9 +874,14 @@ class JobQueue:
         if not await self.store.wait_for_budget(job_id):
             await self._release_budget(job_id)  # cancelled meanwhile
             return False
+        recheck_at = wait.recheck_at if wait is not None else None
+        if spec.visitor:  # recheck by its deadline at the latest, so it expires on time
+            deadline = job.created_at + VISITOR_JOB_TTL
+            recheck_at = min(recheck_at, deadline) if recheck_at is not None else deadline
         if wait is not None:
             logger.info("Job %s waits for WCL points (%s), place %d", job_id, wait.reason.value, wait.position)
-            await self._defer_again(job_id, schedule_at=wait.recheck_at)
+        if recheck_at is not None:
+            await self._defer_again(job_id, schedule_at=recheck_at)
         return None
 
     async def _ask(self, job: JobRecord, spec: IngestReport) -> Ask:

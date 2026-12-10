@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from datetime import UTC, datetime
 from urllib.parse import quote
 
 import pytest
@@ -18,7 +19,10 @@ from fastapi.testclient import TestClient
 from helpers.api.apps import build_app
 from helpers.api.hosted import Harness, build_harness
 
+from khadbot.api import jobs as jobs_api
+from khadbot.api.raids import lookup as lookup_api
 from khadbot.auth.routes import CSRF_HEADER
+from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY
 from khadbot.jobs import IngestReport, ProcessPull
 from khadbot.jobs.status import JobState
 
@@ -38,6 +42,16 @@ REPORT_ROUTES = [
 @pytest.fixture
 def h(tmp_path, service, wcl, auth_store, clock) -> Harness:
     return build_harness(tmp_path, service, wcl, auth_store, clock)
+
+
+def fresh_meta(h: Harness) -> None:
+    """Stamp SYNTH01's cached report.json as fetched now, long after the log ended, so it stands for good."""
+    raw = h.app.state.ctx.raw
+    raw.write_report_meta(CODE, {**raw.report_meta(CODE), FETCHED_AT_KEY: datetime.now(UTC).isoformat()})
+
+
+async def _no_fetch(*args, **kw):
+    raise AssertionError("WCL was asked for the report's metadata")
 
 
 def sse_events(text: str) -> list[tuple[int, str, dict]]:
@@ -198,20 +212,63 @@ class TestVisitorOpens:
         assert h.backend.rows == {}
 
     def test_visitors_together_may_queue_only_so_many_pulls(self, h, monkeypatch):
-        monkeypatch.setenv("KHADBOT_VISITOR_MAX_JOBS", "3")
+        monkeypatch.setenv("KHADBOT_VISITOR_MAX_JOBS", "1")
         h.wcl.readable["app"] = {CODE}
         visitor = h.actor()
-        opened = [visitor.post("/v1/reports", json={"source": CODE, "fights": [n]}) for n in (1, 2, 3)]
-        assert [r.status_code for r in opened] == [202, 202, 202]
-        full = visitor.post("/v1/reports", json={"source": CODE, "fights": [4]})
+        opened = visitor.post("/v1/reports", json={"source": CODE, "fights": [1]})
+        assert opened.status_code == 202
+        full = visitor.post("/v1/reports", json={"source": CODE, "fights": [2]})
         assert (full.status_code, full.json()["code"]) == (429, "visitor_queue_full")
         assert full.json()["wait_s"] > 0 and int(full.headers["retry-after"]) >= 1
-        assert len(h.backend.rows) == 3  # nothing was queued for the fourth
-        again = visitor.post("/v1/reports", json={"source": CODE, "fights": [2]})  # already loading: follow it
-        assert again.status_code == 200 and again.json()["job"]["id"] == opened[1].json()["job"]["id"]
+        assert len(h.backend.rows) == 1  # nothing was queued for the second
+        again = visitor.post("/v1/reports", json={"source": CODE, "fights": [1]})  # already loading: follow it
+        assert again.status_code == 200 and again.json()["job"]["id"] == opened.json()["job"]["id"]
         h.wcl.readable[h.token_of("Jaina")] = {CODE}
-        signed_in = h.actor("Jaina").post("/v1/reports", json={"source": CODE, "fights": [4]})
+        signed_in = h.actor("Jaina").post("/v1/reports", json={"source": CODE, "fights": [2]})
         assert signed_in.status_code == 202  # the limit is the visitors' own
+
+    def test_a_visitor_may_not_name_a_fight_the_report_does_not_list(self, h, monkeypatch):
+        h.wcl.readable["app"] = {CODE}
+        fresh_meta(h)  # lists boss fights 1 and 2 and stands, so nothing is fetched
+        monkeypatch.setattr(jobs_api.lookup, "_fetch", _no_fetch)
+        resp = h.actor().post("/v1/reports", json={"source": CODE, "fights": [7]})
+        assert (resp.status_code, resp.json()["code"]) == (404, "pull_not_found")
+        assert h.backend.rows == {}
+
+    def test_a_fight_missing_from_stale_metadata_is_looked_up_again(self, h, monkeypatch):
+        h.wcl.readable["app"] = {CODE}  # the recorded report.json has no fetch time: it is stale
+        asked = []
+
+        async def newer(request, code, user, *rest):
+            asked.append((code, user))
+            meta = h.app.state.ctx.raw.report_meta(code)
+            return {**meta, "fights": [*meta["fights"], {**meta["fights"][-1], "id": 3}]}
+
+        monkeypatch.setattr(jobs_api.lookup, "report_metadata", newer)
+        monkeypatch.setattr(jobs_api, "get_budget", lambda request: None)  # handed to the replaced lookup
+        resp = h.actor().post("/v1/reports", json={"source": CODE, "fights": [3]})
+        assert resp.status_code == 202, resp.text
+        assert asked == [(CODE, None)]  # on the visitors' allowance
+        listed = h.actor().post("/v1/reports", json={"source": CODE, "fights": [1]})
+        assert listed.status_code == 202 and len(asked) == 1  # a fight the cache lists needs no lookup
+
+    def test_no_points_to_read_the_pulls_answers_a_wait(self, h, monkeypatch):
+        h.wcl.readable["app"] = {CODE}
+
+        async def exhausted(*args):
+            raise lookup_api.BudgetWaitError(42.0)
+
+        monkeypatch.setattr(jobs_api.lookup, "report_metadata", exhausted)
+        monkeypatch.setattr(jobs_api, "get_budget", lambda request: None)
+        resp = h.actor().post("/v1/reports", json={"source": CODE, "fights": [3]})
+        assert (resp.status_code, resp.json()["code"], resp.json()["wait_s"]) == (429, "budget_exhausted", 42.0)
+        assert resp.headers["retry-after"] == "42" and h.backend.rows == {}
+
+    def test_a_signed_in_user_is_not_held_to_the_listed_fights(self, h, monkeypatch):
+        h.wcl.readable[h.token_of("Jaina")] = {CODE}
+        monkeypatch.setattr(jobs_api.lookup, "report_metadata", _no_fetch)
+        resp = h.actor("Jaina").post("/v1/reports", json={"source": CODE, "fights": [7]})
+        assert resp.status_code == 202  # their own token loads it, and the ingest reports a missing fight
 
     def test_a_fight_in_the_url_counts_as_the_one_pull(self, h):
         h.wcl.readable["app"] = {CODE}

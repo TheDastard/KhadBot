@@ -100,6 +100,7 @@ def record(**kw) -> JobRecord:
         (ErrorCode.NOT_IN_CACHE, "not_in_cache"),
         (ErrorCode.PULLS_FAILED, "pulls_failed"),
         (ErrorCode.INTERRUPTED, "interrupted"),
+        (ErrorCode.EXPIRED, "expired"),
         (ErrorCode.INTERNAL, "internal_error"),
         (ErrorCode.MODEL_MISMATCH, "model_mismatch"),
         (ErrorCode.NOT_INGESTED, "pull_not_ingested"),

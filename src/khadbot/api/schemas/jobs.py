@@ -55,6 +55,7 @@ class JobErrorCode(StrEnum):
     not_in_cache = "not_in_cache"  # an offline ingest asked for a page that was never fetched
     pulls_failed = "pulls_failed"  # the ingest finished, but some pulls failed (see the pulls)
     interrupted = "interrupted"  # the worker stopped before the job finished; start it again
+    expired = "expired"  # a signed-out visitor's ingest that had not started within an hour; open the pull again
     model_mismatch = "model_mismatch"  # a review: the worker's analyst model is not the one the review was priced for
     pull_not_ingested = "pull_not_ingested"  # a review: the pull is not loaded
     internal_error = "internal_error"

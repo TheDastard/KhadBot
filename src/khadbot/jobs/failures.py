@@ -40,6 +40,7 @@ class ErrorCode(StrEnum):
     MODEL_MISMATCH = "model_mismatch"
     PULLS_FAILED = "pulls_failed"  # an ingest finished, but some of its pulls failed
     INTERRUPTED = "interrupted"  # the worker stopped before the job finished
+    EXPIRED = "expired"  # a visitor's ingest that had not started within its lifetime (jobs.queue.VISITOR_JOB_TTL)
     INTERNAL = "internal_error"
 
 
