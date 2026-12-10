@@ -10,7 +10,7 @@ and doesn't do with them. The decision behind it is in `docs/decisions/game-data
 | Cooldown spell icon | The spell's media icon from Blizzard's Game Data API, as a URL in `GET /v1/art/spells`; the spell's initials without one | The timeline's cooldown markers (20 px) |
 | Mechanic icon | Not drawn: a neutral square marked with the mechanic's icon ability ID (`icon_ability_id` on `GET /v1/encounters/{id}/names`). It is a plain image, never a Wowhead link, and Blizzard's API has no boss spells (below) | Mechanic names, chips, lane labels, the mechanic panel |
 | Ability icon name | WCL's `ReportAbility.icon` (`GET /v1/reports/{code}/abilities`) | Anywhere that wants an icon without the script |
-| Boss portrait | The game client's journal art, exported by hand and served by the KhadBot API (`GET /v1/art/portraits/{name}.png`); nothing is drawn until uploaded | Pull heading (96 by 48), search results' encounter rows (48 by 24) |
+| Boss portrait | The game client's journal art, fetched from wago.tools and served by the KhadBot API (`GET /v1/art/portraits/{name}.png`); nothing is drawn until uploaded | Pull heading (96 by 48), search results' encounter rows (48 by 24) |
 | Boss thumbnail | The boss's Mythic kill achievement icon, from Blizzard's Game Data API, as a URL in `GET /v1/art/encounters`; a neutral square without one | Rail group headers (28 px), the opening-a-pull tile (72 px); the night overview when built |
 | Raid image, class icon | Not drawn; class colours on player names. Blizzard's Game Data API has both (below) | Nowhere |
 | Faction mark | Drawn by KhadBot | Guild results |
@@ -97,39 +97,43 @@ provided by the API" (https://us.forums.blizzard.com/en/blizzard/t/journal-encou
 
 ### Getting them
 
-1. Launch the game with `-console` (Battle.net app → Game Settings → Additional command line arguments).
-2. At character select, open the console (`` ` ``) and run `exportInterfaceFiles art`, the client's own export for
-   addon authors. It writes the interface art under `_retail_\BlizzardInterfaceArt\Interface\`.
-3. The portraits are `ENCOUNTERJOURNAL\UI-EJ-BOSS-<name>.blp`: 128×64, RGBA with a transparent background, the only
-   size. Pillow reads BLP and writes PNG.
-4. Re-export after a patch that adds bosses; the new files are the last ones the export writes.
+Each boss's portrait is a client file the [art manifest](#the-art-manifest-wagotools-client-files) names by file ID,
+fetched from wago.tools with every other image KhadBot stores: 128×64 BLP2, RGBA with a transparent background, the
+only size. A boss whose journal encounter has no portrait file in any build uses the fallback.
 
-Never extract them with a third-party tool such as a CASC reader; see
+Never extract client files with a third-party tool such as a CASC reader; see
 [Game client data and Blizzard's terms](#game-client-data-and-blizzards-terms).
 
-The design canvas's portraits are these files, equal to within 7/255 per channel (BLP decoding).
-
-### Names
-
-The file name is an internal name (a creature type, a nickname), often not the boss's, so a person matches each file
-to its boss in the Adventure Guide and the registry records it. A boss may have no portrait of its own in the
-export; it then uses the fallback.
-
-The [art manifest](#the-art-manifest-wagotools-client-files) already records each registry boss's portrait by file
-ID, from the journal's own tables, so it needs no name matching.
+The converted portraits are pixel-identical to the same files from the client's own export
+(`exportInterfaceFiles art`, client 12.1.5.70783), all ten Venomous Abyss bosses compared (RGBA, Pillow), and the
+design canvas's portraits match the export within 7/255 per channel (BLP decoding).
 
 ### The registry and the upload
 
 `config/registries/boss_art.yaml` holds every raid boss's art references by WCL encounter ID: the journal encounter
-ID, the portrait name, the Mythic kill achievement ID and `verified`, true once a person confirmed the entry (the
-file's header says what each field covers). `khadbot.api.boss_art.load_boss_art` loads it and fails at load on a
-malformed file.
+ID, the Mythic kill achievement ID and `verified`, true once a person confirmed the entry (the file's header says what
+each field covers). `khadbot.api.boss_art.load_boss_art` loads it and fails at load on a malformed file. The manifest
+turns those IDs into client file IDs, so no file is matched by name.
 
-`scripts/data/upload_boss_portraits.py <export folder>` converts each portrait the registry names to PNG (Pillow, in
-the `dev` group) and writes it to the blob store as `art/portraits/<portrait>.png`: the local data directory, or the
-bucket with `KHADBOT_STORAGE=s3`. It skips files whose converted bytes match the stored object and lists any portrait
-the export lacks. Records cleanup (`jobs/retention.py`) lists only `records/`, and the bucket lifecycle rules cover only
-`raw/` and `annotated/`, so nothing removes `art/`.
+`uv run python scripts/data/upload_art.py` uploads every file the manifest names, portraits, achievement icons and
+spell icons alike:
+
+1. It fetches each file from wago.tools (`GET /api/casc/<fdid>`), four at a time, retrying 429, 5xx and network
+   errors with backoff. Downloads are cached under `KHADBOT_DATA_DIR/wago/files/<fdid>.blp` and reused.
+2. It converts each to an RGBA PNG (Pillow, in the `dev` group) and writes it to the blob store as
+   `art/files/<fdid>.png`: the local data directory, or the bucket with `KHADBOT_STORAGE=s3`. A PNG whose bytes match
+   the stored object is left alone.
+3. Last, it writes `art/index.json` for every manifest file now stored, so a run cut short never indexes a file that
+   isn't there.
+
+A file that fails is reported and the run goes on, exiting 1. Stored files the manifest no longer names are listed,
+never deleted. `--dry-run` fetches and converts but writes nothing to the store. Records cleanup
+(`jobs/retention.py`) lists only `records/`, and the bucket lifecycle rules cover only `raw/` and `annotated/`, so
+nothing removes `art/`.
+
+A first run of the manifest built from build 12.1.7.71401 (464 files: 10 portraits, 10 achievement icons, 444 spell
+icons) took about 5 minutes and stored 2.6 MB of PNGs; a rerun with the cache filled fetched nothing and took
+about 4 seconds (`upload_art.py`'s summary line, on the maintainer's machine).
 
 ### Uploading to a hosted bucket
 
@@ -138,8 +142,9 @@ Run the script from a checkout with that environment's storage settings (`docs/h
 `KHADBOT_S3_REGION=auto`, and the same `KHADBOT_S3_PREFIX` as the API, since the store puts every key under it. The
 credentials are an R2 API token with write access to the bucket, as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
 
-1. Put every portrait the registry names in one folder: the script reads a single folder.
-2. `--dry-run` lists what would be written without touching the bucket; then run it for real.
+1. Regenerate the manifest first if bosses, cooldowns or mechanics were added (see "Building and regenerating").
+2. `--dry-run` reports what would be written without touching the bucket; then run it for real. The download cache
+   is shared with local runs, so a second environment fetches nothing from wago.tools.
 3. The API rechecks a portrait's hash every five minutes, so uploads appear without a restart. The Blizzard settings
    are read when the API starts: restart it after adding them to the environment's secrets.
 4. `GET /v1/art/encounters` on that environment shows a `portrait_url` and a `thumbnail_url` for every boss.
@@ -173,8 +178,9 @@ is remembered for five minutes (a 429's `Retry-After` extends that, up to an hou
 request; it never fails the route. A URL that is not `https` is dropped. The attribution reads: "Game art is the
 property of Blizzard Entertainment, Inc. KhadBot is not affiliated with or endorsed by Blizzard Entertainment."
 
-Size: about 10 KB a portrait and about 12 MB for a whole export, inside R2's free storage, and browsers cache each
-image, so the cost is nil at this scale (https://developers.cloudflare.com/r2/pricing/, as of 2026-11). A public
+Size: 7 to 12 KB a portrait, 3 to 8 KB an icon, 2.6 MB for the whole manifest (`upload_art.py`, above), inside
+R2's free storage, and browsers cache each image, so the cost is nil at this scale
+(https://developers.cloudflare.com/r2/pricing/, as of 2026-11). A public
 bucket would need a custom domain on Cloudflare (`r2.dev` is rate-limited and not for production,
 https://developers.cloudflare.com/r2/buckets/public-buckets/); the route can return such a URL later instead.
 
@@ -353,7 +359,8 @@ publishing data derived from the client; section 2 still makes that data Blizzar
 memory readers). That is 1.C.1 and 1.C.6 applied to the maintainer, and the penalty is the Battle.net licence. Two
 routes Blizzard provides stay open:
 
-- The client's own `exportInterfaceFiles` console command, used for the portraits above.
+- The client's own `exportInterfaceFiles` console command, which writes the interface art for add-on authors.
+  KhadBot needs no export: its images come from wago.tools ([the art manifest](#the-art-manifest-wagotools-client-files)).
 - In-game add-ons, the "third-party user interfaces" 1.C.6 lets Blizzard allow. The add-on policy requires them
   to be free, with visible code, and to follow the EULA. An add-on that reads the journal through the game's add-on
   API and saves it to SavedVariables is one.

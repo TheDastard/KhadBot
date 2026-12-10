@@ -6,14 +6,8 @@ the same as for `docs/follow-ups.md` (`.claude/rules/docs.md`).
 
 ## The Venomous Abyss, game art
 
-- **The client export stops short.** Three runs of `exportInterfaceFiles art` on client 12.1.5.70783 wrote every
-  journal file up to file ID 7966637 and none of the ten after it, Kith'ix's `ui-ej-boss-kithix.blp` (8214195) among
-  them, likely a timeout. New bosses' portraits will be missing until the export completes; find a way to make it
-  finish (or export the newest files) before the next raid tier.
-- **Hosted buckets.** The portraits are uploaded to the local stack only; staging and production need the upload
-  script run against their buckets (`docs/game-art.md`, "Uploading to a hosted bucket"), and the Blizzard client ID
-  and secret in their secrets. The upload folder must also hold Kith'ix's `UI-EJ-BOSS-Kithix.blp`, which the export
-  lacks.
+- **Hosted buckets.** Staging and production need `scripts/data/upload_art.py` run against their buckets (`docs/game-art.md`, "Uploading to a hosted bucket"), and
+  the Blizzard client ID and secret in their secrets.
 
 ## Ula'tek (3492), Heroic, Normal, Mythic
 
