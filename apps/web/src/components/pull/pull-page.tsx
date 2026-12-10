@@ -1,9 +1,10 @@
 // apps/web/src/components/pull/pull-page.tsx
 //
 // The pull page, filling the route's `pull-body` slot: the 240 px pull rail, then the main column (header, the
-// timeline node the route passes in, then the sections beside the 380 px context panel). The panel is sticky, so it
-// stays in view while the sections scroll. Tables and the timeline scroll in their own boxes, so the page itself
-// never scrolls sideways, down to about 1024 px.
+// timeline node the route passes in, then the sections beside the 380 px context panel). From 1200 px the panel is a
+// sticky column, so it stays in view while the sections scroll; below that the sections take the full width and the
+// panel floats over them while a ref is open (context-panel.tsx). Tables and the timeline scroll in their own boxes,
+// so the page itself never scrolls sideways, down to about 1024 px.
 
 "use client";
 
@@ -46,7 +47,7 @@ export function PullPage({
       <main className="flex min-w-0 flex-col gap-4 px-7 pt-6 pb-16">
         <PullHeader code={code} fight={fight} digest={digest} context={context} />
         {timeline}
-        <div className="grid grid-cols-[minmax(0,1fr)_380px] items-start gap-4">
+        <div className="grid grid-cols-1 items-start gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_380px]">
           <div className="flex min-w-0 flex-col gap-4">
             <DeathsSection {...section} total={summary?.deaths ?? null} before={summary?.deaths_before_cutoff ?? null} full={full} />
             <MechanicsSection {...section} />

@@ -40,6 +40,8 @@ function Row({ code, pull, current, full }: { code: string; pull: PullSummary; c
       scroll={false}
       aria-current={current ? "page" : undefined}
       data-fight={pull.fight}
+      // The panel's close returns focus to the element for its ref; a row for another pull remounts the page.
+      data-ref={pull.ref}
       className={cn(
         "grid min-h-11 grid-cols-[30px_minmax(0,1fr)_50px] items-center gap-x-2 gap-y-1 rounded-sm p-2 text-ink no-underline hover:bg-s2",
         current && "bg-s2 shadow-[inset_3px_0_0_var(--acc)]",

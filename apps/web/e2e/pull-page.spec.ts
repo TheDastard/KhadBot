@@ -54,6 +54,27 @@ test.describe("SYNTH01", () => {
     await expect(page.getByTestId("context-panel")).toContainText("Raid plans aren't available yet");
   });
 
+  test("below 1200 px the panel floats over the sections and Escape closes it", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await page.goto(pullUrl("SYNTH01", 1));
+    await waitForPage(page);
+    const panel = page.getByTestId("context-panel");
+    await expect(panel).toBeHidden();
+    const row = page.getByRole("complementary", { name: "Pulls" }).locator("a").first();
+    await row.click();
+    await expect(panel.locator('[data-panel-kind="pull"]')).toBeVisible();
+    expect(await panel.evaluate((el) => getComputedStyle(el).position)).toBe("fixed");
+    // The sections keep the column's full width under the floating panel.
+    const sections = await page.getByTestId("section-deaths").boundingBox();
+    const panelBox = await panel.boundingBox();
+    expect(sections!.x + sections!.width).toBeGreaterThan(panelBox!.x);
+    await panel.getByRole("button", { name: "Close panel" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(page).not.toHaveURL(/ref=/);
+    await expect(row).toBeFocused();
+  });
+
   test("passes axe in both themes", async ({ page }) => {
     await page.goto(pullUrl("SYNTH01", 1));
     await waitForPage(page);

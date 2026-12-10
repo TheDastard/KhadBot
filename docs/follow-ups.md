@@ -191,7 +191,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **The long-pull e2e tests don't run in CI** (`H7z1fqDXjRTFnbtg:15` is 126 MB of LFS). Fetch it in CI or record a
   smaller pull with deaths past the cutoff.
 - **The pull rail lists only loaded pulls** until the night overview exists.
-- **Tables are tight at 1024 px** beside the 380 px panel; narrow or overlay the panel below about 1200 px.
 - **Mechanic and window icons are neutral squares**: Blizzard's API has no boss spells (`docs/game-art.md`). The
   game client's own art export writes `Interface\ICONS\*.blp`; uploaded and served like the portraits, keyed by
   WCL's `ReportAbility.icon` name, it would cover them. Window markers also lack an ability ID; cooldown markers
