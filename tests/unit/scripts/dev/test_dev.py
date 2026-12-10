@@ -218,6 +218,37 @@ class TestLogLines:
         assert dev.DEV_LOGS == dev.REPO / ".khadbot_dev_logs"
 
 
+class TestClearLogs:
+    def test_the_directory_is_deleted(self, tmp_path):
+        logs = tmp_path / ".khadbot_dev_logs"
+        logs.mkdir()
+        (logs / "api.jsonl").write_text("line\n", encoding="utf-8")
+        (logs / "worker.jsonl").write_text("line\n", encoding="utf-8")
+        assert dev.clear_logs(logs) == []
+        assert not logs.exists()
+
+    def test_a_missing_directory_is_fine(self, tmp_path):
+        assert dev.clear_logs(tmp_path / "missing") == []
+
+    def test_a_file_held_open_is_kept_and_named(self, tmp_path, monkeypatch, capsys):
+        logs = tmp_path / ".khadbot_dev_logs"
+        logs.mkdir()
+        held, free = logs / "api.jsonl", logs / "web.jsonl"
+        held.write_text("line\n", encoding="utf-8")
+        free.write_text("line\n", encoding="utf-8")
+        unlink = type(held).unlink
+
+        def refuse_held(path, *args, **kwargs):
+            if path.name == held.name:
+                raise PermissionError(13, "The process cannot access the file", str(path))
+            return unlink(path, *args, **kwargs)
+
+        monkeypatch.setattr(type(held), "unlink", refuse_held)
+        assert dev.clear_logs(logs) == [held]
+        assert held.exists() and not free.exists()
+        assert "kept api.jsonl" in capsys.readouterr().err
+
+
 class TestStopping:
     """Stopping the loop signals every process tree before waiting on any, and ignores repeat stop requests."""
 

@@ -12,6 +12,7 @@ worker run on this machine in hosted mode and restart when a Python or config fi
     uv run python scripts/dev/dev.py web            # the web dev server on :3000, pointed at the dev loop's API
     uv run python scripts/dev/dev.py all [--no-web] # infra, then the API, the worker and the web dev server
     uv run python scripts/dev/dev.py session [args] # a test user's session cookie (main.py test-session)
+    uv run python scripts/dev/dev.py clear-logs     # delete .khadbot_dev_logs/ (stack:reset runs it)
 
 ``mise run dev:infra``, ``dev:api``, ``dev:worker``, ``dev:web``, ``dev:seed``, ``dev:smoke``, ``dev:all`` and
 ``dev:session`` run these. Settings
@@ -256,6 +257,33 @@ def open_log(service: str, directory: Path | None = None) -> IO[str]:
     return (folder / f"{service}.jsonl").open("w", encoding="utf-8", buffering=1)
 
 
+def clear_logs(directory: Path | None = None) -> list[Path]:
+    """
+    Delete the dev loop's log directory (``.khadbot_dev_logs/`` by default), so an ``obs:up`` after a reset loads no
+    old lines. A file a still-running API or worker holds open on Windows can't be deleted: it is skipped, named on
+    stderr, and the directory kept for it.
+
+    Returns:
+        The files left behind.
+    """
+    directory = directory or DEV_LOGS
+    if not directory.is_dir():
+        return []
+    kept: list[Path] = []
+    for path in sorted(directory.iterdir()):
+        try:
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+        except OSError as exc:
+            kept.append(path)
+            print(f"dev: kept {path.name} ({exc.strerror or exc}); stop the dev loop to free it", file=sys.stderr)
+    if not kept:
+        directory.rmdir()
+    return kept
+
+
 def pump(stream: IO[str], label: str, log: IO[str] | None = None) -> None:
     """Copy a process's output to the terminal with ``[label]`` prefixes and, when given, to ``log`` as JSON lines."""
     try:
@@ -490,10 +518,15 @@ def main() -> None:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    parser.add_argument("command", choices=["infra", "api", "worker", "web", "seed", "smoke", "all", "session"])
+    parser.add_argument(
+        "command", choices=["infra", "api", "worker", "web", "seed", "smoke", "all", "session", "clear-logs"]
+    )
     parser.add_argument("args", nargs=argparse.REMAINDER, help="passed to the command (for example --only SYNTH01)")
     parsed = parser.parse_args()
     args = [a for a in parsed.args if a != "--"]
+    if parsed.command == "clear-logs":  # needs no settings: stack:reset runs it
+        clear_logs()
+        return
     env = dev_environment()
 
     if parsed.command == "infra":

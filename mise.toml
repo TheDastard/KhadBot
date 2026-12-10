@@ -172,8 +172,11 @@ description = "Stop the stack and keep its data volumes"
 run = "docker compose -f deploy/compose.yaml --profile seed --profile smoke --profile obs down --remove-orphans"
 
 [tasks."stack:reset"]
-description = "Stop the stack and delete its data volumes (database, bucket and the obs profile's logs)"
-run = "docker compose -f deploy/compose.yaml --profile seed --profile smoke --profile obs down --volumes --remove-orphans"
+description = "Stop the stack and delete its data volumes (database, bucket and the obs profile's logs) and the dev loop's log files"
+run = [
+  "docker compose -f deploy/compose.yaml --profile seed --profile smoke --profile obs down --volumes --remove-orphans",
+  "uv run python scripts/dev/dev.py clear-logs",
+]
 
 # Reclaims disk without touching data or the pinned images in use. Both commands are machine-wide, not limited to this
 # project: Docker cannot tell which build cache entries or untagged images came from KhadBot. Untagged images are

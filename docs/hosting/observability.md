@@ -45,7 +45,7 @@ Versions are the newest stable releases at least two weeks old as of 2026-11-24,
     mise run obs:open      # opens http://127.0.0.1:3001/explore
     mise run obs:down      # stops the four, keeps their named volumes
 
-`obs-readonly` needs the migrated tables, so start it after `stack:up` or `dev:infra` has applied migrations. `stack:down` also stops the obs services; `stack:reset` also deletes their volumes (the collected logs and Grafana's state). `obs:down` deletes the anonymous volume `obs-readonly` gets from the `postgres:17` image, which `stack:reset` cannot reach once the container is gone. A reset does not empty `.khadbot_dev_logs/`, so an `obs:up` before the next `dev:all` loads the old dev-loop lines again.
+`obs-readonly` needs the migrated tables, so start it after `stack:up` or `dev:infra` has applied migrations. `stack:down` also stops the obs services; `stack:reset` also deletes their volumes (the collected logs and Grafana's state). `obs:down` deletes the anonymous volume `obs-readonly` gets from the `postgres:17` image, which `stack:reset` cannot reach once the container is gone. A reset also deletes `.khadbot_dev_logs/` (`dev.py clear-logs`), so an `obs:up` before the next `dev:all` loads no old dev-loop lines; a file a still-running native API or worker holds open on Windows is kept and named.
 
 With the dev loop (`mise run dev:all`), `scripts/dev/dev.py` writes each process's JSON lines to `.khadbot_dev_logs/<service>.jsonl` at the repository root (gitignored). Alloy mounts that directory read-only and tails it; the file name is the `service` fallback and `env` is `dev`. Container lines get `env` `stack`. A line's own `service` and `env` fields override both.
 
