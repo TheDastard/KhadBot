@@ -25,12 +25,25 @@ What hosted mode keeps, and what removes the rest:
 | `events/` (parquet) | always | nothing: every pull is re-processed from these |
 | `records/` | while a read-model row references it, and for at least 30 days after it was written | the worker's cleanup job |
 
+And in Postgres:
+
+| Rows | Kept | Removed by |
+|---|---|---|
+| `jobs` | while active, then 30 days after the job finished (see below for the exceptions) | the worker's row prune |
+| `procrastinate_jobs` and their events | while unfinished, then 30 days after the last event | the worker's row prune |
+| `sessions`, `oauth_states` | until they expire | the worker's row prune (and a sign-in removes expired states) |
+| `usage` | always | nothing: a pruned job's rows keep everything but `job_id`, which becomes null |
+| read-model rows | always | nothing yet (`docs/follow-ups.md`) |
+
 | Variable | Meaning |
 |---|---|
 | `KHADBOT_RETENTION_RAW_DAYS` | Days before `raw/` objects expire (default 14). Read by `scripts/data/apply_bucket_lifecycle.py`. |
 | `KHADBOT_RETENTION_ANNOTATED_DAYS` | Days before `annotated/` objects expire (default 90). Same script. |
 | `KHADBOT_RECORDS_MIN_AGE_DAYS` | A records object younger than this is never removed by the cleanup job (default 30). |
 | `KHADBOT_RECORDS_CLEANUP_CRON` | When a worker queues the cleanup job, cron in UTC (default `17 3 * * *`). Empty turns the schedule off. |
+| `KHADBOT_RETENTION_JOBS_DAYS` | Days a finished job's `jobs` row is kept (default 30, at least 1). |
+| `KHADBOT_RETENTION_QUEUE_JOBS_DAYS` | Days a finished procrastinate job is kept (default 30, at least 1). |
+| `KHADBOT_PRUNE_CRON` | When a worker queues the row prune, cron in UTC (default `47 3 * * *`). Empty turns the schedule off. |
 
 ### Bucket lifecycle rules
 
@@ -55,6 +68,24 @@ Both providers expire `raw/` and `annotated/` only by age; neither knows whether
 Run it after a config deploy that changed an encounter file or registry, or after a `RECORDS_VERSION` bump. It needs hosted mode and `DATABASE_URL` and queues one low-priority process job (priority -10, behind every other job on the `process` queue, app auth) for each projected pull of the encounter, from the `pulls` table: all difficulties unless `--difficulty` is given, and only reports that started on or after `--since` (UTC date; a report with no start time uses its fetch time). `--dry-run` only counts. A pull that already has a queued or running process job is skipped, so running it twice queues each pull once. The jobs are rebuilt from stored events and the annotation cache, checking the pull's input fingerprint against its fetched raw pages while they exist (an unchanged pull reads no page) and keeping the stored events once they expired; no WCL call is made, so it costs no points. A fetch-filter change needs a re-ingest instead, which spends points and which backfill never does.
 
 The worker registers a periodic job, `khadbot.cleanup_records` on the `process` queue, on `KHADBOT_RECORDS_CLEANUP_CRON` (every worker with the schedule registers the same job; procrastinate defers it once per tick). It deletes `records/` objects that no `pulls.records_key` references and that were written at least `KHADBOT_RECORDS_MIN_AGE_DAYS` ago, and logs how many it examined, kept and deleted. Without the read-model tables (local mode) it does nothing. It never touches `events/`, `raw/` or `annotated/`.
+
+### The row prune
+
+The worker registers a second periodic job, `khadbot.prune_rows` on the `process` queue, on `KHADBOT_PRUNE_CRON`. Each run:
+
+- deletes procrastinate's finished jobs (succeeded, failed, cancelled or aborted) whose last event is more than `KHADBOT_RETENTION_QUEUE_JOBS_DAYS` old, with their events: what procrastinate's `builtin:remove_old_jobs` task does with every `remove_*` flag on, called directly so no worker needs the `builtin` queue;
+- deletes `jobs` rows that are `done`, `failed` or `cancelled` and finished more than `KHADBOT_RETENTION_JOBS_DAYS` ago (a row cancelled before it started ages from its last update);
+- deletes expired `sessions` and `oauth_states`, which no request can use any more;
+- logs how many rows it removed from each table.
+
+What keeps a finished `jobs` row past its retention:
+
+- An ingest stays while any of its process jobs is active or finished after the cutoff, since deleting it would cascade to them (`parent_id ... ON DELETE CASCADE`).
+- A process job stays while its ingest is active: the ingest's final state is decided from its children.
+
+Why the rest is safe to delete: the usage ledger's `job_id` is `ON DELETE SET NULL`, so its rows and totals stay; the WCL budget holds job IDs only for its current window; procrastinate's queue job IDs on `jobs` and `watches` rows have no foreign key and are used only while the job is active; and the review quota counts a rolling day of review jobs, which is why the retention is at least one day. A user's report list also counts reports they ingested through their `jobs` rows, but an ingest request checks access first and stores a `report_access` row, which keeps the report on the list after the job row goes. A stopped watch's `last_job_id` can name a pruned job, which then reads as not found. Job history in the API and the Grafana jobs dashboard reaches back only as far as the retention.
+
+The prune has no command of its own; to run it sooner, change `KHADBOT_PRUNE_CRON` and restart a worker.
 
 ## Usage ledger and observability
 
@@ -104,7 +135,7 @@ The worker writes two events per run of a job (`src/khadbot/jobs/queue.py`), ins
 
 `outcome` is `done`, `failed`, `retrying` (queued again with backoff), `cancelled`, `interrupted` (the worker stopped mid-job), `waiting_budget` (parked until WCL points free up), `gone` (already finished or cancelled when picked up) or `awaiting_children` (an ingest whose process jobs are still queued or running). Each run writes exactly one `job.finish`, before the exception leaves the task. A run that ends without an exception takes its outcome and `error_code` from the row it left, so an ingest whose pulls all failed and queued nothing logs `failed` with `pulls_failed`. An ingest that logged `awaiting_children` gets one `job.settled` line, in its own context, when its last process job finishes or a cancel ends it; it says what the row ended as. Together, the two events' `done`, `failed` and `cancelled` outcomes count each job that ran once, as its row ended (an `interrupted` run's row is `failed` with that code). procrastinate's own "ended with status" line stays but without its traceback, so a failure's traceback appears once.
 
-A job keeps the `request_id` of the API request that queued it in `jobs.request_id`, and an ingest's process jobs inherit it, so one ID finds the request's `http.request` line and every worker line of the jobs it caused. Work that starts outside a request generates its own ID the same way (16 hex characters): each live report watch poll has one, which its lines carry and the ingest it queues stores, and each backfill run has one for every process job it queues (`main.py backfill` prints it). A job already queued when a poll or backfill finds it keeps its own ID. The records cleanup queues no jobs and has none, nor do the worker's own lines outside a job.
+A job keeps the `request_id` of the API request that queued it in `jobs.request_id`, and an ingest's process jobs inherit it, so one ID finds the request's `http.request` line and every worker line of the jobs it caused. Work that starts outside a request generates its own ID the same way (16 hex characters): each live report watch poll has one, which its lines carry and the ingest it queues stores, and each backfill run has one for every process job it queues (`main.py backfill` prints it). A job already queued when a poll or backfill finds it keeps its own ID. The records cleanup and the row prune queue no jobs and have none, nor do the worker's own lines outside a job.
 
 | Variable | Meaning |
 |---|---|

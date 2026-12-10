@@ -498,8 +498,9 @@ class RetentionConfig:
     """
     How long hosted mode keeps what it stores. The bucket's lifecycle rules (``scripts/data/apply_bucket_lifecycle.py``)
     expire ``raw/`` and ``annotated/`` objects; ``events/`` and ``records/`` are not expired. The worker's cleanup job
-    deletes records no read-model row references once they are older than ``records_min_age_days``. Local mode keeps
-    everything and ignores these.
+    deletes records no read-model row references once they are older than ``records_min_age_days``. The worker's row
+    prune (``jobs/prune.py``) deletes finished ``jobs`` rows after ``jobs_days``, procrastinate's finished queue jobs
+    after ``queue_jobs_days``, and expired sessions and sign-in states. Local mode keeps everything and ignores these.
     """
 
     raw_days: int = field(default_factory=lambda: int(_optional("KHADBOT_RETENTION_RAW_DAYS", "14")))
@@ -507,6 +508,16 @@ class RetentionConfig:
     records_min_age_days: int = field(default_factory=lambda: int(_optional("KHADBOT_RECORDS_MIN_AGE_DAYS", "30")))
     # When a worker queues the cleanup (cron, UTC, five fields). Empty turns the schedule off.
     cleanup_cron: str = field(default_factory=lambda: _optional("KHADBOT_RECORDS_CLEANUP_CRON", "17 3 * * *").strip())
+    # Days a finished job's ``jobs`` row is kept (at least 1: the review quota counts a day of review jobs).
+    jobs_days: int = field(default_factory=lambda: int(_optional("KHADBOT_RETENTION_JOBS_DAYS", "30")))
+    # Days a finished procrastinate job (``procrastinate_jobs`` and its events) is kept.
+    queue_jobs_days: int = field(default_factory=lambda: int(_optional("KHADBOT_RETENTION_QUEUE_JOBS_DAYS", "30")))
+    # When a worker queues the row prune (cron, UTC, five fields). Empty turns the schedule off.
+    prune_cron: str = field(default_factory=lambda: _optional("KHADBOT_PRUNE_CRON", "47 3 * * *").strip())
+
+    def __post_init__(self) -> None:
+        if self.jobs_days < 1 or self.queue_jobs_days < 1:
+            raise ValueError("RetentionConfig's jobs and queue jobs retention must be at least one day.")
 
 
 # ---------------------------------------------------------------------------

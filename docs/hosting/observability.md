@@ -86,7 +86,7 @@ One request ID (HOST-24, HOST-25) connects a user's failure to every line it cau
 3. The worker restores it in the job's log context, so `job.start`, `job.finish` and every line of the run (`wcl.request`, `llm.call`, library lines) carry it with the `job_id`.
 4. In the web app, an error state for a server failure shows "Reference:" and the ID's first 8 characters (`apps/web/src/components/shared/request-reference.tsx`). Paste them into the `request_id` box of the Follow an ID dashboard, which matches IDs by prefix.
 
-Work that starts outside a request generates its own ID: each live watch poll has one, carried by its lines and stored by the ingest it queues, and each backfill run has one for all its jobs (`main.py backfill` prints it). Lines with no request ID: the records cleanup and the worker's own start-up lines.
+Work that starts outside a request generates its own ID: each live watch poll has one, carried by its lines and stored by the ingest it queues, and each backfill run has one for all its jobs (`main.py backfill` prints it). Lines with no request ID: the records cleanup, the row prune and the worker's own start-up lines.
 
 ## Grafana provisioning
 

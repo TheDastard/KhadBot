@@ -106,8 +106,8 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Jobs, budget and retention
 
-- **Nothing prunes finished rows.** Finished `jobs` rows, procrastinate's jobs (`builtin:remove_old_jobs`), expired
-  `sessions` and `oauth_states`, and read-model rows of pulls that left a report all stay.
+- **Nothing prunes read-model rows.** Rows of pulls that left a report stay; the worker's row prune covers only jobs,
+  queue jobs, sessions and sign-in states (`docs/hosting/operations.md`, "The row prune").
 - **Retention gaps.** The lifecycle script and records cleanup have run only against moto and fakes; run the
   script against R2 on staging. A backfill selects every projected pull, current ones included.
 - **No worker test with a fixture report through the stack.** The worker uses configured filters and SYNTH01

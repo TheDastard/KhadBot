@@ -21,7 +21,9 @@ Rules the queue keeps:
 - A backfill's process jobs are queued at a lower priority than every other job (``enqueue_backfill``), once per pull.
 - A live report watch (``jobs/watch.py``) polls on the ``watch`` queue: one task run is one poll, and it queues the
   next one. The ingests it queues carry ``live``, which lets them use the budget's headroom.
-- The records cleanup (``jobs/retention.py``) runs on the ``process`` queue on a schedule any worker registers.
+- The records cleanup (``jobs/retention.py``) runs on the ``process`` queue on a schedule any worker registers. So
+  does the row prune (``jobs/prune.py``): old finished ``jobs`` rows, procrastinate's own old finished jobs (what its
+  ``builtin:remove_old_jobs`` task runs), and expired sessions and sign-in states.
 - Cancelling a queued job drops it; cancelling a running one stops it at the next page boundary.
 - With a WCL budget (``jobs/budget_store.py``), an online ingest reserves its estimated points when a worker picks it
   up and settles to its measured spend when it ends. One that can't reserve goes to ``waiting_budget`` and is queued
@@ -66,6 +68,7 @@ from khadbot.jobs import budget as budget_policy
 from khadbot.jobs.backfill import BACKFILL_PRIORITY
 from khadbot.jobs.budget import Admission, Ask
 from khadbot.jobs.failures import ErrorCode, JobCancelled, classify
+from khadbot.jobs.prune import PruneResult, PruneStore, prune_rows
 from khadbot.jobs.reporting import CancelFlag, CancellingRawCache, ProgressWriter
 from khadbot.jobs.retention import CleanupResult, CleanupSources, cleanup_records
 from khadbot.jobs.reviews import REVIEW_WINDOW, ReviewQuota, quota_from
@@ -88,6 +91,7 @@ _SPEC: TypeAdapter[JobSpec] = TypeAdapter(JobSpec)
 
 QUEUE_NAMES = {JobKind.INGEST: "ingest", JobKind.PROCESS: "process", JobKind.REVIEW: "review"}
 CLEANUP_TASK = "khadbot.cleanup_records"
+PRUNE_TASK = "khadbot.prune_rows"
 WATCH_QUEUE = "watch"
 WATCH_TASK = "khadbot.watch_report"
 TASK_NAMES = {
@@ -215,8 +219,8 @@ class _Run:
 @dataclass(frozen=True)
 class StalledJob:
     """
-    A job ``recover_stalled`` took back from a dead worker. ``job_id`` is the ``jobs`` row (None for the cleanup and
-    watch tasks, which have none); ``outcome`` is ``retrying``, ``failed`` or ``cancelled``.
+    A job ``recover_stalled`` took back from a dead worker. ``job_id`` is the ``jobs`` row (None for the cleanup,
+    prune and watch tasks, which have none); ``outcome`` is ``retrying``, ``failed`` or ``cancelled``.
     """
 
     queue_job_id: int | None
@@ -287,6 +291,7 @@ class JobQueue:
         budget: The WCL budget online ingests reserve points from; None runs every job without one.
         watch_config: Poll interval, quiet period and maximum length of a live report watch.
         usage: The usage ledger an ingest's measured WCL points are written to; None writes none.
+        prune: The tables the row prune deletes from; None prunes only procrastinate's own jobs.
     """
 
     def __init__(
@@ -302,6 +307,7 @@ class JobQueue:
         budget: BudgetManager | None = None,
         watch_config: WatchConfig | None = None,
         usage: UsageLedger | None = None,
+        prune: PruneStore | None = None,
     ) -> None:
         self.store = store
         self.budget = budget
@@ -318,6 +324,7 @@ class JobQueue:
         for kind in JobKind:
             self._register(kind, retry)
         self._register_cleanup(retention or RetentionConfig(), cleanup or CleanupSources())
+        self._register_prune(prune)
         self.watches = self._register_watch(watches, watch_config or WatchConfig())
 
     def _register(self, kind: JobKind, retry: RetryAfterStrategy) -> None:
@@ -336,6 +343,16 @@ class JobQueue:
         task = self.app.task(name=CLEANUP_TASK, queue=QUEUE_NAMES[JobKind.PROCESS], queueing_lock=CLEANUP_TASK)(run)
         if retention.cleanup_cron:
             self.app.periodic(cron=retention.cleanup_cron)(task)
+
+    def _register_prune(self, store: PruneStore | None) -> None:
+        self._prune_store = store
+
+        async def run(timestamp: int) -> None:
+            await self.run_prune()
+
+        task = self.app.task(name=PRUNE_TASK, queue=QUEUE_NAMES[JobKind.PROCESS], queueing_lock=PRUNE_TASK)(run)
+        if self._retention.prune_cron:
+            self.app.periodic(cron=self._retention.prune_cron)(task)
 
     def _register_watch(self, store: WatchStore, config: WatchConfig) -> WatchService:
         """The live report watch: its task (one poll per run) and the service the API starts and stops watches with."""
@@ -505,6 +522,27 @@ class JobQueue:
         blobs = self._cleanup_sources.blobs()
         min_age = timedelta(days=self._retention.records_min_age_days)
         return await asyncio.to_thread(cleanup_records, blobs, index, min_age=min_age, dry_run=dry_run)
+
+    async def run_prune(self) -> PruneResult | None:
+        """
+        Delete procrastinate's finished jobs older than ``KHADBOT_RETENTION_QUEUE_JOBS_DAYS`` (succeeded, failed,
+        cancelled or aborted, as ``builtin:remove_old_jobs`` does with every ``remove_*`` flag on), then the old
+        finished ``jobs`` rows and expired sessions and sign-in states (``jobs/prune.py``). None when this queue has no
+        prune store (only procrastinate's jobs are pruned then).
+        """
+        await self.app.job_manager.delete_old_jobs(
+            nb_hours=self._retention.queue_jobs_days * 24,
+            include_failed=True,
+            include_cancelled=True,
+            include_aborted=True,
+        )
+        logger.info(
+            "Queue prune: removed procrastinate jobs finished over %d days ago", self._retention.queue_jobs_days
+        )
+        if self._prune_store is None:
+            return None
+        retention = timedelta(days=self._retention.jobs_days)
+        return await asyncio.to_thread(prune_rows, self._prune_store, jobs_retention=retention)
 
     async def cancel(self, job_id: str) -> JobRecord | None:
         """
@@ -882,12 +920,13 @@ def build_queue(
     budget: BudgetManager | None = None,
     watch_config: WatchConfig | None = None,
     usage: UsageLedger | None = None,
+    prune: PruneStore | None = None,
 ) -> JobQueue:
     """
     The queue on the configured Postgres. The ``jobs`` table uses the process-wide pool; procrastinate keeps its own
     async pool on the same ``DATABASE_URL`` (psycopg's sync pool cannot serve its async connector).
     """
-    from khadbot.db import get_pool
+    from khadbot.db import PostgresPruneStore, get_pool
     from khadbot.jobs.usage import PostgresUsageLedger
 
     cfg = config or QueueConfig()
@@ -907,6 +946,7 @@ def build_queue(
         watches=WatchStore(PostgresWatchBackend(pool or get_pool())),
         watch_config=watch_config,
         usage=usage or PostgresUsageLedger(shared_pool),
+        prune=prune or PostgresPruneStore(shared_pool),
     )
 
 

@@ -102,7 +102,7 @@ def make_queue(blobs, index, cron: str = "17 3 * * *") -> JobQueue:
         InMemoryConnector(),
         watches=memory_watch_store(),
         config=QueueConfig(),
-        retention=RetentionConfig(records_min_age_days=30, cleanup_cron=cron),
+        retention=RetentionConfig(records_min_age_days=30, cleanup_cron=cron, prune_cron=""),
         cleanup=CleanupSources(blobs=lambda: blobs, index=lambda: index),
     )
 

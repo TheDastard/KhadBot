@@ -54,6 +54,8 @@ Reads everything the API does, plus the WCL credentials once jobs fetch from WCL
 | `KHADBOT_JOB_RETRY_BACKOFF_S` | Base of the wait between retries: the wait is this value to the power of the attempt, in seconds (default 3). |
 | `KHADBOT_JOB_PROGRESS_INTERVAL_S` | How often a running job writes its progress and checks whether it was cancelled (default 0.5). |
 
+The worker's periodic records cleanup and row prune, and how long they keep things, are set by the retention variables in [operations](operations.md#retention).
+
 The WCL budget (`khadbot.jobs.budget`, state in the `wcl_budget` row). A worker reads the app's `rateLimitData` when it starts and after every job that reserved points (about 1 point a read, with the app's own credentials); a failed read is logged and the budget keeps its own count. `GET /v1/budget` shows it to a signed-in user. Settings, all optional:
 
 | Variable | Meaning |

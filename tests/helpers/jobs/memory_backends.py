@@ -2,8 +2,8 @@
 tests/helpers/jobs/memory_backends.py
 
 In-memory stand-ins for the hosted ``jobs`` stores, for unit tests only: the ``jobs`` table (``MemoryJobBackend``),
-the WCL budget row (``MemoryBudgetBackend``), the ``watches`` table (``MemoryWatchBackend``) and the usage ledger
-(``MemoryUsageLedger``). The state rules stay in ``khadbot.jobs`` and run unchanged over these; each backend only keeps
+the WCL budget row (``MemoryBudgetBackend``), the ``watches`` table (``MemoryWatchBackend``), the usage ledger
+(``MemoryUsageLedger``) and the row prune's deletes (``MemoryPruneStore``). The state rules stay in ``khadbot.jobs`` and run unchanged over these; each backend only keeps
 rows in a dict and answers the same queries as its Postgres counterpart. The contract suites in
 ``tests/helpers/jobs/*_contract.py`` run against both, so a difference from Postgres fails a test.
 
@@ -19,6 +19,7 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime
 
+from helpers.auth.memory_store import MemoryAuthStore
 from helpers.memory_tables import DuplicateKeyError
 from khadbot.jobs.budget import BudgetState
 from khadbot.jobs.budget_store import BudgetTx
@@ -256,3 +257,50 @@ class MemoryUsageLedger:
             for key, es in groups.items()
         ]
         return sorted(out, key=lambda t: (-t.cost_usd, -t.wcl_points, t.key))
+
+
+# ---------------------------------------------------------------------------
+# Row prune
+# ---------------------------------------------------------------------------
+
+
+def _ended(rec: JobRecord) -> datetime:
+    return rec.finished_at or rec.updated_at
+
+
+class MemoryPruneStore:
+    """The prune's deletes over a ``MemoryJobBackend`` and a ``MemoryAuthStore``, as ``db.PostgresPruneStore``."""
+
+    def __init__(self, jobs: MemoryJobBackend, auth: MemoryAuthStore) -> None:
+        self.jobs = jobs
+        self.auth = auth
+
+    def delete_finished_jobs(self, before: datetime) -> int:
+        with self.jobs.transaction():
+            rows = self.jobs.rows
+
+            def old(rec: JobRecord) -> bool:
+                return not rec.active and _ended(rec) < before
+
+            doomed = [
+                rec.id
+                for rec in rows.values()
+                if old(rec)
+                and all(old(child) for child in rows.values() if child.parent_id == rec.id)
+                and not (rec.parent_id in rows and rows[rec.parent_id].active)
+            ]
+            for job_id in doomed:
+                del rows[job_id]
+            return len(doomed)
+
+    def delete_expired_sessions(self, now: datetime) -> int:
+        expired = [h for h, s in self.auth.sessions.items() if s.expires_at <= now]
+        for id_hash in expired:
+            del self.auth.sessions[id_hash]
+        return len(expired)
+
+    def delete_expired_login_states(self, now: datetime) -> int:
+        expired = [h for h, s in self.auth.login_states.items() if s.expires_at <= now]
+        for state_hash in expired:
+            del self.auth.login_states[state_hash]
+        return len(expired)
