@@ -347,6 +347,7 @@ tags:
           - main.py
           - src/khadbot/*.py
           - tests/unit/test_main*.py
+          - tests/unit/test_wiring*.py
           - tests/unit/test_optional_groups.py
           - tests/unit/test_logging_setup.py
           - tests/unit/test_error_reporting.py

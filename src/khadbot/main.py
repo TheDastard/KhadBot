@@ -409,11 +409,15 @@ def _run_reloading(argv: list[str]) -> None:
 RELOAD_HELP = "Development: restart when a Python or config file changes (needs the dev extra; not for containers)"
 
 
-def _announce_wcl_replay() -> None:
-    """Say at start-up when WCL replay (a development switch) answers WCL, and stop on settings that can't work."""
+def _check_development_switches() -> None:
+    """
+    Stop the API or worker when a development switch is on a real deployment (the fake model provider, WCL replay)
+    or replay's settings can't work; say at start-up when replay answers WCL.
+    """
     from khadbot import wiring
 
     try:
+        wiring.check_fake_provider()
         wiring.announce_wcl_replay()
     except ConfigurationError as exc:
         sys.exit(str(exc))
@@ -517,7 +521,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         if command in {"api", "worker"}:
             _start_error_reporting(command)
             _log_development_switches()
-            _announce_wcl_replay()
+            _check_development_switches()
     if command in LOCAL_COMMANDS:
         _configure_local_logging(command)
     if command == "ingest" and args.refresh_meta and args.offline:

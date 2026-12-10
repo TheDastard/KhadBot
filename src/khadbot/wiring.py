@@ -175,6 +175,38 @@ def report_access() -> ReportAccess | None:
 
 
 # ---------------------------------------------------------------------------
+# Development switches
+# ---------------------------------------------------------------------------
+
+
+def is_real_deployment() -> bool:
+    """
+    Whether this is a hosted deployment that is not on plain-HTTP localhost: the one rule that refuses every
+    development switch which must never reach staging or production (WCL replay, the fake model provider).
+    """
+    return DatabaseConfig().hosted and AuthConfig().cookie_secure
+
+
+def check_fake_provider() -> None:
+    """
+    Refuse the fake model provider on a real deployment; nothing anywhere else.
+
+    Raises:
+        ConfigurationError: ``LLM_PROVIDER=fake``, or ``LLM_PROVIDER_<ROLE>=fake`` for any role, on a hosted deployment
+            that is not on plain-HTTP localhost: the fake answers reviews from a script, so it must never run there.
+    """
+    from khadbot import llm_factory
+
+    roles = llm_factory.fake_provider_roles()
+    if roles and is_real_deployment():
+        raise ConfigurationError(
+            f"The fake model provider answers for {', '.join(roles)} on a deployment whose KHADBOT_WCL_REDIRECT_URI "
+            "is not plain-HTTP localhost. LLM_PROVIDER=fake (and LLM_PROVIDER_<ROLE>=fake) is a development switch: "
+            "unset it."
+        )
+
+
+# ---------------------------------------------------------------------------
 # WCL replay (development only)
 # ---------------------------------------------------------------------------
 
@@ -196,7 +228,7 @@ def announce_wcl_replay() -> None:
     cfg = wcl_replay()
     if cfg is None:
         return
-    if DatabaseConfig().hosted and AuthConfig().cookie_secure:
+    if is_real_deployment():
         raise ConfigurationError(
             "KHADBOT_WCL_REPLAY is set on a deployment whose KHADBOT_WCL_REDIRECT_URI is not plain-HTTP localhost. "
             "WCL replay is a development switch: unset it."
@@ -212,9 +244,11 @@ __all__ = [
     "annotation_cache",
     "auth_service",
     "blob_store",
+    "check_fake_provider",
     "encounter_data",
     "event_store",
     "findings_store",
+    "is_real_deployment",
     "raw_cache",
     "read_model_index",
     "read_model_projector",

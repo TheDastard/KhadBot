@@ -153,7 +153,7 @@ Try it on the local stack: set `KHADBOT_WCL_REPLAY=tests/fixtures/encounter/wcl`
 
 ### Fake model provider
 
-A development switch (`docs/decisions/repo.md`, REPO-10): `LLM_PROVIDER=fake`, or `LLM_PROVIDER_ANALYST=fake` for one role, answers every model call from a script in `src/khadbot/llm_fake.py`, with no network and no key. Reviews run end to end on the local stack for nothing. Off unless set; the local stack's and CI's environment files are the only places to set it. `main.py api` and `main.py worker` log a warning at start-up naming the roles it answers for.
+A development switch (`docs/decisions/repo.md`, REPO-10): `LLM_PROVIDER=fake`, or `LLM_PROVIDER_ANALYST=fake` for one role, answers every model call from a script in `src/khadbot/llm_fake.py`, with no network and no key. Reviews run end to end on the local stack for nothing. Off unless set; the local stack's and CI's environment files are the only places to set it. `main.py api` and `main.py worker` log a warning at start-up naming the roles it answers for, and refuse to start when their `KHADBOT_WCL_REDIRECT_URI` is not plain-HTTP localhost (`docs/decisions/hosting.md`, HOST-20), so a copied environment file can never put scripted reviews on staging or production.
 
 | Setting | Meaning |
 |---|---|
