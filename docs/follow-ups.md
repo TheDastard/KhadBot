@@ -206,7 +206,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **WCL's real missing-report answer isn't recorded**, so replay's wording may differ from WCL's (ask before the
   live call).
 - **A worker start costs about one WCL point** with real credentials (budget sync).
-- **Test-user ID collisions aren't detected** (a hash into `-1` to `-(2**40)`); a check in `issue_session` would.
 - **WCL replay limits.** The point counter is per process; a short reset period confuses the budget until its next
   sync; the live report hides fights only in metadata; a stock worker can't replay SYNTH01; a registry or encounter-file
   edit makes replay refuse the changed spec until the fixtures are recorded again (points); no e2e spec opens

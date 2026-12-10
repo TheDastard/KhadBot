@@ -144,6 +144,16 @@ class TestSessions:
         assert browser(app, alice.cookie).get("/v1/me").json()["id"] == alice.user.id
         assert browser(app, bob.cookie).get("/v1/me").json()["id"] == bob.user.id
 
+    async def test_a_name_whose_id_belongs_to_another_test_user_is_refused(self, store, monkeypatch):
+        alice = await issue_session(store, ON, "alice")
+        monkeypatch.setattr(
+            "khadbot.auth.dev_sessions.reserved_wcl_user_id", lambda name: alice.user.wcl_user_id
+        )  # "bob" hashing to alice's ID
+        with pytest.raises(ValueError, match="hashes to the ID of the existing test user 'Test alice'"):
+            await issue_session(store, ON, "bob")
+        assert store.get_user(alice.user.id).name == "Test alice" and len(store.sessions) == 1
+        assert (await issue_session(store, ON, "alice")).user.id == alice.user.id  # the owner still signs in
+
     async def test_holds_no_wcl_tokens(self, store):
         issued = await issue_session(store, ON, "alice", reports=[CODE])
         assert store.tokens == {} and store.get_tokens(issued.user.id) is None

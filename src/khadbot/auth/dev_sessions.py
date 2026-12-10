@@ -9,7 +9,8 @@ hole in sign-in, so it holds three lines:
   stack's, the dev loop's and CI's environment files turn it on; staging only for the load test; production never.
 - **Marked users.** A test user's ``wcl_user_id`` is negative, in ``TEST_WCL_USER_ID_MIN`` to ``-1``. WCL account IDs
   are positive and ``AuthService.finish_login`` refuses any other, so a real sign-in can never reach a test user and a
-  test user is recognisable by its ID alone (``is_test_user_id``).
+  test user is recognisable by its ID alone (``is_test_user_id``). The ID is a hash of the name, so two names could
+  share one: ``issue_session`` refuses a name whose ID already belongs to a test user of another name.
 - **No secrets kept.** A test user holds no WCL tokens, so its jobs run on the app's auth. The session cookie value
   is returned to the caller (stdout or a Playwright storage-state file are the command's job) and never logged here.
 
@@ -123,7 +124,8 @@ async def issue_session(
 
     Raises:
         SessionsDisabledError: The gate is off.
-        ValueError: A bad user name or report code, or a lifetime that is not above zero and at most ``MAX_TTL``.
+        ValueError: A bad user name or report code, a lifetime that is not above zero and at most ``MAX_TTL``, or a
+            name whose hashed ID already belongs to a test user of another name.
     """
     require_enabled(config)
     if not timedelta(0) < ttl <= MAX_TTL:
@@ -132,6 +134,12 @@ async def issue_session(
     for code in reports:
         if not _REPORT_CODE.match(code):
             raise ValueError(f"{code!r} is not a Warcraft Logs report code.")
+    existing = await asyncio.to_thread(store.get_user_by_wcl_id, wcl_user_id)
+    if existing is not None and existing.name != display_name(name):
+        raise ValueError(
+            f"The test user name {name!r} hashes to the ID of the existing test user {existing.name!r}; "
+            "choose another name."
+        )
     now = clock()
     user = await asyncio.to_thread(store.upsert_user, wcl_user_id, display_name(name), now)
     for code in reports:

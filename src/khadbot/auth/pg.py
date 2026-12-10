@@ -55,6 +55,13 @@ class PostgresAuthStore:
             row = conn.execute("SELECT id, wcl_user_id, name FROM users WHERE id = %s", (user_id,)).fetchone()
         return User(id=row[0], wcl_user_id=int(row[1]), name=row[2]) if row else None
 
+    def get_user_by_wcl_id(self, wcl_user_id: int) -> User | None:
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                "SELECT id, wcl_user_id, name FROM users WHERE wcl_user_id = %s", (wcl_user_id,)
+            ).fetchone()
+        return User(id=row[0], wcl_user_id=int(row[1]), name=row[2]) if row else None
+
     # Login states --------------------------------------------------------
 
     def put_login_state(self, state: LoginState) -> None:

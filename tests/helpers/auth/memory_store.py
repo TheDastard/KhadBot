@@ -46,6 +46,9 @@ class MemoryAuthStore:
     def get_user(self, user_id: str) -> User | None:
         return self.users.get(user_id)
 
+    def get_user_by_wcl_id(self, wcl_user_id: int) -> User | None:
+        return next((user for user in self.users.values() if user.wcl_user_id == wcl_user_id), None)
+
     def put_login_state(self, state: LoginState) -> None:
         with self._lock:
             if state.state_hash in self.login_states:

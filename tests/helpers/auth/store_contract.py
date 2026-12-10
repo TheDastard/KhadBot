@@ -57,6 +57,12 @@ class AuthStoreContract:
         assert store.get_user(first.id) == again and again.name == "Archmage Khadgar" and again.wcl_user_id == 777
         assert store.get_user("nobody") is None
 
+    def test_a_user_is_found_by_their_wcl_account(self, store):
+        user = store.upsert_user(-42, "Test alice", NOW)
+        store.upsert_user(778, "Jaina", NOW)
+        assert store.get_user_by_wcl_id(-42) == user
+        assert store.get_user_by_wcl_id(779) is None
+
     # Login states ----------------------------------------------------------
 
     def test_a_login_state_is_taken_once(self, store):
