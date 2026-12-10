@@ -5,7 +5,7 @@ The ``BlobStore`` contract against a real S3-compatible service (SeaweedFS local
 the compressing wrapper over it. Skipped unless ``KHADBOT_S3_BUCKET`` is set; credentials come from the standard
 ``AWS_ACCESS_KEY_ID`` and ``AWS_SECRET_ACCESS_KEY`` variables, and ``KHADBOT_S3_ENDPOINT`` and ``KHADBOT_S3_REGION``
 apply as they do in the app. The bucket must already exist. Each test works under its own key prefix and deletes
-what it wrote, so the bucket can be shared. CI has no S3 service yet, so nothing runs this automatically.
+what it wrote, so the bucket can be shared. The CI ``hosted`` job runs it against SeaweedFS.
 """
 
 from __future__ import annotations

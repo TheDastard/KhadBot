@@ -151,8 +151,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Storage and read models
 
-- **No S3 service in CI.** `tests/integration/hosted/test_blob_s3.py` skips without `KHADBOT_S3_BUCKET`; add a
-  SeaweedFS service and its variables to the `hosted` job.
 - **No way to move a local data directory into a bucket.** A plain upload of `raw/` lacks the `.zst` suffix; a copy
   command should put every key through `default_blob_store()`.
 - **Read-model query plans not captured.** Run `pytest tests/integration/hosted -m hosted -s -k query_plans` on a
@@ -237,7 +235,9 @@ The review's high and medium findings are fixed (HOST-17 to HOST-21 and WEB-21).
 - **Low.** An event stream checks access once; recheck on the keepalive.
 - **Low.** One watch per report held by whoever asks first, no per-user cap; let later watchers join.
 - **Low.** Search writes a blob per name asked for, "not found" included, kept for good.
-- **Low.** No dependency audit in CI (`pip-audit` over `uv export`, `pnpm audit`).
+- **Low.** Known advisories the CI `audit` job reports without failing: in dev tooling, `filelock` 4.2.10 (fixed in
+  4.3.0) and, under ESLint, `cross-spawn` <7.1.1 and `minimatch` <11.0.8; in production, a low `minimatch` advisory
+  under `@sentry/nextjs` (fixed in 11.0.10). Upgrade them in the locks.
 - **Low.** Workflow actions and base images are pinned by tag; pin SHAs and digests with the deploy pipeline.
 - **Low.** `main.py test-session --hours` accepts any number and fails above 168 with the library's message.
 - **Low.** `visitor_queue_full` and `rate_limited` reuse `BudgetWaitBody`; split it at the next contract change.

@@ -37,6 +37,8 @@ The seed runs the job functions in-process rather than queueing them: SYNTH01 ne
 
 The `stack` job in `.github/workflows/check.yml` builds the image (nothing is pushed), starts the stack, seeds `SYNTH01`, runs the smoke script and then the queue smoke test against the stack's worker. It is the only place the image is built on every push.
 
+The `hosted` job runs `tests/integration/hosted` against a Postgres service and a SeaweedFS container started from the compose file's image, with the bucket created before the tests, so the S3 blob store contract runs on every push. The `audit` job checks the locked dependencies for known vulnerabilities; what it fails on is in [docs/decisions/repo.md](../decisions/repo.md) (REPO-17).
+
 ## Local development
 
 There are two ways to run KhadBot on your own machine.

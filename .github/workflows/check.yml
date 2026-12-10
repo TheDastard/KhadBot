@@ -87,8 +87,9 @@ jobs:
           echo "range=$range" >> "$GITHUB_OUTPUT"
       - run: uv run --no-project --with pyyaml==6.0.3 python scripts/dev/check_commit_msg.py --range "${{ steps.range.outputs.range }}"
 
-  # Tests that need Postgres (the `hosted` marker). They skip without DATABASE_URL, so the `check` job above
-  # runs them as skips; this job gives them a real database. The major version is pinned in docs/decisions/hosting.md.
+  # Tests that need Postgres or a bucket (the `hosted` marker). They skip without DATABASE_URL or KHADBOT_S3_BUCKET,
+  # so the `check` job above runs them as skips; this job gives them a real database and a SeaweedFS bucket. The
+  # Postgres major version is pinned in docs/decisions/hosting.md; SeaweedFS uses deploy/compose.yaml's image.
   hosted:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -109,15 +110,49 @@ jobs:
     env:
       GIT_LFS_SKIP_SMUDGE: "1"
       DATABASE_URL: postgresql://khadbot:ci-placeholder@localhost:5432/khadbot
+      KHADBOT_S3_BUCKET: khadbot-ci
+      KHADBOT_S3_ENDPOINT: http://localhost:8333
+      KHADBOT_S3_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: ci-placeholder
+      AWS_SECRET_ACCESS_KEY: ci-placeholder-secret
     steps:
       - uses: actions/checkout@v7
         with:
           lfs: false
+      # A step rather than a service container: a service can't override the command, and SeaweedFS needs one to
+      # write its S3 identity from the AWS_* variables, as the compose stack's seaweedfs service does.
+      - name: Start SeaweedFS
+        run: |
+          docker run --detach --name seaweedfs --publish 8333:8333 \
+            --env AWS_ACCESS_KEY_ID --env AWS_SECRET_ACCESS_KEY \
+            --entrypoint /bin/sh chrislusf/seaweedfs:4.48 -c '
+              mkdir -p /etc/seaweedfs
+              printf "{\"identities\":[{\"name\":\"khadbot\",\"credentials\":[{\"accessKey\":\"%s\",\"secretKey\":\"%s\"}],\"actions\":[\"Admin\",\"Read\",\"List\",\"Tagging\",\"Write\"]}]}" "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" > /etc/seaweedfs/config.json
+              exec weed server -dir=/data -s3 -s3.config /etc/seaweedfs/config.json'
       - uses: astral-sh/setup-uv@v10.3.0
         with:
           enable-cache: true
       - run: uv sync --locked --extra dev
+      - name: Create the bucket once the S3 gateway answers
+        shell: uv run --no-sync python {0}
+        run: |
+          import os, time
+          from khadbot.storage.s3 import make_client
+          client = make_client(endpoint_url=os.environ["KHADBOT_S3_ENDPOINT"], region=os.environ["KHADBOT_S3_REGION"])
+          deadline = time.monotonic() + 120
+          while True:
+              try:
+                  client.create_bucket(Bucket=os.environ["KHADBOT_S3_BUCKET"])
+                  break
+              except Exception as exc:
+                  if (getattr(exc, "response", None) or {}).get("Error", {}).get("Code") in ("BucketAlreadyOwnedByYou", "BucketAlreadyExists"):
+                      break
+                  if time.monotonic() > deadline:
+                      raise
+                  time.sleep(1)
       - run: uv run pytest tests/integration/hosted -m hosted --no-cov
+      - if: failure()
+        run: docker logs --tail 200 seaweedfs
 
   # A core-plus-cli install, with none of the api, hosted or providers groups: the local pipeline must run on it.
   # The smoke script imports khadbot.main, ingests the recorded synthetic report offline and prints a digest.
@@ -160,6 +195,37 @@ jobs:
         run: docker compose -f deploy/compose.yaml --profile seed --profile smoke logs --no-color --tail 200
       - if: always()
         run: docker compose -f deploy/compose.yaml --profile seed --profile smoke down --volumes
+
+  # Known vulnerabilities in the locked dependencies (docs/decisions/repo.md has the policy). What ships fails the
+  # build: every Python extra but `dev` (pip-audit reports no severity, so any known vulnerability fails it) and the
+  # web workspace's production packages at high or critical. Dev tooling (the `dev` extra, the workspace's dev
+  # packages) is audited too but only reported, so a finding in a linter doesn't block every push.
+  audit:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      GIT_LFS_SKIP_SMUDGE: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: false
+      - uses: astral-sh/setup-uv@v10.3.0
+      # Installs Node and pnpm at the versions mise.toml pins; pnpm audit reads only the lockfile.
+      - uses: jdx/mise-action@v5
+      - name: Python, shipped extras
+        run: |
+          uv export --locked --all-extras --no-extra dev --no-emit-project --no-hashes -o "$RUNNER_TEMP/ship.txt"
+          uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/ship.txt" --no-deps --disable-pip --progress-spinner off
+      - name: Python, all extras with dev tooling (report only)
+        continue-on-error: true
+        run: |
+          uv export --locked --all-extras --no-emit-project --no-hashes -o "$RUNNER_TEMP/all.txt"
+          uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/all.txt" --no-deps --disable-pip --progress-spinner off
+      - name: Web, production packages
+        run: pnpm audit --prod --audit-level high
+      - name: Web, all packages (report only)
+        continue-on-error: true
+        run: pnpm audit
 
   real-fixtures:
     if: github.event_name == 'workflow_dispatch'
