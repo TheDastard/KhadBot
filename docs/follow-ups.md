@@ -160,8 +160,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   `docs/hosting/observability.md` ("Open questions") lists the decisions due with it.
 - **Report lookup leftovers.** A watch poll writes `report.json` without `khadbotFetchedAt`, so the next lookup
   refetches. `ready` reads the whole report where a query for projected fight IDs would do.
-- **`ready` ignores records inputs**, so after a `RECORDS_VERSION` bump a loaded pull opens through the digest
-  route's rebuild.
 - **Encounter list for the character search.** The API serves no list of the current raid's encounters, so the
   select offers only encounters seen this visit. Add a route from the encounter files.
 - **Damage-window panel's other occurrences** need each occurrence's active cooldowns: resolve sibling refs, or add

@@ -333,6 +333,22 @@ def test_a_blob_built_from_other_inputs_is_a_miss(make_data, blobs, caplog):
     assert "other inputs" in caplog.text
 
 
+def test_records_stored_says_whether_a_lookup_would_read_the_store(make_data, monkeypatch):
+    data = make_data()
+    assert not data.records_stored("SYNTH01:1")
+    data.records("SYNTH01:1")
+    assert data.records_stored("SYNTH01:1")
+    assert not data.records_stored("SYNTH01:999")  # not ingested
+    _patch_inputs(monkeypatch, records_version="999")  # a version bump: the stored blob is from older inputs
+    assert not make_data().records_stored("SYNTH01:1")
+
+
+def test_records_stored_is_false_without_a_records_store(synth_ingested, synth_enc_root, synth_defensive):
+    data = EncounterData(synth_ingested, enc_root=synth_enc_root, defensive=synth_defensive)
+    data.records("SYNTH01:1")
+    assert not data.records_stored("SYNTH01:1")
+
+
 def test_without_a_records_store_nothing_is_written(synth_ingested, synth_enc_root, synth_defensive, blobs):
     EncounterData(synth_ingested, enc_root=synth_enc_root, defensive=synth_defensive).records("SYNTH01:1")
     assert blobs.list("records/") == []

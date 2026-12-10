@@ -387,6 +387,19 @@ class TestIngestRoutes:
         whole = h.actor("Jaina").post("/v1/reports", json={"source": CODE})  # a whole report is never ready
         assert whole.status_code == 202 and whole.json()["ready"] is False
 
+    def test_a_pull_whose_records_are_from_older_inputs_is_not_ready(self, h, monkeypatch):
+        from khadbot.encounter import digest
+
+        h.wcl.readable["app"] = {CODE}
+        h.ingest_offline()
+        h.process_offline()
+        monkeypatch.setattr(digest, "RECORDS_VERSION", digest.RECORDS_VERSION + 1)
+        resp = h.actor("Jaina").post("/v1/reports", json={"source": CODE, "fights": [1]})
+        assert resp.status_code == 202 and resp.json()["ready"] is False
+        h.process_offline()  # the records rebuilt under the new version
+        resp = h.actor("Jaina").post("/v1/reports", json={"source": CODE, "fights": [1]})
+        assert resp.json() == {"ready": True, "job": None}
+
     def test_a_job_shows_its_pulls_before_they_report(self, h):
         h.wcl.readable["app"] = {CODE}
         job = h.actor("Jaina").post("/v1/reports", json={"source": CODE, "fights": [2]}).json()["job"]

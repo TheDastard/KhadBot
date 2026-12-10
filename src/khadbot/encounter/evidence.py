@@ -30,7 +30,7 @@ import re
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 import polars as pl
 from pydantic import BaseModel, ConfigDict, Field
@@ -40,6 +40,7 @@ from khadbot.encounter.analysis.mechanics import blame_reach_yd, mechanic_cluste
 from khadbot.encounter.annotate import AnnotationCache
 from khadbot.encounter.config_files import (
     CooldownRegistry,
+    EncounterFile,
     FriendlyDamageRegistry,
     load_cooldowns,
     load_encounter_view,
@@ -329,6 +330,16 @@ RECORD_MODELS: dict[str, type[BaseModel]] = {
 # ---------------------------------------------------------------------------
 
 
+class _Inputs(NamedTuple):
+    enc: EncounterFile | None
+    defensive: CooldownRegistry
+    offensive: CooldownRegistry
+    utility: CooldownRegistry
+    friendly: FriendlyDamageRegistry
+    fraction: float
+    inputs: dict[str, str]
+
+
 class EncounterData:
     """
     Read-only access to analysed pulls: records per pull, cached in-process, and ref resolution.
@@ -387,6 +398,29 @@ class EncounterData:
             self._utility or load_cooldowns("utility"),
         )
 
+    def _inputs(self, stored: StoredPull) -> _Inputs:
+        """What the pull's records are built from now: its encounter file, the registries and ``records_inputs``."""
+        pull = stored.pull
+        defensive, offensive, utility = self.cooldown_registries()
+        friendly = self._friendly or load_friendly_damage()
+        enc = load_encounter_view(pull.encounter_id, pull.difficulty, self.enc_root)
+        fraction = EncounterConfig().cutoff_fraction if self.cutoff_fraction is None else self.cutoff_fraction
+        inputs = records_inputs(stored, enc, defensive, offensive, utility, friendly, fraction)
+        return _Inputs(enc, defensive, offensive, utility, friendly, fraction, inputs)
+
+    def records_stored(self, pull_key: str) -> bool:
+        """
+        Whether the records store holds the pull's records built from the current inputs, so a lookup reads them
+        rather than building them. False with no records store, for a pull not in the event store, and for records
+        built from older inputs (a ``RECORDS_VERSION`` bump, an edited encounter file or registry, a re-ingest).
+        """
+        if self.records_store is None:
+            return False
+        stored = self._stored(pull_key)
+        if stored is None:
+            return False
+        return self.records_store.has(stored.pull, self._inputs(stored).inputs)
+
     def records(self, pull_key: str) -> PullRecords:
         """Uncapped analysis records for an ingested pull. Raises ``KeyError`` if it is not ingested."""
         # The pull's record is read once and handed down, so a lookup reads ``pulls.json`` once.
@@ -395,11 +429,7 @@ class EncounterData:
             raise KeyError(f"pull {pull_key} is not in the event store; ingest it first")
         pull = stored.pull
         pull_key = pull.pull_key
-        defensive, offensive, utility = self.cooldown_registries()
-        friendly = self._friendly or load_friendly_damage()
-        enc = load_encounter_view(pull.encounter_id, pull.difficulty, self.enc_root)
-        fraction = EncounterConfig().cutoff_fraction if self.cutoff_fraction is None else self.cutoff_fraction
-        inputs = records_inputs(stored, enc, defensive, offensive, utility, friendly, fraction)
+        enc, defensive, offensive, utility, friendly, fraction, inputs = self._inputs(stored)
         key = (pull_key, *inputs.values())
         if (hit := self._records.get(key)) is not None:
             self._records.move_to_end(key)

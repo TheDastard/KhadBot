@@ -159,6 +159,10 @@ class RecordsStore:
             return False
         return True
 
+    def has(self, pull: Pull, inputs: Mapping[str, str]) -> bool:
+        """Whether a records blob is stored for the pull under these inputs (its contents are not read)."""
+        return self.blobs.exists(self.key(pull, inputs))
+
     def keys(self, report_code: str) -> list[str]:
         """Every records blob stored for a report."""
         return self.blobs.list(join_key(self.prefix, report_code) + "/")

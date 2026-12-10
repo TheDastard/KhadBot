@@ -486,23 +486,19 @@ async def _readable_job(
 
 def _written(request: Request, code: str, fights: list[int] | None) -> bool:
     """
-    Whether every pull asked for is already loaded: in the event store with its records stored. A whole-report request
-    (no fights) is never \"written\", since the report's pulls are not known without asking Warcraft Logs. Records built
-    under older inputs count: the digest route rebuilds them on read.
+    Whether every pull asked for is already loaded: in the event store with its records stored under the current
+    inputs. A whole-report request (no fights) is never \"written\", since the report's pulls are not known without
+    asking Warcraft Logs. Records built from older inputs (a records version bump, an edited encounter file) do not
+    count, so the ingest's process job rebuilds them rather than the first read of the pull.
     """
     if not fights:
         return False
     data = request.app.state.ctx.data
-    if data.records_store is None:
-        return False
     try:
-        stored = {p.fight_id for p in data.store.pulls(code)}
-        keys = data.records_store.keys(code)
+        return all(data.records_stored(f"{code}:{f}") for f in fights)
     except Exception:  # noqa: BLE001 - not knowing means loading it
         logger.warning("Could not check whether the pulls of %s are loaded", code, exc_info=True)
         return False
-    names = {k.rpartition("/")[2] for k in keys}
-    return all(f in stored and any(n.startswith(f"{f}__") for n in names) for f in fights)
 
 
 @router.post(
