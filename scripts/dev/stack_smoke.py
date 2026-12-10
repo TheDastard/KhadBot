@@ -2,9 +2,9 @@
 scripts/dev/stack_smoke.py
 
 Smoke test for the compose stack, standard library only. With the stack up and seeded, it waits for the API, then
-checks the health route, that a signed-out visitor cannot read a seeded report, and the report list and one night
-summary as the smoke test user the seed provisions. The user's session comes from `khadbot test-session --user smoke`,
-run in the stack's image (the stack's env file turns test sessions on), or with --native-session from main.py on this machine
+checks the health route, that a signed-out visitor cannot read a seeded report (SYNTH01 when it is listed, else the
+first), and the report list and that report's night summary as the smoke test user the seed provisions. The user's
+session comes from `khadbot test-session --user smoke`, run in the stack's image (the stack's env file turns test sessions on), or with --native-session from main.py on this machine
 (the dev loop); --session gives a cookie value instead.
 
     uv run python scripts/dev/stack_smoke.py [--url http://127.0.0.1:8000] [--timeout 120]
@@ -25,6 +25,7 @@ import urllib.request
 from pathlib import Path
 
 SMOKE_USER = "smoke"  # scripts/data/seed_stack.py provisions this test user
+SEEDED_PRIVATE_REPORT = "SYNTH01"  # the synthetic report the seed loads; it exists only in recorded fixtures
 COMPOSE_FILE = Path(__file__).resolve().parents[2] / "deploy" / "compose.yaml"
 
 
@@ -93,7 +94,10 @@ def main() -> None:
         sys.exit("/v1/reports is empty: seed the stack first (mise run stack:seed).")
     print(f"reports: {', '.join(r['code'] for r in reports)}")
 
-    code = reports[0]["code"]
+    # The seed caches its reports as not public, but a database the dev loop has used can list real public reports
+    # first, so check the synthetic report whenever it is listed: WCL has no such report, so it is never public.
+    codes = [r["code"] for r in reports]
+    code = SEEDED_PRIVATE_REPORT if SEEDED_PRIVATE_REPORT in codes else codes[0]
     try:
         get(base, f"/v1/reports/{code}/night")
     except urllib.error.HTTPError as exc:
