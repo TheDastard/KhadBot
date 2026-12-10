@@ -37,7 +37,10 @@ is replayed. After that: ``pull.progress`` (a ``JobPull``) when a pull's stage, 
 Events carry increasing ``id`` values within one connection. An API process keeps at most
 ``KHADBOT_SSE_MAX_STREAMS`` streams open; the next answers 503 ``too_many_streams``. A comment line is sent every
 ``KHADBOT_SSE_KEEPALIVE_S`` seconds, and each one also re-reads the job, so a lost notification delays the stream by
-at most that long.
+at most that long. Each keepalive also checks again that the caller may read the job's report (their session, then
+``ReportAccess``, which answers from its cached record until that record's re-check age runs out, so WCL is asked at
+most once per re-check age, not per keepalive). When the answer is "not readable" the stream closes with no further
+event, and a reconnecting client gets the 404. A check WCL cannot answer just now keeps the stream open until the next.
 
 The stream subscribes to ``job_events`` (Postgres ``NOTIFY``) before it reads the job, so a change between the two
 is not missed, and it reads the row again on every notification for the job.
@@ -76,7 +79,7 @@ from khadbot.api.schemas import (
     StepState,
 )
 from khadbot.api.views import ApiError, difficulty_name
-from khadbot.auth.errors import NotSignedInError, ReportNotFoundError
+from khadbot.auth.errors import AccessBudgetError, NotSignedInError, ReportNotFoundError, WclUnavailableError
 from khadbot.auth.store import User
 from khadbot.config import ApiConfig, QueueConfig
 from khadbot.encounter.ingest.normalize import parse_report_meta
@@ -358,9 +361,11 @@ async def event_stream(
     config: QueueConfig | None = None,
     eta: EtaLookup | None = None,
     own: bool = True,
+    still_readable: Callable[[], Awaitable[bool]] | None = None,
 ) -> AsyncIterator[str]:
     """
     The job's server-sent events, as text chunks, until it ends. See the module docstring for the event order.
+    ``still_readable`` runs at every keepalive; when it answers False the stream ends there.
 
     The subscription to ``job_events`` is opened before the first read of the job, and a pending wait for the next
     notification is never cancelled by a timeout (cancelling an async generator's wait would end it); it is kept
@@ -398,6 +403,8 @@ async def event_stream(
                     if notice != job_id:
                         continue
                 else:
+                    if still_readable is not None and not await still_readable():
+                        return  # the caller lost access to the report
                     yield ": keepalive\n\n"
                 rec = await store.get(job_id)
                 if rec is None:
@@ -688,6 +695,26 @@ async def cancel_job(job_id: str, request: Request, user: SignedIn, queue: Queue
     return job_view(cancelled, queue.config, eta_s=await request_eta(request)(cancelled), own=True)
 
 
+def _access_recheck(request: Request, code: str) -> Callable[[], Awaitable[bool]]:
+    """
+    The keepalive's access check for a stream on report ``code``: the caller's session and the one access rule, as
+    every report route applies them. Only a definite "not readable" ends the stream; a check WCL or the budget cannot
+    answer now keeps it until the next keepalive.
+    """
+
+    async def still_readable() -> bool:
+        try:
+            await require_readable(request, code)
+        except ReportNotFoundError:
+            logger.info("A job stream on %s closed: the caller can no longer read the report", code)
+            return False
+        except (WclUnavailableError, AccessBudgetError):
+            return True
+        return True
+
+    return still_readable
+
+
 @router.get(
     "/jobs/{job_id}/events",
     response_model=None,
@@ -720,6 +747,7 @@ async def job_events(job_id: str, request: Request, user: Caller, queue: Queue) 
         config=queue.config,
         eta=request_eta(request),
         own=_owns(user, rec),
+        still_readable=_access_recheck(request, rec.report_code),
     )
 
     async def counted() -> AsyncIterator[str]:

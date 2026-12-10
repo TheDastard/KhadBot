@@ -2,7 +2,8 @@
 tests/unit/api/test_jobs.py
 
 The pieces of the ingest router that need no HTTP: parsing a report code or URL, the typed errors a job row shows
-(including a budget wait's ETA from the budget manager) and the event stream over the in-memory ``jobs`` table.
+(including a budget wait's ETA from the budget manager) and the event stream over the in-memory ``jobs`` table,
+with its keepalive access recheck.
 """
 
 from __future__ import annotations
@@ -16,8 +17,10 @@ import pytest
 from helpers.jobs.budget import FakeReader, MovableClock, budget_config
 from helpers.jobs.memory_backends import MemoryBudgetBackend, MemoryJobBackend
 
+from khadbot.api import jobs as jobs_api
 from khadbot.api.jobs import budget_eta, event_stream, failure_for, job_view, parse_source, request_eta
 from khadbot.api.views import ApiError
+from khadbot.auth.errors import AccessBudgetError, ReportNotFoundError, WclUnavailableError
 from khadbot.config import QueueConfig
 from khadbot.jobs.budget import Ask
 from khadbot.jobs.budget_store import BudgetManager
@@ -347,3 +350,38 @@ def test_a_rate_limited_job_shows_the_retry_time_it_stored():
     assert failure_for(failed, QueueConfig(), NOW + timedelta(seconds=60)).retry_after_s == 0.0
     no_hint = record(state=JobState.FAILED, error_code="wcl_rate_limited")
     assert failure_for(no_hint, QueueConfig(), NOW).retry_after_s is None
+
+
+async def test_a_stream_ends_at_the_keepalive_where_access_is_gone():
+    backend = MemoryJobBackend()
+    store = JobStore(backend)
+    await store.create(new_job())
+    answers = iter([True, False])
+
+    async def still_readable() -> bool:
+        return next(answers)
+
+    stream = event_stream(store, "j1", keepalive_s=0.02, still_readable=still_readable)
+    chunks = [c async for c in stream]
+    assert chunks[0].startswith("id: 1\nevent: job.state\n")
+    assert chunks[1:] == [": keepalive\n\n"]  # the second keepalive found no access and closed the stream
+    assert backend._subscribers == []
+
+
+@pytest.mark.parametrize(
+    ("raised", "readable"),
+    [
+        (None, True),
+        (ReportNotFoundError("gone"), False),
+        (WclUnavailableError("down"), True),
+        (AccessBudgetError("busy", wait_s=5.0), True),
+    ],
+)
+async def test_the_keepalive_recheck_closes_only_on_a_definite_no(monkeypatch, raised, readable):
+    async def check(request, code):
+        assert code == "ABC"
+        if raised is not None:
+            raise raised
+
+    monkeypatch.setattr(jobs_api, "require_readable", check)
+    assert await jobs_api._access_recheck(None, "ABC")() is readable  # type: ignore[arg-type]

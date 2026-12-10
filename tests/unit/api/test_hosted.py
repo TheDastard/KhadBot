@@ -22,6 +22,7 @@ from helpers.api.hosted import Harness, build_harness
 from khadbot.api import jobs as jobs_api
 from khadbot.api.raids import lookup as lookup_api
 from khadbot.auth.routes import CSRF_HEADER
+from khadbot.auth.store import AccessRecord
 from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY
 from khadbot.jobs import IngestReport, ProcessPull
 from khadbot.jobs.status import JobState
@@ -538,6 +539,27 @@ class TestIngestRoutes:
         assert got["state"] == "done" and got["error"] is None
         night = jaina.get(f"/v1/reports/{CODE}/night")  # the ingested report is readable now
         assert night.status_code == 200 and night.json()["sections"]
+
+    def test_a_stream_closes_at_the_keepalive_once_the_caller_loses_access(self, h, monkeypatch):
+        monkeypatch.setenv("KHADBOT_SSE_KEEPALIVE_S", "0.05")
+        jaina = h.actor("Jaina")
+        h.wcl.readable[h.token_of("Jaina")] = {CODE}  # private to Jaina; the job stays queued (no worker)
+        job = jaina.post("/v1/reports", json={"source": CODE}).json()["job"]
+        asks, reads = len(h.wcl.report_checks), []
+        cached = h.store.get_access
+
+        def get_access(user_id, code):  # the third read finds the report gone from her account
+            reads.append(code)
+            if len(reads) >= 3:
+                return AccessRecord(readable=False, via=None, checked_at=h.clock())
+            return cached(user_id, code)
+
+        monkeypatch.setattr(h.store, "get_access", get_access)
+        text = jaina.get(f"/v1/jobs/{job['id']}/events").text  # opening, then one keepalive per read
+        assert [e[1] for e in sse_events(text)] == ["job.state"]  # it closed with no further event
+        assert text.count(": keepalive") == 1 and len(reads) == 3
+        assert len(h.wcl.report_checks) == asks  # every check answered from the cached record
+        assert jaina.get(f"/v1/jobs/{job['id']}/events").json()["code"] == "job_not_found"
 
     def test_a_finished_job_streams_its_state_and_closes(self, h):
         jaina = h.actor("Jaina")
