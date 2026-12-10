@@ -6,6 +6,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { EvidenceChip } from "./evidence-chip";
 import { MechanicIcon, MechanicName, MechanicTooltip, type MechanicFacts } from "./mechanic-tip";
 
+const icons = vi.hoisted(() => ({ data: undefined as { attribution: string; icons: Record<string, string> } | undefined }));
+vi.mock("@/lib/queries", () => ({ useSpellIcons: () => icons }));
+vi.mock("@/lib/api", () => ({ apiBase: () => "http://localhost:8000" }));
+
 vi.mock("next/navigation", () => ({
   usePathname: () => "/r/A/p/1",
   useSearchParams: () => new URLSearchParams(),
@@ -58,11 +62,28 @@ describe("MechanicName", () => {
 });
 
 describe("MechanicIcon", () => {
-  it("is a plain image of the icon ability, not a link", () => {
+  it("is the neutral square, marked with the icon ability, without an icon", () => {
     const { container } = render(<MechanicIcon facts={FACTS} />);
     expect(container.querySelector("[data-icon-ability-id]")?.getAttribute("data-icon-ability-id")).toBe("1301008");
     expect(container.querySelector("[data-icon-fallback]")).not.toBeNull();
     expect(container.querySelector("a")).toBeNull();
+  });
+
+  it("draws the icon ability's icon from the spell listing, as a plain image and not a link", () => {
+    icons.data = { attribution: "x", icons: { "1301008": "/v1/art/files/7002.png?v=cd" } };
+    const { container } = render(<MechanicIcon facts={FACTS} />);
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("http://localhost:8000/v1/art/files/7002.png?v=cd");
+    expect(container.querySelector("[data-icon-fallback]")).toBeNull();
+    expect(container.querySelector("a")).toBeNull();
+    icons.data = undefined;
+  });
+
+  it("is the neutral square without an icon ability", () => {
+    icons.data = { attribution: "x", icons: { "1301008": "/v1/art/files/7002.png?v=cd" } };
+    const { container } = render(<MechanicIcon facts={{ ...FACTS, iconAbilityId: null }} />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("[data-icon-fallback]")).not.toBeNull();
+    icons.data = undefined;
   });
 });
 

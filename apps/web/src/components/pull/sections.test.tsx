@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/r/A/p/1",
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/lib/queries", () => ({ usePlayers: () => ({ data: undefined }) }));
+vi.mock("@/lib/queries", () => ({ usePlayers: () => ({ data: undefined }), useSpellIcons: () => ({ data: undefined }) }));
 
 afterEach(cleanup);
 

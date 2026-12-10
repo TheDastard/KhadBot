@@ -7,9 +7,8 @@
 // - MechanicTooltip: the compact ink tooltip (name, description, the failure rule in plain words) on any focusable
 //   trigger, opening on hover and keyboard focus. Without a description or a rule it adds nothing.
 // - MechanicName: a mechanic's name as a hover and focus target (dotted underline: not a link), with its icon.
-// - MechanicIcon: the mechanic's icon, a plain image of its icon ability. No route serves an icon image the browser
-//   may load for a spell ID outside Wowhead's script (docs/game-art.md), so it is the neutral square for now, marked
-//   with the ability ID it stands for.
+// - MechanicIcon: the mechanic's icon, a plain image of its icon ability served by the KhadBot API (`SpellIcon`), the
+//   neutral square without one; every mechanic icon (names, chips, lane labels, the panel) is this component.
 //
 //   <MechanicTooltip facts={facts}><a ...>mech</a></MechanicTooltip>
 
@@ -20,7 +19,7 @@ import type { ReactElement } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-import { IconFallback } from "./ability-name";
+import { SpellIcon } from "./spell-icon";
 
 /** What the pull page knows about one mechanic, from the encounter's names lookup. */
 export interface MechanicFacts {
@@ -84,11 +83,7 @@ export function MechanicIcon({
   size?: 16 | 22;
   className?: string;
 }) {
-  return (
-    <span className={cn("inline-flex shrink-0", className)} data-icon-ability-id={facts.iconAbilityId ?? undefined}>
-      <IconFallback size={size} />
-    </span>
-  );
+  return <SpellIcon spellId={facts.iconAbilityId} size={size} className={className} />;
 }
 
 /** A mechanic's name with its icon; a focusable tooltip target when there is more to say than the name. */

@@ -8,7 +8,7 @@ and doesn't do with them. The decision behind it is in `docs/decisions/game-data
 |---|---|---|
 | Spell tooltip and icon | Wowhead's tooltip script, in the browser | Every ability link |
 | Cooldown spell icon | The spell's client icon file, served by the KhadBot API (path in `GET /v1/art/spells`); the spell's initials without one | The timeline's cooldown markers (20 px) |
-| Mechanic icon | Not drawn yet: a neutral square marked with the mechanic's icon ability ID (`icon_ability_id` on `GET /v1/encounters/{id}/names`), whose icon `GET /v1/art/spells` lists. It is a plain image, never a Wowhead link | Mechanic names, chips, lane labels, the mechanic panel |
+| Mechanic icon | The client icon file of the mechanic's icon ability (`icon_ability_id` on `GET /v1/encounters/{id}/names`), served by the KhadBot API (path in `GET /v1/art/spells`); a plain image, never a Wowhead link; a neutral square without one | Mechanic names, chips, lane labels, the mechanic panel |
 | Ability icon name | WCL's `ReportAbility.icon` (`GET /v1/reports/{code}/abilities`) | Anywhere that wants an icon without the script |
 | Boss portrait | The journal portrait's client file, fetched from wago.tools and served by the KhadBot API (path in `GET /v1/art/encounters`); nothing is drawn until uploaded | Pull heading (96 by 48), search results' encounter rows (48 by 24) |
 | Boss thumbnail | The client icon file of the boss's Mythic kill achievement, fetched from wago.tools and served by the KhadBot API (path in `GET /v1/art/encounters`); a neutral square without one | Rail group headers (28 px), the opening-a-pull tile (72 px); the night overview when built |
@@ -173,8 +173,8 @@ endorsed by Blizzard Entertainment."
 
 The web app reads each listing once per session and prefixes the API base to every path
 (`components/shared/boss-art.tsx`: `useBossArt` by `encounter_id`, `useSpellIconUrls` by spell ID). Every image falls
-back on a missing URL or a load error: a neutral square for a thumbnail, nothing for a portrait, the spell's initials
-for a cooldown marker. Images have `alt=""` because a name is always beside them. The `attribution`
+back on a missing URL or a load error: a neutral square for a thumbnail or a mechanic icon, nothing for a portrait, the
+spell's initials for a cooldown marker. Images have `alt=""` because a name is always beside them. The `attribution`
 line is shown at the foot of each screen that draws art (the Raids page, the pull page and the opening-a-pull screen),
 once a listing it reads holds any art; the pull page counts spell icons too.
 
