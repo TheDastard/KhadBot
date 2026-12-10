@@ -5,7 +5,9 @@ What guild and character search keep between requests, so a repeat search spends
 
 - *Identity.* A guild's ID, name, server, region and faction, and a character's ID, name, server and region, are kept
   in the blob store for good, keyed by region, server and the name in lower case (``search/guilds/...``,
-  ``search/characters/...``). A "no such guild or character" answer stands ``not_found_max_age_s``.
+  ``search/characters/...``). A "no such guild or character" answer stands ``not_found_max_age_s`` in memory only, per
+  API process and at most ``MAX_CACHED`` of them, so names nobody has write nothing to the bucket; a "not found" object
+  an older version stored there is deleted when it is next read.
 - *Listings on the app token* hold public reports only, so one is shared by every caller without a WCL sign-in for
   ``listing_max_age_s``, in the blob store (``search/listings/...``): it survives a restart and is shared by every API
   process, for one small object per guild or character.
@@ -84,11 +86,17 @@ class _Memo:
         return lock
 
 
-def _memo(request: Request) -> _Memo:
-    memo: _Memo | None = getattr(request.app.state, "search_memo", None)
+def _memo(request: Request, name: str = "search_memo") -> _Memo:
+    memo: _Memo | None = getattr(request.app.state, name, None)
     if memo is None:
-        memo = request.app.state.search_memo = _Memo()
+        memo = _Memo()
+        setattr(request.app.state, name, memo)
     return memo
+
+
+def _misses(request: Request) -> _Memo:
+    """The "no such guild or character" answers, kept apart so they never push users' listings out."""
+    return _memo(request, "search_not_found")
 
 
 class Store:
@@ -180,23 +188,30 @@ async def keep_listing(
 
 
 async def cached_identity(
-    ctx: ApiContext, config: SearchConfig, now: Clock, key: str, not_found: Callable[[], ApiError]
+    request: Request, ctx: ApiContext, config: SearchConfig, now: Clock, key: str, not_found: Callable[[], ApiError]
 ) -> dict[str, Any] | None:
     """
-    A cached identity: the stored one (it stands for good), None when there is none or a stale "not found".
+    A cached identity: the stored one (it stands for good), else None.
 
     Raises:
-        ApiError: ``not_found`` while a cached "not found" stands (``not_found_max_age_s``).
+        ApiError: ``not_found`` while a remembered "not found" stands (``not_found_max_age_s``).
     """
-    value = await store(ctx).get(key, None, now())
+    if _misses(request).get((key,), config.not_found_max_age_s, now()) is not None:
+        raise not_found()
+    cache = store(ctx)
+    value = await cache.get(key, None, now())
     if value is None:
         return None
     if value.get("found"):
         identity: dict[str, Any] = value["identity"]
         return identity
-    if now() - datetime.fromisoformat(value["at"]) < timedelta(seconds=config.not_found_max_age_s):
-        raise not_found()
+    await asyncio.to_thread(cache.blobs.delete, key)  # a "not found" stored by an older version
     return None
+
+
+def remember_not_found(request: Request, now: Clock, key: str) -> None:
+    """Remember that WCL has no guild or character for ``key``, in memory, for ``not_found_max_age_s``."""
+    _misses(request).put((key,), True, now())
 
 
 __all__ = [
@@ -208,5 +223,6 @@ __all__ = [
     "locked",
     "name_key",
     "own_token",
+    "remember_not_found",
     "store",
 ]

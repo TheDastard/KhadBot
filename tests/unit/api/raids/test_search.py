@@ -21,9 +21,11 @@ from helpers.encounter.real_fixtures import is_recorded
 from helpers.jobs.budget import FakeReader
 from helpers.wcl.replay import WCL_FIXTURES, guard_network
 
+from khadbot.api.raids import search_cache as cache
 from khadbot.api.raids.nights import character_actor_ids
 from khadbot.config import SearchConfig
 from khadbot.wcl.replay import search_character_path, search_guild_reports_path
+from khadbot.wcl.search import GuildSource
 
 
 @pytest.fixture(autouse=True)
@@ -147,6 +149,28 @@ def test_a_missing_guild_is_remembered_for_an_hour(env):
     env.moment.advance(seconds=SearchConfig().not_found_max_age_s)
     guild(client, **{**DND, "name": "Nobody"})
     assert env.count("GuildHeader") == 2
+
+
+def search_blobs(env) -> list[str]:
+    return env.app.state.ctx.raw.blobs.list("search/")
+
+
+def test_a_missing_guild_or_character_writes_nothing_to_the_blob_store(env):
+    for _ in range(2):
+        assert guild(env.browser(), **{**DND, "name": "Nobody"}).json()["code"] == "guild_not_found"
+        assert character(env.browser(), name="nobody").json()["code"] == "character_not_found"
+    assert search_blobs(env) == []
+    assert env.count("GuildHeader") == 1 and env.count("CharacterReports") == 1  # remembered in memory
+    guild(env.browser(), **DND)
+    assert any(k.startswith("search/guilds/") for k in search_blobs(env))  # a guild that exists is kept
+
+
+def test_a_not_found_stored_by_an_older_version_is_ignored_and_deleted(env):
+    key = cache.Store.key("guilds", *cache.name_key(GuildSource("us", "skullcrusher", "Nobody")))
+    asyncio.run(cache.Store(env.app.state.ctx.raw.blobs).put(key, {"found": False}, env.moment()))
+    assert guild(env.browser(), **{**DND, "name": "Nobody"}).json()["code"] == "guild_not_found"
+    assert env.count("GuildHeader") == 1  # asked WCL again rather than trusting the stored miss
+    assert key not in search_blobs(env)
 
 
 def test_the_cap_limits_the_nights_and_says_so(tmp_path):

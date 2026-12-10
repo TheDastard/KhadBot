@@ -21,9 +21,9 @@ are ``[Database Points]`` fields, so those requests reserve ``SearchConfig.datab
 raw page cache entry) as the report lookup and ingest, 2.01 points when it isn't cached, so the cap bounds a search's
 spend. ``capped`` says when there were more.
 
-**Caching** (``search_cache.py``): identities are kept for good, listings for ``listing_max_age_s`` (shared when made
-on the app token, the caller's own when made on theirs), and every listed report passes the access check on every read
-(``nights.py``).
+**Caching** (``search_cache.py``): identities are kept for good, a "not found" in memory for
+``not_found_max_age_s``, listings for ``listing_max_age_s`` (shared when made on the app token, the caller's own when
+made on theirs), and every listed report passes the access check on every read (``nights.py``).
 
 **Errors.** 400 ``bad_guild_url``; 404 ``server_unknown``, ``guild_not_found``, ``character_not_found``; 429
 ``budget_exhausted`` with ``wait_s``; 503 ``wcl_unavailable``.
@@ -53,6 +53,7 @@ from khadbot.api.raids.search_cache import (
     locked,
     name_key,
     own_token,
+    remember_not_found,
     store,
 )
 from khadbot.api.raids.servers import check_server, get_server_list
@@ -139,7 +140,7 @@ async def guild_identity(
     key = Store.key("guilds", *name_key(source))
 
     async def load() -> Guild | None:
-        identity = await cached_identity(ctx, config, now, key, _no_guild)
+        identity = await cached_identity(request, ctx, config, now, key, _no_guild)
         return Guild(**identity) if identity is not None else None
 
     async def make() -> Guild:
@@ -151,11 +152,10 @@ async def guild_identity(
         except GraphQLAnswerError:
             data = {}
         guild = parse_guild(data)
-        await store(ctx).put(
-            key, {"found": True, "identity": asdict(guild)} if guild is not None else {"found": False}, now()
-        )
         if guild is None:
+            remember_not_found(request, now, key)
             raise _no_guild()
+        await store(ctx).put(key, {"found": True, "identity": asdict(guild)}, now())
         return guild
 
     return await locked(request, ("guild", *name_key(source)), load, make)
@@ -219,7 +219,7 @@ async def character_and_listing(
     shared = not await own_token(request, user)
 
     async def load() -> Character | None:
-        identity = await cached_identity(ctx, config, now, key, _no_character)
+        identity = await cached_identity(request, ctx, config, now, key, _no_character)
         if identity is None:
             return None
         listing = await cached_listing(request, ctx, config, now, "character", identity["id"], user, shared)
@@ -236,7 +236,7 @@ async def character_and_listing(
             data = {}
         character = parse_character(data)
         if character is None:
-            await store(ctx).put(key, {"found": False}, now())
+            remember_not_found(request, now, key)
             raise _no_character()
         identity = {k: v for k, v in asdict(character).items() if k != "reports"}
         await store(ctx).put(key, {"found": True, "identity": identity}, now())

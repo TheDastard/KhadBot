@@ -229,7 +229,6 @@ The review's high and medium findings are fixed (HOST-17 to HOST-21 and WEB-21).
   release fixes yet; 3.13.0 is affected too. Upgrade `orjson` and drop the `--ignore-vuln` flags once one does.
 - **Low.** "Sign out everywhere" is not on the canvas, has no confirmation and no e2e test.
 - **Low.** One watch per report held by whoever asks first, no per-user cap; let later watchers join.
-- **Low.** Search writes a blob per name asked for, "not found" included, kept for good.
 - **Low.** Known advisories the CI `audit` job reports without failing: in dev tooling, `filelock` 4.2.10 (fixed in
   4.3.0) and, under ESLint, `cross-spawn` <7.1.1 and `minimatch` <11.0.8; in production, a low `minimatch` advisory
   under `@sentry/nextjs` (fixed in 11.0.10). Upgrade them in the locks.
