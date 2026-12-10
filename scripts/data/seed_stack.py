@@ -120,12 +120,9 @@ async def provision_smoke_session(codes: list[str]) -> None:
         return
     from khadbot.auth.dev_sessions import issue_session
     from khadbot.auth.pg import PostgresAuthStore
-    from khadbot.db import close_pool, get_pool
+    from khadbot.db import get_pool
 
-    try:
-        await issue_session(PostgresAuthStore(get_pool()), dev, SMOKE_USER, reports=codes)
-    finally:
-        close_pool()  # the last use of the pool; open, its threads would fail at interpreter shutdown
+    await issue_session(PostgresAuthStore(get_pool()), dev, SMOKE_USER, reports=codes)
     print(f"smoke user provisioned for {len(codes)} reports")
 
 
@@ -151,7 +148,13 @@ def main() -> None:
     parser.add_argument("--only", nargs="+", default=[], metavar="CODE", help="Seed just these reports")
     args = parser.parse_args()
     refuse_unless_hosted()
-    sys.exit(1 if asyncio.run(seed(args.fixtures, args.only)) else 0)
+    from khadbot.db import close_pool
+
+    try:
+        failures = asyncio.run(seed(args.fixtures, args.only))
+    finally:
+        close_pool()  # whatever opened it; open, its threads would fail at interpreter shutdown
+    sys.exit(1 if failures else 0)
 
 
 if __name__ == "__main__":

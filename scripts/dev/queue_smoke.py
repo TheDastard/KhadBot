@@ -54,7 +54,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--timeout", type=float, default=60, help="Seconds to wait for the worker (default: 60)")
     args = parser.parse_args()
-    problem = asyncio.run(smoke(args.timeout), loop_factory=asyncio.SelectorEventLoop)
+    from khadbot.db import close_pool
+
+    try:
+        problem = asyncio.run(smoke(args.timeout), loop_factory=asyncio.SelectorEventLoop)
+    finally:
+        close_pool()  # the jobs table's pool; open, its threads would fail at interpreter shutdown
     if problem:
         sys.exit(problem)
     print("queue: ok")
