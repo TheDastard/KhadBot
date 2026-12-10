@@ -282,7 +282,7 @@ Which columns give the file, from the tables of build 12.1.7.71401:
 
 | Section | Table and column | Row |
 |---|---|---|
-| `portraits` | `JournalEncounterCreature.FileDataID` | The encounter's one row with a non-zero file (`OrderIndex` 0); for every Venomous Abyss boss it is the `UI-EJ-BOSS-<portrait>` file the boss art registry names |
+| `portraits` | `JournalEncounterCreature.FileDataID` | The encounter's one row with a non-zero file (`OrderIndex` 0); for every Venomous Abyss boss it is that boss's `UI-EJ-BOSS-*` journal portrait |
 | `achievements` | `Achievement.IconFileID` | The achievement's row |
 | `spells` | `SpellMisc.SpellIconFileDataID` | The row with `DifficultyID` 0, else the lowest `DifficultyID` |
 

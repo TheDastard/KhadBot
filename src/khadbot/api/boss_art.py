@@ -3,20 +3,18 @@ api/boss_art.py
 
 The boss art registry: ``config/registries/boss_art.yaml``, one entry per raid boss keyed by WCL encounter ID, holding the
 art references (the journal encounter ID and the Mythic kill achievement ID, which the art routes look up in the art
-manifest; the journal portrait's file name, which only the portrait upload script reads) and ``verified``, whether a
-person confirmed them. ``load_boss_art`` loads and checks the file; a malformed file stops the caller
-(``ConfigurationError``), as the server list does. ``portrait_key`` is where that script stores a converted portrait.
+manifest, ``api/art_files.py``) and ``verified``, whether a person confirmed them. ``load_boss_art`` loads and checks
+the file; a malformed file stops the caller (``ConfigurationError``), as the server list does.
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from khadbot.errors import ConfigurationError
 
@@ -25,13 +23,6 @@ from khadbot.errors import ConfigurationError
 # ---------------------------------------------------------------------------
 
 DEFAULT_BOSS_ART_PATH = Path(__file__).resolve().parents[3] / "config" / "registries" / "boss_art.yaml"
-
-# Blob store prefix of the converted portraits, one PNG per portrait name. Retention (``jobs/retention.py``) and the
-# bucket lifecycle rules (``scripts/data/apply_bucket_lifecycle.py``) touch only ``records/``, ``raw/`` and ``annotated/``.
-PORTRAIT_PREFIX = "art/portraits/"
-
-# A portrait name is a file name stem, so it may hold spaces but nothing that makes a path or a blob key.
-_PATH_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
 
 class BossArt(BaseModel):
@@ -42,31 +33,14 @@ class BossArt(BaseModel):
     encounter_id: int = Field(gt=0, description="WCL's encounter ID")
     name: str = Field(min_length=1, description="The boss's name as WCL spells it")
     journal_encounter_id: int | None = Field(default=None, gt=0, description="Blizzard Dungeon Journal encounter ID")
-    portrait: str | None = Field(
-        default=None, description="Journal portrait file name after UI-EJ-BOSS-, without extension"
-    )
     kill_achievement_id: int | None = Field(default=None, gt=0, description="The boss's Mythic kill achievement ID")
     verified: bool = Field(description="A person confirmed every non-null value above")
-
-    @field_validator("portrait")
-    @classmethod
-    def _portrait_is_a_name(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        if not value or value != value.strip() or value.startswith(".") or _PATH_CHARS.search(value):
-            raise ValueError(f"portrait {value!r} must be a plain file name stem with no path characters")
-        return value
 
 
 class _File(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     bosses: list[BossArt]
-
-
-def portrait_key(portrait: str) -> str:
-    """The blob key of a converted portrait: ``art/portraits/<portrait>.png``."""
-    return f"{PORTRAIT_PREFIX}{portrait}.png"
 
 
 # ---------------------------------------------------------------------------
@@ -80,7 +54,7 @@ def load_boss_art(path: Path | str = DEFAULT_BOSS_ART_PATH) -> Mapping[int, Boss
 
     Raises:
         ConfigurationError: The file is missing or not YAML, has no ``bosses`` list, holds an entry that fails the
-            model (unknown field, bad ID, a portrait name with a path character) or lists an encounter ID twice.
+            model (an unknown field or a bad ID) or lists an encounter ID twice.
     """
     path = Path(path)
     try:
@@ -100,4 +74,4 @@ def load_boss_art(path: Path | str = DEFAULT_BOSS_ART_PATH) -> Mapping[int, Boss
     return MappingProxyType(bosses)
 
 
-__all__ = ["DEFAULT_BOSS_ART_PATH", "PORTRAIT_PREFIX", "BossArt", "load_boss_art", "portrait_key"]
+__all__ = ["DEFAULT_BOSS_ART_PATH", "BossArt", "load_boss_art"]
