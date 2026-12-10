@@ -206,8 +206,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Dev loop
 
-- **`dev:infra` can fail on its first try.** `create_bucket` calls `.get` on `exc.response`, which is None while
-  SeaweedFS starts; use `getattr(exc, "response", None) or {}` and retry.
 - **WCL's real missing-report answer isn't recorded**, so replay's wording may differ from WCL's (ask before the
   live call).
 - **A worker start costs about one WCL point** with real credentials (budget sync).

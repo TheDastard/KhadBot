@@ -132,7 +132,8 @@ def create_bucket(env: dict[str, str], timeout: float = 120) -> None:
             client.create_bucket(Bucket=bucket)
             break
         except Exception as exc:  # noqa: BLE001 - botocore raises many types while the gateway starts
-            code = getattr(exc, "response", {}).get("Error", {}).get("Code", "")
+            # A botocore error raised while the gateway starts may carry response=None, not a dict.
+            code = (getattr(exc, "response", None) or {}).get("Error", {}).get("Code", "")
             if code in ("BucketAlreadyOwnedByYou", "BucketAlreadyExists"):
                 break
             if time.monotonic() > deadline:

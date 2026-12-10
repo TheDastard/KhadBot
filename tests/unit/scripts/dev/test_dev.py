@@ -94,6 +94,62 @@ class TestCommands:
             dev.require_free_port(8000)
 
 
+class TestBucket:
+    ENV = {
+        "KHADBOT_S3_ENDPOINT": "http://127.0.0.1:8333",
+        "KHADBOT_S3_REGION": "us-east-1",
+        "KHADBOT_S3_BUCKET": "khadbot-dev",
+    }
+
+    class StartingGateway:
+        """Raises errors with no response dict while starting, then answers with the given outcome."""
+
+        def __init__(self, outcome: Exception | None) -> None:
+            self.calls, self.outcome = 0, outcome
+
+        def create_bucket(self, Bucket: str) -> None:  # noqa: N803 - boto3's keyword
+            self.calls += 1
+            if self.calls == 1:
+                raise ConnectionError("gateway not listening")
+            if self.calls == 2:
+                error = RuntimeError("gateway starting")
+                error.response = None  # type: ignore[attr-defined]
+                raise error
+            if self.outcome is not None:
+                raise self.outcome
+
+    @pytest.fixture
+    def gateway(self, monkeypatch):
+        for name, value in self.ENV.items():
+            monkeypatch.setenv(name, value)  # create_bucket copies env into os.environ; restore it afterwards
+        monkeypatch.setattr(dev.time, "sleep", lambda seconds: None)
+
+        def install(outcome: Exception | None) -> TestBucket.StartingGateway:
+            client = self.StartingGateway(outcome)
+            monkeypatch.setattr("khadbot.storage.s3.make_client", lambda **kwargs: client)
+            return client
+
+        return install
+
+    def test_errors_without_a_response_are_retried(self, gateway, capsys):
+        client = gateway(None)
+        dev.create_bucket(self.ENV)
+        assert client.calls == 3
+        assert "bucket ready: khadbot-dev" in capsys.readouterr().out
+
+    def test_an_existing_bucket_is_fine(self, gateway):
+        existing = RuntimeError("exists")
+        existing.response = {"Error": {"Code": "BucketAlreadyOwnedByYou"}}  # type: ignore[attr-defined]
+        client = gateway(existing)
+        dev.create_bucket(self.ENV)
+        assert client.calls == 3
+
+    def test_the_last_error_is_raised_after_the_deadline(self, gateway):
+        gateway(None)
+        with pytest.raises(ConnectionError):
+            dev.create_bucket(self.ENV, timeout=-1)
+
+
 API_LINE = json.dumps(
     {
         "time": "2026-11-24T19:02:11.483+00:00",
