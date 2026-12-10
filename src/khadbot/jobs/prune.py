@@ -2,7 +2,9 @@
 jobs/prune.py
 
 The row prune: removes the Postgres rows hosted mode no longer needs. Finished ``jobs`` rows older than
-``KHADBOT_RETENTION_JOBS_DAYS``, expired ``sessions`` and expired ``oauth_states``. The queue's task also runs
+``KHADBOT_RETENTION_JOBS_DAYS``, expired ``sessions`` and expired ``oauth_states``, and the heartbeat rows of workers
+unseen for ``KHADBOT_RETENTION_WORKERS_DAYS`` (a worker deletes its own row when it stops; these are the rows of workers
+that died, ``jobs/health.py``). The queue's task also runs
 procrastinate's own ``builtin:remove_old_jobs`` work for its finished jobs (``JobQueue.run_prune``).
 
 A ``jobs`` row is kept while anything may still need it:
@@ -45,6 +47,10 @@ class PruneStore(Protocol):
 
     def delete_expired_login_states(self, now: datetime) -> int: ...
 
+    def delete_unseen_workers(self, before: datetime) -> int:
+        """Delete ``worker_heartbeats`` rows last seen before ``before``."""
+        ...
+
 
 # ---------------------------------------------------------------------------
 # Prune
@@ -58,28 +64,40 @@ class PruneResult:
     jobs: int
     sessions: int
     login_states: int
+    workers: int = 0
 
 
-def prune_rows(store: PruneStore, *, jobs_retention: timedelta, now: datetime | None = None) -> PruneResult:
+def prune_rows(
+    store: PruneStore,
+    *,
+    jobs_retention: timedelta,
+    workers_retention: timedelta = timedelta(days=7),
+    now: datetime | None = None,
+) -> PruneResult:
     """
-    Delete finished ``jobs`` rows older than ``jobs_retention``, and every expired session and sign-in in progress.
-    Running it twice deletes nothing the second time.
+    Delete finished ``jobs`` rows older than ``jobs_retention``, every expired session and sign-in in progress, and the
+    heartbeat rows of workers unseen for ``workers_retention``. Running it twice deletes nothing the second time.
 
     Raises:
-        ValueError: ``jobs_retention`` is shorter than a day (the review quota counts a day of review jobs).
+        ValueError: ``jobs_retention`` is shorter than a day (the review quota counts a day of review jobs), or
+            ``workers_retention`` is (a dead worker stays listed as stale for at least a day).
     """
     if jobs_retention < timedelta(days=1):
         raise ValueError("The jobs retention period must be at least one day.")
+    if workers_retention < timedelta(days=1):
+        raise ValueError("The workers retention period must be at least one day.")
     now = now or datetime.now(UTC)
     result = PruneResult(
         jobs=store.delete_finished_jobs(now - jobs_retention),
         sessions=store.delete_expired_sessions(now),
         login_states=store.delete_expired_login_states(now),
+        workers=store.delete_unseen_workers(now - workers_retention),
     )
     log.info(
-        "row prune: %d jobs, %d sessions, %d sign-in states deleted",
+        "row prune: %d jobs, %d sessions, %d sign-in states, %d worker heartbeat rows deleted",
         result.jobs,
         result.sessions,
         result.login_states,
+        result.workers,
     )
     return result

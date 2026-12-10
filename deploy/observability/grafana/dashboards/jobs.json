@@ -1,7 +1,7 @@
 {
   "uid": "khadbot-jobs",
   "title": "KhadBot jobs",
-  "description": "The job queue: states, failures, queue depth, durations and the WCL budget wait.",
+  "description": "The job queue: states, failures, queue depth, durations and the WCL budget wait, and the workers alive on every machine.",
   "tags": [
     "khadbot"
   ],
@@ -512,6 +512,99 @@
       "gridPos": {
         "x": 8,
         "y": 25,
+        "w": 16,
+        "h": 8
+      }
+    },
+    {
+      "type": "row",
+      "title": "Workers (heartbeat rows)",
+      "id": 12,
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Workers alive",
+      "description": "Workers whose heartbeat row was written in the last 60 s (KHADBOT_WORKER_STALE_S's default), and rows older than that: a worker that died without stopping, kept until the row prune deletes it.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "khadbot-pg"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "khadbot-pg"
+          },
+          "refId": "A",
+          "rawSql": "SELECT count(*) FILTER (WHERE last_seen_at >= now() - interval '60 seconds') AS alive,\n       count(*) FILTER (WHERE last_seen_at < now() - interval '60 seconds') AS stale\nFROM worker_heartbeats",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "id": 13,
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 8,
+        "h": 8
+      }
+    },
+    {
+      "type": "table",
+      "title": "Workers",
+      "description": "Every worker_heartbeats row, most recently seen first: one per worker process on any machine.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "khadbot-pg"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "khadbot-pg"
+          },
+          "refId": "A",
+          "rawSql": "SELECT id, version, array_to_string(queues, ',') AS queues, started_at, last_seen_at,\n       round(extract(epoch FROM now() - last_seen_at)) AS seconds_ago,\n       CASE WHEN last_seen_at >= now() - interval '60 seconds' THEN 'alive' ELSE 'stale' END AS state\nFROM worker_heartbeats\nORDER BY last_seen_at DESC",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "id": 14,
+      "gridPos": {
+        "x": 8,
+        "y": 34,
         "w": 16,
         "h": 8
       }

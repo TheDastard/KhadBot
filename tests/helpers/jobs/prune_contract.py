@@ -3,18 +3,20 @@ tests/helpers/jobs/prune_contract.py
 
 The behaviour every ``PruneStore`` must have, as one test class: finished ``jobs`` rows that ended before the cutoff go
 and nothing else does, an ingest goes only with all its process jobs, a process job stays while its ingest is active,
-and expired sessions and sign-in states go while live ones stay. tests/unit/jobs/test_prune.py runs it on the
+expired sessions and sign-in states go while live ones stay, and worker heartbeat rows go once unseen since the cutoff. tests/unit/jobs/test_prune.py runs it on the
 in-memory store and tests/integration/hosted/test_prune_pg.py on Postgres.
 
-Each module defines ``job_backend`` (an empty ``JobBackend``), ``auth_store`` (an empty ``AuthStore``) and
-``prune_store`` (the ``PruneStore`` over both).
+Each module defines ``job_backend`` (an empty ``JobBackend``), ``auth_store`` (an empty ``AuthStore``),
+``worker_store`` (an empty ``WorkerStore``) and ``prune_store`` (the ``PruneStore`` over all three).
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+from helpers.jobs.worker_store_contract import worker
 from khadbot.auth.store import LoginState, SessionRecord
+from khadbot.jobs.health import list_workers
 from khadbot.jobs.prune import prune_rows
 from khadbot.jobs.status import JobKind, JobRecord, JobState
 
@@ -135,7 +137,15 @@ class PruneStoreContract:
         assert auth_store.take_login_state("new-state", NOW) is not None
         assert prune_store.delete_expired_sessions(NOW) == 0
 
-    def test_a_prune_pass_counts_what_each_table_lost(self, job_backend, auth_store, prune_store):
+    def test_workers_unseen_since_the_cutoff_go(self, worker_store, prune_store):
+        worker_store.upsert(worker("dead", seen=CUTOFF - DAY))
+        worker_store.upsert(worker("at-cutoff", seen=CUTOFF))
+        worker_store.upsert(worker("live", seen=NOW))
+        assert prune_store.delete_unseen_workers(CUTOFF) == 1
+        assert {r.hostname for r in list_workers(worker_store)} == {"at-cutoff", "live"}
+        assert prune_store.delete_unseen_workers(CUTOFF) == 0
+
+    def test_a_prune_pass_counts_what_each_table_lost(self, job_backend, auth_store, worker_store, prune_store):
         insert(job_backend, job("old", JobState.DONE, ended=CUTOFF - DAY))
         user = auth_store.upsert_user(1, "One", NOW)
         auth_store.create_session(
@@ -143,5 +153,7 @@ class PruneStoreContract:
                 id_hash="s", user_id=user.id, created_at=NOW - 2 * DAY, expires_at=NOW - DAY, last_seen_at=NOW - DAY
             )  # fmt: skip
         )
-        result = prune_rows(prune_store, jobs_retention=30 * DAY, now=NOW)
-        assert (result.jobs, result.sessions, result.login_states) == (1, 1, 0)
+        worker_store.upsert(worker("dead", seen=NOW - 8 * DAY))
+        worker_store.upsert(worker("quiet", seen=NOW - 6 * DAY))
+        result = prune_rows(prune_store, jobs_retention=30 * DAY, workers_retention=7 * DAY, now=NOW)
+        assert (result.jobs, result.sessions, result.login_states, result.workers) == (1, 1, 0, 1)

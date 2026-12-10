@@ -2,8 +2,9 @@
 tests/integration/hosted/test_prune_pg.py
 
 The row prune on real Postgres: the prune store contract (tests/helpers/jobs/prune_contract.py) over the ``jobs``,
-``sessions`` and ``oauth_states`` tables, a usage row that outlives its job with ``job_id`` set to null, and the
-queue's prune task removing procrastinate's old finished jobs and keeping its young and unfinished ones.
+``sessions``, ``oauth_states`` and ``worker_heartbeats`` tables, a usage row that outlives its job with ``job_id`` set
+to null, and the queue's prune task removing procrastinate's old finished jobs and keeping its young and unfinished
+ones.
 
 The queue test runs its coroutine on a selector event loop, which psycopg's async connections need on Windows.
 """
@@ -18,7 +19,7 @@ from procrastinate import PsycopgConnector
 
 from khadbot.auth.pg import PostgresAuthStore
 from khadbot.config import QueueConfig, RetentionConfig
-from khadbot.db import PostgresPruneStore, migrate
+from khadbot.db import PostgresPruneStore, PostgresWorkerStore, migrate
 from khadbot.jobs.queue import JobQueue
 from khadbot.jobs.status import JobState, JobStore, PostgresJobBackend
 from khadbot.jobs.usage import PostgresUsageLedger, wcl_entry
@@ -34,6 +35,11 @@ def job_backend(pool) -> PostgresJobBackend:
 @pytest.fixture
 def auth_store(job_backend, pool) -> PostgresAuthStore:
     return PostgresAuthStore(pool)
+
+
+@pytest.fixture
+def worker_store(job_backend, pool) -> PostgresWorkerStore:
+    return PostgresWorkerStore(pool)
 
 
 @pytest.fixture

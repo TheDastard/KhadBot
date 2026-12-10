@@ -20,6 +20,7 @@ GRANT SELECT ON
     usage,
     wcl_budget,
     watches,
+    worker_heartbeats,
     procrastinate_jobs,
     procrastinate_events,
     procrastinate_periodic_defers,

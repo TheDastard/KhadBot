@@ -500,7 +500,8 @@ class RetentionConfig:
     expire ``raw/`` and ``annotated/`` objects; ``events/`` and ``records/`` are not expired. The worker's cleanup job
     deletes records no read-model row references once they are older than ``records_min_age_days``. The worker's row
     prune (``jobs/prune.py``) deletes finished ``jobs`` rows after ``jobs_days``, procrastinate's finished queue jobs
-    after ``queue_jobs_days``, and expired sessions and sign-in states. Local mode keeps everything and ignores these.
+    after ``queue_jobs_days``, expired sessions and sign-in states, and the heartbeat rows of workers unseen for
+    ``workers_days``. Local mode keeps everything and ignores these.
     """
 
     raw_days: int = field(default_factory=lambda: int(_optional("KHADBOT_RETENTION_RAW_DAYS", "14")))
@@ -512,12 +513,14 @@ class RetentionConfig:
     jobs_days: int = field(default_factory=lambda: int(_optional("KHADBOT_RETENTION_JOBS_DAYS", "30")))
     # Days a finished procrastinate job (``procrastinate_jobs`` and its events) is kept.
     queue_jobs_days: int = field(default_factory=lambda: int(_optional("KHADBOT_RETENTION_QUEUE_JOBS_DAYS", "30")))
+    # Days a dead worker's heartbeat row is kept after it was last seen (at least 1).
+    workers_days: int = field(default_factory=lambda: int(_optional("KHADBOT_RETENTION_WORKERS_DAYS", "7")))
     # When a worker queues the row prune (cron, UTC, five fields). Empty turns the schedule off.
     prune_cron: str = field(default_factory=lambda: _optional("KHADBOT_PRUNE_CRON", "47 3 * * *").strip())
 
     def __post_init__(self) -> None:
-        if self.jobs_days < 1 or self.queue_jobs_days < 1:
-            raise ValueError("RetentionConfig's jobs and queue jobs retention must be at least one day.")
+        if self.jobs_days < 1 or self.queue_jobs_days < 1 or self.workers_days < 1:
+            raise ValueError("RetentionConfig's jobs, queue jobs and workers retention must be at least one day.")
 
 
 # ---------------------------------------------------------------------------
@@ -561,8 +564,9 @@ class LoggingConfig:
     Logging and worker liveness for hosted deployments. Logs are one JSON object per line on stdout; ``text`` gives
     plain lines for a terminal. Each JSON line names the build (``version``, the git SHA the image sets) and the
     deployment (``env``: ``dev``, ``stack``, ``staging``, ``prod``) when they are set. A worker touches
-    ``worker_health_file`` every ``worker_heartbeat_s`` seconds, and ``main.py worker --check`` (the container health
-    check) fails when the file is older than ``worker_stale_s``.
+    ``worker_health_file`` and its row in ``worker_heartbeats`` every ``worker_heartbeat_s`` seconds; ``main.py worker
+    --check`` (the container health check) fails when the file is older than ``worker_stale_s``, and ``main.py worker
+    --list`` shows a row that old as stale.
     """
 
     log_format: str = field(default_factory=lambda: _optional("KHADBOT_LOG_FORMAT", "json").strip().lower())

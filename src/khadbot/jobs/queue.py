@@ -541,8 +541,12 @@ class JobQueue:
         )
         if self._prune_store is None:
             return None
-        retention = timedelta(days=self._retention.jobs_days)
-        return await asyncio.to_thread(prune_rows, self._prune_store, jobs_retention=retention)
+        return await asyncio.to_thread(
+            prune_rows,
+            self._prune_store,
+            jobs_retention=timedelta(days=self._retention.jobs_days),
+            workers_retention=timedelta(days=self._retention.workers_days),
+        )
 
     async def cancel(self, job_id: str) -> JobRecord | None:
         """
@@ -1037,6 +1041,7 @@ async def serve_worker(queues: list[str] | None = None, concurrency: int | None 
     Raises:
         WorkerStoppedError: The worker stopped on its own (see ``run_until_signalled``).
     """
+    from khadbot.db import PostgresWorkerStore, get_pool
     from khadbot.jobs.budget_store import build_budget_manager
     from khadbot.jobs.health import heartbeat
 
@@ -1044,7 +1049,9 @@ async def serve_worker(queues: list[str] | None = None, concurrency: int | None 
     budget = build_budget_manager()
     queue = build_queue(context_factory=lambda: JobContext(resolver=resolver), budget=budget)
     await budget.sync()  # take WCL's count before the first job reserves
-    async with heartbeat(), queue.open():  # the liveness file `main.py worker --check` reads
+    served = queues or list(queue.config.queues)
+    # The liveness file `main.py worker --check` reads, and the heartbeat row `main.py worker --list` reads.
+    async with heartbeat(workers=PostgresWorkerStore(get_pool()), queues=served), queue.open():
         await queue.recover_stalled()  # the jobs of workers that died before this one started
         recovery = asyncio.create_task(queue.recover_stalled_every(queue.config.stalled_after_s / 2))
         try:

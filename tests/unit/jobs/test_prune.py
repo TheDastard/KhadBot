@@ -8,12 +8,13 @@ it asks procrastinate to delete, and the rows it removes).
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from helpers.auth.memory_store import MemoryAuthStore
-from helpers.jobs.memory_backends import MemoryJobBackend, MemoryPruneStore, memory_watch_store
+from helpers.jobs.memory_backends import MemoryJobBackend, MemoryPruneStore, MemoryWorkerStore, memory_watch_store
 from helpers.jobs.prune_contract import CUTOFF, DAY, PruneStoreContract, insert, job, remaining
+from helpers.jobs.worker_store_contract import worker
 from procrastinate.testing import InMemoryConnector
 
 from khadbot.config import QueueConfig, RetentionConfig
@@ -33,8 +34,13 @@ def auth_store() -> MemoryAuthStore:
 
 
 @pytest.fixture
-def prune_store(job_backend, auth_store) -> MemoryPruneStore:
-    return MemoryPruneStore(job_backend, auth_store)
+def worker_store() -> MemoryWorkerStore:
+    return MemoryWorkerStore()
+
+
+@pytest.fixture
+def prune_store(job_backend, auth_store, worker_store) -> MemoryPruneStore:
+    return MemoryPruneStore(job_backend, auth_store, worker_store)
 
 
 class TestMemoryPruneStore(PruneStoreContract):
@@ -51,15 +57,25 @@ def test_a_jobs_retention_under_a_day_is_refused(prune_store):
         prune_rows(prune_store, jobs_retention=timedelta(hours=23))
 
 
-@pytest.mark.parametrize("field", ["jobs_days", "queue_jobs_days"])
+def test_a_workers_retention_under_a_day_is_refused(prune_store):
+    with pytest.raises(ValueError, match="workers retention period must be at least one day"):
+        prune_rows(prune_store, jobs_retention=timedelta(days=30), workers_retention=timedelta(hours=23))
+
+
+@pytest.mark.parametrize("field", ["jobs_days", "queue_jobs_days", "workers_days"])
 def test_the_config_refuses_a_retention_under_a_day(field):
     with pytest.raises(ValueError, match="at least one day"):
         RetentionConfig(**{field: 0})
 
 
-def test_the_defaults_keep_thirty_days():
+def test_the_defaults_keep_thirty_days_and_dead_workers_for_seven():
     config = RetentionConfig()
-    assert (config.jobs_days, config.queue_jobs_days, config.prune_cron) == (30, 30, "47 3 * * *")
+    assert (config.jobs_days, config.queue_jobs_days, config.workers_days, config.prune_cron) == (
+        30,
+        30,
+        7,
+        "47 3 * * *",
+    )
 
 
 # ===========================================================================
@@ -67,13 +83,19 @@ def test_the_defaults_keep_thirty_days():
 # ===========================================================================
 
 
-def make_queue(prune_store=None, cron: str = "47 3 * * *", jobs_days: int = 30) -> JobQueue:
+def make_queue(prune_store=None, cron: str = "47 3 * * *", jobs_days: int = 30, workers_days: int = 7) -> JobQueue:
     return JobQueue(
         JobStore(MemoryJobBackend()),
         InMemoryConnector(),
         watches=memory_watch_store(),
         config=QueueConfig(),
-        retention=RetentionConfig(cleanup_cron="", prune_cron=cron, jobs_days=jobs_days, queue_jobs_days=7),
+        retention=RetentionConfig(
+            cleanup_cron="",
+            prune_cron=cron,
+            jobs_days=jobs_days,
+            queue_jobs_days=7,
+            workers_days=workers_days,
+        ),
         prune=prune_store,
     )
 
@@ -122,3 +144,13 @@ class TestPruneTask:
         result = await make_queue(prune_store).run_prune()
         assert result is not None and result.jobs == 1
         assert remaining(job_backend, "old", "live") == {"live"}
+
+    async def test_it_prunes_dead_workers_rows_after_the_workers_retention(
+        self, job_backend, worker_store, prune_store
+    ):
+        now = datetime.now(UTC)
+        worker_store.upsert(worker("dead", seen=now - 4 * DAY))
+        worker_store.upsert(worker("live", seen=now))
+        result = await make_queue(prune_store, workers_days=3).run_prune()
+        assert result is not None and result.workers == 1
+        assert set(worker_store.rows) == {"live:1"}

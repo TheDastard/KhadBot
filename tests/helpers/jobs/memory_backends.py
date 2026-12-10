@@ -3,7 +3,8 @@ tests/helpers/jobs/memory_backends.py
 
 In-memory stand-ins for the hosted ``jobs`` stores, for unit tests only: the ``jobs`` table (``MemoryJobBackend``),
 the WCL budget row (``MemoryBudgetBackend``), the ``watches`` table (``MemoryWatchBackend``), the usage ledger
-(``MemoryUsageLedger``) and the row prune's deletes (``MemoryPruneStore``). The state rules stay in ``khadbot.jobs`` and run unchanged over these; each backend only keeps
+(``MemoryUsageLedger``), the workers' heartbeat rows (``MemoryWorkerStore``) and the row prune's deletes
+(``MemoryPruneStore``). The state rules stay in ``khadbot.jobs`` and run unchanged over these; each backend only keeps
 rows in a dict and answers the same queries as its Postgres counterpart. The contract suites in
 ``tests/helpers/jobs/*_contract.py`` run against both, so a difference from Postgres fails a test.
 
@@ -18,11 +19,13 @@ import threading
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime
+from typing import Any
 
 from helpers.auth.memory_store import MemoryAuthStore
 from helpers.memory_tables import DuplicateKeyError
 from khadbot.jobs.budget import BudgetState
 from khadbot.jobs.budget_store import BudgetTx
+from khadbot.jobs.health import WorkerRecord
 from khadbot.jobs.status import JobKind, JobRecord, JobState, JobTx
 from khadbot.jobs.usage import NO_KEY, GroupBy, UsageEntry, UsageKind, UsageTotal
 from khadbot.jobs.watch_store import WatchRecord, WatchStore, WatchTx
@@ -260,6 +263,29 @@ class MemoryUsageLedger:
 
 
 # ---------------------------------------------------------------------------
+# Worker heartbeats
+# ---------------------------------------------------------------------------
+
+
+class MemoryWorkerStore:
+    """The ``worker_heartbeats`` table, as ``db.PostgresWorkerStore``."""
+
+    def __init__(self) -> None:
+        self.rows: dict[str, WorkerRecord] = {}
+
+    def upsert(self, record: WorkerRecord) -> None:
+        self.rows[record.id] = record
+
+    def remove(self, worker_id: str) -> None:
+        self.rows.pop(worker_id, None)
+
+    def list_rows(self) -> list[dict[str, Any]]:
+        ordered = sorted(self.rows.values(), key=lambda r: r.id)
+        ordered.sort(key=lambda r: r.last_seen_at, reverse=True)
+        return [r.model_dump() for r in ordered]
+
+
+# ---------------------------------------------------------------------------
 # Row prune
 # ---------------------------------------------------------------------------
 
@@ -269,11 +295,15 @@ def _ended(rec: JobRecord) -> datetime:
 
 
 class MemoryPruneStore:
-    """The prune's deletes over a ``MemoryJobBackend`` and a ``MemoryAuthStore``, as ``db.PostgresPruneStore``."""
+    """
+    The prune's deletes over a ``MemoryJobBackend``, a ``MemoryAuthStore`` and a ``MemoryWorkerStore``, as
+    ``db.PostgresPruneStore``.
+    """
 
-    def __init__(self, jobs: MemoryJobBackend, auth: MemoryAuthStore) -> None:
+    def __init__(self, jobs: MemoryJobBackend, auth: MemoryAuthStore, workers: MemoryWorkerStore | None = None) -> None:
         self.jobs = jobs
         self.auth = auth
+        self.workers = workers or MemoryWorkerStore()
 
     def delete_finished_jobs(self, before: datetime) -> int:
         with self.jobs.transaction():
@@ -304,3 +334,9 @@ class MemoryPruneStore:
         for state_hash in expired:
             del self.auth.login_states[state_hash]
         return len(expired)
+
+    def delete_unseen_workers(self, before: datetime) -> int:
+        unseen = [worker_id for worker_id, r in self.workers.rows.items() if r.last_seen_at < before]
+        for worker_id in unseen:
+            del self.workers.rows[worker_id]
+        return len(unseen)

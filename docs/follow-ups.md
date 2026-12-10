@@ -119,8 +119,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   fails before any request is charged its estimate. A cancelled waiting job keeps its place in line until reached.
 - **Usage ledger gaps.** A failed ingest writes no WCL row. The default `ANTHROPIC_MODEL`
   (`claude-sonnet-4-20250514`) has no price in `config/pricing/models.yaml`. Nothing warns when prices go stale.
-- **Worker health is per machine.** `main.py worker --check` reads a local file; a heartbeat row would show other
-  machines.
 
 ## Logs and observability
 
@@ -157,7 +155,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 ## Hosted API
 
 - **No hosting platform chosen** for the API, the worker and the web app. Every hosted item in "Logs and
-  observability", the web app's "Not deployed" and "Worker health is per machine" wait on it;
+  observability" and the web app's "Not deployed" wait on it;
   `docs/hosting/observability.md` ("Open questions") lists the decisions due with it.
 - **Report lookup leftovers.** A watch poll writes `report.json` without `khadbotFetchedAt`, so the next lookup
   refetches. `ready` reads the whole report where a query for projected fight IDs would do.

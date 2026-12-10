@@ -296,6 +296,37 @@ class TestWorkerCheck:
             main(["worker", "--check"])
 
 
+class TestWorkerList:
+    def test_list_prints_every_workers_row(self, monkeypatch, capsys):
+        from datetime import UTC, datetime
+
+        from helpers.jobs.memory_backends import MemoryWorkerStore
+        from helpers.jobs.worker_store_contract import worker
+
+        store = MemoryWorkerStore()
+        store.upsert(worker("box-a", seen=datetime.now(UTC)))
+        monkeypatch.setenv("KHADBOT_MODE", "hosted")
+        monkeypatch.setenv("DATABASE_URL", "postgresql://fake:fake@127.0.0.1:1/fake")
+        with (
+            patch("khadbot.db.PostgresWorkerStore", return_value=store),
+            patch("khadbot.db.get_pool"),
+            patch("khadbot.main._run_worker") as run,
+        ):
+            main(["worker", "--list"])
+        run.assert_not_called()
+        out = capsys.readouterr().out
+        assert out.startswith("1 of 1 workers alive") and "box-a:1" in out
+
+    def test_list_refuses_to_run_in_local_mode(self, monkeypatch):
+        monkeypatch.delenv("KHADBOT_MODE", raising=False)
+        with pytest.raises(SystemExit, match="KHADBOT_MODE=hosted"):
+            main(["worker", "--list"])
+
+    def test_check_and_list_are_exclusive(self):
+        with pytest.raises(SystemExit):
+            main(["worker", "--check", "--list"])
+
+
 class TestWorkerExit:
     def test_a_worker_that_stopped_on_its_own_exits_non_zero(self, monkeypatch):
         from khadbot.jobs import queue

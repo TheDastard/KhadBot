@@ -32,6 +32,7 @@ And in Postgres:
 | `jobs` | while active, then 30 days after the job finished (see below for the exceptions) | the worker's row prune |
 | `procrastinate_jobs` and their events | while unfinished, then 30 days after the last event | the worker's row prune |
 | `sessions`, `oauth_states` | until they expire | the worker's row prune (and a sign-in removes expired states) |
+| `worker_heartbeats` | while the worker runs; a dead worker's row for 7 days after it was last seen | the worker itself when it stops, else the row prune |
 | `usage` | always | nothing: a pruned job's rows keep everything but `job_id`, which becomes null |
 | read-model rows | always | nothing yet (`docs/follow-ups.md`) |
 
@@ -43,6 +44,7 @@ And in Postgres:
 | `KHADBOT_RECORDS_CLEANUP_CRON` | When a worker queues the cleanup job, cron in UTC (default `17 3 * * *`). Empty turns the schedule off. |
 | `KHADBOT_RETENTION_JOBS_DAYS` | Days a finished job's `jobs` row is kept (default 30, at least 1). |
 | `KHADBOT_RETENTION_QUEUE_JOBS_DAYS` | Days a finished procrastinate job is kept (default 30, at least 1). |
+| `KHADBOT_RETENTION_WORKERS_DAYS` | Days a dead worker's heartbeat row is kept after it was last seen (default 7, at least 1). |
 | `KHADBOT_PRUNE_CRON` | When a worker queues the row prune, cron in UTC (default `47 3 * * *`). Empty turns the schedule off. |
 
 ### Bucket lifecycle rules
@@ -76,6 +78,7 @@ The worker registers a second periodic job, `khadbot.prune_rows` on the `process
 - deletes procrastinate's finished jobs (succeeded, failed, cancelled or aborted) whose last event is more than `KHADBOT_RETENTION_QUEUE_JOBS_DAYS` old, with their events: what procrastinate's `builtin:remove_old_jobs` task does with every `remove_*` flag on, called directly so no worker needs the `builtin` queue;
 - deletes `jobs` rows that are `done`, `failed` or `cancelled` and finished more than `KHADBOT_RETENTION_JOBS_DAYS` ago (a row cancelled before it started ages from its last update);
 - deletes expired `sessions` and `oauth_states`, which no request can use any more;
+- deletes `worker_heartbeats` rows last seen more than `KHADBOT_RETENTION_WORKERS_DAYS` ago: workers that died without stopping (a stopping worker deletes its own row);
 - logs how many rows it removed from each table.
 
 What keeps a finished `jobs` row past its retention:
@@ -155,6 +158,12 @@ The web app reports client-side errors the same way when built with `NEXT_PUBLIC
 ### Worker health
 
 A worker has no HTTP server. While it runs it touches a file every `KHADBOT_WORKER_HEARTBEAT_S` seconds from its event loop, and removes it when it stops. `python main.py worker --check` (in the image, `khadbot worker --check`) needs no database and exits 0 only if that file was touched within `KHADBOT_WORKER_STALE_S` seconds, so a crashed or hung worker fails it. The compose stack uses it as the worker's health check; on a platform, use it as the container health command. The API's health route is `/v1/health`.
+
+The file only covers its own machine. On the same cadence each worker also upserts its row in `worker_heartbeats` (migration `0011_worker_heartbeats.sql`): ID `hostname:pid`, host name, `KHADBOT_VERSION` (null when unset), the queues it serves, when it started and when it was last seen. The row is written from its own task, so a slow or unreachable database never delays the file; a failed write logs a warning. A stopping worker deletes its row, a dead worker's row goes stale, and the row prune deletes it after `KHADBOT_RETENTION_WORKERS_DAYS`. A worker restarted with the same host name and pid (a container restarted in place) replaces its old row.
+
+    python main.py worker --list     # hosted mode; reads DATABASE_URL
+
+prints every row, most recently seen first, with how long ago it was seen, and marks a row older than `KHADBOT_WORKER_STALE_S` stale. It runs nothing and always exits 0. The Grafana jobs dashboard shows the same rows (its "Workers" panels, alive meaning seen within 60 s).
 
 **After a Postgres restart.** Every pool checks a connection before handing it out and replaces one the server closed (`ConnectionPool.check_connection` in `src/khadbot/db/connect.py`; procrastinate's own pool does the same), so the API answers the next request normally. The worker's notification listener reconnects when its connection is cut, but if that reconnect, the worker's heartbeat (every 10 s) or a job fetch reaches Postgres while it is still down, procrastinate stops the worker, which then logs an error and exits 1 (SIGINT or SIGTERM exits 0). The compose stack restarts it (`restart: on-failure`); on a platform, set the worker to restart on failure. A job it was running when the connection went is taken back like a dead worker's ("Stalled jobs" below).
 

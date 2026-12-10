@@ -2,8 +2,9 @@
 db/prune.py
 
 ``PostgresPruneStore``: the deletes behind the worker's row prune (``jobs/prune.py``, which says what each keeps): old
-finished ``jobs`` rows, expired ``sessions`` and expired ``oauth_states``. Each method is one statement in its own
-short transaction, so running one twice deletes nothing the second time.
+finished ``jobs`` rows, expired ``sessions`` and ``oauth_states``, and ``worker_heartbeats`` rows of workers unseen
+for the retention period. Each method is one statement in its own short transaction, so running one twice deletes
+nothing the second time.
 """
 
 from __future__ import annotations
@@ -52,6 +53,10 @@ class PostgresPruneStore:
     def delete_expired_login_states(self, now: datetime) -> int:
         with self._conn() as conn:
             return int(conn.execute("DELETE FROM oauth_states WHERE expires_at <= %s", (now,)).rowcount)
+
+    def delete_unseen_workers(self, before: datetime) -> int:
+        with self._conn() as conn:
+            return int(conn.execute("DELETE FROM worker_heartbeats WHERE last_seen_at < %s", (before,)).rowcount)
 
 
 __all__ = ["PostgresPruneStore"]

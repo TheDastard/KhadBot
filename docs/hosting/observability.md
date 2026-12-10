@@ -30,7 +30,7 @@ The format (HOST-22) is defined in `src/khadbot/logging_setup.py`; [operations.m
 | `loki` | `grafana/loki:3.7.9` | 127.0.0.1:3100 | Stores the lines. One process, filesystem storage on the `lokidata` volume, structured metadata on, 7 days of retention deleted by the compactor (`deploy/observability/loki/config.yaml`). |
 | `alloy` | `grafana/alloy:v1.21.3` | 127.0.0.1:12345 (its own UI) | Reads the `khadbot` compose project's containers through the Docker socket and tails `.khadbot_dev_logs/*.jsonl`, parses KhadBot's JSON lines and pushes to Loki (`deploy/observability/alloy/config.alloy`). Positions on the `alloydata` volume. |
 | `grafana` | `grafana/grafana:13.3.0` | 127.0.0.1:3001 | Explore and dashboards. Anonymous users are Admin, which is acceptable only because the port is bound to 127.0.0.1; the `admin` password (`GF_SECURITY_ADMIN_PASSWORD` in `deploy/stack.env`) is for the HTTP API. State on the `grafanadata` volume. |
-| `obs-readonly` | `postgres:17` | — | Runs `deploy/observability/postgres/readonly.sql` and exits: creates `khadbot_readonly` (password `KHADBOT_READONLY_PASSWORD` in `stack.env`) or resets its password, and grants SELECT on `jobs`, `usage`, `wcl_budget`, `watches` and the `procrastinate_*` tables. Idempotent. |
+| `obs-readonly` | `postgres:17` | — | Runs `deploy/observability/postgres/readonly.sql` and exits: creates `khadbot_readonly` (password `KHADBOT_READONLY_PASSWORD` in `stack.env`) or resets its password, and grants SELECT on `jobs`, `usage`, `wcl_budget`, `watches`, `worker_heartbeats` and the `procrastinate_*` tables. Idempotent. |
 
 Grafana 3001 because the web dev server holds 3000.
 
@@ -105,7 +105,7 @@ Four dashboards in the KhadBot folder. Loki panels filter on the `env` variable 
 | Dashboard (uid) | Panels | Source |
 |---|---|---|
 | KhadBot service (`khadbot-service`) | Requests per minute by route; 5xx share; p50 and p95 `duration_ms` by route; `error_code` counts by service; a feed of WARNING and above from every KhadBot service; WCL requests and failures by `op`; LLM calls and p50/p95 duration by `model` | Loki |
-| KhadBot jobs (`khadbot-jobs`) | Active jobs by state now; jobs created over time, stacked by current state; failed jobs by `error_code`; procrastinate rows per queue (todo now, todo scheduled later, doing); p50/p95 duration by `job_kind` and outcomes from `job.finish` and `job.settled`, with `job.recovered` as its own series by outcome; jobs in `waiting_budget` and how long the oldest has waited | Postgres (`jobs`, `procrastinate_jobs`) and Loki |
+| KhadBot jobs (`khadbot-jobs`) | Active jobs by state now; jobs created over time, stacked by current state; failed jobs by `error_code`; procrastinate rows per queue (todo now, todo scheduled later, doing); p50/p95 duration by `job_kind` and outcomes from `job.finish` and `job.settled`, with `job.recovered` as its own series by outcome; jobs in `waiting_budget` and how long the oldest has waited; workers alive and stale, and every worker's heartbeat row (seen within 60 s is alive) | Postgres (`jobs`, `procrastinate_jobs`, `worker_heartbeats`) and Loki |
 | KhadBot spend (`khadbot-spend`) | LLM cost today (UTC); the app bucket's spent points and hourly limit now; LLM calls with no price; WCL points per hour from `usage` against the hourly limit in `wcl_budget`; LLM cost per day by model; top users and top guilds by LLM cost, then WCL points | Postgres (`usage`, `wcl_budget`) |
 | KhadBot follow an ID (`khadbot-follow-id`) | Text variables `request_id`, `job_id`, `report_code`, `user_id`; every line whose IDs start with the set values, oldest first; the matching `jobs` rows (a `job_id` also finds its process jobs) | Loki and Postgres (`jobs`) |
 
@@ -155,6 +155,5 @@ Decisions deferred until a hosting platform is chosen. Each has its work item in
 - Whether dashboard queries read a replica rather than the primary database. → "The read-only Postgres role exists only on the local stack"
 - Which error tracker takes the DSNs: Sentry's hosted plan or GlitchTip run ourselves (HOST-26). → "Error tracker service not chosen"
 - Where alerts are sent. Until a channel is chosen, the rules notify no one. → "Alerts have no contact point"
-- How worker health is checked once more than one machine runs workers: the health file is local to each. → "Worker health is per machine"
 
 Once these are settled, the deploy sets `KHADBOT_ENV` and `KHADBOT_VERSION` for the API and worker, and `NEXT_PUBLIC_KHADBOT_ENV`, `NEXT_PUBLIC_KHADBOT_VERSION` and `NEXT_PUBLIC_SENTRY_DSN` for the web build. → "Hosted deploys set neither `KHADBOT_ENV` nor `KHADBOT_VERSION`", "Not deployed"

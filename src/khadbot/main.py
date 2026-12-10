@@ -4,7 +4,7 @@ main.py
 Entry point for KhadBot. Dispatches to a subcommand; ``cli`` (the interactive
 REPL) is the default.
 
-Run: python main.py [cli | ingest <code> | digest <code> <fight> | api [--host H --port P] [--reload] | migrate | worker [--check] [--reload] | backfill --encounter ID | usage --since DATE [--by user|guild|kind] | test-session [--user NAME]]
+Run: python main.py [cli | ingest <code> | digest <code> <fight> | api [--host H --port P] [--reload] | migrate | worker [--check | --list] [--reload] | backfill --encounter ID | usage --since DATE [--by user|guild|kind] | test-session [--user NAME]]
 """
 
 from __future__ import annotations
@@ -260,6 +260,26 @@ def _run_worker_check() -> None:
         sys.exit("The worker is not alive: its health file is missing or stale.")
 
 
+def _run_worker_list() -> None:
+    """Print every worker's heartbeat row, from every machine, with how long ago it was seen."""
+    from khadbot.config import DatabaseConfig, LoggingConfig
+
+    if not DatabaseConfig().hosted:
+        sys.exit("Worker heartbeats are in the hosted database: set KHADBOT_MODE=hosted and DATABASE_URL.")
+    try:
+        from datetime import UTC, datetime
+
+        from khadbot.db import PostgresWorkerStore, get_pool
+        from khadbot.jobs.health import format_workers, list_workers
+    except ImportError as exc:
+        sys.exit(missing_group_message("hosted", "worker --list") + f"\n({exc})")
+    try:
+        rows = list_workers(PostgresWorkerStore(get_pool()))
+    except (ConfigurationError, OSError) as exc:
+        sys.exit(str(exc))
+    print(format_workers(rows, datetime.now(UTC), LoggingConfig().worker_stale_s))
+
+
 def _run_worker(queues: str | None, concurrency: int | None) -> None:
     from khadbot.config import DatabaseConfig
 
@@ -467,8 +487,12 @@ def build_parser() -> argparse.ArgumentParser:
     worker.add_argument("--queues", help="Comma-separated queues to take jobs from (default: KHADBOT_WORKER_QUEUES)")
     worker.add_argument("--concurrency", type=int, help="Jobs to run at once (default: KHADBOT_WORKER_CONCURRENCY)")
     worker.add_argument("--reload", action="store_true", help=RELOAD_HELP)
-    worker.add_argument(
+    worker_only = worker.add_mutually_exclusive_group()
+    worker_only.add_argument(
         "--check", action="store_true", help="Exit 0 if a worker on this machine is alive (health check); run nothing"
+    )
+    worker_only.add_argument(
+        "--list", action="store_true", help="List the workers on every machine from their heartbeat rows; run nothing"
     )
     usage = sub.add_parser("usage", help="Print the usage ledger: WCL points and estimated LLM cost (hosted mode)")
     usage.add_argument("--since", required=True, help="Count rows on or after this date (UTC), e.g. 2026-10-01")
@@ -531,9 +555,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         _run_reloading([a for a in argv_list if a != "--reload"])
         return
     _load_env_file()  # before anything reads settings: logging, config, the model factory
-    if command in {"api", "migrate", "worker", "backfill", "usage", "rotate-token-keys"} and not getattr(
-        args, "check", False
-    ):
+    runs_nothing = getattr(args, "check", False) or getattr(args, "list", False)  # worker --check and --list
+    if command in {"api", "migrate", "worker", "backfill", "usage", "rotate-token-keys"} and not runs_nothing:
         from khadbot.logging_setup import configure_logging
 
         configure_logging(service=command)
@@ -559,7 +582,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     elif command == "migrate":
         _run_migrate()
     elif command == "worker":
-        _run_worker_check() if args.check else _run_worker(args.queues, args.concurrency)
+        if args.check:
+            _run_worker_check()
+        elif args.list:
+            _run_worker_list()
+        else:
+            _run_worker(args.queues, args.concurrency)
     elif command == "usage":
         _run_usage(args.since, args.by)
     elif command == "rotate-token-keys":
