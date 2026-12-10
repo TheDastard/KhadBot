@@ -115,7 +115,7 @@ class ReportAccess:
             return False
         if user_id is not None:
             cached = await asyncio.to_thread(self._store.get_access, user_id, code)
-            if cached is not None and self._stands(cached):
+            if cached is not None and self.stands(cached):
                 return cached.readable
         readable, via = False, None
         if user_id is not None:
@@ -142,7 +142,8 @@ class ReportAccess:
 
     # ------------------------------------------------------------------
 
-    def _stands(self, record: AccessRecord) -> bool:
+    def stands(self, record: AccessRecord) -> bool:
+        """Whether a cached answer still stands, so the report routes would use it without asking WCL again."""
         if record.stands_until is not None:  # a test session's mark: it lasts the session
             return self._clock() < record.stands_until
         if not record.readable:
@@ -170,7 +171,7 @@ class ReportAccess:
 
     async def _public(self, code: str, user_id: str | None = None) -> bool:
         cached = await asyncio.to_thread(self._store.get_public_access, code)
-        if cached is not None and self._stands(cached):
+        if cached is not None and self.stands(cached):
             return cached.readable
         try:
             async with self._client() as wcl:

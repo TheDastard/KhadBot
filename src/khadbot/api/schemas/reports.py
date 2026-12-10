@@ -6,7 +6,7 @@ Reports and their loaded pulls: ``GET /v1/reports`` and ``GET /v1/reports/{code}
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from khadbot.api.schemas.common import Coverage, DifficultyName, Outcome
 
@@ -26,6 +26,11 @@ class ReportInfo(BaseModel):
     title: str | None  # from the cached report metadata, when present
     pulls: int
     groups: list[GroupInfo]  # in the order first pulled
+    access_stale: bool = Field(
+        default=False,
+        description="True when your access to the report has not been checked with Warcraft Logs within its "
+        "re-check age: opening it checks again, and it leaves the list if you can no longer read it",
+    )
 
 
 class ReportList(BaseModel):

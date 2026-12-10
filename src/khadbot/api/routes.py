@@ -79,7 +79,8 @@ def health(request: Request) -> Health:
 def list_reports(directory: Directory, user: Caller) -> ReportList:
     """
     The reports the signed-in user opened or ingested, newest first, with their encounter and difficulty groups; a
-    visitor has none.
+    visitor has none. Listing does not check access again: a report whose last check is past its re-check age is
+    marked `access_stale`, and opening it checks.
     """
     if directory is None or user is None:
         return ReportList(reports=[], truncated=False, total=0)

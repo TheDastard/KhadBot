@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, LiteralString, cast
 
 from psycopg.rows import class_row
@@ -121,9 +122,14 @@ def findings_hashes(conn: Connection[Any], pull_keys: Sequence[str]) -> list[Fin
 
 @dataclass(frozen=True)
 class UserReportRow:
+    """A listed report, with the user's cached "readable" access answer for it (all None when there is none)."""
+
     code: str
     title: str | None
     start_time_ms: int | None
+    access_via: str | None = None
+    access_checked_at: datetime | None = None
+    access_stands_until: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -159,14 +165,18 @@ def user_reports(conn: Connection[Any], user_id: str, limit: int) -> UserReports
     """
     The reports ``user_id`` has opened (a cached "readable" access answer) or ingested (a job they requested, unless
     their latest access answer for the report is "not readable": it was made private or they left the guild), that
-    have a ``reports`` row (at least one pull was projected), newest report start first.
+    have a ``reports`` row (at least one pull was projected), newest report start first. Each row carries the user's
+    cached "readable" answer for the report, if any, so the caller can tell whether it still stands.
     """
     params = {"user": user_id, "limit": limit}
     total = conn.execute("SELECT count(*) FROM reports WHERE code IN (" + _USER_REPORTS + ")", params).fetchone()
     with conn.cursor(row_factory=class_row(UserReportRow)) as cur:
         reports = cur.execute(
-            "SELECT code, title, start_time_ms FROM reports WHERE code IN (" + _USER_REPORTS + ") "
-            "ORDER BY start_time_ms DESC NULLS LAST, code DESC LIMIT %(limit)s",
+            "SELECT r.code, r.title, r.start_time_ms, a.via AS access_via, a.checked_at AS access_checked_at, "
+            "a.stands_until AS access_stands_until FROM reports r "
+            "LEFT JOIN report_access a ON a.user_id = %(user)s AND a.report_code = r.code AND a.readable "
+            "WHERE r.code IN (" + _USER_REPORTS + ") "
+            "ORDER BY r.start_time_ms DESC NULLS LAST, r.code DESC LIMIT %(limit)s",
             params,
         ).fetchall()
     groups: list[UserReportGroup] = []

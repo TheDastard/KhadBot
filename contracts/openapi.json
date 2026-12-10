@@ -4011,6 +4011,12 @@
       },
       "ReportInfo": {
         "properties": {
+          "access_stale": {
+            "default": false,
+            "description": "True when your access to the report has not been checked with Warcraft Logs within its re-check age: opening it checks again, and it leaves the list if you can no longer read it",
+            "title": "Access Stale",
+            "type": "boolean"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -5944,7 +5950,7 @@
     },
     "/v1/reports": {
       "get": {
-        "description": "The reports the signed-in user opened or ingested, newest first, with their encounter and difficulty groups; a\nvisitor has none.",
+        "description": "The reports the signed-in user opened or ingested, newest first, with their encounter and difficulty groups; a\nvisitor has none. Listing does not check access again: a report whose last check is past its re-check age is\nmarked `access_stale`, and opening it checks.",
         "operationId": "list_reports_v1_reports_get",
         "responses": {
           "200": {

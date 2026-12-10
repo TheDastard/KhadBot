@@ -20,6 +20,7 @@ inside the dependencies.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Annotated, Any, Protocol
 
 from fastapi import Depends, Request
@@ -27,13 +28,14 @@ from fastapi import Depends, Request
 from khadbot.api.schemas import BudgetWaitBody, GroupInfo, ReportInfo, ReportList
 from khadbot.api.views import difficulty_name
 from khadbot.auth.errors import NotSignedInError
-from khadbot.auth.store import User
+from khadbot.auth.store import AccessRecord, AccessVia, User
 from khadbot.encounter.evidence import UnresolvableRef, parse_ref
 
 if TYPE_CHECKING:
     from psycopg_pool import ConnectionPool
 
     from khadbot.auth.service import AuthService
+    from khadbot.db.queries import UserReportRow
 
 # ---------------------------------------------------------------------------
 # Who is calling
@@ -123,6 +125,17 @@ async def readable_ref(request: Request, ref: str) -> None:
 # ---------------------------------------------------------------------------
 
 
+def access_stale(row: UserReportRow, stands: Callable[[AccessRecord], bool]) -> bool:
+    """Whether a listed report's cached "readable" answer is missing or no longer stands, so opening it asks WCL."""
+    if row.access_checked_at is None:
+        return True
+    via: AccessVia | None = "app" if row.access_via == "app" else "user" if row.access_via == "user" else None
+    record = AccessRecord(
+        readable=True, via=via, checked_at=row.access_checked_at, stands_until=row.access_stands_until
+    )
+    return not stands(record)
+
+
 class ReportDirectory(Protocol):
     """Which reports a signed-in user sees in ``GET /v1/reports``."""
 
@@ -143,10 +156,15 @@ class SqlReportDirectory:
     """
     The directory over the read-model tables: reports the user opened (a "readable" ``report_access`` row) or
     ingested (a job they requested), that have at least one projected pull, newest report start first.
+
+    Listing asks WCL nothing. A report whose cached "readable" answer no longer stands under ``stands`` (the report
+    routes' re-check ages, ``ReportAccess.stands``), or that has none, is listed with ``access_stale``: opening it
+    checks again, and a "not readable" answer drops it from the list.
     """
 
-    def __init__(self, pool: ConnectionPool) -> None:
+    def __init__(self, pool: ConnectionPool, stands: Callable[[AccessRecord], bool]) -> None:
         self.pool = pool
+        self.stands = stands
 
     def reports_for(self, user_id: str, limit: int) -> ReportList:
         from khadbot.db import queries  # hosted only: loads psycopg
@@ -170,6 +188,7 @@ class SqlReportDirectory:
                 title=r.title,
                 pulls=sum(g.pulls for g in groups.get(r.code, [])),
                 groups=groups.get(r.code, []),
+                access_stale=access_stale(r, self.stands),
             )
             for r in found.reports
         ]

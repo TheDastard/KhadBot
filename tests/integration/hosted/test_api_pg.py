@@ -11,7 +11,7 @@ Each test runs its coroutine on a selector event loop, which psycopg's async con
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -49,13 +49,18 @@ def test_directory_lists_opened_and_ingested_reports_only(db, synth_dataset):
     new = NewJob(id="job1", kind=JobKind.INGEST, report_code=code, requested_by=ingester.id, spec={})
     asyncio.run(store.create(new), loop_factory=asyncio.SelectorEventLoop)
 
-    directory = SqlReportDirectory(db)
+    directory = SqlReportDirectory(db, lambda r: now - r.checked_at < timedelta(hours=1))
     for user in (opener, ingester):
         listed = directory.reports_for(user.id, 10)
         assert [r.code for r in listed.reports] == [code]
         assert listed.total == 1 and not listed.truncated
         assert listed.reports[0].pulls == len(synth_dataset.fights)
         assert listed.reports[0].groups
+    # The opener's answer stands; the ingester has none, so opening the report checks again.
+    assert [directory.reports_for(u.id, 10).reports[0].access_stale for u in (opener, ingester)] == [False, True]
+    old = now - timedelta(hours=2)
+    auth.put_access(opener.id, code, AccessRecord(readable=True, via="user", checked_at=old))
+    assert directory.reports_for(opener.id, 10).reports[0].access_stale  # still listed, marked until re-checked
     assert directory.reports_for(stranger.id, 10).reports == []  # a denied answer is not "opened"
     # The ingester loses access (the report was made private): their own ingest no longer lists it.
     auth.put_access(ingester.id, code, AccessRecord(readable=False, via=None, checked_at=now))

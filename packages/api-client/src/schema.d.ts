@@ -378,7 +378,8 @@ export interface paths {
         /**
          * List Reports
          * @description The reports the signed-in user opened or ingested, newest first, with their encounter and difficulty groups; a
-         *     visitor has none.
+         *     visitor has none. Listing does not check access again: a report whose last check is past its re-check age is
+         *     marked `access_stale`, and opening it checks.
          */
         get: operations["list_reports_v1_reports_get"];
         put?: never;
@@ -2320,6 +2321,12 @@ export interface components {
         };
         /** ReportInfo */
         ReportInfo: {
+            /**
+             * Access Stale
+             * @description True when your access to the report has not been checked with Warcraft Logs within its re-check age: opening it checks again, and it leaves the list if you can no longer read it
+             * @default false
+             */
+            access_stale: boolean;
             /** Code */
             code: string;
             /** Groups */
