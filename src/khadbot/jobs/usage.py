@@ -4,8 +4,9 @@ jobs/usage.py
 The usage ledger: one row per WCL spend or LLM call, with the user, WCL guild, report and job it was for. It answers
 "what did this cost, and who spent it" (``main.py usage``).
 
-- **WCL rows** are written when an ingest job settles (``JobQueue``), from the same measured ``IngestResult.points_spent``
-  the WCL budget settles to, so the ledger and the budget agree. A job has at most one WCL row.
+- **WCL rows** are written when an ingest job settles (``JobQueue``), from the same measured points the WCL budget
+  settles to, so the ledger and the budget agree; a failed or cancelled ingest is measured too. A job has at most one
+  WCL row, from its last run.
 - **LLM rows** come from ``record_llm_usage``, which review and conversation jobs call after a model call with the
   call's token counts. The cost is estimated from the price table (``model_prices``); a model without a price is
   recorded with its tokens and a null cost.

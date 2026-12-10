@@ -29,7 +29,8 @@ Rules the queue keeps:
   up and settles to its measured spend when it ends. One that can't reserve goes to ``waiting_budget`` and is queued
   again when points free up, or at its next recheck time.
 - An ingest's measured WCL points are written to the usage ledger (``jobs/usage.py``) when it settles, the same figure
-  the budget settles to. Every job logs with its job, user, report and request IDs as context: the request ID is the
+  the budget settles to, also when it failed or was cancelled after it started fetching. A run the queue retries
+  writes no row: a job has one, from its last run. Every job logs with its job, user, report and request IDs as context: the request ID is the
   one of the API request that queued it (or its parent ingest).
 - Each run of a job logs one ``job.start`` when a worker picks it up and exactly one ``job.finish`` however it ends
   (``outcome``: done, failed, retrying, cancelled, interrupted, waiting_budget, gone, awaiting_children), before any
@@ -673,7 +674,7 @@ class JobQueue:
 
     # -- the task body --------------------------------------------------------
 
-    def _context(self, flag: CancelFlag, job: JobRecord) -> JobContext:
+    def _context(self, flag: CancelFlag, job: JobRecord, on_wcl_points: Callable[[float], None]) -> JobContext:
         ctx = self._context_factory()
         return replace(
             ctx,
@@ -681,6 +682,7 @@ class JobQueue:
             usage=ctx.usage or self.usage,
             job_id=job.id,
             user_id=job.requested_by,
+            on_wcl_points=on_wcl_points,
         )
 
     async def _execute(self, context: procrastinate.JobContext, job_id: str) -> None:
@@ -722,9 +724,16 @@ class JobQueue:
         flag = CancelFlag()
         writer = ProgressWriter(self.store, job_id, flag, self.config.progress_interval_s)
         result: object = None
+        measured: list[float] = []  # the WCL points the ingest measured, also when it raised
+
+        def spent() -> float | None:
+            if isinstance(result, IngestResult):
+                return result.points_spent
+            return measured[-1] if measured else None
+
         try:
             async with writer:
-                result = await run_job(spec, self._context(flag, job), writer)
+                result = await run_job(spec, self._context(flag, job, measured.append), writer)
                 if isinstance(result, IngestResult):
                     await self._queue_processing(job, result)
             if isinstance(result, IngestResult):  # finish once the last progress is written
@@ -740,7 +749,7 @@ class JobQueue:
             run.end_as(row)
         except JobCancelled:
             run.end("cancelled")
-            await self.store.finish(job_id, JobState.CANCELLED)
+            await self.store.finish(job_id, JobState.CANCELLED, points_spent=spent())
             raise procrastinate_exceptions.JobAborted from None
         except asyncio.CancelledError:
             # The worker is stopping and ran out of patience. The job's written data stays; ask for it again.
@@ -771,16 +780,22 @@ class JobQueue:
                     raise transient from exc
             run.end("failed", failure.code)
             await self.store.finish(
-                job_id, JobState.FAILED, error_code=failure.code, error_message=failure.message, retry_at=hint
+                job_id,
+                JobState.FAILED,
+                error_code=failure.code,
+                error_message=failure.message,
+                points_spent=spent(),
+                retry_at=hint,
             )
             raise
         finally:
-            spent = result.points_spent if isinstance(result, IngestResult) else None
-            run.points = spent
-            if isinstance(result, IngestResult):
-                await asyncio.shield(self._record_usage(job, spent))
+            points = spent()
+            run.points = points
+            # A job has one WCL row, so a run that will be retried writes none and the last run writes its own.
+            if run.outcome != "retrying":
+                await asyncio.shield(self._record_usage(job, points))
             if reserved:
-                await asyncio.shield(self._settle_budget(job_id, spent))
+                await asyncio.shield(self._settle_budget(job_id, points))
 
     async def _record_usage(self, job: JobRecord, points: float | None) -> None:
         """Write the ingest's measured WCL points to the ledger: the figure the budget settles to, at the same point."""

@@ -220,3 +220,49 @@ class TestConcurrency:
         assert out.failed == {} and len(out.pulls) == 2
         done = {(c["dataType"], c["fightIDs"][0]) for c in single}
         assert not done & {(c["dataType"], c["fightIDs"][0]) for c in resumed.calls if len(c["fightIDs"]) == 1}
+
+
+class MeteredStub(SlowStub):
+    """``pointsSpentThisHour`` grows by 10 per read, so a call that reads it before and after measures 10."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.reads = 0
+
+    async def rate_limit(self, **_) -> dict:
+        self.reads += 1
+        return {"pointsSpentThisHour": 10.0 * (self.reads - 1)}
+
+
+class TestPointsSpent:
+    async def test_a_finished_call_reports_its_spend_to_the_callback_and_the_result(self, online):
+        kwargs, _ = online
+        seen: list[float] = []
+        out = await fetch_report(SYNTH, client=MeteredStub(0), on_points_spent=seen.append, **kwargs)
+        assert out.points_spent == 10.0 and seen == [10.0]
+
+    async def test_a_call_that_raises_still_reports_its_spend(self, online):
+        kwargs, _ = online
+        flag = CancelFlag()
+        client = MeteredStub(0, on_request=lambda _: setattr(flag, "requested", True))
+        seen: list[float] = []
+        with pytest.raises(JobCancelled):
+            await fetch_report(
+                SYNTH,
+                client=client,
+                on_points_spent=seen.append,
+                **{**kwargs, "cache": CancellingRawCache(kwargs["cache"], flag)},
+            )
+        assert seen == [10.0] and client.reads == 2
+
+    async def test_an_asyncio_cancellation_is_not_measured(self, online):
+        kwargs, _ = online
+        client = MeteredStub(10)  # every request sleeps long enough to be cancelled
+        seen: list[float] = []
+        task = asyncio.create_task(fetch_report(SYNTH, client=client, on_points_spent=seen.append, **kwargs))
+        while not client.calls:
+            await asyncio.sleep(0)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert seen == [] and client.reads == 1

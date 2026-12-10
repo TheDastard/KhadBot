@@ -238,6 +238,9 @@ class JobContext:
     usage: UsageLedger | None = None
     job_id: str | None = None
     user_id: str | None = None
+    # Called with the WCL points an ingest measured when its fetch ends, also when it raises: the queue settles the
+    # budget and writes the ledger from it, so a failed or cancelled ingest is still accounted for.
+    on_wcl_points: Callable[[float], None] | None = None
 
     def encounter_data(self) -> EncounterData:
         if self.data is None:
@@ -306,6 +309,7 @@ async def run_ingest_report(
         token_provider=token_provider,
         batch=ctx.batch,
         on_pulls=describe,
+        on_points_spent=ctx.on_wcl_points,
         **ctx.filters(),
     )
     progress.report("ingest", None, 1.0)

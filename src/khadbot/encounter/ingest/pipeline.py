@@ -94,6 +94,40 @@ async def _points_spent(client: WarcraftLogsClient, token_provider: TokenProvide
         return None
 
 
+class _PointsMeter:
+    """
+    Measures what one ``fetch_report`` call spent: ``pointsSpentThisHour`` read before it starts and again when it
+    ends, also when it raises, so a failed or cancelled ingest still knows what it spent. An asyncio cancellation
+    (the worker stopping) is not measured: it must not wait on another request.
+    """
+
+    def __init__(
+        self,
+        client: WarcraftLogsClient,
+        token_provider: TokenProvider | None,
+        on_spent: Callable[[float], None] | None,
+    ) -> None:
+        self._client = client
+        self._token_provider = token_provider
+        self._on_spent = on_spent
+        self._before: float | None = None
+        self.spent: float | None = None
+
+    async def start(self) -> None:
+        self._before = await _points_spent(self._client, self._token_provider)
+
+    async def stop(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: object) -> bool:
+        """An exit callback for the call's ``AsyncExitStack``; never swallows the exception."""
+        if self._before is None or (exc_type is not None and issubclass(exc_type, asyncio.CancelledError)):
+            return False
+        after = await _points_spent(self._client, self._token_provider)
+        if after is not None:
+            self.spent = after - self._before
+            if self._on_spent is not None:
+                self._on_spent(self.spent)
+        return False
+
+
 # ---------------------------------------------------------------------------
 # Fetch
 # ---------------------------------------------------------------------------
@@ -147,6 +181,7 @@ async def fetch_report(
     batch: bool = True,
     on_pulls: Callable[[Sequence[Pull]], None] | None = None,
     enemy_buffs: bool = True,
+    on_points_spent: Callable[[float], None] | None = None,
 ) -> FetchedReport:
     """
     Fetch the report metadata and the raw pages of the requested fights of ``code`` (all encounter fights when
@@ -171,6 +206,8 @@ async def fetch_report(
 
     ``token_provider`` makes every WCL request use a signed-in user's token and ``points_spent`` count the user's
     budget; the report metadata records that a user token fetched it. Without it ingest uses the app token.
+    ``on_points_spent`` is called with the measured spend when the call ends, also when it raises (not on an asyncio
+    cancellation), so a job can account for the points a failed or cancelled ingest spent.
 
     ``batch=False`` fetches every spec per pull, with no cross-fight requests.
 
@@ -185,7 +222,10 @@ async def fetch_report(
             wcl = get_config().warcraftlogs
             client = await stack.enter_async_context(WarcraftLogsClient(wcl.client_id, wcl.client_secret))
 
-        before = await _points_spent(client, token_provider) if client and not offline else None
+        meter = _PointsMeter(client, token_provider, on_points_spent) if client and not offline else None
+        if meter is not None:
+            await meter.start()
+            stack.push_async_exit(meter.stop)  # runs before the client it reads closes
         meta = await _report_meta(
             client, cache, code, offline=offline, refresh=refresh_meta, token_provider=token_provider
         )
@@ -293,9 +333,7 @@ async def fetch_report(
                 (out.written if changed else out.cached).append(pull.pull_key)
         out.failed = failed
 
-        after = await _points_spent(client, token_provider) if client and not offline else None
-
-    out.points_spent = after - before if before is not None and after is not None else None
+    out.points_spent = meter.spent if meter is not None else None
     return out
 
 
