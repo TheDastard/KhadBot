@@ -119,9 +119,9 @@ Polls and the ingests a watch queues are live requests to the WCL budget, which 
 | `KHADBOT_SEARCH_DATABASE_POINTS` | Database points a report listing reserves (default 1, measured at 1). |
 | `KHADBOT_ACCESS_PUBLIC_RECHECK_S` | How long a cached "public" report-access answer stands (default 21600), longer than `KHADBOT_ACCESS_RECHECK_S` (a user-token answer, 3600) and `KHADBOT_ACCESS_DENIED_RECHECK_S` (300). A log its owner makes private stays readable here for up to this long. |
 
-### Blizzard art
+### Blizzard API
 
-Boss thumbnails are resolved through Blizzard's Game Data API (`khadbot.blizzard`, `docs/game-art.md`). Optional: with the ID or the secret empty there is no Blizzard client and no thumbnails, and the API still starts. Hosted mode takes the secret from the platform's environment like any other.
+The credentials of Blizzard's Game Data API client (`khadbot.blizzard`, `docs/game-art.md`). Optional and currently unused: no route reads them, since game art comes from the blob store. With the ID or the secret empty there is no Blizzard client, and the API still starts. Hosted mode would take the secret from the platform's environment like any other.
 
 | Variable | Meaning |
 |---|---|

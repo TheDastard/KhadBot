@@ -87,7 +87,7 @@ export function usePlayers(code: string | undefined) {
 }
 
 /**
- * `GET /v1/art/encounters`: every raid boss's portrait and thumbnail URLs, fetched once and kept for the session
+ * `GET /v1/art/encounters`: every raid boss's portrait and thumbnail paths, fetched once and kept for the session
  * (the route is public and cacheable for an hour). Components read it through `useBossArt` (components/shared/
  * boss-art.tsx); a failed read leaves every image to its fallback, so it is not retried and never shown as an error.
  */
@@ -102,9 +102,10 @@ export function useEncounterArt() {
 }
 
 /**
- * `GET /v1/art/spells`: the cooldown spells' icon URLs by spell ID, fetched once and kept for the session like the
- * boss art listing. A spell missing from it (or a failed read) keeps its fallback, so it is not retried. `enabled`
- * false skips the request, for a screen that draws no cooldown.
+ * `GET /v1/art/spells`: icon paths by spell ID (cooldown spells and mechanic icon abilities), fetched once and kept
+ * for the session like the boss art listing; `useSpellIconUrls` (components/shared/boss-art.tsx) makes them absolute.
+ * A spell missing from it (or a failed read) keeps its fallback, so it is not retried. `enabled` false skips the
+ * request, for a screen that draws no spell icon.
  */
 export function useSpellIcons(enabled = true) {
   return useQuery({

@@ -216,9 +216,9 @@ test.describe("states", () => {
   });
 
   test("the tile fills with the boss thumbnail, and falls back to the plain square when it can't load", async ({ page }) => {
-    // The listing names a thumbnail on this machine (the fixture blocks Blizzard's host): `ok.png` serves a generated
+    // The listing names a thumbnail as a path on the API's origin (the listing's own form): `ok.png` serves a generated
     // PNG, `missing.png` a 404.
-    let thumbnail_url = `${WEB_URL}/e2e-art/ok.png`;
+    let thumbnail_url = "/e2e-art/ok.png";
     await page.route(/\/v1\/art\/encounters$/, (route) =>
       route.fulfill({
         status: 200,
@@ -252,7 +252,7 @@ test.describe("states", () => {
     await expect(page.getByTestId("art-attribution")).toContainText("Blizzard");
     await expectAccessible(page, { ready: () => expect(thumbnail).toHaveAttribute("data-art", "image") });
 
-    thumbnail_url = `${WEB_URL}/e2e-art/missing.png`;
+    thumbnail_url = "/e2e-art/missing.png";
     await page.reload();
     await expect(page.getByTestId("art-attribution")).toBeVisible();
     await expect(thumbnail).toHaveAttribute("data-art", "fallback");

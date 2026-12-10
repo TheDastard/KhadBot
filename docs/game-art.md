@@ -7,11 +7,11 @@ and doesn't do with them. The decision behind it is in `docs/decisions/game-data
 | Image | Source | Where it is drawn |
 |---|---|---|
 | Spell tooltip and icon | Wowhead's tooltip script, in the browser | Every ability link |
-| Cooldown spell icon | The spell's media icon from Blizzard's Game Data API, as a URL in `GET /v1/art/spells`; the spell's initials without one | The timeline's cooldown markers (20 px) |
-| Mechanic icon | Not drawn: a neutral square marked with the mechanic's icon ability ID (`icon_ability_id` on `GET /v1/encounters/{id}/names`). It is a plain image, never a Wowhead link, and Blizzard's API has no boss spells (below) | Mechanic names, chips, lane labels, the mechanic panel |
+| Cooldown spell icon | The spell's client icon file, served by the KhadBot API (path in `GET /v1/art/spells`); the spell's initials without one | The timeline's cooldown markers (20 px) |
+| Mechanic icon | Not drawn yet: a neutral square marked with the mechanic's icon ability ID (`icon_ability_id` on `GET /v1/encounters/{id}/names`), whose icon `GET /v1/art/spells` lists. It is a plain image, never a Wowhead link | Mechanic names, chips, lane labels, the mechanic panel |
 | Ability icon name | WCL's `ReportAbility.icon` (`GET /v1/reports/{code}/abilities`) | Anywhere that wants an icon without the script |
-| Boss portrait | The game client's journal art, fetched from wago.tools and served by the KhadBot API (`GET /v1/art/portraits/{name}.png`); nothing is drawn until uploaded | Pull heading (96 by 48), search results' encounter rows (48 by 24) |
-| Boss thumbnail | The boss's Mythic kill achievement icon, from Blizzard's Game Data API, as a URL in `GET /v1/art/encounters`; a neutral square without one | Rail group headers (28 px), the opening-a-pull tile (72 px); the night overview when built |
+| Boss portrait | The journal portrait's client file, fetched from wago.tools and served by the KhadBot API (path in `GET /v1/art/encounters`); nothing is drawn until uploaded | Pull heading (96 by 48), search results' encounter rows (48 by 24) |
+| Boss thumbnail | The client icon file of the boss's Mythic kill achievement, fetched from wago.tools and served by the KhadBot API (path in `GET /v1/art/encounters`); a neutral square without one | Rail group headers (28 px), the opening-a-pull tile (72 px); the night overview when built |
 | Raid image, class icon | Not drawn; class colours on player names. Blizzard's Game Data API has both (below) | Nowhere |
 | Faction mark | Drawn by KhadBot | Guild results |
 | Logo | KhadBot's own asset | Header |
@@ -63,14 +63,13 @@ The hosts the script talks to, read from `tooltips.js`:
 - `script-src https://wow.zamimg.com`: the script itself.
 - `connect-src https://nether.wowhead.com`: tooltip data, `GET /tooltip/spell/<id>?dataEnv=1&locale=0` (CORS `*`).
 - `img-src https://wow.zamimg.com`: icons, `/images/wow/icons/<size>/<name>.jpg` (`tiny` is a gif).
-- `img-src https://render.worldofwarcraft.com`: the boss thumbnails and cooldown spell icons (Blizzard's Game Data
-  API media URLs, see "Boss thumbnails" below). The web app declares no Content-Security-Policy yet, so this host waits with the others for the
-  deploy pipeline (`docs/follow-ups.md`, "Not deployed").
 - `style-src https://wow.zamimg.com`: it adds `/css/universal.css`. The script also sets inline styles (icons are
   background images) and inserts style rules, so `style-src` needs `'unsafe-inline'` or a nonce.
 
 Other hosts in the script (`use.typekit.net` fonts) serve Diablo titles only; WoW tooltips need no `font-src`
-addition. These come from the script's code, not documentation, so Wowhead may change them.
+addition. These come from the script's code, not documentation, so Wowhead may change them. Every other game image
+comes from the KhadBot API's origin ([Serving them](#serving-them)), so it adds no host. The web app declares no
+Content-Security-Policy yet; these hosts wait for the deploy pipeline (`docs/follow-ups.md`, "Not deployed").
 
 ### Privacy and terms
 
@@ -145,43 +144,44 @@ credentials are an R2 API token with write access to the bucket, as `AWS_ACCESS_
 1. Regenerate the manifest first if bosses, cooldowns or mechanics were added (see "Building and regenerating").
 2. `--dry-run` reports what would be written without touching the bucket; then run it for real. The download cache
    is shared with local runs, so a second environment fetches nothing from wago.tools.
-3. The API rechecks a portrait's hash every five minutes, so uploads appear without a restart. The Blizzard settings
-   are read when the API starts: restart it after adding them to the environment's secrets.
+3. The API rereads `art/index.json` every five minutes, so uploads appear without a restart.
 4. `GET /v1/art/encounters` on that environment shows a `portrait_url` and a `thumbnail_url` for every boss.
 
 ### Serving them
 
-The converted PNGs in `art/portraits/` are served from the hosted bucket, which is private (it also holds raw WCL
-pages), by two public routes in `api/art.py`, always mounted, with no capability flag:
+Every stored image (portraits, boss thumbnails, spell icons) is a client file named by the
+[art manifest](#the-art-manifest-wagotools-client-files), converted to PNG and stored as `art/files/<fdid>.png`, with
+the upload index `art/index.json` (file ID to the first 16 hex digits of the PNG's SHA-256) written after the PNGs
+(`khadbot.api.art_files`). The hosted bucket is private (it also holds raw WCL pages), so three public routes in
+`api/art.py` serve them, always mounted, with no capability flag:
 
-- `GET /v1/art/encounters`: one entry per registry boss, in registry order: `encounter_id`, `name`, `portrait_url`
-  (a path on the API's own origin, `/v1/art/portraits/<name>.png?v=<hash>`, null until the PNG is uploaded) and
-  `thumbnail_url` (a Blizzard image URL, null without credentials or when Blizzard could not answer), and one
-  `attribution` line. Cacheable for an hour. Every registry entry is listed, `verified` or not.
-- `GET /v1/art/portraits/<name>.png`: the stored PNG with `Cache-Control: public, max-age=31536000, immutable`. A
-  name not in the registry, or not uploaded, is 404 `art_not_found`.
+- `GET /v1/art/encounters`: one entry per boss art registry entry, in registry order, `verified` or not:
+  `encounter_id`, `name`, `portrait_url` (the manifest's `portraits` file for its `journal_encounter_id`) and
+  `thumbnail_url` (the `achievements` file for its `kill_achievement_id`), and one `attribution` line.
+- `GET /v1/art/spells`: every manifest spell (cooldown files' spells and encounter mechanics' icon abilities, boss
+  spells included) by spell ID, with the `attribution` line.
+- `GET /v1/art/files/<fdid>.png`: the stored PNG with `Cache-Control: public, max-age=31536000, immutable`. A name
+  that is not digits and `.png`, a file ID the manifest doesn't name, or one not in the blob store is 404
+  `art_not_found`, so no visitor can read another blob.
 
-The `v` value is the first 16 hex digits of the PNG's SHA-256, so a re-export changes the URL; the route re-reads each
-hash at most every five minutes, so an upload shows in the listing within that time. The browser loads portraits from
-the API's origin, so the web rules and the Content-Security-Policy gain no host for them.
+Each listed URL is a path on the API's own origin, `/v1/art/files/<fdid>.png?v=<hash>`, null (or, for spells, left
+out) until its file is in the index; the hash comes from the index, so a changed image changes the URL. The routes
+read the index at most every five minutes and never hash PNGs themselves, so an upload shows without a restart. A
+missing or malformed index means nothing is stored, with one warning in the log. Listings are cacheable for an hour.
+The attribution reads: "Game art is the property of Blizzard Entertainment, Inc. KhadBot is not affiliated with or
+endorsed by Blizzard Entertainment."
 
-The web app draws both (`components/shared/boss-art.tsx`): it reads the listing once per session, matches a boss by `encounter_id`,
-prefixes the API base to `portrait_url` and uses `thumbnail_url` as is. Either image falls back on a null URL or a load error
-(a neutral square for a thumbnail, nothing for a portrait), and both have `alt=""` because the boss's name is always beside
-them. The `attribution` line is shown at the foot of each screen that draws art (the Raids page, the pull page and the
-opening-a-pull screen), once the listing holds any art.
-
-Thumbnail URLs are resolved lazily on the first listing request, through `BlizzardClient`, four lookups at a time, and
-kept in the API process's memory for a day (no table, no refresh job; the 30-day limit holds because a process's
-cache never lives that long). A failed or empty lookup leaves that thumbnail out and
-is remembered for five minutes (a 429's `Retry-After` extends that, up to an hour) so Blizzard is not asked on every
-request; it never fails the route. A URL that is not `https` is dropped. The attribution reads: "Game art is the
-property of Blizzard Entertainment, Inc. KhadBot is not affiliated with or endorsed by Blizzard Entertainment."
+The web app reads each listing once per session and prefixes the API base to every path
+(`components/shared/boss-art.tsx`: `useBossArt` by `encounter_id`, `useSpellIconUrls` by spell ID). Every image falls
+back on a missing URL or a load error: a neutral square for a thumbnail, nothing for a portrait, the spell's initials
+for a cooldown marker. Images have `alt=""` because a name is always beside them. The `attribution`
+line is shown at the foot of each screen that draws art (the Raids page, the pull page and the opening-a-pull screen),
+once a listing it reads holds any art; the pull page counts spell icons too.
 
 Size: 7 to 12 KB a portrait, 3 to 8 KB an icon, 2.6 MB for the whole manifest (`upload_art.py`, above), inside
 R2's free storage, and browsers cache each image, so the cost is nil at this scale
-(https://developers.cloudflare.com/r2/pricing/, as of 2026-11). A public
-bucket would need a custom domain on Cloudflare (`r2.dev` is rate-limited and not for production,
+(https://developers.cloudflare.com/r2/pricing/, as of 2026-11). A public bucket would need a custom domain on
+Cloudflare (`r2.dev` is rate-limited and not for production,
 https://developers.cloudflare.com/r2/buckets/public-buckets/); the route can return such a URL later instead.
 
 ### Terms
@@ -196,10 +196,12 @@ Logs, Wowhead, Raider.IO and warcraft.wiki.gg show the same images. KhadBot show
 - Kept out of git.
 - Pages that show them name Blizzard as the source, and they come down if Blizzard asks.
 
-## Boss thumbnails, spell icons, raid and class images: Blizzard's Game Data API
+## Raid and class images: Blizzard's Game Data API
 
-`khadbot.blizzard.BlizzardClient` makes the two calls KhadBot uses (an achievement's and a spell's `icon` asset), for
-the art listings. The facts marked "probed" come from live calls against namespace `static-12.1.5_70077-us`.
+No art uses it now: the art routes serve the manifest's client files instead, which also cover boss spells and
+portraits the API lacks. `khadbot.blizzard.BlizzardClient` (an achievement's and a spell's `icon` asset) is kept for
+what only the API offers, raid tiles and class and spec icons (`docs/follow-ups.md` asks whether to keep it). The facts
+marked "probed" come from live calls against namespace `static-12.1.5_70077-us`.
 
 Sources: the endpoint list at https://develop.battle.net/documentation/world-of-warcraft/game-data-apis, the guides
 at https://community.developer.battle.net/documentation/guides/getting-started and
@@ -215,20 +217,16 @@ https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizza
   `grant_type=client_credentials`), which gives a bearer token for these public endpoints.
 - **The client is the maintainer's:** a Battle.net account with an authenticator, the API terms accepted, and a
   client registered in the developer portal. Its ID and secret are the settings `BLIZZARD_CLIENT_ID` and
-  `BLIZZARD_CLIENT_SECRET` (and `BLIZZARD_REGION`, default `us`); hosted mode takes them as secrets. With either
-  empty there is no client and no Blizzard art, never an error at start. A token lasts 24 hours
-  (probed).
+  `BLIZZARD_CLIENT_SECRET` (and `BLIZZARD_REGION`, default `us`), optional and read by nothing the API serves now.
+  With either empty there is no client, never an error at start. A token lasts 24 hours (probed).
 - Limits: 36,000 requests an hour per client and 100 a second. Over the hourly quota service slows; over the
-  per-second limit the API answers 429 until the next second. An API process makes one token request and one
-  lookup per registry boss a day when each answers (ten for The Venomous Abyss, read from the API's request log
-  on the local stack).
+  per-second limit the API answers 429 until the next second.
 
 ### Terms
 
 - Allowed: use the key in a registered application, and distribute the Data to end users for their personal use
   through it.
-- **At most 30 days.** Nothing obtained through the APIs may be kept longer than 30 days. KhadBot keeps resolved
-  image URLs, never images, and refreshes them before 30 days.
+- **At most 30 days.** Nothing obtained through the APIs may be kept longer than 30 days.
 - **No premium features.** Applications may not offer paid versions or charge for features that use the API, so
   anything that shows Blizzard Data stays outside any future paid tier.
 - Name Blizzard as the source of the Data, without implying endorsement; no Blizzard trademark in the application's
@@ -241,11 +239,11 @@ https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizza
 
 | Image | Endpoint (namespace `static-{region}`) | Notes |
 |---|---|---|
-| Boss thumbnail | `GET /data/wow/media/achievement/{achievementId}` of the boss's `Mythic: <boss>` achievement | `icon` asset, 56×56 JPG, `/us/icons/56/<fileId>.jpg`, the only size (probed) |
+| Achievement icon | `GET /data/wow/media/achievement/{achievementId}` | `icon` asset, 56×56 JPG, `/us/icons/56/<fileId>.jpg`, the only size (probed) |
 | Raid image | `GET /data/wow/media/journal-instance/{journalInstanceId}` | `tile` asset, `/us/zones/<raid-slug>-small.jpg` (probed) |
 | Class icon | `GET /data/wow/media/playable-class/{playableClassId}`; specs: `GET /data/wow/media/playable-specialization/{specId}` | Class IDs from `GET /data/wow/playable-class/index`; about 13 calls |
 | Boss render | `GET /data/wow/journal-encounter/{id}` lists `creatures`, each with `creature_display.id`; `GET /data/wow/media/creature-display/{id}` gives a `zoom` render | 600×600 JPG of the whole model, small, on flat dark grey (probed). Not the journal portrait; unused |
-| Cooldown spell icon | `GET /data/wow/media/spell/{spellId}` | `icon` asset, 56×56 JPG, `/us/icons/56/<fileId>.jpg`, the only size. Player spells only: every encounter file's icon and damage-window ability answers 404, and so does `GET /data/wow/spell/{id}` (probed, 215 mechanic and 11 window IDs). Every cooldown-file spell has one: entries are player spells, and a logged cast ID such as Metamorphosis's 200166 (`cast_spell_ids`) is not in the API |
+| Spell icon | `GET /data/wow/media/spell/{spellId}` | `icon` asset, 56×56 JPG, `/us/icons/56/<fileId>.jpg`, the only size. Player spells only: every encounter file's icon and damage-window ability answers 404, and so does `GET /data/wow/spell/{id}` (probed, 215 mechanic and 11 window IDs) |
 
 - **Encounter mapping.** A journal encounter ID is not WCL's encounter ID. WCL's `Encounter` type has `journalID`
   (`docs/wcl/search.md`, "Fields"), which gives the mapping; it goes into the boss art registry, `null` with
@@ -256,28 +254,12 @@ https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizza
   description. `GET /data/wow/achievement-category/index` names one "<expansion> Raid" category per expansion, and that
   category lists a `Mythic: <journal encounter name>` achievement for each boss (probed), so a script proposes each ID
   by name and a person confirms it into the boss art registry.
-- **Media URLs.** The media endpoints return URLs on `render.worldofwarcraft.com`, which need no credential, so the
-  browser loads them with `<img src>` once the server has resolved them (probed). The web rules name the host as their
-  second exception.
-
-### How it works
-
-1. `GET /v1/art/encounters` resolves each registry boss's achievement icon URL through `BlizzardClient` on the
-   maintainer's client credential and keeps it in memory (see "Serving them"). `GET /v1/art/spells` does the same
-   for every spell in the cooldown files, eight lookups at a time, and lists only the spells that have an icon; it
-   looks up no other ID, so a visitor can't make the API ask Blizzard about arbitrary spells. Its first call after a
-   start makes one lookup per cooldown spell. Raid tiles and class icons are not built.
-2. The API serves the URL as JSON; it stores and proxies no Blizzard image.
-3. The browser hotlinks the URL and falls back when there is none.
-4. Pages that show Blizzard Data show the response's `attribution` line. The pull page's line also appears when
-   only spell icons are drawn.
+- **Media URLs.** The media endpoints return URLs on `render.worldofwarcraft.com`, which need no credential (probed).
 
 ### Without them
 
 - Boss portraits and raid images: nothing in their place.
 - Class icons: class colours on player names (`GET /v1/reports/{code}/players`).
-- Boss thumbnails on the rail and the opening-a-pull tile: a neutral square.
-- Cooldown markers: the spell's initials, also when the image fails to load.
 
 ## The art manifest: wago.tools client files
 

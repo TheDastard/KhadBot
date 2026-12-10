@@ -2,10 +2,10 @@
 api/boss_art.py
 
 The boss art registry: ``config/registries/boss_art.yaml``, one entry per raid boss keyed by WCL encounter ID, holding the
-references the art routes need (the journal encounter ID, the journal portrait's file name, the Mythic kill achievement
-ID) and ``verified``, whether a person confirmed them. ``load_boss_art`` loads and checks the file; a malformed file
-stops the caller (``ConfigurationError``), as the server list does. ``portrait_key`` is the one definition of where a
-converted portrait lives in the blob store, shared by the upload script and the route that serves it.
+art references (the journal encounter ID and the Mythic kill achievement ID, which the art routes look up in the art
+manifest; the journal portrait's file name, which only the portrait upload script reads) and ``verified``, whether a
+person confirmed them. ``load_boss_art`` loads and checks the file; a malformed file stops the caller
+(``ConfigurationError``), as the server list does. ``portrait_key`` is where that script stores a converted portrait.
 """
 
 from __future__ import annotations

@@ -14,9 +14,9 @@ export interface paths {
         /**
          * List Encounter Art
          * @description The art of every raid boss in the registry, in registry order, with the attribution line to show beside it. Public:
-         *     the art is the same for everyone, and signed-out visitors see it too. Each boss's `portrait_url` is a path on this
-         *     API's origin (null until its portrait is uploaded) and `thumbnail_url` a Blizzard image URL (null without Blizzard
-         *     credentials or when Blizzard could not answer); the web app draws its fallback for a null. Cacheable for an hour.
+         *     the art is the same for everyone, and signed-out visitors see it too. Each boss's `portrait_url` and
+         *     `thumbnail_url` are paths on this API's origin (`GET /v1/art/files/{filename}`), each null until that image is
+         *     uploaded; the web app draws its fallback for a null. Cacheable for an hour.
          */
         get: operations["list_encounter_art_v1_art_encounters_get"];
         put?: never;
@@ -27,7 +27,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/art/portraits/{filename}": {
+    "/v1/art/files/{filename}": {
         parameters: {
             query?: never;
             header?: never;
@@ -35,11 +35,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Portrait
-         * @description One boss portrait by file name (`<portrait>.png`, as in a `portrait_url`), the PNG stored in the blob store. Public.
-         *     Served with a year-long immutable cache: the `v` hash in the listing's URL changes when the image does.
+         * Get Art File
+         * @description One game image by client file ID (`<file ID>.png`, as in the paths `GET /v1/art/encounters` and
+         *     `GET /v1/art/spells` list), a PNG. Public. Served with a year-long immutable cache: the `v` hash in a listed path
+         *     changes when the image does.
          */
-        get: operations["get_portrait_v1_art_portraits__filename__get"];
+        get: operations["get_art_file_v1_art_files__filename__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -57,11 +58,11 @@ export interface paths {
         };
         /**
          * List Spell Icons
-         * @description Icon URLs of the spells in the cooldown files (`GET /v1/cooldowns`), by spell ID, with the attribution line to
-         *     show beside them. Public. A spell is left out while it has no icon (Blizzard has none, or could not answer), and
-         *     without Blizzard credentials the map is empty; the web app draws its fallback for a missing spell. Boss spells are
-         *     never listed: Blizzard serves no media for them. The first call after the API starts can take a few seconds while
-         *     the icons are looked up. Cacheable for an hour.
+         * @description Icon paths, by spell ID, of the spells KhadBot draws icons for: the cooldown files' spells (`GET /v1/cooldowns`)
+         *     and the abilities whose icons stand for encounter mechanics (`icon_ability_id` in `GET /v1/encounters/{id}/names`),
+         *     boss spells included, with the attribution line to show beside them. Public. Each value is a path on this API's
+         *     origin (`GET /v1/art/files/{filename}`); a spell is left out until its icon is uploaded, and the web app draws its
+         *     fallback for a missing spell. Cacheable for an hour.
          */
         get: operations["list_spell_icons_v1_art_spells_get"];
         put?: never;
@@ -1106,12 +1107,12 @@ export interface components {
             name: string;
             /**
              * Portrait Url
-             * @description Path on this API's own origin of the journal portrait (a 128 by 64 PNG), ending in `?v=` and a hash of the image, so a re-export changes the URL. Null when no portrait is registered or uploaded.
+             * @description Path on this API's own origin of the boss's journal portrait (a 128 by 64 PNG), ending in `?v=` and a hash of the image, so a changed image changes the URL. Null when the boss has no portrait or it is not uploaded.
              */
             portrait_url?: string | null;
             /**
              * Thumbnail Url
-             * @description Absolute URL of the boss's Mythic kill achievement icon (a 56 by 56 JPG) on Blizzard's image host; the browser loads it directly. Null when the API has no Blizzard credentials, Blizzard could not answer, or the boss has no registered achievement.
+             * @description Path on this API's own origin of the boss's Mythic kill achievement icon (a 64 by 64 PNG), ending in `?v=` and a hash of the image. Null when the boss has no registered achievement, the achievement has no icon, or it is not uploaded.
              */
             thumbnail_url?: string | null;
         };
@@ -2563,7 +2564,7 @@ export interface components {
         };
         /**
          * SpellIconList
-         * @description Icon URLs of the cooldown files' spells that have one now.
+         * @description Icon paths of the spells KhadBot draws icons for (cooldowns and mechanic icon abilities) that are uploaded now.
          */
         SpellIconList: {
             /**
@@ -2573,7 +2574,7 @@ export interface components {
             attribution: string;
             /**
              * Icons
-             * @description Absolute URL of each spell's icon (a 56 by 56 JPG on Blizzard's image host; the browser loads it directly), by the game's spell ID. A spell with no icon now is left out.
+             * @description Path on this API's own origin of each spell's icon (a 64 by 64 PNG), ending in `?v=` and a hash of the image, by the game's spell ID. A spell whose icon is not uploaded is left out.
              */
             icons: {
                 [key: string]: string;
@@ -2804,7 +2805,7 @@ export interface operations {
             };
         };
     };
-    get_portrait_v1_art_portraits__filename__get: {
+    get_art_file_v1_art_files__filename__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -2815,7 +2816,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The portrait, a PNG */
+            /** @description The image, a PNG */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2824,7 +2825,7 @@ export interface operations {
                     "image/png": unknown;
                 };
             };
-            /** @description No such portrait in the registry, or not uploaded (art_not_found) */
+            /** @description Not `<file ID>.png`, a file ID no art listing names, or not uploaded (art_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;

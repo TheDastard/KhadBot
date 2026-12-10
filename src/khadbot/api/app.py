@@ -46,8 +46,9 @@ from fastapi.responses import JSONResponse
 
 from khadbot import wiring
 from khadbot.api.abilities import router as abilities_router
-from khadbot.api.art import SPELL_ICON_CONCURRENCY, ArtService, IconSource, IconUrlCache
+from khadbot.api.art import ArtService
 from khadbot.api.art import router as art_router
+from khadbot.api.art_files import ArtFiles, load_art_files
 from khadbot.api.boss_art import BossArt, load_boss_art
 from khadbot.api.deps import ReportDirectory
 from khadbot.api.names import router as names_router
@@ -56,8 +57,7 @@ from khadbot.api.request_log import REQUEST_ID_HEADER, RequestLog
 from khadbot.api.routes import router
 from khadbot.api.schemas import API_VERSION, Features
 from khadbot.api.views import ApiContext, ApiError
-from khadbot.blizzard import BlizzardClient
-from khadbot.config import ApiConfig, AuthConfig, BlizzardConfig, EncounterConfig
+from khadbot.config import ApiConfig, AuthConfig, EncounterConfig
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.findings import FindingsStore
 from khadbot.storage import BlobStore, local_blob_store
@@ -83,7 +83,7 @@ def create_app(
     reports: ReportDirectory | None = None,
     budget: BudgetManager | None = None,
     boss_art: Mapping[int, BossArt] | None = None,
-    icon_source: IconSource | None = None,
+    art_files: ArtFiles | None = None,
 ) -> FastAPI:
     """
     The dashboard API over ``data`` and ``findings``.
@@ -107,10 +107,9 @@ def create_app(
     it; no entry point serves it.
 
     The game art routes (``api/art.py``) are always mounted. ``boss_art`` is the registry (default
-    ``config/registries/boss_art.yaml``, loaded here so a malformed file stops the app) and ``icon_source`` what
-    resolves a boss's thumbnail URL and a cooldown spell's icon URL (default a ``BlizzardClient`` from the
-    ``BLIZZARD_*`` settings, none without credentials, and then there are no thumbnails and no spell icons). The spell
-    icons are those of ``data``'s cooldown files.
+    ``config/registries/boss_art.yaml``) and ``art_files`` the art manifest (default
+    ``config/registries/art_files.yaml``), both loaded here so a malformed file stops the app; the images themselves
+    are read from ``blobs``.
 
     Raises:
         ValueError: ``jobs``, ``reports`` or ``budget`` without ``auth``: only the hosted API has users to own them.
@@ -125,30 +124,19 @@ def create_app(
     if findings is None:
         findings = wiring.local_findings_store(root)
 
-    owned_blizzard = BlizzardClient.from_config(BlizzardConfig()) if icon_source is None else None
-    source = icon_source or owned_blizzard
-    encounter_data = data
     art = ArtService(
         boss_art if boss_art is not None else load_boss_art(),
+        art_files if art_files is not None else load_art_files(),
         blobs,
-        IconUrlCache(source.achievement_icon_url if source else None, kind="thumbnail"),
-        spell_icons=IconUrlCache(
-            source.spell_icon_url if source else None, kind="spell icon", concurrency=SPELL_ICON_CONCURRENCY
-        ),
-        spell_ids=lambda: (c.spell_id for r in encounter_data.cooldown_registries() for c in r.cooldowns),
     )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        try:
-            if jobs is None:
-                yield
-                return
-            async with jobs.open():  # the queue's own connection pool lives as long as the app
-                yield
-        finally:
-            if owned_blizzard is not None:
-                await owned_blizzard.aclose()
+        if jobs is None:
+            yield
+            return
+        async with jobs.open():  # the queue's own connection pool lives as long as the app
+            yield
 
     app = FastAPI(
         title="KhadBot Dashboard API",
@@ -198,7 +186,7 @@ def create_app(
     offered: dict[str, bool] = {}
     app.include_router(router)
     app.include_router(abilities_router)  # report abilities with WCL's icon names (api/abilities.py)
-    app.include_router(art_router)  # boss portraits and thumbnail URLs (api/art.py): public
+    app.include_router(art_router)  # game art listings and images (api/art.py): public
     app.include_router(names_router)  # display names, cooldowns and players (api/names.py): read routes
     if auth is not None:
         from khadbot.auth.routes import mount  # hosted only: loads the crypto library

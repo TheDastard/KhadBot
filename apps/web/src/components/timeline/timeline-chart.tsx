@@ -15,7 +15,7 @@
 // and a mechanic marker's tooltip is the mechanic's card (the cooldown card's look) when the encounter file
 // describes it. `mechanics` gives the facts; without it the labels and markers show names only.
 //
-// A cooldown marker draws its spell's icon from `GET /v1/art/spells` (a Blizzard image URL), read once here and
+// A cooldown marker draws its spell's icon from `GET /v1/art/spells` (served by the KhadBot API), read once here and
 // passed down; without one, or when the image fails to load, it shows the spell's initials.
 //
 // Deaths closer together than a marker's width stack into rows of the death lane (markers.ts), which grows to fit
@@ -47,10 +47,9 @@ import {
 import { createPortal } from "react-dom";
 
 import { IconFallback } from "@/components/shared/ability-name";
-import { useImageFailed } from "@/components/shared/boss-art";
+import { useImageFailed, useSpellIconUrls } from "@/components/shared/boss-art";
 import { MechanicIcon, MechanicTooltip, hasMechanicTip, type MechanicFacts } from "@/components/shared/mechanic-tip";
 import type { TimeWindow } from "@/lib/focus";
-import { useSpellIcons } from "@/lib/queries";
 import { formatClockTenths } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -218,7 +217,7 @@ export interface TimelineChartProps {
 }
 
 export default function TimelineChart(props: TimelineChartProps) {
-  const icons = useSpellIcons().data?.icons;
+  const icons = useSpellIconUrls();
   const { code, model, durationMs, cutoffMs, phases, selectedRef: urlRef, zoom, onZoom, mechanics } = props;
   const { ordered, rows } = model;
   // A click or Escape shows at once; the URL catches up and then wins.

@@ -256,3 +256,18 @@ on down the list."
 In the validation paragraph, replace "repeating phases form one run at the end of each difficulty's phase list"
 with "repeating phases form one run of each difficulty's phase list", add `npc_aura_applied` to its triggers, and
 add "`npc_aura_applied` needs `ability_id` and `npc_game_id`; `npc_game_id` is rejected on every other trigger".
+
+## art/serve
+
+### Web portal plan 4.2: API surface, art routes
+
+The plan's 4.2 table lists no art routes. Add these three rows after `GET /v1/reports/{code}/players`:
+
+| Endpoint | Returns | When |
+|---|---|---|
+| `GET /v1/art/encounters` | `EncounterArtList {attribution, encounters: EncounterArt[]}`, one entry per boss in `config/registries/boss_art.yaml`, in registry order; `EncounterArt {encounter_id, name, portrait_url, thumbnail_url}`. Both URLs are paths on the API's own origin, `/v1/art/files/<fdid>.png?v=<hash>`: the journal portrait (128 by 64 PNG) and the Mythic kill achievement icon (64 by 64 PNG), each null until uploaded. Public, `Cache-Control: public, max-age=3600`. | Built |
+| `GET /v1/art/spells` | `SpellIconList {attribution, icons}`: spell ID to an icon path on the API's origin (64 by 64 PNG, same form), for the cooldown files' spells and the encounter mechanics' icon abilities, boss spells included; a spell is left out until its icon is uploaded. Public, cacheable for an hour. | Built |
+| `GET /v1/art/files/{fdid}.png` | One stored game image (a client file converted to PNG), `Cache-Control: public, max-age=31536000, immutable`. 404 `art_not_found` for a name that is not `<digits>.png`, a file ID the art manifest (`config/registries/art_files.yaml`) doesn't name, or one not uploaded. Public. | Built |
+
+Every image comes from the private bucket through these routes; the browser loads no Blizzard image host, and
+Wowhead's tooltip script stays the only third-party host. No `GET /v1/art/portraits/{name}.png` route exists.

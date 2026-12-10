@@ -1,15 +1,15 @@
 // apps/web/src/components/shared/boss-art.tsx
 //
-// Boss art: the 2:1 journal portrait (served by the KhadBot API) and the square kill-achievement thumbnail (a Blizzard
-// image URL the API resolves), plus the attribution line that goes wherever game art is drawn (docs/game-art.md); the
-// pull page's line also counts the cooldown spell icons (`GET /v1/art/spells`).
+// Game art served by the KhadBot API (docs/game-art.md): the boss's 2:1 journal portrait and square kill-achievement
+// thumbnail, the spell icons, and the attribution line that goes wherever game art is drawn; the pull page's line also
+// counts the spell icons (`GET /v1/art/spells`). Every image is a path on the API's origin, made absolute by `artUrl`.
 // `useBossArt(encounterId)` finds a boss's URLs in the one cached `GET /v1/art/encounters` listing, by WCL's encounter
-// ID. Both components are drawn beside the boss's name, so their `alt` is empty. Every image has a fallback: a
+// ID; `useSpellIconUrls()` gives the spell icons' URLs by spell ID. Both components are drawn beside the boss's name, so their `alt` is empty. Every image has a fallback: a
 // thumbnail is a neutral square and a portrait is nothing, on no URL and on a load error alike.
 
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { apiBase } from "@/lib/api";
 import { useEncounterArt, useSpellIcons } from "@/lib/queries";
@@ -22,14 +22,14 @@ import { cn } from "@/lib/utils";
 export interface BossArt {
   /** Absolute URL of the 128 by 64 journal portrait, or undefined until it is uploaded. */
   portraitSrc: string | undefined;
-  /** The Blizzard kill-achievement icon's URL, or undefined without one. */
+  /** Absolute URL of the 64 by 64 kill-achievement icon, or undefined until it is uploaded. */
   thumbnailSrc: string | undefined;
 }
 
 const NO_ART: BossArt = { portraitSrc: undefined, thumbnailSrc: undefined };
 
-/** The API serves a portrait as a path on its own origin; the browser needs the whole address. */
-export function portraitUrl(path: string | null | undefined, base: string): string | undefined {
+/** The API serves every image as a path on its own origin; the browser needs the whole address. */
+export function artUrl(path: string | null | undefined, base: string): string | undefined {
   return path ? new URL(path, base).toString() : undefined;
 }
 
@@ -38,7 +38,26 @@ export function useBossArt(encounterId: number | null | undefined): BossArt {
   const art = useEncounterArt();
   const found = encounterId == null ? undefined : art.data?.encounters.find((e) => e.encounter_id === encounterId);
   if (!found) return NO_ART;
-  return { portraitSrc: portraitUrl(found.portrait_url, apiBase()), thumbnailSrc: found.thumbnail_url ?? undefined };
+  const base = apiBase();
+  return { portraitSrc: artUrl(found.portrait_url, base), thumbnailSrc: artUrl(found.thumbnail_url, base) };
+}
+
+/**
+ * Absolute icon URLs by spell ID (as a string) from the one cached `GET /v1/art/spells` listing; undefined until it
+ * is read. A spell missing from it keeps its fallback. `enabled` false skips the request.
+ */
+export function useSpellIconUrls(enabled = true): Record<string, string> | undefined {
+  const icons = useSpellIcons(enabled).data?.icons;
+  return useMemo(() => {
+    if (!icons) return undefined;
+    const base = apiBase();
+    const out: Record<string, string> = {};
+    for (const [spell, path] of Object.entries(icons)) {
+      const url = artUrl(path, base);
+      if (url) out[spell] = url;
+    }
+    return out;
+  }, [icons]);
 }
 
 // ----------------------------------------------------------------------------------------------------------------

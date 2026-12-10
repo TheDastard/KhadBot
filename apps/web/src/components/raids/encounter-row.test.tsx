@@ -18,7 +18,7 @@ const GROUP: NightGroup = {
 
 describe("EncounterRow portrait", () => {
   it("draws the 48 by 24 portrait beside the name when it has a URL", () => {
-    render(<EncounterRow code="ABC" group={GROUP} portraitSrc="http://api/v1/art/portraits/Ulatek.png?v=1" />);
+    render(<EncounterRow code="ABC" group={GROUP} portraitSrc="http://api/v1/art/files/7966634.png?v=1" />);
     const img = screen.getByTestId("boss-portrait");
     expect(img.getAttribute("width")).toBe("48");
     expect(img.getAttribute("height")).toBe("24");

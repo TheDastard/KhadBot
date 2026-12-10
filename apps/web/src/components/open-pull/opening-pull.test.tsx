@@ -135,7 +135,7 @@ describe("a log the visitor can't read", () => {
 });
 
 describe("boss art on the tile", () => {
-  const SRC = "https://render.worldofwarcraft.com/us/icons/56/1.jpg";
+  const SRC = "http://localhost:8000/v1/art/files/7966624.png?v=ab";
 
   it("fills the tile with the thumbnail and shows the attribution line", () => {
     show({ kind: "loading" }, { thumbnailSrc: SRC, attribution: "Boss art is the property of Blizzard Entertainment, Inc." });

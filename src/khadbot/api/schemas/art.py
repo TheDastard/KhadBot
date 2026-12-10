@@ -2,7 +2,8 @@
 api/schemas/art.py
 
 ``GET /v1/art/encounters``: each raid boss's art, as the web app draws it (a journal portrait and a kill-achievement
-thumbnail) and the attribution line that goes with it. ``GET /v1/art/spells``: the cooldown spells' icon URLs.
+thumbnail) and the attribution line that goes with it. ``GET /v1/art/spells``: the icon paths of the cooldown spells
+and the mechanic icon abilities. Every image is a PNG served by ``GET /v1/art/files/{filename}``.
 """
 
 from __future__ import annotations
@@ -17,14 +18,15 @@ class EncounterArt(BaseModel):
     name: str = Field(description="The boss's name as WCL spells it")
     portrait_url: str | None = Field(
         default=None,
-        description="Path on this API's own origin of the journal portrait (a 128 by 64 PNG), ending in `?v=` and a "
-        "hash of the image, so a re-export changes the URL. Null when no portrait is registered or uploaded.",
+        description="Path on this API's own origin of the boss's journal portrait (a 128 by 64 PNG), ending in `?v=` "
+        "and a hash of the image, so a changed image changes the URL. Null when the boss has no portrait or it is not "
+        "uploaded.",
     )
     thumbnail_url: str | None = Field(
         default=None,
-        description="Absolute URL of the boss's Mythic kill achievement icon (a 56 by 56 JPG) on Blizzard's image "
-        "host; the browser loads it directly. Null when the API has no Blizzard credentials, Blizzard could not "
-        "answer, or the boss has no registered achievement.",
+        description="Path on this API's own origin of the boss's Mythic kill achievement icon (a 64 by 64 PNG), "
+        "ending in `?v=` and a hash of the image. Null when the boss has no registered achievement, the achievement "
+        "has no icon, or it is not uploaded.",
     )
 
 
@@ -36,10 +38,10 @@ class EncounterArtList(BaseModel):
 
 
 class SpellIconList(BaseModel):
-    """Icon URLs of the cooldown files' spells that have one now."""
+    """Icon paths of the spells KhadBot draws icons for (cooldowns and mechanic icon abilities) that are uploaded now."""
 
     attribution: str = Field(description="The line to show wherever this art is drawn, naming Blizzard as its source")
     icons: dict[int, str] = Field(
-        description="Absolute URL of each spell's icon (a 56 by 56 JPG on Blizzard's image host; the browser loads "
-        "it directly), by the game's spell ID. A spell with no icon now is left out."
+        description="Path on this API's own origin of each spell's icon (a 64 by 64 PNG), ending in `?v=` and a hash "
+        "of the image, by the game's spell ID. A spell whose icon is not uploaded is left out."
     )

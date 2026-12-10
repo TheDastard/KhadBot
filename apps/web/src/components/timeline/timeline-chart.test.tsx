@@ -10,6 +10,7 @@ import TimelineChart from "./timeline-chart";
 
 const spellIcons = vi.hoisted(() => ({ data: undefined as { icons: Record<string, string> } | undefined }));
 vi.mock("@/lib/queries", () => ({ usePlayers: () => ({ data: undefined }), useSpellIcons: () => spellIcons }));
+vi.mock("@/lib/api", () => ({ apiBase: () => "http://localhost:8000" }));
 
 afterEach(cleanup);
 
@@ -186,11 +187,11 @@ describe("TimelineChart cooldown icons", () => {
     expect(cooldown().querySelector("img")).toBeNull();
   });
 
-  it("draws the spell's icon from the listing, and the initials again when it fails to load", () => {
-    spellIcons.data = { icons: { "1": "https://render.worldofwarcraft.com/us/icons/56/1.jpg" } };
+  it("draws the spell's icon from the listing on the API's origin, and the initials again when it fails to load", () => {
+    spellIcons.data = { icons: { "1": "/v1/art/files/135928.png?v=ab" } };
     setup();
     const img = cooldown().querySelector("img")!;
-    expect(img.getAttribute("src")).toBe("https://render.worldofwarcraft.com/us/icons/56/1.jpg");
+    expect(img.getAttribute("src")).toBe("http://localhost:8000/v1/art/files/135928.png?v=ab");
     expect(img.getAttribute("alt")).toBe("");
     expect(cooldown().dataset.art).toBe("image");
     act(() => {

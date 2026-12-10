@@ -172,6 +172,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   `defensive_cooldowns_active` to `WindowMarker`.
 - **Wowhead script on a client-rendered page.** Confirm `WH.Tooltips.refreshLinks(element)` and the CSP hosts in a
   browser.
+- **Unused Blizzard client.** Game art no longer uses Blizzard's Game Data API (`docs/game-art.md`). Review
+  removing the `blizzard` package and its tests, `BlizzardConfig` and the `BLIZZARD_*` settings (`.env.example`,
+  `docs/hosting/configuration.md`), its import-linter layer and `CLAUDE.md` mention, and the `blizzard` commit tag;
+  keep it only if raid tiles or class and spec icons are wanted from it.
 
 ## Web dashboard
 
@@ -183,18 +187,17 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Not deployed.** Add the web app as its own service with the deploy pipeline (`NEXT_PUBLIC_API_BASE` per
   environment, its origin in `KHADBOT_WEB_ORIGINS`, `NEXT_PUBLIC_SENTRY_DSN` once a tracker is chosen, with
   `NEXT_PUBLIC_KHADBOT_ENV` and `NEXT_PUBLIC_KHADBOT_VERSION` matching the API's), and a
-  Content-Security-Policy with the hosts in `docs/game-art.md` (the Wowhead hosts and `render.worldofwarcraft.com`
-  for `img-src`) and the error tracker's ingest host in `connect-src`.
+  Content-Security-Policy with the hosts in `docs/game-art.md` (the Wowhead hosts) and the error tracker's ingest
+  host in `connect-src`.
 - **"So busy nights mean less waiting"** is left out of the sign-in copy until WCL's user points are on; restore it
   then.
 - **Fonts cover Latin only.** Add `latin-ext` and `cyrillic` subsets if players notice.
 - **The long-pull e2e tests don't run in CI** (`H7z1fqDXjRTFnbtg:15` is 126 MB of LFS). Fetch it in CI or record a
   smaller pull with deaths past the cutoff.
 - **The pull rail lists only loaded pulls** until the night overview exists.
-- **Mechanic and window icons are neutral squares**: Blizzard's API has no boss spells (`docs/game-art.md`). The
-  game client's own art export writes `Interface\ICONS\*.blp`; uploaded and served like the portraits, keyed by
-  WCL's `ReportAbility.icon` name, it would cover them. Window markers also lack an ability ID; cooldown markers
-  overlap on long pulls; no range zoom.
+- **Mechanic and window icons are neutral squares.** `GET /v1/art/spells` lists the mechanics' icon abilities, but
+  the web app doesn't draw them yet. Window markers also lack an ability ID; cooldown markers overlap on long pulls;
+  no range zoom.
 - **Mechanic panel gaps**: no strip of the pull; aura and cast rules' failures are in no cluster (needs
   `failure_rows`); `MechanicCluster` has no ref to its first hit; timeline mechanic markers carry no `blamed` or
   `blame_state`, so their card can't say who was charged.
