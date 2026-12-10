@@ -23,6 +23,7 @@ CONFIG_DIR = PACKAGE_DIR.parents[1] / "config"  # the authored encounter files a
 RELOAD_DEBOUNCE_MS = 500
 LOCAL_COMMANDS = {"cli", "ingest", "digest", "test-session"}  # every command the hosted logging skips
 LOCAL_LOG_LEVEL = "WARNING"
+TEST_SESSION_MAX_HOURS = 168  # auth.dev_sessions.MAX_TTL, which this module can't import before the hosted group loads
 
 # ---------------------------------------------------------------------------
 # Subcommands
@@ -494,13 +495,31 @@ def build_parser() -> argparse.ArgumentParser:
     test_session.add_argument(
         "--reports", nargs="+", default=[], metavar="CODE", help="Report codes this user may read (all others 404)"
     )
-    test_session.add_argument("--hours", type=float, default=24, help="Session lifetime in hours (default: 24)")
+    test_session.add_argument(
+        "--hours",
+        type=_session_hours,
+        default=24,
+        help=f"Session lifetime in hours, above 0 and at most {TEST_SESSION_MAX_HOURS} (default: 24)",
+    )
     test_session.add_argument(
         "--storage-state", metavar="FILE", help="Write a Playwright storage-state file instead of printing the cookie"
     )
     test_session.add_argument("--domain", default="localhost", help="Cookie domain in the storage state")
     test_session.add_argument("--quiet", action="store_true", help="No summary on stderr")
     return parser
+
+
+def _session_hours(value: str) -> float:
+    """``test-session --hours``: a number above 0 and at most ``TEST_SESSION_MAX_HOURS``."""
+    try:
+        hours = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a number of hours") from None
+    if not 0 < hours <= TEST_SESSION_MAX_HOURS:  # also refuses nan and inf
+        raise argparse.ArgumentTypeError(
+            f"a test session lasts more than 0 and at most {TEST_SESSION_MAX_HOURS} hours (7 days), not {value}"
+        )
+    return hours
 
 
 def main(argv: Sequence[str] | None = None) -> None:

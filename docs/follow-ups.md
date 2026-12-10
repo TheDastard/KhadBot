@@ -233,7 +233,6 @@ The review's high and medium findings are fixed (HOST-17 to HOST-21 and WEB-21).
   4.3.0) and, under ESLint, `cross-spawn` <7.1.1 and `minimatch` <11.0.8; in production, a low `minimatch` advisory
   under `@sentry/nextjs` (fixed in 11.0.10). Upgrade them in the locks.
 - **Low.** Workflow actions and base images are pinned by tag; pin SHAs and digests with the deploy pipeline.
-- **Low.** `main.py test-session --hours` accepts any number and fails above 168 with the library's message.
 - **Low.** `visitor_queue_full` and `rate_limited` reuse `BudgetWaitBody`; split it at the next contract change.
 - **Low.** The "not plain-HTTP localhost" interlocks have run only in unit tests; confirm on staging.
 - **Low, suspected.** Record builds hold one API-wide lock; include it in the staging load test.

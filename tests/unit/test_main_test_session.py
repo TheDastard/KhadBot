@@ -36,6 +36,27 @@ def test_parses_arguments():
     assert (args.user, args.reports, args.hours, args.storage_state) == ("bob", ["A1", "B2"], 2, None)
 
 
+@pytest.mark.parametrize("hours", ["0", "-1", "168.5", "1000", "nan", "inf", "soon"])
+def test_refuses_a_lifetime_outside_one_week_with_its_own_message(hours, capsys):
+    with pytest.raises(SystemExit) as exc:
+        build_parser().parse_args(["test-session", "--hours", hours])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "--hours" in err and ("at most 168 hours" in err or "not a number" in err)
+
+
+@pytest.mark.parametrize(("hours", "parsed"), [("0.5", 0.5), ("168", 168.0)])
+def test_accepts_a_lifetime_up_to_one_week(hours, parsed):
+    assert build_parser().parse_args(["test-session", "--hours", hours]).hours == parsed
+
+
+def test_the_limit_is_the_session_modules():
+    from khadbot.auth.dev_sessions import MAX_TTL
+    from khadbot.main import TEST_SESSION_MAX_HOURS
+
+    assert MAX_TTL.total_seconds() == TEST_SESSION_MAX_HOURS * 3600
+
+
 def test_refuses_when_the_gate_is_off_before_opening_a_database(monkeypatch, capsys):
     monkeypatch.delenv("KHADBOT_TEST_SESSIONS", raising=False)
 

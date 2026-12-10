@@ -108,7 +108,7 @@ Playwright, offline work and multi-user checks need signed-in users without a Wa
 |---|---|
 | `--user NAME` | The test user, created on first use and reused after: 1 to 32 lowercase letters, digits or hyphens (default `dev`). Use several names to test access rules and "another user sees the same findings". |
 | `--reports CODE...` | Reports this user may read. Each is cached as readable for the user and as not public, so every other user and any visitor gets 404 without a Warcraft Logs call. The answers stand for `KHADBOT_ACCESS_RECHECK_S` and `KHADBOT_ACCESS_DENIED_RECHECK_S`; run the command again to renew them. |
-| `--hours N` | Session lifetime (default 24, at most 168). |
+| `--hours N` | Session lifetime (default 24; above 0 and at most 168, or the command stops with a usage error). |
 | `--storage-state FILE` | Write a Playwright `storageState` file holding the session cookie, and print nothing on stdout. The file is a live credential: keep it out of the repository. |
 | `--domain HOST` | The cookie's domain in that file (default `localhost`; browsers share it across ports, so it serves the web app and the API). |
 | `--quiet` | No summary on stderr. |
