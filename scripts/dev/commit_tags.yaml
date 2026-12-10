@@ -232,14 +232,19 @@ tags:
       - tests/unit/api/**
     subtags:
       art:
-        description: Boss art, its registry, the routes that serve it and the portrait upload
+        description: Boss and spell art, its registry and file manifest, the routes that serve it and the upload
         paths:
           - src/khadbot/api/art.py
+          - src/khadbot/api/art_files.py
           - src/khadbot/api/boss_art.py
           - src/khadbot/api/schemas/art.py
           - tests/unit/api/test_art.py
+          - tests/unit/api/test_art_files.py
           - tests/unit/api/test_boss_art.py
+          - config/registries/art_files.yaml
           - config/registries/boss_art.yaml
+          - scripts/data/build_art_manifest.py
+          - tests/unit/scripts/data/test_build_art_manifest.py
           - scripts/data/upload_boss_portraits.py
           - tests/unit/scripts/data/test_upload_boss_portraits.py
       raids:

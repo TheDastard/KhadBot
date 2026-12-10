@@ -115,6 +115,9 @@ The file name is an internal name (a creature type, a nickname), often not the b
 to its boss in the Adventure Guide and the registry records it. A boss may have no portrait of its own in the
 export; it then uses the fallback.
 
+The [art manifest](#the-art-manifest-wagotools-client-files) already records each registry boss's portrait by file
+ID, from the journal's own tables, so it needs no name matching.
+
 ### The registry and the upload
 
 `config/registries/boss_art.yaml` holds every raid boss's art references by WCL encounter ID: the journal encounter
@@ -270,6 +273,57 @@ https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizza
 - Boss thumbnails on the rail and the opening-a-pull tile: a neutral square.
 - Cooldown markers: the spell's initials, also when the image fails to load.
 
+## The art manifest: wago.tools client files
+
+`config/registries/art_files.yaml` maps every ID KhadBot draws art for to the game client file (FileDataID) holding
+the image: journal encounter ID to portrait, achievement ID to icon (the boss thumbnails), spell ID to icon. A null is
+an ID no build has a file for. It holds IDs only; the images never go in git. `khadbot.api.art_files.load_art_files`
+loads it and fails at load on a malformed file; the same module defines the blob keys converted files go under
+(`art/files/<fdid>.png`) and the index of uploaded files (`art/index.json`).
+
+### Source
+
+wago.tools publishes the client's tables and files and documents its API at https://wago.tools/apis:
+
+- `GET /db2/<Table>/csv?build=<build>`: a table as CSV; `GET /api/builds` lists each product's builds (`wow` is
+  live, `wowxptr` the PTR). `scripts/data/wago.py` reads them for the data scripts.
+- `GET /api/casc/<fdid>`: a client file by FileDataID, as raw bytes (BLP2 for images); `GET /api/info/<fdid>` gives
+  its `filename`.
+
+Which columns give the file, from the tables of build 12.1.7.71401:
+
+| Section | Table and column | Row |
+|---|---|---|
+| `portraits` | `JournalEncounterCreature.FileDataID` | The encounter's one row with a non-zero file (`OrderIndex` 0); for every Venomous Abyss boss it is the `UI-EJ-BOSS-<portrait>` file the boss art registry names |
+| `achievements` | `Achievement.IconFileID` | The achievement's row |
+| `spells` | `SpellMisc.SpellIconFileDataID` | The row with `DifficultyID` 0, else the lowest `DifficultyID` |
+
+Measured on that build (`build_art_manifest.py`'s cached tables, and `/api/casc` headers of six files):
+
+- A spell has one to seven `SpellMisc` rows, one per difficulty. 24 spells' rows disagree on the icon, none of them
+  one KhadBot draws; every spell in the manifest has a `DifficultyID` 0 row, and its rows agree, in this build and
+  PTR build 12.2.0.71371, so the row choice doesn't matter yet.
+- Spell and achievement icons are 64×64 BLP2 files under `interface/icons/` (about 3 to 7 KB); achievement icon IDs
+  come back from `/api/casc` like any other file. Portraits are 128×64 under `interface/encounterjournal/`.
+
+### Building and regenerating
+
+`uv run python scripts/data/build_art_manifest.py` rewrites the manifest. It looks up a fixed set of IDs, so no
+visitor can drive a lookup: every `journal_encounter_id` and `kill_achievement_id` in the boss art registry, every
+cooldown file's `spell_id` and every encounter file mechanic's icon ability. Each is looked up in the newest live
+build, then in the newest PTR build for what live lacks (PTR-only raids' abilities); `--live-build` and `--ptr-build`
+pin them, and the header records both. Tables are cached under `KHADBOT_DATA_DIR/wago/<build>/`. Output is sorted, so
+a rerun on the same builds changes nothing. Rerun it after adding a boss, a cooldown or a mechanic:
+`tests/unit/api/test_art_files.py` fails while the manifest lacks an ID and names the command.
+
+### Terms
+
+wago.tools has no terms of its own. The wago.io terms (https://wago.io/terms-of-service, last updated March 16th,
+2021) restrict republishing wago's own copyrighted material and allow personal non-commercial use; they say nothing
+on API use or game files. The files are Blizzard's art, read from data others published rather than extracted by
+KhadBot (DATA-8, DATA-9), and they are shown on the terms in [Boss portraits](#terms): free, credited, out of git,
+taken down on request.
+
 ## Faction mark
 
 No API offers a faction emblem: the guild crest endpoints (`/data/wow/media/guild-crest/border/{id}`,
@@ -311,8 +365,8 @@ SimulationCraft data and Wowhead already have here. Entries taken from it carry 
 confirm them and the logs stay the authority. Full journal text may be kept while a raid's encounter files are
 drafted, so a paraphrase doesn't change a mechanic's meaning: it lives only under `KHADBOT_DATA_DIR/journal/`
 (gitignored), never in git, encounter files or fixtures, which quote or summarise it in a line at most, and it is
-deleted once the raid's files are drafted. Images keep the terms in
-[Boss portraits](#terms) above. Each site's own terms still apply to how it is read.
+deleted once the raid's files are drafted. Images, wago.tools' client files among them
+([the art manifest](#the-art-manifest-wagotools-client-files)), keep the terms in [Boss portraits](#terms) above. Each site's own terms still apply to how it is read.
 
 ## Open questions
 
