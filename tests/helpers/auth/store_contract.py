@@ -193,3 +193,16 @@ class AuthStoreContract:
         later = NOW + timedelta(hours=1)
         store.put_public_access("PUB1", AccessRecord(readable=False, via=None, checked_at=later))
         assert store.get_public_access("PUB1") == AccessRecord(readable=False, via=None, checked_at=later)
+
+    def test_an_answer_keeps_its_stands_until_and_a_later_answer_replaces_it(self, store):
+        me = store.upsert_user(777, "Khadgar", NOW).id
+        until = NOW + timedelta(hours=24)
+        mine = AccessRecord(readable=True, via="user", checked_at=NOW, stands_until=until)
+        hidden = AccessRecord(readable=False, via=None, checked_at=NOW, stands_until=until)
+        store.put_access(me, "PRIV1", mine)
+        store.put_public_access("PRIV1", hidden)
+        assert store.get_access(me, "PRIV1") == mine
+        assert store.get_public_access("PRIV1") == hidden
+        later = NOW + timedelta(days=2)
+        store.put_public_access("PRIV1", AccessRecord(readable=True, via="app", checked_at=later))
+        assert store.get_public_access("PRIV1") == AccessRecord(readable=True, via="app", checked_at=later)

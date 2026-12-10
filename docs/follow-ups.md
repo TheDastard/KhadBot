@@ -211,8 +211,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   edit makes replay refuse the changed spec until the fixtures are recorded again (points); no e2e spec opens
   `H7z1fqDXjRTFnbtg` fights 10 and 15 in one request, so only unit tests replay a batch; `deploy/stack.env` has no
   replay settings.
-- **E2E reports turn public after five minutes** when the cached "not readable" mark expires; let a test session's
-  mark last its `--hours`.
 - **Not verified:** a real WCL sign-in through the dev loop; `dev:smoke` in CI.
 
 ## Security (code review, 2026-11)

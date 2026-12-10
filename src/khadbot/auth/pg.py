@@ -182,35 +182,40 @@ class PostgresAuthStore:
     def get_access(self, user_id: str, report_code: str) -> AccessRecord | None:
         with self._pool.connection() as conn:
             row = conn.execute(
-                "SELECT readable, via, checked_at FROM report_access WHERE user_id = %s AND report_code = %s",
+                "SELECT readable, via, checked_at, stands_until FROM report_access "
+                "WHERE user_id = %s AND report_code = %s",
                 (user_id, report_code),
             ).fetchone()
-        return AccessRecord(readable=row[0], via=row[1], checked_at=row[2]) if row else None
+        return AccessRecord(readable=row[0], via=row[1], checked_at=row[2], stands_until=row[3]) if row else None
 
     def put_access(self, user_id: str, report_code: str, record: AccessRecord) -> None:
         with self._pool.connection() as conn:
             conn.execute(
-                "INSERT INTO report_access (user_id, report_code, readable, via, checked_at) VALUES (%s, %s, %s, %s, %s) "
+                "INSERT INTO report_access (user_id, report_code, readable, via, checked_at, stands_until) "
+                "VALUES (%s, %s, %s, %s, %s, %s) "
                 "ON CONFLICT (user_id, report_code) DO UPDATE SET readable = EXCLUDED.readable, via = EXCLUDED.via, "
-                "checked_at = EXCLUDED.checked_at",
-                (user_id, report_code, record.readable, record.via, record.checked_at),
+                "checked_at = EXCLUDED.checked_at, stands_until = EXCLUDED.stands_until",
+                (user_id, report_code, record.readable, record.via, record.checked_at, record.stands_until),
             )
 
     def get_public_access(self, report_code: str) -> AccessRecord | None:
         with self._pool.connection() as conn:
             row = conn.execute(
-                "SELECT readable, checked_at FROM report_public_access WHERE report_code = %s", (report_code,)
+                "SELECT readable, checked_at, stands_until FROM report_public_access WHERE report_code = %s",
+                (report_code,),
             ).fetchone()
         if row is None:
             return None
-        return AccessRecord(readable=row[0], via="app" if row[0] else None, checked_at=row[1])
+        return AccessRecord(readable=row[0], via="app" if row[0] else None, checked_at=row[1], stands_until=row[2])
 
     def put_public_access(self, report_code: str, record: AccessRecord) -> None:
         with self._pool.connection() as conn:
             conn.execute(
-                "INSERT INTO report_public_access (report_code, readable, checked_at) VALUES (%s, %s, %s) "
-                "ON CONFLICT (report_code) DO UPDATE SET readable = EXCLUDED.readable, checked_at = EXCLUDED.checked_at",
-                (report_code, record.readable, record.checked_at),
+                "INSERT INTO report_public_access (report_code, readable, checked_at, stands_until) "
+                "VALUES (%s, %s, %s, %s) "
+                "ON CONFLICT (report_code) DO UPDATE SET readable = EXCLUDED.readable, "
+                "checked_at = EXCLUDED.checked_at, stands_until = EXCLUDED.stands_until",
+                (report_code, record.readable, record.checked_at, record.stands_until),
             )
 
 

@@ -214,6 +214,23 @@ class TestReports:
         assert client.get(f"/v1/reports/{CODE}/probe").status_code == 200
         assert client.get("/v1/reports/Second12/probe").status_code == 200
 
+    async def test_marks_last_the_session_not_the_recheck_ages(self, app, store, wcl, clock, auth_config):
+        """WCL would call the report public (the stack's replay can't say otherwise): the marks must outlive the
+        access checker's short "not readable" age and its hour for "readable", for as long as the session lasts."""
+        wcl.readable["app"] = {CODE}
+        alice = await issue_session(store, ON, "alice", reports=[CODE], ttl=timedelta(hours=6), clock=clock)
+        bob = await issue_session(store, ON, "bob", ttl=timedelta(hours=6), clock=clock)
+        assert timedelta(seconds=auth_config.access_recheck_s) < timedelta(hours=5)
+        clock.advance(hours=5)
+        assert browser(app, alice.cookie).get(f"/v1/reports/{CODE}/probe").status_code == 200
+        assert browser(app, bob.cookie).get(f"/v1/reports/{CODE}/probe").status_code == 404
+        assert browser(app).get(f"/v1/reports/{CODE}/probe").status_code == 404
+        assert wcl.report_checks == []
+        clock.advance(hours=1, minutes=1)  # past the session: WCL's answer counts again
+        assert browser(app).get(f"/v1/reports/{CODE}/probe").status_code == 200
+        assert wcl.report_checks == [f"app:{CODE}"]
+        assert store.get_public_access(CODE).stands_until is None  # WCL's answer replaced the mark
+
     @pytest.mark.parametrize("code", ["", "has space", "../x", "a" * 41, "x;y"])
     async def test_bad_report_codes_are_refused_before_anything_is_written(self, store, code):
         with pytest.raises(ValueError, match="report code"):

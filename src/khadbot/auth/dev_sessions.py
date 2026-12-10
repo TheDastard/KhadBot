@@ -119,8 +119,8 @@ async def issue_session(
     Start a session for the test user ``name`` (created on first use), marking ``reports`` readable for it.
 
     Each marked report is cached as readable for this user and as not public, so every other user and any visitor
-    gets 404 for it without Warcraft Logs being asked (the stack cannot ask it). The answers stand for the usual
-    recheck ages (``KHADBOT_ACCESS_RECHECK_S``, ``KHADBOT_ACCESS_DENIED_RECHECK_S``); running this again renews them.
+    gets 404 for it without Warcraft Logs being asked (the stack cannot ask it). The marks stand as long as the
+    session (``stands_until``), not for the access checker's recheck ages; running this again renews them.
 
     Raises:
         SessionsDisabledError: The gate is off.
@@ -141,16 +141,17 @@ async def issue_session(
             "choose another name."
         )
     now = clock()
+    until = now + ttl
     user = await asyncio.to_thread(store.upsert_user, wcl_user_id, display_name(name), now)
     for code in reports:
-        await asyncio.to_thread(
-            store.put_access, user.id, code, AccessRecord(readable=True, via="user", checked_at=now)
-        )
-        await asyncio.to_thread(store.put_public_access, code, AccessRecord(readable=False, via=None, checked_at=now))
+        readable = AccessRecord(readable=True, via="user", checked_at=now, stands_until=until)
+        await asyncio.to_thread(store.put_access, user.id, code, readable)
+        hidden = AccessRecord(readable=False, via=None, checked_at=now, stands_until=until)
+        await asyncio.to_thread(store.put_public_access, code, hidden)
     sessions = SessionManager(store, idle=ttl, max_age=ttl, clock=clock)
     cookie = await sessions.create(user.id)
     logger.info("Test session started for user %s (%d reports marked readable)", user.id, len(reports))
-    return IssuedSession(user=user, cookie=cookie, expires_at=now + ttl, readable=tuple(reports))
+    return IssuedSession(user=user, cookie=cookie, expires_at=until, readable=tuple(reports))
 
 
 def storage_state(cookie: str, *, domain: str, secure: bool, expires_at: datetime, cookie_name: str) -> dict:

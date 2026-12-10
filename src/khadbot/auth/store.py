@@ -76,11 +76,15 @@ class StoredTokens:
 
 @dataclass(frozen=True)
 class AccessRecord:
-    """A cached answer to "can this subject read this report", with the time WCL was asked."""
+    """
+    A cached answer to "can this subject read this report", with the time WCL was asked. ``stands_until``, when set,
+    is when the answer expires instead of after the access checker's recheck age; only test sessions set it.
+    """
 
     readable: bool
     via: AccessVia | None
     checked_at: datetime
+    stands_until: datetime | None = None
 
 
 # ---------------------------------------------------------------------------

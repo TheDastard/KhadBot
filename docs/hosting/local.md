@@ -19,7 +19,7 @@ To search the stack's logs in Grafana, add `mise run obs:up`; see [observability
 
 ### Seeding
 
-The seed also provisions the test user `smoke` (see [Test sessions](#test-sessions)) with each seeded report cached as readable for it and as not public, so `stack:smoke` can read them without a Warcraft Logs sign-in and a signed-out visitor gets 404 without asking WCL. The readable answers stand for an hour (`KHADBOT_ACCESS_RECHECK_S`) and the not-public ones for 5 minutes (`KHADBOT_ACCESS_DENIED_RECHECK_S`); the stack's placeholder WCL credentials cannot renew either, so a visitor's request after that gets 503, and the routes answer 503 for everyone once the hour is up. Seed again to reset them.
+The seed also provisions the test user `smoke` (see [Test sessions](#test-sessions)) with each seeded report cached as readable for it and as not public, so `stack:smoke` can read them without a Warcraft Logs sign-in and a signed-out visitor gets 404 without asking WCL. Both answers stand for 24 hours, the lifetime of the session the seed starts, rather than the access re-check ages; the stack's placeholder WCL credentials cannot renew them, so after that the routes answer 503. Seed again to reset them.
 
 `stack:seed` runs `scripts/data/seed_stack.py` in the image with the fixtures mounted read-only from the repository. For each report it ingests the pulls into the bucket through WCL replay (`docs/wcl/replay.md`, "Fixture ingest"), stores the report metadata, then runs the same process job the queue runs: annotate, build and store the records, project the read-model tables. A second run changes nothing.
 
@@ -107,8 +107,8 @@ Playwright, offline work and multi-user checks need signed-in users without a Wa
 | Option | Meaning |
 |---|---|
 | `--user NAME` | The test user, created on first use and reused after: 1 to 32 lowercase letters, digits or hyphens (default `dev`). Use several names to test access rules and "another user sees the same findings". |
-| `--reports CODE...` | Reports this user may read. Each is cached as readable for the user and as not public, so every other user and any visitor gets 404 without a Warcraft Logs call. The answers stand for `KHADBOT_ACCESS_RECHECK_S` and `KHADBOT_ACCESS_DENIED_RECHECK_S`; run the command again to renew them. |
-| `--hours N` | Session lifetime (default 24; above 0 and at most 168, or the command stops with a usage error). |
+| `--reports CODE...` | Reports this user may read. Each is cached as readable for the user and as not public, so every other user and any visitor gets 404 without a Warcraft Logs call. The answers stand as long as the session (`--hours`), not for the access re-check ages (`KHADBOT_ACCESS_RECHECK_S`, `KHADBOT_ACCESS_DENIED_RECHECK_S`); run the command again to renew them. |
+| `--hours N` | Session lifetime, and how long its report marks stand (default 24; above 0 and at most 168, or the command stops with a usage error). |
 | `--storage-state FILE` | Write a Playwright `storageState` file holding the session cookie, and print nothing on stdout. The file is a live credential: keep it out of the repository. |
 | `--domain HOST` | The cookie's domain in that file (default `localhost`; browsers share it across ports, so it serves the web app and the API). |
 | `--quiet` | No summary on stderr. |

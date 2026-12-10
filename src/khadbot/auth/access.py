@@ -5,7 +5,8 @@ Report access: ``ReportAccess.can_read(user, code)`` decides whether a user may 
 when WCL lets the user's own token read it, or when it is public (the app token can read it). Answers are cached
 per user, and per report for the public check, with the time WCL was asked; a cached "readable on the user's token"
 stands for ``access_recheck_s``, a cached "public" (readable on the app's token) for the longer
-``access_public_recheck_s``, and a cached "not readable" for the shorter ``access_denied_recheck_s``.
+``access_public_recheck_s``, and a cached "not readable" for the shorter ``access_denied_recheck_s``. An answer with
+``stands_until`` set (a test session's mark, ``auth.dev_sessions``) stands until then instead; WCL's answers never set it.
 
 Callers turn an unreadable report into a 404 (``require_readable`` raises ``ReportNotFoundError``), so the API never
 confirms that a private report exists. When WCL can't be reached nothing is cached and ``WclUnavailableError`` is
@@ -142,6 +143,8 @@ class ReportAccess:
     # ------------------------------------------------------------------
 
     def _stands(self, record: AccessRecord) -> bool:
+        if record.stands_until is not None:  # a test session's mark: it lasts the session
+            return self._clock() < record.stands_until
         if not record.readable:
             age = self._denied_recheck
         else:

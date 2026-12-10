@@ -109,8 +109,7 @@ async def provision_smoke_session(codes: list[str]) -> None:
     with ``khadbot test-session --user smoke``; the session started here is never handed to anyone.
 
     Does nothing unless test sessions are on (``KHADBOT_TEST_SESSIONS``, which only the stack's env file sets). The
-    readable answers stand for the usual hour (``KHADBOT_ACCESS_RECHECK_S``) and the not-public ones for the denied
-    re-check age (``KHADBOT_ACCESS_DENIED_RECHECK_S``, 5 minutes by default).
+    marks stand as long as the session started here, 24 hours (``issue_session``'s default).
     """
     from khadbot.config import DevSessionsConfig
 
