@@ -217,4 +217,18 @@ test.describe("states", () => {
     await expect(page.getByRole("heading", { name: "WarcraftLogs is busy" })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Retry in 0:/ })).toBeDisabled();
   });
+
+  test("the API's own rate limit is not WarcraftLogs being busy", async ({ page }) => {
+    await page.route("**/v1/search/guild*", (route) => route.fulfill(error(429, "rate_limited", { wait_s: 30 })));
+    await page.goto(`/?tab=guild&region=us&server=skullcrusher&name=Busy`);
+    await expect(page.getByRole("heading", { name: "Too many requests" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "WarcraftLogs is busy" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Retry in 0:/ })).toBeDisabled();
+  });
+
+  test("a request too large has its own card", async ({ page }) => {
+    await page.route("**/v1/search/guild*", (route) => route.fulfill(error(413, "body_too_large")));
+    await page.goto(`/?tab=guild&region=us&server=skullcrusher&name=Large`);
+    await expect(page.getByRole("heading", { name: "That request is too large" })).toBeVisible();
+  });
 });

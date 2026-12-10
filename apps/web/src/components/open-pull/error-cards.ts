@@ -1,9 +1,12 @@
 // apps/web/src/components/open-pull/error-cards.ts
 //
 // The error cards of the opening-a-pull screen ("Errors" artboard, the loading cards): which card an API error or a
-// failed job gets, in the canvas's words. Pure; opening-pull.tsx draws them with the shared ErrorState.
+// failed job gets, in the canvas's words. Pure; opening-pull.tsx draws them with the shared ErrorState. The API's own
+// limits (429 `rate_limited` with a status, 413) get their own card (lib/errors.ts); a job's `rate_limited`, which
+// has no status, is WarcraftLogs being busy.
 
 import type { ErrorTone } from "@/components/shared/error-state";
+import { requestLimit } from "@/lib/errors";
 
 export type CardAction = "retry" | "start-again" | "back" | "sign-in";
 
@@ -34,6 +37,10 @@ const BUSY: ErrorCard = {
 /** The card for a failed request to open the pull, or for a failed job. */
 export function errorCard(error: ErrorInput): ErrorCard {
   const { code } = error;
+  const limit = requestLimit(error);
+  if (limit) {
+    return { tone: "warn", where: "Any page", code, title: limit.title, body: limit.body, action: "retry" };
+  }
   switch (code) {
     case "api_unreachable":
       return {
@@ -119,7 +126,7 @@ export function errorCard(error: ErrorInput): ErrorCard {
 }
 
 /** The card of a failed step: the step's own message, with Start again. */
-export function failedStepCard(failure: { code: string; message: string }, stepName: string | null): ErrorCard {
+export function failedStepCard(failure: ErrorInput, stepName: string | null): ErrorCard {
   const base = errorCard(failure);
   if (base.title !== "This pull couldn’t be loaded") return base;
   return { ...base, title: stepName ? `“${stepName}” didn’t finish` : base.title, body: failure.message };

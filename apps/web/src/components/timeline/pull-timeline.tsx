@@ -19,6 +19,7 @@ import { useCallback, useMemo } from "react";
 import { ZoomedEvents } from "@/components/events/zoomed-events";
 import { usePullContext } from "@/components/pull/use-pull-context";
 import { ErrorState } from "@/components/shared/error-state";
+import { requestLimit } from "@/lib/errors";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { useFocus } from "@/lib/focus";
 import type { PullDigestData } from "@/lib/queries";
@@ -85,8 +86,8 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
             where="Timeline"
             code={isApiError(timeline.error) ? timeline.error.code : "unexpected_error"}
             error={timeline.error}
-            title="The timeline couldn't be shown"
-            body={(timeline.error as Error).message}
+            title={requestLimit(timeline.error)?.title ?? "The timeline couldn't be shown"}
+            body={requestLimit(timeline.error)?.body ?? (timeline.error as Error).message}
             action={{ label: "Try again", onClick: () => void timeline.refetch() }}
           />
         ) : !data || !model ? (

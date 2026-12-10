@@ -83,11 +83,13 @@ export function PullNotLoaded({ code, fight }: PullNotLoadedProps) {
 /** The phase to draw: a failed request to open the pull, or a lost connection, outranks what the job last said. */
 function phaseWithOpenError(
   stream: JobStreamState,
-  openError: { code: string; message: string } | null,
+  openError: { code: string; message: string; status: number } | null,
   connectionLost: boolean,
   fight: number,
 ): Phase {
-  if (openError) return { kind: "failed", code: openError.code, message: openError.message, step: null };
+  if (openError) {
+    return { kind: "failed", code: openError.code, message: openError.message, step: null, status: openError.status };
+  }
   const phase = phaseOf(stream, fight);
   if (connectionLost && phase.kind !== "done") {
     return { kind: "failed", code: "api_unreachable", message: errorCard({ code: "api_unreachable", message: "" }).body, step: null };

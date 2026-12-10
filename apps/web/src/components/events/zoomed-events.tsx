@@ -16,6 +16,7 @@ import { useState } from "react";
 
 import { AbilityName, IconFallback } from "@/components/shared/ability-name";
 import { ErrorState } from "@/components/shared/error-state";
+import { requestLimit } from "@/lib/errors";
 import { Notice } from "@/components/shared/notice";
 import { PlayerName } from "@/components/shared/player-name";
 import { SkeletonBlock } from "@/components/shared/skeletons";
@@ -95,8 +96,8 @@ export function ZoomedEvents({ code, fight, window, actor, onClear, names }: Zoo
           where="Events"
           code={isApiError(query.error) ? query.error.code : "unexpected_error"}
           error={query.error}
-          title="These events couldn't be shown"
-          body={(query.error as Error).message}
+          title={requestLimit(query.error)?.title ?? "These events couldn't be shown"}
+          body={requestLimit(query.error)?.body ?? (query.error as Error).message}
           action={{ label: "Try again", onClick: () => void query.refetch() }}
         />
       ) : query.isPending ? (

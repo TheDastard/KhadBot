@@ -17,6 +17,7 @@ import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 import { usePullContext } from "@/components/pull/use-pull-context";
 import { useEvidence } from "@/components/pull/queries";
 import { useFocusActions, useFocusRef } from "@/lib/focus";
+import { requestLimit } from "@/lib/errors";
 import { parseRef } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 
@@ -68,7 +69,7 @@ export function ContextPanel({ code, fight }: { code: string; fight: number }) {
       <ErrorView
         evidenceRef={ref}
         code={isApiError(error) ? error.code : "unexpected_error"}
-        message={error instanceof Error ? error.message : "Unexpected error"}
+        message={requestLimit(error)?.body ?? (error instanceof Error ? error.message : "Unexpected error")}
         unresolvable={unresolvable}
         onRetry={() => void evidence.refetch()}
         onClose={close}

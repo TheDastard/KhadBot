@@ -221,7 +221,6 @@ The review's high and medium findings are fixed (HOST-17 to HOST-21 and WEB-21).
 - **Medium. The rate limit counts the proxy.** Set `FORWARDED_ALLOW_IPS` with the staging deploy; uvicorn has no
   `limit_concurrency`, and each API process counts on its own.
 - **Low.** "Sign out everywhere" is not on the canvas, has no confirmation and no e2e test.
-- **Low.** The API's own 429 shows as "WarcraftLogs is busy"; other screens show a generic error for 429 and 413.
 - **Low.** Visitor ingests may name fights nobody checked and never expire; refuse unlisted fights and expire
   after an hour.
 - **Low.** An event stream checks access once; recheck on the keepalive.

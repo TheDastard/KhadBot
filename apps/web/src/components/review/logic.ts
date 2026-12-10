@@ -6,6 +6,7 @@
 import type { ApiError } from "@khadbot/api-client";
 import type { ApiGet, Schema } from "@khadbot/api-client";
 
+import { requestLimit } from "@/lib/errors";
 import { formatCompact } from "@/lib/format";
 
 export type ReviewStatusData = ApiGet<"/v1/reports/{code}/pulls/{fight}/review">;
@@ -77,6 +78,8 @@ export function reviewView({ status, statusError, job, startError, starting }: R
 function startErrorMessage(error: ApiError): string {
   if (error.code === "not_signed_in") return "Sign in to review this pull.";
   if (error.code === "api_unreachable") return "KhadBot could not be reached. Try again.";
+  const limit = requestLimit(error);
+  if (limit) return limit.body;
   return error.message || "The review could not be started.";
 }
 

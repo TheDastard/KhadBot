@@ -2,6 +2,8 @@
 //
 // The lookup's failures as the canvas's "Errors" artboard words them (search and loading cards): report not found or
 // private, WarcraftLogs busy (with a retry countdown), KhadBot can't connect to WarcraftLogs, KhadBot isn't responding.
+// The API's own limits (too many requests, with the same countdown, and a request too large) have their own cards
+// (lib/errors.ts), so neither reads as WarcraftLogs being busy or KhadBot not responding.
 
 "use client";
 
@@ -9,6 +11,7 @@ import type { ApiError } from "@khadbot/api-client";
 
 import { PrivateLogCard } from "@/components/account";
 import { ErrorState } from "@/components/shared/error-state";
+import { isApiRateLimit, requestLimit } from "@/lib/errors";
 import { formatCountdown } from "@/lib/format";
 import { useSignedIn } from "@/lib/session";
 
@@ -26,7 +29,28 @@ export const SIGNED_IN_NOT_FOUND = "Report not found or not shared with your War
 
 export function LookupError({ error, failedAt, onRetry, onEditCode }: LookupErrorProps) {
   const signedIn = useSignedIn();
-  const wait = useCountdown(error.code === "budget_exhausted" ? (error.retryAfterS ?? 0) : null, failedAt);
+  const counted = error.code === "budget_exhausted" || isApiRateLimit(error);
+  const wait = useCountdown(counted ? (error.retryAfterS ?? 0) : null, failedAt);
+  const retry = {
+    label: wait > 0 ? `Retry in ${formatCountdown(wait)}` : "Retry",
+    onClick: onRetry,
+    disabled: wait > 0,
+  };
+
+  const limit = requestLimit(error);
+  if (limit) {
+    return (
+      <ErrorState
+        tone="warn"
+        where="Any page"
+        code={error.code}
+        error={error}
+        title={limit.title}
+        body={limit.body}
+        action={limit.kind === "size" ? { label: "Edit the search", onClick: onEditCode } : retry}
+      />
+    );
+  }
 
   switch (error.code) {
     case "report_not_found":
@@ -53,11 +77,7 @@ export function LookupError({ error, failedAt, onRetry, onEditCode }: LookupErro
           error={error}
           title="WarcraftLogs is busy"
           body="KhadBot can't load more from WarcraftLogs right now. Everything loaded so far is kept."
-          action={{
-            label: wait > 0 ? `Retry in ${formatCountdown(wait)}` : "Retry",
-            onClick: onRetry,
-            disabled: wait > 0,
-          }}
+          action={retry}
         />
       );
     case "wcl_unavailable":

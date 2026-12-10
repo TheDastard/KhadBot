@@ -19,6 +19,7 @@ import type { ReactNode } from "react";
 import { PullNotLoaded } from "@/components/open-pull/pull-not-loaded";
 import { PullPage } from "@/components/pull/pull-page";
 import { ErrorState } from "@/components/shared/error-state";
+import { requestLimit } from "@/lib/errors";
 import { NotAvailable } from "@/components/shared/not-available";
 import { SkeletonBlock, SkeletonCard } from "@/components/shared/skeletons";
 import { Breadcrumb, PageColumn, TopBar } from "@/components/shared/top-bar";
@@ -94,6 +95,7 @@ function PullRouteFor({ code, fight }: { code: string; fight: number }) {
     }
     const code_ = isApiError(error) ? error.code : "unexpected_error";
     const unreachable = code_ === "api_unreachable";
+    const limit = requestLimit(error);
     return (
       <>
         <TopBar breadcrumb={pullCrumbs} />
@@ -104,13 +106,15 @@ function PullRouteFor({ code, fight }: { code: string; fight: number }) {
             code={code_}
             error={error}
             title={
-              unreachable
+              limit
+                ? limit.title
+                : unreachable
                 ? "KhadBot isn't responding"
                 : code_ === "wcl_unavailable"
                   ? "KhadBot can't connect to WarcraftLogs"
                   : "This pull couldn't be shown"
             }
-            body={unreachable ? "Check your connection, then try again." : (error as Error).message}
+            body={limit ? limit.body : unreachable ? "Check your connection, then try again." : (error as Error).message}
             action={{ label: unreachable ? "Retry" : "Try again", onClick: () => void digest.refetch() }}
           />
         </PageColumn>

@@ -101,7 +101,8 @@ export type Phase =
   | { kind: "loading" }
   | { kind: "waiting"; etaS: number | null }
   | { kind: "busy"; retryAfterS: number | null }
-  | { kind: "failed"; code: string; message: string; step: StepName | null }
+  /** `status` is the HTTP status when a request failed (the API's own limits), absent for a job's failure. */
+  | { kind: "failed"; code: string; message: string; step: StepName | null; status?: number }
   | { kind: "stopped" }
   | { kind: "done" };
 
