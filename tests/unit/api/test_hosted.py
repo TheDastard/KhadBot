@@ -367,6 +367,16 @@ class TestIngestRoutes:
         assert (denied.status_code, denied.json()["code"]) == (403, "not_your_job")
         assert h.backend.rows[followed["id"]].state is JobState.QUEUED
 
+    def test_an_ingest_being_cancelled_is_not_followed(self, h):
+        h.wcl.readable["app"] = {CODE}
+        jaina = h.actor("Jaina")
+        whole = jaina.post("/v1/reports", json={"source": CODE}).json()["job"]
+        asyncio.run(h.queue.store.begin(whole["id"]))
+        assert jaina.post(f"/v1/jobs/{whole['id']}/cancel").json()["cancel_requested"] is True
+        resp = h.actor("Thrall").post("/v1/reports", json={"source": CODE, "fights": [1]})
+        assert resp.status_code == 202
+        assert resp.json()["job"]["id"] != whole["id"]
+
     def test_a_pull_that_is_loaded_is_ready_with_no_job(self, h):
         h.wcl.readable["app"] = {CODE}
         h.ingest_offline()

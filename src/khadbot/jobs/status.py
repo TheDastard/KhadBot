@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterator
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterable, Iterator
 from contextlib import AbstractAsyncContextManager, AbstractContextManager, asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -197,6 +197,17 @@ def covers(existing: IngestReport, new: IngestReport) -> bool:
     return new.fights is not None and set(new.fights) <= set(existing.fights)
 
 
+def covering_ingest(active: Iterable[JobRecord], new: IngestReport) -> JobRecord | None:
+    """
+    The first of the active ingests that does the work ``new`` asks for, or None. An ingest asked to cancel covers
+    nothing: it stops at its next page, so a request it would have covered queues a job of its own.
+    """
+    for existing in active:
+        if not existing.cancel_requested and covers(IngestReport.model_validate(existing.spec), new):
+            return existing
+    return None
+
+
 def _new_record(tx: JobTx, new: NewJob) -> JobRecord:
     """
     The row for a new job. Its ``request_id`` is the caller's, else the log context's (the API request queueing it),
@@ -215,10 +226,9 @@ def _with_pull(progress: JobProgress, pull: str, entry: PullProgress) -> JobProg
 
 
 def _claim_ingest(tx: JobTx, new: NewJob) -> tuple[JobRecord, bool]:
-    wanted = IngestReport.model_validate(new.spec)
-    for existing in tx.active_ingests(new.report_code):
-        if covers(IngestReport.model_validate(existing.spec), wanted):
-            return existing, False
+    existing = covering_ingest(tx.active_ingests(new.report_code), IngestReport.model_validate(new.spec))
+    if existing is not None:
+        return existing, False
     rec = _new_record(tx, new)
     tx.insert(rec)
     return rec, True
@@ -806,5 +816,6 @@ __all__ = [
     "PostgresJobBackend",
     "PullProgress",
     "ReviewClaim",
+    "covering_ingest",
     "covers",
 ]

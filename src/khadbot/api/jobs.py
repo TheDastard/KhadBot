@@ -9,7 +9,8 @@ Routes (all under ``/v1``; the two that change state need the CSRF header):
 
 - ``POST /reports``: open pulls (or a whole report). Answers ``ready`` with no job when every pull asked for is already
   loaded (200); queues an ingest (202); or returns the queued or running ingest that already covers the request (200),
-  whoever started it, so a second visitor opening a pull that is loading follows the first one's job. A signed-out
+  whoever started it, so a second visitor opening a pull that is loading follows the first one's job. An ingest asked
+  to cancel covers nothing, so a request it would have covered queues a new one. A signed-out
   visitor may open one pull of a report they can read, which is a public one: it loads on the app's token and counts
   against the visitors' shared budget allowance (``Ask.visitor``). Anything more (several pulls, a whole report)
   needs sign-in (401 ``not_signed_in``).
@@ -78,7 +79,7 @@ from khadbot.jobs.budget_store import BudgetManager
 from khadbot.jobs.failures import ErrorCode
 from khadbot.jobs.queue import JobQueue  # hosted only: this module is imported only when the app has a queue
 from khadbot.jobs.specs import AppAuth, IngestReport, UserAuth
-from khadbot.jobs.status import JobKind, JobRecord, JobStore, PullProgress, covers
+from khadbot.jobs.status import JobKind, JobRecord, JobStore, PullProgress, covering_ingest
 from khadbot.jobs.status import JobState as StoredState
 from khadbot.jobs.steps import pull_steps
 from khadbot.wcl.reports import parse_report_source
@@ -567,9 +568,8 @@ async def _visitor_room(queue: JobQueue, spec: IngestReport) -> JSONResponse | N
     limit = ApiConfig().visitor_max_jobs
     if await queue.store.active_visitor_ingests() < limit:
         return None
-    for active in await queue.store.active_ingests(spec.code):
-        if covers(IngestReport.model_validate(active.spec), spec):
-            return None
+    if covering_ingest(await queue.store.active_ingests(spec.code), spec) is not None:
+        return None
     return JSONResponse(
         status_code=429,
         headers={"Retry-After": str(math.ceil(VISITOR_RETRY_S)), "Cache-Control": "no-store"},

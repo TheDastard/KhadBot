@@ -65,6 +65,13 @@ class TestClaimIngest:
         job, created = await store.claim_ingest(ingest("b"))
         assert (job.id, created) == ("b", True)
 
+    async def test_an_ingest_being_cancelled_is_not_returned(self, store):
+        await store.claim_ingest(ingest("a"))
+        await store.begin("a")
+        await store.request_cancel("a")
+        job, created = await store.claim_ingest(ingest("b"))
+        assert (job.id, created) == ("b", True)
+
     async def test_an_ingest_that_does_not_cover_the_request_is_not_returned(self, store):
         await store.claim_ingest(ingest("a", fights=[1]))
         job, created = await store.claim_ingest(ingest("b", fights=[2]))

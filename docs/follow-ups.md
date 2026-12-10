@@ -161,8 +161,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Report lookup leftovers.** A watch poll writes `report.json` without `khadbotFetchedAt`, so the next lookup
   refetches. `ready` reads the whole report where a query for projected fight IDs would do.
 - **`GET /v1/reports` doesn't re-check access age**, so a report made private stays listed until reopened.
-- **A cancelling job is followed.** `POST /v1/reports` follows a covering job with `cancel_requested` set; start a
-  new one instead.
 - **`ready` ignores records inputs**, so after a `RECORDS_VERSION` bump a loaded pull opens through the digest
   route's rebuild.
 - **Encounter list for the character search.** The API serves no list of the current raid's encounters, so the

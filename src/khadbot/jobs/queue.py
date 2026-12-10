@@ -9,9 +9,9 @@ need: the ``jobs`` row (``status``), progress and cancellation (``reporting``), 
 Rules the queue keeps:
 
 - A job payload is the ``jobs`` row's ID. The spec, with a user ID and never a token, is in the row.
-- One ingest runs per report. An ingest request returns the queued or running ingest that already covers it; a
-  procrastinate lock on the report code also stops two from running at once, and a queueing lock on the report and
-  the request stops two identical ones from waiting.
+- One ingest runs per report. An ingest request returns the queued or running ingest that already covers it (one asked
+  to cancel covers nothing); a procrastinate lock on the report code also stops two from running at once, and a
+  queueing lock on the report and the request stops two identical ones from waiting.
 - An ingest only fetches raw pages; it enqueues a ``ProcessPull`` for every pull it left ready (newly fetched or
   already cached), and finishes with them. The process job normalizes the pull and builds its records.
 - Only WCL rate limits, network errors and a sign-in that could not be renewed are retried, with backoff. Anything
@@ -75,7 +75,7 @@ from khadbot.jobs.retention import CleanupResult, CleanupSources, cleanup_record
 from khadbot.jobs.reviews import REVIEW_WINDOW, ReviewQuota, quota_from
 from khadbot.jobs.run import JobContext, TransientJobError, default_token_resolver, run_job
 from khadbot.jobs.specs import IngestReport, JobSpec, ProcessPull, ReviewPull, UserAuth
-from khadbot.jobs.status import JobKind, JobRecord, JobState, JobStore, NewJob, PostgresJobBackend
+from khadbot.jobs.status import JobKind, JobRecord, JobState, JobStore, NewJob, PostgresJobBackend, covering_ingest
 from khadbot.jobs.usage import UsageLedger, record_wcl_points
 from khadbot.jobs.watch import WatchService
 from khadbot.jobs.watch_store import PostgresWatchBackend, WatchRecord, WatchStore
@@ -426,9 +426,11 @@ class JobQueue:
         try:
             await self._defer(job, spec)
         except procrastinate_exceptions.AlreadyEnqueued:
-            active = await self.store.active_ingests(report)
-            if active:
-                return Enqueued(active[0], False)
+            if not isinstance(spec, IngestReport):  # only an ingest has a queueing lock to lose this race on
+                raise
+            covering = covering_ingest(await self.store.active_ingests(report), spec)
+            if covering is not None:
+                return Enqueued(covering, False)
             raise
         return Enqueued(job, True)
 
