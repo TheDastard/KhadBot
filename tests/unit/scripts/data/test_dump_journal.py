@@ -2,7 +2,7 @@
 tests/unit/scripts/data/test_dump_journal.py
 
 The journal dump over a tiny set of wago-shaped tables: section tree, difficulties, icon flags, spell links resolved,
-the index, and the build list read from a stubbed wago.tools. No network.
+and the index. No network; fetching is ``wago.py``'s (``test_wago.py``).
 """
 
 from __future__ import annotations
@@ -10,7 +10,6 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-import httpx
 from helpers.scripts import load_script
 
 script = load_script("data", "dump_journal")
@@ -74,31 +73,3 @@ def test_render_writes_the_section_tree_with_resolved_links(tmp_path: Path) -> N
 
 def test_instances_lists_only_instances_with_encounters(tmp_path: Path) -> None:
     assert script.instances(_raw(tmp_path)) == ["5\tTest Raid"]
-
-
-def test_builds_reads_the_products_versions() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url.path == "/api/builds"
-        return httpx.Response(200, json={"wowxptr": [{"version": "12.2.0.2"}, {"version": "12.2.0.1"}], "wow": []})
-
-    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        assert script.builds(client, "wowxptr") == ["12.2.0.2", "12.2.0.1"]
-        assert script.builds(client, "wowt") == []
-
-
-def test_download_skips_tables_already_there(tmp_path: Path) -> None:
-    raw = tmp_path / "raw"
-    raw.mkdir()
-    for table in script.TABLES[1:]:
-        (raw / f"{table}.csv").write_text("ID\n", encoding="utf-8")
-    seen: list[str] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(f"{request.url.path}?{request.url.query.decode()}")
-        return httpx.Response(200, content=b"ID,Name_lang\n")
-
-    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        script.download(client, "12.2.0.1", raw)
-
-    assert seen == [f"/db2/{script.TABLES[0]}/csv?build=12.2.0.1"]
-    assert (raw / f"{script.TABLES[0]}.csv").read_bytes() == b"ID,Name_lang\n"

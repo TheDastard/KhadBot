@@ -22,16 +22,16 @@ downloaded once into ``<out>/raw/`` (Spell is about 30 MB) and reused.
 from __future__ import annotations
 
 import argparse
-import csv
 import re
 import sys
 from collections import defaultdict
 from pathlib import Path
 
-import httpx
 from dotenv import load_dotenv
 
-WAGO = "https://wago.tools"
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling module: wago.py
+from wago import builds, client, download, load  # noqa: E402
+
 TABLES = (
     "JournalInstance",
     "JournalEncounter",
@@ -51,40 +51,10 @@ ICON_FLAGS = (
 LINK = re.compile(r"\|c[0-9A-Fa-f]{8}\|Hspell:(\d+)\|h\[(.*?)\]\|h\|r")
 SPELLNAME = re.compile(r"\$@spellname(\d+)")
 
-Row = dict[str, str]
-
-
-# ---------------------------------------------------------------------------
-# wago.tools
-# ---------------------------------------------------------------------------
-
-
-def builds(client: httpx.Client, product: str) -> list[str]:
-    """The product's builds on wago.tools, newest first."""
-    data = client.get(f"{WAGO}/api/builds").raise_for_status().json()
-    return [b["version"] for b in data.get(product, [])]
-
-
-def download(client: httpx.Client, build: str, raw: Path) -> None:
-    """Fetch every table the dump reads into ``raw/<Table>.csv``, skipping tables already there."""
-    raw.mkdir(parents=True, exist_ok=True)
-    for table in TABLES:
-        path = raw / f"{table}.csv"
-        if path.exists():
-            continue
-        resp = client.get(f"{WAGO}/db2/{table}/csv", params={"build": build}).raise_for_status()
-        path.write_bytes(resp.content)
-        print(f"downloaded {table} ({len(resp.content) // 1024} KB)", file=sys.stderr)
-
 
 # ---------------------------------------------------------------------------
 # Rendering
 # ---------------------------------------------------------------------------
-
-
-def load(raw: Path, table: str) -> list[Row]:
-    with (raw / f"{table}.csv").open(encoding="utf-8", newline="") as f:
-        return list(csv.DictReader(f))
 
 
 def clean(text: str, names: dict[str, str]) -> str:
@@ -196,13 +166,13 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     from khadbot.config import EncounterConfig
 
-    with httpx.Client(timeout=120, follow_redirects=True) as client:
+    with client() as http:
         if args.builds:
-            print("\n".join(builds(client, args.product)))
+            print("\n".join(builds(http, args.product)))
             return 0
-        build = args.build or builds(client, args.product)[0]
+        build = args.build or builds(http, args.product)[0]
         out = args.out or Path(EncounterConfig().data_dir) / "journal" / build
-        download(client, build, out / "raw")
+        download(http, build, out / "raw", TABLES)
     if args.list_instances or not args.instance:
         print("\n".join(instances(out / "raw")))
         return 0
