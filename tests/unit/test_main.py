@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import pytest
 
+from khadbot.errors import ConfigurationError
 from khadbot.logging_setup import JsonFormatter, TextFormatter
 from khadbot.main import main
 
@@ -472,3 +473,43 @@ class TestWclReplayAnnouncement:
         with patch("khadbot.main._run_worker") as run, pytest.raises(SystemExit, match="not a directory"):
             main(["worker"])
         run.assert_not_called()
+
+
+class TestStalePriceWarning:
+    """``api`` and ``worker`` log at start-up when the model price table is due a check, and say nothing otherwise."""
+
+    @pytest.fixture(autouse=True)
+    def _quiet(self):
+        with patch("khadbot.logging_setup.configure_logging"):
+            yield
+
+    def test_stale_prices_are_logged_before_the_worker_starts(self, caplog):
+        with (
+            patch("khadbot.jobs.model_prices.stale_price_warning", return_value="Model prices were last checked"),
+            patch("khadbot.main._run_worker") as run,
+            caplog.at_level("WARNING"),
+        ):
+            main(["worker"])
+        run.assert_called_once()
+        assert "Model prices were last checked" in caplog.text
+
+    def test_fresh_prices_say_nothing(self, caplog):
+        with (
+            patch("khadbot.jobs.model_prices.stale_price_warning", return_value=None),
+            patch("khadbot.main._run_api") as run,
+            caplog.at_level("WARNING"),
+        ):
+            main(["api"])
+        run.assert_called_once()
+        assert "price" not in caplog.text
+
+    def test_an_unreadable_table_is_logged_and_the_api_still_starts(self, caplog):
+        broken = ConfigurationError("Invalid model price table")
+        with (
+            patch("khadbot.jobs.model_prices.stale_price_warning", side_effect=broken),
+            patch("khadbot.main._run_api") as run,
+            caplog.at_level("WARNING"),
+        ):
+            main(["api"])
+        run.assert_called_once()
+        assert "Could not read the model price table" in caplog.text

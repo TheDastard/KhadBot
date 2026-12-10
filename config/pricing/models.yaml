@@ -5,6 +5,7 @@
 #
 # Source: https://platform.claude.com/docs/en/about-claude/pricing (docs.claude.com/en/docs/about-claude/pricing
 # redirects there). Model IDs: https://platform.claude.com/docs/en/models/overview ("Claude API ID").
+# The API and worker warn at start when `checked` is more than 90 days old (jobs/model_prices.py, STALE_AFTER_DAYS).
 # A model not listed here gets no cost estimate (the ledger row keeps its tokens and a null cost).
 # `fake` is the development provider (llm_fake.py): it calls no model, so it costs nothing.
 #

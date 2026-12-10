@@ -109,7 +109,7 @@ An ingest job writes its `wcl` row when it settles, from the same measured `poin
 
 It prints one line per group (default `kind`) with calls, WCL points, input, cached and output tokens and estimated cost, and a total.
 
-Model prices are in `config/pricing/models.yaml`, with the page they came from and the date they were checked (2026-10-25, https://platform.claude.com/docs/en/about-claude/pricing). When Anthropic changes a price, or a new model is used, copy it from that page and update `checked:`.
+Model prices are in `config/pricing/models.yaml`, with the page they came from and the date they were checked (2026-10-25, https://platform.claude.com/docs/en/about-claude/pricing). When Anthropic changes a price, or a new model is used, copy it from that page and update `checked:`. Once `checked:` is more than 90 days old (`STALE_AFTER_DAYS` in `jobs/model_prices.py`), the API and worker log a warning at start and `main.py usage` prints one under its report; compare the table with the page and update `checked:` even when no price changed.
 
 ### Logs
 

@@ -252,6 +252,21 @@ def _log_development_switches() -> None:
         )
 
 
+def _warn_if_prices_stale() -> None:
+    """Say in the log, at API and worker start, when the model price table is due a check against the pricing page."""
+    import logging
+
+    from khadbot.jobs.model_prices import stale_price_warning
+
+    try:
+        warning = stale_price_warning()
+    except ConfigurationError as exc:
+        logging.getLogger("khadbot.main").warning("Could not read the model price table: %s", exc)
+        return
+    if warning:
+        logging.getLogger("khadbot.main").warning(warning)
+
+
 def _run_worker_check() -> None:
     """The container health check: needs no database, only the liveness file a running worker keeps fresh."""
     from khadbot.jobs.health import check_alive
@@ -362,6 +377,10 @@ def _run_usage(since: str, by: str) -> None:
     except (ConfigurationError, OSError) as exc:
         sys.exit(str(exc))
     print(format_usage_report(totals, group, start))
+    from khadbot.jobs.model_prices import stale_price_warning
+
+    if warning := stale_price_warning():
+        print(f"\n{warning}")
 
 
 def _run_rotate_token_keys() -> None:
@@ -564,6 +583,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             _start_error_reporting(command)
             _log_development_switches()
             _check_development_switches()
+            _warn_if_prices_stale()
     if command in LOCAL_COMMANDS:
         _configure_local_logging(command)
     if command == "ingest" and args.refresh_meta and args.offline:

@@ -2,16 +2,18 @@
 tests/unit/jobs/test_model_prices.py
 
 The model price table: the shipped file loads and names its source and check date, the estimate bills plain input,
-cache reads, cache writes and output at their own rates, a prompt over the long-context line gets the other rates, and
-an unknown model gets no estimate.
+cache reads, cache writes and output at their own rates, a prompt over the long-context line gets the other rates, an
+unknown model gets no estimate, and a table checked more than ``STALE_AFTER_DAYS`` ago gives a warning.
 """
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 from khadbot.errors import ConfigurationError
-from khadbot.jobs.model_prices import PriceTable, load_price_table
+from khadbot.jobs.model_prices import STALE_AFTER_DAYS, PriceTable, load_price_table, stale_price_warning
 
 TABLE = PriceTable.model_validate(
     {
@@ -71,3 +73,17 @@ def test_an_invalid_file_fails_at_load(tmp_path):
         load_price_table(bad)
     with pytest.raises(ConfigurationError):
         load_price_table(tmp_path / "missing.yaml")
+
+
+@pytest.mark.parametrize(("today", "stale"), [("2026-01-01", False), ("2026-04-01", False), ("2026-04-02", True)])
+def test_prices_checked_more_than_the_limit_ago_are_stale(today, stale):
+    # TABLE was checked on 2026-01-01; 2026-04-01 is 90 days later, the last day it is still fresh.
+    warning = stale_price_warning(TABLE, date.fromisoformat(today))
+    assert (warning is not None) is stale
+    if stale:
+        assert "91 days ago (2026-01-01)" in warning and "https://example.test/pricing" in warning
+    assert STALE_AFTER_DAYS == 90
+
+
+def test_the_default_table_is_checked_by_default():
+    assert stale_price_warning(today=load_price_table().checked) is None

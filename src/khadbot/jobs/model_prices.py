@@ -7,6 +7,9 @@ checked. A model with no entry gets no estimate (``None``), never a guess.
 
 Anthropic reports a call's input tokens as one number that includes cache reads and cache writes, so the estimate
 bills the three parts at their own rates: plain input, cache reads and cache writes, plus output.
+
+Prices go stale silently, so ``stale_price_warning`` says when ``checked`` is more than ``STALE_AFTER_DAYS`` old; the
+API and worker log it at start (``main.py``) and ``main.py usage`` prints it under the report.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from khadbot.errors import ConfigurationError
 
 DEFAULT_PRICES_PATH = Path(__file__).resolve().parents[3] / "config" / "pricing" / "models.yaml"
 PER_MILLION = 1_000_000
+STALE_AFTER_DAYS = 90  # how old ``checked`` may be before the table is worth checking against the pricing page
 
 # ---------------------------------------------------------------------------
 # Models
@@ -60,6 +64,10 @@ class PriceTable(BaseModel):
     checked: date
     source: str
     models: dict[str, ModelPrice]
+
+    def age_days(self, today: date | None = None) -> int:
+        """Days since the prices were checked."""
+        return ((today or date.today()) - self.checked).days
 
     def price_of(self, model: str) -> ModelPrice | None:
         """The entry for ``model``: an exact ID, else the longest listed ID it extends (a dated snapshot suffix)."""
@@ -122,4 +130,21 @@ def get_price_table() -> PriceTable:
     return _table
 
 
-__all__ = ["PriceTable", "Rates", "get_price_table", "load_price_table"]
+def stale_price_warning(table: PriceTable | None = None, today: date | None = None) -> str | None:
+    """
+    A warning when the table (the default one) was checked more than ``STALE_AFTER_DAYS`` ago, else None.
+
+    Raises:
+        ConfigurationError: The default table is invalid.
+    """
+    table = table or get_price_table()
+    age = table.age_days(today)
+    if age <= STALE_AFTER_DAYS:
+        return None
+    return (
+        f"Model prices were last checked {age} days ago ({table.checked}); LLM cost estimates may be out of date. "
+        f"Compare config/pricing/models.yaml with {table.source} and update `checked`."
+    )
+
+
+__all__ = ["STALE_AFTER_DAYS", "PriceTable", "Rates", "get_price_table", "load_price_table", "stale_price_warning"]
