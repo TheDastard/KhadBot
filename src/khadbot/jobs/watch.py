@@ -40,7 +40,7 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Protocol
 
 from khadbot.config import WatchConfig, get_config
-from khadbot.encounter.ingest.fetch import FETCHED_WITH_KEY, UserTokenRejectedError, query_wcl
+from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY, FETCHED_WITH_KEY, UserTokenRejectedError, query_wcl
 from khadbot.encounter.ingest.normalize import parse_report_meta
 from khadbot.encounter.ingest.wcl_queries import GET_REPORT_META
 from khadbot.encounter.models import Pull
@@ -379,7 +379,9 @@ class WatchService:
         report = (data.get("reportData") or {}).get("report")
         if report is None:
             raise _Stop(StopReason.REPORT_UNAVAILABLE, "Warcraft Logs no longer shows you this report.")
-        ctx.raw_cache().write_report_meta(rec.report_code, {**report, FETCHED_WITH_KEY: "user"})
+        # Stamped like an ingest's fetch, so the report lookup serves this copy while it is recent.
+        meta = {**report, FETCHED_WITH_KEY: "user", FETCHED_AT_KEY: self.clock().isoformat()}
+        ctx.raw_cache().write_report_meta(rec.report_code, meta)
         pulls, _ = parse_report_meta(rec.report_code, report)
         return pulls
 

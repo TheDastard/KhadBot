@@ -22,6 +22,7 @@ from helpers.jobs.synth_queue import synth_env
 from helpers.jobs.watch import FAKE_TOKEN, SYNTH_META, api_error, fight, make_watch_env
 
 from khadbot.config import WatchConfig
+from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY
 from khadbot.encounter.ingest.normalize import parse_report_meta
 from khadbot.jobs import IngestReport, UserAuth
 from khadbot.jobs.budget_store import BudgetManager
@@ -139,6 +140,7 @@ async def test_the_poll_leaves_the_fetched_metadata_for_the_ingest(env):
     cached = env.raw.report_meta(CODE)
     assert cached is not None and [f["id"] for f in cached["fights"]] == [1, 9]
     assert env.raw.fetched_with(CODE) == "user"
+    assert cached[FETCHED_AT_KEY] == w.clock().isoformat()  # the report lookup can tell it is fresh
 
 
 async def test_the_next_poll_is_queued_one_interval_later(env):
