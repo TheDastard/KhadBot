@@ -17,7 +17,7 @@ from procrastinate.testing import InMemoryConnector
 from khadbot.config import QueueConfig
 from khadbot.jobs import IngestReport
 from khadbot.jobs.budget_store import BudgetManager
-from khadbot.jobs.failures import JobCancelled
+from khadbot.jobs.progress import JobCancelled
 from khadbot.jobs.queue import JobQueue
 from khadbot.jobs.status import JobState, JobStore
 from khadbot.wcl.client import WarcraftLogsNetworkError

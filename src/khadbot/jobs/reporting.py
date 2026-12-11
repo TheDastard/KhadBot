@@ -22,8 +22,7 @@ from typing import Self
 
 from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.models import FetchSpec
-from khadbot.jobs.failures import JobCancelled
-from khadbot.jobs.progress import PullInfo
+from khadbot.jobs.progress import JobCancelled, PullInfo
 from khadbot.jobs.status import JobStore
 
 logger = logging.getLogger(__name__)

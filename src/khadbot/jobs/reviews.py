@@ -5,8 +5,8 @@ What the review routes and the review job share: the rolling review quota. (The 
 from ``llm_factory.resolve_model(role="analyst")``, which ``get_llm`` itself uses.)
 
 - ``ReviewQuota`` is a user's allowance over the last ``REVIEW_WINDOW``, worked out from the ``jobs`` table: reviews
-  that are queued, running or done count; failed and cancelled ones don't, and a review answered from the findings
-  cache is never a job.
+  that are queued, running or done count, and so does one cancelled while it ran (it made model calls); failed ones
+  and ones cancelled before they started don't, and a review answered from the findings cache is never a job.
 """
 
 from __future__ import annotations

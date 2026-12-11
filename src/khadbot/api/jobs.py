@@ -19,14 +19,14 @@ Routes (all under ``/v1``; the two that change state need the CSRF header):
   allowance). A visitor's ingest that has not started within an hour expires (``jobs.queue.VISITOR_JOB_TTL``).
 - ``GET /jobs/{id}``: the job's state, per-pull steps (download, prepare, analyse) and typed error.  Review jobs (``api/reviews.py``) are followed through the same two read routes.
 - ``GET /jobs/{id}/events``: the same as a server-sent event stream.
-- ``POST /jobs/{id}/cancel``: cancel it (signed in only). Pulls already written stay written; the raw page cache
-  resumes.
+- ``POST /jobs/{id}/cancel``: cancel an ingest or a review (signed in only). Pulls already written stay written;
+  the raw page cache resumes. A review stops before its next model call and caches no findings.
 
 Anyone who can read a job's report may read the job and its stream, signed in or not (the access rule every report
 route uses, so losing access to a report ends it); only the user who started a job may cancel it (403
 ``not_your_job``), and only they see its points spent. A visitor's job has no owner: nobody may cancel it, and it
-runs to the end once queued. A missing job, a process job, a review asked to be cancelled (reviews run to the end), and a job on a report the caller cannot read all answer
-404 ``job_not_found``.
+runs to the end once queued. A missing job, a process job and a job on a report the caller
+cannot read all answer 404 ``job_not_found``.
 
 Event stream
 ------------
@@ -304,7 +304,7 @@ def job_view(
         error=failure_for(rec, config or QueueConfig(), now or datetime.now(UTC), eta_s=eta_s),
         points_spent=rec.points_spent if own else None,
         cancel_requested=rec.cancel_requested,
-        can_cancel=own and rec.active and not review,
+        can_cancel=own and rec.active,
         created_at=rec.created_at,
         started_at=rec.started_at,
         finished_at=rec.finished_at,
@@ -481,7 +481,6 @@ async def _job_of_kind(queue: JobQueue, job_id: str, kinds: frozenset[JobKind]) 
 
 
 _FOLLOWABLE = frozenset({JobKind.INGEST, JobKind.REVIEW})
-_CANCELLABLE = frozenset({JobKind.INGEST})
 
 
 async def _readable_job(
@@ -683,10 +682,11 @@ async def get_job(job_id: str, request: Request, user: Caller, queue: Queue) -> 
 @router.post("/jobs/{job_id}/cancel", response_model=Job, dependencies=[Depends(csrf)], responses=_ERRORS)
 async def cancel_job(job_id: str, request: Request, user: SignedIn, queue: Queue) -> Job:
     """
-    Cancel a job you started (403 `not_your_job` for anyone else who follows it). A queued job is dropped at once; a
-    running one stops at its next page and shows `cancel_requested` until it has. A finished job is returned unchanged.
+    Cancel an ingest or review you started (403 `not_your_job` for anyone else who follows it). A queued job is
+    dropped at once; a running one shows `cancel_requested` until it stops: an ingest at its next page, a review before
+    its next model call, with no findings cached. A finished job is returned unchanged.
     """
-    rec = await _readable_job(request, queue, job_id, _CANCELLABLE)
+    rec = await _readable_job(request, queue, job_id)
     if rec.requested_by != user.id:
         raise ApiError(403, "not_your_job", "Only the person who started this can stop it.")
     cancelled = await queue.cancel(job_id)

@@ -250,13 +250,14 @@ class ReviewClaim:
 def _claim_review(tx: JobTx, new: NewJob, limit: int, since: datetime) -> ReviewClaim:
     """
     Create the review unless an identical one (same pull, depth and model) is already queued or running, which is
-    returned instead and costs the caller nothing, or the user has used their ``limit`` reviews since ``since``.
+    returned instead and costs the caller nothing, or the user has used their ``limit`` reviews since ``since``. A
+    review asked to cancel is never returned: the request queues a new one.
     """
     assert new.requested_by is not None and new.pull_key is not None
     counted = tx.reviews_since(new.requested_by, since)
     wanted = ReviewPull.model_validate(new.spec)
     for existing in tx.active_reviews(new.pull_key):
-        if ReviewPull.model_validate(existing.spec) == wanted:
+        if not existing.cancel_requested and ReviewPull.model_validate(existing.spec) == wanted:
             return ReviewClaim(existing, False, counted)
     if len(counted) >= limit:
         return ReviewClaim(None, False, counted)
@@ -538,7 +539,10 @@ class JobStore:
         )
 
     async def reviews_since(self, user_id: str, since: datetime) -> list[datetime]:
-        """When the user's counted reviews (not failed, not cancelled) were requested since ``since``, oldest first."""
+        """
+        When the user's counted reviews were requested since ``since``, oldest first: all but failed ones and ones
+        cancelled before they started (a review cancelled while running made model calls, so it counts).
+        """
         return await self._run(lambda tx: tx.reviews_since(user_id, since))
 
     async def active_reviews(self, pull_key: str) -> list[JobRecord]:
@@ -668,7 +672,7 @@ _SELECT_ACTIVE_REVIEWS: LiteralString = (
 )
 _SELECT_REVIEWS_SINCE: LiteralString = (
     "SELECT created_at FROM jobs WHERE kind = 'review' AND requested_by = %s AND created_at >= %s "
-    "AND state NOT IN ('failed', 'cancelled') ORDER BY created_at"
+    "AND state <> 'failed' AND (state <> 'cancelled' OR started_at IS NOT NULL) ORDER BY created_at"
 )
 _SELECT_CHILDREN: LiteralString = "SELECT " + _COLUMNS + " FROM jobs WHERE parent_id = %s ORDER BY created_at"
 _INSERT: LiteralString = (

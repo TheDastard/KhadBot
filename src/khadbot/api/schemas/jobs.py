@@ -128,7 +128,7 @@ class Job(BaseModel):
     id: str
     kind: Literal["ingest", "review"] = Field(
         default="ingest",
-        description="`review` jobs have no `pulls`; `pct` is the review's progress and they cannot be cancelled",
+        description="`review` jobs have no `pulls`; `pct` is the review's progress",
     )
     report_code: str
     state: JobState

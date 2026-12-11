@@ -115,7 +115,8 @@ class _MemoryJobTx:
             if r.kind is JobKind.REVIEW
             and r.requested_by == user_id
             and r.created_at >= since
-            and r.state not in (JobState.FAILED, JobState.CANCELLED)
+            and r.state is not JobState.FAILED
+            and (r.state is not JobState.CANCELLED or r.started_at is not None)
         )
 
     def active_process(self, report_code: str) -> list[JobRecord]:

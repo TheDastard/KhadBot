@@ -11,8 +11,9 @@ that only answers the rate-limit read (every page is cached); the analyst is a s
 from __future__ import annotations
 
 import pytest
-from helpers.encounter.review_fakes import respond
-from helpers.fake_scripts import calls, fake_model
+from helpers.encounter.review_fakes import query, respond, submit
+from helpers.fake_scripts import USAGE, calls, fake_model, replay
+from helpers.jobs.memory_backends import MemoryUsageLedger
 
 from khadbot import wiring
 from khadbot.db import PostgresReadModelProjector
@@ -39,6 +40,7 @@ from khadbot.jobs import (
     run_review_pull,
 )
 from khadbot.jobs.failures import ErrorCode, classify
+from khadbot.jobs.progress import JobCancelled
 from khadbot.llm_fake import FakeChatModel
 
 PULLS = ["SYNTH01:1", "SYNTH01:2"]
@@ -368,6 +370,17 @@ class TestReadModelHook:
 # ===========================================================================
 
 
+class CancellingProgress:
+    """A ``Progress`` that raises ``JobCancelled`` once ``requested`` is set, as the queue's ``ProgressWriter`` does."""
+
+    def __init__(self) -> None:
+        self.requested = False
+
+    def report(self, stage: str, pull: str | None, fraction: float) -> None:
+        if self.requested:
+            raise JobCancelled
+
+
 class TestReviewPull:
     @pytest.fixture
     def fake(self, role_fakes) -> FakeChatModel:
@@ -384,7 +397,7 @@ class TestReviewPull:
         before = len(calls(fake))
         assert before > 0
         budget = STEP_BUDGETS["standard"] + 1
-        steps = [("review", "SYNTH01:1", n / budget) for n in range(1, before + 1)]  # one per model call
+        steps = [("review", "SYNTH01:1", n / budget) for n in range(before)]  # one as each model call starts
         assert progress.events == [("review", "SYNTH01:1", 0.0), *steps, ("review", "SYNTH01:1", 1.0)]
 
         second = await run_review_pull(spec, ctx)
@@ -392,6 +405,36 @@ class TestReviewPull:
         assert second.findings == first.findings
         assert len(calls(fake)) == before  # no model call
         assert len(findings.for_pull("SYNTH01:1")) == 1  # nothing new written
+
+    async def test_a_cancel_stops_the_review_before_its_next_model_call(self, make_data, findings, role_fakes):
+        ctx = JobContext(data=make_data(), findings=findings, usage=MemoryUsageLedger(), job_id="j1", user_id="u1")
+        progress = CancellingProgress()
+        script = replay(query("list_pulls"), query("list_pulls"), submit("The pull was reviewed", "ev:SYNTH01:1:pull"))
+
+        def cancel_during_the_first_call(messages, tools):
+            progress.requested = True  # the queue's flag, seen while the first call runs
+            return script(messages, tools)
+
+        role_fakes["analyst"] = model = fake_model(cancel_during_the_first_call, usage=USAGE)
+        with pytest.raises(JobCancelled):
+            await run_review_pull(ReviewPull(pull_key="SYNTH01:1"), ctx, progress)
+        assert len(calls(model)) == 1  # the second call never started
+        assert findings.for_pull("SYNTH01:1") == []  # nothing cached for the cancelled pull
+        assert [(e.job_id, e.input_tokens) for e in ctx.usage.entries] == [("j1", 1000)]  # the call made is recorded
+
+    async def test_a_cancel_after_the_analysis_ends_does_not_undo_it(self, make_data, findings, fake):
+        progress = CancellingProgress()
+        ctx = JobContext(data=make_data(), findings=findings)
+        original = fake.script.script
+
+        def cancel_on_the_last_call(messages, tools):
+            progress.requested = True
+            return original(messages, tools)
+
+        fake.script.script = cancel_on_the_last_call  # respond submits on its first and only call
+        out = await run_review_pull(ReviewPull(pull_key="SYNTH01:1"), ctx, progress)
+        assert [f.claim for f in out.findings.findings] == ["The pull was reviewed"]
+        assert len(findings.for_pull("SYNTH01:1")) == 1
 
     async def test_depth_is_part_of_the_cache_key(self, make_data, findings, fake):
         ctx = JobContext(data=make_data(), findings=findings)

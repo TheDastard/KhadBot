@@ -1877,7 +1877,7 @@
           },
           "kind": {
             "default": "ingest",
-            "description": "`review` jobs have no `pulls`; `pct` is the review's progress and they cannot be cancelled",
+            "description": "`review` jobs have no `pulls`; `pct` is the review's progress",
             "enum": [
               "ingest",
               "review"
@@ -5636,7 +5636,7 @@
     },
     "/v1/jobs/{job_id}/cancel": {
       "post": {
-        "description": "Cancel a job you started (403 `not_your_job` for anyone else who follows it). A queued job is dropped at once; a\nrunning one stops at its next page and shows `cancel_requested` until it has. A finished job is returned unchanged.",
+        "description": "Cancel an ingest or review you started (403 `not_your_job` for anyone else who follows it). A queued job is\ndropped at once; a running one shows `cancel_requested` until it stops: an ingest at its next page, a review before\nits next model call, with no findings cached. A finished job is returned unchanged.",
         "operationId": "cancel_job_v1_jobs__job_id__cancel_post",
         "parameters": [
           {

@@ -2,7 +2,8 @@
 jobs/failures.py
 
 How a queued job fails: the typed error codes stored on the ``jobs`` row, ``classify`` (an exception to a code, a
-message safe to show and whether a retry can help), and ``JobCancelled``, which stops a running job.
+message safe to show and whether a retry can help). ``JobCancelled``, which stops a running job, is in
+``jobs/progress.py``: a ``Progress`` raises it.
 
 Only WCL rate limits, network errors and a sign-in that could not be renewed just now are retryable. Everything else
 fails the job once, with a code a client can act on.
@@ -50,13 +51,6 @@ class Failure:
     message: str  # safe to show a user: never a token, URL or connection string
     retryable: bool = False
     retry_after_s: float | None = None  # the wait the service asked for (WCL's Retry-After), when it gave one
-
-
-class JobCancelled(BaseException):  # noqa: N818 - not an error, and it must pass every ``except Exception``
-    """
-    Raised inside a running job once its cancellation was requested. It derives from ``BaseException`` because ingest
-    catches ``Exception`` per pull so one bad pull cannot sink a report; a cancellation must stop the whole job.
-    """
 
 
 # ---------------------------------------------------------------------------

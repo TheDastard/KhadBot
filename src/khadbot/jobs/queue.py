@@ -17,15 +17,17 @@ Rules the queue keeps:
 - Only WCL rate limits, network errors and a sign-in that could not be renewed are retried, with backoff. Anything
   else fails the job once with a typed code.
 - A review (``enqueue_review``) is a ``review`` queue job that checks the user's rolling quota and returns an identical
-  queued or running review instead of a second one; its model calls are written to the usage ledger.
+  queued or running review (not one asked to cancel) instead of a second one; its model calls are written to the
+  usage ledger, also when it was cancelled.
 - A backfill's process jobs are queued at a lower priority than every other job (``enqueue_backfill``), once per pull.
 - A live report watch (``jobs/watch.py``) polls on the ``watch`` queue: one task run is one poll, and it queues the
   next one. The ingests it queues carry ``live``, which lets them use the budget's headroom.
 - The records cleanup (``jobs/retention.py``) runs on the ``process`` queue on a schedule any worker registers. So
   does the row prune (``jobs/prune.py``): old finished ``jobs`` rows, procrastinate's own old finished jobs (what its
   ``builtin:remove_old_jobs`` task runs), and expired sessions and sign-in states.
-- Cancelling a queued job drops it; cancelling a running one stops it at the next page boundary. A cancelled
-  ingest waiting for WCL points leaves the budget's line at once, so the jobs behind it move up.
+- Cancelling a queued job drops it; cancelling a running one stops an ingest at the next page boundary and a review
+  before its next model call (``jobs/run.py``), with no findings cached. A cancelled ingest waiting for WCL points
+  leaves the budget's line at once, so the jobs behind it move up.
 - With a WCL budget (``jobs/budget_store.py``), an online ingest reserves its estimated points when a worker picks it
   up and settles to its measured spend when it ends: 0 when it ended before its first WCL request, the estimate when
   it reached WCL but could not measure. One that can't reserve goes to ``waiting_budget`` and is queued
@@ -73,7 +75,8 @@ from khadbot.encounter.models import IngestResult
 from khadbot.jobs import budget as budget_policy
 from khadbot.jobs.backfill import BACKFILL_PRIORITY
 from khadbot.jobs.budget import Admission, Ask
-from khadbot.jobs.failures import ErrorCode, JobCancelled, classify
+from khadbot.jobs.failures import ErrorCode, classify
+from khadbot.jobs.progress import JobCancelled
 from khadbot.jobs.prune import PruneResult, PruneStore, prune_rows
 from khadbot.jobs.reporting import CancelFlag, CancellingRawCache, ProgressWriter
 from khadbot.jobs.retention import CleanupResult, CleanupSources, cleanup_records

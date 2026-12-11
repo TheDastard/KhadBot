@@ -8,11 +8,12 @@ call with the job, user and model. Claiming a review against the quota is in the
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from helpers.encounter.review_fakes import respond
-from helpers.fake_scripts import USAGE, calls, fake_model
+from helpers.encounter.review_fakes import query, respond, submit
+from helpers.fake_scripts import USAGE, calls, fake_model, replay
 from helpers.jobs.memory_backends import MemoryJobBackend, MemoryUsageLedger, memory_watch_store
 from helpers.jobs.synth_queue import synth_env
 from procrastinate.testing import InMemoryConnector
@@ -138,3 +139,53 @@ async def test_enqueue_review_is_refused_over_the_limit(queue_env):
     assert a.job is not None and b.job is None
     assert (b.quota.used, b.quota.remaining, b.quota.next_slot_at is not None) == (1, 0, True)
     assert len(backend.rows) == 1
+
+
+# ---------------------------------------------------------------------------
+# Cancelling a review
+# ---------------------------------------------------------------------------
+
+
+async def test_a_review_cancelled_before_it_starts_never_calls_the_model(queue_env, analyst):
+    env, queue, backend, ledger = queue_env
+    await ingest(env)
+    async with queue.open():
+        queued = await queue.enqueue_review(ReviewPull(pull_key=PULL, model="test-analyst"), requested_by="u1", limit=5)
+        cancelled = await queue.cancel(queued.job.id)
+    assert cancelled is not None and cancelled.state is JobState.CANCELLED
+    await drain(queue)
+    assert backend.rows[queued.job.id].state is JobState.CANCELLED
+    assert calls(analyst) == [] and ledger.entries == []
+    assert env.context.findings.for_pull(PULL) == []
+    assert await queue.store.reviews_since("u1", NOW) == []  # never started: the slot is back
+
+
+async def test_a_running_review_stops_before_its_next_model_call(queue_env, role_fakes):
+    env, queue, backend, ledger = queue_env
+    await ingest(env)
+    async with queue.open():
+        queued = await queue.enqueue_review(ReviewPull(pull_key=PULL, model="test-analyst"), requested_by="u1", limit=5)
+    job_id = queued.job.id
+    turns = [query("list_pulls") for _ in range(4)]
+    script = replay(*turns, submit("The pull was reviewed", f"ev:{PULL}:pull"))
+
+    cancels: list[asyncio.Task] = []
+
+    def cancel_on_the_first_call(messages, tools):
+        if len(calls(model)) == 1:  # the user cancels while the first call runs, as the cancel route does
+            cancels.append(asyncio.get_running_loop().create_task(queue.cancel(job_id)))
+        return script(messages, tools)
+
+    # Each call takes 0.1 s, ten progress intervals, so the worker sees the flag before the call after next at the
+    # latest.
+    model = fake_model(cancel_on_the_first_call, model_name="test-analyst", usage=USAGE, delay_seconds=0.1)
+    role_fakes["analyst"] = model
+    await drain(queue)
+
+    row = backend.rows[job_id]
+    assert row.state is JobState.CANCELLED and len(cancels) == 1
+    assert 1 <= len(calls(model)) <= 2 < len(turns) + 1  # stopped long before the submission
+    assert env.context.findings.for_pull(PULL) == []  # no findings cached for the cancelled pull
+    assert len(ledger.entries) == len(calls(model))  # every call it made is in the usage ledger
+    assert {(e.job_id, e.user_id) for e in ledger.entries} == {(job_id, "u1")}
+    assert len(await queue.store.reviews_since("u1", NOW)) == 1  # it ran and spent: the slot stays used

@@ -21,17 +21,24 @@ ingest are fetched at once, so their "fetched" events interleave:
                    the pull's specs done), then ("ingest", None, 1)
     ProcessPull    ("normalizing", pull, 0), ("normalizing", pull, 1), ("records", pull, 0), ("records", pull, 1),
                    then, with a read-model projector, ("project", pull, 0), ("project", pull, 1)
-    ReviewPull     ("review", pull, 0), then one event per model call, creeping towards 0.95 as the analyst's step
-                   budget is used, then ("review", pull, 1)
+    ReviewPull     ("review", pull, 0), then one event as each model call starts, creeping towards 0.95 as the
+                   analyst's step budget is used, then ("review", pull, 1)
+
+The review's events before each model call are its cancellation checkpoints: a ``Progress`` that raises there (the
+queue's ``ProgressWriter`` raises ``JobCancelled`` once a cancel was requested) stops the review before that call, so
+no findings are cached. Each finished call's usage is recorded as it ends, before the next checkpoint. Once the
+analysis has returned, the review is complete and its last event never stops it.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from langchain_core.callbacks import AsyncCallbackHandler
 from pydantic import BaseModel
 
 from khadbot import llm_factory, wiring
@@ -46,7 +53,7 @@ from khadbot.encounter.ingest.fetch import RawPageCache, TokenProvider
 from khadbot.encounter.models import IngestResult, Pull, PullFindings
 from khadbot.encounter.records_store import ReadModelProjector
 from khadbot.encounter.store import EventStore
-from khadbot.jobs.progress import NullProgress, Progress, PullDescriber, PullInfo
+from khadbot.jobs.progress import JobCancelled, NullProgress, Progress, PullDescriber, PullInfo
 from khadbot.jobs.specs import AppAuth, Auth, IngestReport, JobSpec, ProcessPull, ReviewPull, UserAuth
 from khadbot.jobs.usage import UsageLedger, record_llm_usage
 from khadbot.wcl.client import WarcraftLogsClient
@@ -372,13 +379,33 @@ def _stored_records(data: EncounterData, code: str) -> set[str]:
     return set(data.records_store.keys(code)) if data.records_store is not None else set()
 
 
+class _BeforeModelCall(AsyncCallbackHandler):
+    """
+    Calls ``check`` as each model call starts. What it raises (``JobCancelled``, a ``BaseException``) propagates out
+    of the model call before the model is asked, and out of the analysis, which catches only ``Exception``.
+    """
+
+    raise_error = True
+    run_inline = False  # gathered with the other handlers, so each still runs; ``gather`` raises what ``check`` did
+
+    def __init__(self, check: Callable[[], None]) -> None:
+        self._check = check
+
+    async def on_chat_model_start(self, serialized: dict[str, Any], messages: Any, **kwargs: Any) -> None:
+        self._check()
+
+    async def on_llm_start(self, serialized: dict[str, Any], prompts: Any, **kwargs: Any) -> None:
+        self._check()
+
+
 async def run_review_pull(
     spec: ReviewPull, ctx: JobContext | None = None, progress: Progress | None = None
 ) -> ReviewPullResult:
     """
     Run the analyst's standard review of one pull and cache the findings, or return the cached ones (no model call,
     nothing written). Raises ``KeyError`` for a pull that is not ingested and ``ModelMismatchError`` when
-    ``spec.model`` is not the configured analyst model.
+    ``spec.model`` is not the configured analyst model. Raises ``JobCancelled`` from ``progress`` before a model call
+    once the job was cancelled; nothing is cached then.
     """
     ctx = ctx or JobContext()
     progress = progress or NullProgress()
@@ -386,10 +413,12 @@ async def run_review_pull(
     calls = 0
     budget = STEP_BUDGETS[spec.depth] + 1  # the rounds the analyst may use, and the final submission
 
+    def before_call() -> None:  # the checkpoint: a cancelled job's progress raises here, before the call
+        progress.report("review", spec.pull_key, min(0.95, calls / budget))
+
     async def on_call(model: str, usage: Mapping[str, Any]) -> None:
         nonlocal calls
         calls += 1
-        progress.report("review", spec.pull_key, min(0.95, calls / budget))
         if ctx.usage is not None:
             await record_llm_usage(
                 ctx.usage,
@@ -407,9 +436,10 @@ async def run_review_pull(
         store=ctx.encounter_data(),
         findings=ctx.findings_store(),
         expected_model_id=spec.model,
-        callbacks=[callback],
+        callbacks=[callback, _BeforeModelCall(before_call)],
     )
-    progress.report("review", spec.pull_key, 1.0)
+    with contextlib.suppress(JobCancelled):  # the findings are cached: a cancel asked for now comes too late
+        progress.report("review", spec.pull_key, 1.0)
     return ReviewPullResult(pull_key=spec.pull_key, findings=out.findings, cached=out.cached, partial=out.partial)
 
 

@@ -296,8 +296,9 @@ export interface paths {
         put?: never;
         /**
          * Cancel Job
-         * @description Cancel a job you started (403 `not_your_job` for anyone else who follows it). A queued job is dropped at once; a
-         *     running one stops at its next page and shows `cancel_requested` until it has. A finished job is returned unchanged.
+         * @description Cancel an ingest or review you started (403 `not_your_job` for anyone else who follows it). A queued job is
+         *     dropped at once; a running one shows `cancel_requested` until it stops: an ingest at its next page, a review before
+         *     its next model call, with no findings cached. A finished job is returned unchanged.
          */
         post: operations["cancel_job_v1_jobs__job_id__cancel_post"];
         delete?: never;
@@ -1552,7 +1553,7 @@ export interface components {
             id: string;
             /**
              * Kind
-             * @description `review` jobs have no `pulls`; `pct` is the review's progress and they cannot be cancelled
+             * @description `review` jobs have no `pulls`; `pct` is the review's progress
              * @default ingest
              * @enum {string}
              */

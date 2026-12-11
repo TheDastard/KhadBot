@@ -25,7 +25,7 @@ from khadbot.encounter.ingest.fetch import RawPageCache, fetch_pull
 from khadbot.encounter.ingest.normalize import parse_report_meta
 from khadbot.encounter.models import FetchSpec
 from khadbot.encounter.store import ParquetEventStore
-from khadbot.jobs.failures import JobCancelled
+from khadbot.jobs.progress import JobCancelled
 from khadbot.jobs.reporting import CancelFlag, CancellingRawCache
 from khadbot.wcl.client import WarcraftLogsAPIError
 

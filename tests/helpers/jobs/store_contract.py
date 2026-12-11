@@ -428,14 +428,31 @@ class TestReviews:
         # a review at another depth is a different job, and the limit-1 user has no slot left for it
         assert (await store.claim_review(review("r3", "u1", depth="deep"), limit=1, since=self.since())).job is None
 
-    async def test_failed_and_cancelled_reviews_give_the_slot_back(self, store, seed):
+    async def test_failed_and_unstarted_cancelled_reviews_give_the_slot_back(self, store, seed):
         seed.users("u1")
         await store.claim_review(review("r1", "u1", "ABC:1"), limit=1, since=self.since())
         assert (await store.claim_review(review("r2", "u1", "ABC:2"), limit=1, since=self.since())).job is None
         await store.finish("r1", JobState.FAILED, error_code="internal_error")
         assert (await store.claim_review(review("r3", "u1", "ABC:2"), limit=1, since=self.since())).created
-        await store.finish("r3", JobState.CANCELLED)
+        await store.request_cancel("r3")  # still queued: cancelled at once, before it started
         assert (await store.claim_review(review("r4", "u1", "ABC:3"), limit=1, since=self.since())).created
+
+    async def test_a_review_cancelled_while_running_keeps_its_slot(self, store, seed):
+        seed.users("u1")
+        await store.claim_review(review("r1", "u1", "ABC:1"), limit=1, since=self.since())
+        await store.begin("r1")
+        await store.request_cancel("r1")
+        await store.finish("r1", JobState.CANCELLED)
+        assert (await store.claim_review(review("r2", "u1", "ABC:2"), limit=1, since=self.since())).job is None
+        assert len(await store.reviews_since("u1", self.since())) == 1
+
+    async def test_a_review_being_cancelled_is_not_followed(self, store, seed):
+        seed.users("u1", "u2")
+        await store.claim_review(review("r1", "u1"), limit=5, since=self.since())
+        await store.begin("r1")
+        await store.request_cancel("r1")
+        again = await store.claim_review(review("r2", "u2"), limit=5, since=self.since())
+        assert again.created and again.job is not None and again.job.id == "r2"
 
     async def test_reviews_since_counts_only_the_window_oldest_first(self, store, seed):
         seed.users("u1")

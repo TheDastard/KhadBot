@@ -3,7 +3,8 @@ tests/unit/api/test_review_routes.py
 
 The pull review routes on the hosted API harness with a fake analyst: sign-in, CSRF and report access, the status a
 review button shows, a review job followed to its findings, findings shared with a second user for free, the
-identical review in flight returned to a second asker, and the quota boundary with its typed 429.
+identical review in flight returned to a second asker, cancelling (by the requester only), and the quota boundary
+with its typed 429.
 """
 
 from __future__ import annotations
@@ -86,7 +87,7 @@ def test_the_status_shows_the_quota_before_and_after_a_review_is_queued(h, monke
         "review",
         [],
     )
-    assert body["job"]["can_cancel"] is False
+    assert body["job"]["can_cancel"] is True  # the requester may stop it
     status = jaina.get(URL).json()
     assert status["quota"]["remaining"] == 2 and status["job"]["id"] == body["job"]["id"]
 
@@ -120,8 +121,26 @@ def test_a_second_user_asking_while_it_runs_follows_the_same_job_and_cannot_canc
     assert second.json()["job"]["id"] == first["id"] and second.json()["job"]["can_cancel"] is False
     assert second.json()["quota"]["used"] == 0  # following costs nothing
     assert thrall.get(f"/v1/jobs/{first['id']}").status_code == 200
-    gone = jaina.post(f"/v1/jobs/{first['id']}/cancel")
-    assert (gone.status_code, gone.json()["code"]) == (404, "job_not_found")  # reviews run to the end
+    refused = thrall.post(f"/v1/jobs/{first['id']}/cancel")
+    assert (refused.status_code, refused.json()["code"]) == (403, "not_your_job")
+    assert h.backend.rows[first["id"]].state.value == "queued" and not h.backend.rows[first["id"]].cancel_requested
+
+
+def test_the_requester_cancels_a_queued_review_and_gets_the_slot_back(h):
+    jaina, thrall = h.actor("Jaina"), h.actor("Thrall")
+    readable_by(h, "Jaina", "Thrall")
+    first = jaina.post(URL, json={}).json()
+    assert first["quota"]["used"] == 1
+    stopped = jaina.post(f"/v1/jobs/{first['job']['id']}/cancel")
+    assert stopped.status_code == 200
+    assert (stopped.json()["kind"], stopped.json()["state"], stopped.json()["can_cancel"]) == (
+        "review",
+        "cancelled",
+        False,
+    )
+    assert jaina.get(URL).json()["quota"]["used"] == 0  # cancelled before it started: not counted
+    again = thrall.post(URL, json={})  # a cancelled review is not followed: a new one is queued
+    assert again.status_code == 202 and again.json()["job"]["id"] != first["job"]["id"]
 
 
 def test_the_quota_boundary_answers_quota_exceeded_with_when_a_slot_frees(h, monkeypatch):

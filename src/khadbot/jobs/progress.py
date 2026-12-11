@@ -37,8 +37,18 @@ class PullInfo(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+class JobCancelled(BaseException):  # noqa: N818 - not an error, and it must pass every ``except Exception``
+    """
+    Raised inside a running job once its cancellation was requested. It derives from ``BaseException`` because ingest
+    catches ``Exception`` per pull so one bad pull cannot sink a report; a cancellation must stop the whole job.
+    """
+
+
 class Progress(Protocol):
-    """Receives progress events. ``report`` is called from the job's event loop and must not block."""
+    """
+    Receives progress events. ``report`` is called from the job's event loop and must not block. It may raise
+    ``JobCancelled`` to stop the job (the queue's progress does once a cancel was requested).
+    """
 
     def report(self, stage: str, pull: str | None, fraction: float) -> None: ...
 

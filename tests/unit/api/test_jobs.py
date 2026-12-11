@@ -339,6 +339,12 @@ def test_only_the_requester_can_cancel_and_sees_the_points():
     assert job_view(record(state=JobState.DONE)).can_cancel is False
 
 
+def test_the_requester_can_cancel_an_active_review():
+    rec = record(kind=JobKind.REVIEW, pull_key="ABC:1", state=JobState.RUNNING)
+    assert (job_view(rec).can_cancel, job_view(rec, own=False).can_cancel) == (True, False)
+    assert job_view(record(kind=JobKind.REVIEW, pull_key="ABC:1", state=JobState.DONE)).can_cancel is False
+
+
 def test_a_rate_limited_job_shows_the_retry_time_it_stored():
     from khadbot.jobs.status import JobProgress
 
