@@ -5,8 +5,8 @@
 // the character's pulls (no night overview slot). The search lives in the URL
 // (`?tab=character&region=us&server=skullcrusher&name=Dastard&encounter=3492`).
 //
-// The API has no encounter list, so the Encounter select offers "Any encounter" plus the encounters seen in the
-// character searches made so far in this visit (and the one in the URL).
+// The Encounter select (`encounter-select.tsx`) offers every raid's encounters from GET /v1/encounters, and the
+// encounters seen in this visit's searches (and the one in the URL) that the list lacks or while it is unread.
 
 "use client";
 
@@ -26,13 +26,11 @@ import { ServerCombobox } from "../guild/server-combobox";
 import { findServer, serverLabel, useServers } from "../guild/servers";
 import { useServerField } from "../guild/use-server-field";
 
+import { EncounterSelect } from "./encounter-select";
+import { encounterName, useEncounterList, type KnownEncounter } from "./encounters";
+
 const NAME_ID = "character-name";
 const KNOWN_KEY = ["search", "encounters"] as const;
-
-interface KnownEncounter {
-  id: number;
-  name: string;
-}
 
 interface CharacterQuery {
   region: string;
@@ -107,12 +105,6 @@ function CharacterForm({ initial }: { initial: CharacterQuery | null }) {
   const [nameProblem, setNameProblem] = useState<string | null>(null);
   const [encounter, setEncounter] = useState(initial?.encounter ? String(initial.encounter) : "");
 
-  const options = useMemo(() => {
-    const list = [...known];
-    if (initial?.encounter && !list.some((e) => e.id === initial.encounter)) list.push({ id: initial.encounter, name: `Encounter ${initial.encounter}` });
-    return list;
-  }, [known, initial]);
-
   function submit(event: FormEvent) {
     event.preventDefault();
     const trimmed = name.trim();
@@ -161,20 +153,13 @@ function CharacterForm({ initial }: { initial: CharacterQuery | null }) {
           <label htmlFor="character-encounter" className="text-sm font-medium">
             Encounter <span className="font-normal text-mut">(optional)</span>
           </label>
-          <select
+          <EncounterSelect
             id="character-encounter"
-            name="encounter"
             value={encounter}
-            onChange={(e) => setEncounter(e.target.value)}
-            className="min-h-10 w-full rounded-sm border border-line bg-s2 px-3 py-2 text-sm text-ink"
-          >
-            <option value="">Any encounter</option>
-            {options.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.name}
-              </option>
-            ))}
-          </select>
+            onChange={setEncounter}
+            known={known}
+            selected={initial?.encounter ?? null}
+          />
         </div>
         <Button type="submit" size="lg" className="mt-[26px]">
           Find pulls
@@ -195,6 +180,7 @@ export function CharacterResults() {
   const q = useCharacterQuery();
   const servers = useServers();
   const known = useKnownEncounters();
+  const list = useEncounterList();
   const search = useCharacterSearch(q);
   const edit = () => document.getElementById(NAME_ID)?.focus();
 
@@ -220,13 +206,13 @@ export function CharacterResults() {
 
   const { data, nights } = search.data;
   const name = data.character.name;
-  const encounterName = q.encounter ? (known.find((e) => e.id === q.encounter)?.name ?? null) : null;
+  const encounterTitle = q.encounter ? encounterName(list.data, known, q.encounter) : null;
   if (nights.length === 0) {
     return (
       <section aria-label="Character results" className="flex flex-col gap-3">
         <NothingFound
           title="No boss pulls found"
-          body={`${name} took part in no boss pulls${encounterName ? ` against ${encounterName}` : ""} in their recent reports on WarcraftLogs. Try another encounter, or look up a report by its code.`}
+          body={`${name} took part in no boss pulls${encounterTitle ? ` against ${encounterTitle}` : ""} in their recent reports on WarcraftLogs. Try another encounter, or look up a report by its code.`}
           onEdit={edit}
         />
         <ResultNotes capped={data.capped} leftOut={data.left_out} shown={0} />
@@ -234,7 +220,7 @@ export function CharacterResults() {
     );
   }
   const pulls = nights.reduce((n, night) => n + night.groups.reduce((m, g) => m + g.pulls.length, 0), 0);
-  const title = [name, encounterName, `${pluralize(pulls, "pull")} on ${pluralize(nights.length, "night")}`].filter(Boolean).join(" · ");
+  const title = [name, encounterTitle, `${pluralize(pulls, "pull")} on ${pluralize(nights.length, "night")}`].filter(Boolean).join(" · ");
   return (
     <section aria-labelledby="character-results-h" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -244,7 +230,7 @@ export function CharacterResults() {
         <span className="text-[13px] text-mut">Newest night first; kills first, best pull marked on top</span>
       </div>
       {nights.map((night) => (
-        <NightCard key={night.code} night={night} meta={characterMeta(night, name, encounterName)} />
+        <NightCard key={night.code} night={night} meta={characterMeta(night, name, encounterTitle)} />
       ))}
       <ResultNotes capped={data.capped} leftOut={data.left_out} shown={nights.length} />
     </section>

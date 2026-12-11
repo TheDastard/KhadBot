@@ -153,8 +153,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **No hosting platform chosen** for the API, the worker and the web app. Every hosted item in "Logs and
   observability" and the web app's "Not deployed" wait on it;
   `docs/hosting/observability.md` ("Open questions") lists the decisions due with it.
-- **Encounter list for the character search.** The API serves no list of the current raid's encounters, so the
-  select offers only encounters seen this visit. Add a route from the encounter files.
 - **Damage-window panel's other occurrences** need each occurrence's active cooldowns: resolve sibling refs, or add
   `defensive_cooldowns_active` to `WindowMarker`.
 - **Wowhead script on a client-rendered page.** Confirm `WH.Tooltips.refreshLinks(element)` and the CSP hosts in a
