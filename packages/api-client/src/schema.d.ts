@@ -198,6 +198,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/encounters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Encounters
+         * @description Every raid KhadBot has encounter files for, by WCL zone ID, each with its encounters by name: the encounter ID
+         *     (the character search's `encounter` parameter), its name and the difficulties its file covers. Public: the files
+         *     are the same for everyone. Encounters without a file are not listed; a search may still name one. Cacheable for an
+         *     hour; revalidate with its ETag.
+         */
+        get: operations["list_encounters_v1_encounters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/encounters/{encounter_id}/names": {
         parameters: {
             query?: never;
@@ -1132,6 +1155,14 @@ export interface components {
             attribution: string;
             /** Encounters */
             encounters: components["schemas"]["EncounterArt"][];
+        };
+        /**
+         * EncounterList
+         * @description Every raid with encounter files, by zone ID, each with its encounters by name.
+         */
+        EncounterList: {
+            /** Zones */
+            zones: components["schemas"]["RaidZone"][];
         };
         /**
          * EncounterNames
@@ -2283,6 +2314,39 @@ export interface components {
             wait_s?: number | null;
         };
         /**
+         * RaidEncounter
+         * @description One encounter with an encounter file.
+         */
+        RaidEncounter: {
+            /**
+             * Difficulties
+             * @description The difficulties its file covers, easiest first
+             */
+            difficulties: ("lfr" | "normal" | "heroic" | "mythic")[];
+            /**
+             * Encounter Id
+             * @description WCL's encounter ID; the character search's `encounter` parameter
+             */
+            encounter_id: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * RaidZone
+         * @description One raid zone and its encounters that have a file, by name.
+         */
+        RaidZone: {
+            /** Encounters */
+            encounters: components["schemas"]["RaidEncounter"][];
+            /**
+             * Id
+             * @description WCL's zone ID
+             */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /**
          * ReportAbilities
          * @description The abilities of a report's cached metadata, by game ID.
          */
@@ -3141,6 +3205,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
+            };
+        };
+    };
+    list_encounters_v1_encounters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EncounterList"];
+                };
+            };
+            /** @description Not modified: the list matches the If-None-Match ETag */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -929,6 +929,23 @@
         "title": "EncounterArtList",
         "type": "object"
       },
+      "EncounterList": {
+        "description": "Every raid with encounter files, by zone ID, each with its encounters by name.",
+        "properties": {
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/RaidZone"
+            },
+            "title": "Zones",
+            "type": "array"
+          }
+        },
+        "required": [
+          "zones"
+        ],
+        "title": "EncounterList",
+        "type": "object"
+      },
       "EncounterNames": {
         "description": "Display names for the IDs records carry: phases, mechanics (with their descriptions) and damage windows from the\nencounter file's view for one difficulty. Without an encounter file for that difficulty the lookup is empty (``encounter_name`` null).\nCooldown names are ``GET /v1/cooldowns``.",
         "properties": {
@@ -3879,6 +3896,69 @@
         "title": "QuotaExceededBody",
         "type": "object"
       },
+      "RaidEncounter": {
+        "description": "One encounter with an encounter file.",
+        "properties": {
+          "difficulties": {
+            "description": "The difficulties its file covers, easiest first",
+            "items": {
+              "enum": [
+                "lfr",
+                "normal",
+                "heroic",
+                "mythic"
+              ],
+              "type": "string"
+            },
+            "title": "Difficulties",
+            "type": "array"
+          },
+          "encounter_id": {
+            "description": "WCL's encounter ID; the character search's `encounter` parameter",
+            "title": "Encounter Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "encounter_id",
+          "name",
+          "difficulties"
+        ],
+        "title": "RaidEncounter",
+        "type": "object"
+      },
+      "RaidZone": {
+        "description": "One raid zone and its encounters that have a file, by name.",
+        "properties": {
+          "encounters": {
+            "items": {
+              "$ref": "#/components/schemas/RaidEncounter"
+            },
+            "title": "Encounters",
+            "type": "array"
+          },
+          "id": {
+            "description": "WCL's zone ID",
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "encounters"
+        ],
+        "title": "RaidZone",
+        "type": "object"
+      },
       "ReportAbilities": {
         "description": "The abilities of a report's cached metadata, by game ID.",
         "properties": {
@@ -5387,6 +5467,31 @@
           }
         },
         "summary": "List Cooldowns",
+        "tags": [
+          "encounters"
+        ]
+      }
+    },
+    "/v1/encounters": {
+      "get": {
+        "description": "Every raid KhadBot has encounter files for, by WCL zone ID, each with its encounters by name: the encounter ID\n(the character search's `encounter` parameter), its name and the difficulties its file covers. Public: the files\nare the same for everyone. Encounters without a file are not listed; a search may still name one. Cacheable for an\nhour; revalidate with its ETag.",
+        "operationId": "list_encounters_v1_encounters_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EncounterList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "Not modified: the list matches the If-None-Match ETag"
+          }
+        },
+        "summary": "List Encounters",
         "tags": [
           "encounters"
         ]

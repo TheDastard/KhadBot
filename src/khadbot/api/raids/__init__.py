@@ -5,6 +5,8 @@ The Raids page's routes (hosted mode): finding a night and its boss pulls before
 mounts each router with the sign-in routes.
 
 - ``lookup``: a report's boss pulls from WCL's report metadata (``GET /v1/lookup/report``).
+- ``encounters``: every raid's encounters that have an encounter file (``GET /v1/encounters``), for the character
+  search's Encounter select; mounted in every mode, since it reads only the encounter files.
 - ``servers``: the US and EU server list (``GET /v1/servers``), from ``config/registries/servers.yaml``.
 - ``search``: guild and character search (``GET /v1/search/guild``, ``GET /v1/search/character``), with
   ``wcl_request`` (one search request through the budget), ``search_cache`` (identities and listings kept between

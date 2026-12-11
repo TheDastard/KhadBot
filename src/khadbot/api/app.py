@@ -23,7 +23,8 @@ mounts its routes.
 Without ``auth`` the app has the read routes only, with no sign-in, report access check, CORS or request limits. No
 entry point serves it; the API's unit tests build it to exercise the read routes on their own.
 
-The boss art routes (``api/art.py``) are public and always mounted.
+The boss art routes (``api/art.py``) and the encounter list (``api/raids/encounters.py``) are public and always
+mounted.
 
 More routers plug in through ``create_app``'s ``routers`` argument, so serving and the generated contract stay in one
 place. ``openapi_document`` renders the contract committed as ``contracts/openapi.json``: the hosted API, with every
@@ -53,6 +54,7 @@ from khadbot.api.boss_art import BossArt, load_boss_art
 from khadbot.api.deps import ReportDirectory
 from khadbot.api.names import router as names_router
 from khadbot.api.night import SqlSource
+from khadbot.api.raids.encounters import router as encounters_router
 from khadbot.api.request_log import REQUEST_ID_HEADER, RequestLog
 from khadbot.api.routes import router
 from khadbot.api.schemas import API_VERSION, Features
@@ -188,6 +190,7 @@ def create_app(
     app.include_router(abilities_router)  # report abilities with WCL's icon names (api/abilities.py)
     app.include_router(art_router)  # game art listings and images (api/art.py): public
     app.include_router(names_router)  # display names, cooldowns and players (api/names.py): read routes
+    app.include_router(encounters_router)  # raids and encounters with a file (api/raids/encounters.py): public
     if auth is not None:
         from khadbot.auth.routes import mount  # hosted only: loads the crypto library
 

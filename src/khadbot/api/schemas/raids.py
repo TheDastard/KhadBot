@@ -1,9 +1,9 @@
 """
 api/schemas/raids.py
 
-The Raids page (hosted mode): ``GET /v1/lookup/report``, a report's boss pulls before any is loaded; the server list
-and guild and character search, whose nights have the lookup's shape; and the body of a 429 that says how long until
-the WCL budget has points.
+The Raids page (hosted mode): ``GET /v1/lookup/report``, a report's boss pulls before any is loaded; the server list,
+the encounter list and guild and character search, whose nights have the lookup's shape; and the body of a 429 that
+says how long until the WCL budget has points.
 """
 
 from __future__ import annotations
@@ -87,6 +87,28 @@ class ServerList(BaseModel):
     """
 
     regions: list[ServerRegion]
+
+
+class RaidEncounter(BaseModel):
+    """One encounter with an encounter file."""
+
+    encounter_id: int = Field(description="WCL's encounter ID; the character search's `encounter` parameter")
+    name: str
+    difficulties: list[DifficultyName] = Field(description="The difficulties its file covers, easiest first")
+
+
+class RaidZone(BaseModel):
+    """One raid zone and its encounters that have a file, by name."""
+
+    id: int = Field(description="WCL's zone ID")
+    name: str
+    encounters: list[RaidEncounter]
+
+
+class EncounterList(BaseModel):
+    """Every raid with encounter files, by zone ID, each with its encounters by name."""
+
+    zones: list[RaidZone]
 
 
 class SearchGuild(BaseModel):
