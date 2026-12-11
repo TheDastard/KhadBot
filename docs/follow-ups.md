@@ -228,7 +228,6 @@ The review's high and medium findings are fixed (HOST-17 to HOST-21 and WEB-21).
 - **Low.** One watch per report, held by whoever asks first; a later watcher gets 409 `watch_in_progress`. Letting
   them join (see it, keep it when the owner stops, take over polling) needs a watchers table: a migration.
 - **Low.** Workflow actions and base images are pinned by tag; pin SHAs and digests with the deploy pipeline.
-- **Low.** `visitor_queue_full` and `rate_limited` reuse `BudgetWaitBody`; split it at the next contract change.
 - **Low.** The "not plain-HTTP localhost" interlocks have run only in unit tests; confirm on staging.
 - **Low, suspected.** Record builds hold one API-wide lock; include it in the staging load test.
 - **Deferred to staging:** TLS and HSTS, CSP, production origins and redirect URI, cookies across web and API

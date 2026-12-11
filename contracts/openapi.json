@@ -344,7 +344,7 @@
         "type": "object"
       },
       "BudgetWaitBody": {
-        "description": "The answer when the WCL budget has no points for a request now: how long until it would.",
+        "description": "The answer when the WCL budget has no points for a request now (429 `budget_exhausted`): how long until it would.",
         "properties": {
           "code": {
             "examples": [
@@ -3959,6 +3959,37 @@
         "title": "RaidZone",
         "type": "object"
       },
+      "RateLimitedBody": {
+        "description": "The answer when one address sends too many requests (429 `rate_limited`); any route but health may give it.",
+        "properties": {
+          "code": {
+            "examples": [
+              "report_not_found",
+              "pull_not_found",
+              "unresolvable_ref",
+              "bad_window"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "wait_s": {
+            "description": "Seconds until the address's request window ends, to 0.1 s; try again then",
+            "title": "Wait S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "wait_s"
+        ],
+        "title": "RateLimitedBody",
+        "type": "object"
+      },
       "ReportAbilities": {
         "description": "The abilities of a report's cached metadata, by game ID.",
         "properties": {
@@ -4729,6 +4760,37 @@
         "title": "UnregisteredAbility",
         "type": "object"
       },
+      "VisitorQueueFullBody": {
+        "description": "The answer when too many signed-out visitors' pulls are loading (429 `visitor_queue_full`).",
+        "properties": {
+          "code": {
+            "examples": [
+              "report_not_found",
+              "pull_not_found",
+              "unresolvable_ref",
+              "bad_window"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "wait_s": {
+            "description": "Seconds to wait before trying again, about one pull's load; or sign in",
+            "title": "Wait S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "wait_s"
+        ],
+        "title": "VisitorQueueFullBody",
+        "type": "object"
+      },
       "WatchList": {
         "description": "The caller's active watches, newest first.",
         "properties": {
@@ -5028,7 +5090,7 @@
     }
   },
   "info": {
-    "description": "Access to ingested WarcraftLogs reports: digests, night summaries and evidence; sign-in and ingest jobs. Any route may also answer 413 `body_too_large` (a request body over the server's limit) or 429 `rate_limited` with `Retry-After` (too many requests from one address), both with the usual `{code, message}` body.",
+    "description": "Access to ingested WarcraftLogs reports: digests, night summaries and evidence; sign-in and ingest jobs. Any route may also answer 413 `body_too_large` (a request body over the server's limit) or 429 `rate_limited` with `Retry-After` (too many requests from one address): the first with the usual `{code, message}` body (`ErrorBody`), the second with `RateLimitedBody`, which adds `wait_s`.",
     "title": "KhadBot Dashboard API",
     "version": "1.0.0"
   },
@@ -6173,11 +6235,19 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BudgetWaitBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BudgetWaitBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/VisitorQueueFullBody"
+                    }
+                  ],
+                  "title": "Response 429 Start Ingest V1 Reports Post"
                 }
               }
             },
-            "description": "No WCL points free to check access or read the report's pulls now (budget_exhausted, with wait_s), or too many signed-out visitors' pulls are loading (visitor_queue_full)"
+            "description": "No WCL points free to check access or read the report's pulls now (budget_exhausted, BudgetWaitBody), or too many signed-out visitors' pulls are loading (visitor_queue_full, VisitorQueueFullBody); each with wait_s"
           },
           "503": {
             "content": {

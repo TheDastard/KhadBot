@@ -57,7 +57,7 @@ from khadbot.api.night import SqlSource
 from khadbot.api.raids.encounters import router as encounters_router
 from khadbot.api.request_log import REQUEST_ID_HEADER, RequestLog
 from khadbot.api.routes import router
-from khadbot.api.schemas import API_VERSION, Features
+from khadbot.api.schemas import API_VERSION, Features, RateLimitedBody
 from khadbot.api.views import ApiContext, ApiError
 from khadbot.config import ApiConfig, AuthConfig, EncounterConfig
 from khadbot.encounter.evidence import EncounterData
@@ -146,7 +146,8 @@ def create_app(
         description="Access to ingested WarcraftLogs reports: digests, night summaries and evidence; "
         "sign-in and ingest jobs. Any route may also answer 413 "
         "`body_too_large` (a request body over the server's limit) or 429 `rate_limited` with `Retry-After` (too "
-        "many requests from one address), both with the usual `{code, message}` body.",
+        "many requests from one address): the first with the usual `{code, message}` body (`ErrorBody`), the "
+        "second with `RateLimitedBody`, which adds `wait_s`.",
         lifespan=lifespan,
     )
     app.state.ctx = ApiContext(
@@ -171,6 +172,7 @@ def create_app(
         )
         app.add_middleware(RequestLog)  # outside the limits, so their answers are logged and carry the request ID
         _add_hosted_cors(app, auth.config)  # added last, so it wraps the limits and their answers carry CORS headers
+        _document_shared_bodies(app)
 
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
@@ -238,6 +240,26 @@ def create_app(
         offered["raid_search"] = True
     app.state.features = Features(**offered)
     return app
+
+
+def _document_shared_bodies(app: FastAPI) -> None:
+    """
+    Add ``RateLimitedBody`` to the contract's schemas. The request limits answer it before any route runs, so no
+    route's ``responses`` names it; the app's description points to it and the web client types it from here.
+    """
+    generate = app.openapi
+
+    def openapi() -> dict[str, Any]:
+        if app.openapi_schema is None:
+            schema = generate()
+            schemas = schema.setdefault("components", {}).setdefault("schemas", {})
+            schemas[RateLimitedBody.__name__] = RateLimitedBody.model_json_schema(
+                ref_template="#/components/schemas/{model}"
+            )
+            app.openapi_schema = schema
+        return app.openapi_schema
+
+    app.openapi = openapi  # type: ignore[method-assign]
 
 
 def _add_hosted_cors(app: FastAPI, config: AuthConfig) -> None:

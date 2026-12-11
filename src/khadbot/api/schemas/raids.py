@@ -16,7 +16,9 @@ from khadbot.api.schemas.common import DifficultyName, ErrorBody, Outcome
 
 
 class BudgetWaitBody(ErrorBody):
-    """The answer when the WCL budget has no points for a request now: how long until it would."""
+    """
+    The answer when the WCL budget has no points for a request now (429 `budget_exhausted`): how long until it would.
+    """
 
     wait_s: float = Field(description="Seconds until the budget would have the points; try again then")
 

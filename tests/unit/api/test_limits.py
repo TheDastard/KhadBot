@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
 from khadbot.api.limits import RequestLimits
+from khadbot.api.schemas import ErrorBody, RateLimitedBody
 from khadbot.config import ApiConfig
 
 
@@ -52,6 +53,8 @@ def test_a_small_body_passes():
 def test_a_declared_body_over_the_limit_is_413_before_it_is_read():
     resp = build(max_body_bytes=100).post("/v1/thing", json={"text": "x" * 500})
     assert resp.status_code == 413 and resp.json()["code"] == "body_too_large"
+    assert set(resp.json()) == set(ErrorBody.model_fields)  # the plain error body, nothing added
+    ErrorBody.model_validate(resp.json())
 
 
 def test_a_streamed_body_over_the_limit_is_413():
@@ -78,6 +81,8 @@ def test_requests_over_the_rate_are_429_until_the_window_ends():
     refused = client.get("/v1/thing")
     assert refused.json()["code"] == "rate_limited" and int(refused.headers["retry-after"]) >= 1
     assert 0 < refused.json()["wait_s"] <= 60
+    assert set(refused.json()) == set(RateLimitedBody.model_fields)  # its own body: code, message and wait_s
+    RateLimitedBody.model_validate(refused.json())
     clock.now += 61
     assert client.get("/v1/thing").status_code == 200
 

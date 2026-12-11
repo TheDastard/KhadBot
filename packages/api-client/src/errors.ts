@@ -1,13 +1,18 @@
 // packages/api-client/src/errors.ts
 //
 // ApiError: every failed API call, as one typed error. The API answers errors as `{code, message}` (ErrorBody), and
-// a budget wait adds `wait_s` (BudgetWaitBody); a call that never reached the API gets the code `api_unreachable`.
+// a 429 adds `wait_s` (BudgetWaitBody, VisitorQueueFullBody, RateLimitedBody: `WaitBody`); a call that never reached
+// the API gets the code `api_unreachable`.
 // An error response's `X-Request-ID` header, when valid, is kept as `requestId` so the app can show it as a reference.
 
 import type { components } from "./schema";
 
 export type ErrorBody = components["schemas"]["ErrorBody"];
 export type BudgetWaitBody = components["schemas"]["BudgetWaitBody"];
+export type VisitorQueueFullBody = components["schemas"]["VisitorQueueFullBody"];
+export type RateLimitedBody = components["schemas"]["RateLimitedBody"];
+/** Every error body that says how long to wait. */
+export type WaitBody = BudgetWaitBody | VisitorQueueFullBody | RateLimitedBody;
 
 /** The code given to a call that got no HTTP answer at all (network down, API not running, CORS refusal). */
 export const API_UNREACHABLE = "api_unreachable";
@@ -88,7 +93,7 @@ export function errorFromResponse(response: Response, body: unknown): ApiError {
   const headerWait = parseRetryAfter(response.headers.get("Retry-After"));
   const requestId = parseRequestId(response.headers.get(REQUEST_ID_HEADER));
   if (isErrorBody(body)) {
-    const wait = (body as Partial<BudgetWaitBody>).wait_s;
+    const wait = (body as Partial<WaitBody>).wait_s;
     return new ApiError({
       status: response.status,
       code: body.code,

@@ -61,12 +61,19 @@ def test_every_error_response_uses_the_error_body():
             for status, response in op["responses"].items():
                 if status.startswith(("4", "5")):
                     schema = response["content"]["application/json"]["schema"]
-                    # A 429 also says how long to wait: BudgetWaitBody is an ErrorBody with a wait_s, and the review
-                    # route's adds the caller's quota (QuotaExceededBody).
-                    allowed = "BudgetWaitBody" if status == "429" else "ErrorBody"
+                    # A 429 also says how long to wait: BudgetWaitBody is an ErrorBody with a wait_s, the review
+                    # route's adds the caller's quota (QuotaExceededBody), and starting an ingest may also refuse a
+                    # visitor for a full queue (VisitorQueueFullBody).
+                    allowed = ["BudgetWaitBody"] if status == "429" else ["ErrorBody"]
                     if status == "429" and method == "post" and path.endswith("/review"):
-                        allowed = "QuotaExceededBody"
-                    assert schema == {"$ref": f"#/components/schemas/{allowed}"}, (path, status)
+                        allowed = ["QuotaExceededBody"]
+                    if status == "429" and method == "post" and path == "/v1/reports":
+                        allowed = ["BudgetWaitBody", "VisitorQueueFullBody"]
+                    refs = [{"$ref": f"#/components/schemas/{name}"} for name in allowed]
+                    got = schema["anyOf"] if len(refs) > 1 else [schema]
+                    assert got == refs, (path, status)
+    # The request limits answer before any route, so their 429 body is documented on its own.
+    assert doc["components"]["schemas"]["RateLimitedBody"]["required"] == ["code", "message", "wait_s"]
 
 
 def test_every_path_is_versioned_and_the_app_without_sign_in_is_read_only():

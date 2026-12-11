@@ -897,7 +897,7 @@ export interface components {
         };
         /**
          * BudgetWaitBody
-         * @description The answer when the WCL budget has no points for a request now: how long until it would.
+         * @description The answer when the WCL budget has no points for a request now (429 `budget_exhausted`): how long until it would.
          */
         BudgetWaitBody: {
             /**
@@ -2347,6 +2347,27 @@ export interface components {
             name: string;
         };
         /**
+         * RateLimitedBody
+         * @description The answer when one address sends too many requests (429 `rate_limited`); any route but health may give it.
+         */
+        RateLimitedBody: {
+            /**
+             * Code
+             * @example report_not_found
+             * @example pull_not_found
+             * @example unresolvable_ref
+             * @example bad_window
+             */
+            code: string;
+            /** Message */
+            message: string;
+            /**
+             * Wait S
+             * @description Seconds until the address's request window ends, to 0.1 s; try again then
+             */
+            wait_s: number;
+        };
+        /**
          * ReportAbilities
          * @description The abilities of a report's cached metadata, by game ID.
          */
@@ -2706,6 +2727,27 @@ export interface components {
             name: string | null;
             /** Share Pct */
             share_pct: number;
+        };
+        /**
+         * VisitorQueueFullBody
+         * @description The answer when too many signed-out visitors' pulls are loading (429 `visitor_queue_full`).
+         */
+        VisitorQueueFullBody: {
+            /**
+             * Code
+             * @example report_not_found
+             * @example pull_not_found
+             * @example unresolvable_ref
+             * @example bad_window
+             */
+            code: string;
+            /** Message */
+            message: string;
+            /**
+             * Wait S
+             * @description Seconds to wait before trying again, about one pull's load; or sign in
+             */
+            wait_s: number;
         };
         /**
          * WatchList
@@ -3786,13 +3828,13 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description No WCL points free to check access or read the report's pulls now (budget_exhausted, with wait_s), or too many signed-out visitors' pulls are loading (visitor_queue_full) */
+            /** @description No WCL points free to check access or read the report's pulls now (budget_exhausted, BudgetWaitBody), or too many signed-out visitors' pulls are loading (visitor_queue_full, VisitorQueueFullBody); each with wait_s */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BudgetWaitBody"];
+                    "application/json": components["schemas"]["BudgetWaitBody"] | components["schemas"]["VisitorQueueFullBody"];
                 };
             };
             /** @description Warcraft Logs could not answer (wcl_unavailable), the job queue is down (queue_unavailable), or there is no report cache to check a visitor's pull against (lookup_unavailable) */

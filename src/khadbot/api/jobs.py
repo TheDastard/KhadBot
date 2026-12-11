@@ -77,6 +77,7 @@ from khadbot.api.schemas import (
     PullStatus,
     StepName,
     StepState,
+    VisitorQueueFullBody,
 )
 from khadbot.api.views import ApiError, difficulty_name
 from khadbot.auth.errors import AccessBudgetError, NotSignedInError, ReportNotFoundError, WclUnavailableError
@@ -533,9 +534,10 @@ def _written(request: Request, code: str, fights: list[int] | None) -> bool:
             "not a boss pull of the report (pull_not_found)",
         },
         429: {
-            "model": BudgetWaitBody,
-            "description": "No WCL points free to check access or read the report's pulls now (budget_exhausted, with "
-            "wait_s), or too many signed-out visitors' pulls are loading (visitor_queue_full)",
+            "model": BudgetWaitBody | VisitorQueueFullBody,
+            "description": "No WCL points free to check access or read the report's pulls now (budget_exhausted, "
+            "BudgetWaitBody), or too many signed-out visitors' pulls are loading (visitor_queue_full, "
+            "VisitorQueueFullBody); each with wait_s",
         },
         503: {
             "model": ErrorBody,
@@ -648,7 +650,7 @@ async def _visitor_room(queue: JobQueue, spec: IngestReport) -> JSONResponse | N
     return JSONResponse(
         status_code=429,
         headers={"Retry-After": str(math.ceil(VISITOR_RETRY_S)), "Cache-Control": "no-store"},
-        content=BudgetWaitBody(
+        content=VisitorQueueFullBody(
             code="visitor_queue_full",
             message="Many pulls are being opened right now. Try again shortly, or sign in to open yours.",
             wait_s=VISITOR_RETRY_S,

@@ -12,7 +12,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from khadbot.api.schemas.common import DifficultyName
+from khadbot.api.schemas.common import DifficultyName, ErrorBody
+
+
+class VisitorQueueFullBody(ErrorBody):
+    """The answer when too many signed-out visitors' pulls are loading (429 `visitor_queue_full`)."""
+
+    wait_s: float = Field(description="Seconds to wait before trying again, about one pull's load; or sign in")
 
 
 class IngestRequest(BaseModel):

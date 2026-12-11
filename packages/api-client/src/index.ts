@@ -19,7 +19,7 @@ export {
   UNEXPECTED_RESPONSE,
   unreachable,
 } from "./errors";
-export type { BudgetWaitBody, ErrorBody } from "./errors";
+export type { BudgetWaitBody, ErrorBody, RateLimitedBody, VisitorQueueFullBody, WaitBody } from "./errors";
 
 /** A named schema from the contract: `Schema<"PullDigest">`. */
 export type Schema<Name extends keyof components["schemas"]> = components["schemas"][Name];

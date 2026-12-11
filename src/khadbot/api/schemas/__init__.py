@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from khadbot.api.schemas.abilities import AbilityIcon, ReportAbilities
 from khadbot.api.schemas.art import EncounterArt, EncounterArtList, SpellIconList
-from khadbot.api.schemas.common import API_VERSION, Coverage, DifficultyName, ErrorBody, Outcome
+from khadbot.api.schemas.common import API_VERSION, Coverage, DifficultyName, ErrorBody, Outcome, RateLimitedBody
 from khadbot.api.schemas.health import Features, Health
 from khadbot.api.schemas.jobs import (
     IngestRequest,
@@ -30,6 +30,7 @@ from khadbot.api.schemas.jobs import (
     PullStatus,
     StepName,
     StepState,
+    VisitorQueueFullBody,
 )
 from khadbot.api.schemas.names import (
     CooldownList,
@@ -158,6 +159,7 @@ __all__ = [
     "PullTimeline",
     "QuotaExceededBody",
     "RaidEncounter",
+    "RateLimitedBody",
     "RaidZone",
     "ReportAbilities",
     "ReportDetail",
@@ -179,6 +181,7 @@ __all__ = [
     "StepName",
     "StepState",
     "TrendRow",
+    "VisitorQueueFullBody",
     "WindowEvidence",
     "WindowMarker",
 ]

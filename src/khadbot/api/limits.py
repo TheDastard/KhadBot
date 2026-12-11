@@ -21,6 +21,8 @@ import time
 from collections.abc import Awaitable, Callable, MutableMapping
 from typing import Any
 
+from khadbot.api.schemas import ErrorBody, RateLimitedBody
+
 Scope = MutableMapping[str, Any]
 Message = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[Message]]
@@ -69,10 +71,12 @@ class RequestLimits:
             await _answer(
                 send,
                 429,
-                "rate_limited",
-                "Too many requests from this address. Try again shortly.",
+                RateLimitedBody(
+                    code="rate_limited",
+                    message="Too many requests from this address. Try again shortly.",
+                    wait_s=round(wait, 1),
+                ),
                 {"retry-after": str(max(1, math.ceil(wait)))},
-                wait_s=wait,
             )
             return
         if not self.max_body_bytes:
@@ -149,16 +153,13 @@ def _content_length(scope: Scope) -> int | None:
 
 async def _too_large(scope: Scope, send: Send, limit: int) -> None:
     scope.setdefault("state", {})["log_error_code"] = "body_too_large"  # for the request's log line
-    await _answer(send, 413, "body_too_large", f"The request body is larger than {limit} bytes.", {})
+    await _answer(
+        send, 413, ErrorBody(code="body_too_large", message=f"The request body is larger than {limit} bytes."), {}
+    )
 
 
-async def _answer(
-    send: Send, status: int, code: str, message: str, headers: dict[str, str], *, wait_s: float | None = None
-) -> None:
-    content: dict[str, object] = {"code": code, "message": message}
-    if wait_s is not None:  # every 429 of the API says how long to wait (schemas.BudgetWaitBody)
-        content["wait_s"] = round(wait_s, 1)
-    body = json.dumps(content).encode()
+async def _answer(send: Send, status: int, content: ErrorBody, headers: dict[str, str]) -> None:
+    body = json.dumps(content.model_dump()).encode()
     raw = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
     raw += [(k.encode(), v.encode()) for k, v in headers.items()]
     await send({"type": "http.response.start", "status": status, "headers": raw})

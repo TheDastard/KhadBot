@@ -21,6 +21,7 @@ from helpers.api.hosted import Harness, build_harness
 
 from khadbot.api import jobs as jobs_api
 from khadbot.api.raids import lookup as lookup_api
+from khadbot.api.schemas import BudgetWaitBody, VisitorQueueFullBody
 from khadbot.auth.routes import CSRF_HEADER
 from khadbot.auth.store import AccessRecord
 from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY
@@ -221,6 +222,8 @@ class TestVisitorOpens:
         full = visitor.post("/v1/reports", json={"source": CODE, "fights": [2]})
         assert (full.status_code, full.json()["code"]) == (429, "visitor_queue_full")
         assert full.json()["wait_s"] > 0 and int(full.headers["retry-after"]) >= 1
+        assert set(full.json()) == set(VisitorQueueFullBody.model_fields)
+        VisitorQueueFullBody.model_validate(full.json())
         assert len(h.backend.rows) == 1  # nothing was queued for the second
         again = visitor.post("/v1/reports", json={"source": CODE, "fights": [1]})  # already loading: follow it
         assert again.status_code == 200 and again.json()["job"]["id"] == opened.json()["job"]["id"]
@@ -263,6 +266,8 @@ class TestVisitorOpens:
         monkeypatch.setattr(jobs_api, "get_budget", lambda request: None)
         resp = h.actor().post("/v1/reports", json={"source": CODE, "fights": [3]})
         assert (resp.status_code, resp.json()["code"], resp.json()["wait_s"]) == (429, "budget_exhausted", 42.0)
+        assert set(resp.json()) == set(BudgetWaitBody.model_fields)
+        BudgetWaitBody.model_validate(resp.json())
         assert resp.headers["retry-after"] == "42" and h.backend.rows == {}
 
     def test_a_signed_in_user_is_not_held_to_the_listed_fights(self, h, monkeypatch):
