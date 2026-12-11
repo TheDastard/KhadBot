@@ -97,7 +97,7 @@ export function buildRef(ref: ParsedRef): string {
   }
 }
 
-/** The pull ref of a fight: what a rail row selects. */
+/** The pull ref of a fight: its pull summary. */
 export function pullRef(report: string, fight: number): string {
   return buildRef({ kind: "pull", report, fight });
 }

@@ -165,6 +165,9 @@ test("budgets: first render, hover, click and step", { tag: "@budget" }, async (
   await page.waitForTimeout(100); // let the listener arm before the input
   await death.click();
   const click = await clickP;
+  // The click opened the detail dialog, which is modal: close it before stepping on the timeline.
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("context-panel")).toHaveCount(0);
 
   await death.focus();
   await page.evaluate(() => {

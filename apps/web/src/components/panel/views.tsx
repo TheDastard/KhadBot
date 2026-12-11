@@ -41,7 +41,6 @@ export interface ViewProps<K extends EvidenceKindName> {
   code: string;
   fight: number;
   names: Names;
-  onClose?: () => void;
 }
 
 /** m:ss.mmm, for a single event's exact time. */
@@ -90,7 +89,7 @@ function AbilityWithMechanic({
 // Death moment
 // ---------------------------------------------------------------------------
 
-export function DeathView({ record: d, evidenceRef, code, fight, names, onClose }: ViewProps<"death">) {
+export function DeathView({ record: d, evidenceRef, code, fight, names }: ViewProps<"death">) {
   const { setWindow } = useFocusActions();
   const n = /:death:(\d+)$/.exec(evidenceRef)?.[1];
   const seconds = (d.window_ms ?? 10_000) / 1000;
@@ -98,7 +97,6 @@ export function DeathView({ record: d, evidenceRef, code, fight, names, onClose 
     <PanelLayout
       kind="death"
       evidenceRef={evidenceRef}
-      onClose={onClose}
       title={
         <>
           Death {n} · <PlayerName name={d.name} code={code} />
@@ -207,7 +205,7 @@ function MechanicAbilities({ code, abilityIds, names }: { code: string; abilityI
 
 const SUB_HEAD = "flex justify-between gap-2 text-xs text-mut";
 
-export function MechanicView({ record: m, evidenceRef, code, fight, names, onClose }: ViewProps<"mech">) {
+export function MechanicView({ record: m, evidenceRef, code, fight, names }: ViewProps<"mech">) {
   const facts = names.mechanicFacts(m.mechanic_id);
   const description = m.description ?? facts.description;
   const digest = useLazyDigest(code, fight, true, true);
@@ -226,7 +224,6 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names, onClo
     <PanelLayout
       kind="mech"
       evidenceRef={evidenceRef}
-      onClose={onClose}
       title={
         <span className="inline-flex items-center gap-1.5">
           <MechanicIcon facts={facts} />
@@ -383,7 +380,7 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names, onClo
 // Cooldown use
 // ---------------------------------------------------------------------------
 
-export function CooldownView({ record: c, evidenceRef, code, fight, names, onClose }: ViewProps<"cd">) {
+export function CooldownView({ record: c, evidenceRef, code, fight, names }: ViewProps<"cd">) {
   const parsed = parseRef(evidenceRef);
   const thisUse = parsed?.kind === "cd" ? parsed.n : null;
   const digest = useLazyDigest(code, fight, true, true);
@@ -397,7 +394,6 @@ export function CooldownView({ record: c, evidenceRef, code, fight, names, onClo
     <PanelLayout
       kind="cd"
       evidenceRef={evidenceRef}
-      onClose={onClose}
       title={`${c.spell_name}${thisUse ? ` · use ${thisUse}` : ""}`}
     >
       <Rows>
@@ -438,11 +434,11 @@ export function CooldownView({ record: c, evidenceRef, code, fight, names, onClo
 // Damage window coverage
 // ---------------------------------------------------------------------------
 
-export function WindowView({ record: w, evidenceRef, code, fight, names, onClose }: ViewProps<"win">) {
+export function WindowView({ record: w, evidenceRef, code, fight, names }: ViewProps<"win">) {
   const digest = useLazyDigest(code, fight, true, true);
   const others = (digest.data?.coverage_windows ?? []).filter((o) => o.window_id === w.window_id && o.ref !== evidenceRef);
   return (
-    <PanelLayout kind="win" evidenceRef={evidenceRef} onClose={onClose} title={`${names.window(w.window_id)} · ${w.occurrence}`}>
+    <PanelLayout kind="win" evidenceRef={evidenceRef} title={`${names.window(w.window_id)} · ${w.occurrence}`}>
       <span className="self-start">
         <StatusBadge status={w.covered ? "covered" : "missed"} />
       </span>
@@ -474,13 +470,12 @@ export function WindowView({ record: w, evidenceRef, code, fight, names, onClose
 // Event row
 // ---------------------------------------------------------------------------
 
-export function EventView({ record: e, evidenceRef, code, fight, names, onClose }: ViewProps<"event">) {
+export function EventView({ record: e, evidenceRef, code, fight, names }: ViewProps<"event">) {
   const who = (name: string | null | undefined) => (name ? <PlayerName name={name} code={code} /> : "—");
   return (
     <PanelLayout
       kind="event"
       evidenceRef={evidenceRef}
-      onClose={onClose}
       title={e.ability ? <Ability id={e.ability_id} name={e.ability} /> : `${e.type} event`}
     >
       <Rows>
@@ -526,10 +521,10 @@ export function EventView({ record: e, evidenceRef, code, fight, names, onClose 
 // Pull summary
 // ---------------------------------------------------------------------------
 
-export function PullView({ record: p, evidenceRef, code, names, onClose }: ViewProps<"pull">) {
+export function PullView({ record: p, evidenceRef, code, names }: ViewProps<"pull">) {
   const kill = p.outcome === "kill";
   return (
-    <PanelLayout kind="pull" evidenceRef={evidenceRef} onClose={onClose} title={`${p.encounter_name} · pull summary`}>
+    <PanelLayout kind="pull" evidenceRef={evidenceRef} title={`${p.encounter_name} · pull summary`}>
       <Rows>
         <Row label="Outcome · duration">
           {kill ? "Kill" : "Wipe"} · {formatClockTenths(p.duration_ms)}
@@ -568,12 +563,12 @@ export function PullView({ record: p, evidenceRef, code, names, onClose }: ViewP
 }
 
 // ---------------------------------------------------------------------------
-// Plan, error, loading, nothing selected
+// Plan, error, loading
 // ---------------------------------------------------------------------------
 
-export function PlanView({ evidenceRef, onClose }: { evidenceRef: string; onClose?: () => void }) {
+export function PlanView({ evidenceRef }: { evidenceRef: string }) {
   return (
-    <PanelLayout kind="plan" title="Raid plans aren't available yet" evidenceRef={evidenceRef} onClose={onClose}>
+    <PanelLayout kind="plan" title="Raid plans aren't available yet" evidenceRef={evidenceRef}>
       <p className="m-0 text-[13px]">
         This link points at a raid-plan entry. Comparing a plan with the pull arrives in a later release, so there&apos;s
         nothing to show yet.
@@ -588,21 +583,18 @@ export function ErrorView({
   message,
   unresolvable,
   onRetry,
-  onClose,
 }: {
   evidenceRef: string;
   code: string;
   message: string;
   unresolvable: boolean;
   onRetry?: () => void;
-  onClose?: () => void;
 }) {
   return (
     <PanelLayout
       kind="error"
       title={unresolvable ? "This evidence can't be found" : "This evidence couldn't be loaded"}
       evidenceRef={evidenceRef}
-      onClose={onClose}
     >
       <div role="alert" className="rounded-sm bg-badt px-2.5 py-2 text-[13px] text-ink">
         <b className="font-semibold text-bad">{code}</b> · {message}
@@ -628,15 +620,5 @@ export function LoadingView() {
       <SkeletonBlock width="90%" height={12} />
       <SkeletonBlock width="70%" height={12} />
     </div>
-  );
-}
-
-export function EmptyView() {
-  return (
-    <PanelLayout kind="evidence" title="Nothing selected">
-      <p className="m-0 text-[13px] text-mut">
-        Choose a chip in a table, a pull in the list or a marker on the timeline to see its evidence here.
-      </p>
-    </PanelLayout>
   );
 }

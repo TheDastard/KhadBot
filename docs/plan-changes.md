@@ -271,3 +271,20 @@ The plan's 4.2 table lists no art routes. Add these three rows after `GET /v1/re
 
 Every image comes from the private bucket through these routes; the browser loads no Blizzard image host, and
 Wowhead's tooltip script stays the only third-party host. No `GET /v1/art/portraits/{name}.png` route exists.
+
+## web/detail-dialog
+
+### Web portal plan 3.1: Views, pull investigation
+
+Replace the last bullet, "a context panel driven by the selected ref", with: "a detail window driven by the selected
+ref: a modal dialog over the dimmed page".
+
+### Web portal plan 3.2: Layout (desktop)
+
+Remove the "Right panel" row. Add after the table, in place of the paragraph on narrow screens: "The context view
+for the selected ref (death moment, mechanic card, cooldown use, window coverage, event row, pull summary; later
+encounter note, plan entry) opens in a detail window: a modal dialog, centred over the dimmed page at every width,
+up to 964 px wide, with its own Back and Forward through the refs opened in it. It takes no room in the layout, so
+the overview sections or the pull's main column take the full width. Rail links open a pull without a ref, so
+switching pulls never opens the window. On a phone the same views will open in a bottom sheet, and the rail
+becomes a collapsible selector."

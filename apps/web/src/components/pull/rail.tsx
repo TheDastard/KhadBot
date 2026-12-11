@@ -1,9 +1,9 @@
 // apps/web/src/components/pull/rail.tsx
 //
 // The pull rail (240 px): the report's pulls grouped under their encounter and difficulty, kills first, a divider,
-// then wipes in pull order. Each row is a link that opens the pull with its pull ref selected (review answer 7); the
-// open pull has aria-current. A group header is the boss's 28 px thumbnail (a neutral square without one), framed by a
-// 1 px line as the canvas draws it, and name.
+// then wipes in pull order. Each row is a link that opens the pull with no ref selected, so switching pulls never
+// opens the detail window; it keeps `full`. The open pull has aria-current. A group header is the boss's 28 px
+// thumbnail (a neutral square without one), framed by a 1 px line as the canvas draws it, and name.
 
 "use client";
 
@@ -33,14 +33,14 @@ export function difficultyLabel(group: Pick<Group, "difficulty" | "difficulty_na
 
 function Row({ code, pull, current, full }: { code: string; pull: PullSummary; current: boolean; full: boolean }) {
   const kill = pull.outcome === "kill";
-  const href = focusHref(pullPagePath(code, pull.fight), new URLSearchParams(), { ref: pull.ref, full });
+  const href = focusHref(pullPagePath(code, pull.fight), new URLSearchParams(), { full });
   return (
     <Link
       href={href}
       scroll={false}
       aria-current={current ? "page" : undefined}
       data-fight={pull.fight}
-      // The panel's close returns focus to the element for its ref; a row for another pull remounts the page.
+      // Closing the detail window on this pull's summary falls back to this row when its opener is gone.
       data-ref={pull.ref}
       className={cn(
         "grid min-h-11 grid-cols-[30px_minmax(0,1fr)_50px] items-center gap-x-2 gap-y-1 rounded-sm p-2 text-ink no-underline hover:bg-s2",

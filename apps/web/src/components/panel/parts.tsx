@@ -1,10 +1,9 @@
 // apps/web/src/components/panel/parts.tsx
 //
-// The pieces every panel view is built from. A view renders a PanelLayout (the kind label, a title, the full ref and
-// an optional close button) around its rows, and nothing in a view knows the panel's frame: the desktop panel is a
-// sticky 380 px aside today, and the phone follow-up can put the same views in a bottom sheet.
+// The pieces every panel view is built from. A view renders a PanelLayout (the kind label, a title and the full ref)
+// around its rows, and nothing in a view knows its frame: the detail window (context-panel.tsx) is a modal dialog
+// today, and the phone follow-up can put the same views in a bottom sheet. The frame owns Close.
 
-import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -13,7 +12,6 @@ export function PanelLayout({
   kind,
   title,
   evidenceRef,
-  onClose,
   children,
 }: {
   /** The ref kind in small mono capitals: "death", "mech", "cd", "win", "event", "pull", "plan", "error", "loading". */
@@ -21,26 +19,13 @@ export function PanelLayout({
   title?: ReactNode;
   /** The full ref, shown under the title. */
   evidenceRef?: string;
-  onClose?: () => void;
   children?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-3" data-panel-kind={kind}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className="font-mono text-[11px] leading-snug font-medium tracking-[0.06em] text-acc uppercase">{kind}</span>
-          {title ? <h2 className="m-0 font-display text-[19px] leading-tight font-semibold">{title}</h2> : null}
-        </div>
-        {onClose ? (
-          <button
-            type="button"
-            aria-label="Close panel"
-            onClick={onClose}
-            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm border border-line bg-s2 text-ink hover:bg-s3"
-          >
-            <XIcon className="size-3.5" strokeWidth={2.4} aria-hidden />
-          </button>
-        ) : null}
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="font-mono text-[11px] leading-snug font-medium tracking-[0.06em] text-acc uppercase">{kind}</span>
+        {title ? <h2 className="m-0 font-display text-[19px] leading-tight font-semibold">{title}</h2> : null}
       </div>
       {evidenceRef ? (
         <code className="font-mono text-[11px] leading-snug break-words text-mut [overflow-wrap:anywhere]">{evidenceRef}</code>

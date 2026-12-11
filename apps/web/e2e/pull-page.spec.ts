@@ -1,12 +1,12 @@
 // apps/web/e2e/pull-page.spec.ts
 //
 // The pull page on the hosted API (the dev loop with WCL replay): the rail, header, main column sections and the
-// context panel. Two targets:
-//   - SYNTH01 fight 1 (always seeded): the page renders, the panel opens, axe passes.
+// detail window (a modal dialog, `data-testid="context-panel"`). Two targets:
+//   - SYNTH01 fight 1 (always seeded): the page renders, the dialog opens and closes, axe passes with it open.
 //   - H7z1fqDXjRTFnbtg fight 15 (the longest recorded pull; E2E_REPORTS=SYNTH01,H7z1fqDXjRTFnbtg lets the test users
 //     read it, and the describe's beforeAll loads the pull through replay if it isn't loaded): every section's rows
-//     match the digest response, each chip kind opens its panel, reload restores it, Back leaves the page rather
-//     than stepping through selections, and the budgets are measured and enforced (they are printed as test
+//     match the digest response, each chip kind opens its view in the dialog, reload restores it, Back leaves the
+//     page rather than stepping through selections, and the budgets are measured and enforced (they are printed as test
 //     annotations).
 
 import type { APIRequestContext, Page } from "@playwright/test";
@@ -35,16 +35,21 @@ async function waitForPage(page: Page) {
 }
 
 test.describe("SYNTH01", () => {
-  test("renders the rail, header and sections, and opens a pull summary", async ({ page }) => {
+  test("renders the rail, header and sections; rail rows open a pull without a ref", async ({ page }) => {
     await page.goto(pullUrl("SYNTH01", 1));
     await waitForPage(page);
     await expect(page.getByRole("complementary", { name: "Pulls" }).locator('[aria-current="page"]')).toHaveCount(1);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("·");
     await expect(page.locator('[data-slot="review-button"]')).toHaveCount(1);
-    await expect(page.getByTestId("context-panel")).toContainText("Nothing selected");
-    await page.getByRole("complementary", { name: "Pulls" }).locator("a").first().click();
-    await expect(page).toHaveURL(/ref=ev%3ASYNTH01%3A\d+%3Apull/);
-    await expect(page.getByTestId("context-panel").locator('[data-panel-kind="pull"]')).toBeVisible();
+    await expect(page.getByTestId("context-panel")).toHaveCount(0);
+    const rows = page.getByRole("complementary", { name: "Pulls" }).locator("a");
+    for (const href of await rows.evaluateAll((links) => links.map((a) => a.getAttribute("href") ?? ""))) {
+      expect(href).not.toContain("ref=");
+    }
+    await rows.first().click();
+    await waitForPage(page);
+    await expect(page).not.toHaveURL(/ref=/);
+    await expect(page.getByTestId("context-panel")).toHaveCount(0);
   });
 
   test("an unresolvable ref and a plan ref show their views", async ({ page }) => {
@@ -55,25 +60,51 @@ test.describe("SYNTH01", () => {
     await expect(page.getByTestId("context-panel")).toContainText("Raid plans aren't available yet");
   });
 
-  test("below 1200 px the panel floats over the sections and Escape closes it", async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 800 });
-    await page.goto(pullUrl("SYNTH01", 1));
-    await waitForPage(page);
-    const panel = page.getByTestId("context-panel");
-    await expect(panel).toBeHidden();
-    const row = page.getByRole("complementary", { name: "Pulls" }).locator("a").first();
-    await row.click();
-    await expect(panel.locator('[data-panel-kind="pull"]')).toBeVisible();
-    expect(await panel.evaluate((el) => getComputedStyle(el).position)).toBe("fixed");
-    // The sections keep the column's full width under the floating panel.
-    const sections = await page.getByTestId("section-deaths").boundingBox();
-    const panelBox = await panel.boundingBox();
-    expect(sections!.x + sections!.width).toBeGreaterThan(panelBox!.x);
-    await panel.getByRole("button", { name: "Close panel" }).focus();
-    await page.keyboard.press("Escape");
-    await expect(panel).toBeHidden();
-    await expect(page).not.toHaveURL(/ref=/);
-    await expect(row).toBeFocused();
+  test("the dialog opens over the dimmed page; Escape and a click outside close it", async ({ page }) => {
+    const pullRefUrl = pullUrl("SYNTH01", 1, `?ref=${encodeURIComponent("ev:SYNTH01:1:pull")}`);
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(pullUrl("SYNTH01", 1));
+      await waitForPage(page);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toHaveCount(0);
+      // The sections take the main column's full width.
+      const header = (await page.getByTestId("pull-header").boundingBox())!;
+      const sections = (await page.getByTestId("section-deaths").boundingBox())!;
+      expect(Math.abs(sections.x + sections.width - (header.x + header.width))).toBeLessThanOrEqual(1);
+
+      const chip = page.getByTestId("section-deaths").locator('a[data-ref*=":death:"]').first();
+      await chip.focus();
+      await page.keyboard.press("Enter");
+      await expect(dialog).toHaveAttribute("data-testid", "context-panel");
+      await expect(dialog.locator('[data-panel-kind="death"]')).toBeVisible();
+      // Centred, at most 964 px wide with 32 px either side, and the overlay takes the page's clicks.
+      const box = (await dialog.boundingBox())!;
+      expect(box.width).toBeLessThanOrEqual(Math.min(964, width - 64) + 1);
+      expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThanOrEqual(1);
+      expect(box.height).toBeLessThanOrEqual(800 - 128 + 1);
+      await expect(page.locator('[data-slot="dialog-overlay"]')).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(page).not.toHaveURL(/ref=/);
+      await expect(chip).toBeFocused();
+
+      await page.goto(pullRefUrl);
+      await expect(dialog.locator('[data-panel-kind="pull"]')).toBeVisible();
+      await page.mouse.click(8, 400); // the dimmed page, left of the dialog
+      await expect(dialog).toHaveCount(0);
+      await expect(page).not.toHaveURL(/ref=/);
+    }
+  });
+
+  test("passes axe in both themes with the dialog open", async ({ page }) => {
+    await page.goto(pullUrl("SYNTH01", 1, `?ref=${encodeURIComponent("ev:SYNTH01:1:pull")}`));
+    const settled = async () => {
+      await waitForPage(page);
+      await expect(page.getByTestId("context-panel").locator('[data-panel-kind="pull"]')).toBeVisible();
+    };
+    await settled();
+    await expectAccessible(page, { ready: settled });
   });
 
   test("passes axe in both themes", async ({ page }) => {
@@ -90,6 +121,43 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     await ensurePullLoaded(browser, LONG.code, LONG.fight);
   });
   const base = `/v1/reports/${LONG.code}/pulls/${LONG.fight}`;
+
+  test("Back and Forward in the title bar walk the refs opened in the dialog", async ({ page }) => {
+    await page.goto(pullUrl(LONG.code, LONG.fight));
+    await waitForPage(page);
+    const dialog = page.getByRole("dialog");
+    // A death whose view links another record on this pull (a mechanic chip) opens it in the same dialog.
+    const chips = page.getByTestId("section-deaths").locator('a[data-ref*=":death:"]');
+    const inner = dialog.locator(`a[data-ref^="ev:${LONG.code}:${LONG.fight}:"]`);
+    let first = "";
+    for (let i = 0; i < (await chips.count()); i++) {
+      await chips.nth(i).click();
+      await expect(dialog.locator('[data-panel-kind="death"]')).toBeVisible();
+      if (await inner.count()) {
+        first = page.url();
+        break;
+      }
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    }
+    expect(first, "a death view on this pull links another record").not.toBe("");
+    const history = await page.evaluate(() => window.history.length);
+    const back = dialog.getByRole("button", { name: "Back" });
+    const forward = dialog.getByRole("button", { name: "Forward" });
+    await expect(back).toBeDisabled();
+    const next = (await inner.first().getAttribute("data-ref"))!;
+    await inner.first().click();
+    await expect(page).toHaveURL(new RegExp(`ref=${encodeURIComponent(next)}`));
+    await back.click();
+    await expect(dialog.locator('[data-panel-kind="death"]')).toBeVisible();
+    expect(page.url()).toBe(first);
+    await expect(back).toBeDisabled();
+    await forward.click();
+    await expect(page).toHaveURL(new RegExp(`ref=${encodeURIComponent(next)}`));
+    await expect(forward).toBeDisabled();
+    expect(await page.evaluate(() => window.history.length)).toBe(history);
+  });
+
 
   test("every section's rows match the digest", async ({ page }) => {
     const digest = await getJson<{
@@ -114,7 +182,7 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     await expect(page.getByTestId("section-aggro").locator("b")).toHaveCount(digest.aggro?.length ?? 0);
   });
 
-  test("each chip kind opens its panel; reload restores it and Back leaves the page", async ({ page }) => {
+  test("each chip kind opens its view in the dialog; reload restores it and Back leaves the page", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Find a night of raiding" })).toBeVisible();
     await page.goto(pullUrl(LONG.code, LONG.fight));
@@ -128,6 +196,11 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     ] as const) {
       await page.getByTestId(section).locator(`a[data-ref*=":${kind}:"]`).first().click();
       await expect(panel.locator(`[data-panel-kind="${kind}"]`)).toBeVisible();
+      if (kind !== "cd") {
+        // The dialog is modal: close it before the next chip.
+        await page.keyboard.press("Escape");
+        await expect(panel).toHaveCount(0);
+      }
     }
     // Reload keeps the current focus. Selections add no history entries, so Back returns to the page before the pull
     // and Forward to the pull with its last selection.
@@ -140,13 +213,6 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     await page.goForward();
     await expect(panel.locator('[data-panel-kind="cd"]')).toBeVisible();
     expect(page.url()).toBe(url);
-  });
-
-  test("a rail row selects its pull summary", async ({ page }) => {
-    await page.goto(pullUrl(LONG.code, LONG.fight));
-    await waitForPage(page);
-    await page.locator(`aside[aria-label="Pulls"] a[data-fight="${LONG.fight}"]`).click();
-    await expect(page.getByTestId("context-panel").locator('[data-panel-kind="pull"]')).toBeVisible();
   });
 
   test("Show everything lists the deaths after the cutoff", async ({ page }) => {
@@ -170,44 +236,48 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
-  test("measures first paint and chip to panel", { tag: "@budget" }, async ({ page }, testInfo) => {
+  test("measures first paint and chip to dialog", { tag: "@budget" }, async ({ page }, testInfo) => {
     const t0 = Date.now();
     await page.goto(pullUrl(LONG.code, LONG.fight));
     await expect(page.getByTestId("pull-header")).toBeVisible();
     const paint = Date.now() - t0;
     await expect(page.getByTestId("section-deaths").locator('a[data-ref*=":death:"]').first()).toBeVisible();
     const chips = page.getByTestId("section-deaths").locator('a[data-ref*=":death:"]');
-    // Measured in the page: from the click event to the panel showing the chip's ref in its record view.
+    // Measured in the page: from the click event to the dialog showing the chip's ref in its record view. The dialog
+    // is modal, so each measurement closes it again.
     const timeChip = async (index: number) => {
       const ref = await chips.nth(index).getAttribute("data-ref");
       await page.evaluate((expected) => {
         const w = window as unknown as { __chipMs?: number };
         w.__chipMs = undefined;
-        const aside = document.querySelector("[data-testid=context-panel]") as HTMLElement;
         let start = 0;
         document.addEventListener("click", () => (start = performance.now()), { capture: true, once: true });
         const seen = new MutationObserver(() => {
-          const loading = aside.querySelector('[data-panel-kind="loading"]');
-          if (start && !loading && aside.textContent?.includes(expected as string)) {
+          const dialog = document.querySelector("[data-testid=context-panel]");
+          const loading = dialog?.querySelector('[data-panel-kind="loading"]');
+          if (start && dialog && !loading && dialog.textContent?.includes(expected as string)) {
             w.__chipMs = performance.now() - start;
             seen.disconnect();
           }
         });
-        seen.observe(aside, { childList: true, subtree: true, characterData: true });
+        seen.observe(document.body, { childList: true, subtree: true, characterData: true });
       }, ref);
       await chips.nth(index).click();
       await page.waitForFunction(() => (window as unknown as { __chipMs?: number }).__chipMs !== undefined);
-      return page.evaluate(() => (window as unknown as { __chipMs: number }).__chipMs);
+      const ms = await page.evaluate(() => (window as unknown as { __chipMs: number }).__chipMs);
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("context-panel")).toHaveCount(0);
+      return ms;
     };
     const uncached = await timeChip(0);
     await timeChip(1);
     const cached = await timeChip(0);
     testInfo.annotations.push({
       type: "dd11",
-      description: `first paint ${paint} ms; chip to panel uncached ${uncached.toFixed(0)} ms, cached ${cached.toFixed(0)} ms`,
+      description: `first paint ${paint} ms; chip to dialog uncached ${uncached.toFixed(0)} ms, cached ${cached.toFixed(0)} ms`,
     });
     console.log(testInfo.annotations.at(-1)?.description);
-    // The budgets (docs/decisions/web.md): first paint under 1.5 s, chip to panel under 500 ms uncached and 100 ms cached.
+    // The budgets (docs/decisions/web.md): first paint under 1.5 s, chip to dialog under 500 ms uncached and 100 ms cached.
     expect(paint).toBeLessThan(1500);
     expect(uncached).toBeLessThan(500);
     expect(cached).toBeLessThan(100);
