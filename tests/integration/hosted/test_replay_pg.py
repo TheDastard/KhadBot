@@ -2,8 +2,12 @@
 tests/integration/hosted/test_replay_pg.py
 
 Replayed WCL through the queue on real Postgres: every recorded report (SYNTH01, and the real ones when their Git LFS
-pages are present) ingested by a worker with WCL answered by replay gives the same events as its in-process fixture
-ingest (``ingest_recording``, also through replay), with nothing sent off the machine; and a replayed live report's fights are each ingested once by a watch.
+pages are present) ingested by a worker with WCL answered by replay gives the same events as an in-process
+``ingest_recording`` of the same pages, with nothing sent off the machine; and a replayed live report's fights are each
+ingested once by a watch.
+
+Both ingests ask for the same filters: SYNTH01's recorded ones, and for a real report the ones a stock worker computes
+now (``default_filter_kwargs``), not the pinned ``RECORDED_FILTERS`` the goldens use, which select different pages.
 
 Each test runs its coroutine on a selector event loop, which psycopg's async connections need on Windows.
 """
@@ -15,7 +19,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
 import pytest
-from helpers.encounter.real_fixtures import REAL_REPORTS, fixture_fights, ingest_fixture, ingest_synth
+from helpers.encounter.real_fixtures import REAL_REPORTS, fixture_fights, ingest_recording, ingest_synth
 from helpers.jobs.watch import FakeResolver
 from helpers.wcl.replay import WCL_FIXTURES, guard_network, replay_client, replay_env
 from procrastinate import PsycopgConnector
@@ -26,6 +30,7 @@ from khadbot.db import PostgresReadModelProjector, migrate
 from khadbot.encounter.store import ParquetEventStore
 from khadbot.jobs import IngestReport
 from khadbot.jobs.queue import JobQueue
+from khadbot.jobs.run import default_filter_kwargs
 from khadbot.jobs.status import JobStore, PostgresJobBackend
 from khadbot.jobs.watch_store import PostgresWatchBackend, WatchStore
 from khadbot.wcl.replay import ReplayTransport
@@ -95,7 +100,7 @@ def test_every_recorded_report_ingested_through_the_queue_matches_its_fixture_in
     if synthetic:
         result = asyncio.run(ingest_synth(offline))
     else:
-        result = asyncio.run(ingest_fixture(code, offline))
+        result = asyncio.run(ingest_recording(code, offline, fights, filters=default_filter_kwargs()))
     assert not result.failed
     assert replayed == {p.pull_key: offline.events_hash(p.pull_key) for p in offline.pulls(code)}
 
