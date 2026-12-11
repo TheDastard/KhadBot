@@ -24,7 +24,8 @@ Rules the queue keeps:
 - The records cleanup (``jobs/retention.py``) runs on the ``process`` queue on a schedule any worker registers. So
   does the row prune (``jobs/prune.py``): old finished ``jobs`` rows, procrastinate's own old finished jobs (what its
   ``builtin:remove_old_jobs`` task runs), and expired sessions and sign-in states.
-- Cancelling a queued job drops it; cancelling a running one stops it at the next page boundary.
+- Cancelling a queued job drops it; cancelling a running one stops it at the next page boundary. A cancelled
+  ingest waiting for WCL points leaves the budget's line at once, so the jobs behind it move up.
 - With a WCL budget (``jobs/budget_store.py``), an online ingest reserves its estimated points when a worker picks it
   up and settles to its measured spend when it ends: 0 when it ended before its first WCL request, the estimate when
   it reached WCL but could not measure. One that can't reserve goes to ``waiting_budget`` and is queued
@@ -571,11 +572,22 @@ class JobQueue:
         """
         Cancel a job and the process jobs under it. Queued ones are dropped at once; a running one stops at its next
         page boundary, with written pulls kept (the raw page cache resumes). None if there is no such job.
+
+        A dropped ingest also leaves the WCL budget's line at once (and gives back a reservation it was granted
+        while waiting), so the jobs behind it move up and those that now fit are queued again.
         """
         job, dropped = await self.store.request_cancel(job_id)
         for gone in dropped:
             if gone.queue_job_id is not None:
                 await self.app.job_manager.cancel_job_by_id_async(gone.queue_job_id)
+        ingests = [gone.id for gone in dropped if gone.kind is JobKind.INGEST]
+        if self.budget is not None and ingests:
+            try:
+                for gone_id in ingests:
+                    await self.budget.release(gone_id)
+                await self._wake(await self.budget.admit_waiting())
+            except Exception:  # noqa: BLE001 - the cancel stands; the place is dropped when the line reaches it
+                logger.warning("Could not take cancelled job %s out of the WCL budget's line", job_id, exc_info=True)
         return job
 
     # -- worker ---------------------------------------------------------------

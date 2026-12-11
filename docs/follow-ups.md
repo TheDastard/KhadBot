@@ -116,8 +116,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Live watch gaps.** Whether WCL lists an in-progress fight with a future end is unverified. A watch stops when its
   user signs out rather than falling back to the app token. A watch linked late ingests every past fight from the
   headroom.
-- **WCL budget gaps.** Concurrent jobs are charged each other's points (no per-request cost from WCL). A cancelled
-  waiting job keeps its place in line until reached.
+- **WCL budget gap.** Concurrent jobs are charged each other's points (no per-request cost from WCL).
 - **Usage ledger gaps.** The default `ANTHROPIC_MODEL` (`claude-sonnet-4-20250514`) has no price in
   `config/pricing/models.yaml`. A run the queue retries writes no WCL row (a job keeps one, from its last run), so a
   retried ingest's earlier runs are missing from the ledger.

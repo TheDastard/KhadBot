@@ -31,7 +31,7 @@ The policy:
 - **Line.** A job that can't reserve waits. Waiting jobs are taken round-robin across groups (the WCL guild, else the
   user, else all visitors together, else the report), the least recently served group first, oldest first within a group. A job blocked by the
   shared bucket stops later ordinary jobs from passing it, so a large job is not starved by small ones; a job blocked
-  only by its own allowance does not hold up others.
+  only by its own allowance does not hold up others. A cancelled job leaves the line at once (``forget``).
 - **ETA.** A waiting job's ETA comes from the window's reset time and the demand ahead of it in line, per constraint.
 """
 

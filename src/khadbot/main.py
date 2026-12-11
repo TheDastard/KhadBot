@@ -101,13 +101,16 @@ def _run_api(host: str, port: int) -> None:
         auth = wiring.auth_service()
         if auth is None:  # hosted mode always builds one; this tells mypy
             sys.exit("The API needs the sign-in service, which hosted mode builds.")
+        # Lookups, searches and uncached access checks reserve from the budget; a cancelled waiting ingest leaves
+        # its line through the queue.
+        budget = build_budget_manager(pool)
         app = create_app(
             findings=wiring.findings_store(),
             read_source=SqlSource(pool),
             auth=auth,
-            jobs=build_queue(pool=pool),  # the API only queues and cancels; workers run the jobs
+            jobs=build_queue(pool=pool, budget=budget),  # the API only queues and cancels; workers run the jobs
             reports=SqlReportDirectory(pool, auth.access.stands),
-            budget=build_budget_manager(pool),  # lookups, searches and uncached access checks reserve from it
+            budget=budget,
         )
     except (ConfigurationError, OSError, ValueError) as exc:
         sys.exit(str(exc))

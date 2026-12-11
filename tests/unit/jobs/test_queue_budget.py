@@ -172,6 +172,49 @@ async def test_a_waiting_job_is_cancelled_at_once(env, clock, reader):
     assert connector.jobs[waiting.queue_job_id]["status"] == "cancelled"
 
 
+async def test_a_cancelled_waiting_job_leaves_the_line_and_the_job_behind_it_moves_up(env, clock, reader):
+    reader.reading = reader.reading.__class__(1000, 790, 1800)  # 10 points free above the headroom
+    queue, jobs, _, manager = make(env, clock, reader)
+    await manager.sync()
+    # One at a time, so the worker can't pick the small job first and run it.
+    async with queue.open():
+        ahead = (await queue.enqueue(IngestReport(code="SYNTH01", fights=[1]))).job  # 18 points: blocked
+    await drain(queue, jobs)
+    async with queue.open():
+        behind = (await queue.enqueue(IngestReport(code="OTHER01", refresh_meta=True))).job  # 4 points: fits
+    await drain(queue, jobs)
+    assert jobs.rows[ahead.id].state is JobState.WAITING_BUDGET
+    assert jobs.rows[behind.id].state is JobState.WAITING_BUDGET  # a large job blocked by the bucket goes first
+    wait = await manager.wait_of(behind.id)
+    assert wait is not None and (wait.position, wait.reason) == (2, Block.LINE)
+
+    async with queue.open():
+        await queue.cancel(ahead.id)
+
+    assert (await manager.wait_of(ahead.id)) is None  # out of line at once, not when the line reaches it
+    assert jobs.rows[behind.id].state is JobState.QUEUED  # granted and queued again
+    state = await manager.state()
+    assert state.waiting == () and state.reservation(behind.id) is not None
+    assert state.reservation(ahead.id) is None
+
+
+async def test_a_cancelled_job_granted_while_waiting_gives_its_reservation_back(env, clock, reader):
+    reader.reading = reader.reading.__class__(1000, 790, 1800)
+    queue, jobs, _, manager = make(env, clock, reader)
+    await manager.sync()
+    async with queue.open():
+        job = (await queue.enqueue(IngestReport(code="OTHER01", refresh_meta=True))).job
+    # Put it in line by hand, as a worker would, and grant it before any worker resumes it.
+    assert await queue.store.wait_for_budget(job.id)
+    spec = IngestReport(code="OTHER01", refresh_meta=True)
+    admission = await manager.request(await queue._ask(jobs.rows[job.id], spec))
+    assert job.id in admission.granted
+
+    async with queue.open():
+        await queue.cancel(job.id)
+    assert (await manager.state()).reservation(job.id) is None
+
+
 async def test_a_job_freed_by_another_settling_is_queued_again(env, clock, reader):
     queue, jobs, connector, manager = make(env, clock, reader, user_share=0.02)
     await manager.sync()
