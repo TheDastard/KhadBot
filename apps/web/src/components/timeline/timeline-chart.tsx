@@ -712,7 +712,11 @@ function MarkerTooltip({
       frame = requestAnimationFrame(place);
     };
     window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    // A mechanic's tooltip grows when its evidence arrives: place it again.
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    if (ref.current) resize?.observe(ref.current);
     return () => {
+      resize?.disconnect();
       cancelAnimationFrame(frame);
       anchor.removeAttribute("aria-describedby");
       window.removeEventListener("scroll", onScroll, { capture: true });
@@ -738,7 +742,7 @@ function MarkerTooltip({
         wide ? "w-72 max-w-72 border border-line bg-s1 p-3 text-ink shadow-lg" : "bg-ink text-bg",
       )}
     >
-      <MarkerTip marker={marker} code={code} context={{ mechanic, phase }} />
+      <MarkerTip marker={marker} code={code} context={{ mechanic, phase, deaths: model.deaths }} />
     </div>,
     document.body,
   );

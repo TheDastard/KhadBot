@@ -11,6 +11,8 @@ import TimelineChart from "./timeline-chart";
 const spellIcons = vi.hoisted(() => ({ data: undefined as { icons: Record<string, string> } | undefined }));
 vi.mock("@/lib/queries", () => ({ usePlayers: () => ({ data: undefined }), useSpellIcons: () => spellIcons }));
 vi.mock("@/lib/api", () => ({ apiBase: () => "http://localhost:8000" }));
+// A mechanic marker's tooltip asks for the mechanic's evidence; here it never arrives.
+vi.mock("@/components/pull/queries", () => ({ useEvidence: () => ({ data: undefined }) }));
 
 afterEach(cleanup);
 

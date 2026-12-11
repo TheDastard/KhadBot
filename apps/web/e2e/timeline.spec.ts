@@ -110,6 +110,35 @@ test("a window in the URL shows its events on load", async ({ page }) => {
   await expect(page.getByTestId("zoom-window")).toBeVisible();
 });
 
+test("a mechanic marker's tooltip names who failed in its cluster", async ({ page }) => {
+  const timeline = await page.request.get(`${HOSTED_API}/v1/reports/${CODE}/pulls/${FIGHT}/timeline`);
+  expect(timeline.status()).toBe(200);
+  const { mechanics } = (await timeline.json()) as { mechanics: Array<{ ref: string; failures: number }> };
+  let found: { id: string; names: string[] } | null = null;
+  for (const ref of [...new Set(mechanics.filter((m) => m.failures > 0).map((m) => m.ref))]) {
+    const res = await page.request.get(`${HOSTED_API}/v1/evidence/${encodeURIComponent(ref)}`);
+    if (res.status() !== 200) continue;
+    const { record } = (await res.json()) as {
+      record: { cluster_rows?: Array<{ cluster: number; failed_players: string[] }> };
+    };
+    const row = record.cluster_rows?.find((c) => c.failed_players.length > 0);
+    if (row) {
+      found = { id: `${ref}#${row.cluster}`, names: row.failed_players };
+      break;
+    }
+  }
+  test.skip(!found, "no mechanic cluster on this pull names a failed player");
+
+  await open(page);
+  // Keyboard focus shows the same tooltip as hover, and reaches a marker that crowded neighbours may cover.
+  await page.locator(`[data-marker="${found!.id}"]`).focus();
+  const tip = page.locator("#timeline-marker-tip");
+  await expect(tip).toContainText(/Cluster \d+ of \d+/);
+  await expect(tip).toContainText(`Failed: ${found!.names.join(", ")}`);
+  await expect(tip).toContainText("Click to open");
+  await expect(tip.locator("a, button")).toHaveCount(0);
+});
+
 test("the timeline passes axe in both themes, with the events table open", async ({ page }) => {
   await page.goto(`${PULL}?t=420341-430341`);
   await expect(page.getByTestId("zoomed-events").locator("tbody tr").first()).toBeVisible();

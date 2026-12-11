@@ -3,8 +3,16 @@
 // What a marker's tooltip says (hover and keyboard focus). A cooldown's tooltip is the spell tooltip: the spell as an
 // AbilityName (Wowhead's script adds the icon and its own spell tooltip when it has loaded; until then a neutral
 // square and the name and spell ID), then this use: caster, time, "use n of m". A mechanic marker's tooltip is
-// KhadBot's card for the mechanic (icon, name, kind and severity, its description) above this occurrence (time and
-// phase, hits and failures); without a description it is the compact ink tooltip with the occurrence only.
+// KhadBot's card for the mechanic (icon, name, kind and severity, its description) above this occurrence; without a
+// description it is the compact ink tooltip with the occurrence only. The occurrence is the time and phase, hits and
+// failures, "Cluster n of m", the damage taken in the cluster and who failed in it, who died inside the cluster's
+// window, and "Click to open". Damage and who failed come from the mechanic's evidence record (useEvidence on the
+// mechanic's ref): only the one shown tooltip asks, once per mechanic, cached, which also warms the click; until it
+// arrives, or if it fails, those two lines are left out. The deaths are the timeline's own death markers.
+//
+// Player names take their class colour only on the light card (cooldowns, described mechanics). The compact ink
+// tooltip (deaths, windows, mechanics without a description) inverts the theme, and the class colours, tuned for the
+// page's background, fall under 4.5:1 on it in both themes, so names there stay in the tooltip's text colour.
 
 "use client";
 
@@ -12,14 +20,24 @@ import { AbilityName, IconFallback } from "@/components/shared/ability-name";
 import { MechanicIcon, type MechanicFacts } from "@/components/shared/mechanic-tip";
 import { PlayerName } from "@/components/shared/player-name";
 import { useWowheadReady } from "@/components/shared/wowhead";
-import { formatClockTenths } from "@/lib/format";
+import { useEvidence } from "@/components/pull/queries";
+import { formatClockTenths, formatNumber } from "@/lib/format";
 
-import type { CooldownMark, Marker, MechanicMark } from "./markers";
+import type { CooldownMark, DeathMark, Marker, MechanicMark } from "./markers";
 
-/** What a marker's tooltip may add from outside the timeline: the mechanic's facts and the marker's phase. */
+/**
+ * What a marker's tooltip may add from outside the marker: the mechanic's facts, the marker's phase and the
+ * timeline's deaths (for who died inside a mechanic cluster).
+ */
 export interface MarkerContext {
   mechanic?: MechanicFacts;
   phase?: string | null;
+  deaths?: readonly DeathMark[];
+}
+
+/** The deaths inside a mechanic cluster's window, `[tMs, endMs]`, in time order. */
+export function deathsInCluster(m: MechanicMark, deaths: readonly DeathMark[] | undefined): DeathMark[] {
+  return (deaths ?? []).filter((d) => d.tMs >= m.tMs && d.tMs <= m.endMs).sort((a, b) => a.tMs - b.tMs || a.n - b.n);
 }
 
 /** True when a mechanic marker gets the card (it has a description to show). */
@@ -52,19 +70,70 @@ function Occurrence({ m, phase }: { m: MechanicMark; phase?: string | null }) {
   );
 }
 
+/**
+ * This cluster beyond the marker's own counts: its place among the mechanic's clusters, the damage taken and who
+ * failed (from the mechanic's evidence, once it has arrived), who died in its window, and how to open it.
+ */
+function ClusterDetail({
+  m,
+  code,
+  deaths,
+  muted,
+}: {
+  m: MechanicMark;
+  /** The report, for class colours on player names; leave it out on the ink tooltip. */
+  code?: string;
+  deaths?: readonly DeathMark[];
+  muted: string;
+}) {
+  const evidence = useEvidence(m.ref);
+  const record = evidence.data?.kind === "mech" ? evidence.data.record : undefined;
+  const row =
+    record?.cluster_rows.find((c) => c.t_ms === m.tMs) ?? record?.cluster_rows.find((c) => c.cluster === m.clusterN);
+  const died = deathsInCluster(m, deaths);
+  return (
+    <>
+      <span data-cluster-line>
+        Cluster {m.clusterN} of {m.clusterOf}
+        {row ? ` · ${formatNumber(row.damage)} damage taken` : ""}
+      </span>
+      {row && row.failed_players.length ? (
+        <span data-failed-line>
+          Failed:{" "}
+          {row.failed_players.map((p, i) => (
+            <span key={p}>
+              {i > 0 ? ", " : ""}
+              {code ? <PlayerName name={p} code={code} /> : p}
+            </span>
+          ))}
+        </span>
+      ) : null}
+      {died.length ? (
+        <span data-died-line>Died: {died.map((d) => `${d.player} (death ${d.n})`).join(", ")}</span>
+      ) : null}
+      <span className={muted}>Click to open</span>
+    </>
+  );
+}
+
 const TAG = "rounded-sm border border-line bg-s2 px-2 text-xs";
 
-function MechanicCard({ m, mechanic, phase }: { m: MechanicMark; mechanic: MechanicFacts; phase?: string | null }) {
+function MechanicCard({
+  m,
+  mechanic,
+  code,
+  context,
+}: {
+  m: MechanicMark;
+  mechanic: MechanicFacts;
+  code?: string;
+  context?: MarkerContext;
+}) {
   return (
     <div className="flex flex-col gap-[7px] text-[13px]" data-mechanic-tip={mechanic.id}>
       <span className="flex items-center gap-1.5 font-semibold">
         <MechanicIcon facts={mechanic} />
         {mechanic.name}
-        {m.clusterOf > 1 ? (
-          <span className="ml-auto text-xs font-normal text-mut">
-            {m.clusterN} of {m.clusterOf}
-          </span>
-        ) : null}
       </span>
       {mechanic.kind || mechanic.severity ? (
         <span className="flex flex-wrap gap-1">
@@ -78,8 +147,8 @@ function MechanicCard({ m, mechanic, phase }: { m: MechanicMark; mechanic: Mecha
       ) : null}
       <span className="leading-snug">{mechanic.description}</span>
       <span className="flex flex-col gap-0.5 border-t border-line pt-[7px] text-xs">
-        <Occurrence m={m} phase={phase} />
-        <span className="text-mut">Enter opens the mechanic</span>
+        <Occurrence m={m} phase={context?.phase} />
+        <ClusterDetail m={m} code={code} deaths={context?.deaths} muted="text-mut" />
       </span>
     </div>
   );
@@ -103,7 +172,7 @@ export function MarkerTip({ marker: m, code, context }: { marker: Marker; code?:
       return (
         <div className="flex flex-col gap-0.5">
           <b className="font-semibold">
-            Death {m.n} · {code ? <PlayerName name={m.player} code={code} className="font-semibold" /> : m.player}
+            Death {m.n} · {m.player}
           </b>
           <span>
             {formatClockTenths(m.tMs)} · {m.afterCutoff ? "after cutoff" : "before cutoff"}
@@ -112,11 +181,13 @@ export function MarkerTip({ marker: m, code, context }: { marker: Marker; code?:
         </div>
       );
     case "mechanic":
-      if (mechanicCard(context?.mechanic)) return <MechanicCard m={m} mechanic={context.mechanic} phase={context.phase} />;
+      if (mechanicCard(context?.mechanic))
+        return <MechanicCard m={m} mechanic={context.mechanic} code={code} context={context} />;
       return (
         <div className="flex flex-col gap-0.5">
           <b className="font-semibold">{m.name}</b>
           <Occurrence m={m} phase={context?.phase} />
+          <ClusterDetail m={m} deaths={context?.deaths} muted="opacity-75" />
         </div>
       );
     case "cooldown":
