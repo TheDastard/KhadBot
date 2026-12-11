@@ -36,9 +36,10 @@ Rules the queue keeps:
   when a worker picks it up, and gives up its place in the budget's line. While it waits for points its recheck is
   never later than that deadline, so it expires on time. Once started it runs to the end.
 - An ingest's measured WCL points are written to the usage ledger (``jobs/usage.py``) when it settles, the same figure
-  the budget settles to, also when it failed or was cancelled after it started fetching. A run the queue retries
-  writes no row: a job has one, from its last run. Every job logs with its job, user, report and request IDs as context: the request ID is the
-  one of the API request that queued it (or its parent ingest).
+  the budget settles to, also when it failed or was cancelled after it started fetching. Each run that spent points
+  writes its own row, numbered by the job's ``attempts``, a run the queue retries included. Every job logs with its
+  job, user, report and request IDs as context: the request ID is the one of the API request that queued it (or its
+  parent ingest).
 - Each run of a job logs one ``job.start`` when a worker picks it up and exactly one ``job.finish`` however it ends
   (``outcome``: done, failed, retrying, cancelled, interrupted, waiting_budget, gone, expired, awaiting_children), before any
   exception leaves the task. A run that ends normally takes its outcome and error code from the row it left, so an
@@ -841,9 +842,8 @@ class JobQueue:
         finally:
             points = spent()
             run.points = points
-            # A job has one WCL row, so a run that will be retried writes none and the last run writes its own.
-            if run.outcome != "retrying":
-                await asyncio.shield(self._record_usage(job, points))
+            # Every run writes its own WCL row (a retried one too), keyed by the run number begin counted.
+            await asyncio.shield(self._record_usage(job, points))
             if reserved:
                 await asyncio.shield(self._settle_budget(job_id, points))
 
@@ -869,12 +869,20 @@ class JobQueue:
         return True
 
     async def _record_usage(self, job: JobRecord, points: float | None) -> None:
-        """Write the ingest's measured WCL points to the ledger: the figure the budget settles to, at the same point."""
+        """
+        Write this run's measured WCL points to the ledger: the figure the budget settles to, at the same point.
+        ``job`` is the row ``begin`` returned, so ``job.attempts`` numbers this run.
+        """
         if self.usage is None:
             return
         try:
             await record_wcl_points(
-                self.usage, points, job_id=job.id, user_id=job.requested_by, report_code=job.report_code
+                self.usage,
+                points,
+                job_id=job.id,
+                run=job.attempts,
+                user_id=job.requested_by,
+                report_code=job.report_code,
             )
         except Exception:  # noqa: BLE001 - the ledger must never change how the job ended
             logger.warning("Could not write the usage ledger for job %s", job.id, exc_info=True)

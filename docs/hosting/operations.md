@@ -112,16 +112,17 @@ A key the bucket already holds with the same content is skipped, so a stopped co
 
 ### The usage ledger
 
-The `usage` table (migration `0008_usage.sql`) records what the service spends, with the user, WCL guild, report and job each row was for:
+The `usage` table (migrations `0008_usage.sql` and `0012_usage_wcl_runs.sql`) records what the service spends, with the user, WCL guild, report and job each row was for:
 
 | Column | Meaning |
 |---|---|
 | `at`, `user_id`, `guild_id`, `report_code`, `job_id` | When, and who it was for. The guild is `reports.guild_id`, read at insert time; it is null until something fills that column. |
 | `kind` | `wcl` or `llm`. |
+| `run` | `wcl` rows with a job: which run of the job spent the points (the job's `attempts` after that run began). |
 | `wcl_points` | `wcl` rows: the points the ingest job measured. |
 | `model`, `input_tokens`, `cached_input_tokens`, `cache_write_tokens`, `output_tokens`, `cost_usd` | `llm` rows. `input_tokens` includes the cached ones. `cost_usd` is an estimate from the price table, null for a model with no price. |
 
-An ingest job writes its `wcl` row when it settles, from the same measured `points_spent` that the WCL budget settles to and `jobs.points_spent` stores. A failed or cancelled ingest writes one too: the fetch reads `pointsSpentThisHour` again when it raises (not when the worker is stopping). An ingest that ends before its first WCL request (a sign-in that could not be renewed) spent nothing: the budget settles it to 0, `jobs.points_spent` is 0 and it writes no row. One that reached WCL but could not read the counter is charged its estimate. A job has at most one `wcl` row, from its last run: a run the queue will retry writes none. An offline ingest, which spends nothing, has none. A review job writes one `llm` row per model call (`khadbot.jobs.usage.record_llm_usage`, through a callback that reads each reply's `usage_metadata` and the model name it reports), with the job, the user who requested it and the report; a review answered from the cache writes none.
+An ingest job writes its `wcl` row when it settles, from the same measured `points_spent` that the WCL budget settles to and `jobs.points_spent` stores. A failed or cancelled ingest writes one too: the fetch reads `pointsSpentThisHour` again when it raises (not when the worker is stopping). An ingest that ends before its first WCL request (a sign-in that could not be renewed) spent nothing: the budget settles it to 0, `jobs.points_spent` is 0 and it writes no row. One that reached WCL but could not read the counter is charged its estimate. Each run that spent points writes its own `wcl` row, a run the queue retries included, so a retried ingest has one row per run and its points and calls in `main.py usage` add up every run's spend; settling the same run again writes nothing (a unique index on `job_id, run`). `jobs.points_spent` holds the last run's figure only. An offline ingest, which spends nothing, has none. A review job writes one `llm` row per model call (`khadbot.jobs.usage.record_llm_usage`, through a callback that reads each reply's `usage_metadata` and the model name it reports), with the job, the user who requested it and the report; a review answered from the cache writes none.
 
     python main.py usage --since 2026-10-01 [--by user|guild|kind]     # hosted mode, needs DATABASE_URL
 

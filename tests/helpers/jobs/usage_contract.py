@@ -1,10 +1,10 @@
 """
 tests/helpers/jobs/usage_contract.py
 
-The behaviour every ``UsageLedger`` must have, as one test class: a job's WCL spend is written once, other rows are
-all kept, a row's guild comes from its report when it names none, and totals sum the rows since a time by user, guild
-or kind, largest cost first. tests/unit/jobs/test_usage.py runs it on the in-memory ledger and
-tests/integration/hosted/test_usage_pg.py on the ``usage`` table.
+The behaviour every ``UsageLedger`` must have, as one test class: each run of a job writes its WCL spend once, so a
+retried job keeps a row per run, other rows are all kept, a row's guild comes from its report when it names none, and
+totals sum the rows since a time by user, guild or kind, largest cost first. tests/unit/jobs/test_usage.py runs it on
+the in-memory ledger and tests/integration/hosted/test_usage_pg.py on the ``usage`` table.
 
 Each module defines ``ledger`` (an empty ``UsageLedger``) and ``seed`` (``helpers.db.seed``: the users, reports and
 jobs the rows name).
@@ -45,17 +45,25 @@ class UsageLedgerContract:
         seed.report("LONER", None)
         seed.jobs("j1", "j2")
 
-    def test_a_jobs_wcl_spend_is_written_once(self, ledger):
-        assert ledger.record(wcl_entry(30.5, job_id="j1", user_id="u1", report_code="GUILDED"))
-        assert not ledger.record(wcl_entry(30.5, job_id="j1", user_id="u1", report_code="GUILDED"))  # settled again
-        assert not ledger.record(wcl_entry(99, job_id="j1"))  # whatever the second row says
+    def test_a_runs_wcl_spend_is_written_once(self, ledger):
+        assert ledger.record(wcl_entry(30.5, job_id="j1", run=1, user_id="u1", report_code="GUILDED"))
+        assert not ledger.record(wcl_entry(30.5, job_id="j1", run=1, user_id="u1", report_code="GUILDED"))  # again
+        assert not ledger.record(wcl_entry(99, job_id="j1", run=1))  # whatever the second row says
         (wcl,) = ledger.totals(EPOCH, "kind")
         assert (wcl.key, wcl.calls, wcl.wcl_points) == ("wcl", 1, 30.5)
+
+    def test_each_run_of_a_job_keeps_its_own_wcl_row(self, ledger):
+        assert ledger.record(wcl_entry(10, job_id="j1", run=1))
+        assert ledger.record(wcl_entry(15, job_id="j1", run=2))  # the queue retried it
+        assert not ledger.record(wcl_entry(15, job_id="j1", run=2))
+        assert ledger.record(wcl_entry(10, job_id="j2", run=1))
+        (wcl,) = ledger.totals(EPOCH, "kind")
+        assert (wcl.calls, wcl.wcl_points) == (3, 35)
 
     def test_wcl_rows_without_a_job_and_llm_rows_are_all_kept(self, ledger):
         assert ledger.record(wcl_entry(5))
         assert ledger.record(wcl_entry(5))
-        assert ledger.record(wcl_entry(7, job_id="j1"))
+        assert ledger.record(wcl_entry(7, job_id="j1", run=1))
         assert ledger.record(llm(job_id="j1"))
         assert ledger.record(llm(job_id="j1"))
         kinds = by_key(ledger.totals(EPOCH, "kind"))

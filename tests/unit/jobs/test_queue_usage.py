@@ -2,7 +2,8 @@
 tests/unit/jobs/test_queue_usage.py
 
 An ingest job writes its measured WCL points to the usage ledger when it settles, the same figure the WCL budget
-settles to, also when it failed or was cancelled; a run the queue retries writes no row; offline ingests and process
+settles to, also when it failed or was cancelled; every run that spent points writes its own row, a run the queue
+retries included; offline ingests and process
 jobs write nothing; a failing ledger never changes how the job ended.
 """
 
@@ -61,10 +62,11 @@ async def test_an_online_ingest_writes_one_wcl_row_with_its_measured_points(env)
 
     assert jobs.rows[job.id].points_spent == STEP
     (row,) = ledger.entries  # the process jobs spent nothing and wrote nothing
-    assert (row.kind.value, row.wcl_points, row.job_id, row.user_id, row.report_code) == (
+    assert (row.kind.value, row.wcl_points, row.job_id, row.run, row.user_id, row.report_code) == (
         "wcl",
         STEP,
         job.id,
+        1,
         "u1",
         "SYNTH01",
     )
@@ -165,16 +167,16 @@ async def test_a_failed_ingest_settles_the_budget_to_its_measured_points(env):
     assert row.wcl_points == reservation.actual == STEP
 
 
-async def test_a_retried_run_writes_no_row_and_the_last_run_writes_its_own(env):
+async def test_each_run_of_a_retried_job_writes_its_own_row(env):
     spec = failing(env, WarcraftLogsNetworkError("down"))
     ledger = MemoryUsageLedger()
     queue, jobs = make(env, usage=ledger)  # one retry: two runs, both failing
     async with queue.open():
         job = (await queue.enqueue(spec)).job
     await drain(queue)
-    assert jobs.rows[job.id].state is JobState.QUEUED and ledger.entries == []  # the first run will be retried
+    assert jobs.rows[job.id].state is JobState.QUEUED  # the first run will be retried, and wrote its spend
+    assert [(e.job_id, e.run, e.wcl_points) for e in ledger.entries] == [(job.id, 1, STEP)]
     await drain(queue)
 
     assert jobs.rows[job.id].state is JobState.FAILED and jobs.rows[job.id].attempts == 2
-    (row,) = ledger.entries
-    assert row.wcl_points == STEP
+    assert [(e.run, e.wcl_points) for e in ledger.entries] == [(1, STEP), (2, STEP)]

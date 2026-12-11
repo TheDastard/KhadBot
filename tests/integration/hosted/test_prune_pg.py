@@ -92,7 +92,7 @@ class TestPostgresPruneStore(PruneStoreContract):
 
 def test_the_usage_ledger_keeps_a_pruned_jobs_rows(job_backend, prune_store, pool):
     insert(job_backend, job("old", JobState.DONE, ended=CUTOFF - DAY))
-    assert PostgresUsageLedger(pool).record(wcl_entry(12.5, job_id="old", report_code="R1"))
+    assert PostgresUsageLedger(pool).record(wcl_entry(12.5, job_id="old", run=1, report_code="R1"))
     assert prune_store.delete_finished_jobs(CUTOFF) == 1
     assert remaining(job_backend, "old") == set()
     with pool.connection() as conn:

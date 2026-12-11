@@ -16,7 +16,14 @@ from helpers.jobs.memory_backends import MemoryUsageLedger
 from helpers.jobs.usage_contract import UsageLedgerContract
 
 from khadbot.jobs.model_prices import PriceTable
-from khadbot.jobs.usage import LlmUsage, format_usage_report, record_llm_usage, record_wcl_points
+from khadbot.jobs.usage import (
+    LlmUsage,
+    format_usage_report,
+    llm_entry,
+    record_llm_usage,
+    record_wcl_points,
+    wcl_entry,
+)
 
 PRICES = PriceTable.model_validate(
     {
@@ -28,18 +35,42 @@ PRICES = PriceTable.model_validate(
 EPOCH = datetime(2020, 1, 1, tzinfo=UTC)
 
 
-async def test_a_jobs_wcl_points_are_written_once():
+async def test_a_runs_wcl_points_are_written_once():
     ledger = MemoryUsageLedger()
-    assert await record_wcl_points(ledger, 42.5, job_id="j1", user_id="u1", report_code="R1")
-    assert not await record_wcl_points(ledger, 42.5, job_id="j1", user_id="u1", report_code="R1")
+    assert await record_wcl_points(ledger, 42.5, job_id="j1", run=1, user_id="u1", report_code="R1")
+    assert not await record_wcl_points(ledger, 42.5, job_id="j1", run=1, user_id="u1", report_code="R1")
     (row,) = ledger.entries
-    assert (row.kind.value, row.wcl_points, row.job_id, row.user_id, row.report_code) == ("wcl", 42.5, "j1", "u1", "R1")
+    assert (row.kind.value, row.wcl_points, row.job_id, row.run, row.user_id, row.report_code) == (
+        "wcl",
+        42.5,
+        "j1",
+        1,
+        "u1",
+        "R1",
+    )
+
+
+async def test_a_retried_job_writes_one_row_per_run_that_spent_points():
+    ledger = MemoryUsageLedger()
+    assert await record_wcl_points(ledger, 10, job_id="j1", run=1)
+    assert not await record_wcl_points(ledger, 0, job_id="j1", run=2)  # this run spent nothing
+    assert await record_wcl_points(ledger, 15, job_id="j1", run=3)
+    assert not await record_wcl_points(ledger, 15, job_id="j1", run=3)  # the same run settled twice
+    assert [(e.run, e.wcl_points) for e in ledger.entries] == [(1, 10), (3, 15)]
+
+
+def test_a_jobs_wcl_row_must_name_its_run():
+    with pytest.raises(ValueError, match="names the run"):
+        wcl_entry(5, job_id="j1")
+    assert (
+        wcl_entry(5).run is None and llm_entry("m", LlmUsage(input_tokens=1, output_tokens=1), job_id="j1").run is None
+    )
 
 
 @pytest.mark.parametrize("points", [None, 0, 0.0])
 async def test_a_job_that_spent_nothing_writes_no_row(points):
     ledger = MemoryUsageLedger()
-    assert not await record_wcl_points(ledger, points, job_id="j1")
+    assert not await record_wcl_points(ledger, points, job_id="j1", run=1)
     assert ledger.entries == []
 
 
@@ -89,7 +120,7 @@ async def test_a_model_without_a_price_is_recorded_with_a_null_cost():
 
 async def test_the_report_lists_each_group_and_a_total():
     ledger = MemoryUsageLedger()
-    await record_wcl_points(ledger, 30, job_id="j1", user_id="u1")
+    await record_wcl_points(ledger, 30, job_id="j1", run=1, user_id="u1")
     await record_llm_usage(ledger, model="m", usage=LlmUsage(input_tokens=1_000_000, output_tokens=0), prices=PRICES)
     text = format_usage_report(ledger.totals(EPOCH, "kind"), "kind", datetime(2026, 10, 1, tzinfo=UTC))
     lines = text.splitlines()

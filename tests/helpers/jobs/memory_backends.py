@@ -233,7 +233,8 @@ class MemoryUsageLedger:
             entry = entry.model_copy(update={"guild_id": self.guilds[entry.report_code]})
         with self._lock:
             if entry.kind is UsageKind.WCL and entry.job_id is not None:
-                if any(e.kind is UsageKind.WCL and e.job_id == entry.job_id for e in self.entries):
+                same = (entry.job_id, entry.run)
+                if any(e.kind is UsageKind.WCL and (e.job_id, e.run) == same for e in self.entries):
                     return False
             self.entries.append(entry)
         return True

@@ -5,14 +5,15 @@ The usage ledger: one row per WCL spend or LLM call, with the user, WCL guild, r
 "what did this cost, and who spent it" (``main.py usage``).
 
 - **WCL rows** are written when an ingest job settles (``JobQueue``), from the same measured points the WCL budget
-  settles to, so the ledger and the budget agree; a failed or cancelled ingest is measured too. A job has at most one
-  WCL row, from its last run.
+  settles to, so the ledger and the budget agree; a failed or cancelled ingest is measured too. Each run of a job that
+  spent points writes its own WCL row (``run``, the job's ``attempts`` count), a run the queue retries included; the
+  same run is written once.
 - **LLM rows** come from ``record_llm_usage``, which review and conversation jobs call after a model call with the
   call's token counts. The cost is estimated from the price table (``model_prices``); a model without a price is
   recorded with its tokens and a null cost.
 
 The guild is null for now: nothing fills ``reports.guild_id`` yet. A row never holds a token or any secret.
-``PostgresUsageLedger`` (migration 0008) is the store.
+``PostgresUsageLedger`` (migrations 0008 and 0012) is the store.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Literal, LiteralString, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from khadbot.jobs.model_prices import PriceTable, get_price_table
 
@@ -81,6 +82,7 @@ class UsageEntry(BaseModel):
     guild_id: int | None = None
     report_code: str | None = None
     job_id: str | None = None
+    run: int | None = Field(default=None, ge=1)  # a WCL row's run of its job; None without a job and on LLM rows
     wcl_points: float | None = None
     model: str | None = None
     input_tokens: int | None = None
@@ -88,6 +90,12 @@ class UsageEntry(BaseModel):
     cache_write_tokens: int | None = None
     output_tokens: int | None = None
     cost_usd: float | None = None
+
+    @model_validator(mode="after")
+    def _wcl_job_row_names_its_run(self) -> UsageEntry:
+        if self.kind is UsageKind.WCL and self.job_id is not None and self.run is None:
+            raise ValueError("a job's WCL row names the run that spent the points")
+        return self
 
 
 class UsageTotal(BaseModel):
@@ -117,11 +125,13 @@ def wcl_entry(
     points: float,
     *,
     job_id: str | None = None,
+    run: int | None = None,
     user_id: str | None = None,
     report_code: str | None = None,
     guild_id: int | None = None,
     at: datetime | None = None,
 ) -> UsageEntry:
+    """A WCL spend's row. A job's row names its ``run`` (the job's ``attempts`` after that run began)."""
     return UsageEntry(
         at=at or _utc_now(),
         kind=UsageKind.WCL,
@@ -129,6 +139,7 @@ def wcl_entry(
         guild_id=guild_id,
         report_code=report_code,
         job_id=job_id,
+        run=run,
         wcl_points=points,
     )
 
@@ -175,7 +186,7 @@ def llm_entry(
 
 class UsageLedger(Protocol):
     def record(self, entry: UsageEntry) -> bool:
-        """Write a row. False when it was a repeat: a job's WCL spend is written once."""
+        """Write a row. False when it was a repeat: each run of a job writes its WCL spend once."""
         ...
 
     def totals(self, since: datetime, by: GroupBy) -> list[UsageTotal]:
@@ -184,12 +195,12 @@ class UsageLedger(Protocol):
 
 
 _INSERT: LiteralString = """
-INSERT INTO usage (at, user_id, guild_id, report_code, job_id, kind, wcl_points, model, input_tokens,
+INSERT INTO usage (at, user_id, guild_id, report_code, job_id, run, kind, wcl_points, model, input_tokens,
                    cached_input_tokens, cache_write_tokens, output_tokens, cost_usd)
 VALUES (%(at)s, %(user_id)s, COALESCE(%(guild_id)s, (SELECT guild_id FROM reports WHERE code = %(report_code)s)),
-        %(report_code)s, %(job_id)s, %(kind)s, %(wcl_points)s, %(model)s, %(input_tokens)s, %(cached_input_tokens)s,
-        %(cache_write_tokens)s, %(output_tokens)s, %(cost_usd)s)
-ON CONFLICT (job_id) WHERE kind = 'wcl' AND job_id IS NOT NULL DO NOTHING
+        %(report_code)s, %(job_id)s, %(run)s, %(kind)s, %(wcl_points)s, %(model)s, %(input_tokens)s,
+        %(cached_input_tokens)s, %(cache_write_tokens)s, %(output_tokens)s, %(cost_usd)s)
+ON CONFLICT (job_id, run) WHERE kind = 'wcl' AND job_id IS NOT NULL DO NOTHING
 """
 
 _TOTALS_BY_USER: LiteralString = """
@@ -211,7 +222,10 @@ _TOTALS: dict[str, LiteralString] = {"user": _TOTALS_BY_USER, "guild": _TOTALS_B
 
 
 class PostgresUsageLedger:
-    """The ``usage`` table (migration 0008). The guild comes from ``reports.guild_id`` when the caller gives none."""
+    """
+    The ``usage`` table (migrations 0008 and 0012). The guild comes from ``reports.guild_id`` when the caller gives
+    none.
+    """
 
     def __init__(self, pool: ConnectionPool) -> None:
         self._pool = pool
@@ -249,13 +263,17 @@ async def record_wcl_points(
     points: float | None,
     *,
     job_id: str,
+    run: int,
     user_id: str | None = None,
     report_code: str | None = None,
 ) -> bool:
-    """Write an ingest job's measured WCL spend. Nothing is written for a job that spent none (offline, or unread)."""
+    """
+    Write one run of an ingest job's measured WCL spend: ``run`` is the job's ``attempts`` after that run began.
+    Nothing is written for a run that spent none (offline, or unread); False when that run was already written.
+    """
     if not points or points <= 0:
         return False
-    entry = wcl_entry(points, job_id=job_id, user_id=user_id, report_code=report_code)
+    entry = wcl_entry(points, job_id=job_id, run=run, user_id=user_id, report_code=report_code)
     return await asyncio.to_thread(ledger.record, entry)
 
 
