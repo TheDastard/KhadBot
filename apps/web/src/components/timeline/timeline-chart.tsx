@@ -8,7 +8,8 @@
 //      line and its label, the zoomed window, and the brush that picks a window (30 s at most);
 //   2. the markers, real <button>s placed by percentage over the lanes, so they are focusable, named, and need no
 //      pixel width to lay out. The group is one tab stop: arrow keys move focus between markers in time order
-//      across lanes (roving tabindex), Enter or a click selects (`onSelect`), Escape clears, Z zooms to 10 s;
+//      across lanes (roving tabindex), Enter or a click selects (`onSelect`, with a mechanic's cluster number), Escape
+//      clears, Z zooms to 10 s;
 //   3. one tooltip for the marker under the pointer or with keyboard focus, in a portal.
 //
 // Mechanics carry KhadBot's tooltip, never Wowhead's: a lane label's name opens the compact one (hover and focus),
@@ -208,7 +209,8 @@ export interface TimelineChartProps {
   selectedRef: string | null;
   /** The zoomed window (`?t=`), already fitted to the fight. */
   zoom: TimeWindow | null;
-  onSelect: (ref: string | null) => void;
+  /** A marker's ref, and for a mechanic marker its cluster's place among the mechanic's (1-based); null clears. */
+  onSelect: (ref: string | null, cluster?: number) => void;
   onZoom: (window: TimeWindow | null) => void;
   /** Z: zoom to 10 s around a marker's time. */
   onZoomAround: (atMs: number) => void;
@@ -253,11 +255,12 @@ export default function TimelineChart(props: TimelineChartProps) {
   }, [store, selectedRef, selectedIndex, ordered]);
 
   const chooseRef = useCallback(
-    (value: string | null) => {
+    (value: string | null, cluster?: number) => {
       const { props: p } = latest.current;
       setLocal({ from: p.selectedRef, value });
       store.set({ selectedRef: value });
-      p.onSelect(value);
+      if (cluster === undefined) p.onSelect(value);
+      else p.onSelect(value, cluster);
     },
     [store],
   );
@@ -267,7 +270,7 @@ export default function TimelineChart(props: TimelineChartProps) {
       store,
       select: (m) => {
         store.set({ activeId: m.id });
-        chooseRef(m.ref);
+        chooseRef(m.ref, m.lane === "mechanic" ? m.clusterN : undefined);
       },
       focus: (m, el) => store.set({ activeId: m.id, tip: { id: m.id, anchor: el } }),
       blur: (m) => {

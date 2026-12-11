@@ -1,11 +1,11 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildNames } from "@/components/pull/names";
 import type { EncounterNamesData } from "@/components/pull/queries";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-import { DeathView, MechanicView, type RecordOf } from "./views";
+import { DeathView, MechanicView, clusterWindow, type RecordOf } from "./views";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/r/A/p/1",
@@ -18,6 +18,7 @@ vi.mock("@/components/pull/queries", () => ({
       deaths: [
         { ref: "ev:A:1:death:3", name: "Fay", phase_id: "p1", mechanic_ids: ["rage"], t_ms: 75_600 },
         { ref: "ev:A:1:death:4", name: "Gus", phase_id: null, mechanic_ids: ["waves"], t_ms: 90_000 },
+        { ref: "ev:A:1:death:5", name: "Hal", phase_id: null, mechanic_ids: ["rage"], t_ms: 242_300 },
       ],
     },
   }),
@@ -114,7 +115,89 @@ describe("MechanicView", () => {
   it("chips the deaths in its window, from the digest", () => {
     renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
     const deaths = within(screen.getByTestId("mechanic-deaths")).getAllByRole("link");
-    expect(deaths.map((d) => d.textContent)).toEqual(["Stage One · death 3 · Fay"]);
+    expect(deaths.map((d) => d.textContent)).toEqual(["Stage One · death 3 · Fay", "death 5 · Hal"]);
+    expect(deaths.every((d) => !d.hasAttribute("data-in-cluster"))).toBe(true);
+  });
+
+  it("lays out in two columns from 720 px of its own width, one below", () => {
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    const left = screen.getByTestId("mechanic-left");
+    const right = screen.getByTestId("mechanic-right");
+    const grid = left.parentElement!;
+    expect(grid).toBe(right.parentElement);
+    expect(grid.parentElement!.classList.contains("@container")).toBe(true);
+    expect(grid.className).toContain("grid-cols-1");
+    expect(grid.className).toContain("@[720px]:grid-cols-2");
+    expect(within(left).getByTestId("mechanic-rule")).toBeTruthy();
+    expect(within(left).getByRole("list", { name: "Failures by player" })).toBeTruthy();
+    expect(within(right).getByRole("region", { name: "Clusters" })).toBeTruthy();
+    expect(within(right).getByTestId("mechanic-deaths")).toBeTruthy();
+  });
+
+  it("highlights no cluster and offers no zoom without ?c=", () => {
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    expect(document.querySelector("tr[aria-current]")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Zoom to cluster/ })).toBeNull();
+  });
+});
+
+describe("MechanicView opened at a cluster", () => {
+  const scrolled = vi.fn();
+  beforeEach(() => {
+    scrolled.mockClear();
+    Element.prototype.scrollIntoView = scrolled;
+    window.history.replaceState(null, "", `/r/A/p/1?ref=${encodeURIComponent(MECH.ref)}&c=2`);
+  });
+  afterEach(() => {
+    window.history.replaceState(null, "", "/r/A/p/1");
+    // jsdom has no scrollIntoView; take the stub away again.
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  it("highlights that cluster's row and scrolls it into view", () => {
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    const row = document.querySelector('tr[data-cluster="2"]')!;
+    expect(row.getAttribute("aria-current")).toBe("true");
+    expect(row.className).toContain("bg-acct");
+    expect(row.querySelector("td")!.className).toContain("shadow-[inset_3px_0_0_var(--acc)]");
+    expect(document.querySelector('tr[data-cluster="1"]')!.hasAttribute("aria-current")).toBe(false);
+    expect(screen.getByText("Clusters · opened at cluster 2")).toBeTruthy();
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(scrolled.mock.contexts[0]).toBe(row);
+  });
+
+  it("outlines the deaths inside the cluster's window", () => {
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    const deaths = within(screen.getByTestId("mechanic-deaths")).getAllByRole("link");
+    const inside = deaths.filter((d) => d.getAttribute("data-in-cluster") === "true");
+    expect(inside.map((d) => d.textContent)).toEqual(["death 5 · Hal · in cluster 2"]);
+    expect(inside[0]!.className).toContain("outline-acc");
+    expect(deaths[0]!.className).not.toContain("outline-acc");
+  });
+
+  it("zooms the timeline to the cluster, keeping the mechanic and its cluster", () => {
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    fireEvent.click(screen.getByRole("button", { name: "Zoom to cluster 2" }));
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get("t")).toBe("241750-242750");
+    expect(params.get("ref")).toBe(MECH.ref);
+    expect(params.get("c")).toBe("2");
+  });
+
+  it("ignores a c that names none of its clusters", () => {
+    window.history.replaceState(null, "", `/r/A/p/1?ref=${encodeURIComponent(MECH.ref)}&c=9`);
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    expect(document.querySelector("tr[aria-current]")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Zoom to cluster/ })).toBeNull();
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+});
+
+describe("clusterWindow", () => {
+  it("is the cluster's window, widened to 1 s about its middle when shorter", () => {
+    expect(clusterWindow({ t_ms: 10_000, end_ms: 14_000 })).toEqual({ startMs: 10_000, endMs: 14_000 });
+    expect(clusterWindow({ t_ms: 242_100, end_ms: 242_400 })).toEqual({ startMs: 241_750, endMs: 242_750 });
+    expect(clusterWindow({ t_ms: 200, end_ms: 200 })).toEqual({ startMs: 0, endMs: 1_000 });
   });
 });
 

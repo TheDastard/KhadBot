@@ -1,9 +1,11 @@
 // apps/web/src/lib/focus.ts
 //
 // What the pull page is focused on lives in the URL, which is the source of truth: reload restores it and a copied
-// link opens it. Three parameters:
+// link opens it. Four parameters:
 //
 //   ref   the selected evidence ref (the context panel shows it), e.g. ?ref=ev:H7z1fqDXjRTFnbtg:15:death:2
+//   c     with a mechanic's ref, the 1-based cluster it opens at (a timeline marker sets it), e.g. &c=2; any change
+//         of `ref` that doesn't give `c` drops it
 //   t     the zoomed time window, fight-relative milliseconds "start-end", e.g. ?t=420341-430341
 //   full  "1" shows everything after the death cutoff ("Show everything")
 //
@@ -12,7 +14,7 @@
 //
 // A change is a shallow replace (`window.history.replaceState`, which Next.js folds into its router and
 // useSearchParams), not a router navigation, so a focus change never asks the server for the page again. Components read the focus
-// through slices (`useFocusRef`, `useFocusFull`, `useFocusWindow`, `useIsFocusedRef`, `useFocusBaseSearch`), each a
+// through slices (`useFocusRef`, `useFocusCluster`, `useFocusFull`, `useFocusWindow`, `useIsFocusedRef`, `useFocusBaseSearch`), each a
 // useSyncExternalStore over the URL that re-renders its component only when that slice changes: selecting a marker
 // or a chip re-renders the timeline's selection, the two chips involved and the panel, not the whole pull page.
 // `<FocusSync />`, mounted once by the pull page, tells the slices about URL changes Next.js makes itself (a Link to
@@ -32,6 +34,8 @@ export interface TimeWindow {
 
 export interface Focus {
   ref: string | null;
+  /** The focused mechanic's cluster (1-based); null without a ref. */
+  c: number | null;
   t: TimeWindow | null;
   full: boolean;
 }
@@ -49,6 +53,13 @@ export function parseWindow(text: string | null): TimeWindow | null {
   return { startMs, endMs };
 }
 
+/** A cluster number; null unless it is a positive whole number written plainly ("2", not "02" or "2.0"). */
+export function parseCluster(text: string | null): number | null {
+  if (!text || !/^[1-9]\d*$/.test(text)) return null;
+  const n = Number(text);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
 export function formatWindow(t: TimeWindow): string {
   return `${Math.round(t.startMs)}-${Math.round(t.endMs)}`;
 }
@@ -59,22 +70,35 @@ export function windowAround(atMs: number, spanMs = 10_000): TimeWindow {
   return { startMs, endMs: startMs + spanMs };
 }
 
-/** The focus a query string holds. A malformed `t` reads as no window; `ref` is kept as given. */
+/**
+ * The focus a query string holds. A malformed `t` reads as no window and a malformed `c` as no cluster, as does a
+ * `c` without a ref; `ref` is kept as given.
+ */
 export function parseFocus(params: URLSearchParams): Focus {
-  const ref = params.get("ref");
+  const raw = params.get("ref");
+  const ref = raw && raw.trim() ? raw.trim() : null;
   return {
-    ref: ref && ref.trim() ? ref.trim() : null,
+    ref,
+    c: ref ? parseCluster(params.get("c")) : null,
     t: parseWindow(params.get("t")),
     full: params.get("full") === "1",
   };
 }
 
-/** The query string (without "?") after applying `change` to `current`; a null or false value removes its key. */
+/**
+ * The query string (without "?") after applying `change` to `current`; a null or false value removes its key. A
+ * change that sets `ref` without `c` drops `c`, which belongs to the ref it was set with.
+ */
 export function focusSearch(current: URLSearchParams, change: FocusChange): string {
   const next = new URLSearchParams(current);
   if ("ref" in change) {
     if (change.ref) next.set("ref", change.ref);
     else next.delete("ref");
+  }
+  if ("c" in change || "ref" in change) {
+    const c = change.c;
+    if (c && Number.isSafeInteger(c) && c > 0 && next.has("ref")) next.set("c", String(c));
+    else next.delete("c");
   }
   if ("t" in change) {
     if (change.t) next.set("t", formatWindow(change.t));
@@ -118,7 +142,7 @@ function currentSearch(): string {
 }
 
 /** A slice of the focus: its component re-renders only when `select` returns a different primitive. */
-function useSlice<T extends string | boolean | null>(select: (params: URLSearchParams) => T): T {
+function useSlice<T extends string | number | boolean | null>(select: (params: URLSearchParams) => T): T {
   return useSyncExternalStore(
     subscribe,
     () => select(new URLSearchParams(currentSearch())),
@@ -158,6 +182,11 @@ export function useFocusRef(): string | null {
   return useSlice((p) => parseFocus(p).ref);
 }
 
+/** The focused mechanic's cluster (`?c=`, 1-based), or null. */
+export function useFocusCluster(): number | null {
+  return useSlice((p) => parseFocus(p).c);
+}
+
 /** Whether `evidenceRef` is the selected ref; re-renders only when that answer changes. */
 export function useIsFocusedRef(evidenceRef: string): boolean {
   return useSlice((p) => parseFocus(p).ref === evidenceRef);
@@ -177,10 +206,11 @@ export function useFocusWindow(): TimeWindow | null {
   return useMemo(() => parseWindow(text), [text]);
 }
 
-/** The query string without `ref` and `t`, which an evidence chip's href keeps. */
+/** The query string without `ref`, `c` and `t`, which an evidence chip's href keeps. */
 export function useFocusBaseSearch(): string {
   return useSlice((p) => {
     p.delete("ref");
+    p.delete("c");
     p.delete("t");
     return p.toString();
   });
@@ -190,6 +220,8 @@ export interface FocusActions {
   /** Apply a change in place, adding no history entry. */
   setFocus: (change: FocusChange) => void;
   setRef: (ref: string | null) => void;
+  /** Select a mechanic's ref at one of its clusters (1-based), in one replace. */
+  setRefAtCluster: (ref: string, c: number) => void;
   setWindow: (t: TimeWindow | null) => void;
   setFull: (full: boolean) => void;
 }
@@ -197,6 +229,7 @@ export interface FocusActions {
 const ACTIONS: FocusActions = {
   setFocus: replaceFocus,
   setRef: (ref) => replaceFocus({ ref }),
+  setRefAtCluster: (ref, c) => replaceFocus({ ref, c }),
   setWindow: (t) => replaceFocus({ t }),
   setFull: (full) => replaceFocus({ full }),
 };
@@ -216,6 +249,7 @@ export interface UseFocus extends Focus, FocusActions {
 /** The whole focus and its setters. Re-renders on any focus change; prefer a slice where one is enough. */
 export function useFocus(): UseFocus {
   const ref = useFocusRef();
+  const c = useFocusCluster();
   const t = useFocusWindow();
   const full = useFocusFull();
   const parsedRef = useMemo(() => (ref ? parseRef(ref) : null), [ref]);
@@ -224,5 +258,5 @@ export function useFocus(): UseFocus {
       focusHref(path ?? window.location.pathname, new URLSearchParams(currentSearch()), change),
     [],
   );
-  return { ref, t, full, parsedRef, hrefFor, ...ACTIONS };
+  return { ref, c, t, full, parsedRef, hrefFor, ...ACTIONS };
 }

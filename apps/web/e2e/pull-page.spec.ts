@@ -6,7 +6,8 @@
 //   - H7z1fqDXjRTFnbtg fight 15 (the longest recorded pull; E2E_REPORTS=SYNTH01,H7z1fqDXjRTFnbtg lets the test users
 //     read it, and the describe's beforeAll loads the pull through replay if it isn't loaded): every section's rows
 //     match the digest response, each chip kind opens its view in the dialog, reload restores it, Back leaves the
-//     page rather than stepping through selections, and the budgets are measured and enforced (they are printed as test
+//     page rather than stepping through selections, a mechanic's timeline marker opens the mechanic at its cluster
+//     (and so does a reload of that URL), and the budgets are measured and enforced (they are printed as test
 //     annotations).
 
 import type { APIRequestContext, Page } from "@playwright/test";
@@ -213,6 +214,39 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     await page.goForward();
     await expect(panel.locator('[data-panel-kind="cd"]')).toBeVisible();
     expect(page.url()).toBe(url);
+  });
+
+  test("a mechanic marker opens the mechanic at its cluster, and a reload of its URL does too", async ({ page }) => {
+    const timeline = await getJson<{ mechanics: Array<{ ref: string; cluster: number; t_ms: number }> }>(
+      page.request,
+      `${base}/timeline`,
+    );
+    // The second cluster in time of the first mechanic that has two, so `c` is not just the default first row.
+    const byRef = new Map<string, Array<{ cluster: number; t_ms: number }>>();
+    for (const m of timeline.mechanics) byRef.set(m.ref, [...(byRef.get(m.ref) ?? []), m]);
+    const [ref, clusters] = [...byRef].find(([, cs]) => cs.length >= 2)!;
+    const second = [...clusters].sort((a, b) => a.t_ms - b.t_ms)[1]!;
+    await page.goto(pullUrl(LONG.code, LONG.fight));
+    await waitForPage(page);
+    const marker = page.locator(`[data-marker="${ref}#${second.cluster}"]`);
+    // Enter rather than a click: a marker can sit under its neighbours on a long pull.
+    await marker.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`[?&]c=2(&|$)`));
+    expect(new URL(page.url()).searchParams.get("ref")).toBe(ref);
+    const panel = page.getByTestId("context-panel");
+    const atCluster = async () => {
+      await expect(panel.locator('[data-panel-kind="mech"]')).toBeVisible();
+      await expect(panel.locator('tr[aria-current="true"]')).toHaveAttribute("data-cluster", String(second.cluster));
+      await expect(panel.getByRole("button", { name: `Zoom to cluster ${second.cluster}` })).toBeVisible();
+    };
+    await atCluster();
+    await expect(panel.locator('tr[aria-current="true"]')).toBeInViewport();
+    await page.reload();
+    await waitForPage(page);
+    await atCluster();
+    test.slow(); // the longest pull, reloaded twice and scanned twice by axe
+    await expectAccessible(page, { ready: atCluster });
   });
 
   test("Show everything lists the deaths after the cutoff", async ({ page }) => {

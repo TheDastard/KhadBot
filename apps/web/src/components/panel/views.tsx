@@ -4,8 +4,11 @@
 // mechanic card, a cooldown use, a damage window's coverage, an event row and the pull summary, plus the plan, error
 // and loading views. The mechanic card is the mechanic's drill-down: what it is (description, abilities as Wowhead
 // links), how it is judged (the failure rule in plain words), how it went (tiles, failures by player, each cluster
-// with its blame context) and what it cost (the deaths in its window). A spell that belongs to a mechanic stays an
-// AbilityName with the mechanic's chip beside it. A renderer takes the record and a ViewContext (the pull's names) and draws a PanelLayout; none of
+// with its blame context) and what it cost (the deaths in its window). Opened at a cluster (`?c=`, which a timeline
+// marker sets), it highlights that cluster's row and scrolls to it, outlines the deaths inside the cluster's window
+// and offers to zoom the timeline to it. At 720 px of its own width (a container query, whatever the frame) it lays
+// out in two columns: what it is and who failed on the left, clusters and deaths on the right. A spell that belongs to
+// a mechanic stays an AbilityName with the mechanic's chip beside it. A renderer takes the record and a ViewContext (the pull's names) and draws a PanelLayout; none of
 // them knows the panel's frame (see parts.tsx).
 
 "use client";
@@ -21,12 +24,13 @@ import { spellIdOf, type Names } from "@/components/pull/names";
 import { deathNumber } from "@/components/pull/logic";
 import { useLazyDigest, useReportAbilities, type EvidenceData } from "@/components/pull/queries";
 import { MechanicChip } from "@/components/pull/ref-chip";
-import { useFocusActions, windowAround } from "@/lib/focus";
+import { useFocusActions, useFocusCluster, windowAround, type TimeWindow } from "@/lib/focus";
 import { formatClockTenths, formatNumber, formatPct } from "@/lib/format";
 import { parseRef } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { AlertTriangleIcon } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 import { Muted, PanelLayout, Row, Rows, Tag } from "./parts";
 
@@ -205,11 +209,32 @@ function MechanicAbilities({ code, abilityIds, names }: { code: string; abilityI
 
 const SUB_HEAD = "flex justify-between gap-2 text-xs text-mut";
 
+/** The shortest zoom a cluster gives: a one-hit cluster still opens a window the timeline can draw. */
+const MIN_CLUSTER_ZOOM_MS = 1_000;
+
+/** A cluster's window `[t_ms, end_ms]`, widened about its middle to at least MIN_CLUSTER_ZOOM_MS. */
+export function clusterWindow(c: { t_ms: number; end_ms: number }): TimeWindow {
+  const start = Math.round(c.t_ms);
+  const end = Math.round(Math.max(c.end_ms, c.t_ms));
+  if (end - start >= MIN_CLUSTER_ZOOM_MS) return { startMs: start, endMs: end };
+  const startMs = Math.max(0, Math.round((start + end - MIN_CLUSTER_ZOOM_MS) / 2));
+  return { startMs, endMs: startMs + MIN_CLUSTER_ZOOM_MS };
+}
+
 export function MechanicView({ record: m, evidenceRef, code, fight, names }: ViewProps<"mech">) {
   const facts = names.mechanicFacts(m.mechanic_id);
   const description = m.description ?? facts.description;
   const digest = useLazyDigest(code, fight, true, true);
   const deaths = (digest.data?.deaths ?? []).filter((d) => d.mechanic_ids.includes(m.mechanic_id));
+  const { setWindow } = useFocusActions();
+  const focusedN = useFocusCluster();
+  const focused = focusedN === null ? undefined : m.cluster_rows.find((c) => c.cluster === focusedN);
+  const inFocused = (tMs: number) => !!focused && tMs >= focused.t_ms && tMs <= Math.max(focused.end_ms, focused.t_ms);
+  const focusedRow = useRef<HTMLTableRowElement>(null);
+  // Opened at a cluster (or moved to another), bring its row into view; `nearest` leaves a visible row where it is.
+  useEffect(() => {
+    if (focused) focusedRow.current?.scrollIntoView?.({ block: "nearest" });
+  }, [evidenceRef, focused]);
   const charged = Object.entries(m.failures_by_player)
     .filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
@@ -231,147 +256,180 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names }: Vie
         </span>
       }
     >
-      {facts.kind || facts.severity ? (
-        <div className="flex flex-wrap gap-1.5">
-          {facts.kind ? <Tag>{KIND_LABEL[facts.kind] ?? facts.kind}</Tag> : null}
-          {facts.severity ? (
-            <Tag tone={facts.severity === "high" ? "warn" : "plain"}>Severity {facts.severity}</Tag>
-          ) : null}
-        </div>
-      ) : null}
-      {description ? <p className="m-0 text-[13px] leading-normal">{description}</p> : null}
-      <MechanicAbilities code={code} abilityIds={facts.abilityIds} names={names} />
-      {facts.failureSummary ? (
-        <div className="flex flex-col gap-1 rounded-sm bg-s2 px-2.5 py-2 text-xs" data-testid="mechanic-rule">
-          <span className="font-semibold">How failures count</span>
-          <span>{facts.failureSummary}</span>
-        </div>
-      ) : null}
-      <div className="grid grid-cols-3 gap-2 text-center">
-        {tiles.map(([value, label, bad]) => (
-          <div key={label} className="rounded-sm bg-s2 p-1.5">
-            <b className={cn("block text-lg", bad && "text-bad")}>{value}</b>
-            <span className="text-[11px] text-mut">{label}</span>
+      <div className="@container">
+        <div className="grid grid-cols-1 items-start gap-3 @[720px]:grid-cols-2 @[720px]:gap-x-6">
+          <div className="flex min-w-0 flex-col gap-3" data-testid="mechanic-left">
+            {facts.kind || facts.severity ? (
+              <div className="flex flex-wrap gap-1.5">
+                {facts.kind ? <Tag>{KIND_LABEL[facts.kind] ?? facts.kind}</Tag> : null}
+                {facts.severity ? (
+                  <Tag tone={facts.severity === "high" ? "warn" : "plain"}>Severity {facts.severity}</Tag>
+                ) : null}
+              </div>
+            ) : null}
+            {description ? <p className="m-0 text-[13px] leading-normal">{description}</p> : null}
+            <MechanicAbilities code={code} abilityIds={facts.abilityIds} names={names} />
+            {facts.failureSummary ? (
+              <div className="flex flex-col gap-1 rounded-sm bg-s2 px-2.5 py-2 text-xs" data-testid="mechanic-rule">
+                <span className="font-semibold">How failures count</span>
+                <span>{facts.failureSummary}</span>
+              </div>
+            ) : null}
+            <div className="grid grid-cols-3 gap-2 text-center">
+              {tiles.map(([value, label, bad]) => (
+                <div key={label} className="rounded-sm bg-s2 p-1.5">
+                  <b className={cn("block text-lg", bad && "text-bad")}>{value}</b>
+                  <span className="text-[11px] text-mut">{label}</span>
+                </div>
+              ))}
+            </div>
+            {names.mechanicVerified(m.mechanic_id) === false ? (
+              <span className="inline-flex items-center gap-1.5 rounded-sm bg-warnt px-2 py-1.5 text-xs text-warn">
+                <AlertTriangleIcon className="size-3.5" aria-hidden />
+                Mechanic not yet verified: its rule and counts have not been checked by a person
+              </span>
+            ) : null}
+            <div className="flex flex-col gap-1.5">
+              <span className={SUB_HEAD}>
+                <span>Failures by player</span>
+                <span>Damage taken {formatNumber(m.damage_taken)}</span>
+              </span>
+              {charged.length ? (
+                <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]" aria-label="Failures by player">
+                  {charged.map(([name, n]) => (
+                    <li key={name} className="grid grid-cols-[96px_minmax(0,1fr)_28px] items-center gap-2">
+                      <span className="truncate">
+                        <PlayerName name={name} code={code} />
+                      </span>
+                      <span aria-hidden className="h-2 overflow-hidden rounded-sm bg-s3">
+                        <span className="block h-full bg-bad" style={{ width: `${(n / most) * 100}%` }} />
+                      </span>
+                      <b className="text-right text-bad">{n}</b>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Muted>No failures charged to a player.</Muted>
+              )}
+            </div>
           </div>
-        ))}
-      </div>
-      {names.mechanicVerified(m.mechanic_id) === false ? (
-        <span className="inline-flex items-center gap-1.5 rounded-sm bg-warnt px-2 py-1.5 text-xs text-warn">
-          <AlertTriangleIcon className="size-3.5" aria-hidden />
-          Mechanic not yet verified: its rule and counts have not been checked by a person
-        </span>
-      ) : null}
-      <div className="flex flex-col gap-1.5">
-        <span className={SUB_HEAD}>
-          <span>Failures by player</span>
-          <span>Damage taken {formatNumber(m.damage_taken)}</span>
-        </span>
-        {charged.length ? (
-          <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]" aria-label="Failures by player">
-            {charged.map(([name, n]) => (
-              <li key={name} className="grid grid-cols-[96px_minmax(0,1fr)_28px] items-center gap-2">
-                <span className="truncate">
-                  <PlayerName name={name} code={code} />
+          <div className="flex min-w-0 flex-col gap-3" data-testid="mechanic-right">
+            {m.cluster_rows.length ? (
+              <div className="flex flex-col gap-1.5">
+                <span className={SUB_HEAD}>
+                  <span>{focused ? `Clusters · opened at cluster ${focused.cluster}` : "Clusters"}</span>
+                  {blame ? <span>blame at the first hit</span> : null}
                 </span>
-                <span aria-hidden className="h-2 overflow-hidden rounded-sm bg-s3">
-                  <span className="block h-full bg-bad" style={{ width: `${(n / most) * 100}%` }} />
-                </span>
-                <b className="text-right text-bad">{n}</b>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Muted>No failures charged to a player.</Muted>
-        )}
-      </div>
-      {m.cluster_rows.length ? (
-        <div className="flex flex-col gap-1.5">
-          <span className={SUB_HEAD}>
-            <span>Clusters</span>
-            {blame ? <span>blame at the first hit</span> : null}
-          </span>
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Clusters">
-            <table className="w-full min-w-[300px] border-collapse text-xs">
-              <thead>
-                <tr className="text-left text-mut">
-                  <th scope="col" className="px-1.5 py-1 font-semibold">#</th>
-                  <th scope="col" className="px-1.5 py-1 font-semibold">Time</th>
-                  <th scope="col" className="px-1.5 py-1 text-right font-semibold">Hits</th>
-                  <th scope="col" className="px-1.5 py-1 text-right font-semibold">Fail</th>
-                  {blame ? (
-                    <>
-                      <th scope="col" className="px-1.5 py-1 font-semibold">Charged to</th>
-                      <th scope="col" className="px-1.5 py-1 font-semibold">At the hit</th>
-                    </>
-                  ) : (
-                    <th scope="col" className="px-1.5 py-1 font-semibold">Failed</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {m.cluster_rows.map((c) => {
-                  const state = c.blame_state ? BLAME_STATE[c.blame_state] : undefined;
-                  return (
-                    <tr key={c.cluster} className="border-t border-line align-top">
-                      <td className="px-1.5 py-1">{c.cluster}</td>
-                      <td className="px-1.5 py-1 font-mono whitespace-nowrap">
-                        {formatClockTenths(c.t_ms)}–{formatClockTenths(c.end_ms)}
-                      </td>
-                      <td className="px-1.5 py-1 text-right">{c.hits}</td>
-                      <td className={cn("px-1.5 py-1 text-right font-semibold", c.failures > 0 ? "text-bad" : "text-mut")}>
-                        {c.failures}
-                      </td>
-                      {blame ? (
-                        <>
-                          <td className="px-1.5 py-1">{c.blamed ? <PlayerName name={c.blamed} code={code} /> : "—"}</td>
-                          <td className="px-1.5 py-1">
-                            {state ? (
-                              <span className="whitespace-nowrap">
-                                <Tag tone={state.tone}>{state.label}</Tag>
-                              </span>
+                <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Clusters">
+                  <table className="w-full min-w-[300px] border-collapse text-xs">
+                    <thead>
+                      <tr className="text-left text-mut">
+                        <th scope="col" className="px-1.5 py-1 font-semibold">#</th>
+                        <th scope="col" className="px-1.5 py-1 font-semibold">Time</th>
+                        <th scope="col" className="px-1.5 py-1 text-right font-semibold">Hits</th>
+                        <th scope="col" className="px-1.5 py-1 text-right font-semibold">Fail</th>
+                        {blame ? (
+                          <>
+                            <th scope="col" className="px-1.5 py-1 font-semibold">Charged to</th>
+                            <th scope="col" className="px-1.5 py-1 font-semibold">At the hit</th>
+                          </>
+                        ) : (
+                          <th scope="col" className="px-1.5 py-1 font-semibold">Failed</th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {m.cluster_rows.map((c) => {
+                        const state = c.blame_state ? BLAME_STATE[c.blame_state] : undefined;
+                        const isFocused = c === focused;
+                        return (
+                          <tr
+                            key={c.cluster}
+                            ref={isFocused ? focusedRow : undefined}
+                            aria-current={isFocused ? "true" : undefined}
+                            data-cluster={c.cluster}
+                            className={cn("border-t border-line align-top", isFocused && "bg-acct")}
+                          >
+                            <td className={cn("px-1.5 py-1", isFocused && "font-semibold shadow-[inset_3px_0_0_var(--acc)]")}>
+                              {c.cluster}
+                            </td>
+                            <td className="px-1.5 py-1 font-mono whitespace-nowrap">
+                              {formatClockTenths(c.t_ms)}–{formatClockTenths(c.end_ms)}
+                            </td>
+                            <td className="px-1.5 py-1 text-right">{c.hits}</td>
+                            <td className={cn("px-1.5 py-1 text-right font-semibold", c.failures > 0 ? "text-bad" : "text-mut")}>
+                              {c.failures}
+                            </td>
+                            {blame ? (
+                              <>
+                                <td className="px-1.5 py-1">{c.blamed ? <PlayerName name={c.blamed} code={code} /> : "—"}</td>
+                                <td className="px-1.5 py-1">
+                                  {state ? (
+                                    <span className="whitespace-nowrap">
+                                      <Tag tone={state.tone}>{state.label}</Tag>
+                                    </span>
+                                  ) : (
+                                    "—"
+                                  )}
+                                  {typeof c.blame_dist_yd === "number" ? (
+                                    <span className="block text-mut">
+                                      {c.blame_dist_yd.toFixed(1)} yd
+                                      {typeof c.blame_reach_yd === "number" ? ` of ${c.blame_reach_yd}` : ""}
+                                    </span>
+                                  ) : null}
+                                </td>
+                              </>
                             ) : (
-                              "—"
+                              <td className="px-1.5 py-1 text-mut">
+                                {c.failed_players.map((p, i) => (
+                                  <span key={p}>
+                                    {i > 0 ? ", " : ""}
+                                    <PlayerName name={p} code={code} />
+                                  </span>
+                                ))}
+                              </td>
                             )}
-                            {typeof c.blame_dist_yd === "number" ? (
-                              <span className="block text-mut">
-                                {c.blame_dist_yd.toFixed(1)} yd
-                                {typeof c.blame_reach_yd === "number" ? ` of ${c.blame_reach_yd}` : ""}
-                              </span>
-                            ) : null}
-                          </td>
-                        </>
-                      ) : (
-                        <td className="px-1.5 py-1 text-mut">
-                          {c.failed_players.map((p, i) => (
-                            <span key={p}>
-                              {i > 0 ? ", " : ""}
-                              <PlayerName name={p} code={code} />
-                            </span>
-                          ))}
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                {focused ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="self-start"
+                    onClick={() => setWindow(clusterWindow(focused))}
+                  >
+                    Zoom to cluster {focused.cluster}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            {deaths.length ? (
+              <div className="flex flex-col gap-1.5" data-testid="mechanic-deaths">
+                <span className={SUB_HEAD}>Deaths in its window</span>
+                <span className="flex flex-wrap gap-1.5">
+                  {deaths.map((d) => {
+                    const inCluster = inFocused(d.t_ms);
+                    const label = `${d.phase_id ? `${names.phaseShort(d.phase_id)} · ` : ""}death ${deathNumber(d.ref) ?? ""} · ${d.name}`;
+                    return (
+                      <EvidenceChip
+                        key={d.ref}
+                        evidenceRef={d.ref}
+                        label={inCluster ? `${label} · in cluster ${focused!.cluster}` : label}
+                        data-in-cluster={inCluster ? "true" : undefined}
+                        className={cn(inCluster && "outline-2 outline-offset-1 outline-acc")}
+                      />
+                    );
+                  })}
+                </span>
+              </div>
+            ) : null}
           </div>
         </div>
-      ) : null}
-      {deaths.length ? (
-        <div className="flex flex-col gap-1.5" data-testid="mechanic-deaths">
-          <span className={SUB_HEAD}>Deaths in its window</span>
-          <span className="flex flex-wrap gap-1.5">
-            {deaths.map((d) => (
-              <EvidenceChip
-                key={d.ref}
-                evidenceRef={d.ref}
-                label={`${d.phase_id ? `${names.phaseShort(d.phase_id)} · ` : ""}death ${deathNumber(d.ref) ?? ""} · ${d.name}`}
-              />
-            ))}
-          </span>
-        </div>
-      ) : null}
+      </div>
     </PanelLayout>
   );
 }

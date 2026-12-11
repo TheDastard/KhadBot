@@ -4,10 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   focusHref,
   focusSearch,
+  parseCluster,
   parseFocus,
   parseWindow,
   replaceFocus,
   useFocus,
+  useFocusActions,
+  useFocusCluster,
   useFocusRef,
   useIsFocusedRef,
   windowAround,
@@ -29,6 +32,17 @@ describe("parseWindow", () => {
   });
 });
 
+describe("parseCluster", () => {
+  it("reads a positive whole number", () => {
+    expect(parseCluster("2")).toBe(2);
+    expect(parseCluster("17")).toBe(17);
+  });
+
+  it.each([null, "", "0", "-1", "02", "2.0", "1e3", " 2", "2a", "99999999999999999999"])("rejects %j", (text) => {
+    expect(parseCluster(text)).toBeNull();
+  });
+});
+
 describe("windowAround", () => {
   it("centres a 10 s window and never starts before zero", () => {
     expect(windowAround(425_341)).toEqual({ startMs: 420_341, endMs: 430_341 });
@@ -37,13 +51,33 @@ describe("windowAround", () => {
 });
 
 describe("parseFocus and focusSearch", () => {
-  it("reads ref, t and full", () => {
-    expect(parseFocus(new URLSearchParams(`ref=${REF}&t=1-2&full=1&x=y`))).toEqual({
+  it("reads ref, c, t and full", () => {
+    expect(parseFocus(new URLSearchParams(`ref=${REF}&c=3&t=1-2&full=1&x=y`))).toEqual({
       ref: REF,
+      c: 3,
       t: { startMs: 1, endMs: 2 },
       full: true,
     });
-    expect(parseFocus(new URLSearchParams("full=true&t=bad&ref="))).toEqual({ ref: null, t: null, full: false });
+    expect(parseFocus(new URLSearchParams("full=true&t=bad&ref=&c=2"))).toEqual({
+      ref: null,
+      c: null,
+      t: null,
+      full: false,
+    });
+    expect(parseFocus(new URLSearchParams(`ref=${REF}&c=x`)).c).toBeNull();
+  });
+
+  it("sets c with a ref and drops it when the ref changes without one", () => {
+    const MECH = "ev:A:1:mech:rage";
+    const withC = new URLSearchParams(focusSearch(new URLSearchParams("full=1"), { ref: MECH, c: 2 }));
+    expect(withC.get("ref")).toBe(MECH);
+    expect(withC.get("c")).toBe("2");
+    expect(new URLSearchParams(focusSearch(withC, { t: { startMs: 1, endMs: 2 } })).get("c")).toBe("2");
+    expect(new URLSearchParams(focusSearch(withC, { ref: REF })).has("c")).toBe(false);
+    expect(new URLSearchParams(focusSearch(withC, { ref: MECH })).has("c")).toBe(false);
+    expect(focusSearch(withC, { ref: null })).toBe("full=1");
+    expect(focusSearch(new URLSearchParams(), { c: 2 })).toBe("");
+    expect(new URLSearchParams(focusSearch(withC, { ref: MECH, c: 0 })).has("c")).toBe(false);
   });
 
   it("changes only what it is given and keeps other parameters", () => {
@@ -85,6 +119,26 @@ describe("useFocus", () => {
     expect(window.location.pathname + window.location.search).toBe(PATH);
     expect(result.current.full).toBe(false);
     expect(window.history.length).toBe(before);
+  });
+
+  it("sets a mechanic's ref and cluster in one replace, and a later ref change clears the cluster", () => {
+    const MECH = "ev:H7z1fqDXjRTFnbtg:15:mech:rage";
+    const before = window.history.length;
+    const { result } = renderHook(() => ({ c: useFocusCluster(), ref: useFocusRef(), actions: useFocusActions() }));
+    expect(result.current.c).toBeNull();
+    act(() => result.current.actions.setRefAtCluster(MECH, 3));
+    expect(window.location.search).toBe(`?ref=${encodeURIComponent(MECH)}&c=3`);
+    expect(result.current).toMatchObject({ ref: MECH, c: 3 });
+    act(() => result.current.actions.setRef(REF));
+    expect(window.location.search).toBe(`?ref=${encodeURIComponent(REF)}`);
+    expect(result.current.c).toBeNull();
+    expect(window.history.length).toBe(before);
+  });
+
+  it("reads c from a reloaded URL", () => {
+    window.history.replaceState(null, "", `${PATH}?ref=ev:H7z1fqDXjRTFnbtg:15:mech:rage&c=2`);
+    const { result } = renderHook(() => useFocus());
+    expect(result.current.c).toBe(2);
   });
 
   it("re-renders a slice only when its own value changes", () => {

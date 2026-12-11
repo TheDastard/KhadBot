@@ -2,13 +2,14 @@
 //
 // The pull page's timeline section and, under it, the zoomed events. It reads the timeline (one request), loads the
 // chart in the browser only (next/dynamic, ssr: false, behind a placeholder of the chart's height), and ties the
-// chart to the URL through useFocus: the selected marker is `?ref=`, a brushed or keyed window is `?t=`.
+// chart to the URL through useFocus: the selected marker is `?ref=` (and a mechanic marker's cluster `?c=`, set in
+// the same replace, so the panel opens the mechanic at that cluster), a brushed or keyed window is `?t=`.
 //
 // Mechanic facts (descriptions, rules, icons) come from the pull page's names lookup (usePullContext, cached), for
 // the lane labels' and mechanic markers' tooltips and for the mechanic chips beside the zoomed events' abilities.
 //
-// The panel (components/panel/) reads `?ref=` and may set `t`; this component only reads and writes the same two
-// parameters, so the two never talk directly.
+// The panel (components/panel/) reads `?ref=` and `?c=` and may set `t`; this component only reads and writes the
+// same parameters, so the two never talk directly.
 
 "use client";
 
@@ -55,7 +56,14 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
   const model = useMemo(() => (data ? buildTimeline(data) : null), [data]);
   const zoom = useMemo(() => (data && focus.t ? fitWindow(focus.t, data.duration_ms) : null), [data, focus.t]);
   const durationMs = data?.duration_ms ?? 0;
-  const { setWindow } = focus;
+  const { setWindow, setRef, setRefAtCluster } = focus;
+  const select = useCallback(
+    (ref: string | null, cluster?: number) => {
+      if (ref && cluster) setRefAtCluster(ref, cluster);
+      else setRef(ref);
+    },
+    [setRef, setRefAtCluster],
+  );
   const zoomAround = useCallback((at: number) => setWindow(zoomWindowAround(at, durationMs)), [setWindow, durationMs]);
   const clearZoom = useCallback(() => setWindow(null), [setWindow]);
   // A selected death names the player the events table starts filtered to.
@@ -103,7 +111,7 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
             phases={data.phases}
             selectedRef={focus.ref}
             zoom={zoom}
-            onSelect={focus.setRef}
+            onSelect={select}
             onZoom={focus.setWindow}
             onZoomAround={zoomAround}
             mechanics={names.mechanicFacts}

@@ -90,6 +90,41 @@ describe("TimelineChart keyboard", () => {
     expect(onSelect).toHaveBeenLastCalledWith(null);
   });
 
+  it("selects a mechanic marker with its cluster number, other markers with the ref alone", () => {
+    const twoClusters: PullTimelineData = {
+      ...data,
+      mechanics: [
+        ...data.mechanics,
+        { mechanic_id: "m", name: "Mech", cluster: 2, t_ms: 60_000, end_ms: 61_000, hits: 1, failures: 0, ref: `${R}:mech:m` },
+      ],
+    };
+    const onSelect = vi.fn();
+    render(
+      <TooltipProvider>
+        <TimelineChart
+          code="T"
+          model={buildTimeline(twoClusters)}
+          durationMs={data.duration_ms}
+          cutoffMs={null}
+          phases={[]}
+          selectedRef={null}
+          zoom={null}
+          onSelect={onSelect}
+          onZoom={vi.fn()}
+          onZoomAround={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Mech, 1:00\.0/ }));
+    expect(onSelect).toHaveBeenLastCalledWith(`${R}:mech:m`, 2);
+    const first = screen.getByRole("button", { name: /^Mech, 0:30\.0/ });
+    fireEvent.click(first);
+    expect(onSelect).toHaveBeenLastCalledWith(`${R}:mech:m`, 1);
+    fireEvent.click(screen.getByRole("button", { name: /^Death 1/ }));
+    expect(onSelect).toHaveBeenLastCalledWith(`${R}:death:1`);
+    expect(onSelect.mock.lastCall).toHaveLength(1);
+  });
+
   it("marks the selection apart from focus", () => {
     setup(`${R}:death:2`);
     expect(screen.getByRole("button", { name: /^Death 2/ }).getAttribute("aria-pressed")).toBe("true");

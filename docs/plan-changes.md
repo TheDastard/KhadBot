@@ -288,3 +288,27 @@ up to 964 px wide, with its own Back and Forward through the refs opened in it. 
 the overview sections or the pull's main column take the full width. Rail links open a pull without a ref, so
 switching pulls never opens the window. On a phone the same views will open in a bottom sheet, and the rail
 becomes a collapsible selector."
+
+## web/mechanic-cluster
+
+### Web portal plan 4.5 State and deep links
+
+Replace the first bullet with: "**The URL is the source of truth for focus:** `/r/{code}` for the night, and
+`/r/{code}/p/{fight}?ref={ev ref}&c={n}&t={start}-{end}&full=1` for a pull. `ref` is the selected ref; `c`, with a
+`mech` ref, is the 1-based cluster the mechanic card opens at (a mechanic's timeline marker sets `ref` and `c`
+together; any change of `ref` that doesn't give `c` drops it, and a `c` that is not a positive whole number, or
+names none of the mechanic's clusters, is ignored); `t` is the zoomed window in fight-relative milliseconds; `full=1`
+shows the uncapped records. Every focus change replaces the current history entry. Reloading restores the panel,
+links are shareable, and Playwright asserts state from the URL. `/ingest/{job}` shows a running ingest. Refs in URLs
+are the `ev:` grammar as built, URL-encoded: `/r/{code}/p/{fight}?ref=ev%3A{code}%3A{fight}%3Adeath%3A3`; the API
+resolves the same encoded ref at `GET /v1/evidence/{ref}`."
+
+Replace the "Shared helpers" bullet with: "**Shared helpers** (created in D2): `useFocus()` reads and writes `ref`,
+`c`, `t` and `full`; `EvidenceChip` sets `?ref=`; `format.ts` holds time and number formatting."
+
+### Web portal plan 3.3 Interaction model
+
+Replace the "Two-way linking" bullet with: "**Two-way linking.** Clicking a timeline marker selects its ref; a
+mechanic marker also sets its cluster (`?c=`), and the mechanic card highlights that cluster's row, outlines the
+deaths inside its window and offers to zoom the timeline to it. From W3, it also prefills "why did this happen?" in
+the chat box."
