@@ -176,6 +176,12 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   removing the `blizzard` package and its tests, `BlizzardConfig` and the `BLIZZARD_*` settings (`.env.example`,
   `docs/hosting/configuration.md`), its import-linter layer and `CLAUDE.md` mention, and the `blizzard` commit tag;
   keep it only if raid tiles or class and spec icons are wanted from it.
+- **Game art uploads are manual.** Each environment's bucket is filled by running `scripts/data/upload_art.py`
+  by hand (`docs/game-art.md`). A deploy step could run it, since it skips unchanged files, but it would need
+  Pillow outside the `dev` group and would make a deploy reach wago.tools, so a wago outage must only warn.
+- **Icons cover only cooldowns and mechanics.** The art manifest takes cooldown spells and mechanic icon abilities;
+  other report abilities draw no stored icon (Wowhead's links show theirs). More would need lookups driven by
+  report data.
 
 ## Web dashboard
 
