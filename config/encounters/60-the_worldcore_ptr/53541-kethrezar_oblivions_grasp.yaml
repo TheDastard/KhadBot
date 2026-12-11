@@ -1,14 +1,21 @@
 # Keth'rezar, Oblivion's Grasp, second boss of The Worldcore.
 # Open gaps for this file are tracked in docs/encounter/follow-ups/worldcore/53541-kethrezar_oblivions_grasp.md.
 #
-# First pass, drafted with no strategy guide: from the 12.2.0.71269 Dungeon Journal and Heroic PTR logs of
-# build 12.2.0, report 26GPx4n7ChL9K8Tp fights 14-22 (9 pulls, kill on 22; the wipes last 136 to 321 s).
-# Counts in the comments are over those 9 pulls. Nothing here has been checked by a person yet.
+# First pass, drafted with no strategy guide, from the Dungeon Journal and PTR logs of build 12.2.0. Nothing
+# here has been checked by a person yet.
+# - Heroic: the 12.2.0.71269 journal and report 26GPx4n7ChL9K8Tp fights 14-22 (9 pulls, kill on 22; the wipes
+#   last 136 to 321 s). Comments without a difficulty count over those 9 pulls.
+# - Mythic: the 12.2.0.71371 journal (only its wording changed from 71269) and report AycmtXxBFHk8V1Gz
+#   fights 18-30 (13 pulls of 20 players, kill on 30 at 264 s). Eight wipes end in stage one before 142 s;
+#   24, 25, 28 and 29 reach stage two and wipe at 240-273 s with the boss at 8-25%. Comments marked Mythic
+#   count over those 13 pulls.
+# Entries list the difficulties they have been checked on.
 #
 # Ability IDs are the ones WarcraftLogs records, which are often not the journal's: Abyssal Crush logs
-# under five IDs (journal 1306935 is one of them), Abyssal Assault under four, Oblivion's Grasp damage under
-# 1317944 and 1320575 (journal 1317945 is the aura), and the Phantasmal Echoes cast as 1307759 (journal
-# 1308191). The journal's Phantasmal Oblivion target spell (1308650) and Echo wake damage never appear.
+# under five IDs on Heroic and seven on Mythic (journal 1306935 is one of them), Abyssal Assault under four,
+# Oblivion's Grasp damage under 1317944 and 1320575 (journal 1317945 is the boss's stage-one aura), and the
+# Phantasmal Echoes cast as 1307759 in stage one and 1321016 in Mythic's stage two (journal 1308191 is the
+# Echoes' wake, seen on Mythic only). The journal's Phantasmal Oblivion target spell (1308650) never appears.
 #
 # Failures are charged to the player responsible. For most rules that is the player who was hit.
 # Mechanics that punish the raid for one player's mistake use per_cluster, which counts one failure per
@@ -20,23 +27,33 @@ zone: {id: 60, name: "The Worldcore (PTR)"}
 file_version: 1
 
 # WarcraftLogs reports no phase transitions for this encounter yet. Stage two starts near 30% boss health
-# (the last boss cast before it reads 30-35%), once the Abyssal Domain in progress has ended: the stage-two
-# Oblivion's Grasp ticks (1320575) begin at 216.1, 231.4 and 238.8 s on pulls 19, 21 and 22, and no
-# Abyssal Domain follows. No boss cast or aura marks that moment, so the trigger is the first Oblivion's End
-# (the first Abyssal Assault fist to land), exactly 12.5 s later on all three pulls: 228.6, 243.9 and
-# 251.3 s. The first Assault cast is 1309805 on pull 19 and 1309589 on 21 and 22, so a boss_cast trigger
-# on either would be late on some pulls. This report marks no actor as the boss, so the trigger matches
-# nothing on these pulls and they all stay in p1; given Keth'rezar (actor 114) as the boss by hand, it
-# starts p2 at those three times.
+# (the boss reads 29-31% at its last cast before and first cast after), once the Abyssal Domain in progress
+# has ended, and the stage-two Oblivion's Grasp ticks (1320575) begin 2.0 s later. No Abyssal Domain follows.
+#
+# Heroic: the Heroic report marks no actor as the boss and logs no enemy buffs, so the boss's stage-two aura
+# can't be seen. The trigger is the first Oblivion's End (the first Abyssal Assault fist to land), exactly
+# 12.5 s after the first heavier tick on pulls 19, 21 and 22 (228.6, 243.9 and 251.3 s). The first Assault
+# cast is 1309805 on pull 19 and 1309589 on 21 and 22, so a boss_cast trigger on either would be late on some
+# pulls. Without the boss flag the trigger matches nothing on these pulls and they all stay in p1; given
+# Keth'rezar (actor 114) as the boss by hand, it starts p2 at those three times.
+#
+# Mythic: the report flags the boss, and the boss swaps its stage-one Oblivion's Grasp aura (1317945) for the
+# stage-two one (1321499) at the transition: at 218.2, 187.0, 183.4, 199.3 and 175.5 s on pulls 24, 25, 28, 29
+# and 30, 2.0 s before the first heavier tick on every one. The Heroic trigger (Oblivion's End) would also
+# fire on these pulls, but 14.5 s late.
 phases:
   - id: p1
     name: "Stage One: Grasp of Oblivion"
-    difficulties: [heroic]
+    difficulties: [heroic, mythic]
     start: {trigger: pull}
   - id: p2
     name: "Stage Two: End of Oblivion"
     difficulties: [heroic]
     start: {trigger: boss_aura_applied, ability_id: 1315707}
+  - id: p2
+    name: "Stage Two: End of Oblivion"
+    difficulties: [mythic]
+    start: {trigger: boss_aura_applied, ability_id: 1321499}
 
 mechanics:
   # -- Raid-wide pressure ----------------------------------------------------------------------
@@ -44,9 +61,9 @@ mechanics:
     name: Oblivion's Grasp
     verified: false
     description: "Shadow damage to every player every 2 s for all of stage one. It is not counted as a failure."
-    # Stage one's pulse, every 2 s from 2 s in (15,352 hits). Stage two's heavier pulse (1320575, about
-    # twice the damage) is the oblivions_end damage window below.
-    difficulties: [heroic]
+    # Stage one's pulse, every 2 s from 2 s in (15,352 hits; Mythic 13,678). Stage two's heavier pulse
+    # (1320575, about twice the damage) is the oblivions_end damage window below.
+    difficulties: [heroic, mythic]
     ability_ids: [1317944]
     kind: unavoidable
     severity: low
@@ -59,7 +76,8 @@ mechanics:
       as a failure: most are knockbacks from Phantasmal Wrath, already charged there.
     # 45 applications: 23 within 2 s of a Phantasmal Wrath (86 and 186 s), on its victims; 9 in the first
     # 12 s while the raid takes position; 13 elsewhere. aura_applied would charge the Wrath victims twice.
-    difficulties: [heroic]
+    # Mythic: 28 applications, 0-5 per pull and 2 on the kill; Wrath hits only 4 players there.
+    difficulties: [heroic, mythic]
     ability_ids: [1304906]
     kind: debuff
     severity: low
@@ -73,7 +91,9 @@ mechanics:
     # DoT and debuff (5,226 hits, stacks up to 21). Most applications land on 1-4 players at once (absorbed
     # orbs); 23 land on 6-19 players within 300 ms, an orb reaching the boss: 5, 4, 2, 3, 4, 0, 4, 1 and 0 on
     # pulls 14-22, none on the kill. No rule can count an application to many players at once (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 3,285 hits, stacks up to 13, 28 killing blows; 14 bursts on 6-17 players, 0-3 per pull and one
+    # on the kill (263.4 s, 6 players, as the boss died).
+    difficulties: [heroic, mythic]
     ability_ids: [1305273]
     kind: soak
     severity: high
@@ -89,7 +109,9 @@ mechanics:
     # Wrath but raises the next impact's damage). 41 casts, 40 s apart from 17 s. Soakers per slam: 9-11 on the
     # kill; slams with 7 or fewer soakers killed someone in 10 of 13 cases, slams with 8 or more in 4 of 28.
     # The threshold of 8 is a guess from that split. 10 of 317 hits landed on a player still Void-Tempered.
-    difficulties: [heroic]
+    # Mythic (20 players): 38 slams with 1-17 soakers, 8-11 on the kill; 8 slams had fewer than 8 and 4 of
+    # those killed a soaker, none of the 30 with 8 or more did. The same threshold fits.
+    difficulties: [heroic, mythic]
     ability_ids: [1306631, 1310859]
     kind: soak
     failure: {rule: soak_count_lt, value: 8}
@@ -100,8 +122,8 @@ mechanics:
     name: Abyssal Domain (trapped)
     verified: false
     description: "Damage every second to the players trapped in an Abyssal Domain. It is not counted as a failure."
-    # 4,887 hits on the soakers for about 20 s after each slam.
-    difficulties: [heroic]
+    # 4,887 hits on the soakers for about 20 s after each slam (Mythic 5,906, 23 killing blows).
+    difficulties: [heroic, mythic]
     ability_ids: [1315919]
     kind: unavoidable
     severity: low
@@ -124,6 +146,24 @@ mechanics:
     cluster_window_ms: 2000
     severity: medium
 
+  - id: abyssal_crush
+    name: Abyssal Crush
+    verified: false
+    description: >-
+      Four fist slams into the domain after each Abyssal Domain, each followed 3 s later by a slam on the
+      opposite side, all aimed at the domain's tank. Each other player hit by a slam counts one failure, charged
+      to that player.
+    # The Heroic IDs plus the follow-up slam, 1325041 and 1324915, 3.0 s after each 1307468 and 1306935; the
+    # tank takes both. Of 482 Crush hits, 125 land on players other than the domain's tank, 113 failures:
+    # 4-19 a pull and 3 on the kill, so they look avoidable. 13 of those hits are on the other tank, 11 of
+    # them on pull 27, which looks like a swap mid-domain (follow-ups).
+    difficulties: [mythic]
+    ability_ids: [1306638, 1306935, 1307468, 1321641, 1324295, 1324630, 1324915, 1325041]
+    kind: avoidable
+    failure: {rule: hits_on_non_target, ms: 30000}
+    cluster_window_ms: 2000
+    severity: medium
+
   - id: unchecked_anger
     name: Unchecked Anger
     verified: false
@@ -132,7 +172,8 @@ mechanics:
       charged to the tank the Abyssal Domain was aimed at.
     # 11 hits and 8 stuns: one on pull 16 (21.6 s, the slam's only target was immune) and one on pull 20.
     # Charged to the target of the domain's cast (1306638) up to 30 s before, the tank meant to take the slam.
-    difficulties: [heroic]
+    # Mythic: 40 hits and 15 killing blows in 19 occurrences on 10 of 13 pulls, one on the kill (180.6 s).
+    difficulties: [heroic, mythic]
     ability_ids: [1307546]
     kind: avoidable
     failure:
@@ -151,7 +192,8 @@ mechanics:
     # The Phantasmal Echoes cast (1307759) at 85 and 185 s, and the Wrath debuff and DoT (1310880), 0.5 s
     # later: 32 applications over 16 casts, 0-4 per cast and 7 on pull 18's second; 4 on the kill. Void-Tempered
     # lasts 90 s, so the soaks at 17/57 s cover the 85 s Wrath and those at 117/157 s the 185 s one.
-    difficulties: [heroic]
+    # Mythic: same timings; 11 casts and 4 applications (2 on pull 27, 1 and 1 on 29), 2 of them lethal.
+    difficulties: [heroic, mythic]
     ability_ids: [1307759, 1310880]
     kind: avoidable
     failure: {rule: aura_applied}
@@ -172,17 +214,51 @@ mechanics:
     cluster_window_ms: 2000
     severity: high
 
+  - id: phantasmal_oblivion
+    name: Phantasmal Oblivion
+    verified: false
+    description: >-
+      Deadly beams from the Phantasmal Echoes, summoned with each Phantasmal Wrath and, on Mythic, every 28-35 s
+      in stage two. Each player hit by a beam counts one failure per occurrence, charged to that player.
+    # The stage-two summon (1321016, from 8.0 s after the stage starts, 28-35 s apart, 12 casts) and the beam
+    # (1308484) from the Phantasmal Echo adds (NPC 271081, which WCL types as a pet with no owner): 54 hits,
+    # 73 debuffs and 8 killing blows on the 7 pulls past 95 s, 11 debuffs on the kill.
+    difficulties: [mythic]
+    ability_ids: [1308484, 1321016]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: phantasmal_echoes_wake
+    name: Phantasmal Echoes (wake)
+    verified: false
+    description: >-
+      Damage to a player caught in the path of a Phantasmal Echo. Each time a player is caught is a failure,
+      charged to that player.
+    # Debuff 1308191 (the journal's Echoes spell) from the boss, 10-15 s after the 85 s summon: 4 applications
+    # on two players (pulls 28 and 29), one damage hit. Never seen on Heroic, though the journal lists it on
+    # every difficulty.
+    difficulties: [mythic]
+    ability_ids: [1308191]
+    kind: avoidable
+    failure: {rule: aura_applied}
+    severity: medium
+
   # -- Pools -----------------------------------------------------------------------------------
   - id: consuming_horror
     name: Consuming Horror
     verified: false
     description: >-
-      Pools left by expiring Writhing Madness that last 10 minutes on Heroic, fearing and DoTing whoever steps
-      in. Each time a player is caught is a failure, charged to that player.
+      Pools left by expiring Writhing Madness that last 10 minutes on Heroic and Mythic, fearing and DoTing
+      whoever steps in; on Mythic, roaming horrors too. Each time a player is caught is a failure, charged to
+      that player.
     # 482 applications, 4,452 hits and 32 killing blows, the most of any ability. Only 26 applications follow
     # the same player's Madness expiring within 1.5 s; the rest are players walking into pools. The pools fill
     # the arena as the fight goes on: 91 applications on the 315 s kill, on 21 of 22 players (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 288 applications, 1,648 hits and 46 killing blows; 6-44 a pull, 51 on the 264 s kill. The
+    # roaming horrors log no unit of their own, so their touches can't be told from the pools'.
+    difficulties: [heroic, mythic]
     ability_ids: [1305304]
     kind: avoidable
     failure: {rule: aura_applied}
@@ -198,7 +274,9 @@ mechanics:
     # Casts and fist hits 1309589 and 1309805 (casts target the Slam Left and Slam Right NPCs, not a player),
     # and Oblivion's End (1315707), stacking to 4. 11 fist hits land on players other than the two tanks, all
     # on pulls 19 and 21; whether that is a failure needs a source (follow-ups).
-    difficulties: [heroic]
+    # Mythic: same timings and IDs; 46 fist hits, stacks to 4. On the kill 15 hits land on 8 players, 8 of
+    # them on the two tanks.
+    difficulties: [heroic, mythic]
     ability_ids: [1309589, 1309805, 1315707]
     kind: unavoidable
     cluster_window_ms: 2000
@@ -212,7 +290,8 @@ mechanics:
       player hit counts one failure per occurrence, charged to that player.
     # 1309747 (33 hits) and 1309770 (9 hits), 0.5 and 1.5 s after the fist. On the kill one player is hit
     # by 9 of the 10 eruptions, which suggests a fixed spot that can't step out (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 14 and 8 hits on 5 pulls, 9 killing blows; 6 on the kill.
+    difficulties: [heroic, mythic]
     ability_ids: [1309747, 1309770]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -226,7 +305,9 @@ mechanics:
       Damage and a stun to everyone in the domain when an Abyssal Assault fist hits no player. Each one is a
       failure, charged to no one: the fist's casts don't name the player meant to take it.
     # 11 hits and 8 stuns, on pulls 19 and 21 only.
-    difficulties: [heroic]
+    # Mythic: 29 hits and 17 killing blows in 5 occurrences on pulls 25, 28 and 29, all late in stage two;
+    # it ended pulls 25 and 29. None on the kill.
+    difficulties: [heroic, mythic]
     ability_ids: [1309615]
     kind: avoidable
     failure:
@@ -240,11 +321,12 @@ damage_windows:
     name: Oblivion's Grasp (stage two)
     # Stage two's pulse, every 2 s on every player, about twice stage one's (1,888 hits; 6 killing blows).
     # The ticks never pause, so the whole stage is one occurrence. expected_defensive_cooldowns is a guess
-    # for a stage that lasts 70-80 s (follow-ups).
-    difficulties: [heroic]
+    # for a stage that lasts 70-80 s (follow-ups). Mythic: 1,933 hits and 12 killing blows over a stage of
+    # 55-89 s (89 s on the kill).
+    difficulties: [heroic, mythic]
     ability_ids: [1320575]
     cluster_window_ms: 3000
     expected_defensive_cooldowns: 2
 
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [heroic]}   # boss on the tanks
+  - {ability_id: 1, name: Melee, difficulties: [heroic, mythic]}   # boss on the tanks

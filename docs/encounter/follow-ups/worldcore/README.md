@@ -7,7 +7,7 @@ as for `docs/follow-ups.md` (`.claude/rules/docs.md`).
 | File | Covers |
 |---|---|
 | [53540-azhemoth.md](53540-azhemoth.md) | Azhemoth: Heroic, Mythic |
-| [53541-kethrezar_oblivions_grasp.md](53541-kethrezar_oblivions_grasp.md) | Keth'rezar, Oblivion's Grasp: Heroic |
+| [53541-kethrezar_oblivions_grasp.md](53541-kethrezar_oblivions_grasp.md) | Keth'rezar, Oblivion's Grasp: Heroic, Mythic |
 | [53542-forgewatcher_eccutus.md](53542-forgewatcher_eccutus.md) | Forgewatcher Eccutus: Heroic |
 | [53543-vixilath.md](53543-vixilath.md) | Vixilath: Heroic |
 | [53545-gemellus_prime.md](53545-gemellus_prime.md) | Gemellus Prime: Heroic |
