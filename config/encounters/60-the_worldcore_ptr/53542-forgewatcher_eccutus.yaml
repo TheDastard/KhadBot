@@ -5,6 +5,12 @@
 # 26GPx4n7ChL9K8Tp: fight 24 (wipe at 466 s, to Val'denar Perfected) and fight 25 (kill at 417 s). Counts in
 # the comments are over those two pulls ("wipe" and "kill"), which prove little. No guide existed yet.
 #
+# Mythic was drafted from the journal of build 12.2.0.71371 and the 11 Mythic pulls of AycmtXxBFHk8V1Gz
+# (fights 32 and 36 to 45, 19 to 20 players, no kill, 134 to 431 s). The furthest, fight 45, wiped at 413 s
+# with Eccutus at 42% after the third Forge Order brought Val'denar Perfected; fight 39 lasted longest (431 s,
+# to the third Forge Order). Mythic counts in the comments are over those 11 pulls. Entries listing both
+# difficulties were checked against both reports.
+#
 # Ability IDs are the ones WarcraftLogs records. Most match the journal here, but several abilities log extra
 # IDs the journal doesn't name (the decoy's Alignment Blade, Forge Order's pulse, the Matrix Obliteration DoT,
 # a second Titanic Matrices hit); every ID below was seen in these two pulls.
@@ -27,19 +33,23 @@ file_version: 1
 # The PTR report marks no actor as a boss (Eccutus, actor 163, is a plain NPC while WCL has no zone for the
 # raid), so boss_cast can't fire there and both pulls read as p1 only; the triggers should match once WCL
 # marks the boss (follow-ups).
+# The Mythic report flags Eccutus as a boss, and the triggers fire there as intended: Forge Order at 113.6 to
+# 122.7 s in every pull (later ones at 243.9 to 279.5 s and 372.9 to 431.2 s), and the next cycle's Celestial
+# Static 18 to 38 s after each (a Forge Order ends early when beams reach the forge, Forge Efficiency on
+# Eccutus). Mythic keeps the weapon order.
 phases:
   - id: p1
     name: "Weapons of Order"
-    difficulties: [heroic]
+    difficulties: [heroic, mythic]
     start: {trigger: pull}
   - id: forge_order
     name: "Protocol: Forge Order"
-    difficulties: [heroic]
+    difficulties: [heroic, mythic]
     start: {trigger: boss_cast, ability_id: 1321646}   # Protocol: Forge Order
     repeat: true
   - id: weapons
     name: "Weapons of Order (after a Forge Order)"
-    difficulties: [heroic]
+    difficulties: [heroic, mythic]
     start: {trigger: boss_cast, ability_id: 1318610}   # Celestial Static
     repeat: true
 
@@ -55,7 +65,8 @@ mechanics:
     # and 321 s in the kill. Hits 1323408, plus 1323768 at the same moment in the wipe only (2 players at 18 s
     # and at 165 s, 375k before mitigation like 1323408). 4 to 5 players are hit every cast, standing 1 to 68 yd
     # apart, so the matrices may form under players rather than at spots they can avoid (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 23 casts, 121 hits of 1323408 (529k) and 4 of 1323768, again about 5 players a cast.
+    difficulties: [heroic, mythic]
     ability_ids: [1323778, 1323408, 1323768]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -72,7 +83,13 @@ mechanics:
     # debuff (1319071) land on all 27 players at once, then the DoT (1327475) ticks every 2 s for 30 s. Twice
     # in the wipe (99.2 s and 398.6 s, 87M of DoT damage), never in the kill. A 3 s window joins the hit and its
     # DoT into one occurrence.
-    difficulties: [heroic]
+    # Mythic (WCL and the newer journal call it Matrix Detonation): 11 occurrences, one in every pull but 37
+    # and two in fight 36, with 77 killing blows: the main wipe cause. Matrix Armor (1334301) on Eccutus
+    # stacks once per live matrix (13 at the first cast, 16 later). One matrix was left at the first Lens
+    # Flare in fights 32 and 36 (102 s); in fights 36, 42 and 43 one went off at 131 to 150 s, as Forge Order
+    # added three matrices; the rest came at the second or third Lens Flare (258 to 417 s). The DoT ticks
+    # for 30 s, so a second detonation within 30 s joins the first occurrence.
+    difficulties: [heroic, mythic]
     ability_ids: [1319071, 1327475]
     kind: avoidable
     failure:
@@ -80,6 +97,39 @@ mechanics:
       blame: {by: nobody}
     cluster_window_ms: 3000
     severity: high
+
+  - id: stellar_shrapnel
+    name: Stellar Shrapnel
+    verified: false
+    description: >-
+      Mythic: a disarmed matrix bursts into shards that fly outward and are then pulled back to its core. Each
+      player hit by a burst counts one failure, charged to that player.
+    # 1330931, 793k before mitigation, 312 hits on 20 players and 25 killing blows over the 11 pulls. Bursts
+    # follow the Matrix Armor stack losses on Eccutus (a matrix disarmed by a Hammer or weapon) and hit 1 to 7
+    # players; the outward and return passes 3 to 4 s apart count as two occurrences. Most disarms hit almost
+    # no one: fight 32 lost five matrices at 31.3 s and took one shrapnel hit, so the shards can be dodged.
+    difficulties: [mythic]
+    ability_ids: [1330931]
+    kind: avoidable
+    failure: {rule: hits_per_cluster_gt, value: 0}
+    cluster_window_ms: 2000
+    severity: high
+
+  - id: stellar_reordering
+    name: Stellar Reordering
+    verified: false
+    description: >-
+      Mythic: players stand on a disarmed matrix's core as its shards return, stopping it from reforming; each
+      takes a hit. It is not counted as a failure.
+    # 1331867, 132k before mitigation, 323 hits on 21 players, 1 to 10 players at a time, at a fixed beat in
+    # the first cycle (about 37, 50, 67, 80 and 95 s in every pull). A core left alone reforms: Matrix Armor on
+    # Eccutus gains a stack mid-cycle (fight 39 at 50 s, fight 37 at 190 s). No rule: that reform is an enemy
+    # aura stack, which no rule counts (follow-ups).
+    difficulties: [mythic]
+    ability_ids: [1331867]
+    kind: soak
+    cluster_window_ms: 2000
+    severity: medium
 
   - id: lens_flare
     name: Lens Flare
@@ -90,7 +140,9 @@ mechanics:
     # One ID for the debuff and the damage: a 281k hit (before mitigation) as a player enters the field, then
     # 28k ticks. 22 to 24 players took it in every cycle of both pulls (from 100 s, 250 s and 400 s), so passing
     # through it looks unavoidable on Heroic. What matters is the matrices it detonates (Matrix Obliteration).
-    difficulties: [heroic]
+    # Mythic: 463k entry hit and 53k ticks, 16 to 20 players in every cycle (10 killing blows). The journal's
+    # Mythic splash on players near one passing through shows no ID or amount of its own (follow-ups).
+    difficulties: [heroic, mythic]
     ability_ids: [1319070]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -108,7 +160,8 @@ mechanics:
     # marked player (1334330, 394k before mitigation) is logged as that player's own damage and also hits
     # players near them (two players in the kill). No rule: the blade often lands up to 0.3 s after the
     # mark's remove, so hit_without_aura would charge the marked players themselves (follow-ups).
-    difficulties: [heroic]
+    # Mythic: the same four IDs, 33 marks each (three casts in every pull's first cycle).
+    difficulties: [heroic, mythic]
     ability_ids: [1321121, 1326794, 1326795, 1326797, 1334330]
     kind: dispel
     severity: medium
@@ -122,7 +175,8 @@ mechanics:
     # 1334389, from the Targeting Signature Decoy (NPC 276523). Every hit in these pulls was on the dispelled
     # player, who had stayed by the decoy: 4 hits on 3 players in the wipe (31.1, 31.6 and 60.6 s) and 2 hits on
     # one player in the kill (88.9 s).
-    difficulties: [heroic]
+    # Mythic: 4 hits on 4 players in 4 pulls, 1.06M before mitigation, two of them killing.
+    difficulties: [heroic, mythic]
     ability_ids: [1334389]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -136,7 +190,9 @@ mechanics:
     # 281k a hit before mitigation, three volleys in the second cycle (wipe 177, 207 and 235 s, 14 hits; kill
     # 180, 210 and 238 s, 16 hits), 3 to 8 players each. No mark aura or cast is logged, so the marked players
     # can't be told from players in the arrow's path.
-    difficulties: [heroic]
+    # Mythic: 793k a hit, 83 hits in the 8 pulls that reached the second cycle. The Holographic Watcher
+    # (NPC 276460) carries a 10 s buff of the same name (1321004) for each volley.
+    difficulties: [heroic, mythic]
     ability_ids: [1321081]
     kind: unavoidable
     cluster_window_ms: 2000
@@ -148,7 +204,8 @@ mechanics:
     description: "Third weapon: each surge's release hits the whole raid. It is not counted as a failure."
     # 1326001, 187k before mitigation on all 27 players, three times in the third cycle (wipe 328, 358 and
     # 386 s; kill 335, 365 and 393 s).
-    difficulties: [heroic]
+    # Mythic: 793k on every player, 78 hits in the two pulls that reached the third cycle (39 and 45).
+    difficulties: [heroic, mythic]
     ability_ids: [1326001]
     kind: unavoidable
     cluster_window_ms: 2000
@@ -163,7 +220,9 @@ mechanics:
     # 1325999, 562k before mitigation. 3 and 2 players in the wipe (328 and 386 s, none at 358 s); 2 and 2 in
     # the kill (365 and 393 s, none at 335 s). Some surges hit no one, so standing in it looks avoidable; the
     # journal doesn't say whether the surge follows a player (follow-ups).
-    difficulties: [heroic]
+    # Mythic adds a DoT under the same ID: one player in fight 45 (321 s) took the hit and 10 ticks, the only
+    # surge hit in two pulls. The ticks fall within the window, so it counts once.
+    difficulties: [heroic, mythic]
     ability_ids: [1325999]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -175,12 +234,16 @@ mechanics:
     name: Energy Beam
     verified: false
     description: >-
-      Beams cross the room during Forge Order and energize Eccutus if they reach the forge; players intercept them
-      and take a stacking DoT. It is not counted as a failure.
+      Beams cross the room during Forge Order and speed up his crafting if they reach the forge; players intercept
+      them and take a stacking DoT. It is not counted as a failure.
     # Impact 1323851 (94k before mitigation) and the stacking DoT 1323845 (up to 23 stacks in the wipe, 21 in
     # the kill). 21 players took the DoT in the wipe and 17 in the kill. A beam that reaches the forge leaves no
     # row we fetch (no boss energy), so a missed beam can't be counted.
-    difficulties: [heroic]
+    # Mythic: up to 20 stacks, 21 players. A beam reaching the forge shows on Mythic as Forge Efficiency
+    # (1322710, stacking) on Eccutus, and Forge Order then ends early: fight 45 soaked no beam, took 4 stacks
+    # within 4 s each time and its Forge Orders lasted 15 to 18 s instead of 35 s. Whether that is a mistake or
+    # a plan isn't clear (less forge damage, an earlier enrage), so it has no rule (follow-ups).
+    difficulties: [heroic, mythic]
     ability_ids: [1323851, 1323845]
     kind: soak
     cluster_window_ms: 3000
@@ -194,7 +257,9 @@ mechanics:
     # 94k before mitigation on every player. Kill: twice, as each new cycle opens (154.8 and 306.6 s). Wipe:
     # six times, at 5, 32, 63 and 91 s of the first cycle and at 300 and 451 s, and not at the second cycle's
     # start; what sets off the first-cycle ones is unknown (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 132k, at about 4, 32, 63 and 91 s in 10 of 11 pulls (none in the first cycle of fight 41) and at
+    # the start of most later cycles.
+    difficulties: [heroic, mythic]
     ability_ids: [1331633]
     kind: unavoidable
     cluster_window_ms: 2000
@@ -204,12 +269,13 @@ mechanics:
     name: Containment Field
     verified: false
     description: >-
-      Heroic fields sweep across the forge room, ticking on players inside and slowing them. Each player hit in
+      Fields sweep across the forge room, ticking on players inside and slowing them. Each player hit in
       an occurrence counts one failure, charged to that player.
     # Cast 1319227 six times about 53 s into each cycle; the same ID logs the debuff and the 94k ticks.
     # 1327665 is the slow, logged as the player's own debuff. 24 hits on 11 players in the wipe, 21 hits on
     # 10 players in the kill.
-    difficulties: [heroic]
+    # Mythic (the journal lists it there too): 60 casts, 61 hits of 1.06M on 14 players, 4 of them killing.
+    difficulties: [heroic, mythic]
     ability_ids: [1319227, 1327665]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -222,7 +288,9 @@ mechanics:
     description: "The weapon of the third Forge Order, a stacking raid-wide debuff that wipes the raid: the enrage."
     # Not in the journal. Cast 1325070 at 447.6 s of the wipe, 36 s after the third Forge Order; the stacking
     # debuff and damage 1325077 killed 25 players in 14 s. The kill ended at 417 s, before a third Forge Order.
-    difficulties: [heroic]
+    # Mythic: only fight 45 saw it, cast at 391.9 s, 19 s after its third Forge Order (which ended early); it
+    # killed 5 players before the wipe at 413 s.
+    difficulties: [heroic, mythic]
     ability_ids: [1325070, 1325077]
     kind: unavoidable
     severity: high
@@ -238,7 +306,9 @@ mechanics:
     # the debuff 1326097. Twice per cycle, 30 s apart: 6 casts per pull, each hitting only the tank. The tanks
     # don't swap after every Hammer, and the hammered tank died to melee 12 s after the first Hammer in both
     # pulls; whether a missed swap should count is open (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 41 casts, 4.96M before mitigation, 8 tank deaths to the hit. Two hits off the tanks: one player
+    # in fight 37 (198 s) and one in fight 45 (303 s, killed).
+    difficulties: [heroic, mythic]
     ability_ids: [1319247, 1319248, 1326097]
     kind: avoidable
     failure: {rule: hits_on_non_tank, ms: 8000}
@@ -251,8 +321,8 @@ damage_windows:
     # Cast 1318610 at each cycle's start; a hit and then a DoT (1318609) on all 27 players for about 42 s, the
     # heaviest raid damage of the fight (about 2.2M a second before mitigation across the raid). Ticks come
     # about 1 s apart; a 5 s window keeps one cast as one occurrence. expected_defensive_cooldowns is a guess
-    # (see its follow-ups).
-    difficulties: [heroic]
+    # (see its follow-ups). Mythic: 198k ticks, 23 killing blows over the 11 pulls.
+    difficulties: [heroic, mythic]
     ability_ids: [1318610, 1318609]
     cluster_window_ms: 5000
     expected_defensive_cooldowns: 2
@@ -267,5 +337,15 @@ damage_windows:
     cluster_window_ms: 3000
     expected_defensive_cooldowns: 1
 
+  - id: protocol_forge_order
+    name: "Protocol: Forge Order"
+    # Mythic: the pulse hits 264k before mitigation, seven times the Heroic one, and killed 25 players over the
+    # 11 pulls, most of them in the first Forge Order. A Forge Order lasts 35 s, or 15 to 18 s when beams reach
+    # the forge (fight 45). Two expected defensive cooldowns is a guess (follow-ups).
+    difficulties: [mythic]
+    ability_ids: [1325522]
+    cluster_window_ms: 3000
+    expected_defensive_cooldowns: 2
+
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [heroic]}   # Eccutus on the tanks
+  - {ability_id: 1, name: Melee, difficulties: [heroic, mythic]}   # Eccutus on the tanks
