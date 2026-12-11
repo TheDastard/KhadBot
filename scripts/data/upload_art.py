@@ -17,7 +17,9 @@ Needs Pillow, which the ``dev`` group installs, so ``uv run`` has it:
 
     uv run python scripts/data/upload_art.py [--dry-run]
 
-``--dry-run`` fetches and converts but writes nothing to the store. Exits 1 when any file failed.
+``--dry-run`` fetches and converts but writes nothing to the store. Exits 1 when any file failed; the summary then
+names the manifest files the index lacks (a failed file stored by an earlier run stays indexed), which the dashboard
+draws as fallbacks until a rerun uploads them. Exits 2 when the manifest or Pillow can't be loaded.
 """
 
 from __future__ import annotations
@@ -277,6 +279,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not args.dry_run:
         state = "written" if report.index_written else "unchanged"
         print(f"index {ART_INDEX_KEY}: {len(report.index)} files, {state}")
+        unindexed = sorted(fdid for fdid in manifest.file_ids() if str(fdid) not in report.index)
+        if unindexed:
+            print(
+                f"PARTIAL UPLOAD: the index lacks {len(unindexed)} of {len(manifest.file_ids())} manifest files "
+                f"(drawn as fallbacks until a rerun uploads them): {', '.join(map(str, unindexed))}"
+            )
     print(f"{report.bytes_stored / 1024:.0f} KB of PNGs for the manifest; {elapsed:.1f} s")
     return 1 if report.failed else 0
 

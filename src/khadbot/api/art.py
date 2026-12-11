@@ -16,7 +16,9 @@ blob store as ``art/files/<fdid>.png`` by the upload script:
 The bucket is private, so every image goes out through the file route. What is uploaded, and each file's hash, come
 from the upload script's index (``art/index.json``), read at most every five minutes (``HASH_TTL_S``), so an upload
 shows without a restart; the routes never hash PNGs themselves. A missing or malformed index means nothing is stored,
-with one warning logged. Each URL ends in ``?v=<hash>``, so a re-upload of changed bytes changes the URL.
+with one warning logged. An index that lacks some manifest files (a file the upload script couldn't fetch) logs one
+warning naming how many and which, once per distinct index. Each URL ends in ``?v=<hash>``, so a re-upload of changed
+bytes changes the URL.
 """
 
 from __future__ import annotations
@@ -52,6 +54,7 @@ LISTING_MAX_AGE_S = 3600
 FILE_CACHE_CONTROL = "public, max-age=31536000, immutable"
 
 HASH_TTL_S = 300  # the index is re-read this often, so an upload shows within five minutes
+MISSING_LISTED = 20  # file IDs a partial-index warning names; the rest are counted
 
 _FILENAME = re.compile(r"^([0-9]{1,12})\.png$")
 _HASH = re.compile(r"^[0-9a-f]{1,64}$")  # the index's hashes go into URLs, so only hex digits are accepted
@@ -112,7 +115,7 @@ class ArtService:
         self._lock = threading.Lock()
         self._index: dict[int, str] = {}
         self._expires: float | None = None
-        self._warned = False
+        self._last_read: tuple[dict[int, str] | None] | None = None  # the last index read, boxed; None before any read
 
     def index(self) -> Mapping[int, str]:
         """Uploaded file ID -> content hash, re-read from the blob store at most every ``ttl_s``. Blocking."""
@@ -121,16 +124,32 @@ class ArtService:
             if self._expires is not None and now < self._expires:
                 return self._index
             parsed = parse_index(self.blobs.get(ART_INDEX_KEY))
-            if parsed is None:
-                if not self._warned:
-                    log.warning("Art index %s is missing or malformed; no game art is served", ART_INDEX_KEY)
-                    self._warned = True
-                parsed = {}
-            else:
-                self._warned = False  # a later break warns again
-            self._index = parsed
+            if self._last_read != (parsed,):  # a re-read of the same index stays quiet; a changed one is checked again
+                self._last_read = (parsed,)
+                self._check(parsed)
+            self._index = parsed if parsed is not None else {}
             self._expires = now + self._ttl_s
             return self._index
+
+    def _check(self, parsed: Mapping[int, str] | None) -> None:
+        """Warn about a newly read index that is missing, malformed, or lacks some manifest files."""
+        if parsed is None:
+            log.warning("Art index %s is missing or malformed; no game art is served", ART_INDEX_KEY)
+            return
+        missing = sorted(self.file_ids - parsed.keys())
+        if not missing:
+            return
+        listed = ", ".join(str(fdid) for fdid in missing[:MISSING_LISTED])
+        more = f" and {len(missing) - MISSING_LISTED} more" if len(missing) > MISSING_LISTED else ""
+        log.warning(
+            "Art index %s lacks %d of %d manifest files, which the dashboard draws as fallbacks; rerun "
+            "scripts/data/upload_art.py. Missing file IDs: %s%s",
+            ART_INDEX_KEY,
+            len(missing),
+            len(self.file_ids),
+            listed,
+            more,
+        )
 
     @staticmethod
     def file_url(fdid: int | None, index: Mapping[int, str]) -> str | None:
@@ -239,6 +258,7 @@ def get_art_file(filename: str, request: Request) -> Response:
 __all__ = [
     "ATTRIBUTION",
     "HASH_TTL_S",
+    "MISSING_LISTED",
     "ArtService",
     "get_art",
     "parse_index",

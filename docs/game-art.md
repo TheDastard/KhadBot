@@ -125,8 +125,10 @@ spell icons alike:
 3. Last, it writes `art/index.json` for every manifest file now stored, so a run cut short never indexes a file that
    isn't there.
 
-A file that fails is reported and the run goes on, exiting 1. Stored files the manifest no longer names are listed,
-never deleted. `--dry-run` fetches and converts but writes nothing to the store. Records cleanup
+A file that fails is reported and the run goes on, exiting 1 (2 when the manifest or Pillow can't be loaded). A
+failed file an earlier run stored stays indexed; the summary ends with a `PARTIAL UPLOAD` line naming every manifest
+file the index lacks, which the dashboard draws as fallbacks until a rerun uploads it. Stored files the manifest no
+longer names are listed, never deleted. `--dry-run` fetches and converts but writes nothing to the store. Records cleanup
 (`jobs/retention.py`) lists only `records/`, and the bucket lifecycle rules cover only `raw/` and `annotated/`, so
 nothing removes `art/`.
 
@@ -167,7 +169,10 @@ the upload index `art/index.json` (file ID to the first 16 hex digits of the PNG
 Each listed URL is a path on the API's own origin, `/v1/art/files/<fdid>.png?v=<hash>`, null (or, for spells, left
 out) until its file is in the index; the hash comes from the index, so a changed image changes the URL. The routes
 read the index at most every five minutes and never hash PNGs themselves, so an upload shows without a restart. A
-missing or malformed index means nothing is stored, with one warning in the log. Listings are cacheable for an hour.
+missing or malformed index means nothing is stored, with one warning in the log. An index that lacks some manifest
+files (a partial upload) logs one warning with how many are missing and their file IDs (the first 20, then how many
+more); a re-read of the same index stays quiet, and a changed index that still lacks files warns again. Listings are
+cacheable for an hour.
 The attribution reads: "Game art is the property of Blizzard Entertainment, Inc. KhadBot is not affiliated with or
 endorsed by Blizzard Entertainment."
 

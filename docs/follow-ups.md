@@ -166,9 +166,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Game art uploads are manual.** Each environment's bucket is filled by running `scripts/data/upload_art.py`
   by hand (`docs/game-art.md`). A deploy step could run it, since it skips unchanged files, but it would need
   Pillow outside the `dev` group and would make a deploy reach wago.tools, so a wago outage must only warn.
-- **A partial art upload is silent.** A file `upload_art.py` couldn't fetch (a wago 429 after its retries) is left
-  out of `art/index.json`, and the dashboard shows its fallback. `api/art.py` warns only when the whole index is
-  missing; compare the index with the manifest when it is read and log one warning with the missing count and IDs.
 - **Icons cover only cooldowns and mechanics.** The art manifest takes cooldown spells and mechanic icon abilities;
   other report abilities draw no stored icon (Wowhead's links show theirs). More would need lookups driven by
   report data.

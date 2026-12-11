@@ -207,6 +207,10 @@ def test_main_exit_codes(tmp_path: Path, monkeypatch, capsys) -> None:
     assert upload.main(["--manifest", str(manifest)]) == 1
     out = capsys.readouterr().out
     assert "failed 44: fetch failed: HTTP 404" in out and "art/files/22.png" in out  # 22 is now stale
+    assert (
+        "PARTIAL UPLOAD: the index lacks 1 of 2 manifest files (drawn as fallbacks until a rerun uploads them): 44\n"
+        in out
+    )
 
     manifest.write_text("portraits: []\n", encoding="utf-8")
     assert upload.main(["--manifest", str(manifest)]) == 2

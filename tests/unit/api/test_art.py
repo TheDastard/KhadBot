@@ -3,8 +3,9 @@ tests/unit/api/test_art.py
 
 The game art routes over a hand-made local blob store: the encounter listing's portrait and thumbnail paths present
 and absent, the spell listing (manifest spells whose file is uploaded), the index re-read every five minutes and a
-missing or malformed one meaning nothing is stored, and the file route's PNG, cache header and 404s (a file ID outside
-the manifest, one not uploaded, a malformed name). No request leaves the process, and no Blizzard client is built.
+missing or malformed one meaning nothing is stored, one warning per distinct index that lacks manifest files, and the
+file route's PNG, cache header and 404s (a file ID outside the manifest, one not uploaded, a malformed name). No
+request leaves the process, and no Blizzard client is built.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from fastapi.testclient import TestClient
 from helpers.api.apps import build_app
 
 from khadbot.api import openapi_document
-from khadbot.api.art import ATTRIBUTION, ArtService, parse_index
+from khadbot.api.art import ATTRIBUTION, MISSING_LISTED, ArtService, parse_index
 from khadbot.api.art_files import ART_INDEX_KEY, ArtFiles, file_key
 from khadbot.api.boss_art import BossArt
 from khadbot.storage import LocalBlobStore
@@ -147,6 +148,57 @@ def test_the_index_is_reread_every_five_minutes(tmp_path):
     _upload(store, {5001: PNG_PORTRAIT}, {"5001": "bbbb"})
     clock.now += 301
     assert service.index() == {5001: "bbbb"}
+
+
+def _partial_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if "lacks" in r.getMessage()]
+
+
+def test_a_full_index_logs_nothing(tmp_path, caplog):
+    store = _store(tmp_path)
+    _upload(store, {5001: PNG_PORTRAIT, 5002: PNG_PORTRAIT, 6001: PNG_THUMB, 7001: PNG_SPELL, 7002: PNG_SPELL})
+    with caplog.at_level(logging.WARNING, logger="khadbot.api.art"):
+        assert len(ArtService(REGISTRY, FILES, store).index()) == 5
+    assert caplog.records == []
+
+
+def test_a_partial_index_warns_once_per_distinct_index(tmp_path, caplog):
+    clock = Clock()
+    store = _store(tmp_path)
+    service = ArtService(REGISTRY, FILES, store, clock=clock)
+    _upload(store, {5001: PNG_PORTRAIT, 6001: PNG_THUMB, 7001: PNG_SPELL})
+    with caplog.at_level(logging.WARNING, logger="khadbot.api.art"):
+        service.index()
+        clock.now += 301
+        service.index()  # the same index read again: quiet
+        assert _partial_warnings(caplog) == [
+            "Art index art/index.json lacks 2 of 5 manifest files, which the dashboard draws as fallbacks; rerun "
+            "scripts/data/upload_art.py. Missing file IDs: 5002, 7002"
+        ]
+        _upload(store, {5001: PNG_PORTRAIT, 5002: PNG_PORTRAIT})  # a later upload, still partial
+        clock.now += 301
+        service.index()
+        warnings = _partial_warnings(caplog)
+        assert len(warnings) == 2 and "lacks 3 of 5 manifest files" in warnings[1]
+        assert warnings[1].endswith("Missing file IDs: 6001, 7001, 7002")
+    assert len(caplog.records) == 2
+
+
+def test_a_partial_index_warning_lists_a_capped_number_of_ids(tmp_path, caplog):
+    count = MISSING_LISTED + 5
+    files = ArtFiles(
+        portraits=MappingProxyType({}),
+        achievements=MappingProxyType({}),
+        spells=MappingProxyType({spell: 9000 + spell for spell in range(1, count + 2)}),
+    )
+    store = _store(tmp_path)
+    _upload(store, {9001: PNG_SPELL})
+    with caplog.at_level(logging.WARNING, logger="khadbot.api.art"):
+        ArtService(REGISTRY, files, store).index()
+    (message,) = _partial_warnings(caplog)
+    listed = ", ".join(str(9002 + i) for i in range(MISSING_LISTED))
+    assert f"lacks {count} of {count + 1} manifest files" in message
+    assert message.endswith(f"Missing file IDs: {listed} and 5 more")
 
 
 # ---------------------------------------------------------------------------
