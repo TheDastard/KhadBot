@@ -204,6 +204,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **A mass wipe still overlaps on the timeline**: crowded deaths stack into up to five rows of the death lane;
   past that they share rows and only the arrow keys and the marker list reach each one. Cluster the overflow
   with a count if it matters.
+- **More than one detail inspector.** The pull page's detail window pops out into a single inspector, so comparing
+  two records means stepping Back and Forward. If that proves common, add a pin that keeps a window and opens the
+  next record beside it: at most two, only the focused one's ref in the URL. Plan: [Pull page detail window: work
+  plan](https://claude.ai/artifact/QZeyDJRQhi9inAkeuuxXgg), "Later: more than one inspector".
 
 ## Dev loop
 
