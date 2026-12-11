@@ -40,6 +40,8 @@
   --warnt: #f8edd5;
   --bad: #b3261e;
   --badt: #fbe4e2;
+  /* Dims the page behind a modal dialog */
+  --scrim: rgba(27, 34, 48, 0.45);
 
   /* Fight % quality scale (light darkens the pale ones), bars */
   --q-poor: #8a8a8a;
@@ -98,6 +100,7 @@
   --warnt: #2a2311;
   --bad: #f27d74;
   --badt: #311b1a;
+  --scrim: rgba(0, 0, 0, 0.6);
 
   /* In-game quality colours */
   --q-poor: #9d9d9d;
@@ -176,6 +179,7 @@
   --color-warnt: var(--warnt);
   --color-bad: var(--bad);
   --color-badt: var(--badt);
+  --color-scrim: var(--scrim);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
