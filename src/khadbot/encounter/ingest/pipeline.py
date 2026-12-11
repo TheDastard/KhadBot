@@ -182,6 +182,7 @@ async def fetch_report(
     on_pulls: Callable[[Sequence[Pull]], None] | None = None,
     enemy_buffs: bool = True,
     on_points_spent: Callable[[float], None] | None = None,
+    on_wcl_start: Callable[[], None] | None = None,
 ) -> FetchedReport:
     """
     Fetch the report metadata and the raw pages of the requested fights of ``code`` (all encounter fights when
@@ -207,7 +208,9 @@ async def fetch_report(
     ``token_provider`` makes every WCL request use a signed-in user's token and ``points_spent`` count the user's
     budget; the report metadata records that a user token fetched it. Without it ingest uses the app token.
     ``on_points_spent`` is called with the measured spend when the call ends, also when it raises (not on an asyncio
-    cancellation), so a job can account for the points a failed or cancelled ingest spent.
+    cancellation), so a job can account for the points a failed or cancelled ingest spent. ``on_wcl_start`` is called
+    once, just before the first WCL request (the meter's first read), so a job that fails without it knows it spent
+    nothing; an offline call never calls it.
 
     ``batch=False`` fetches every spec per pull, with no cross-fight requests.
 
@@ -224,6 +227,8 @@ async def fetch_report(
 
         meter = _PointsMeter(client, token_provider, on_points_spent) if client and not offline else None
         if meter is not None:
+            if on_wcl_start is not None:
+                on_wcl_start()
             await meter.start()
             stack.push_async_exit(meter.stop)  # runs before the client it reads closes
         meta = await _report_meta(

@@ -241,6 +241,13 @@ class TestPointsSpent:
         out = await fetch_report(SYNTH, client=MeteredStub(0), on_points_spent=seen.append, **kwargs)
         assert out.points_spent == 10.0 and seen == [10.0]
 
+    async def test_the_start_callback_runs_once_before_the_first_wcl_request(self, online):
+        kwargs, _ = online
+        client = MeteredStub(0)
+        reads_at_start: list[int] = []
+        await fetch_report(SYNTH, client=client, on_wcl_start=lambda: reads_at_start.append(client.reads), **kwargs)
+        assert reads_at_start == [0] and client.reads == 2
+
     async def test_a_call_that_raises_still_reports_its_spend(self, online):
         kwargs, _ = online
         flag = CancelFlag()

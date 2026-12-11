@@ -26,7 +26,8 @@ Rules the queue keeps:
   ``builtin:remove_old_jobs`` task runs), and expired sessions and sign-in states.
 - Cancelling a queued job drops it; cancelling a running one stops it at the next page boundary.
 - With a WCL budget (``jobs/budget_store.py``), an online ingest reserves its estimated points when a worker picks it
-  up and settles to its measured spend when it ends. One that can't reserve goes to ``waiting_budget`` and is queued
+  up and settles to its measured spend when it ends: 0 when it ended before its first WCL request, the estimate when
+  it reached WCL but could not measure. One that can't reserve goes to ``waiting_budget`` and is queued
   again when points free up, or at its next recheck time.
 - A signed-out visitor's ingest that has not started within ``VISITOR_JOB_TTL`` of being queued fails as ``expired``
   when a worker picks it up, and gives up its place in the budget's line. While it waits for points its recheck is
@@ -691,7 +692,13 @@ class JobQueue:
 
     # -- the task body --------------------------------------------------------
 
-    def _context(self, flag: CancelFlag, job: JobRecord, on_wcl_points: Callable[[float], None]) -> JobContext:
+    def _context(
+        self,
+        flag: CancelFlag,
+        job: JobRecord,
+        on_wcl_points: Callable[[float], None],
+        on_wcl_start: Callable[[], None],
+    ) -> JobContext:
         ctx = self._context_factory()
         return replace(
             ctx,
@@ -700,6 +707,7 @@ class JobQueue:
             job_id=job.id,
             user_id=job.requested_by,
             on_wcl_points=on_wcl_points,
+            on_wcl_start=on_wcl_start,
         )
 
     async def _execute(self, context: procrastinate.JobContext, job_id: str) -> None:
@@ -745,15 +753,22 @@ class JobQueue:
         writer = ProgressWriter(self.store, job_id, flag, self.config.progress_interval_s)
         result: object = None
         measured: list[float] = []  # the WCL points the ingest measured, also when it raised
+        contacted: list[bool] = []  # set just before the ingest's first WCL request
 
         def spent() -> float | None:
             if isinstance(result, IngestResult):
                 return result.points_spent
-            return measured[-1] if measured else None
+            if measured:
+                return measured[-1]
+            # An online ingest that ended before its first WCL request spent nothing; one that reached WCL but
+            # could not measure is charged its estimate (None).
+            online = isinstance(spec, IngestReport) and not spec.offline
+            return 0.0 if online and not contacted else None
 
         try:
             async with writer:
-                result = await run_job(spec, self._context(flag, job, measured.append), writer)
+                job_ctx = self._context(flag, job, measured.append, lambda: contacted.append(True))
+                result = await run_job(spec, job_ctx, writer)
                 if isinstance(result, IngestResult):
                     await self._queue_processing(job, result)
             if isinstance(result, IngestResult):  # finish once the last progress is written

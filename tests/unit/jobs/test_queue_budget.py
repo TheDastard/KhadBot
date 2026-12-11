@@ -20,7 +20,7 @@ from procrastinate import utils
 from procrastinate.testing import InMemoryConnector
 
 from khadbot.config import QueueConfig
-from khadbot.jobs import IngestReport
+from khadbot.jobs import IngestReport, UserAuth, UserAuthUnavailableError
 from khadbot.jobs.budget import Block
 from khadbot.jobs.budget_store import BudgetManager
 from khadbot.jobs.failures import ErrorCode
@@ -86,6 +86,46 @@ async def test_an_online_ingest_reserves_then_settles_to_its_measured_spend(env,
     assert reservation.ask.job_id == job.id and reservation.ask.points == 18.0  # one pull fetched alone + 4
     assert reservation.ask.user_id == "u" and reservation.settled and reservation.actual == STEP
     assert reader.reads == 1  # the bucket took WCL's count after the job
+
+
+class _FailingResolver:
+    """A user's sign-in that can't be renewed: the ingest fails before any WCL request."""
+
+    async def provider_for(self, auth):
+        raise UserAuthUnavailableError("u must sign in")
+
+
+async def test_a_job_that_fails_before_any_wcl_request_is_charged_nothing(env, clock, reader):
+    env.context.resolver = _FailingResolver()  # type: ignore[assignment]
+    queue, jobs, _, manager = make(env, clock, reader)
+    async with queue.open():
+        job = (await queue.enqueue(IngestReport(code="SYNTH01", fights=[1], auth=UserAuth(user_id="u")))).job
+    await drain(queue, jobs)
+
+    row = jobs.rows[job.id]
+    assert (row.state, row.error_code, row.points_spent) == (JobState.FAILED, ErrorCode.SIGN_IN_REQUIRED, 0.0)
+    (reservation,) = (await manager.state()).reservations
+    assert reservation.settled and reservation.actual == 0.0  # not its 18-point estimate
+    assert env.context.client.spent == 0  # never asked WCL
+
+
+class _UnreadableClient(CountingWclClient):
+    """A WCL stub whose rate-limit read fails: the ingest reaches WCL but cannot measure its spend."""
+
+    async def rate_limit(self, *, user_token: str | None = None) -> dict:
+        raise RuntimeError("rateLimitData unavailable")
+
+
+async def test_a_job_that_reached_wcl_without_a_measurement_is_charged_its_estimate(env, clock, reader):
+    env.context.client = _UnreadableClient(STEP)  # type: ignore[assignment]
+    queue, jobs, _, manager = make(env, clock, reader)
+    async with queue.open():
+        job = (await queue.enqueue(IngestReport(code="SYNTH01", fights=[1]), requested_by="u")).job
+    await drain(queue, jobs)
+
+    assert jobs.rows[job.id].state is JobState.DONE
+    (reservation,) = (await manager.state()).reservations
+    assert reservation.settled and reservation.actual == 18.0
 
 
 async def test_a_job_over_its_users_allowance_waits_for_the_window_and_then_runs(env, clock, reader):

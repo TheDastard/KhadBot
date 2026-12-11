@@ -20,8 +20,9 @@ The policy:
 - **Reservation.** A job asks for its estimate (``estimate_points``) before it runs and holds it until it settles.
   Its share of the app bucket (``app_share``) is the estimate, or on the new scheme, with a known user pool and the
   switch off, the part the user's pool can't cover (at least 1 point).
-- **Settlement.** A finished job is charged its measured spend (the estimate when none was measured); the next
-  ``rateLimitData`` read (``sync``) replaces the bucket's count with WCL's own.
+- **Settlement.** A finished job is charged its measured spend (the estimate when none was measured; the queue
+  passes 0 for an ingest that ended before its first WCL request); the next ``rateLimitData`` read (``sync``)
+  replaces the bucket's count with WCL's own.
 - **Allowances.** Within a window one user may use ``user_share`` and one WCL guild ``guild_share`` of the hourly
   points, counting held estimates and settled spend, user-token jobs included. Every signed-out visitor's job
   (``Ask.visitor``) counts against one shared allowance, ``visitor_share``, since visitors can't be told apart. A
