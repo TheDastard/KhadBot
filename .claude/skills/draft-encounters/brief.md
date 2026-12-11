@@ -81,3 +81,16 @@ what you need; spend your budget on the logs and judgement.
 Furthest progress; phases and their triggers; each mechanic with kind, rule and failure count; damage windows; what
 you left out and why (including what the raid never reached); the follow-ups you added; the ID mismatches; anything
 you need from the user. Keep it under about 600 words.
+
+[For a new difficulty of a boss that already has a file, add this section and adapt the steps to it:]
+
+## A new difficulty on an existing file
+- The file already holds <earlier difficulties> entries from <earlier report and fights>. Those pulls must digest
+  exactly as before your change: record their digests first and compare after.
+- Extend an entry to `difficulties: [<earlier>, <difficulty>]` only after checking its IDs, triggers and rule on the
+  new pulls; give the new difficulty its own entry where the rule or threshold differs (as the Venomous Abyss files
+  do), and add entries for its own abilities. Keep `file_version` as it is.
+- Diff the boss's journal file between <earlier build> and <newest build> for changed abilities.
+- In the follow-ups, rename the boss's heading to list both difficulties and add a part for the new one, with its
+  own status line.
+- Your report says which earlier entries now cover the new difficulty and whether the earlier digests changed.

@@ -14,8 +14,8 @@ Three kinds of doc, each with its own rules:
 - **Reference docs** describe how things are now: `docs/wcl/`, `docs/hosting/`, `docs/encounter/` (except its
   `follow-ups/`), `docs/game-art.md`.
 - **Logs and queues**: `docs/decisions/` (why things are the way they are), `docs/follow-ups.md` and
-  `docs/encounter/follow-ups/` (work left to do; the second holds one file or folder per raid) and `docs/plan-changes.md`
-  (emptied by each plan sync).
+  `docs/encounter/follow-ups/` (work left to do; the second holds one file or folder per raid) and
+  `docs/plan-changes.md` (emptied by each plan sync).
 - **Context for Claude**: `CLAUDE.md`, `.claude/rules/` and `.claude/skills/`. These are loaded into sessions, so
   every line costs tokens on every task it reaches.
 

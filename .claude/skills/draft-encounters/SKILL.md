@@ -19,7 +19,8 @@ Hard limits, from the project rules:
 
 ## 1. Journal
 
-Skip if `KHADBOT_DATA_DIR/journal/<build>/index.tsv` already covers the raid.
+Skip if the newest build's `KHADBOT_DATA_DIR/journal/<build>/index.tsv` already covers the raid. The journal changes
+between PTR builds: when `--builds` lists a newer one, dump it and diff each boss against the build its file cites.
 
     uv run python scripts/data/dump_journal.py --builds
     uv run python scripts/data/dump_journal.py --list-instances
@@ -33,7 +34,9 @@ for a boss filed under another instance.
 1. Get report codes from the user. Run `scripts/data/list_report_fights.py <codes>` and show, per report, the bosses,
    pulls, kills and the estimate. Point out reports that repeat each other's pulls.
 2. Wait for the user's go-ahead on which reports and fights to ingest.
-3. Ingest before any encounter file for these IDs exists (every enemy cast is fetched only then). Run it in the
+3. Ingest before any encounter file for these IDs exists (every enemy cast is fetched only then). For a new
+   difficulty of bosses that already have files, ingest from a scratch worktree without the raid's folder
+   (`docs/encounter/ptr-drafting.md`, step 4). Run it in the
    background: `uv run python main.py ingest <code> [--fights ...]`. Report the points it spent.
 4. Note per boss: encounter ID as stored, fights, kills, furthest progress, and whether the report flags the boss
    (keep the brief's matching line). Hold any boss whose testing hasn't finished; the user says when.
@@ -42,6 +45,8 @@ for a boss filed under another instance.
    `ingest <code> --refresh-meta` first: ingest reads the fight list from the cache and doesn't see newer fights.
 
 ## 3. Scaffold the raid
+
+Skip for a new difficulty of a drafted raid: its scaffold exists.
 
 Once per raid, before the subagents start, in one worktree per boss off `main` (the `parallel-work` skill):
 
@@ -66,6 +71,7 @@ conventions.
 - Its failure counts look believable; the subagent's report names the doubtful rules.
 - No copied journal text: no sentence of eight or more words from the boss's journal file appears in the repo
   files. No player names: compare against `actors.parquet` names of kind `player`.
+- A new ability ID has its icon: rerun `scripts/data/build_art_manifest.py` in the worktree.
 - `mise run check` passes in the worktree.
 
 Then report to the user per boss: progress, phases, rules with counts, what was left out, the follow-ups, and what
@@ -74,7 +80,8 @@ needs them.
 ## 6. Gather and land
 
 When the user asks: build one branch with the scaffold in the first boss's commit and one commit per boss after it
-(`[raid][<sub-tag>] Add <boss>'s draft encounter file`; name the boss as its file slug spells it), merge the
+(`[raid][<sub-tag>] Add <boss>'s draft encounter file`, or `Add <Difficulty> entries for <boss>` for a new difficulty;
+name the boss as its file slug spells it, and keep `file_version` at 1 while the raid is unreleased), merge the
 follow-ups sections in boss order, prove every commit (`parallel-work`), then `/land`. Remove the other worktrees
 and branches afterwards.
 
