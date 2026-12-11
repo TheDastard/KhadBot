@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { pushFocus } from "@/lib/focus";
+import { replaceFocus } from "@/lib/focus";
 
 import { ContextPanel } from "./context-panel";
 
@@ -22,7 +22,7 @@ const REF = "ev:A:1:death:2";
 function Page() {
   return (
     <>
-      <button type="button" data-ref={REF} onClick={() => pushFocus({ ref: REF })}>
+      <button type="button" data-ref={REF} onClick={() => replaceFocus({ ref: REF })}>
         chip
       </button>
       <ContextPanel code="A" fight={1} />

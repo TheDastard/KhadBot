@@ -6,7 +6,7 @@ import {
   focusSearch,
   parseFocus,
   parseWindow,
-  pushFocus,
+  replaceFocus,
   useFocus,
   useFocusRef,
   useIsFocusedRef,
@@ -71,7 +71,7 @@ describe("useFocus", () => {
     expect(result.current.t).toBeNull();
   });
 
-  it("pushes each change to history without a router navigation, and the slices follow", () => {
+  it("replaces the history entry for each change without a router navigation, and the slices follow", () => {
     window.history.replaceState(null, "", `${PATH}?full=1`);
     const before = window.history.length;
     const { result } = renderHook(() => useFocus());
@@ -84,7 +84,7 @@ describe("useFocus", () => {
     act(() => result.current.setFocus({ ref: null, t: null, full: false }));
     expect(window.location.pathname + window.location.search).toBe(PATH);
     expect(result.current.full).toBe(false);
-    expect(window.history.length).toBe(before + 3);
+    expect(window.history.length).toBe(before);
   });
 
   it("re-renders a slice only when its own value changes", () => {
@@ -94,18 +94,18 @@ describe("useFocus", () => {
       return useIsFocusedRef(REF);
     });
     const start = renders;
-    act(() => pushFocus({ ref: "ev:H7z1fqDXjRTFnbtg:15:death:3" }));
+    act(() => replaceFocus({ ref: "ev:H7z1fqDXjRTFnbtg:15:death:3" }));
     expect(renders).toBe(start);
-    act(() => pushFocus({ ref: REF }));
+    act(() => replaceFocus({ ref: REF }));
     expect(result.current).toBe(true);
     expect(renders).toBe(start + 1);
-    act(() => pushFocus({ full: true }));
+    act(() => replaceFocus({ full: true }));
     expect(renders).toBe(start + 1);
   });
 
   it("follows Back", () => {
     const { result } = renderHook(() => useFocusRef());
-    act(() => pushFocus({ ref: REF }));
+    act(() => replaceFocus({ ref: REF }));
     expect(result.current).toBe(REF);
     act(() => {
       window.history.replaceState(null, "", PATH);

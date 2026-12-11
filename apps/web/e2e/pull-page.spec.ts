@@ -5,8 +5,9 @@
 //   - SYNTH01 fight 1 (always seeded): the page renders, the panel opens, axe passes.
 //   - H7z1fqDXjRTFnbtg fight 15 (the longest recorded pull; E2E_REPORTS=SYNTH01,H7z1fqDXjRTFnbtg lets the test users
 //     read it, and the describe's beforeAll loads the pull through replay if it isn't loaded): every section's rows
-//     match the digest response, each chip kind opens its panel, reload and Back restore it, and the budgets are
-//     measured and enforced (they are printed as test annotations).
+//     match the digest response, each chip kind opens its panel, reload restores it, Back leaves the page rather
+//     than stepping through selections, and the budgets are measured and enforced (they are printed as test
+//     annotations).
 
 import type { APIRequestContext, Page } from "@playwright/test";
 
@@ -113,7 +114,9 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     await expect(page.getByTestId("section-aggro").locator("b")).toHaveCount(digest.aggro?.length ?? 0);
   });
 
-  test("each chip kind opens its panel; reload restores it and Back steps back", async ({ page }) => {
+  test("each chip kind opens its panel; reload restores it and Back leaves the page", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Find a night of raiding" })).toBeVisible();
     await page.goto(pullUrl(LONG.code, LONG.fight));
     await waitForPage(page);
     const panel = page.getByTestId("context-panel");
@@ -126,13 +129,17 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
       await page.getByTestId(section).locator(`a[data-ref*=":${kind}:"]`).first().click();
       await expect(panel.locator(`[data-panel-kind="${kind}"]`)).toBeVisible();
     }
-    // Back returns to the previous focus (the window chip), reload keeps the current one.
+    // Reload keeps the current focus. Selections add no history entries, so Back returns to the page before the pull
+    // and Forward to the pull with its last selection.
     const url = page.url();
     await page.reload();
     await expect(panel.locator('[data-panel-kind="cd"]')).toBeVisible();
     expect(page.url()).toBe(url);
     await page.goBack();
-    await expect(panel.locator('[data-panel-kind="win"]')).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Find a night of raiding" })).toBeVisible();
+    await page.goForward();
+    await expect(panel.locator('[data-panel-kind="cd"]')).toBeVisible();
+    expect(page.url()).toBe(url);
   });
 
   test("a rail row selects its pull summary", async ({ page }) => {

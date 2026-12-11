@@ -1,16 +1,17 @@
 // apps/web/src/lib/focus.ts
 //
-// What the pull page is focused on lives in the URL, which is the source of truth: reload restores it and Back steps
-// through it. Three parameters:
+// What the pull page is focused on lives in the URL, which is the source of truth: reload restores it and a copied
+// link opens it. Three parameters:
 //
 //   ref   the selected evidence ref (the context panel shows it), e.g. ?ref=ev:H7z1fqDXjRTFnbtg:15:death:2
 //   t     the zoomed time window, fight-relative milliseconds "start-end", e.g. ?t=420341-430341
 //   full  "1" shows everything after the death cutoff ("Show everything")
 //
-// Every change is a history push, so Back undoes it. Other query parameters are kept as they are.
+// Every change replaces the current history entry, so Back and Forward move between pages, never between selections
+// on one page. Other query parameters are kept as they are.
 //
-// A change is a shallow push (`window.history.pushState`, which Next.js folds into its router and useSearchParams),
-// not a router navigation, so a focus change never asks the server for the page again. Components read the focus
+// A change is a shallow replace (`window.history.replaceState`, which Next.js folds into its router and
+// useSearchParams), not a router navigation, so a focus change never asks the server for the page again. Components read the focus
 // through slices (`useFocusRef`, `useFocusFull`, `useFocusWindow`, `useIsFocusedRef`, `useFocusBaseSearch`), each a
 // useSyncExternalStore over the URL that re-renders its component only when that slice changes: selecting a marker
 // or a chip re-renders the timeline's selection, the two chips involved and the panel, not the whole pull page.
@@ -135,17 +136,17 @@ export function FocusSync(): null {
   return null;
 }
 
-/** Push an href on the current page (a focus change, or an evidence chip's) without a router navigation. */
-export function pushFocusHref(href: string): void {
+/** Put an href in place of the current entry (a focus change, or an evidence chip's), without a router navigation. */
+export function replaceFocusHref(href: string): void {
   const next = new URL(href, window.location.href);
   if (next.pathname === window.location.pathname && next.search === window.location.search) return;
-  window.history.pushState(null, "", `${next.pathname}${next.search}${next.hash}`);
+  window.history.replaceState(null, "", `${next.pathname}${next.search}${next.hash}`);
   notify();
 }
 
-/** Apply a change to the current URL with a shallow history push (Back undoes it). */
-export function pushFocus(change: FocusChange): void {
-  pushFocusHref(focusHref(window.location.pathname, new URLSearchParams(currentSearch()), change));
+/** Apply a change to the current URL in place, adding no history entry. */
+export function replaceFocus(change: FocusChange): void {
+  replaceFocusHref(focusHref(window.location.pathname, new URLSearchParams(currentSearch()), change));
 }
 
 // ---------------------------------------------------------------------------
@@ -186,7 +187,7 @@ export function useFocusBaseSearch(): string {
 }
 
 export interface FocusActions {
-  /** Apply a change with a history push (Back undoes it). */
+  /** Apply a change in place, adding no history entry. */
   setFocus: (change: FocusChange) => void;
   setRef: (ref: string | null) => void;
   setWindow: (t: TimeWindow | null) => void;
@@ -194,10 +195,10 @@ export interface FocusActions {
 }
 
 const ACTIONS: FocusActions = {
-  setFocus: pushFocus,
-  setRef: (ref) => pushFocus({ ref }),
-  setWindow: (t) => pushFocus({ t }),
-  setFull: (full) => pushFocus({ full }),
+  setFocus: replaceFocus,
+  setRef: (ref) => replaceFocus({ ref }),
+  setWindow: (t) => replaceFocus({ t }),
+  setFull: (full) => replaceFocus({ full }),
 };
 
 /** The focus setters: stable, and holding them never re-renders a component on a focus change. */
