@@ -445,6 +445,24 @@ class TestIngestRoutes:
         whole = h.actor("Jaina").post("/v1/reports", json={"source": CODE})  # a whole report is never ready
         assert whole.status_code == 202 and whole.json()["ready"] is False
 
+    def test_ready_reads_the_reports_pulls_once_for_several_fights(self, h, monkeypatch):
+        h.wcl.readable["app"] = {CODE}
+        h.ingest_offline()
+        h.process_offline()
+        blobs = h.app.state.ctx.data.store.blobs
+        reads: list[str] = []
+        real_get = blobs.get
+
+        def counting(key):
+            if key.endswith("/pulls.json"):
+                reads.append(key)
+            return real_get(key)
+
+        monkeypatch.setattr(blobs, "get", counting)
+        resp = h.actor("Jaina").post("/v1/reports", json={"source": CODE, "fights": [1, 2]})
+        assert (resp.status_code, resp.json()) == (200, {"ready": True, "job": None})
+        assert len(reads) == 1
+
     def test_a_pull_whose_records_are_from_older_inputs_is_not_ready(self, h, monkeypatch):
         from khadbot.encounter import digest
 

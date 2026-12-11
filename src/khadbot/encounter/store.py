@@ -24,7 +24,8 @@ process; hosted mode passes a Postgres advisory lock, which holds across worker 
 ``set_input_fingerprint`` takes the same lock.
 
 ``stored_pull`` returns a pull with the hashes and truncation its record holds, from one read of ``pulls.json``, so a
-lookup that needs all of them (the records key, the annotation cache check) reads the record once.
+lookup that needs all of them (the records key, the annotation cache check) reads the record once. ``stored_pulls``
+returns every pull of a report from one read, for a check over several pulls of one report.
 """
 
 from __future__ import annotations
@@ -167,6 +168,8 @@ class EventStore(Protocol):
 
     def stored_pull(self, pull_key: str) -> StoredPull | None: ...
 
+    def stored_pulls(self, code: str) -> dict[int, StoredPull]: ...
+
     def events_hash(self, pull_key: str) -> str | None: ...
 
     def positions_hash(self, pull_key: str) -> str | None: ...
@@ -203,6 +206,16 @@ def _parquet_bytes(df: pl.DataFrame) -> bytes:
     buf = io.BytesIO()
     df.write_parquet(buf)
     return buf.getvalue()
+
+
+def _stored_pull(rec: dict) -> StoredPull:
+    """A ``pulls.json`` record as a ``StoredPull``."""
+    return StoredPull(
+        pull=Pull.model_validate(rec["pull"]),
+        events_hash=rec["events_hash"],
+        positions_hash=rec.get("positions_hash"),
+        truncated=tuple(rec["truncated"]),
+    )
 
 
 class ParquetEventStore:
@@ -327,14 +340,11 @@ class ParquetEventStore:
     def stored_pull(self, pull_key: str) -> StoredPull | None:
         """The pull ``pull_key`` names with its stored hashes, from one read of ``pulls.json``; None if not stored."""
         rec = self._record(pull_key)
-        if rec is None:
-            return None
-        return StoredPull(
-            pull=Pull.model_validate(rec["pull"]),
-            events_hash=rec["events_hash"],
-            positions_hash=rec.get("positions_hash"),
-            truncated=tuple(rec["truncated"]),
-        )
+        return _stored_pull(rec) if rec is not None else None
+
+    def stored_pulls(self, code: str) -> dict[int, StoredPull]:
+        """Every stored pull of report ``code`` with its stored hashes, by fight ID, from one read of ``pulls.json``."""
+        return {r["pull"]["fight_id"]: _stored_pull(r) for r in self._records(code)}
 
     def events_hash(self, pull_key: str) -> str | None:
         rec = self._record(pull_key)

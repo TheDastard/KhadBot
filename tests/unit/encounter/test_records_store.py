@@ -343,6 +343,36 @@ def test_records_stored_says_whether_a_lookup_would_read_the_store(make_data, mo
     assert not make_data().records_stored("SYNTH01:1")
 
 
+def test_records_stored_among_matches_records_stored_with_one_read_per_report(make_data, monkeypatch):
+    make_data().records("SYNTH01:1")
+    make_data().records("SYNTH01:2")
+    real = evidence.records_inputs
+
+    def stale_for_pull_2(stored, *a, **k):  # pull 2's records are now from older inputs; pull 1's are current
+        inputs = real(stored, *a, **k)
+        return {**inputs, "records_version": "999"} if stored.pull.fight_id == 2 else inputs
+
+    monkeypatch.setattr(evidence, "records_inputs", stale_for_pull_2)
+    data = make_data()
+    reads: list[str] = []
+    real_stored_pulls = data.store.stored_pulls
+
+    def counting(code):
+        reads.append(code)
+        return real_stored_pulls(code)
+
+    monkeypatch.setattr(data.store, "stored_pulls", counting)
+    keys = ["SYNTH01:1", "SYNTH01:2", "SYNTH01:999", "NOPE01:1", "not a pull key"]
+    assert data.records_stored_among(keys) == {"SYNTH01:1"}
+    assert sorted(reads) == ["NOPE01", "SYNTH01"]
+    assert {k for k in keys if data.records_stored(k)} == {"SYNTH01:1"}
+
+
+def test_records_stored_among_is_empty_without_a_records_store(synth_ingested, synth_enc_root, synth_defensive):
+    data = EncounterData(synth_ingested, enc_root=synth_enc_root, defensive=synth_defensive)
+    assert data.records_stored_among(["SYNTH01:1"]) == set()
+
+
 def test_records_stored_is_false_without_a_records_store(synth_ingested, synth_enc_root, synth_defensive):
     data = EncounterData(synth_ingested, enc_root=synth_enc_root, defensive=synth_defensive)
     data.records("SYNTH01:1")

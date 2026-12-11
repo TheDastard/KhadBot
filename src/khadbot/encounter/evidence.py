@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import re
 from collections import OrderedDict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, NamedTuple
@@ -63,7 +64,7 @@ from khadbot.encounter.models import (
     make_ref,
 )
 from khadbot.encounter.records_store import RecordsStore
-from khadbot.encounter.store import EventStore, StoredPull
+from khadbot.encounter.store import EventStore, StoredPull, split_pull_key
 
 __all__ = [
     "ClaimNumber",
@@ -414,12 +415,33 @@ class EncounterData:
         rather than building them. False with no records store, for a pull not in the event store, and for records
         built from older inputs (a ``RECORDS_VERSION`` bump, an edited encounter file or registry, a re-ingest).
         """
+        return pull_key in self.records_stored_among([pull_key])
+
+    def records_stored_among(self, pull_keys: Iterable[str]) -> set[str]:
+        """
+        The pull keys in ``pull_keys`` that ``records_stored`` holds true for, reading each report's ``pulls.json``
+        once however many of its pulls are asked about.
+        """
         if self.records_store is None:
-            return False
-        stored = self._stored(pull_key)
-        if stored is None:
-            return False
-        return self.records_store.has(stored.pull, self._inputs(stored).inputs)
+            return set()
+        by_code: dict[str, list[tuple[str, int]]] = {}
+        for key in pull_keys:
+            try:
+                code, fight = split_pull_key(key)
+            except ValueError:  # not a pull key
+                continue
+            by_code.setdefault(code, []).append((key, fight))
+        ready: set[str] = set()
+        for code, keys in by_code.items():
+            try:
+                stored_pulls = self.store.stored_pulls(code)
+            except ValueError:  # a code no storage key can hold (storage.InvalidKeyError)
+                continue
+            for key, fight in keys:
+                stored = stored_pulls.get(fight)
+                if stored is not None and self.records_store.has(stored.pull, self._inputs(stored).inputs):
+                    ready.add(key)
+        return ready
 
     def records(self, pull_key: str) -> PullRecords:
         """Uncapped analysis records for an ingested pull. Raises ``KeyError`` if it is not ingested."""

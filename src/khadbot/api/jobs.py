@@ -507,7 +507,8 @@ def _written(request: Request, code: str, fights: list[int] | None) -> bool:
         return False
     data = request.app.state.ctx.data
     try:
-        return all(data.records_stored(f"{code}:{f}") for f in fights)
+        keys = {f"{code}:{f}" for f in fights}
+        return data.records_stored_among(keys) == keys
     except Exception:  # noqa: BLE001 - not knowing means loading it
         logger.warning("Could not check whether the pulls of %s are loaded", code, exc_info=True)
         return False
