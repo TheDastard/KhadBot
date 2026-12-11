@@ -239,8 +239,12 @@ class TestLifecycleLines:
         assert finish.context["job_id"] == ingest_id and finish.context["request_id"] == REQUEST_ID
         assert finish.exc_info is not None and isinstance(finish.exc_info[1], RuntimeError)
 
+        # Only the ingest's own lines: a periodic task (the nightly prune) also runs and ends when the test falls
+        # in the minutes after its cron time, and its success line carries exc_info=False.
         ended = [
-            line for line in captured.lines if line.name == "procrastinate.worker" and "ended" in line.getMessage()
+            line
+            for line in captured.lines
+            if line.name == "procrastinate.worker" and "ended" in line.getMessage() and ingest_id in line.getMessage()
         ]
         assert ended and all(line.exc_info is None for line in ended)  # the traceback is logged once, above
         tracebacks = [line for line in captured.lines if line.exc_info]
