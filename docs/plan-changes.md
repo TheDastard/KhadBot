@@ -312,3 +312,23 @@ Replace the "Two-way linking" bullet with: "**Two-way linking.** Clicking a time
 mechanic marker also sets its cluster (`?c=`), and the mechanic card highlights that cluster's row, outlines the
 deaths inside its window and offers to zoom the timeline to it. From W3, it also prefills "why did this happen?" in
 the chat box."
+
+## web/detail-inspector
+
+### Web portal plan 3.1: Views, pull investigation
+
+Replace the last bullet with: "a detail window driven by the selected ref: a modal dialog over the dimmed page that
+pops out into a non-modal inspector beside the live page".
+
+### Web portal plan 3.2: Layout (desktop)
+
+Replace the paragraph after the table with: "The context view for the selected ref (death moment, mechanic card,
+cooldown use, window coverage, event row, pull summary; later encounter note, plan entry) opens in a detail window: a
+modal dialog, centred over the dimmed page at every width, up to 964 px wide, with its own Back and Forward through
+the refs opened in it. Pop out turns it into one non-modal inspector, 448 px wide at the right edge below the top bar,
+which the user can drag (or move with arrow keys on its grip) while the page stays live: every chip and marker opens
+in it, and Escape closes it only from inside. A zoom taken in the dialog (to a death or a cluster) pops it out, so
+the zoomed timeline shows beside the record. The mode and position stay out of the URL and reset on close, so a link
+or reload always opens the dialog. The window takes no room in the layout, so the overview sections or the pull's
+main column take the full width. Rail links open a pull without a ref, so switching pulls never opens the window. On
+a phone the same views will open in a bottom sheet, and the rail becomes a collapsible selector."

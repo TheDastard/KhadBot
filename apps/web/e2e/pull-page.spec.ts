@@ -1,8 +1,9 @@
 // apps/web/e2e/pull-page.spec.ts
 //
 // The pull page on the hosted API (the dev loop with WCL replay): the rail, header, main column sections and the
-// detail window (a modal dialog, `data-testid="context-panel"`). Two targets:
-//   - SYNTH01 fight 1 (always seeded): the page renders, the dialog opens and closes, axe passes with it open.
+// detail window (`data-testid="context-panel"`, a modal dialog that pops out into a non-modal inspector). Two targets:
+//   - SYNTH01 fight 1 (always seeded): the page renders, the dialog opens and closes, it pops out into the inspector
+//     (the page stays clickable, the grip and title bar move it, a zoom pops it out), axe passes with either open.
 //   - H7z1fqDXjRTFnbtg fight 15 (the longest recorded pull; E2E_REPORTS=SYNTH01,H7z1fqDXjRTFnbtg lets the test users
 //     read it, and the describe's beforeAll loads the pull through replay if it isn't loaded): every section's rows
 //     match the digest response, each chip kind opens its view in the dialog, reload restores it, Back leaves the
@@ -96,6 +97,117 @@ test.describe("SYNTH01", () => {
       await expect(dialog).toHaveCount(0);
       await expect(page).not.toHaveURL(/ref=/);
     }
+  });
+
+  test("Pop out turns the dialog into an inspector beside the live page", async ({ page }) => {
+    const width = 1440;
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(pullUrl("SYNTH01", 1));
+    await waitForPage(page);
+    const win = page.getByTestId("context-panel");
+    const chips = page.locator('[data-testid^="section-"] a[data-ref^="ev:SYNTH01:1:"]');
+    const first = chips.first();
+    const firstRef = (await first.getAttribute("data-ref"))!;
+    await first.click();
+    await expect(win).toHaveAttribute("data-mode", "dialog");
+    await expect(win.getByRole("button", { name: "Move window" })).toHaveCount(0);
+
+    await win.getByRole("button", { name: "Pop out" }).click();
+    await expect(win).toHaveAttribute("data-mode", "inspector");
+    await expect(page.locator('[data-slot="dialog-overlay"]')).toHaveCount(0);
+    await expect(win.getByRole("button", { name: "Move window" })).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`ref=${encodeURIComponent(firstRef)}`));
+    // 448 px wide at the viewport's right edge, below the 57 px top bar, no taller than the viewport less 96 px.
+    const box = (await win.boundingBox())!;
+    expect(box.width).toBeLessThanOrEqual(449);
+    expect(Math.abs(box.x + box.width - (width - 16))).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.y - 73)).toBeLessThanOrEqual(1);
+    expect(box.height).toBeLessThanOrEqual(900 - 96 + 1);
+
+    // The grip moves it by keyboard (16 px, 64 with Shift) and the title bar by mouse.
+    const grip = win.getByRole("button", { name: "Move window" });
+    await grip.focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Shift+ArrowDown");
+    const moved = (await win.boundingBox())!;
+    expect(Math.round(moved.x - box.x)).toBe(-16);
+    expect(Math.round(moved.y - box.y)).toBe(64);
+    const title = win.getByRole("heading").first();
+    const at = (await title.boundingBox())!;
+    await page.mouse.move(at.x + 4, at.y + at.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(at.x - 196, at.y + at.height / 2 + 100, { steps: 4 });
+    await page.mouse.up();
+    const dragged = (await win.boundingBox())!;
+    expect(Math.round(dragged.x - moved.x)).toBe(-200);
+    expect(Math.round(dragged.y - moved.y)).toBe(100);
+    // Dragged far away, the title bar stays inside the viewport.
+    await page.mouse.move(at.x - 196, at.y + at.height / 2 + 100);
+    await page.mouse.down();
+    await page.mouse.move(0, 0, { steps: 4 });
+    await page.mouse.up();
+    const clamped = (await win.boundingBox())!;
+    expect(clamped.x).toBeGreaterThanOrEqual(0);
+    expect(clamped.y).toBeGreaterThanOrEqual(0);
+
+    // The page is live: with the inspector at the left edge, a chip right of it (the deaths' evidence column) opens
+    // in it and keeps focus; Escape there leaves it open.
+    const refs = await chips.evaluateAll(
+      (links, edge) =>
+        links
+          .filter((a) => a.getBoundingClientRect().left > edge && a.getBoundingClientRect().width > 0)
+          .map((a) => a.getAttribute("data-ref") ?? ""),
+      clamped.x + clamped.width,
+    );
+    const otherRef = refs.find((r) => r !== firstRef);
+    expect(otherRef, "SYNTH01 shows a second chip right of the moved inspector").toBeTruthy();
+    const other = page.locator(`[data-testid^="section-"] a[data-ref="${otherRef}"]`).first();
+    await other.click();
+    await expect(page).toHaveURL(new RegExp(`ref=${encodeURIComponent(otherRef!)}`));
+    await expect(win).toHaveAttribute("data-mode", "inspector");
+    await expect(other).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(win).toBeVisible();
+
+    // Back to dialog keeps the ref and the Back list; close and reopen gives a dialog.
+    await win.getByRole("button", { name: "Back to dialog" }).click();
+    await expect(win).toHaveAttribute("data-mode", "dialog");
+    await expect(page.locator('[data-slot="dialog-overlay"]')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`ref=${encodeURIComponent(otherRef!)}`));
+    await expect(win.getByRole("button", { name: "Back" })).toBeEnabled();
+    await page.keyboard.press("Escape");
+    await expect(win).toHaveCount(0);
+    await first.click();
+    await expect(win).toHaveAttribute("data-mode", "dialog");
+  });
+
+  test("a zoom from the dialog pops it out beside the zoomed timeline", async ({ page }) => {
+    await page.goto(pullUrl("SYNTH01", 1));
+    await waitForPage(page);
+    const win = page.getByTestId("context-panel");
+    await page.getByTestId("section-deaths").locator('a[data-ref*=":death:"]').first().click();
+    await expect(win).toHaveAttribute("data-mode", "dialog");
+    await win.getByRole("button", { name: "Zoom the timeline to 10 s around this death" }).click();
+    await expect(page).toHaveURL(/[?&]t=\d+-\d+/);
+    await expect(win).toHaveAttribute("data-mode", "inspector");
+    await expect(win.locator('[data-panel-kind="death"]')).toBeVisible();
+    // A reload with the ref opens the dialog again: the mode is never in the URL.
+    await page.reload();
+    await expect(win).toHaveAttribute("data-mode", "dialog");
+  });
+
+  test("passes axe in both themes with the inspector open", async ({ page }) => {
+    await page.goto(pullUrl("SYNTH01", 1, `?ref=${encodeURIComponent("ev:SYNTH01:1:pull")}`));
+    // Each theme's reload opens a dialog, so pop it out again every time.
+    const settled = async () => {
+      await waitForPage(page);
+      const win = page.getByTestId("context-panel");
+      await expect(win.locator('[data-panel-kind="pull"]')).toBeVisible();
+      await win.getByRole("button", { name: "Pop out" }).click();
+      await expect(win).toHaveAttribute("data-mode", "inspector");
+    };
+    await settled();
+    await expectAccessible(page, { ready: settled });
   });
 
   test("passes axe in both themes with the dialog open", async ({ page }) => {
@@ -242,6 +354,11 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     };
     await atCluster();
     await expect(panel.locator('tr[aria-current="true"]')).toBeInViewport();
+    // Zooming from the dialog pops it out beside the zoomed timeline; the reload below opens a dialog again.
+    await expect(panel).toHaveAttribute("data-mode", "dialog");
+    await panel.getByRole("button", { name: `Zoom to cluster ${second.cluster}` }).click();
+    await expect(page).toHaveURL(/[?&]t=\d+-\d+/);
+    await expect(panel).toHaveAttribute("data-mode", "inspector");
     await page.reload();
     await waitForPage(page);
     await atCluster();

@@ -5,6 +5,7 @@ import { buildNames } from "@/components/pull/names";
 import type { EncounterNamesData } from "@/components/pull/queries";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
+import { FrameContext } from "./frame";
 import { DeathView, MechanicView, clusterWindow, type RecordOf } from "./views";
 
 vi.mock("next/navigation", () => ({
@@ -182,6 +183,18 @@ describe("MechanicView opened at a cluster", () => {
     expect(params.get("t")).toBe("241750-242750");
     expect(params.get("ref")).toBe(MECH.ref);
     expect(params.get("c")).toBe("2");
+  });
+
+  it("tells the frame it zoomed, so a dialog pops out beside the timeline", () => {
+    const onZoom = vi.fn();
+    renderIn(
+      <FrameContext.Provider value={{ onZoom }}>
+        <MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />
+      </FrameContext.Provider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Zoom to cluster 2" }));
+    expect(new URLSearchParams(window.location.search).get("t")).toBe("241750-242750");
+    expect(onZoom).toHaveBeenCalledTimes(1);
   });
 
   it("ignores a c that names none of its clusters", () => {

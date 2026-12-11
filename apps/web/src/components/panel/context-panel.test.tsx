@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { replaceFocus } from "@/lib/focus";
 
-import { ContextPanel, EMPTY_TRAIL, nextTrail } from "./context-panel";
+import { clampPosition, ContextPanel, EMPTY_TRAIL, nextTrail } from "./context-panel";
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -17,6 +17,23 @@ vi.mock("@/components/pull/queries", () => ({
       : { isPending: true, isError: false },
 }));
 
+// The error view stands in for every view; it carries a zoom action like the death view's.
+vi.mock("./views", async (original) => {
+  const actual = await original<typeof import("./views")>();
+  const { useZoomTimeline } = await import("./frame");
+  function ErrorView() {
+    const zoom = useZoomTimeline();
+    return (
+      <div data-panel-kind="error">
+        <button type="button" onClick={() => zoom({ startMs: 1000, endMs: 11000 })}>
+          Zoom
+        </button>
+      </div>
+    );
+  }
+  return { ...actual, ErrorView };
+});
+
 const REF = "ev:A:1:death:2";
 const OTHER = "ev:A:1:death:3";
 const THIRD = "ev:A:1:event:7";
@@ -27,6 +44,9 @@ function Page() {
       <button type="button" data-ref={REF} onClick={() => replaceFocus({ ref: REF })}>
         chip
       </button>
+      <button type="button" data-ref={OTHER} onClick={() => replaceFocus({ ref: OTHER })}>
+        other chip
+      </button>
       <ContextPanel code="A" fight={1} />
     </>
   );
@@ -34,6 +54,11 @@ function Page() {
 
 const currentRef = () => new URLSearchParams(window.location.search).get("ref");
 const dialog = () => screen.queryByTestId("context-panel");
+const mode = () => dialog()?.dataset.mode;
+const scrim = () => document.querySelector('[data-slot="dialog-overlay"]');
+const press = (name: string) => act(() => screen.getByRole("button", { name }).click());
+// Radix starts listening for outside presses a tick after its content mounts.
+const tick = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
 function openFromChip() {
   const chip = screen.getByText("chip");
@@ -152,5 +177,186 @@ describe("ContextPanel", () => {
     act(() => screen.getByRole("button", { name: "Close" }).click());
     openFromChip();
     expect(screen.getByRole("button", { name: "Back" })).toHaveProperty("disabled", true);
+  });
+});
+
+describe("clampPosition", () => {
+  it("keeps the whole title bar inside the viewport", () => {
+    const vp = { width: 1024, height: 768 };
+    expect(clampPosition({ x: 100, y: 100 }, 448, vp)).toEqual({ x: 100, y: 100 });
+    expect(clampPosition({ x: -20, y: -5 }, 448, vp)).toEqual({ x: 0, y: 0 });
+    expect(clampPosition({ x: 900, y: 900 }, 448, vp)).toEqual({ x: 576, y: 728 });
+    // A window wider than the viewport sits at its left edge.
+    expect(clampPosition({ x: 50, y: 10 }, 2000, vp)).toEqual({ x: 0, y: 10 });
+  });
+});
+
+describe("ContextPanel inspector", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function popOut() {
+    openFromChip();
+    press("Pop out");
+    expect(mode()).toBe("inspector");
+  }
+
+  it("Pop out and Back to dialog switch in place, keeping the ref and the Back list", () => {
+    render(<Page />);
+    openFromChip();
+    act(() => replaceFocus({ ref: OTHER }));
+    expect(mode()).toBe("dialog");
+    expect(scrim()).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Move window" })).toBeNull();
+    press("Pop out");
+    expect(mode()).toBe("inspector");
+    expect(scrim()).toBeNull();
+    expect(currentRef()).toBe(OTHER);
+    expect(screen.getByRole("dialog", { name: "Death 3" })).toBe(dialog());
+    // Focus moves to the title bar's first control, the grip.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move window" }));
+    expect(screen.getByRole("button", { name: "Back" })).toHaveProperty("disabled", false);
+    press("Back to dialog");
+    expect(mode()).toBe("dialog");
+    expect(scrim()).not.toBeNull();
+    expect(currentRef()).toBe(OTHER);
+    expect(dialog()!.contains(document.activeElement)).toBe(true);
+    press("Back");
+    expect(currentRef()).toBe(REF);
+  });
+
+  it("a click on the page opens its ref in the inspector, keeps focus there and never closes it", async () => {
+    render(<Page />);
+    popOut();
+    await tick();
+    const other = screen.getByText("other chip");
+    act(() => {
+      fireEvent.pointerDown(other, { button: 0 });
+      other.focus();
+      other.click();
+    });
+    expect(currentRef()).toBe(OTHER);
+    expect(mode()).toBe("inspector");
+    expect(screen.getByRole("dialog", { name: "Death 3" })).toBe(dialog());
+    expect(document.activeElement).toBe(other);
+    await tick();
+    expect(document.activeElement).toBe(other);
+    act(() => {
+      fireEvent.pointerDown(document.body, { button: 0 });
+      fireEvent.click(document.body);
+    });
+    expect(currentRef()).toBe(OTHER);
+    // Closing returns focus to the page element that last opened a ref.
+    press("Close");
+    await waitFor(() => expect(document.activeElement).toBe(other));
+  });
+
+  it("Escape closes the inspector only while focus is inside it", async () => {
+    render(<Page />);
+    popOut();
+    const chip = screen.getByText("chip");
+    act(() => chip.focus());
+    act(() => {
+      fireEvent.keyDown(chip, { key: "Escape" });
+    });
+    expect(currentRef()).toBe(REF);
+    act(() => screen.getByRole("button", { name: "Move window" }).focus());
+    act(() => {
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    });
+    expect(currentRef()).toBeNull();
+    expect(dialog()).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(chip));
+  });
+
+  it("arrow keys on the grip move it 16 px, 64 with Shift, clamped to the viewport", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 560, y: 73, width: 448, height: 500 }),
+    );
+    render(<Page />);
+    popOut();
+    expect(dialog()!.style.right).toBe("16px");
+    expect(dialog()!.style.top).toBe("73px");
+    const grip = screen.getByRole("button", { name: "Move window" });
+    act(() => {
+      fireEvent.keyDown(grip, { key: "ArrowLeft" });
+    });
+    expect([dialog()!.style.left, dialog()!.style.top]).toEqual(["544px", "73px"]);
+    act(() => {
+      fireEvent.keyDown(grip, { key: "ArrowUp", shiftKey: true });
+      fireEvent.keyDown(grip, { key: "ArrowUp", shiftKey: true });
+    });
+    expect(dialog()!.style.top).toBe("0px");
+    act(() => {
+      fireEvent.keyDown(grip, { key: "ArrowRight", shiftKey: true });
+    });
+    expect(dialog()!.style.left).toBe(`${window.innerWidth - 448}px`);
+    act(() => {
+      fireEvent.keyDown(grip, { key: "ArrowDown", shiftKey: true });
+    });
+    expect(dialog()!.style.top).toBe("64px");
+    // A narrower viewport pulls it back inside.
+    const width = window.innerWidth;
+    try {
+      window.innerWidth = 800;
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      expect(dialog()!.style.left).toBe("352px");
+    } finally {
+      window.innerWidth = width;
+    }
+  });
+
+  it("dragging the title bar moves it; dragging from a button does not", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 560, y: 73, width: 448, height: 500 }),
+    );
+    render(<Page />);
+    popOut();
+    const bar = screen.getByRole("button", { name: "Move window" }).parentElement!;
+    act(() => {
+      fireEvent.pointerDown(screen.getByRole("button", { name: "Close" }), { button: 0, clientX: 990, clientY: 90 });
+      fireEvent.pointerMove(bar, { clientX: 500, clientY: 300 });
+    });
+    expect(dialog()!.style.left).toBe("auto");
+    act(() => {
+      fireEvent.pointerDown(bar, { button: 0, clientX: 700, clientY: 90 });
+      fireEvent.pointerMove(bar, { clientX: 600, clientY: 190 });
+      fireEvent.pointerUp(bar, { clientX: 600, clientY: 190 });
+      fireEvent.pointerMove(bar, { clientX: 100, clientY: 100 });
+    });
+    expect([dialog()!.style.left, dialog()!.style.top]).toEqual(["460px", "173px"]);
+  });
+
+  it("closing resets the mode and position: the next open is a dialog", () => {
+    render(<Page />);
+    popOut();
+    act(() => {
+      fireEvent.keyDown(screen.getByRole("button", { name: "Move window" }), { key: "ArrowLeft" });
+    });
+    press("Close");
+    expect(dialog()).toBeNull();
+    openFromChip();
+    expect(mode()).toBe("dialog");
+    press("Pop out");
+    expect(dialog()!.style.right).toBe("16px");
+  });
+
+  it("a page opened with ?ref= shows a dialog", () => {
+    window.history.replaceState(null, "", `/r/A/p/1?ref=${encodeURIComponent(REF)}`);
+    render(<Page />);
+    expect(mode()).toBe("dialog");
+    expect(window.location.search).not.toContain("mode");
+  });
+
+  it("a zoom action from the dialog pops it out; from the inspector it stays", () => {
+    render(<Page />);
+    openFromChip();
+    press("Zoom");
+    expect(new URLSearchParams(window.location.search).get("t")).toBe("1000-11000");
+    expect(mode()).toBe("inspector");
+    expect(currentRef()).toBe(REF);
+    press("Zoom");
+    expect(mode()).toBe("inspector");
   });
 });

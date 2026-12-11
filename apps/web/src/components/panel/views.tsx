@@ -9,7 +9,8 @@
 // and offers to zoom the timeline to it. At 720 px of its own width (a container query, whatever the frame) it lays
 // out in two columns: what it is and who failed on the left, clusters and deaths on the right. A spell that belongs to
 // a mechanic stays an AbilityName with the mechanic's chip beside it. A renderer takes the record and a ViewContext (the pull's names) and draws a PanelLayout; none of
-// them knows the panel's frame (see parts.tsx).
+// them knows the panel's frame (see parts.tsx). A zoom action goes through `useZoomTimeline` (frame.ts), which lets
+// the frame keep the zoomed timeline in sight.
 
 "use client";
 
@@ -24,7 +25,7 @@ import { spellIdOf, type Names } from "@/components/pull/names";
 import { deathNumber } from "@/components/pull/logic";
 import { useLazyDigest, useReportAbilities, type EvidenceData } from "@/components/pull/queries";
 import { MechanicChip } from "@/components/pull/ref-chip";
-import { useFocusActions, useFocusCluster, windowAround, type TimeWindow } from "@/lib/focus";
+import { useFocusCluster, windowAround, type TimeWindow } from "@/lib/focus";
 import { formatClockTenths, formatNumber, formatPct } from "@/lib/format";
 import { parseRef } from "@/lib/refs";
 import { cn } from "@/lib/utils";
@@ -32,6 +33,7 @@ import { SkeletonBlock } from "@/components/shared/skeletons";
 import { AlertTriangleIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { useZoomTimeline } from "./frame";
 import { Muted, PanelLayout, Row, Rows, Tag } from "./parts";
 
 export type EvidenceKindName = EvidenceData["kind"];
@@ -94,7 +96,7 @@ function AbilityWithMechanic({
 // ---------------------------------------------------------------------------
 
 export function DeathView({ record: d, evidenceRef, code, fight, names }: ViewProps<"death">) {
-  const { setWindow } = useFocusActions();
+  const zoom = useZoomTimeline();
   const n = /:death:(\d+)$/.exec(evidenceRef)?.[1];
   const seconds = (d.window_ms ?? 10_000) / 1000;
   return (
@@ -160,7 +162,7 @@ export function DeathView({ record: d, evidenceRef, code, fight, names }: ViewPr
           </span>
         </div>
       ) : null}
-      <Button variant="secondary" size="sm" className="self-start" onClick={() => setWindow(windowAround(d.t_ms))}>
+      <Button variant="secondary" size="sm" className="self-start" onClick={() => zoom(windowAround(d.t_ms))}>
         Zoom the timeline to 10 s around this death
       </Button>
     </PanelLayout>
@@ -226,7 +228,7 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names }: Vie
   const description = m.description ?? facts.description;
   const digest = useLazyDigest(code, fight, true, true);
   const deaths = (digest.data?.deaths ?? []).filter((d) => d.mechanic_ids.includes(m.mechanic_id));
-  const { setWindow } = useFocusActions();
+  const zoom = useZoomTimeline();
   const focusedN = useFocusCluster();
   const focused = focusedN === null ? undefined : m.cluster_rows.find((c) => c.cluster === focusedN);
   const inFocused = (tMs: number) => !!focused && tMs >= focused.t_ms && tMs <= Math.max(focused.end_ms, focused.t_ms);
@@ -400,7 +402,7 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names }: Vie
                     variant="secondary"
                     size="sm"
                     className="self-start"
-                    onClick={() => setWindow(clusterWindow(focused))}
+                    onClick={() => zoom(clusterWindow(focused))}
                   >
                     Zoom to cluster {focused.cluster}
                   </Button>
