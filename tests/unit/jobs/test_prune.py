@@ -9,16 +9,18 @@ it asks procrastinate to delete, and the rows it removes).
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from helpers.auth.memory_store import MemoryAuthStore
 from helpers.jobs.memory_backends import MemoryJobBackend, MemoryPruneStore, MemoryWorkerStore, memory_watch_store
-from helpers.jobs.prune_contract import CUTOFF, DAY, PruneStoreContract, insert, job, remaining
+from helpers.jobs.prune_contract import CUTOFF, DAY, NOW, PruneStoreContract, insert, job, meta, remaining
 from helpers.jobs.worker_store_contract import worker
 from procrastinate.testing import InMemoryConnector
 
 from khadbot.config import QueueConfig, RetentionConfig
-from khadbot.jobs.prune import prune_rows
+from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY
+from khadbot.jobs.prune import listed_fights, prune_rows
 from khadbot.jobs.queue import CLEANUP_TASK, PRUNE_TASK, JobQueue
 from khadbot.jobs.status import JobState, JobStore
 
@@ -43,8 +45,52 @@ def prune_store(job_backend, auth_store, worker_store) -> MemoryPruneStore:
     return MemoryPruneStore(job_backend, auth_store, worker_store)
 
 
+class MemoryPullRows:
+    def __init__(self, store: MemoryPruneStore) -> None:
+        self.store = store
+
+    def add(self, report_code: str, fight_id: int, projected_at: datetime) -> None:
+        self.store.pulls[(report_code, fight_id)] = projected_at
+
+    def fights(self, report_code: str) -> set[int]:
+        return {fight for code, fight in self.store.pulls if code == report_code}
+
+
+@pytest.fixture
+def pull_rows(prune_store) -> MemoryPullRows:
+    return MemoryPullRows(prune_store)
+
+
 class TestMemoryPruneStore(PruneStoreContract):
     pass
+
+
+# ===========================================================================
+# Fight lists
+# ===========================================================================
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        None,
+        {},
+        meta(),
+        meta(1, fetched_at=None),
+        {**meta(1), "fights": None},
+        {**meta(1), "fights": [{"id": "1"}]},
+        {**meta(1), "fights": [{"id": True}]},
+        {**meta(1), "fights": [{"name": "no id"}]},
+        {**meta(1), FETCHED_AT_KEY: "yesterday"},
+        {**meta(1), FETCHED_AT_KEY: "2026-12-01T12:00:00"},  # no timezone
+    ],
+)
+def test_a_report_without_a_stamped_fight_list_is_left_alone(stored):
+    assert listed_fights(stored) is None
+
+
+def test_a_fight_list_gives_its_ids_and_fetch_time():
+    assert listed_fights(meta(4, 1, 7)) == ({1, 4, 7}, NOW - DAY)
 
 
 # ===========================================================================
@@ -83,7 +129,21 @@ def test_the_defaults_keep_thirty_days_and_dead_workers_for_seven():
 # ===========================================================================
 
 
-def make_queue(prune_store=None, cron: str = "47 3 * * *", jobs_days: int = 30, workers_days: int = 7) -> JobQueue:
+class StubRawCache:
+    def __init__(self, metas: dict[str, dict]) -> None:
+        self.metas = metas
+
+    def report_meta(self, code: str) -> dict | None:
+        return self.metas.get(code)
+
+
+def make_queue(
+    prune_store=None,
+    cron: str = "47 3 * * *",
+    jobs_days: int = 30,
+    workers_days: int = 7,
+    raw: StubRawCache | None = None,
+) -> JobQueue:
     return JobQueue(
         JobStore(MemoryJobBackend()),
         InMemoryConnector(),
@@ -97,6 +157,7 @@ def make_queue(prune_store=None, cron: str = "47 3 * * *", jobs_days: int = 30, 
             workers_days=workers_days,
         ),
         prune=prune_store,
+        context_factory=lambda: SimpleNamespace(raw_cache=lambda: raw or StubRawCache({})),  # type: ignore[arg-type,return-value]
     )
 
 
@@ -154,3 +215,12 @@ class TestPruneTask:
         result = await make_queue(prune_store, workers_days=3).run_prune()
         assert result is not None and result.workers == 1
         assert set(worker_store.rows) == {"live:1"}
+
+    async def test_it_prunes_pulls_that_left_their_report_by_the_cached_fight_list(self, prune_store):
+        now = datetime.now(UTC)
+        for code, fight in (("R1", 1), ("R1", 2), ("R2", 2)):
+            prune_store.pulls[(code, fight)] = now - 2 * DAY
+        raw = StubRawCache({"R1": meta(1, fetched_at=now - DAY), "R2": meta(1, fetched_at=now - DAY)})
+        result = await make_queue(prune_store, raw=raw).run_prune()
+        assert result is not None and result.left_pulls == 2
+        assert set(prune_store.pulls) == {("R1", 1)}

@@ -2,9 +2,9 @@
 tests/integration/hosted/test_prune_pg.py
 
 The row prune on real Postgres: the prune store contract (tests/helpers/jobs/prune_contract.py) over the ``jobs``,
-``sessions``, ``oauth_states`` and ``worker_heartbeats`` tables, a usage row that outlives its job with ``job_id`` set
-to null, and the queue's prune task removing procrastinate's old finished jobs and keeping its young and unfinished
-ones.
+``sessions``, ``oauth_states``, ``worker_heartbeats`` and read-model tables, a usage row that outlives its job with
+``job_id`` set to null, and the queue's prune task removing procrastinate's old finished jobs and keeping its young and
+unfinished ones.
 
 The queue test runs its coroutine on a selector event loop, which psycopg's async connections need on Windows.
 """
@@ -12,6 +12,7 @@ The queue test runs its coroutine on a selector event loop, which psycopg's asyn
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 
 import pytest
 from helpers.jobs.prune_contract import CUTOFF, DAY, PruneStoreContract, insert, job, remaining
@@ -45,6 +46,44 @@ def worker_store(job_backend, pool) -> PostgresWorkerStore:
 @pytest.fixture
 def prune_store(job_backend, pool) -> PostgresPruneStore:
     return PostgresPruneStore(pool)
+
+
+class PostgresPullRows:
+    """``pulls`` rows (with one death each, to see the cascade) written straight into the read-model tables."""
+
+    def __init__(self, pool) -> None:
+        self.pool = pool
+
+    def add(self, report_code: str, fight_id: int, projected_at: datetime) -> None:
+        with self.pool.connection() as conn:
+            conn.execute("INSERT INTO reports (code) VALUES (%s) ON CONFLICT DO NOTHING", (report_code,))
+            conn.execute(
+                "INSERT INTO pulls (report_code, fight_id, pull_key, encounter_id, encounter_name, kill, start_ms, "
+                "end_ms, duration_ms, has_encounter_file, coverage, deaths, deaths_before_cutoff, anomalies, "
+                "events_hash, encfile_hash, records_hash, records_key, records_version, read_model_version, "
+                "projected_at) VALUES (%s, %s, %s, 3000, 'Boss', false, 0, 1000, 1000, false, 'none', 1, 1, "
+                "'{}', 'e', 'f', 'r', 'records/x.json', 1, 1, %s)",
+                (report_code, fight_id, f"{report_code}:{fight_id}", projected_at),
+            )
+            conn.execute(
+                "INSERT INTO pull_deaths (report_code, fight_id, n, ref, actor_id, name, t_ms, after_cutoff) "
+                "VALUES (%s, %s, 1, 'death:1', 1, 'A', 500, false)",
+                (report_code, fight_id),
+            )
+
+    def fights(self, report_code: str) -> set[int]:
+        with self.pool.connection() as conn:
+            pulls = {f for (f,) in conn.execute("SELECT fight_id FROM pulls WHERE report_code = %s", (report_code,))}
+            deaths = {
+                f for (f,) in conn.execute("SELECT fight_id FROM pull_deaths WHERE report_code = %s", (report_code,))
+            }
+        assert deaths == pulls  # a pull's child rows go with it
+        return pulls
+
+
+@pytest.fixture
+def pull_rows(job_backend, pool) -> PostgresPullRows:
+    return PostgresPullRows(pool)
 
 
 class TestPostgresPruneStore(PruneStoreContract):

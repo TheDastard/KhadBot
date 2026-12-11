@@ -3,19 +3,23 @@ tests/helpers/jobs/prune_contract.py
 
 The behaviour every ``PruneStore`` must have, as one test class: finished ``jobs`` rows that ended before the cutoff go
 and nothing else does, an ingest goes only with all its process jobs, a process job stays while its ingest is active,
-expired sessions and sign-in states go while live ones stay, and worker heartbeat rows go once unseen since the cutoff. tests/unit/jobs/test_prune.py runs it on the
-in-memory store and tests/integration/hosted/test_prune_pg.py on Postgres.
+expired sessions and sign-in states go while live ones stay, worker heartbeat rows go once unseen since the cutoff,
+and the read-model rows of pulls that left their report go while current pulls' and other reports' rows stay.
+tests/unit/jobs/test_prune.py runs it on the in-memory store and tests/integration/hosted/test_prune_pg.py on Postgres.
 
 Each module defines ``job_backend`` (an empty ``JobBackend``), ``auth_store`` (an empty ``AuthStore``),
-``worker_store`` (an empty ``WorkerStore``) and ``prune_store`` (the ``PruneStore`` over all three).
+``worker_store`` (an empty ``WorkerStore``), ``prune_store`` (the ``PruneStore`` over all three) and ``pull_rows``
+(a ``PullRows`` over the store's read-model rows).
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Protocol
 
 from helpers.jobs.worker_store_contract import worker
 from khadbot.auth.store import LoginState, SessionRecord
+from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY
 from khadbot.jobs.health import list_workers
 from khadbot.jobs.prune import prune_rows
 from khadbot.jobs.status import JobKind, JobRecord, JobState
@@ -48,6 +52,22 @@ def job(
         finished_at=ended,
         updated_at=updated or ended or created,
     )
+
+
+class PullRows(Protocol):
+    """Writes and reads the read-model ``pulls`` rows the prune store sees."""
+
+    def add(self, report_code: str, fight_id: int, projected_at: datetime) -> None: ...
+
+    def fights(self, report_code: str) -> set[int]: ...
+
+
+def meta(*fight_ids: int, fetched_at: datetime | None = NOW - DAY) -> dict:
+    """A cached ``report.json`` listing ``fight_ids``, fetched at ``fetched_at`` (no fetch time when None)."""
+    out: dict = {"title": "t", "fights": [{"id": i, "encounterID": 3000} for i in fight_ids]}
+    if fetched_at is not None:
+        out[FETCHED_AT_KEY] = fetched_at.isoformat()
+    return out
 
 
 def insert(backend, *rows: JobRecord) -> None:
@@ -144,6 +164,41 @@ class PruneStoreContract:
         assert prune_store.delete_unseen_workers(CUTOFF) == 1
         assert {r.hostname for r in list_workers(worker_store)} == {"at-cutoff", "live"}
         assert prune_store.delete_unseen_workers(CUTOFF) == 0
+
+    def test_pulls_that_left_their_report_go(self, pull_rows, prune_store):
+        for fight in (1, 2, 3):
+            pull_rows.add("R1", fight, NOW - 2 * DAY)
+            pull_rows.add("R2", fight, NOW - 2 * DAY)
+        assert prune_store.pull_reports() == ["R1", "R2"]
+        assert prune_store.delete_left_pulls("R1", {1, 2}, NOW - DAY) == 1
+        assert pull_rows.fights("R1") == {1, 2}
+        assert pull_rows.fights("R2") == {1, 2, 3}  # another report with the same fight IDs
+        assert prune_store.delete_left_pulls("R1", {1, 2}, NOW - DAY) == 0
+
+    def test_a_pull_projected_after_the_listing_stays(self, pull_rows, prune_store):
+        pull_rows.add("R1", 1, NOW - 2 * DAY)
+        pull_rows.add("R1", 2, NOW - DAY)  # projected from a newer list than the stored one
+        pull_rows.add("R1", 3, NOW)
+        assert prune_store.delete_left_pulls("R1", {1}, NOW - DAY) == 0
+        assert pull_rows.fights("R1") == {1, 2, 3}
+
+    def test_a_prune_pass_judges_each_report_by_its_stored_fight_list(self, pull_rows, prune_store):
+        for code in ("listed", "unstamped", "uncached", "empty", "unreadable"):
+            for fight in (1, 2):
+                pull_rows.add(code, fight, NOW - 2 * DAY)
+        metas = {"listed": meta(1), "unstamped": meta(1, fetched_at=None), "empty": meta()}
+
+        def report_meta(code: str) -> dict | None:
+            if code == "unreadable":
+                raise ValueError("not JSON")
+            return metas.get(code)
+
+        result = prune_rows(prune_store, jobs_retention=30 * DAY, report_meta=report_meta, now=NOW)
+        assert result.left_pulls == 1
+        assert pull_rows.fights("listed") == {1}
+        for code in ("unstamped", "uncached", "empty", "unreadable"):
+            assert pull_rows.fights(code) == {1, 2}
+        assert prune_rows(prune_store, jobs_retention=30 * DAY, report_meta=report_meta, now=NOW).left_pulls == 0
 
     def test_a_prune_pass_counts_what_each_table_lost(self, job_backend, auth_store, worker_store, prune_store):
         insert(job_backend, job("old", JobState.DONE, ended=CUTOFF - DAY))

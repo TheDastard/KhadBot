@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Collection, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime
 from typing import Any
@@ -299,13 +299,15 @@ def _ended(rec: JobRecord) -> datetime:
 class MemoryPruneStore:
     """
     The prune's deletes over a ``MemoryJobBackend``, a ``MemoryAuthStore`` and a ``MemoryWorkerStore``, as
-    ``db.PostgresPruneStore``.
+    ``db.PostgresPruneStore``. ``pulls`` stands in for the read-model ``pulls`` rows: (report, fight) -> when the row
+    was projected.
     """
 
     def __init__(self, jobs: MemoryJobBackend, auth: MemoryAuthStore, workers: MemoryWorkerStore | None = None) -> None:
         self.jobs = jobs
         self.auth = auth
         self.workers = workers or MemoryWorkerStore()
+        self.pulls: dict[tuple[str, int], datetime] = {}
 
     def delete_finished_jobs(self, before: datetime) -> int:
         with self.jobs.transaction():
@@ -342,3 +344,16 @@ class MemoryPruneStore:
         for worker_id in unseen:
             del self.workers.rows[worker_id]
         return len(unseen)
+
+    def pull_reports(self) -> list[str]:
+        return sorted({code for code, _ in self.pulls})
+
+    def delete_left_pulls(self, report_code: str, fight_ids: Collection[int], listed_at: datetime) -> int:
+        left = [
+            key
+            for key, projected_at in self.pulls.items()
+            if key[0] == report_code and key[1] not in fight_ids and projected_at < listed_at
+        ]
+        for key in left:
+            del self.pulls[key]
+        return len(left)

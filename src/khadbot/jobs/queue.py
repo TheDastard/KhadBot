@@ -87,6 +87,7 @@ from khadbot.logging_setup import log_context
 if TYPE_CHECKING:
     from psycopg_pool import ConnectionPool
 
+    from khadbot.encounter.ingest.fetch import RawPageCache
     from khadbot.jobs.budget_store import BudgetManager
 
 logger = logging.getLogger(__name__)
@@ -535,8 +536,9 @@ class JobQueue:
         """
         Delete procrastinate's finished jobs older than ``KHADBOT_RETENTION_QUEUE_JOBS_DAYS`` (succeeded, failed,
         cancelled or aborted, as ``builtin:remove_old_jobs`` does with every ``remove_*`` flag on), then the old
-        finished ``jobs`` rows and expired sessions and sign-in states (``jobs/prune.py``). None when this queue has no
-        prune store (only procrastinate's jobs are pruned then).
+        finished ``jobs`` rows, expired sessions and sign-in states, dead workers' rows and the read-model rows of
+        pulls that left their report, judged by the job context's raw page cache (``jobs/prune.py``). None when this
+        queue has no prune store (only procrastinate's jobs are pruned then).
         """
         await self.app.job_manager.delete_old_jobs(
             nb_hours=self._retention.queue_jobs_days * 24,
@@ -549,11 +551,19 @@ class JobQueue:
         )
         if self._prune_store is None:
             return None
+        raw: list[RawPageCache] = []
+
+        def report_meta(code: str) -> dict | None:
+            if not raw:  # built on the first report with read-model rows, so a prune with none needs no cache
+                raw.append(self._context_factory().raw_cache())
+            return raw[0].report_meta(code)
+
         return await asyncio.to_thread(
             prune_rows,
             self._prune_store,
             jobs_retention=timedelta(days=self._retention.jobs_days),
             workers_retention=timedelta(days=self._retention.workers_days),
+            report_meta=report_meta,
         )
 
     async def cancel(self, job_id: str) -> JobRecord | None:

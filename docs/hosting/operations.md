@@ -34,7 +34,8 @@ And in Postgres:
 | `sessions`, `oauth_states` | until they expire | the worker's row prune (and a sign-in removes expired states) |
 | `worker_heartbeats` | while the worker runs; a dead worker's row for 7 days after it was last seen | the worker itself when it stops, else the row prune |
 | `usage` | always | nothing: a pruned job's rows keep everything but `job_id`, which becomes null |
-| read-model rows | always | nothing yet (`docs/follow-ups.md`) |
+| read-model rows (`pulls` and its child tables) | while the report's cached fight list names the pull, or the report has no cached list | the worker's row prune |
+| `reports` | always | nothing (`docs/follow-ups.md`) |
 
 | Variable | Meaning |
 |---|---|
@@ -79,6 +80,7 @@ The worker registers a second periodic job, `khadbot.prune_rows` on the `process
 - deletes `jobs` rows that are `done`, `failed` or `cancelled` and finished more than `KHADBOT_RETENTION_JOBS_DAYS` ago (a row cancelled before it started ages from its last update);
 - deletes expired `sessions` and `oauth_states`, which no request can use any more;
 - deletes `worker_heartbeats` rows last seen more than `KHADBOT_RETENTION_WORKERS_DAYS` ago: workers that died without stopping (a stopping worker deletes its own row);
+- deletes the read-model rows of pulls that left their report (below);
 - logs how many rows it removed from each table.
 
 What keeps a finished `jobs` row past its retention:
@@ -87,6 +89,13 @@ What keeps a finished `jobs` row past its retention:
 - A process job stays while its ingest is active: the ingest's final state is decided from its children.
 
 Why the rest is safe to delete: the usage ledger's `job_id` is `ON DELETE SET NULL`, so its rows and totals stay; the WCL budget holds job IDs only for its current window; procrastinate's queue job IDs on `jobs` and `watches` rows have no foreign key and are used only while the job is active; and the review quota counts a rolling day of review jobs, which is why the retention is at least one day. A user's report list also counts reports they ingested through their `jobs` rows, but an ingest request checks access first and stores a `report_access` row, which keeps the report on the list after the job row goes. A stopped watch's `last_job_id` can name a pruned job, which then reads as not found. Job history in the API and the Grafana jobs dashboard reaches back only as far as the retention.
+
+A pull has left its report when the report's cached metadata (`raw/<code>/report.json`, which an ingest, a report lookup and a live watch poll each rewrite) no longer lists its fight. For each report with `pulls` rows the prune reads that file and deletes the `pulls` rows whose fight it does not list; their deaths, mechanics, cooldowns and windows go with them (`ON DELETE CASCADE`). What keeps a row:
+
+- It was projected at or after the list's fetch time (`khadbotFetchedAt`): it came from a list at least as new as the stored one, which an older lookup may have overwritten.
+- The report has no cached metadata (`raw/` expired after `KHADBOT_RETENTION_RAW_DAYS`), or its metadata has no fetch time, or lists no fight at all. The prune then cannot tell, and keeps every row.
+
+A deleted row is written again if its pull is processed again (its events stay in `events/`). The pull's `records/` blob is left to the records cleanup, which removes it once no row references it. The `reports` row stays.
 
 The prune has no command of its own; to run it sooner, change `KHADBOT_PRUNE_CRON` and restart a worker.
 

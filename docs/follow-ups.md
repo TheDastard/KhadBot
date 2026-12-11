@@ -106,8 +106,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Jobs, budget and retention
 
-- **Nothing prunes read-model rows.** Rows of pulls that left a report stay; the worker's row prune covers only jobs,
-  queue jobs, sessions and sign-in states (`docs/hosting/operations.md`, "The row prune").
+- **Read-model rows of deleted reports stay.** The row prune deletes pulls a report's cached fight list no longer
+  names, but nothing records that WCL deleted a report, and `reports` rows are never removed
+  (`docs/hosting/operations.md`, "The row prune").
 - **Retention gaps.** The lifecycle script and records cleanup have run only against moto and fakes; run the
   script against R2 on staging. A backfill selects every projected pull, current ones included.
 - **No worker test with a fixture report through the stack.** The worker uses configured filters and SYNTH01
