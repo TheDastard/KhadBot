@@ -1,17 +1,21 @@
 # Azhemoth, first boss of The Worldcore (NPC 271466; WarcraftLogs still names it "Azerite Elemental").
 # Open gaps for this file are tracked in docs/encounter/follow-ups/worldcore/53540-azhemoth.md.
 #
-# First pass from the patch 12.2 PTR: the 12.2.0.71269 Dungeon Journal and 12 Heroic pulls of
-# 26GPx4n7ChL9K8Tp (fights 1 to 12, kill 12; 1, 2, 5 and 10 wiped before 60 s). Counts in comments are over
-# those 12 pulls. No guide existed when it was drafted, so every rule and threshold here is a judgement on
-# the logs, to be checked once guides and live logs exist.
+# First pass from the patch 12.2 PTR. Heroic: the 12.2.0.71269 Dungeon Journal and 12 Heroic pulls of
+# 26GPx4n7ChL9K8Tp (fights 1 to 12, kill 12; 1, 2, 5 and 10 wiped before 60 s). Mythic: the 12.2.0.71371
+# journal (wording changes only against 71269) and 13 Mythic pulls of 20 players in AycmtXxBFHk8V1Gz
+# (fights 2 to 6, 8 to 14 and 16, kill 16 at 408 s; the furthest wipe, 10, reached 4% at 458 s). Counts in
+# comments are over the 12 Heroic pulls unless they say Mythic, then over the 13 Mythic pulls. No guide
+# existed when it was drafted, so every rule and threshold here is a judgement on the logs, to be checked
+# once guides and live logs exist.
 #
 # Ability IDs are the ones WarcraftLogs records, which are often not the journal's spell IDs (Rupturing
 # Spikes, Crystalline Sling, Crystalline Rebound, Jagged Fists, Radiant Deluge and Crumbled Azerite differ;
 # the comments give both). Entries list the difficulties they have been checked on.
 #
-# Failures are charged to the player hit, except Crystalline Collision (per_cluster, blamed on nobody) and
-# Bonecrumble Slam (debuff_stacks_gt), which charge no one.
+# Failures are charged to the player hit, except Crystalline Collision (per_cluster, blamed on nobody),
+# Bonecrumble Slam (debuff_stacks_gt), Explode (not_interrupted) and Amplified Resonance
+# (enemy_aura_applied), which charge no one.
 encounter_id: 53540
 # WCL's PTR encounter ID; the journal gives 3540, likely the live ID (follow-ups, raid-wide).
 name: Azhemoth
@@ -24,21 +28,26 @@ file_version: 1
 # stage two starts. Azhemoth lands with Shattering Descent (1311557 cast at 155 to 175 s; landing casts
 # 1311561 and 1311563 about 4.5 s later) and the stage-one loop restarts. The kill saw two Ascents (109 s and
 # 285 s) and two Descents (156 s and 340 s). The triggers are boss casts, but WarcraftLogs marks Azhemoth as
-# a plain NPC on these PTR reports (subType "NPC", not "Boss"), so neither trigger fires on them yet
-# (follow-ups).
+# a plain NPC on the Heroic report (subType "NPC", not "Boss"), so neither trigger fires on it (follow-ups).
+#
+# Mythic runs the same order a little slower: a 34 s loop (Slam 5.5 s, Stomp 12.5 s, Sling 27 s after an
+# 8 s cast, Spikes 34 s), Rebound at 122 s, Ascent at 133 s (cast start 128 s, when the adds spawn) and
+# Descent at 166.7 to 179.7 s; the second cycle has Rebound at 321 s, Ascent at 332 s and Descent at 381.8
+# and 398.2 s. The Mythic report flags Azhemoth as the boss, and both triggers fire as intended there: p2
+# on the 7 pulls that reached the Ascent (5, 6, 9, 10, 13, 14, 16), p1_again on the 5 that saw a Descent.
 phases:
   - id: p1
     name: "Stage One: Crystalline Assault"
-    difficulties: [heroic]
+    difficulties: [heroic, mythic]
     start: {trigger: pull}
   - id: p2
     name: "Stage Two: Skybound Radiance"
-    difficulties: [heroic]
+    difficulties: [heroic, mythic]
     start: {trigger: boss_cast, ability_id: 1311501}   # Brilliant Ascent
     repeat: true
   - id: p1_again
     name: "Stage One: Crystalline Assault (after a Descent)"
-    difficulties: [heroic]
+    difficulties: [heroic, mythic]
     start: {trigger: boss_cast, ability_id: 1311557}   # Shattering Descent
     repeat: true
 
@@ -54,7 +63,10 @@ mechanics:
     # (1310225, journal 1310225). 38 Slings, 4 marked players each in the first stage one and 5 after a
     # Descent. The marker is removed at the cast, 0.2 to 1 s before the hits, so hit_without_aura would charge
     # every marked player: 32 hits on unmarked players and 7 players hit twice in one Sling (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 43 Slings with the same IDs, 6 marked players each: 4 marked by NPC 271477 and 2 by a
+    # Mythic-only Azerite Crystal (NPC 278925), whose crystals become the Explosive Geodes about 3 s after the
+    # cast. 293 knock-back hits.
+    difficulties: [heroic, mythic]
     ability_ids: [1308555, 1308553, 1310225]
     kind: unavoidable
     cluster_window_ms: 2000
@@ -68,8 +80,9 @@ mechanics:
       failure.
     # Journal ID 1308609 matches. Every player is hit by each crystal (1,094 hits, 36 occurrences); before
     # mitigation the hits run from 0.2M to 0.72M with no clean break (median 0.27M, p90 0.46M), so no
-    # hit_amount_gt threshold. 54 killing blows, most in wipes after a Collision.
-    difficulties: [heroic]
+    # hit_amount_gt threshold. 54 killing blows, most in wipes after a Collision. Mythic: 1,623 hits in 43
+    # occurrences, 0.35M median and 1.0M at most before mitigation, again with no clean break.
+    difficulties: [heroic, mythic]
     ability_ids: [1308609]
     kind: unavoidable
     cluster_window_ms: 2000
@@ -83,13 +96,35 @@ mechanics:
       charged to no one: the logs don't say whose crystals met.
     # Journal ID 1310229 matches (hit, DoT and stun debuff, from the Environment). 10 collisions: one in each
     # of 9 of the 11 wipes (17 to 21 players hit, 49 killing blows), plus a second on pull 10 that hit one
-    # player. None on the kill.
-    difficulties: [heroic]
+    # player. None on the kill. Mythic: 4 collisions, on pulls 2, 4, 8 and 13 (pull 4's, at 27 s, killed 13
+    # players); none on the kill.
+    difficulties: [heroic, mythic]
     ability_ids: [1310229]
     kind: avoidable
     failure:
       rule: per_cluster
       blame: {by: nobody}
+    cluster_window_ms: 3000
+    severity: high
+
+  - id: explode
+    name: Explode (Explosive Geode)
+    verified: false
+    description: >-
+      Mythic only. Shielded geodes left by the Sling crystals cast Explode, a raid-wide blast and DoT; each
+      kick strips a shield and splits the geode in two. Each Explode that finishes is a failure, charged to no
+      one.
+    # Explosive Geode (NPC 278941, two actor IDs told apart by instance) spawns about 3 s after each Sling and
+    # begins Explode (1328247, journal ID) with Splintering Shield (enemy buff 1328249, journal ID) on; each
+    # split geode starts its own cast. 246 cast starts, 194 interrupts, 14 completed casts on pulls 2, 3, 4,
+    # 6, 8, 10 and 11, none on the kill. The blast is 2.64M before mitigation on every player, then a DoT of
+    # 0.26M every 2 s: 86 killing blows, the end of pulls 2, 3, 11, 12 and of pull 10 at 4% (456 s). On pulls
+    # 11 and 12 a geode exploded at 108 s with no cast row logged, so not_interrupted misses those two
+    # (follow-ups).
+    difficulties: [mythic]
+    ability_ids: [1328247, 1328249]
+    kind: interrupt
+    failure: {rule: not_interrupted}
     cluster_window_ms: 3000
     severity: high
 
@@ -100,8 +135,9 @@ mechanics:
     description: "Raid-wide hit plus a 30 s DoT every stage-one loop. It is not counted as a failure."
     # Journal ID 1310265 matches. The DoT ticks every 3 s for 30 s and the next Stomp lands 32 s later, so it
     # is continuous raid damage through stage one, not a damage window: the largest damage source (1.07B
-    # over the 12 pulls), 24 killing blows.
-    difficulties: [heroic]
+    # over the 12 pulls), 24 killing blows. Mythic: the same 30 s DoT with Stomps 34 s apart; again the
+    # largest source (2.92B over the 13 pulls), 33 killing blows.
+    difficulties: [heroic, mythic]
     ability_ids: [1310265]
     kind: unavoidable
     severity: medium
@@ -112,7 +148,8 @@ mechanics:
     verified: false
     description: "DoT on several marked players; a spike erupts under each when it ends."
     # Cast 1310959 (journal 1310958) and the 6 s DoT 1310960 on 4 players per cast (116 applications).
-    difficulties: [heroic]
+    # Mythic: 41 casts, 155 applications, still 4 per cast.
+    difficulties: [heroic, mythic]
     ability_ids: [1310959, 1310960]
     kind: debuff
     severity: low
@@ -126,7 +163,8 @@ mechanics:
     # Eruption 1310964. 28 eruptions, 125 hits: 7 players hit twice (all on the kill) and 19 hits on unmarked
     # players. Only the doubles are counted: hit_without_aura on the DoT (1310960) charged 25 on the kill,
     # since most marked players' own eruption lands 10 to 150 ms after the DoT's removal (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 37 eruptions, 140 hits, no player hit twice in one, so no failures.
+    difficulties: [heroic, mythic]
     ability_ids: [1310964]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 1}
@@ -141,8 +179,8 @@ mechanics:
       twice in one occurrence stayed in: a failure charged to that player.
     # Journal ID 1310268 matches, from the Environment. Ticks every 1 s. Per player and occurrence (2 s
     # window), 148 of 310 runs are one tick, someone walking through; more than two ticks is the guessed line
-    # (follow-ups).
-    difficulties: [heroic]
+    # (follow-ups). Mythic: 359 hits, 39 failures over 10 pulls, 1 on the kill.
+    difficulties: [heroic, mythic]
     ability_ids: [1310268]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 2}
@@ -159,8 +197,10 @@ mechanics:
     # Cast and physical hit 1313406 (journal ID), fire hit 1313412 and the debuff 1313417, which lasts 50 s
     # while Slams come every 32 s. The two tanks alternate on the kill; a second stack landed 7 times, on 7
     # pulls, all on one tank at 36.7 s. hit_while_aura on the debuff charged 7 on the kill, where the tanks
-    # did swap: the new debuff is logged before the hit that applies it.
-    difficulties: [heroic]
+    # did swap: the new debuff is logged before the hit that applies it. Mythic: the same IDs and 50 s
+    # debuff with Slams 34 s apart; the tanks alternate on the kill, and a second stack landed 5 times on 5
+    # pulls (39.5 s on pulls 6, 8 and 9, 73.6 s on 13, 272.9 s on 14).
+    difficulties: [heroic, mythic]
     ability_ids: [1313406, 1313412, 1313417]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 1}
@@ -172,8 +212,9 @@ mechanics:
     name: Crystalline Rebound
     verified: false
     description: "Raid-wide pulses as the crystals return to Azhemoth before he takes off."
-    # Cast only (1308615, journal ID); its damage is the crystalline_rebound damage window.
-    difficulties: [heroic]
+    # Cast only (1308615, journal ID); its damage is the crystalline_rebound damage window. Mythic: 9 casts,
+    # at 122 s and 321 to 322 s.
+    difficulties: [heroic, mythic]
     ability_ids: [1308615]
     kind: unavoidable
     severity: low
@@ -182,8 +223,9 @@ mechanics:
     name: Brilliant Ascent
     verified: false
     description: "Azhemoth takes off and the Unbound Azerite and Azerite Shardlings spawn."
-    # Cast 1311501 (journal ID), at 109 s and every 176 s after on the pulls that reached it.
-    difficulties: [heroic]
+    # Cast 1311501 (journal ID), at 109 s and every 176 s after on the pulls that reached it. Mythic: at 133 s
+    # and 332 to 333 s, 9 casts.
+    difficulties: [heroic, mythic]
     ability_ids: [1311501]
     kind: unavoidable
     severity: low
@@ -196,8 +238,9 @@ mechanics:
       counts one failure, charged to that player.
     # Cast 1327559 (journal 1327518) and the impact and DoT 1327752. Taken as dodgeable from the journal's
     # wording; the logs show a few players hit per cast, spread over 8 s: 46 failures, 16 on the kill (two
-    # casts, 21 players), which is many for a dodge (follow-ups).
-    difficulties: [heroic]
+    # casts, 21 players), which is many for a dodge (follow-ups). Mythic: 18 casts, 313 hits, 40 failures
+    # over 6 pulls (11 on pulls 6 and 14) but 3 on the kill (two casts, 20 players), which fits a dodge.
+    difficulties: [heroic, mythic]
     ability_ids: [1327559, 1327752]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -212,8 +255,8 @@ mechanics:
       failure, charged to that player.
     # Casts 1311557 (journal ID), 1311561 and 1311563; impact and DoT 1311565. The impact is 5.6M before
     # mitigation: 13 players on pulls 4 and 7 (22 killing blows, both wipes), one on 9 and on 11, none on
-    # the kill.
-    difficulties: [heroic]
+    # the kill. Mythic: 7 Descents, 2 players hit (pull 13 and the kill), both killed.
+    difficulties: [heroic, mythic]
     ability_ids: [1311557, 1311561, 1311563, 1311565]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -226,8 +269,8 @@ mechanics:
     verified: false
     description: "Constant pulses around each Unbound Azerite. It is not counted as a failure."
     # 1315884 (the journal's aura is 1315882). 4,268 hits on all 21 players, ranged as well as melee, so it
-    # is taken as unavoidable.
-    difficulties: [heroic]
+    # is taken as unavoidable. Mythic: 5,344 hits on all 20 players.
+    difficulties: [heroic, mythic]
     ability_ids: [1315884]
     kind: unavoidable
     cluster_window_ms: 2000
@@ -240,12 +283,29 @@ mechanics:
       Frontal cone an Unbound Azerite aims at its tank. Anyone else it hits fails, once per cone, charged to
       the player hit.
     # Journal ID 1309207 matches. Unbound Azerite (NPC 271787) are two or three per Ascent and share actor
-    # IDs, told apart by instance. 39 hits on 4 players over 6 pulls.
-    difficulties: [heroic]
+    # IDs, told apart by instance. 39 hits on 4 players over 6 pulls. Mythic: two per Ascent (25 over 9
+    # Ascents), 63 hits, 11 failures: 7 from one cone into the raid on pull 13 at 184 s.
+    difficulties: [heroic, mythic]
     ability_ids: [1309207]
     kind: avoidable
     failure: {rule: hits_on_non_tank, ms: 8000}
     cluster_window_ms: 2000
+    severity: medium
+
+  - id: amplified_resonance
+    name: Amplified Resonance
+    verified: false
+    description: >-
+      Unbound Azerite held close together empower each other, dealing more damage and taking less. Each time
+      an add gains it is a failure, charged to no one, so tanks bringing two adds together count two.
+    # Enemy buff 1309212 (journal ID) from the Mythic report's enemy Buffs data: both adds gain it at once
+    # (with 1309215, each naming the other add) and lose it when parted. 16 applications, 8 contacts, on 4 of
+    # the 7 pulls that reached stage two (pulls 5, 9, 10 and 14), lasting 1 to 6 s; none on the kill. The
+    # Heroic report has no enemy buffs, so Heroic is unchecked (follow-ups).
+    difficulties: [mythic]
+    ability_ids: [1309212]
+    kind: avoidable
+    failure: {rule: enemy_aura_applied}
     severity: medium
 
   - id: azerite_shardling
@@ -255,8 +315,9 @@ mechanics:
       Shardlings fixate on a player and their melee leaves a stacking bleed. No failure is counted.
     # Fixate 1313462 (journal 1313460) and Jagged Fists 1327922 (journal 1327918). 9 to 25 Shardlings (NPC
     # 273091) per Ascent. On the later pulls and the kill nearly every fixated player gets the bleed, which
-    # never passed 3 stacks, so neither aura_applied nor debuff_stacks_gt separates a mistake.
-    difficulties: [heroic]
+    # never passed 3 stacks, so neither aura_applied nor debuff_stacks_gt separates a mistake. Mythic: 111
+    # Shardlings over 9 Ascents, 166 fixates, Jagged Fists again never past 3 stacks.
+    difficulties: [heroic, mythic]
     ability_ids: [1313462, 1327922]
     kind: debuff
     severity: medium
@@ -265,8 +326,9 @@ damage_windows:
   - id: crystalline_rebound
     name: Crystalline Rebound
     # Rebound damage 1315744 (journal 1308615): four raid-wide pulses 2 s apart from 98 s, about 15M per
-    # occurrence; 9 occurrences. expected_defensive_cooldowns is a guess (follow-ups).
-    difficulties: [heroic]
+    # occurrence; 9 occurrences. expected_defensive_cooldowns is a guess (follow-ups). Mythic: the same
+    # pulses from 122 s (and 321 s), about 25M per occurrence; 9 occurrences.
+    difficulties: [heroic, mythic]
     ability_ids: [1315744]
     cluster_window_ms: 5000
     expected_defensive_cooldowns: 1
@@ -275,11 +337,11 @@ damage_windows:
     name: Crumbled Azerite
     # Crumbled Azerite 1315457 (journal 1315453) after each Descent: a damage-done buff that ticks on every
     # player every 2 s for 18 to 27 s (94M and 72M on the kill). 5 occurrences. expected_defensive_cooldowns
-    # is a guess (follow-ups).
-    difficulties: [heroic]
+    # is a guess (follow-ups). Mythic: 0.8M per tick before mitigation, 553M over 7 occurrences.
+    difficulties: [heroic, mythic]
     ability_ids: [1315457]
     cluster_window_ms: 5000
     expected_defensive_cooldowns: 1
 
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [heroic]}   # Azhemoth on the tanks, Shardlings on fixated players
+  - {ability_id: 1, name: Melee, difficulties: [heroic, mythic]}   # Azhemoth on the tanks, Shardlings on fixated players; Mythic adds the geodes

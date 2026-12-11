@@ -6,7 +6,7 @@ as for `docs/follow-ups.md` (`.claude/rules/docs.md`).
 
 | File | Covers |
 |---|---|
-| [53540-azhemoth.md](53540-azhemoth.md) | Azhemoth: Heroic |
+| [53540-azhemoth.md](53540-azhemoth.md) | Azhemoth: Heroic, Mythic |
 | [53541-kethrezar_oblivions_grasp.md](53541-kethrezar_oblivions_grasp.md) | Keth'rezar, Oblivion's Grasp: Heroic |
 | [53542-forgewatcher_eccutus.md](53542-forgewatcher_eccutus.md) | Forgewatcher Eccutus: Heroic |
 | [53543-vixilath.md](53543-vixilath.md) | Vixilath: Heroic |
@@ -25,14 +25,17 @@ as for `docs/follow-ups.md` (`.claude/rules/docs.md`).
   they digest with these files.
 - **More stored pulls.** The 42 Heroic pulls of `mzYRfPraFW94Xh2N` are stored under encounter IDs 53544 to 53546
   and 53549.
-- **No boss actor on the first report.** `26GPx4n7ChL9K8Tp` marks no actor as a boss, still so when rechecked on
-  2026-12-04, so in the first four files `boss_cast`, `boss_aura_applied` and `boss_hp_below` triggers never fire
-  and digests have no aggro section. `mzYRfPraFW94Xh2N` flags every boss. Recheck the first four bosses' phases on
-  a report that flags them.
-- **PTR data.** Every file is drafted from Heroic PTR logs of build 12.2.0 (`26GPx4n7ChL9K8Tp`,
-  `mzYRfPraFW94Xh2N`) and the 12.2.0.71269 Dungeon Journal. Recheck every entry against live logs: tuning, timings
-  and spell IDs may change before release.
+- **Mythic pulls.** The 49 Mythic pulls of `AycmtXxBFHk8V1Gz` (20 players) are stored under encounter IDs 53540 to
+  53543, with every enemy cast and buff fetched. The other four bosses were not
+  tested on Mythic.
+- **No boss actor on the first report.** `26GPx4n7ChL9K8Tp` marks no actor as a boss, so on its Heroic pulls
+  `boss_cast`, `boss_aura_applied` and `boss_hp_below` triggers never fire and digests have no aggro section.
+  `mzYRfPraFW94Xh2N` and `AycmtXxBFHk8V1Gz` flag every boss; the first four files' phase triggers fire as intended
+  on the Mythic pulls.
+- **PTR data.** Every file is drafted from PTR logs of build 12.2.0: Heroic from `26GPx4n7ChL9K8Tp` and
+  `mzYRfPraFW94Xh2N` with the 12.2.0.71269 Dungeon Journal, Mythic from `AycmtXxBFHk8V1Gz` with the 12.2.0.71371
+  journal. Recheck every entry against live logs: tuning, timings and spell IDs may change before release.
 - **Xal'atath has no encounter file.** She (journal encounter 3547) was not tested on the PTR, so no logs exist to
   draft her from. Draft her file from the first logs that include her, live or PTR.
-- **Journal text.** The full journal text is kept under `KHADBOT_DATA_DIR/journal/12.2.0.71269/` while the files are
-  drafted (`docs/game-art.md`, "Game client data and Blizzard's terms"); delete it once they are.
+- **Journal text.** The full journal text is kept under `KHADBOT_DATA_DIR/journal/12.2.0.71269/` and
+  `.../12.2.0.71371/` while the files are drafted (`docs/game-art.md`, "Game client data and Blizzard's terms"); delete it once they are.

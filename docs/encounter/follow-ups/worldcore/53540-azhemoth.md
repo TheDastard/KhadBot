@@ -1,4 +1,4 @@
-# Azhemoth (53540), Heroic
+# Azhemoth (53540), Heroic, Mythic
 
 `config/encounters/60-the_worldcore_ptr/53540-azhemoth.yaml`: first pass from PTR logs and the journal, awaiting review;
 12 Heroic pulls of `26GPx4n7ChL9K8Tp` (fights 1 to 12, kill 12). Every pull has coverage `full` and no
@@ -28,8 +28,18 @@ Rupturing Spikes eruption 7 (all on the kill), Radiant Blast 3 (0).
 - **Damage windows.** `expected_defensive_cooldowns: 1` on Crystalline Rebound and Crumbled Azerite is a guess.
   Earthfracture Stomp, the largest damage source, ticks every 3 s for 30 s with Stomps 32 s apart, so it never
   forms a separate window occurrence.
-- **Unseen in the logs**: Amplified Resonance (1309212) and Unbound Echoes (1329348, Heroic) are buffs on the
-  adds, and Buffs are fetched for friendlies only; Aerial Aegis (1311489) likewise. Crystalized Crust (1309281)
-  never appears. Azerite Shardling bleeds have no rule: nearly every fixated player gets Jagged Fists on the later
-  pulls, never past 3 stacks.
-- **Mythic-only, no entry**: Explosive Geode, Splintering Shield (1328249), Explode (1328247).
+- **Unseen in the Heroic logs**: the adds' buffs, since this report fetched friendly Buffs only; Crystalized Crust
+  (1309281) never appears. Shardling bleeds have no rule: nearly every fixated player gets Jagged Fists, never past 3.
+
+Mythic: first pass from PTR logs and the journal, awaiting review; 13 pulls of `AycmtXxBFHk8V1Gz` (fights 2 to 6,
+8 to 14 and 16, kill 16; furthest wipe at 4%). Coverage `full`, no `phase_trigger_unmatched`; the `boss_cast`
+triggers fire here. Failures (kill in brackets): Radiant Deluge 40 (3), Fractured Earth 39 (1), Amplified
+Resonance 16 (0), Explode 14 (0), Radiant Blast 11 (1), Bonecrumble Slam 5 (0), Collision 4 (0), Descent 2 (1).
+
+- **Explode misses two blasts**: on pulls 11 and 12 a geode exploded at 108 s (18 and 14 deaths) with no cast row,
+  so `not_interrupted` counts 14 of 16. Counting blasts needs a rule telling the 2.64M hit from the DoT (1328247).
+- **Amplified Resonance** (1309212) counts both adds per contact: 16 applications are 8 contacts. Check Heroic once
+  a Heroic report with enemy Buffs exists.
+- **Unregistered Mythic buffs**: Mounting Resonance (1327985) stacks on Azhemoth after each Descent (Slam rises
+  from 2.64M to 2.91M); Unbound Echoes on the adds is 1329365 (journal 1329348), up to 3 stacks, unexplained by
+  the journal. Aerial Aegis (1311489) is not logged even with enemy Buffs.
