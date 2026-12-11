@@ -1,4 +1,4 @@
-# Vixilath (53543), Heroic
+# Vixilath (53543), Heroic, Mythic
 
 `config/encounters/60-the_worldcore_ptr/53543-vixilath.yaml`: first pass from 11 PTR wipes and the journal, awaiting
 review; no kill. 11 Heroic pulls of `26GPx4n7ChL9K8Tp` (fights 27 to 37). Furthest progress: Vixilath at 56% (pull
@@ -51,3 +51,21 @@ Collision 7, Void Eruption 1.
 - **ID mismatches** with the journal: Omega Beam blasts 1323976 (journal 1308394 is the frontal), Unstable Energy
   debuffs 1324208, 1324212 and 1324214 (journal 1307616), carried munitions 1309276, 1309278, 1309262 (journal
   1308949, 1309014, 1309011), Colossal Titanshell on players 1335081 (journal 1308577), Frantic Leap hit 1312521.
+
+Mythic: first pass from PTR logs and the journal, awaiting review. 12 pulls of `AycmtXxBFHk8V1Gz` (fights 46 to 57),
+no kill; furthest Vixilath at 60% (pull 57, 242 s). Coverage `full`, no `phase_trigger_unmatched`. Failures: Void
+Spit 116, Omega Beam 105, Cosmic Miasma 70, Cosmic Threads 68, Omega Beam frontal 56, Colossal Titanshell 19, Void
+Eruption 13, Cosmic Collision 9, Voidclaw Slam 7, The Oracle's Berserk 6, Volatile Detonation 5.
+
+- **Never reached on Mythic**: Vixilath below 60%, a third Omega Beam or a third Oracle visit.
+- **The Oracle's visits** (23 s and 191 s) have no phase: `boss_*` triggers need the boss actor and he is a plain
+  NPC. His retreat health is unresolved in the journal; the logs show him leaving 18 to 27 s after Whispers of
+  Fate begins (8 of 16 visits, 2 just after a Berserk), and Berserk (26662, a generic ID) 24.6 to 25.7 s after it
+  on 6. If Vixilath has a hard enrage under 26662, `oracle_berserk` counts it too.
+- **Cosmic Threads** charges every hit (`any_hit`); 14 of 68 hit one tank. Check whether tanks can avoid them.
+- **Omega Beam frontal on Mythic**: pull 50 charges 14 players hit beside a living tank; check for a turning beam.
+- **Cosmic Collision** keeps `soak_count_lt: 10` for 20 players: 6 of 7 lethal impacts were shared by 8 or fewer,
+  one by 15. Revisit with a Mythic plan.
+- **Canister lost to Dark Force**: pulls 47 and 49 wiped to the first beam after a Dark Force hit the canister's
+  carrier; the same carry-drop timing keeps `hit_while_aura` from charging it.
+- **Damage windows**: Shuddering Tremor's `expected_defensive_cooldowns: 1` is a guess.

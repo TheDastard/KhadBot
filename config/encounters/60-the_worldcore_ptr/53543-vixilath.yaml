@@ -9,12 +9,21 @@
 # existed when it was drafted, so every rule and threshold here is a judgement on the logs, to be checked
 # once guides and kills exist.
 #
+# Mythic: first pass from 12 Mythic pulls of 20 players in AycmtXxBFHk8V1Gz (fights 46 to 57, about 29
+# minutes, no kill) and the 12.2.0.71371 journal, whose Vixilath text differs from 12.2.0.71269 only in
+# wording and in marking the Winged Horror Heroic and Mythic. Five pulls wiped to the first Omega Beam (46.2 to
+# 47.9 s), four to attrition between 171 and 202 s, and three reached the second (215 s) and died in or
+# after it; the furthest got Vixilath to 60% (pull 57, 242 s). This report flags the boss, so its digests have boss health and aggro. Mythic adds The
+# Oracle (NPC 278709), who arrives at 23 s and again at 191 s, and Shuddering Tremor. "Mythic:" comments give
+# counts over these 12 pulls.
+#
 # Ability IDs are the ones WarcraftLogs records, which are often not the journal's spell IDs (Omega Beam's
 # blasts, Unstable Energy's debuffs, the carried munitions and the shell that hits players differ; the
 # comments give both). Entries list the difficulties they have been checked on.
 #
 # Failures are charged to the player hit, except Volatile Detonation (per_cluster, blamed on nobody),
-# Cosmic Collision (soak_count_lt) and Void Spit (not_interrupted), which charge no one.
+# Cosmic Collision (soak_count_lt), Void Spit (not_interrupted) and The Oracle's Berserk
+# (enemy_aura_applied), which charge no one.
 encounter_id: 53543
 # WCL's PTR encounter ID; the journal gives 3543, likely the live ID (follow-ups, raid-wide).
 name: Vixilath
@@ -24,11 +33,13 @@ file_version: 1
 # One stage: neither the journal nor WarcraftLogs lists any. Vixilath runs one loop from the pull: Unstable
 # Energy at 7 s, Voidclaw Slam at 9 s and every 20 s, Cosmic Collision at 22 s and every 42 s, Unstable
 # Energy every 37 s after the first; Omega Beam whenever his energy fills (cast at 47 s, then 215 to 221 s).
-# The Titanstrike Cannons open at about 21 s, 98 s, 188 s and 266 s.
+# The Titanstrike Cannons open at about 21 s, 98 s, 188 s and 266 s. Mythic runs the same loop (Omega Beam at
+# 46.2 to 47.9 s and 215 s); The Oracle's visits are not a stage, since no trigger can see an NPC that is not
+# the boss arrive (follow-ups).
 phases:
   - id: p1
     name: Vixilath
-    difficulties: [heroic]
+    difficulties: [heroic, mythic]
     start: {trigger: pull}
 
 mechanics:
@@ -43,7 +54,10 @@ mechanics:
     # 15 beams, 122 killing blows. The 8 beams with no canister fired before them wiped the raid (pulls
     # 27, 28, 29, 31 and 34 at 47 s; 30, 32 and 35 at about 218 s) and charge every player hit: 157 of the
     # 177 failures. The 7 covered beams were survived, with 1 to 6 players outside the zone (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 15 beams, 105 failures. The five first beams that wiped had no zone or a late one: pulls 47 and
+    # 49 lost the canister to a Dark Force hit on its carrier, 48 and 52 dropped it with no zone, and on 46
+    # the raid entered the zone up to 3 s into the beam (12 failures). The other beams charge 0 to 6 players.
+    difficulties: [heroic, mythic]
     ability_ids: [1308392, 1323976]
     kind: avoidable
     failure: {rule: hit_without_aura, aura_ids: [1308611]}
@@ -56,10 +70,12 @@ mechanics:
     description: >-
       The beam itself, aimed ahead of Vixilath and taken by his tank. Anyone else it hits fails, once per
       beam, charged to the player hit.
-    # Frontal 1308394 (journal ID), hit and debuff. One tank takes all 20 ticks (Bentwo, Pjer on pull 37);
+    # Frontal 1308394 (journal ID), hit and debuff. One tank takes all 20 ticks (another on pull 37);
     # 45 failures: 0 to 6 other players per beam, but 17 on pull 36. 16 killing blows. The boss stops
     # swinging 8 s before the beam, so the aggro look-back is 20 s.
-    difficulties: [heroic]
+    # Mythic: 56 failures, 0 to 14 a beam. The high ones need a look (follow-ups): on 46 (13) they follow the
+    # tank's death mid-beam, on 50 (14) players were hit beside a living tank.
+    difficulties: [heroic, mythic]
     ability_ids: [1308394]
     kind: avoidable
     failure: {rule: hits_on_non_tank, ms: 20000}
@@ -73,7 +89,8 @@ mechanics:
     # The zone's aura on players, 1308611 (journal 1308611 for the aura; 1308949 is the journal's munition).
     # 334 applications on 6 pulls, about 11 s each, applied 1 to 11 s before the beam. It also logs 10
     # zero-damage hits.
-    difficulties: [heroic]
+    # Mythic: 400 applications on 8 pulls.
+    difficulties: [heroic, mythic]
     ability_ids: [1308611]
     kind: debuff
     severity: low
@@ -88,7 +105,8 @@ mechanics:
     # Damage 1308564 (the journal's aura is 1308563) from the two Titanstrike Cannons (NPC 268255,
     # instances 1 and 2). 23 vents, open 8 to 29 s; 28 s looks like the cap, reached by 11. 12 killing
     # blows. How long a vent stays open is the raid's failure, which no rule counts yet (follow-ups).
-    difficulties: [heroic]
+    # Mythic: same ID; the cannons are logged as pets (actor 192).
+    difficulties: [heroic, mythic]
     ability_ids: [1308564]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -101,7 +119,8 @@ mechanics:
     # Carrier auras from the Munitions Cache, logged with the carrier as source: Aegisguard Canister
     # 1309276, Colossal Titanshell 1309278 and Realmbreaker Round 1309262 (the journal's munitions are
     # 1308949, 1309014 and 1309011). 46 carries, 1 to 60 s each.
-    difficulties: [heroic]
+    # Mythic: 42 carries.
+    difficulties: [heroic, mythic]
     ability_ids: [1309276, 1309278, 1309262]
     kind: debuff
     severity: low
@@ -111,7 +130,8 @@ mechanics:
     verified: false
     description: "DoT on a player who used a cache or cannon, barring them from using another."
     # Debuff 1308923 (journal ID) and its DoT 1308924. 68 applications on 10 pulls.
-    difficulties: [heroic]
+    # Mythic: 75 applications.
+    difficulties: [heroic, mythic]
     ability_ids: [1308923, 1308924]
     kind: debuff
     severity: low
@@ -126,7 +146,9 @@ mechanics:
     # detonations on 8 pulls, 8 to 26 players hit each, 3 killing blows. 3 followed a Dark Force hit on
     # the carrier; the rest came with no recorded hit on the carrier, so an Umbral Formation collision or
     # expiry (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 5 detonations (pulls 47, 49, 50, 52, 56), 2 killing blows; on 47 and 49 a Dark Force hit the
+    # canister carrier 1 to 36 ms after the carry dropped, and the raid then wiped to the beam.
+    difficulties: [heroic, mythic]
     ability_ids: [1312103]
     kind: avoidable
     failure:
@@ -143,7 +165,8 @@ mechanics:
       player hit fails, charged to that player.
     # 1335081 (the journal's shell is 1308577), from the Environment: 14 hits on 6 players over 4 pulls,
     # 8 of them with the vulnerability debuff.
-    difficulties: [heroic]
+    # Mythic: 19 hits on 7 players over 9 pulls, 1 to 4 a pull.
+    difficulties: [heroic, mythic]
     ability_ids: [1335081]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -156,7 +179,8 @@ mechanics:
     description: "Fired Realmbreaker Round: a raid-wide hit, knock-back and DoT that lets players break Umbral Formations."
     # Hit 1308621 (journal ID) from the Environment and Destabilize 1310059 (journal ID) from the cannons.
     # Fired once on pulls 30, 32 and 33 (121 to 131 s); each cleared most formations (umbral_formation).
-    difficulties: [heroic]
+    # Mythic: fired once at 113 to 125 s on pulls 51 and 53 to 57; Destabilize killed 2 on pull 51.
+    difficulties: [heroic, mythic]
     ability_ids: [1308621, 1310059]
     kind: unavoidable
     severity: low
@@ -170,7 +194,8 @@ mechanics:
     # largest damage source (764M, 28 killing blows). Pulses per player rise from 22 per 20 s at 20 s to
     # 151 on pull 35, which fired no Realmbreaker Round; the pulls that fired one dropped back to 14 to 42
     # (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 877M, 25 killing blows; on Mythic each formation destroyed also sets off a Shuddering Tremor.
+    difficulties: [heroic, mythic]
     ability_ids: [1307527, 1307586]
     kind: unavoidable
     cluster_window_ms: 2000
@@ -183,7 +208,8 @@ mechanics:
     description: "6 s DoT on two or three players that ends in a Void Eruption and a new Umbral Formation."
     # Cast 1307616 (journal ID), the DoT 1307622 and the debuffs 1324208 (2 players, first cast),
     # 1324212 (3 players after) and 1324214 (4 players, 232 s on pull 33), none of them in the journal.
-    difficulties: [heroic]
+    # Mythic: same IDs and counts (2 players first, 3 after, 4 once at 231 s).
+    difficulties: [heroic, mythic]
     ability_ids: [1307616, 1307622, 1324208, 1324212, 1324214]
     kind: debuff
     severity: low
@@ -197,7 +223,8 @@ mechanics:
     # Journal ID 1308081 (1307630 in the journal is the trigger). 39 eruptions, 113 hits: 93 on carriers,
     # 20 on bystanders. The carrier's own burst lands 1 to 31 ms after the debuff ends, so hit_without_aura
     # would charge almost every carrier; only double hits are counted (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 131 hits, 13 failures over 6 pulls.
+    difficulties: [heroic, mythic]
     ability_ids: [1308081]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 1}
@@ -214,7 +241,9 @@ mechanics:
     # Cast and marker 1308158 (journal ID) and the impact 1308353 (journal ID), about 12M before the
     # split. 32 impacts, 23 killing blows: 21 shared by 13 to 23 players, none of them lethal; 11 by 1 to
     # 12 players, 7 of them lethal. Fewer than 10 counts 7 impacts; the line is a guess (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 33 impacts on 20 players, 9 shared by fewer than 10. 7 were lethal: 6 shared by 1 to 8 players
+    # (1 to 5 deaths each) and one by 15. The line is kept for the smaller raid (follow-ups).
+    difficulties: [heroic, mythic]
     ability_ids: [1308158, 1308353]
     kind: soak
     failure: {rule: soak_count_lt, value: 10}
@@ -229,7 +258,8 @@ mechanics:
       occurrence stayed in: a failure charged to that player.
     # Journal ID 1308363 matches (hit and debuff). Ticks every 1 s. Per player and occurrence (2 s
     # window), 226 of 477 runs are one tick and 134 two; more than two is the guessed line (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 293 per-player runs, 152 one tick and 71 two; 70 failures, 23 on pull 50 (5 deaths to it).
+    difficulties: [heroic, mythic]
     ability_ids: [1308363]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 2}
@@ -247,7 +277,8 @@ mechanics:
     # 19.5 to 22 s while Slams come every 20 s. 12 failures over 70 Slams: 6 refreshed the debuff and 6
     # landed 0 to 2 ms before it expired (follow-ups). The debuff is logged after the hit that applies it,
     # so a swap is not charged.
-    difficulties: [heroic]
+    # Mythic: Slams every 19.6 s, 7 failures over 76 Slams.
+    difficulties: [heroic, mythic]
     ability_ids: [1307463, 1307469, 1307480]
     kind: debuff
     failure: {rule: hit_while_aura, aura_ids: [1307480]}
@@ -263,7 +294,9 @@ mechanics:
       failure, charged to no one.
     # Journal ID 1312261 matches (cast, hit and DoT). Winged Horrors (NPC 270849) arrive from 31 to 41 s,
     # 2 to 12 per pull. 213 casts begun, 52 interrupted, 130 completed; 26 killing blows.
-    difficulties: [heroic]
+    # Mythic: 234 casts begun, 116 completed (the failures), 19 killing blows; Winged Horrors also come as
+    # NPC 276341 from 21 s.
+    difficulties: [heroic, mythic]
     ability_ids: [1312261]
     kind: interrupt
     failure: {rule: not_interrupted}
@@ -278,7 +311,8 @@ mechanics:
     # Journal ID 1312407 matches; no cast is logged. 40 hits on 14 players over 10 pulls; 3 hit carriers
     # and each set off a Volatile Detonation, but the carry aura is removed 20 ms before the hit, so
     # hit_while_aura on it never fires (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 92 hits, 2 on canister carriers (pulls 47 and 49) that cost the raid the first beam.
+    difficulties: [heroic, mythic]
     ability_ids: [1312407]
     kind: unavoidable
     cluster_window_ms: 1000
@@ -291,7 +325,8 @@ mechanics:
     # Cast and stun 1312506 (journal ID) and the hit 1312521. Voidbound Burrowers (NPC 270850; 276338 on
     # pull 27 only) arrive from 34 to 73 s, up to 26 per pull. 15 leaps, 28 hits; none on a carrier, so no
     # failure (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 50 leaps, 89 hits; Burrowers also come as NPC 276338 from 19 s.
+    difficulties: [heroic, mythic]
     ability_ids: [1312506, 1312521]
     kind: debuff
     cluster_window_ms: 1000
@@ -302,20 +337,90 @@ mechanics:
     verified: false
     description: "A Voidbound Burrower's claw on the player it is attacking. It is not counted as a failure."
     # Journal ID 1326911 matches. 154 casts, 142 hits on 23 players, 7 killing blows.
-    difficulties: [heroic]
+    # Mythic: 131 casts, 7 killing blows.
+    difficulties: [heroic, mythic]
     ability_ids: [1326911]
     kind: unavoidable
     severity: low
+
+  # -- Mythic only -----------------------------------------------------------------------------
+  - id: shuddering_tremor
+    name: Shuddering Tremor
+    verified: false
+    description: >-
+      Raid-wide quake each time an Umbral Formation is destroyed, so a Realmbreaker Round that clears several
+      lands several at once. It is not counted as a failure.
+    # Journal ID 1327510 matches, from Vixilath. 1,298 hits of 132k before mitigation on the 6 pulls that
+    # fired a Realmbreaker Round, in 1 to 4 bursts within 11 s from 115 to 133 s; 2 killing blows (pull 51).
+    difficulties: [mythic]
+    ability_ids: [1327510]
+    kind: unavoidable
+    cluster_window_ms: 4000
+    severity: medium
+
+  - id: whispers_of_fate
+    name: Whispers of Fate
+    verified: false
+    description: >-
+      Raid-wide damage every 3 s while The Oracle is present, six times as strong once he goes berserk. It is
+      not counted as a failure.
+    # The Oracle (NPC 278709) casts Void Shell (1327373, journal ID; no aura is logged) at 23.0 s and 191 s,
+    # gains the Whispers aura (1327501, journal ID) 5 to 6 s later, and its pulses (1327502, journal ID) hit
+    # everyone for 79k before mitigation, 476k after his Berserk. 1,910 hits, 11 killing blows. The aura
+    # ends when he retreats: on 8 of the 16 visits, 18 to 27 s after it began.
+    difficulties: [mythic]
+    ability_ids: [1327373, 1327501, 1327502]
+    kind: unavoidable
+    cluster_window_ms: 4000
+    severity: medium
+
+  - id: oracle_berserk
+    name: The Oracle's Berserk
+    verified: false
+    description: >-
+      The Oracle goes berserk when the raid has not driven him off in time, multiplying his damage. Each
+      Berserk is a failure, charged to no one.
+    # A buff on The Oracle (26662, a generic Berserk ID, cast and applied by him only), 24.6 to 25.7 s after
+    # his Whispers aura: 6 in 6 of 12 pulls (46, 49, 51, 52 and 53 on his first visit, 57 on his second).
+    # On 51 and 53 he retreated 1.2 s later. The journal gives his retreat health as an unresolved value.
+    difficulties: [mythic]
+    ability_ids: [26662]
+    kind: unavoidable
+    failure: {rule: enemy_aura_applied}
+    severity: high
+
+  - id: cosmic_threads
+    name: Cosmic Threads
+    verified: false
+    description: >-
+      Strands of cosmic energy The Oracle lays on the ground; each player who touches one fails, charged to
+      that player.
+    # Cast and Oracle aura 1327370 (journal ID), hits 1327382: single hits of 529k before mitigation, 3.17M
+    # after his Berserk. 68 hits on 19 players, 2 to 11 a pull; 14 on one tank. 5 killing blows.
+    difficulties: [mythic]
+    ability_ids: [1327370, 1327382]
+    kind: avoidable
+    failure: {rule: any_hit}
+    severity: medium
 
 damage_windows:
   - id: omega_beam
     name: Omega Beam
     # Blasts 1323976 every 0.5 s for 10 s; a 2 s window keeps one beam as one occurrence. 15 occurrences.
-    # expected_defensive_cooldowns is a guess (follow-ups).
-    difficulties: [heroic]
+    # expected_defensive_cooldowns is a guess (follow-ups). Mythic: 15 occurrences.
+    difficulties: [heroic, mythic]
     ability_ids: [1323976]
     cluster_window_ms: 2000
     expected_defensive_cooldowns: 1
 
+  - id: shuddering_tremor
+    name: Shuddering Tremor
+    # The quakes after a Realmbreaker Round: 1 to 4 bursts within 11 s, about 11 hits of 132k a player.
+    # expected_defensive_cooldowns is a guess (follow-ups).
+    difficulties: [mythic]
+    ability_ids: [1327510]
+    cluster_window_ms: 4000
+    expected_defensive_cooldowns: 1
+
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [heroic]}   # Vixilath on the tanks, Burrowers on their targets
+  - {ability_id: 1, name: Melee, difficulties: [heroic, mythic]}   # Vixilath on the tanks, Burrowers on their targets
