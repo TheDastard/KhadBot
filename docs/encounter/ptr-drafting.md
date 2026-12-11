@@ -77,7 +77,8 @@ Measured on the Worldcore's first two Heroic testing nights (`26GPx4n7ChL9K8Tp` 
   is wrong or untestable, and the follow-ups say which.
 - Each raid has a follow-ups file in `docs/encounter/follow-ups/` with a raid-wide section (PTR IDs, stored pulls,
   boss flag, data sources, journal text) and one section per boss: a status line with per-rule failure counts, then
-  one bullet per open question.
+  one bullet per open question. A raid's file that passes the doc size limit is split into a folder: a README
+  with the raid-wide section and one file per boss (`docs/encounter/follow-ups/worldcore/`).
 - A new raid gets a `raid` commit sub-tag (`.claude/rules/git-commits.md`) whose path is the PTR folder.
 
 ## When the raid goes live

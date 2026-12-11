@@ -1,8 +1,8 @@
 # KhadBot follow-ups
 
 Open work that is not a plan task yet. One item per gap, deleted in the commit that fixes it or decides against
-it (`.claude/rules/docs.md`). Encounter-specific items live in `docs/encounter/follow-ups/`, one file per raid,
-under the encounter's heading, which the encounter file's header comment points to. Decisions and their reasons
+it (`.claude/rules/docs.md`). Encounter-specific items live in `docs/encounter/follow-ups/`, one file (or folder) per
+raid, under the encounter's heading, which the encounter file's header comment points to. Decisions and their reasons
 are in `docs/decisions/`.
 
 Current track: the hosted service ([work plan](https://claude.ai/artifact/KaomaNz2SSroTk45DSy9zv)), then the web
