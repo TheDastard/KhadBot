@@ -212,10 +212,13 @@ jobs:
       - uses: astral-sh/setup-uv@v10.3.0
       # Installs Node and pnpm at the versions mise.toml pins; pnpm audit reads only the lockfile.
       - uses: jdx/mise-action@v5
+      # Three orjson advisories are skipped until a release fixes them (3.13.0, the latest, is affected):
+      # PYSEC-2026-4403, 4405 and 4406. docs/follow-ups.md tracks removing the skips.
       - name: Python, shipped extras
         run: |
           uv export --locked --all-extras --no-extra dev --no-emit-project --no-hashes -o "$RUNNER_TEMP/ship.txt"
-          uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/ship.txt" --no-deps --disable-pip --progress-spinner off
+          uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/ship.txt" --no-deps --disable-pip --progress-spinner off \
+            --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
       - name: Python, all extras with dev tooling (report only)
         continue-on-error: true
         run: |
