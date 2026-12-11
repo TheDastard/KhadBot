@@ -160,6 +160,8 @@ tags:
       - tests/golden/storage/**
       - scripts/data/compress_raw_pages.py
       - tests/unit/scripts/data/test_compress_raw_pages.py
+      - scripts/data/copy_blobs.py
+      - tests/unit/scripts/data/test_copy_blobs.py
   config:
     description: App config (config.py), .env.example and environment variables
     paths:

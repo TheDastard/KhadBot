@@ -90,6 +90,15 @@ Why the rest is safe to delete: the usage ledger's `job_id` is `ON DELETE SET NU
 
 The prune has no command of its own; to run it sooner, change `KHADBOT_PRUNE_CRON` and restart a worker.
 
+## Copying a local data directory into the bucket
+
+    uv run python scripts/data/copy_blobs.py --from .khadbot_data --dry-run
+    uv run python scripts/data/copy_blobs.py --from .khadbot_data [--prefix events/] [--overwrite]
+
+Run it from a checkout (it is not in the image) with the bucket's `KHADBOT_STORAGE=s3`, `KHADBOT_S3_*` and `AWS_*` variables set. It reads every key through the local store (`local_blob_store`, so old uncompressed raw pages are read too) and writes it through `default_blob_store()`, which stores `raw/` as `.zst` as the pipeline does; a plain upload of the directory would leave the raw pages without the suffix, invisible to the store. Files at the top of the directory (`khadbot.sqlite`, the local findings) are not blobs and are left out; findings are not migrated.
+
+A key the bucket already holds with the same content is skipped, so a stopped copy resumes when run again; `--overwrite` writes every key. `--dry-run` reads both sides, lists each key it would copy and prints the counts and bytes. `--prefix` copies only keys starting with it. It prints progress every 100 keys and a summary, deletes nothing on either side, and exits 1 if any key failed (each is printed as `FAILED <key>`) and 2 for a bad argument or no bucket. A copy is a new object, so lifecycle rules count a copied `raw/` or `annotated/` key's age from the copy, not from the original fetch; it gets one more full retention period.
+
 ## Usage ledger and observability
 
 ### The usage ledger
