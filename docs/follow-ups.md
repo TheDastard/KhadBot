@@ -143,8 +143,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Storage and read models
 
-- **Read-model query plans not captured.** Run `pytest tests/integration/hosted -m hosted -s -k query_plans` on a
-  seeded database and check progression uses `pulls_encounter`.
 - **Read-model equality runs on SYNTH01 only in CI** (no LFS in the `hosted` job).
 
 ## Hosted API

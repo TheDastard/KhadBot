@@ -323,7 +323,10 @@ report. The API's unit tests give `create_app(read_source=...)` a `SqlSource` ov
 `queries.progression(conn, encounter_id, difficulty)` returns, per night (one report) in start order, the pulls,
 kills and best boss health (0 with a kill), and each failed mechanic's failures and pulls failed. It reads
 `pulls` through `pulls_encounter (encounter_id, difficulty, report_code)` and the child tables through their
-primary keys, which start with `(report_code, fight_id)`.
+primary keys, which start with `(report_code, fight_id)`. `pytest tests/integration/hosted -m hosted -s -k
+query_plans` prints each read's plan. On the fixture reports (a few rows a table) the planner scans the tables
+sequentially; with sequential scans disabled, progression's plan is an index scan on `pulls_encounter` matching
+`encounter_id` and `difficulty`, so the index is in place for when tables are large enough to prefer it.
 
 ## What invalidates what
 
