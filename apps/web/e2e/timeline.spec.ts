@@ -139,6 +139,82 @@ test("a mechanic marker's tooltip names who failed in its cluster", async ({ pag
   await expect(tip.locator("a, button")).toHaveCount(0);
 });
 
+type TimelineCast = {
+  t_ms: number;
+  ref: string;
+  caster: string;
+  category: string;
+  target: string;
+  recipient: string | null;
+};
+type TimelineBody = { cooldowns: TimelineCast[]; deaths: Array<{ ref: string; name: string; after_cutoff: boolean }> };
+
+async function timelineBody(page: import("@playwright/test").Page): Promise<TimelineBody> {
+  const res = await page.request.get(`${HOSTED_API}/v1/reports/${CODE}/pulls/${FIGHT}/timeline`);
+  expect(res.status()).toBe(200);
+  return (await res.json()) as TimelineBody;
+}
+
+/** How far the chart's scroll box overflows sideways, px: a label past the right edge makes it scroll. */
+const sidewaysOverflow = (page: import("@playwright/test").Page) =>
+  page
+    .getByRole("group", { name: "Timeline markers" })
+    .evaluate((g) => {
+      const box = g.closest(".overflow-x-auto") as HTMLElement;
+      return box.scrollWidth - box.clientWidth;
+    });
+
+test("the cooldown lanes draw each group, the toggles add rows, and nothing runs past the right edge", async ({
+  page,
+}) => {
+  const body = await timelineBody(page);
+  const is = (category: string, target: string) => (c: TimelineCast) => c.category === category && c.target === target;
+  await open(page);
+  await expect(page.locator("[data-group='raid']")).toHaveCount(body.cooldowns.filter(is("defensive", "raid")).length);
+  await expect(page.locator("[data-group='external']")).toHaveCount(
+    body.cooldowns.filter(is("defensive", "external")).length,
+  );
+  await expect(page.getByTestId("offensive-strip")).toBeVisible();
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(1);
+
+  await page.getByRole("button", { name: "Offensive per player" }).click();
+  await expect(page.locator("[data-offensive-row]")).toHaveCount(
+    new Set(body.cooldowns.filter((c) => c.category === "offensive" && c.target !== "raid").map((c) => c.caster)).size,
+  );
+  await page.getByRole("button", { name: "Every player's personals" }).click();
+  await expect(page.locator("[data-personal-label]")).toHaveCount(
+    new Set(body.cooldowns.filter(is("defensive", "personal")).map((c) => c.caster)).size,
+  );
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(1);
+});
+
+test("a selected death dims what it doesn't link to and shows the player's personals; closing clears both", async ({
+  page,
+}) => {
+  const body = await timelineBody(page);
+  const withPersonals = new Set(
+    body.cooldowns.filter((c) => c.category === "defensive" && c.target === "personal").map((c) => c.caster),
+  );
+  const death = body.deaths.find((d) => !d.after_cutoff && withPersonals.has(d.name))!;
+  expect(death, "a death before the cutoff of a player with personals").toBeDefined();
+  await open(page);
+  // By CSS, not role: while the modal detail window is open the page behind it is out of the accessibility tree.
+  const group = page.locator("[role='group'][aria-label='Timeline markers']");
+  await expect(group).not.toHaveAttribute("data-linking");
+
+  await page.locator(`[data-marker="${death.ref}"]`).click();
+  await expect(page.getByTestId("context-panel")).toBeVisible();
+  await expect(group).toHaveAttribute("data-linking", "");
+  await expect(page.locator(`[data-personal-label="${death.name}"]`)).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("context-panel")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/ref=/);
+  await expect(group).not.toHaveAttribute("data-linking");
+  await expect(page.locator(`[data-marker="${death.ref}"]`)).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("[data-personal-label]")).toHaveCount(0);
+});
+
 test("the timeline passes axe in both themes, with the events table open", async ({ page }) => {
   await page.goto(`${PULL}?t=420341-430341`);
   await expect(page.getByTestId("zoomed-events").locator("tbody tr").first()).toBeVisible();

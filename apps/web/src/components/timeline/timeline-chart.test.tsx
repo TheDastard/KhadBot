@@ -92,6 +92,32 @@ describe("TimelineChart keyboard", () => {
     expect(onSelect).toHaveBeenLastCalledWith(null);
   });
 
+  it("drops a click once the URL moves on, so closing the detail window clears the selection", () => {
+    const chart = (selectedRef: string | null) => (
+      <TooltipProvider>
+        <TimelineChart
+          code="T"
+          model={buildTimeline(data)}
+          durationMs={data.duration_ms}
+          cutoffMs={null}
+          phases={[]}
+          selectedRef={selectedRef}
+          zoom={null}
+          onSelect={vi.fn()}
+          onZoom={vi.fn()}
+          onZoomAround={vi.fn()}
+        />
+      </TooltipProvider>
+    );
+    const { rerender } = render(chart(null));
+    const death2 = () => screen.getByRole("button", { name: /^Death 2/ });
+    fireEvent.click(death2());
+    expect(death2().getAttribute("aria-pressed")).toBe("true");
+    rerender(chart(`${R}:death:2`)); // the URL catches up
+    rerender(chart(null)); // the detail window closes and clears the ref
+    expect(death2().getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("selects a mechanic marker with its cluster number, other markers with the ref alone", () => {
     const twoClusters: PullTimelineData = {
       ...data,

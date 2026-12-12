@@ -73,6 +73,11 @@ export interface CooldownMark extends MarkerBase {
   recipient: string | null;
   /** The row within its lane: packed for raid defensives, externals and rezzes; the caster's for offensive casts. */
   row: number;
+  /**
+   * Whether its text (`castText`) is drawn after the icon: only when it ends before the next cast in its row and before
+   * the pull's end at the narrowest track (`fitLabels`). Otherwise the icon stands alone and the tooltip names it.
+   */
+  showText: boolean;
   useN: number;
   useOf: number;
 }
@@ -203,8 +208,12 @@ export const CAST_ICON_PX = 20;
 const LABEL_CHAR_PX = 6.2;
 const LABEL_PAD_PX = 10;
 
-/** The text drawn after a packed cast: the caster, and the recipient for an external or a rez. */
-export function castText(c: Pick<CooldownMark, "group" | "caster" | "recipient">): string {
+/**
+ * The text drawn after a cast's icon: the spell for a personal (its row already names the player), the caster for a
+ * raid defensive, and the caster and recipient for an external or a rez.
+ */
+export function castText(c: Pick<CooldownMark, "group" | "caster" | "recipient" | "spell">): string {
+  if (c.group === "personal") return c.spell;
   return (c.group === "external" || c.group === "rez") && c.recipient ? `${c.caster} → ${c.recipient}` : c.caster;
 }
 
@@ -266,11 +275,26 @@ function castMark(c: CastIn, group: CastGroup, useN: number, useOf: number): Coo
     category: c.category,
     recipient: c.recipient,
     row: 0,
+    showText: true,
     useN,
     useOf,
     label: `${c.spell}, ${who}, ${formatClockTenths(c.t_ms)}${until}`,
     listText: `${c.spell}, ${on ? `${c.caster} → ${c.recipient}` : c.caster}`,
   };
+}
+
+/**
+ * Sets `showText` on each cast of one lane (given in time order, rows already set): its text is drawn only when the
+ * icon, tail and text end before the next cast in the same row starts and before the pull ends, measured at the
+ * narrowest track, so no two labels touch and none runs past the chart's right edge at any width.
+ */
+export function fitLabels(marks: readonly CooldownMark[], durationMs: number): void {
+  const nextInRow = new Map<number, number>();
+  for (let i = marks.length - 1; i >= 0; i--) {
+    const m = marks[i]!;
+    m.showText = castExtentEnd(m, durationMs) <= (nextInRow.get(m.row) ?? durationMs);
+    nextInRow.set(m.row, m.tMs);
+  }
 }
 
 function packLane(marks: CooldownMark[], durationMs: number): number {
@@ -279,6 +303,7 @@ function packLane(marks: CooldownMark[], durationMs: number): number {
     MAX_CAST_ROWS,
   );
   marks.forEach((m, i) => (m.row = rows[i]!));
+  fitLabels(marks, durationMs);
   return Math.max(1, ...rows.map((r) => r + 1));
 }
 
@@ -369,7 +394,10 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
   for (const c of of("personal").sort((a, b) => a.caster.localeCompare(b.caster))) {
     personals.set(c.caster, [...(personals.get(c.caster) ?? []), c]);
   }
-  for (const list of personals.values()) list.sort((a, b) => a.tMs - b.tMs);
+  for (const list of personals.values()) {
+    list.sort((a, b) => a.tMs - b.tMs);
+    fitLabels(list, timeline.duration_ms); // one row per player: every cast is in row 0
+  }
 
   const windows: WindowMark[] = timeline.windows.map((w) => {
     const name = w.name ?? humanize(w.window_id);

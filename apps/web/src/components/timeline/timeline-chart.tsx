@@ -326,6 +326,9 @@ export default function TimelineChart(props: TimelineChartProps) {
   const { code, model, durationMs, cutoffMs, phases, selectedRef: urlRef, zoom, onZoom, mechanics } = props;
   // A click or Escape shows at once; the URL catches up and then wins.
   const [local, setLocal] = useState<{ from: string | null; value: string | null } | null>(null);
+  // Once the URL moves off the value it had at the click (caught up, or changed elsewhere, as closing the detail
+  // window does), the URL wins for good: kept, the click would come back when the URL returned to that value.
+  if (local && local.from !== urlRef) setLocal(null);
   const selectedRef = local && local.from === urlRef ? local.value : urlRef;
   const [offensiveByCaster, setOffensiveByCaster] = useState(false);
   const [allPersonals, setAllPersonals] = useState(false);
@@ -470,7 +473,8 @@ export default function TimelineChart(props: TimelineChartProps) {
               aria-describedby="timeline-keys"
               onKeyDown={onKeyDown}
               data-linking={linked ? "" : undefined}
-              className={cn("pointer-events-none absolute inset-0", DIM_UNLINKED)}
+              // Clipped sideways: a marker or label at the pull's end would otherwise widen the scroll box.
+              className={cn("pointer-events-none absolute inset-0 overflow-x-clip", DIM_UNLINKED)}
             >
               <MarkerLayer
                 model={model}
@@ -541,7 +545,7 @@ const MarkerLayer = memo(function MarkerLayer({
         scale={scale}
         actions={actions}
         icon={icons?.[String(m.spellId)]}
-        text={castText(m)}
+        text={m.showText ? castText(m) : undefined}
       />
     ));
   return (
@@ -618,7 +622,7 @@ const PersonalLayer = memo(function PersonalLayer({
             scale={scale}
             actions={actions}
             icon={icons?.[String(m.spellId)]}
-            text={m.spell}
+            text={m.showText ? castText(m) : undefined}
           />
         ));
       })}

@@ -9,6 +9,7 @@ import {
   castGroup,
   castsForWindow,
   DEATH_GAP_FRACTION,
+  fitLabels,
   hiddenMarkers,
   MAX_DEATH_ROWS,
   humanize,
@@ -122,6 +123,38 @@ describe("buildTimeline", () => {
     expect(indexOfRef(model.ordered, `${R}:death:2`)).toBe(5);
     expect(indexOfRef(model.ordered, null)).toBe(-1);
     expect(indexOfRef(model.ordered, "nope")).toBe(-1);
+  });
+});
+
+describe("fitLabels", () => {
+  const model = (casts: Cast[]) => buildTimeline({ ...sample(), duration_ms: 600_000, cooldowns: casts });
+
+  it("drops the text of a cast whose label would reach the next cast in its row", () => {
+    // At 600 px for 600 s a px is a second: a personal's spell name runs about a minute past its cast.
+    const { personals } = model([
+      cast({ t_ms: 100_000, spell_id: 1, spell: "Shield Wall", caster: "A", target: "personal" }),
+      cast({ t_ms: 110_000, spell_id: 2, spell: "Last Stand", caster: "A", target: "personal" }),
+      cast({ t_ms: 300_000, spell_id: 3, spell: "Shield Wall", caster: "A", target: "personal" }),
+    ]);
+    expect(personals.get("A")!.map((m) => m.showText)).toEqual([false, true, true]);
+  });
+
+  it("drops the text that would run past the pull's end", () => {
+    const { raid } = model([
+      cast({ t_ms: 100_000, spell_id: 1, caster: "Mekerakesh" }),
+      cast({ t_ms: 595_000, spell_id: 2, caster: "Mekerakesh" }),
+    ]);
+    expect(raid.map((m) => m.showText)).toEqual([true, false]);
+  });
+
+  it("judges each row on its own", () => {
+    const marks = model([
+      cast({ t_ms: 100_000, spell_id: 1, caster: "Novic" }),
+      cast({ t_ms: 101_000, spell_id: 2, caster: "Verrydis" }),
+    ]).raid;
+    expect(marks.map((m) => m.row)).toEqual([0, 1]);
+    fitLabels(marks, 600_000);
+    expect(marks.map((m) => m.showText)).toEqual([true, true]);
   });
 });
 
