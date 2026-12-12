@@ -97,7 +97,6 @@ from khadbot.wcl.reports import parse_report_source
 logger = logging.getLogger(__name__)
 
 VISITOR_RETRY_S = 30.0  # what a refused visitor is told to wait: about one pull's load
-_TERMINAL = frozenset({StoredState.DONE, StoredState.FAILED, StoredState.CANCELLED})
 
 # ---------------------------------------------------------------------------
 # Parsing the request
@@ -159,13 +158,17 @@ EtaLookup = Callable[[JobRecord], Awaitable[float | None]]
 """Seconds until a waiting job is expected to get its WCL points, or None when there is no estimate."""
 
 
-def budget_eta(manager: BudgetManager) -> EtaLookup:
-    """The ETA lookup for jobs in ``waiting_budget``: the budget manager's estimate for the job, in seconds from now."""
+def budget_eta(manager: Callable[[], BudgetManager]) -> EtaLookup:
+    """
+    The ETA lookup for jobs in ``waiting_budget``: the budget manager's estimate for the job, in seconds from now.
+
+    ``manager`` is called only for a job that is actually waiting, so a lookup for other jobs never builds one.
+    """
 
     async def eta_s(rec: JobRecord) -> float | None:
         if rec.state is not StoredState.WAITING_BUDGET:
             return None
-        wait = await manager.wait_of(rec.id)
+        wait = await manager().wait_of(rec.id)
         if wait is None:
             return None
         return max(0.0, (wait.eta - datetime.now(UTC)).total_seconds())
@@ -174,14 +177,8 @@ def budget_eta(manager: BudgetManager) -> EtaLookup:
 
 
 def request_eta(request: Request) -> EtaLookup:
-    """The ETA lookup for one request. The budget manager is fetched only for a job that is actually waiting."""
-
-    async def eta_s(rec: JobRecord) -> float | None:
-        if rec.state is not StoredState.WAITING_BUDGET:
-            return None
-        return await budget_eta(get_budget(request))(rec)
-
-    return eta_s
+    """The ETA lookup for one request, on the app's budget manager."""
+    return budget_eta(lambda: get_budget(request))
 
 
 def failure_for(rec: JobRecord, config: QueueConfig, now: datetime, *, eta_s: float | None = None) -> JobFailure | None:

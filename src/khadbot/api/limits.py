@@ -18,16 +18,10 @@ from __future__ import annotations
 import json
 import math
 import time
-from collections.abc import Awaitable, Callable, MutableMapping
-from typing import Any
+from collections.abc import Callable
 
+from khadbot.api.asgi import Asgi, Message, Receive, Scope, Send, send_json
 from khadbot.api.schemas import ErrorBody, RateLimitedBody
-
-Scope = MutableMapping[str, Any]
-Message = MutableMapping[str, Any]
-Receive = Callable[[], Awaitable[Message]]
-Send = Callable[[Message], Awaitable[None]]
-Asgi = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 WINDOW_S = 60.0
 MAX_CLIENTS = 10_000  # counters kept; finished windows are dropped once there are more
@@ -159,11 +153,7 @@ async def _too_large(scope: Scope, send: Send, limit: int) -> None:
 
 
 async def _answer(send: Send, status: int, content: ErrorBody, headers: dict[str, str]) -> None:
-    body = json.dumps(content.model_dump()).encode()
-    raw = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
-    raw += [(k.encode(), v.encode()) for k, v in headers.items()]
-    await send({"type": "http.response.start", "status": status, "headers": raw})
-    await send({"type": "http.response.body", "body": body})
+    await send_json(send, status, json.dumps(content.model_dump()).encode(), headers)
 
 
 __all__ = ["RequestLimits"]

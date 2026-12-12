@@ -1,10 +1,10 @@
 """
 api/views.py
 
-Pure builders behind the read endpoints: the report list, the pull timeline, capped event rows and cached findings
-with their staleness. They read through ``EncounterData`` (records, cached in its LRU) and the ``FindingsStore``,
-and never call WCL or an LLM. The report detail and night summary are in ``night.py``, which can also read them
-from the read-model tables.
+Pure builders behind the read endpoints: pull grouping, the pull digest and timeline, capped event rows and cached
+findings with their staleness. They read through ``EncounterData`` (records, cached in its LRU) and the
+``FindingsStore``, and never call WCL or an LLM. The report list is ``deps.SqlReportDirectory``; the report detail
+and night summary are in ``night.py``, which reads them from the read-model tables.
 """
 
 from __future__ import annotations

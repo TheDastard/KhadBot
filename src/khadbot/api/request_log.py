@@ -29,17 +29,12 @@ import json
 import logging
 import re
 import time
-from collections.abc import Awaitable, Callable, MutableMapping
+from collections.abc import Callable, MutableMapping
 from typing import Any
 
+from khadbot.api.asgi import Asgi, Message, Receive, Scope, Send, send_json
 from khadbot.error_reporting import report_exception
 from khadbot.logging_setup import log_context, log_context_holder, new_request_id
-
-Scope = MutableMapping[str, Any]
-Message = MutableMapping[str, Any]
-Receive = Callable[[], Awaitable[Message]]
-Send = Callable[[Message], Awaitable[None]]
-Asgi = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 REQUEST_ID_HEADER = "X-Request-ID"
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9-]{8,64}$")
@@ -134,10 +129,7 @@ class RequestLog:
 
 async def _internal_error(send: Send) -> None:
     """Answer 500 with the API's ``{code, message}`` error body (``errors.ErrorBody``)."""
-    body = json.dumps({"code": INTERNAL_ERROR, "message": INTERNAL_ERROR_MESSAGE}).encode()
-    headers = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
-    await send({"type": "http.response.start", "status": 500, "headers": headers})
-    await send({"type": "http.response.body", "body": body})
+    await send_json(send, 500, json.dumps({"code": INTERNAL_ERROR, "message": INTERNAL_ERROR_MESSAGE}).encode())
 
 
 def incoming_request_id(scope: Scope) -> str | None:

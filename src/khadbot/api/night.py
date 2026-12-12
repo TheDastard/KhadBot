@@ -2,16 +2,14 @@
 api/night.py
 
 The night summary and the report detail, built from per-pull inputs that ``SqlSource`` reads from the read-model
-tables.
+tables in Postgres (``db/queries.py``), which the process job projects from each pull's records
+(``db/read_models.py``).
 
 The night summary is deterministic aggregates over a whole report, one section per encounter and difficulty, each
 with its KPIs, trend, mechanic table and a briefing built from fixed templates. Every value carries the refs it came
 from. Every number in a briefing line appears in the records its refs resolve to, counting the refs themselves as
 the analyst's verify step does (``analyst/verify.check_finding``): "on N of M pulls" cites N ``death`` refs and M
 ``pull`` refs. So a line never states a sum or a median, which no single record holds.
-
-``SqlSource`` reads the read-model tables in Postgres (``db/queries.py``), which the process job projects from each
-pull's records (``db/read_models.py``).
 """
 
 from __future__ import annotations
@@ -167,14 +165,15 @@ def facts_from_rows(pull: PullRow, deaths: Iterable[DeathRow], mechanics: Iterab
 
 
 # ---------------------------------------------------------------------------
-# Sources
+# Read models
 # ---------------------------------------------------------------------------
 
 
 class SqlSource:
     """
-    Inputs from the read-model tables and findings from the ``findings`` table, in Postgres. A pull that is not
-    projected yet is not in its report, and a report with no projected pull is not found.
+    Where the night summary and report detail read: per-pull inputs from the read-model tables and findings from
+    the ``findings`` table, in Postgres. A pull that is not projected yet is not in its report, and a report with no
+    projected pull is not found.
 
     ``pool`` defaults to the process-wide one (``db.get_pool``), opened on first use. ``queries`` answers the
     read-model queries (default ``db.queries``); the API's unit tests pass an in-memory stand-in.

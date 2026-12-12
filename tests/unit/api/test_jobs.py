@@ -149,7 +149,7 @@ async def test_the_eta_of_a_waiting_job_comes_from_the_budget_manager():
     wait = await manager.wait_of("b")
     assert wait is not None  # b would take u1 past its allowance, so it waits for the window to turn
 
-    eta_s = budget_eta(manager)
+    eta_s = budget_eta(lambda: manager)
     assert await eta_s(record(id="b", state=JobState.WAITING_BUDGET)) == pytest.approx(
         (wait.eta - datetime.now(UTC)).total_seconds(), abs=5
     )
