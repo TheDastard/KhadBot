@@ -41,14 +41,14 @@ jobs:
       # Don't install Node and pnpm when a task runs.
       MISE_TASK_RUN_AUTO_INSTALL: "false"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: false
-      # setup-uv publishes no major-version tags, so it is pinned to a full release.
-      - uses: astral-sh/setup-uv@v10.3.0
+      # setup-uv publishes no major-version tags, so its pin names a full release.
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
           enable-cache: true
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
         with:
           install: false
       - run: uv sync --locked --extra dev
@@ -64,11 +64,11 @@ jobs:
     env:
       GIT_LFS_SKIP_SMUDGE: "1"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: false
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       - name: Pick the commits to check
         id: range
         env:
@@ -116,7 +116,7 @@ jobs:
       AWS_ACCESS_KEY_ID: ci-placeholder
       AWS_SECRET_ACCESS_KEY: ci-placeholder-secret
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: false
       # A step rather than a service container: a service can't override the command, and SeaweedFS needs one to
@@ -129,7 +129,7 @@ jobs:
               mkdir -p /etc/seaweedfs
               printf "{\"identities\":[{\"name\":\"khadbot\",\"credentials\":[{\"accessKey\":\"%s\",\"secretKey\":\"%s\"}],\"actions\":[\"Admin\",\"Read\",\"List\",\"Tagging\",\"Write\"]}]}" "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY" > /etc/seaweedfs/config.json
               exec weed server -dir=/data -s3 -s3.config /etc/seaweedfs/config.json'
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
           enable-cache: true
       - run: uv sync --locked --extra dev
@@ -162,10 +162,10 @@ jobs:
     env:
       GIT_LFS_SKIP_SMUDGE: "1"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: false
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
           enable-cache: true
       - run: uv sync --locked --no-dev --extra cli
@@ -182,7 +182,7 @@ jobs:
       GIT_LFS_SKIP_SMUDGE: "1"
       GIT_SHA: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: false
       - run: docker compose -f deploy/compose.yaml up --build --detach
@@ -206,12 +206,12 @@ jobs:
     env:
       GIT_LFS_SKIP_SMUDGE: "1"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: false
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
       # Installs Node and pnpm at the versions mise.toml pins; pnpm audit reads only the lockfile.
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
       # Three orjson advisories are skipped until a release fixes them (3.13.0, the latest, is affected):
       # PYSEC-2026-4403, 4405 and 4406. docs/follow-ups.md tracks removing the skips.
       - name: Python, shipped extras
@@ -234,10 +234,10 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: true
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
           enable-cache: true
       - run: uv sync --locked --extra dev

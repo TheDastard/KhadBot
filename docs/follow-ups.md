@@ -230,7 +230,7 @@ The review's high and medium findings are fixed (HOST-17 to HOST-21 and WEB-21).
 - **Low.** "Sign out everywhere" is not on the canvas, has no confirmation and no e2e test.
 - **Low.** One watch per report, held by whoever asks first; a later watcher gets 409 `watch_in_progress`. Letting
   them join (see it, keep it when the owner stops, take over polling) needs a watchers table: a migration.
-- **Low.** Workflow actions and base images are pinned by tag; pin SHAs and digests with the deploy pipeline.
+- **Low.** Docker base images are pinned by tag; pin digests with the deploy pipeline.
 - **Low.** The "not plain-HTTP localhost" interlocks have run only in unit tests; confirm on staging.
 - **Low, suspected.** Record builds hold one API-wide lock; include it in the staging load test.
 - **Deferred to staging:** TLS and HSTS, CSP, production origins and redirect URI, cookies across web and API

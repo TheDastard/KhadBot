@@ -60,11 +60,11 @@ jobs:
     env:
       GIT_LFS_SKIP_SMUDGE: "1"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: false
       # Installs Node and pnpm at the versions mise.toml pins.
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
       - run: pnpm install --frozen-lockfile
       - run: mise run check:web
 
@@ -76,15 +76,15 @@ jobs:
       # The hosted suite's parallel workers (apps/web/e2e/support/env.ts; default 4): two on the 4-CPU runner.
       E2E_WORKERS: "2"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: false
       - name: Fetch the recorded report the suite reads, and every report's metadata
         run: git lfs pull --include "tests/fixtures/encounter/wcl/QkVa6GHRK8yfrTbw/**,tests/fixtures/encounter/wcl/*/report.json"
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
           enable-cache: true
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
       - run: uv sync --locked --extra dev
       - run: pnpm install --frozen-lockfile
       - run: mise run install:playwright -- --with-deps
@@ -112,7 +112,7 @@ jobs:
       - if: failure()
         run: tail -n 200 dev-loop.log || true
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: playwright-report
           path: |

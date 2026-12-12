@@ -56,7 +56,7 @@ Tasks live in `mise.toml` and run the same from cmd, PowerShell and Git Bash; `m
 - **Package name** is `khadbot`, all lowercase, on disk and in git. Windows ignores case but Linux and CI don't, so never create a differently cased path.
 - **Git hooks are shared by every worktree.** `pre-commit install` writes the path of the Python that ran it into `.git/hooks`, so run it only from the main checkout.
 - **Worktrees have no `.env`.** Tests still pass in one because `load_dotenv` walks up to the main checkout's `.env`; CI sets placeholder WCL credentials instead. Never copy `.env` into a worktree.
-- **CI action tags.** Some actions publish no major-version tag (`astral-sh/setup-uv@v10` doesn't resolve); pin those to a full release. A job failing at "Set up job" usually means an action reference didn't resolve.
+- **CI actions are pinned by commit SHA**, the tag in a trailing comment (`@<sha> # v7`); resolve it with `gh api repos/<owner>/<repo>/git/ref/tags/<tag>` (an annotated tag needs one more hop, `git/tags/<sha>`), never guess. Some actions publish no major-version tag (`astral-sh/setup-uv@v10` doesn't resolve); use a full release's. A job failing at "Set up job" usually means an action reference didn't resolve.
 
 ## Code conventions
 
