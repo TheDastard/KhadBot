@@ -4,19 +4,32 @@
 // next/dynamic with ssr: false), behind a placeholder of the same height.
 //
 // Layers, bottom to top:
-//   1. an SVG (visx Group, scaleLinear, Brush): lane backgrounds, phase bands, tick lines and labels, the cutoff
-//      line and its label, the zoomed window, and the brush that picks a window (30 s at most);
+//   1. an SVG (visx Group, scaleLinear, Brush): lane backgrounds, phase bands, the raid buff bands (Bloodlust and its
+//      kin, shaded across every lane), tick lines and labels, the cutoff line and its label, the zoomed window, and
+//      the brush that picks a window (30 s at most);
 //   2. the markers, real <button>s placed by percentage over the lanes, so they are focusable, named, and need no
-//      pixel width to lay out. The group is one tab stop: arrow keys move focus between markers in time order
-//      across lanes (roving tabindex), Enter or a click selects (`onSelect`, with a mechanic's cluster number), Escape
-//      clears, Z zooms to 10 s;
+//      pixel width to lay out. The group is one tab stop: arrow keys move focus between the drawn markers in time
+//      order across lanes (roving tabindex), Enter or a click selects (`onSelect`, with a mechanic's cluster number),
+//      Escape clears, Z zooms to 10 s;
 //   3. one tooltip for the marker under the pointer or with keyboard focus, in a portal.
+//
+// Cooldown lanes (markers.ts sorts casts into them): raid buffs (a labelled button in its own row over the band),
+// raid defensives, externals and battle rez (each cast its spell icon with a tail as long as the effect lasted and
+// the caster, `→ recipient` for externals and rezzes, packed into rows), offensive (a density strip, or with the
+// "Offensive per player" toggle one row per caster), personals (shown for the selected death's player, or for every
+// player with the "Every player's personals" toggle). The toggles are component state: they change what is drawn,
+// not what is selected, so a shared link doesn't carry them. Other utility casts aren't drawn; the marker list
+// names every cast the chart doesn't draw.
+//
+// Selecting a window, a death or a cast dims every marker it doesn't link to (`linkedIds` in markers.ts). The dim is
+// one CSS rule on the group (`data-linking`) over the markers not flagged `data-linked`, so a selection re-renders
+// only the linked markers, not the thousand others.
 //
 // Mechanics carry KhadBot's tooltip, never Wowhead's: a lane label's name opens the compact one (hover and focus),
 // and a mechanic marker's tooltip is the mechanic's card (the cooldown card's look) when the encounter file
 // describes it. `mechanics` gives the facts; without it the labels and markers show names only.
 //
-// A cooldown marker draws its spell's icon from `GET /v1/art/spells` (served by the KhadBot API), read once here and
+// A cast marker draws its spell's icon from `GET /v1/art/spells` (served by the KhadBot API), read once here and
 // passed down; without one, or when the image fails to load, it shows the spell's initials.
 //
 // Deaths closer together than a marker's width stack into rows of the death lane (markers.ts), which grows to fit
@@ -25,9 +38,11 @@
 // Focus (the 2 px info ring) and selection (the accent ring with its halo) are separate and may sit on different
 // markers. The component takes its state and callbacks as props; the URL lives in pull-timeline.tsx.
 //
-// A long pull has about a thousand markers, so the marker layer renders once per model: each marker reads whether
-// it is selected and whether it is the tab stop from a small store (`MarkerUiStore`), and a selection or a keyboard
-// step re-renders only the markers whose answer changed. The markers share one tooltip instead of one each.
+// A long pull has about a thousand markers, so the marker layer renders once per model and view (the offensive
+// toggle): each marker reads whether it is selected, linked and the tab stop from a small store (`MarkerUiStore`),
+// and a selection or a keyboard step re-renders only the markers whose answer changed. The personal rows, which
+// follow the selected death, are a layer of their own below the others, so showing them moves nothing above. The
+// markers share one tooltip instead of one each.
 
 "use client";
 
@@ -50,65 +65,146 @@ import { createPortal } from "react-dom";
 import { IconFallback } from "@/components/shared/ability-name";
 import { useImageFailed, useSpellIconUrls } from "@/components/shared/boss-art";
 import { MechanicIcon, MechanicTooltip, hasMechanicTip, type MechanicFacts } from "@/components/shared/mechanic-tip";
+import { PlayerName } from "@/components/shared/player-name";
+import { Button } from "@/components/ui/button";
 import type { TimeWindow } from "@/lib/focus";
 import { formatClockTenths } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { MarkerTip, mechanicCard } from "./marker-tip";
 import {
+  canonicalRef,
+  castText,
+  hiddenMarkers,
   indexOfRef,
   isStepKey,
+  linkedIds,
+  personalPlayersFor,
   stepIndex,
+  visibleMarkers,
+  type CastGroup,
   type CooldownMark,
   type DeathMark,
   type MechanicMark,
   type Marker,
+  type OffensiveDensity,
   type TimelineModel,
   type WindowMark,
 } from "./markers";
 import { clampWindow, formatTick, makeTimeScale, tickTimes, type TimeScale } from "./scale";
 
 // ---------------------------------------------------------------------------
-// Layout (the canvas's lane heights, px)
+// Layout (lane heights, px)
 // ---------------------------------------------------------------------------
 
 const H_PHASE = 30;
+/** The raid buffs row under the phases, when the pull has a raid buff. */
+const H_BAND = 20;
 const H_MECH = 24;
 const H_DEATH = 40;
 /** A stacked death lane's row, and the padding above and below its rows. */
 const H_DEATH_ROW = 14;
 const DEATH_PAD = 4;
-const H_CD = 48;
 const H_WINDOW = 30;
+/** A packed cast lane's row (raid defensives, externals, battle rez), and the padding above and below its rows. */
+const H_CAST_ROW = 22;
+const CAST_PAD = 3;
+/** The offensive density strip, and its bars' tallest height. */
+const H_STRIP = 40;
+const STRIP_BAR = 32;
+/** A per-caster offensive row and a player's personal row. */
+const H_PLAYER_ROW = 24;
 const H_TICKS = 18;
+
+/** How many rows each lane needs; a lane left out takes its default. */
+export interface LaneCounts {
+  mechanicRows: number;
+  deathRows?: number;
+  /** Whether the pull has a raid buff (the band row shows only then). */
+  bands?: boolean;
+  raidRows?: number;
+  externalRows?: number;
+  /** 0 hides the battle rez lane. */
+  rezRows?: number;
+  /** 0 draws the density strip; otherwise one row per caster. */
+  offensiveRows?: number;
+}
 
 export interface TimelineLayout {
   phase: number;
+  /** The raid buffs row's top, or null without one. */
+  band: number | null;
   mech: number[];
   death: number;
   /** The death lane's height: one 40 px row, or a 14 px row per stacked row. */
   deathHeight: number;
   /** The death lane's rows (1 when no deaths crowd). */
   deathRows: number;
-  cooldown: number;
   window: number;
+  raid: number;
+  raidHeight: number;
+  external: number;
+  externalHeight: number;
+  /** The battle rez lane's top, or null when the pull has none. */
+  rez: number | null;
+  rezHeight: number;
+  offensive: number;
+  offensiveHeight: number;
+  /** 0 for the strip. */
+  offensiveRows: number;
+  personal: number;
+  personalRows: number;
   ticks: number;
   total: number;
 }
 
-export function layoutLanes(mechanicRows: number, deathRows = 1): TimelineLayout {
-  const phase = 0;
-  const mech = Array.from({ length: mechanicRows }, (_, i) => H_PHASE + i * H_MECH);
-  const death = H_PHASE + mechanicRows * H_MECH;
+const packedHeight = (rows: number) => Math.max(1, rows) * H_CAST_ROW + 2 * CAST_PAD;
+
+export function layoutLanes(counts: LaneCounts, personalRows = 0): TimelineLayout {
+  const { mechanicRows, deathRows = 1, bands = false, raidRows = 1, externalRows = 1, rezRows = 0 } = counts;
+  const offensiveRows = counts.offensiveRows ?? 0;
+  const band = bands ? H_PHASE : null;
+  const top = H_PHASE + (bands ? H_BAND : 0);
+  const mech = Array.from({ length: mechanicRows }, (_, i) => top + i * H_MECH);
+  const death = top + mechanicRows * H_MECH;
   const deathHeight = deathRows > 1 ? Math.max(H_DEATH, deathRows * H_DEATH_ROW + 2 * DEATH_PAD) : H_DEATH;
-  const cooldown = death + deathHeight;
-  const window = cooldown + H_CD;
-  const ticks = window + H_WINDOW;
-  return { phase, mech, death, deathHeight, deathRows, cooldown, window, ticks, total: ticks + H_TICKS };
+  const window = death + deathHeight;
+  const raid = window + H_WINDOW;
+  const raidHeight = packedHeight(raidRows);
+  const external = raid + raidHeight;
+  const externalHeight = packedHeight(externalRows);
+  const rez = rezRows > 0 ? external + externalHeight : null;
+  const rezHeight = rezRows > 0 ? packedHeight(rezRows) : 0;
+  const offensive = external + externalHeight + rezHeight;
+  const offensiveHeight = offensiveRows > 0 ? offensiveRows * H_PLAYER_ROW : H_STRIP;
+  const personal = offensive + offensiveHeight;
+  const ticks = personal + personalRows * H_PLAYER_ROW;
+  return {
+    phase: 0,
+    band,
+    mech,
+    death,
+    deathHeight,
+    deathRows,
+    window,
+    raid,
+    raidHeight,
+    external,
+    externalHeight,
+    rez,
+    rezHeight,
+    offensive,
+    offensiveHeight,
+    offensiveRows,
+    personal,
+    personalRows,
+    ticks,
+    total: ticks + H_TICKS,
+  };
 }
 
 /** The chart's height before it has data, so the placeholder and the chart are the same size. */
-export const PLACEHOLDER_HEIGHT = layoutLanes(8).total;
+export const PLACEHOLDER_HEIGHT = layoutLanes({ mechanicRows: 8 }).total;
 
 function useElementWidth(ref: React.RefObject<HTMLElement | null>): number {
   const [width, setWidth] = useState(0);
@@ -140,10 +236,12 @@ interface MarkerUi {
   defaultTabId: string | null;
   /** The marker the tooltip is for, and the element it is anchored to. */
   tip: { id: string; anchor: HTMLElement } | null;
+  /** The ids the selection links to, or null when nothing dims. */
+  linked: Set<string> | null;
 }
 
 class MarkerUiStore {
-  private state: MarkerUi = { selectedRef: null, activeId: null, defaultTabId: null, tip: null };
+  private state: MarkerUi = { selectedRef: null, activeId: null, defaultTabId: null, tip: null, linked: null };
   private listeners = new Set<() => void>();
 
   get = (): MarkerUi => this.state;
@@ -160,7 +258,8 @@ class MarkerUiStore {
       next.selectedRef === s.selectedRef &&
       next.activeId === s.activeId &&
       next.defaultTabId === s.defaultTabId &&
-      next.tip === s.tip
+      next.tip === s.tip &&
+      next.linked === s.linked
     )
       return;
     this.state = next;
@@ -171,8 +270,9 @@ class MarkerUiStore {
 const SELECTED = 1;
 const TABBABLE = 2;
 const ACTIVE = 4;
+const LINKED = 8;
 
-/** A marker's flags (selected, tab stop, focused) as one number, so it re-renders only when one of them changes. */
+/** A marker's flags (selected, tab stop, focused, linked) as one number, so it re-renders only when one changes. */
 function useMarkerFlags(store: MarkerUiStore, m: Marker): number {
   return useSyncExternalStore(store.subscribe, () => flagsOf(store.get(), m), () => 0);
 }
@@ -181,9 +281,13 @@ function flagsOf(ui: MarkerUi, m: Marker): number {
   return (
     (m.ref === ui.selectedRef ? SELECTED : 0) |
     ((ui.activeId ?? ui.defaultTabId) === m.id ? TABBABLE : 0) |
-    (ui.activeId === m.id ? ACTIVE : 0)
+    (ui.activeId === m.id ? ACTIVE : 0) |
+    (ui.linked?.has(m.id) ? LINKED : 0)
   );
 }
+
+/** Dims every `data-dim` element under a group with `data-linking` that isn't flagged `data-linked`. */
+const DIM_UNLINKED = "[&[data-linking]_[data-dim]:not([data-linked])]:opacity-20";
 
 /** What a marker does, shared by every marker and stable for the chart's life. */
 interface MarkerActions {
@@ -221,11 +325,33 @@ export interface TimelineChartProps {
 export default function TimelineChart(props: TimelineChartProps) {
   const icons = useSpellIconUrls();
   const { code, model, durationMs, cutoffMs, phases, selectedRef: urlRef, zoom, onZoom, mechanics } = props;
-  const { ordered, rows } = model;
   // A click or Escape shows at once; the URL catches up and then wins.
   const [local, setLocal] = useState<{ from: string | null; value: string | null } | null>(null);
-  const selectedRef = local && local.from === urlRef ? local.value : urlRef;
-  const layout = useMemo(() => layoutLanes(rows.length, model.deathRows), [rows.length, model.deathRows]);
+  const selectedRef = canonicalRef(model, local && local.from === urlRef ? local.value : urlRef);
+  const [offensiveByCaster, setOffensiveByCaster] = useState(false);
+  const [allPersonals, setAllPersonals] = useState(false);
+  const personalKey = personalPlayersFor(model, selectedRef, allPersonals).join("\n");
+  const personalPlayers = useMemo(() => (personalKey ? personalKey.split("\n") : []), [personalKey]);
+  const ordered = useMemo(
+    () => visibleMarkers(model, { offensiveByCaster, personalPlayers }),
+    [model, offensiveByCaster, personalPlayers],
+  );
+  const linked = useMemo(() => linkedIds(model, selectedRef), [model, selectedRef]);
+  const counts = useMemo<LaneCounts>(
+    () => ({
+      mechanicRows: model.rows.length,
+      deathRows: model.deathRows,
+      bands: model.bands.length > 0,
+      raidRows: model.raidRows,
+      externalRows: model.externalRows,
+      rezRows: model.rez.length ? model.rezRows : 0,
+      offensiveRows: offensiveByCaster ? model.offensiveCasters.length : 0,
+    }),
+    [model, offensiveByCaster],
+  );
+  // The lanes above the personal rows don't move when those rows change, so the main marker layer keeps its layout.
+  const baseLayout = useMemo(() => layoutLanes(counts), [counts]);
+  const layout = useMemo(() => layoutLanes(counts, personalPlayers.length), [counts, personalPlayers.length]);
   const trackRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(trackRef);
@@ -244,8 +370,14 @@ export default function TimelineChart(props: TimelineChartProps) {
   });
 
   useLayoutEffect(() => {
-    store.set({ selectedRef, defaultTabId });
-  }, [store, selectedRef, defaultTabId]);
+    store.set({ selectedRef, defaultTabId, linked });
+  }, [store, selectedRef, defaultTabId, linked]);
+
+  // A toggle or a selection can hide the marker that was the tab stop: fall back to the default one.
+  useLayoutEffect(() => {
+    const { activeId } = store.get();
+    if (activeId && !ordered.some((m) => m.id === activeId)) store.set({ activeId: null });
+  }, [store, ordered]);
 
   // A selection made elsewhere (a chip, the panel, Back) moves the tab stop to it, unless focus is in the timeline.
   useEffect(() => {
@@ -310,7 +442,14 @@ export default function TimelineChart(props: TimelineChartProps) {
     <div className="flex flex-col gap-2">
       <div className="overflow-x-auto">
         <div className="grid min-w-[760px] grid-cols-[150px_minmax(0,1fr)] gap-x-2.5">
-          <LaneLabels rows={model.rows} layout={layout} mechanics={mechanics} />
+          <LaneLabels
+            model={model}
+            layout={layout}
+            code={code}
+            offensiveByCaster={offensiveByCaster}
+            personalPlayers={personalPlayers}
+            mechanics={mechanics}
+          />
           <div ref={trackRef} className="relative" style={{ height: layout.total }}>
             {width > 0 && (
               <ChartSvg
@@ -320,6 +459,7 @@ export default function TimelineChart(props: TimelineChartProps) {
                 durationMs={durationMs}
                 cutoffMs={cutoffMs}
                 phases={phases}
+                bands={model.bands}
                 zoom={zoom}
                 onZoom={onZoom}
               />
@@ -330,15 +470,40 @@ export default function TimelineChart(props: TimelineChartProps) {
               aria-label="Timeline markers"
               aria-describedby="timeline-keys"
               onKeyDown={onKeyDown}
-              className="pointer-events-none absolute inset-0"
+              data-linking={linked ? "" : undefined}
+              className={cn("pointer-events-none absolute inset-0", DIM_UNLINKED)}
             >
-              <MarkerLayer model={model} layout={layout} scale={pctScale} actions={actions} icons={icons} />
+              <MarkerLayer
+                model={model}
+                layout={baseLayout}
+                scale={pctScale}
+                actions={actions}
+                icons={icons}
+                offensiveByCaster={offensiveByCaster}
+              />
+              <PersonalLayer
+                model={model}
+                players={personalPlayers}
+                top={layout.personal}
+                scale={pctScale}
+                actions={actions}
+                icons={icons}
+              />
             </div>
           </div>
         </div>
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <ViewToggle pressed={offensiveByCaster} onChange={setOffensiveByCaster}>
+          Offensive per player
+        </ViewToggle>
+        <ViewToggle pressed={allPersonals} onChange={setAllPersonals}>
+          Every player&apos;s personals
+        </ViewToggle>
+        <span className="text-xs text-mut">Select a death to show that player&apos;s personals.</span>
+      </div>
       <Legend />
-      <MarkerList ordered={ordered} store={store} />
+      <MarkerList ordered={ordered} model={model} store={store} />
       <MarkerTooltip store={store} model={model} code={code} phases={phases} mechanics={mechanics} />
     </div>
   );
@@ -351,13 +516,14 @@ function focusMarker(group: HTMLElement | null, id: string) {
   });
 }
 
-/** Every marker, rendered once per model; each one re-renders itself when its own state changes. */
+/** Every marker above the personal rows, rendered once per model and view; each re-renders itself when its state changes. */
 const MarkerLayer = memo(function MarkerLayer({
   model,
   layout,
   scale,
   actions,
   icons,
+  offensiveByCaster,
 }: {
   model: TimelineModel;
   layout: TimelineLayout;
@@ -365,29 +531,143 @@ const MarkerLayer = memo(function MarkerLayer({
   actions: MarkerActions;
   /** Cooldown spell icon URLs by spell ID (`GET /v1/art/spells`); undefined until read. */
   icons: Record<string, string> | undefined;
+  offensiveByCaster: boolean;
 }) {
+  const packed = (marks: CooldownMark[], top: number) =>
+    marks.map((m) => (
+      <CastButton
+        key={m.id}
+        m={m}
+        top={top + CAST_PAD + m.row * H_CAST_ROW + 1}
+        scale={scale}
+        actions={actions}
+        icon={icons?.[String(m.spellId)]}
+        text={castText(m)}
+      />
+    ));
   return (
     <>
+      {layout.band !== null &&
+        model.bands.map((m) => <BandButton key={m.id} m={m} top={layout.band!} scale={scale} actions={actions} />)}
       {model.rows.flatMap((row, i) =>
         row.marks.map((m) => <MechanicButton key={m.id} m={m} top={layout.mech[i]!} scale={scale} actions={actions} />),
       )}
       {model.deaths.map((m) => (
         <DeathButton key={m.id} m={m} top={layout.death} stacked={layout.deathRows > 1} scale={scale} actions={actions} />
       ))}
-      {model.cooldowns.map((m) => (
-        <CooldownButton
-          key={m.id}
-          m={m}
-          top={layout.cooldown}
-          scale={scale}
-          actions={actions}
-          icon={icons?.[String(m.spellId)]}
-        />
-      ))}
       {model.windows.map((m) => (
         <WindowButton key={m.id} m={m} top={layout.window} scale={scale} actions={actions} />
       ))}
+      {packed(model.raid, layout.raid)}
+      {packed(model.externals, layout.external)}
+      {layout.rez !== null && packed(model.rez, layout.rez)}
+      {offensiveByCaster ? (
+        model.offensive.map((m) => (
+          <CastButton
+            key={m.id}
+            m={m}
+            top={layout.offensive + m.row * H_PLAYER_ROW + 2}
+            scale={scale}
+            actions={actions}
+            icon={icons?.[String(m.spellId)]}
+          />
+        ))
+      ) : (
+        <OffensiveStrip density={model.density} top={layout.offensive} scale={scale} />
+      )}
     </>
+  );
+});
+
+/** The personal rows shown (the selected death's player, or everyone's), one row per player below the others. */
+const PersonalLayer = memo(function PersonalLayer({
+  model,
+  players,
+  top,
+  scale,
+  actions,
+  icons,
+}: {
+  model: TimelineModel;
+  players: readonly string[];
+  top: number;
+  scale: TimeScale;
+  actions: MarkerActions;
+  icons: Record<string, string> | undefined;
+}) {
+  return (
+    <>
+      {players.map((player, i) => {
+        const marks = model.personals.get(player) ?? [];
+        const rowTop = top + i * H_PLAYER_ROW;
+        if (!marks.length)
+          return (
+            <span
+              key={player}
+              data-personal-row={player}
+              className="absolute left-1 text-[11px] text-mut"
+              style={{ top: rowTop + 5 }}
+            >
+              No personal cooldowns used
+            </span>
+          );
+        return marks.map((m) => (
+          <CastButton
+            key={m.id}
+            m={m}
+            top={rowTop + 2}
+            scale={scale}
+            actions={actions}
+            icon={icons?.[String(m.spellId)]}
+            text={m.spell}
+          />
+        ));
+      })}
+    </>
+  );
+});
+
+/** How many offensive cooldowns are active in each slice of the pull: one bar per slice, scaled to the peak. */
+const OffensiveStrip = memo(function OffensiveStrip({
+  density,
+  top,
+  scale,
+}: {
+  density: OffensiveDensity;
+  top: number;
+  scale: TimeScale;
+}) {
+  const { binMs, counts, peak, peakMs } = density;
+  const label = peak
+    ? `Offensive cooldowns active at once: at most ${peak}, first at ${formatClockTenths(peakMs)}`
+    : "No offensive cooldowns";
+  return (
+    <div
+      role="img"
+      aria-label={label}
+      data-testid="offensive-strip"
+      data-dim=""
+      className="absolute inset-x-0"
+      style={{ top, height: H_STRIP }}
+    >
+      {counts.map((n, i) => {
+        if (!n) return null;
+        const h = Math.max(2, Math.round((n / peak) * STRIP_BAR));
+        return (
+          <span
+            key={i}
+            data-count={n}
+            className="absolute rounded-t-[1px] bg-acc opacity-70"
+            style={{
+              left: pct(scale, i * binMs),
+              width: `calc(${scale.toPct(binMs)}% - 1px)`,
+              top: 4 + STRIP_BAR - h,
+              height: h,
+            }}
+          />
+        );
+      })}
+    </div>
   );
 });
 
@@ -402,6 +682,7 @@ const ChartSvg = memo(function ChartSvg({
   durationMs,
   cutoffMs,
   phases,
+  bands,
   zoom,
   onZoom,
 }: {
@@ -411,6 +692,8 @@ const ChartSvg = memo(function ChartSvg({
   durationMs: number;
   cutoffMs: number | null;
   phases: TimelineChartProps["phases"];
+  /** Raid buffs (Bloodlust and its kin), shaded across every lane under the phases. */
+  bands: readonly CooldownMark[];
   zoom: TimeWindow | null;
   onZoom: (window: TimeWindow | null) => void;
 }) {
@@ -418,11 +701,21 @@ const ChartSvg = memo(function ChartSvg({
   const yScale = useMemo(() => scaleLinear<number>({ domain: [0, layout.ticks], range: [0, layout.ticks] }), [layout.ticks]);
   const ticks = useMemo(() => tickTimes(durationMs), [durationMs]);
   const laneRects: Array<{ y: number; h: number; fill: string }> = [
+    ...(layout.band !== null ? [{ y: layout.band, h: H_BAND, fill: "fill-s2" }] : []),
     ...layout.mech.map((y) => ({ y, h: H_MECH, fill: "fill-s1" })),
     { y: layout.death, h: layout.deathHeight, fill: "fill-s2" },
-    { y: layout.cooldown, h: H_CD, fill: "fill-s1" },
-    { y: layout.window, h: H_WINDOW, fill: "fill-s2" },
+    { y: layout.window, h: H_WINDOW, fill: "fill-s1" },
+    { y: layout.raid, h: layout.raidHeight, fill: "fill-s2" },
+    { y: layout.external, h: layout.externalHeight, fill: "fill-s1" },
+    ...(layout.rez !== null ? [{ y: layout.rez, h: layout.rezHeight, fill: "fill-s2" }] : []),
+    { y: layout.offensive, h: layout.offensiveHeight, fill: layout.rez !== null ? "fill-s1" : "fill-s2" },
+    ...Array.from({ length: layout.personalRows }, (_, i) => ({
+      y: layout.personal + i * H_PLAYER_ROW,
+      h: H_PLAYER_ROW,
+      fill: "fill-warnt",
+    })),
   ];
+  const bandTop = layout.band ?? H_PHASE;
   const cutoffLabel = cutoffMs === null ? "" : `Cutoff ${formatClockTenths(cutoffMs)}`;
   const cutoffX = cutoffMs === null ? 0 : scale.toX(cutoffMs);
   const labelW = cutoffLabel.length * 6.6 + 12;
@@ -446,6 +739,27 @@ const ChartSvg = memo(function ChartSvg({
                   {p.name ?? p.id}
                 </text>
               </svg>
+            </g>
+          );
+        })}
+        {bands.map((b) => {
+          const x = scale.toX(b.tMs);
+          const w = Math.max(2, scale.toX(b.endMs) - x);
+          return (
+            <g key={b.id} data-band={b.spellId}>
+              <rect x={x} y={bandTop} width={w} height={layout.ticks - bandTop} className="fill-acc" fillOpacity={0.08} />
+              {[x, x + w].map((lx) => (
+                <line
+                  key={lx}
+                  x1={lx}
+                  x2={lx}
+                  y1={bandTop}
+                  y2={layout.ticks}
+                  className="stroke-acc"
+                  strokeOpacity={0.45}
+                  strokeDasharray="3 3"
+                />
+              ))}
             </g>
           );
         })}
@@ -511,32 +825,70 @@ const ChartSvg = memo(function ChartSvg({
 // ---------------------------------------------------------------------------
 
 const LaneLabels = memo(function LaneLabels({
-  rows,
+  model,
   layout,
+  code,
+  offensiveByCaster,
+  personalPlayers,
   mechanics,
 }: {
-  rows: TimelineModel["rows"];
+  model: TimelineModel;
   layout: TimelineLayout;
+  code: string;
+  offensiveByCaster: boolean;
+  personalPlayers: readonly string[];
   mechanics?: (id: string) => MechanicFacts;
 }) {
-  const plain = "flex items-center text-xs text-mut";
+  const plain = "flex shrink-0 items-center text-xs text-mut";
+  const strong = "flex shrink-0 items-center text-xs font-medium text-ink";
+  const player = "flex shrink-0 min-w-0 items-center gap-1 truncate text-xs";
   return (
     <div className="flex flex-col" style={{ height: layout.total }}>
       <span className={plain} style={{ height: H_PHASE }}>
         Phases
       </span>
-      {rows.map((row) => (
+      {layout.band !== null && (
+        <span className={plain} style={{ height: H_BAND }}>
+          Raid buffs
+        </span>
+      )}
+      {model.rows.map((row) => (
         <LaneLabel key={row.mechanicId} row={row} facts={mechanics?.(row.mechanicId)} />
       ))}
       <span className={plain} style={{ height: layout.deathHeight }}>
         Deaths
       </span>
-      <span className={plain} style={{ height: H_CD }}>
-        Cooldowns
+      <span className={strong} style={{ height: H_WINDOW }}>
+        Damage windows
       </span>
-      <span className={plain} style={{ height: H_WINDOW }}>
-        Windows
+      <span className={strong} style={{ height: layout.raidHeight }}>
+        Raid defensives
       </span>
+      <span className={plain} style={{ height: layout.externalHeight }}>
+        Externals
+      </span>
+      {layout.rez !== null && (
+        <span className={plain} style={{ height: layout.rezHeight }}>
+          Battle rez
+        </span>
+      )}
+      {offensiveByCaster ? (
+        model.offensiveCasters.map((name) => (
+          <span key={name} className={player} style={{ height: H_PLAYER_ROW }} data-offensive-row={name}>
+            <PlayerName name={name} code={code} className="truncate" />
+          </span>
+        ))
+      ) : (
+        <span className={plain} style={{ height: H_STRIP }}>
+          Offensive, active at once
+        </span>
+      )}
+      {personalPlayers.map((name) => (
+        <span key={name} className={player} style={{ height: H_PLAYER_ROW }} data-personal-label={name}>
+          <PlayerName name={name} code={code} className="truncate" />
+          <span className="shrink-0 text-mut">· personal</span>
+        </span>
+      ))}
     </div>
   );
 });
@@ -602,34 +954,84 @@ const Legend = memo(function Legend() {
         Death after cutoff
       </span>
       <span className={item}>
-        <IconFallback size={16} />
-        Cooldown use, at the cast time
-      </span>
-      <span className={item}>
         <span className="rounded-sm bg-okt px-1.5 font-semibold text-ok">✓ Covered</span>
         <span className="rounded-sm bg-badt px-1.5 font-semibold text-bad">✗ Missed</span>
         Damage window
       </span>
       <span className={item}>
+        <span className="relative inline-flex h-3.5 w-9 items-center">
+          <span className="absolute inset-y-0.5 inset-x-0 rounded-sm bg-info/25" />
+          <IconFallback size={16} className="relative" />
+        </span>
+        Cooldown: icon at the cast, tail for as long as it lasted
+      </span>
+      <span className={item}>
+        <span className="inline-block h-3.5 w-5 border-x border-dashed border-acc bg-acc/10" />
+        Raid buff (Bloodlust and its kin)
+      </span>
+      <span className={item}>
         <span className="inline-block h-2.5 w-3.5 rounded-sm border-2 border-acc" />
-        Selected
+        Selected; markers it doesn&apos;t link to are dimmed
       </span>
     </div>
   );
 });
 
-/** The markers as a list, in the order the arrow keys follow. Its rows are rendered only while it is open. */
-function MarkerList({ ordered, store }: { ordered: Marker[]; store: MarkerUiStore }) {
+/** A two-state button for what the chart draws (a pressed button shows a check as well as its colour). */
+function ViewToggle({
+  pressed,
+  onChange,
+  children,
+}: {
+  pressed: boolean;
+  onChange: (next: boolean) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      size="sm"
+      aria-pressed={pressed}
+      onClick={() => onChange(!pressed)}
+      className={cn(pressed && "border-acc bg-acct")}
+    >
+      <span aria-hidden className="inline-block w-3 text-center">
+        {pressed ? "✓" : ""}
+      </span>
+      {children}
+    </Button>
+  );
+}
+
+/**
+ * The markers as a list, in the order the arrow keys follow, then every cast the chart doesn't draw (other utility
+ * casts, and offensives and personals while their lanes are folded). Its rows are rendered only while it is open.
+ */
+function MarkerList({ ordered, model, store }: { ordered: Marker[]; model: TimelineModel; store: MarkerUiStore }) {
   const [open, setOpen] = useState(false);
+  const hidden = useMemo(() => (open ? hiddenMarkers(model, ordered) : []), [open, model, ordered]);
   return (
     <details className="text-[13px]" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer font-medium text-info">Markers as a list (same order the arrow keys follow)</summary>
       {open && (
-        <ol className="m-0 mt-2 grid list-none grid-cols-2 gap-x-6 gap-y-0.5 p-0">
-          {ordered.map((m) => (
-            <MarkerListItem key={m.id} m={m} store={store} />
-          ))}
-        </ol>
+        <>
+          <ol className="m-0 mt-2 grid list-none grid-cols-2 gap-x-6 gap-y-0.5 p-0">
+            {ordered.map((m) => (
+              <MarkerListItem key={m.id} m={m} store={store} />
+            ))}
+          </ol>
+          {hidden.length > 0 && (
+            <>
+              <h3 className="mt-3 mb-1 text-[13px] font-medium">Casts not drawn on the chart</h3>
+              <ol className="m-0 grid list-none grid-cols-2 gap-x-6 gap-y-0.5 p-0" data-testid="hidden-casts">
+                {hidden.map((m) => (
+                  <MarkerListItem key={m.id} m={m} store={store} />
+                ))}
+              </ol>
+            </>
+          )}
+        </>
       )}
     </details>
   );
@@ -779,6 +1181,8 @@ function useMarkerButton(m: Marker, actions: MarkerActions, lane: Marker["lane"]
       "aria-pressed": selected,
       "data-marker": m.id,
       "data-lane": lane,
+      "data-dim": "",
+      "data-linked": flags & LINKED ? "" : undefined,
       onClick: () => actions.select(m),
       onFocus: (e: React.FocusEvent<HTMLButtonElement>) => actions.focus(m, e.currentTarget),
       onBlur: () => actions.blur(m),
@@ -847,35 +1251,91 @@ function initials(spell: string): string {
   return (words.length > 1 ? words[0]!.charAt(0) + words[1]!.charAt(0) : spell.slice(0, 2)).toUpperCase();
 }
 
-const CooldownButton = memo(function CooldownButton({
+/** A cast icon's size, px. */
+const CAST_ICON = 20;
+
+/** Each cast lane's tone: the tail's fill and the icon's border. */
+const CAST_TONE: Record<CastGroup, { tail: string; icon: string }> = {
+  band: { tail: "bg-acc/15", icon: "border-acc" },
+  raid: { tail: "bg-info/25", icon: "border-info" },
+  external: { tail: "bg-q-epic/25", icon: "border-q-epic" },
+  rez: { tail: "bg-ok/25", icon: "border-ok" },
+  offensive: { tail: "bg-acc/25", icon: "border-acc" },
+  personal: { tail: "bg-warn/30", icon: "border-warn" },
+  utility: { tail: "bg-line", icon: "border-line" },
+};
+
+/**
+ * A cast: its spell's icon at the cast time, a tail to the end of its effect (none when the end is unknown) and,
+ * when given, a text after the tail (the caster, or the spell in a player's own row).
+ */
+const CastButton = memo(function CastButton({
   m,
   top,
   scale,
   actions,
   icon,
-}: MarkerProps<CooldownMark> & { icon: string | undefined }) {
+  text,
+}: MarkerProps<CooldownMark> & { icon: string | undefined; text?: string }) {
   const { selected, button } = useMarkerButton(m, actions, "cooldown");
   const [failed, onError] = useImageFailed(icon);
   const drawn = !!icon && !failed;
+  const tone = CAST_TONE[m.group];
+  const tailPct = +(scale.toPct(Math.min(m.endMs, scale.durationMs)) - scale.toPct(m.tMs)).toFixed(3);
   return (
     <button
       {...button}
+      data-group={m.group}
       data-initials={drawn ? undefined : initials(m.spell)}
       data-art={drawn ? "image" : "fallback"}
+      className={cn("group pointer-events-auto absolute flex h-5 items-center border-0 bg-transparent p-0 outline-none")}
+      style={{ top, left: pct(scale, m.tMs), width: m.hasEnd ? `max(${CAST_ICON}px, ${tailPct}%)` : CAST_ICON }}
+    >
+      {m.hasEnd && <span aria-hidden data-tail="" className={cn("absolute inset-x-0 inset-y-[3px] rounded-sm", tone.tail)} />}
+      <span
+        data-initials={drawn ? undefined : initials(m.spell)}
+        className={cn(
+          "relative flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-sm border bg-s3",
+          "font-mono text-[9px] font-semibold text-mut group-hover:border-ink",
+          tone.icon,
+          !drawn && "before:content-[attr(data-initials)]",
+          "group-focus-visible:outline-2 group-focus-visible:outline-offset-[3px] group-focus-visible:outline-info",
+          selected && RING,
+        )}
+      >
+        {drawn ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={icon} alt="" width={18} height={18} onError={onError} className="block size-[18px]" />
+        ) : null}
+      </span>
+      {text ? (
+        <span
+          aria-hidden
+          data-text={text}
+          className="absolute left-[calc(100%+4px)] whitespace-nowrap text-[11px] leading-5 text-ink after:content-[attr(data-text)]"
+        />
+      ) : null}
+    </button>
+  );
+});
+
+/** A raid buff's button in the raid buffs row: the spell's name over the band's span. */
+const BandButton = memo(function BandButton({ m, top, scale, actions }: MarkerProps<CooldownMark>) {
+  const { selected, button } = useMarkerButton(m, actions, "cooldown");
+  const spanPct = +(scale.toPct(Math.min(m.endMs, scale.durationMs)) - scale.toPct(m.tMs)).toFixed(3);
+  return (
+    <button
+      {...button}
+      data-group="band"
+      data-text={m.spell}
       className={cn(
-        "pointer-events-auto absolute flex h-[22px] w-[22px] -translate-x-1/2 items-center justify-center overflow-hidden rounded-sm border border-line bg-s3 p-0",
-        "font-mono text-[9px] font-semibold text-mut hover:border-info",
-        !drawn && "before:content-[attr(data-initials)]",
+        "pointer-events-auto absolute flex h-4 items-center overflow-visible whitespace-nowrap rounded-sm border-0 bg-acc/15 px-1.5 py-0",
+        "text-[11px] font-semibold text-acc after:content-[attr(data-text)]",
         FOCUS_RING,
         selected && RING,
       )}
-      style={{ top: top + (m.tier ? 25 : 3), left: pct(scale, m.tMs) }}
-    >
-      {drawn ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={icon} alt="" width={20} height={20} onError={onError} className="block size-5" />
-      ) : null}
-    </button>
+      style={{ top: top + 2, left: pct(scale, m.tMs), minWidth: `max(8px, ${spanPct}%)` }}
+    />
   );
 });
 

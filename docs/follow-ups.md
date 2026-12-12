@@ -185,8 +185,12 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **The long-pull e2e tests don't run in CI** (`H7z1fqDXjRTFnbtg:15` is 126 MB of LFS). Fetch it in CI or record a
   smaller pull with deaths past the cutoff.
 - **The pull rail lists only loaded pulls** until the night overview exists.
-- **Timeline markers**: window markers are neutral squares, since damage windows carry no ability ID; cooldown
-  markers overlap on long pulls; no range zoom.
+- **Timeline markers**: window markers are neutral squares, since damage windows carry no ability ID; no range zoom.
+- **Timeline cooldown lanes** (`apps/web/src/components/timeline/`): no "ready but unused" cooldowns at a window or
+  death (needs verified `cooldown_s`); one caster's overlapping offensives share their row and overlap; packed
+  lanes stop at six rows, past which casts overlap; an offensive selected by URL while the strip shows has no
+  marker to focus; the battle rez lane stays empty until the rezzes are in the utility file (above); no e2e spec
+  covers the lanes, the toggles or the dimming.
 - **Mechanic panel gaps**: no strip of the pull; aura and cast rules' failures are in no cluster (needs
   `failure_rows`); `MechanicCluster` has no ref to its first hit; timeline mechanic markers carry no `blamed` or
   `blame_state`, and their tooltip, which names who failed from the mechanic's evidence, shows no blame state.

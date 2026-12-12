@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MechanicFacts } from "@/components/shared/mechanic-tip";
 
-import { MarkerTip, deathsInCluster } from "./marker-tip";
+import { MarkerTip, castSpan, deathsInCluster } from "./marker-tip";
 import { buildTimeline, type MechanicMark } from "./markers";
 import type { PullTimelineData } from "./queries";
 
@@ -177,5 +177,40 @@ describe("player names in marker tooltips", () => {
     const { container } = render(<MarkerTip marker={death} code="T" />);
     expect(container.textContent).toContain("Death 2 · Kouw");
     expect(coloured(container)).toEqual([]);
+  });
+});
+
+describe("MarkerTip for a cast", () => {
+  type Cast = PullTimelineData["cooldowns"][number];
+  const base: Omit<Cast, "t_ms" | "end_ms" | "ref"> = {
+    spell_id: 102342,
+    spell: "Ironbark",
+    caster: "Alpha",
+    category: "defensive",
+    target: "external",
+    role: null,
+    recipient: "Kouw",
+  };
+  const castModel = buildTimeline({
+    ...data,
+    cooldowns: [
+      { ...base, t_ms: 52_000, end_ms: 64_000, ref: `${R}:cd:102342:1` },
+      { ...base, t_ms: 80_000, end_ms: null, recipient: null, ref: `${R}:cd:102342:2` },
+    ],
+  });
+  const [withEnd, noEnd] = castModel.cooldowns;
+
+  it("shows the recipient, when the effect ended and how long it lasted", () => {
+    expect(castSpan(withEnd!)).toBe("0:52.0 – 1:04.0 · 12.0 s");
+    const { container } = render(<MarkerTip marker={withEnd!} code="T" />);
+    expect(container.querySelector("[data-cast-line]")?.textContent).toBe("Alpha → Kouw · use 1 of 2");
+    expect(container.querySelector("[data-span-line]")?.textContent).toBe("0:52.0 – 1:04.0 · 12.0 s");
+    expect(container.textContent).toContain("External defensive");
+  });
+
+  it("says the end is unknown when the payload has none", () => {
+    const { container } = render(<MarkerTip marker={noEnd!} code="T" />);
+    expect(container.querySelector("[data-cast-line]")?.textContent).toBe("Alpha · use 2 of 2");
+    expect(container.querySelector("[data-span-line]")?.textContent).toBe("1:20.0 · end unknown");
   });
 });

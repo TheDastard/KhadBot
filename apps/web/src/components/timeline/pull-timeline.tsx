@@ -3,7 +3,8 @@
 // The pull page's timeline section and, under it, the zoomed events. It reads the timeline (one request), loads the
 // chart in the browser only (next/dynamic, ssr: false, behind a placeholder of the chart's height), and ties the
 // chart to the URL through useFocus: the selected marker is `?ref=` (and a mechanic marker's cluster `?c=`, set in
-// the same replace, so the panel opens the mechanic at that cluster), a brushed or keyed window is `?t=`.
+// the same replace, so the panel opens the mechanic at that cluster), a brushed or keyed window is `?t=`. What the
+// chart draws (offensives per player, every player's personals) is the chart's own state, not the URL's.
 //
 // Mechanic facts (descriptions, rules, icons) come from the pull page's names lookup (usePullContext, cached), for
 // the lane labels' and mechanic markers' tooltips and for the mechanic chips beside the zoomed events' abilities.
@@ -29,8 +30,9 @@ import { buildTimeline } from "./markers";
 import { usePullTimeline } from "./queries";
 import { fitWindow, zoomWindowAround } from "./scale";
 
-// 358 px: the chart with eight mechanic rows, so the section doesn't jump when the chart arrives.
-const CHART_HEIGHT = 358;
+// 406 px: the chart with eight mechanic rows and one row in each cast lane (PLACEHOLDER_HEIGHT in timeline-chart.tsx),
+// so the section doesn't jump when the chart arrives.
+const CHART_HEIGHT = 406;
 
 // The chart's code is fetched as soon as this module runs in the browser, in parallel with the timeline's data,
 // rather than once the data has arrived and the chart first renders.

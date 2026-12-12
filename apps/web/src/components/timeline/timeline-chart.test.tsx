@@ -56,7 +56,7 @@ function setup(selectedRef: string | null = null) {
   return { onSelect, onZoomAround, group: screen.getByRole("group", { name: "Timeline markers" }) };
 }
 
-const markers = () => screen.getAllByRole("button", { pressed: false });
+const markers = () => screen.getAllByRole("button", { pressed: false }).filter((b) => b.dataset.marker);
 
 describe("TimelineChart keyboard", () => {
   it("is one tab stop", () => {
@@ -279,5 +279,138 @@ describe("TimelineChart death lane", () => {
     const deaths = screen.getAllByRole("button", { name: /^Death \d/ });
     expect(deaths.map((b) => b.dataset.row)).toEqual(["0", "0"]);
     expect(deaths.map((b) => b.style.height)).toEqual(["34px", "34px"]);
+  });
+});
+
+describe("TimelineChart cooldown lanes", () => {
+  type Cast = PullTimelineData["cooldowns"][number];
+  const c = (over: Partial<Cast> & Pick<Cast, "t_ms" | "spell_id" | "spell" | "ref">): Cast => ({
+    caster: "C",
+    category: "defensive",
+    target: "raid",
+    role: null,
+    end_ms: null,
+    recipient: null,
+    ...over,
+  });
+  const lanes: PullTimelineData = {
+    ...data,
+    deaths: [{ t_ms: 54_000, name: "Tank", after_cutoff: false, ref: `${R}:death:1` }],
+    windows: [
+      { t_ms: 50_000, window_id: "w", name: "Pulse", occurrence: 1, covered: true, defensive_cooldowns_active: [97462], ref: `${R}:win:w:1` },
+    ],
+    cooldowns: [
+      c({ t_ms: 2_000, spell_id: 2825, spell: "Bloodlust", caster: "Sham", category: "offensive", end_ms: 42_000, ref: `${R}:cd:2825:1` }),
+      c({ t_ms: 45_000, spell_id: 97462, spell: "Rallying Cry", caster: "War", end_ms: 55_000, ref: `${R}:cd:97462:1` }),
+      c({ t_ms: 70_000, spell_id: 62618, spell: "Power Word: Barrier", caster: "Pri", ref: `${R}:cd:62618:1` }),
+      c({ t_ms: 52_000, spell_id: 102342, spell: "Ironbark", caster: "Dru", target: "external", recipient: "Tank", end_ms: 64_000, ref: `${R}:cd:102342:1` }),
+      c({ t_ms: 10_000, spell_id: 1719, spell: "Recklessness", caster: "War", category: "offensive", target: "personal", end_ms: 22_000, ref: `${R}:cd:1719:1` }),
+      c({ t_ms: 40_000, spell_id: 871, spell: "Shield Wall", caster: "Tank", target: "personal", end_ms: 48_000, ref: `${R}:cd:871:1` }),
+      c({ t_ms: 30_000, spell_id: 29166, spell: "Innervate", caster: "Dru", category: "utility", target: "external", role: "mana", recipient: "Pri", ref: `${R}:cd:29166:1` }),
+    ],
+  };
+
+  function draw(selectedRef: string | null = null) {
+    const onSelect = vi.fn();
+    const view = render(
+      <TooltipProvider>
+        <TimelineChart
+          code="T"
+          model={buildTimeline(lanes)}
+          durationMs={lanes.duration_ms}
+          cutoffMs={null}
+          phases={[]}
+          selectedRef={selectedRef}
+          zoom={null}
+          onSelect={onSelect}
+          onZoom={vi.fn()}
+          onZoomAround={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+    return { ...view, onSelect, group: screen.getByRole("group", { name: "Timeline markers" }) };
+  }
+  const cast = (name: RegExp) => screen.queryByRole("button", { name });
+
+  it("draws raid defensives with a tail to the end of the effect and the caster after it", () => {
+    draw();
+    const rally = cast(/^Rallying Cry, War/)!;
+    expect(rally.dataset.group).toBe("raid");
+    expect(rally.querySelector("[data-tail]")).not.toBeNull();
+    expect(rally.style.width).toBe("max(20px, 10%)");
+    expect(rally.querySelector("[data-text]")?.getAttribute("data-text")).toBe("War");
+    // No known end: an icon with no tail.
+    const barrier = cast(/^Power Word: Barrier/)!;
+    expect(barrier.querySelector("[data-tail]")).toBeNull();
+    expect(barrier.style.width).toBe("20px");
+  });
+
+  it("labels an external with its caster and recipient", () => {
+    draw();
+    const ironbark = cast(/^Ironbark, Dru on Tank/)!;
+    expect(ironbark.dataset.group).toBe("external");
+    expect(ironbark.querySelector("[data-text]")?.getAttribute("data-text")).toBe("Dru → Tank");
+  });
+
+  it("draws Bloodlust as a labelled band, still a marker", () => {
+    const { container } = draw();
+    const lust = cast(/^Bloodlust, Sham/)!;
+    expect(lust.dataset.group).toBe("band");
+    expect(lust.dataset.text).toBe("Bloodlust");
+    expect(screen.getByText("Raid buffs")).toBeTruthy();
+    // The SVG's shading waits for a measured width, which jsdom doesn't give.
+    expect(container.querySelectorAll("[data-band]").length).toBeLessThanOrEqual(1);
+  });
+
+  it("folds offensives into the density strip until the toggle shows one row per caster", () => {
+    draw();
+    expect(cast(/^Recklessness/)).toBeNull();
+    expect(screen.getByRole("img", { name: /^Offensive cooldowns active at once: at most 1/ })).toBeTruthy();
+    const toggle = screen.getByRole("button", { name: "Offensive per player" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(cast(/^Recklessness, War/)).not.toBeNull();
+    expect(screen.queryByTestId("offensive-strip")).toBeNull();
+    expect(document.querySelector("[data-offensive-row=War]")).not.toBeNull();
+  });
+
+  it("shows a dead player's personals when the death is selected, and everyone's with the toggle", () => {
+    const { unmount } = draw();
+    expect(cast(/^Shield Wall/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Every player's personals" }));
+    expect(cast(/^Shield Wall, Tank/)).not.toBeNull();
+    unmount();
+    draw(`${R}:death:1`);
+    expect(cast(/^Shield Wall, Tank/)).not.toBeNull();
+    expect(document.querySelector("[data-personal-label=Tank]")).not.toBeNull();
+  });
+
+  it("dims the markers a selection doesn't link to", () => {
+    const { group } = draw(`${R}:win:w:1`);
+    expect(group.hasAttribute("data-linking")).toBe(true);
+    expect(cast(/^Rallying Cry/)!.hasAttribute("data-linked")).toBe(true);
+    expect(screen.getByRole("button", { name: /^Death 1/ }).hasAttribute("data-linked")).toBe(true);
+    expect(cast(/^Power Word: Barrier/)!.hasAttribute("data-linked")).toBe(false);
+    expect(cast(/^Ironbark/)!.hasAttribute("data-linked")).toBe(false);
+  });
+
+  it("dims nothing without a selection", () => {
+    const { group } = draw();
+    expect(group.hasAttribute("data-linking")).toBe(false);
+  });
+
+  it("lists the casts it doesn't draw under the markers", () => {
+    draw();
+    const details = screen.getByText(/^Markers as a list/).closest("details")!;
+    act(() => {
+      details.open = true;
+      details.dispatchEvent(new Event("toggle"));
+    });
+    const hidden = Array.from(screen.getByTestId("hidden-casts").querySelectorAll("li")).map((li) => li.textContent);
+    expect(hidden).toHaveLength(3);
+    expect(hidden.join(" ")).toContain("Recklessness, War");
+    expect(hidden.join(" ")).toContain("Innervate, Dru → Pri");
+    expect(hidden.join(" ")).toContain("Shield Wall, Tank");
   });
 });

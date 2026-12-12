@@ -1,28 +1,38 @@
 // apps/web/src/components/timeline/markers.ts
 //
-// The timeline's markers, built from the timeline payload: one flat list in time order (the order the arrow keys and
-// the "Markers as a list" disclosure follow, across lanes), the mechanic rows, and where each cooldown icon sits.
-// Pure functions; nothing here draws.
+// The timeline's markers, built from the timeline payload: one flat list of every marker in time order, the mechanic
+// rows, the cooldown lanes by purpose, which markers each view draws (the order the arrow keys and the "Markers as a
+// list" disclosure follow, across lanes), and which markers a selection links to. Pure functions; nothing here draws.
 //
-// Lanes, top to bottom: phases (bands, not markers), one row per mechanic, deaths (stacked into rows where they
-// crowd), cooldowns, damage windows.
+// Lanes, top to bottom: phases (bands, not markers) and the raid buffs row (Bloodlust and its kin: offensive casts
+// with `target: raid`, drawn as a band across every lane), one row per mechanic, deaths (stacked into rows where they
+// crowd), damage windows, raid defensives (defensive, `target: raid`), externals (defensive, `target: external`),
+// battle rez (utility, role `resurrect`), offensive (every other offensive cast: a density strip, or one row per
+// caster), personals (defensive, `target: personal`; one row per player, shown on demand). Other utility casts are
+// not drawn; the marker list names them.
+//
+// A cast and its echo (the same spell by the same caster within `ECHO_GAP_MS`, as WarcraftLogs logs Power Infusion
+// once on the target and once on the caster) are one marker; the echo's ref is an alias of the marker's.
 
 import { formatClockTenths } from "@/lib/format";
 import { parseRef } from "@/lib/refs";
 
 import type { PullTimelineData } from "./queries";
 
-export type Lane = "mechanic" | "death" | "cooldown" | "window";
+export type Lane = "mechanic" | "death" | "window" | "cooldown";
 
 /** Time ties break by lane in this order, then by id, so the order never depends on the payload's. */
-export const LANE_RANK: Record<Lane, number> = { mechanic: 0, death: 1, cooldown: 2, window: 3 };
+export const LANE_RANK: Record<Lane, number> = { mechanic: 0, death: 1, window: 2, cooldown: 3 };
+
+/** Which cooldown lane a cast is drawn in; `utility` casts are not drawn. */
+export type CastGroup = "band" | "raid" | "external" | "rez" | "offensive" | "personal" | "utility";
 
 interface MarkerBase {
   /** Unique within the timeline (a mechanic's ref is shared by its clusters). */
   id: string;
   lane: Lane;
   tMs: number;
-  /** The end of a span (a mechanic cluster); equal to `tMs` for a point. */
+  /** The end of a span (a mechanic cluster, a cast's effect); equal to `tMs` for a point. */
   endMs: number;
   /** The evidence ref Enter selects. */
   ref: string;
@@ -52,12 +62,17 @@ export interface DeathMark extends MarkerBase {
 }
 export interface CooldownMark extends MarkerBase {
   lane: "cooldown";
+  group: CastGroup;
   spellId: number;
   spell: string;
   caster: string;
   category: "defensive" | "offensive" | "utility";
-  /** 0 is the upper tier; casts closer together than an icon's width drop to 1. */
-  tier: 0 | 1;
+  /** Whether the payload knew when the effect ended; without it `endMs` is `tMs` and the marker has no tail. */
+  hasEnd: boolean;
+  /** The player an external or a battle rez landed on. */
+  recipient: string | null;
+  /** The row within its lane: packed for raid defensives, externals and rezzes; the caster's for offensive casts. */
+  row: number;
   useN: number;
   useOf: number;
 }
@@ -67,6 +82,8 @@ export interface WindowMark extends MarkerBase {
   short: string;
   occurrence: number;
   covered: boolean;
+  /** Spell IDs of the raid defensives active at the window's first hit. */
+  defensiveActive: number[];
 }
 
 export type Marker = MechanicMark | DeathMark | CooldownMark | WindowMark;
@@ -78,15 +95,41 @@ export interface MechanicRow {
   marks: MechanicMark[];
 }
 
+export interface OffensiveDensity {
+  /** Each slice's length, ms. */
+  binMs: number;
+  /** How many offensive casts are active in each slice. */
+  counts: number[];
+  peak: number;
+  /** The start of the first slice with the peak count. */
+  peakMs: number;
+}
+
 export interface TimelineModel {
-  /** Every marker in time order. */
+  /** Every marker in time order, drawn or not. */
   ordered: Marker[];
   rows: MechanicRow[];
   deaths: DeathMark[];
   /** How many rows the death lane needs (at least 1, at most `MAX_DEATH_ROWS`). */
   deathRows: number;
-  cooldowns: CooldownMark[];
   windows: WindowMark[];
+  /** Every cast after merging echoes, in time order. */
+  cooldowns: CooldownMark[];
+  bands: CooldownMark[];
+  raid: CooldownMark[];
+  raidRows: number;
+  externals: CooldownMark[];
+  externalRows: number;
+  rez: CooldownMark[];
+  rezRows: number;
+  offensive: CooldownMark[];
+  /** The casters with offensive casts, by name; an offensive cast's `row` is its caster's index here. */
+  offensiveCasters: string[];
+  density: OffensiveDensity;
+  /** Each player's personal casts, by player name (sorted). */
+  personals: Map<string, CooldownMark[]>;
+  /** An echo's ref, to the ref of the marker it was merged into. */
+  aliases: Map<string, string>;
 }
 
 /** An encounter-file ID as words when the file gave no name ("caustic_waves" -> "Caustic waves"). */
@@ -115,24 +158,23 @@ export function orderMarkers<T extends Marker>(markers: readonly T[]): T[] {
   return [...markers].sort(compareMarkers);
 }
 
+// ---------------------------------------------------------------------------
+// Packing
+// ---------------------------------------------------------------------------
+
 /**
- * Which tier each cast (given in time order) sits in. A cast goes in the upper tier unless one is within `gapMs` of
- * it; then in the lower tier unless one is there too; then in whichever tier's last cast is older.
+ * Which row each item (given in order of start) sits in: the first row whose last item ended by this one's start.
+ * Past `maxRows`, an item goes in the row whose last item ended first, the row it overlaps least.
  */
-export function assignCooldownTiers(times: readonly number[], gapMs: number): Array<0 | 1> {
-  const last: [number, number] = [-Infinity, -Infinity];
-  return times.map((t) => {
-    let tier: 0 | 1;
-    if (t - last[0] >= gapMs) tier = 0;
-    else if (t - last[1] >= gapMs) tier = 1;
-    else tier = last[0] <= last[1] ? 0 : 1;
-    last[tier] = t;
-    return tier;
+export function packRows(items: ReadonlyArray<{ start: number; end: number }>, maxRows: number): number[] {
+  const last: number[] = [];
+  return items.map(({ start, end }) => {
+    let row = last.findIndex((prev) => prev <= start);
+    if (row < 0) row = last.length < maxRows ? last.length : last.indexOf(Math.min(...last));
+    last[row] = end;
+    return row;
   });
 }
-
-/** An icon is about 22 px on a 1000 px axis; casts closer than this share the lower tier. */
-export const COOLDOWN_GAP_FRACTION = 0.022;
 
 /**
  * Which row each death (given in time order) sits in: the first row whose last death is at least `gapMs` earlier,
@@ -140,22 +182,143 @@ export const COOLDOWN_GAP_FRACTION = 0.022;
  * death is oldest, the row it overlaps least.
  */
 export function assignDeathRows(times: readonly number[], gapMs: number, maxRows: number): number[] {
-  const last: number[] = [];
-  return times.map((t) => {
-    let row = last.findIndex((prev) => t - prev >= gapMs);
-    if (row < 0) row = last.length < maxRows ? last.length : last.indexOf(Math.min(...last));
-    last[row] = t;
-    return row;
-  });
+  return packRows(
+    times.map((t) => ({ start: t, end: t + gapMs })),
+    maxRows,
+  );
 }
 
 /**
- * A death marker is 8 px wide, and the track is at least 600 px (the chart's 760 px minimum less the lane labels),
- * so deaths closer than this share a row only on wider screens, never touching.
+ * The track is at least 600 px (the chart's 760 px minimum less the lane labels). Widths in px become fractions of
+ * the pull at that width, so what doesn't touch there touches nowhere.
  */
-export const DEATH_GAP_FRACTION = 8 / 600;
+export const TRACK_MIN_PX = 600;
+/** A death marker is 8 px wide. */
+export const DEATH_GAP_FRACTION = 8 / TRACK_MIN_PX;
 /** The most rows the death lane grows to; a crowd past this shares rows, still reached by the arrow keys. */
 export const MAX_DEATH_ROWS = 5;
+/** The most rows a packed cast lane (raid defensives, externals, battle rez) grows to. */
+export const MAX_CAST_ROWS = 6;
+/** A cast's icon, px. */
+export const CAST_ICON_PX = 20;
+/** A label's width per character and the gaps around it, px (11 px text). */
+const LABEL_CHAR_PX = 6.2;
+const LABEL_PAD_PX = 10;
+
+/** The text drawn after a packed cast: the caster, and the recipient for an external or a rez. */
+export function castText(c: Pick<CooldownMark, "group" | "caster" | "recipient">): string {
+  return (c.group === "external" || c.group === "rez") && c.recipient ? `${c.caster} → ${c.recipient}` : c.caster;
+}
+
+/** Where a packed cast's icon, tail and label end, ms: the label follows the tail, or the icon when it is longer. */
+export function castExtentEnd(c: CooldownMark, durationMs: number): number {
+  const msPerPx = durationMs / TRACK_MIN_PX;
+  const tail = Math.max(c.endMs, c.tMs + CAST_ICON_PX * msPerPx);
+  return tail + (LABEL_PAD_PX + castText(c).length * LABEL_CHAR_PX) * msPerPx;
+}
+
+// ---------------------------------------------------------------------------
+// Casts
+// ---------------------------------------------------------------------------
+
+type CastIn = PullTimelineData["cooldowns"][number];
+
+/** The lane a cast is drawn in, from its file's category and target, and its role for utilities. */
+export function castGroup(c: Pick<CastIn, "category" | "target" | "role">): CastGroup {
+  if (c.category === "offensive") return c.target === "raid" ? "band" : "offensive";
+  if (c.category === "defensive") {
+    if (c.target === "raid") return "raid";
+    if (c.target === "external") return "external";
+    if (c.target === "personal") return "personal";
+    return "utility";
+  }
+  return c.role === "resurrect" ? "rez" : "utility";
+}
+
+/** Casts of one spell by one caster closer than this are one use logged twice (Power Infusion: target, then caster). */
+export const ECHO_GAP_MS = 1_000;
+
+/**
+ * Merges each cast's echoes into it: casts (given in time order) of the same spell by the same caster within
+ * `gapMs` of the first. The merged cast keeps the first's time and ref, the latest end (unknown if any is), and a
+ * recipient other than the caster when either names one. Returns the casts and each echo's ref mapped to the kept one.
+ */
+export function mergeEchoes(casts: readonly CastIn[], gapMs = ECHO_GAP_MS): { casts: CastIn[]; aliases: Map<string, string> } {
+  const out: CastIn[] = [];
+  const aliases = new Map<string, string>();
+  const open = new Map<string, CastIn>();
+  for (const c of casts) {
+    const key = `${c.spell_id}|${c.caster}`;
+    const kept = open.get(key);
+    if (kept && c.t_ms - kept.t_ms <= gapMs) {
+      const merged: CastIn = {
+        ...kept,
+        end_ms: kept.end_ms === null || c.end_ms === null ? (kept.end_ms ?? c.end_ms) : Math.max(kept.end_ms, c.end_ms),
+        recipient: kept.recipient && kept.recipient !== kept.caster ? kept.recipient : (c.recipient ?? kept.recipient),
+      };
+      out[out.indexOf(kept)] = merged;
+      open.set(key, merged);
+      aliases.set(c.ref, kept.ref);
+      continue;
+    }
+    out.push(c);
+    open.set(key, c);
+  }
+  return { casts: out, aliases };
+}
+
+/** How many offensive casts are active in each of `bins` slices; a cast with no known end counts in its first slice. */
+export function offensiveDensity(casts: readonly CooldownMark[], durationMs: number, bins = 120): OffensiveDensity {
+  const binMs = Math.max(1, durationMs / bins);
+  const counts = new Array<number>(bins).fill(0);
+  for (const c of casts) {
+    const first = Math.min(bins - 1, Math.max(0, Math.floor(c.tMs / binMs)));
+    const last = c.hasEnd ? Math.min(bins - 1, Math.max(first, Math.ceil(c.endMs / binMs) - 1)) : first;
+    for (let i = first; i <= last; i++) counts[i]! += 1;
+  }
+  const peak = Math.max(0, ...counts);
+  return { binMs, counts, peak, peakMs: peak ? counts.indexOf(peak) * binMs : 0 };
+}
+
+function castMark(c: CastIn, group: CastGroup, useN: number, useOf: number): CooldownMark {
+  const hasEnd = c.end_ms !== null && c.end_ms > c.t_ms;
+  const endMs = hasEnd ? c.end_ms! : c.t_ms;
+  const on = !!c.recipient && c.recipient !== c.caster;
+  const who = on ? `${c.caster} on ${c.recipient}` : c.caster;
+  const until = hasEnd ? ` to ${formatClockTenths(endMs)}` : "";
+  return {
+    id: c.ref,
+    lane: "cooldown",
+    group,
+    tMs: c.t_ms,
+    endMs,
+    hasEnd,
+    ref: c.ref,
+    spellId: c.spell_id,
+    spell: c.spell,
+    caster: c.caster,
+    category: c.category,
+    recipient: c.recipient,
+    row: 0,
+    useN,
+    useOf,
+    label: `${c.spell}, ${who}, ${formatClockTenths(c.t_ms)}${until}`,
+    listText: `${c.spell}, ${on ? `${c.caster} → ${c.recipient}` : c.caster}`,
+  };
+}
+
+function packLane(marks: CooldownMark[], durationMs: number): number {
+  const rows = packRows(
+    marks.map((m) => ({ start: m.tMs, end: castExtentEnd(m, durationMs) })),
+    MAX_CAST_ROWS,
+  );
+  marks.forEach((m, i) => (m.row = rows[i]!));
+  return Math.max(1, ...rows.map((r) => r + 1));
+}
+
+// ---------------------------------------------------------------------------
+// The model
+// ---------------------------------------------------------------------------
 
 export function buildTimeline(timeline: PullTimelineData): TimelineModel {
   const rowsById = new Map<string, MechanicRow>();
@@ -219,37 +382,29 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
   });
   const deathRows = Math.max(1, ...deathRowOf.map((r) => r + 1));
 
+  const inTime = [...timeline.cooldowns].sort((a, b) => a.t_ms - b.t_ms || a.ref.localeCompare(b.ref));
+  const { casts, aliases } = mergeEchoes(inTime);
   const uses = new Map<number, number>();
-  for (const c of timeline.cooldowns) {
-    const parsed = parseRef(c.ref);
-    const n = parsed?.kind === "cd" ? parsed.n : 0;
-    uses.set(c.spell_id, Math.max(uses.get(c.spell_id) ?? 0, n));
-  }
-  const casts = [...timeline.cooldowns].sort((a, b) => a.t_ms - b.t_ms || a.ref.localeCompare(b.ref));
-  const tiers = assignCooldownTiers(
-    casts.map((c) => c.t_ms),
-    timeline.duration_ms * COOLDOWN_GAP_FRACTION,
-  );
-  const cooldowns: CooldownMark[] = casts.map((c, i) => {
-    const parsed = parseRef(c.ref);
-    const useN = parsed?.kind === "cd" ? parsed.n : 0;
-    return {
-      id: c.ref,
-      lane: "cooldown",
-      tMs: c.t_ms,
-      endMs: c.t_ms,
-      ref: c.ref,
-      spellId: c.spell_id,
-      spell: c.spell,
-      caster: c.caster,
-      category: c.category,
-      tier: tiers[i]!,
-      useN,
-      useOf: Math.max(uses.get(c.spell_id) ?? 0, useN),
-      label: `${c.spell}, ${c.caster}, ${formatClockTenths(c.t_ms)}`,
-      listText: `${c.spell}, ${c.caster}`,
-    };
+  for (const c of casts) uses.set(c.spell_id, (uses.get(c.spell_id) ?? 0) + 1);
+  const seen = new Map<number, number>();
+  const cooldowns = casts.map((c) => {
+    const useN = (seen.get(c.spell_id) ?? 0) + 1;
+    seen.set(c.spell_id, useN);
+    return castMark(c, castGroup(c), useN, uses.get(c.spell_id) ?? useN);
   });
+  const of = (group: CastGroup) => cooldowns.filter((c) => c.group === group);
+
+  const raid = of("raid");
+  const externals = of("external");
+  const rez = of("rez");
+  const offensive = of("offensive");
+  const offensiveCasters = [...new Set(offensive.map((c) => c.caster))].sort((a, b) => a.localeCompare(b));
+  offensive.forEach((c) => (c.row = offensiveCasters.indexOf(c.caster)));
+  const personals = new Map<string, CooldownMark[]>();
+  for (const c of of("personal").sort((a, b) => a.caster.localeCompare(b.caster))) {
+    personals.set(c.caster, [...(personals.get(c.caster) ?? []), c]);
+  }
+  for (const list of personals.values()) list.sort((a, b) => a.tMs - b.tMs);
 
   const windows: WindowMark[] = timeline.windows.map((w) => {
     const name = w.name ?? humanize(w.window_id);
@@ -264,14 +419,166 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
       short: abbreviate(name),
       occurrence: w.occurrence,
       covered: w.covered,
+      defensiveActive: w.defensive_cooldowns_active,
       label: `${name} ${w.occurrence}, ${formatClockTenths(w.t_ms)}, ${state}`,
       listText: `${name} ${w.occurrence}, ${state}`,
     };
   });
 
   const ordered = orderMarkers<Marker>([...rows.flatMap((r) => r.marks), ...deaths, ...cooldowns, ...windows]);
-  return { ordered, rows, deaths, deathRows, cooldowns, windows };
+  return {
+    ordered,
+    rows,
+    deaths,
+    deathRows,
+    windows,
+    cooldowns,
+    bands: of("band"),
+    raid,
+    raidRows: packLane(raid, timeline.duration_ms),
+    externals,
+    externalRows: packLane(externals, timeline.duration_ms),
+    rez,
+    rezRows: packLane(rez, timeline.duration_ms),
+    offensive,
+    offensiveCasters,
+    density: offensiveDensity(offensive, timeline.duration_ms),
+    personals,
+    aliases,
+  };
 }
+
+// ---------------------------------------------------------------------------
+// What a view draws
+// ---------------------------------------------------------------------------
+
+export interface TimelineView {
+  /** Offensive casts one row per caster (true) or as the density strip (false). */
+  offensiveByCaster: boolean;
+  /** The players whose personal rows are shown. */
+  personalPlayers: readonly string[];
+}
+
+const DRAWN_ALWAYS = new Set<CastGroup>(["band", "raid", "external", "rez"]);
+
+/** The markers a view draws, in the order the arrow keys follow. */
+export function visibleMarkers(model: TimelineModel, view: TimelineView): Marker[] {
+  const shown = new Set(view.personalPlayers);
+  return model.ordered.filter(
+    (m) =>
+      m.lane !== "cooldown" ||
+      DRAWN_ALWAYS.has(m.group) ||
+      (m.group === "offensive" && view.offensiveByCaster) ||
+      (m.group === "personal" && shown.has(m.caster)),
+  );
+}
+
+/** The casts a view does not draw, in time order, for the marker list. */
+export function hiddenMarkers(model: TimelineModel, visible: readonly Marker[]): CooldownMark[] {
+  const drawn = new Set(visible.map((m) => m.id));
+  return model.cooldowns.filter((c) => !drawn.has(c.id));
+}
+
+/** A selected ref as the model knows it: an echo's ref becomes the merged marker's. */
+export function canonicalRef(model: TimelineModel, ref: string | null): string | null {
+  return ref === null ? null : (model.aliases.get(ref) ?? ref);
+}
+
+/**
+ * Whose personal rows show: every player with a personal cast when `all` is set; otherwise the selected death's
+ * player, or the caster of a selected personal cast (so selecting a cast in the row keeps the row).
+ */
+export function personalPlayersFor(model: TimelineModel, selectedRef: string | null, all: boolean): string[] {
+  if (all) return [...model.personals.keys()];
+  if (!selectedRef) return [];
+  const death = model.deaths.find((d) => d.ref === selectedRef);
+  if (death) return [death.player];
+  const cast = model.cooldowns.find((c) => c.ref === selectedRef);
+  return cast?.group === "personal" ? [cast.caster] : [];
+}
+
+// ---------------------------------------------------------------------------
+// Selection links
+// ---------------------------------------------------------------------------
+
+/** How long after a damage window's first hit a death counts as the window's, ms. */
+export const WINDOW_DEATH_MS = 10_000;
+
+/** Whether a cast's effect was active at `t` (a cast with no known end: only at its own time). */
+export function activeAt(c: CooldownMark, t: number): boolean {
+  return c.tMs <= t && t <= c.endMs;
+}
+
+/** The damage window a death falls in: the latest one at or before it, within `WINDOW_DEATH_MS`. */
+export function windowOfDeath(windows: readonly WindowMark[], d: DeathMark): WindowMark | null {
+  let found: WindowMark | null = null;
+  for (const w of windows) if (w.tMs <= d.tMs && d.tMs <= w.tMs + WINDOW_DEATH_MS && (!found || w.tMs > found.tMs)) found = w;
+  return found;
+}
+
+/**
+ * The casts a damage window links: those active at its first hit, plus, for each raid defensive the payload lists
+ * as active there, its latest cast at or before the hit (which also covers a cast with no known end).
+ */
+export function castsForWindow(model: TimelineModel, w: WindowMark): CooldownMark[] {
+  const out = new Set(model.cooldowns.filter((c) => activeAt(c, w.tMs)));
+  for (const spellId of w.defensiveActive) {
+    const latest = model.raid.filter((c) => c.spellId === spellId && c.tMs <= w.tMs).at(-1);
+    if (latest) out.add(latest);
+  }
+  return [...out];
+}
+
+/**
+ * The ids of the markers a selection links to, the selected markers included; null when the selection links
+ * nothing (none, a mechanic, or a ref the timeline doesn't have), so nothing dims.
+ *
+ * - A window links the casts active at its first hit (`castsForWindow`), the deaths up to `WINDOW_DEATH_MS` after
+ *   it and the mechanic clusters in that span.
+ * - A death links the casts on that player (an external's or a rez's recipient), the player's personals, the window
+ *   it falls in and the mechanic clusters in the `WINDOW_DEATH_MS` before it.
+ * - A cast links the windows whose first hit falls inside its effect and the mechanic clusters in it.
+ */
+export function linkedIds(model: TimelineModel, selectedRef: string | null): Set<string> | null {
+  const ref = canonicalRef(model, selectedRef);
+  if (!ref) return null;
+  const ids = new Set<string>();
+  const clustersIn = (start: number, end: number) => {
+    for (const row of model.rows) for (const m of row.marks) if (m.tMs <= end && m.endMs >= start) ids.add(m.id);
+  };
+
+  const w = model.windows.find((x) => x.ref === ref);
+  if (w) {
+    ids.add(w.id);
+    for (const c of castsForWindow(model, w)) ids.add(c.id);
+    for (const d of model.deaths) if (d.tMs >= w.tMs && d.tMs <= w.tMs + WINDOW_DEATH_MS) ids.add(d.id);
+    clustersIn(w.tMs, w.tMs + WINDOW_DEATH_MS);
+    return ids;
+  }
+  const d = model.deaths.find((x) => x.ref === ref);
+  if (d) {
+    ids.add(d.id);
+    for (const c of model.cooldowns) {
+      if (c.recipient === d.player || (c.group === "personal" && c.caster === d.player)) ids.add(c.id);
+    }
+    const win = windowOfDeath(model.windows, d);
+    if (win) ids.add(win.id);
+    clustersIn(d.tMs - WINDOW_DEATH_MS, d.tMs);
+    return ids;
+  }
+  const c = model.cooldowns.find((x) => x.ref === ref);
+  if (c) {
+    ids.add(c.id);
+    for (const x of model.windows) if (activeAt(c, x.tMs)) ids.add(x.id);
+    clustersIn(c.tMs, c.endMs);
+    return ids;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Keyboard
+// ---------------------------------------------------------------------------
 
 /** The index of the first marker whose ref is `ref`, or -1. */
 export function indexOfRef(ordered: readonly Marker[], ref: string | null): number {

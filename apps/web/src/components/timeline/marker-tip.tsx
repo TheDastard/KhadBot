@@ -2,7 +2,9 @@
 //
 // What a marker's tooltip says (hover and keyboard focus). A cooldown's tooltip is the spell tooltip: the spell as an
 // AbilityName (Wowhead's script adds the icon and its own spell tooltip when it has loaded; until then a neutral
-// square and the name and spell ID), then this use: caster, time, "use n of m". A mechanic marker's tooltip is
+// square and the name and spell ID), then this use: caster (and `→ recipient` for an external, a battle rez or Power
+// Infusion), "use n of m", when it was cast and when its effect ended with how long it lasted ("end unknown" when the
+// payload has no end), and which lane it is in. A mechanic marker's tooltip is
 // KhadBot's card for the mechanic (icon, name, kind and severity, its description) above this occurrence; without a
 // description it is the compact ink tooltip with the occurrence only. The occurrence is the time and phase, hits and
 // failures, "Cluster n of m", the damage taken in the cluster and who failed in it, who died inside the cluster's
@@ -166,6 +168,22 @@ function SpellLine({ m }: { m: CooldownMark }) {
   );
 }
 
+/** A cast's time, and its end and duration when known: "0:27.0 – 0:37.0 · 10.0 s", or "0:27.0 · end unknown". */
+export function castSpan(m: CooldownMark): string {
+  if (!m.hasEnd) return `${formatClockTenths(m.tMs)} · end unknown`;
+  return `${formatClockTenths(m.tMs)} – ${formatClockTenths(m.endMs)} · ${((m.endMs - m.tMs) / 1000).toFixed(1)} s`;
+}
+
+const GROUP_TEXT: Record<CooldownMark["group"], string> = {
+  band: "Raid-wide offensive cooldown",
+  raid: "Raid defensive",
+  external: "External defensive",
+  rez: "Battle resurrection",
+  offensive: "Offensive cooldown",
+  personal: "Personal defensive",
+  utility: "Utility cooldown",
+};
+
 export function MarkerTip({ marker: m, code, context }: { marker: Marker; code?: string; context?: MarkerContext }) {
   switch (m.lane) {
     case "death":
@@ -190,19 +208,26 @@ export function MarkerTip({ marker: m, code, context }: { marker: Marker; code?:
           <ClusterDetail m={m} deaths={context?.deaths} muted="opacity-75" />
         </div>
       );
-    case "cooldown":
+    case "cooldown": {
+      const name = (p: string) => (code ? <PlayerName name={p} code={code} /> : p);
+      const on = m.recipient && m.recipient !== m.caster ? m.recipient : null;
       return (
         <div className="flex flex-col gap-2 text-[13px]">
           <SpellLine m={m} />
           <span className="flex flex-col gap-0.5 border-t border-line pt-1.5 text-xs">
-            <span>
-              {code ? <PlayerName name={m.caster} code={code} /> : m.caster} · {formatClockTenths(m.tMs)} · use {m.useN}
+            <span data-cast-line>
+              {name(m.caster)}
+              {on ? <> → {name(on)}</> : null} · use {m.useN}
               {m.useOf ? ` of ${m.useOf}` : ""}
             </span>
-            <span className="text-mut">{m.category} cooldown</span>
+            <span className="font-mono" data-span-line>
+              {castSpan(m)}
+            </span>
+            <span className="text-mut">{GROUP_TEXT[m.group]}</span>
           </span>
         </div>
       );
+    }
     case "window":
       return (
         <div className="flex flex-col gap-0.5">
