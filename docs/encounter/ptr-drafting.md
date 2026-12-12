@@ -63,7 +63,7 @@ are reported as not found. Ingest a boss once its testing is over: a kill, or a 
 ## How PTR data differs from live
 
 Measured on the Worldcore's first two Heroic testing nights (`26GPx4n7ChL9K8Tp` and `mzYRfPraFW94Xh2N`) and its
-first Mythic night (`AycmtXxBFHk8V1Gz`), build 12.2.0.
+two Mythic nights (`AycmtXxBFHk8V1Gz` and `1Pagt467ZL9Hjh8w`), build 12.2.0.
 
 | Area | PTR | Effect on drafting |
 |---|---|---|
@@ -76,6 +76,7 @@ first Mythic night (`AycmtXxBFHk8V1Gz`), build 12.2.0.
 | Raid size | Groups change mid-night: one Vixilath pull logged 11 players, the others 26 | Note such pulls; their counts don't compare |
 | Player names | Some adds are logged under a player's name (The Oracle's Phantasms) | Never quote an NPC name that looks like a character's; compare repo text against `actors.parquet` player names |
 | Unit types | Some adds are logged as pets with no owner (Keth'rezar's Phantasmal Echo, Vixilath's Titanstrike Cannons) | `survey_pulls.py` leaves their damage out of its damage table; the digest still counts it |
+| Test pulls | Some pulls run with the boss's abilities off: The Oracle's last two Mythic pulls on `1Pagt467ZL9Hjh8w` cast only melee | Check each pull's enemy casts; leave such pulls out of the counts and say so in follow-ups |
 | Player abilities | New class sets show up beside boss mechanics (Shadow Conduit Totem is a Restoration Shaman set bonus) | Check an unfamiliar ability's source before treating it as a mechanic |
 
 ## What a draft is
