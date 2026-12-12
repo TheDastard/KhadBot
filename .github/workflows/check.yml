@@ -172,8 +172,9 @@ jobs:
       - run: uv run --no-sync python -c "import khadbot.main"
       - run: uv run --no-sync python scripts/dev/core_smoke.py
 
-  # Builds the container image (nothing is pushed), starts the compose stack from it, seeds the synthetic fixture
-  # report offline and checks the API: health, the report list and a night summary. The stack's env file holds
+  # Builds the container image (nothing is pushed), starts the compose stack from it with WCL replay on, seeds the
+  # synthetic fixture report offline and checks the API: health, the report list and a night summary. Then the queue
+  # smoke test runs jobs on the stack's worker, a recorded report's ingest among them. The stack's env file holds
   # throwaway local values; no WCL credentials are involved.
   stack:
     if: github.event_name != 'workflow_dispatch'
@@ -185,12 +186,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           lfs: false
+      - name: Fetch the recorded report the queue smoke test ingests, and every report's metadata
+        run: git lfs pull --include "tests/fixtures/encounter/wcl/QkVa6GHRK8yfrTbw/**,tests/fixtures/encounter/wcl/*/report.json"
+      - name: Turn WCL replay on for the stack
+        run: sed -i 's|^# KHADBOT_WCL_REPLAY=|KHADBOT_WCL_REPLAY=|' deploy/stack.env
       - run: docker compose -f deploy/compose.yaml up --build --detach
       - run: docker image ls khadbot:local
       - run: docker compose -f deploy/compose.yaml --profile seed run --rm seed --only SYNTH01
       - run: python3 scripts/dev/stack_smoke.py
-      # Queues a job on the stack and waits for the worker container to finish it.
-      - run: docker compose -f deploy/compose.yaml --profile smoke run --rm queue-smoke
+      # Queues jobs on the stack and waits for the worker container to finish them: a typed failure, then an ingest
+      # of a recorded report through WCL replay, which must end done with its pull processed.
+      - run: docker compose -f deploy/compose.yaml --profile smoke run --rm queue-smoke --require-replay
       - if: failure()
         run: docker compose -f deploy/compose.yaml --profile seed --profile smoke logs --no-color --tail 200
       - if: always()

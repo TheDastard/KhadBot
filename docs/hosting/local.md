@@ -7,7 +7,7 @@ Needs Docker with Compose. From the repository root:
     mise run stack:up       # build the image; start Postgres, SeaweedFS, the migrate step and the API
     mise run stack:seed     # load the recorded fixture reports (through WCL replay, no WCL calls)
     mise run stack:smoke    # health, a signed-out 404, then the report list and a night summary as the smoke test user
-    mise run stack:queue-smoke  # queue a job and check the worker finishes it
+    mise run stack:queue-smoke  # queue jobs and check the worker finishes them
     mise run stack:logs
     mise run stack:down     # stop, keep the data volumes
     mise run stack:reset    # stop and delete the database, bucket and collected logs
@@ -33,11 +33,14 @@ The seed runs the job functions in-process rather than queueing them: SYNTH01 ne
 
 ### The queue smoke test
 
-`stack:queue-smoke` runs `scripts/dev/queue_smoke.py` in the image. It queues an offline ingest of a report that is in no cache and waits for the stack's worker to fail it with the code `not_in_cache`. That exercises enqueue, the queue tables, the worker, the `jobs` row and typed failures on the real stack, with no WCL call. Ingesting a fixture report through a worker is covered by the hosted tests (`tests/integration/hosted/test_queue_pg.py`).
+`stack:queue-smoke` runs `scripts/dev/queue_smoke.py` in the image, with two checks on the stack's worker:
+
+- It queues an offline ingest of a report that is in no cache and waits for the worker to fail it with the code `not_in_cache`. That exercises enqueue, the queue tables, the worker, the `jobs` row and typed failures, with no WCL call.
+- With WCL replay on, it ingests the recorded pull `QkVa6GHRK8yfrTbw` fight 14 and waits for the job to end `done`, which an ingest reaches only once its process job has normalized the pull and stored its records. The worker fetches it with the configured filters and encounter files, so this runs the whole pipeline on the stack's own worker. With replay off it skips this check and says so; `--require-replay` makes that a failure instead. The recording needs `git lfs pull --include "tests/fixtures/encounter/wcl/QkVa6GHRK8yfrTbw/**"`.
 
 ### CI
 
-The `stack` job in `.github/workflows/check.yml` builds the image (nothing is pushed), starts the stack, seeds `SYNTH01`, runs the smoke script and then the queue smoke test against the stack's worker. It is the only place the image is built on every push.
+The `stack` job in `.github/workflows/check.yml` fetches that one recording, turns WCL replay on in `deploy/stack.env`, builds the image (nothing is pushed), starts the stack, seeds `SYNTH01`, runs the smoke script and then the queue smoke test with `--require-replay` against the stack's worker. It is the only place the image is built on every push.
 
 The `hosted` job runs `tests/integration/hosted` against a Postgres service and a SeaweedFS container started from the compose file's image, with the bucket created before the tests, so the S3 blob store contract runs on every push. The `audit` job checks the locked dependencies for known vulnerabilities; what it fails on is in [docs/decisions/repo.md](../decisions/repo.md) (REPO-17).
 

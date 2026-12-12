@@ -106,8 +106,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   (`docs/hosting/operations.md`, "The row prune").
 - **Retention gaps.** The lifecycle script and records cleanup have run only against moto and fakes; run the
   script against R2 on staging. A backfill selects every projected pull, current ones included.
-- **No worker test with a fixture report through the stack.** The worker uses configured filters and SYNTH01
-  needs its own; letting a test point the worker at fixture config would close it.
 - **Live watch gaps.** Whether WCL lists an in-progress fight with a future end is unverified. A watch stops when its
   user signs out rather than falling back to the app token. A watch linked late ingests every past fight from the
   headroom.

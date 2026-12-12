@@ -135,7 +135,8 @@ services:
       createbucket:
         condition: service_completed_successfully
 
-  # Queues a job and checks the running worker finishes it (scripts/dev/queue_smoke.py), then exits.
+  # Queues jobs and checks the running worker finishes them (scripts/dev/queue_smoke.py), then exits: a typed failure,
+  # and with WCL replay on an ingest of a recorded report.
   # Run with `mise run stack:queue-smoke`.
   queue-smoke:
     <<: *khadbot
