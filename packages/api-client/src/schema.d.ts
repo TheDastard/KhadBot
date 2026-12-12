@@ -1680,13 +1680,8 @@ export interface components {
             fight: number;
             /** Message */
             message?: string | null;
-            /** Pct */
-            pct: number;
             /** Pull Key */
             pull_key: string;
-            /** Stage */
-            stage: string;
-            status: components["schemas"]["PullStatus"];
             /**
              * Steps
              * @description download, prepare, analyse, in that order
@@ -2245,11 +2240,6 @@ export interface components {
             /** Unregistered */
             unregistered: components["schemas"]["UnregisteredAbility"][];
         };
-        /**
-         * PullStatus
-         * @enum {string}
-         */
-        PullStatus: "waiting" | "fetching" | "normalizing" | "processing" | "done" | "failed" | "cancelled";
         /**
          * PullSummary
          * @description One pull in a report group. Every value is in the record its ``ref`` (a ``pull`` ref) resolves to.

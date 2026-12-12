@@ -78,16 +78,6 @@ class JobFailure(BaseModel):
     eta_s: float | None = Field(default=None, description="budget_wait: estimated seconds until the job can run")
 
 
-class PullStatus(StrEnum):
-    waiting = "waiting"  # the job has not started on it yet (queued, or waiting for Warcraft Logs points)
-    fetching = "fetching"  # reading its events from Warcraft Logs (or the page cache)
-    normalizing = "normalizing"  # writing its event table
-    processing = "processing"  # annotating it and building its records
-    done = "done"
-    failed = "failed"
-    cancelled = "cancelled"
-
-
 class StepName(StrEnum):
     """The three steps a player sees while a pull opens: \"Download the fight\", \"Prepare the events\", \"Find what happened\"."""
 
@@ -122,9 +112,6 @@ class JobPull(BaseModel):
     difficulty: int | None = Field(default=None, description="WCL difficulty code")
     difficulty_name: DifficultyName | None = None
     steps: list[JobStep] = Field(description="download, prepare, analyse, in that order")
-    stage: str  # for logs: the last stage reported ("fetched <spec>", "normalizing", "records", "project")
-    pct: float = Field(ge=0, le=100)
-    status: PullStatus
     message: str | None = None  # why it failed
 
 

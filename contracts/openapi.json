@@ -2176,22 +2176,9 @@
             ],
             "title": "Message"
           },
-          "pct": {
-            "maximum": 100.0,
-            "minimum": 0.0,
-            "title": "Pct",
-            "type": "number"
-          },
           "pull_key": {
             "title": "Pull Key",
             "type": "string"
-          },
-          "stage": {
-            "title": "Stage",
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/PullStatus"
           },
           "steps": {
             "description": "download, prepare, analyse, in that order",
@@ -2205,10 +2192,7 @@
         "required": [
           "pull_key",
           "fight",
-          "steps",
-          "stage",
-          "pct",
-          "status"
+          "steps"
         ],
         "title": "JobPull",
         "type": "object"
@@ -3723,19 +3707,6 @@
         ],
         "title": "PullRecord",
         "type": "object"
-      },
-      "PullStatus": {
-        "enum": [
-          "waiting",
-          "fetching",
-          "normalizing",
-          "processing",
-          "done",
-          "failed",
-          "cancelled"
-        ],
-        "title": "PullStatus",
-        "type": "string"
       },
       "PullSummary": {
         "description": "One pull in a report group. Every value is in the record its ``ref`` (a ``pull`` ref) resolves to.",

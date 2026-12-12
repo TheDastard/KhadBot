@@ -161,9 +161,6 @@ function jobBody(state: string, steps: Steps, extra: Record<string, unknown> = {
       {
         pull_key: "SYNTH01:999",
         fight: 999,
-        stage: "fetching",
-        pct: 10,
-        status: "fetching",
         encounter_id: 1,
         encounter_name: "Synthetic Boss",
         difficulty: 5,
@@ -295,7 +292,7 @@ test.describe("states", () => {
         "failed",
         [["done", 100], ["failed", 30], ["waiting", 0]],
         { error: { code: "pulls_failed", message: "1 pull failed" } },
-        { status: "failed", message: "The events could not be put in order" },
+        { message: "The events could not be put in order" },
       ),
     );
     await page.goto(MOCKED);

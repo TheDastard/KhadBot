@@ -31,7 +31,7 @@ cannot read all answer 404 ``job_not_found``.
 Event stream
 ------------
 ``job.state`` (a ``Job``) is always the first event, so a client that reconnects gets the current state and nothing
-is replayed. After that: ``pull.progress`` (a ``JobPull``) when a pull's stage, percentage or status changes,
+is replayed. After that: ``pull.progress`` (a ``JobPull``) when a pull's steps or message change,
 ``job.state`` when the job's state, stage, percentage or error changes, and, last, ``job.done`` (a ``Job``) or
 ``error`` (a ``JobFailure``) before the stream closes. A cancelled job ends with its ``job.state`` event alone.
 Events carry increasing ``id`` values within one connection. An API process keeps at most
@@ -75,7 +75,6 @@ from khadbot.api.schemas import (
     JobPull,
     JobState,
     JobStep,
-    PullStatus,
     StepName,
     StepState,
     VisitorQueueFullBody,
@@ -215,37 +214,13 @@ def failure_for(rec: JobRecord, config: QueueConfig, now: datetime, *, eta_s: fl
     )
 
 
-def _pull_status(stage: str, state: str) -> PullStatus:
-    if state == "failed":
-        return PullStatus.failed
-    if state == "cancelled":
-        return PullStatus.cancelled
-    if state == "done":
-        return PullStatus.done
-    if stage == "normalizing":
-        return PullStatus.normalizing
-    if stage in ("records", "project"):
-        return PullStatus.processing
-    return PullStatus.fetching
-
-
 def _pull_view(key: str, rec: JobRecord) -> JobPull:
     """One pull of a job: from its progress entry, or, before it has reported, from the job's own state."""
     fight = key.rpartition(":")[2]
     progress: PullProgress | None = rec.progress.pulls.get(key)
     info = rec.progress.info.get(key)
     steps = pull_steps(progress, StoredState(rec.state.value), fetched=rec.awaiting_children)
-    if progress is not None:
-        stage, pct, status, message = (
-            progress.stage,
-            round(min(max(progress.fraction, 0.0), 1.0) * 100, 1),
-            _pull_status(progress.stage, progress.state),
-            progress.error,
-        )
-    else:
-        running = rec.state is StoredState.RUNNING
-        stage, pct, message = "", 0.0, None
-        status = PullStatus.fetching if running else PullStatus.waiting
+    message = progress.error if progress is not None else None
     return JobPull(
         pull_key=key,
         fight=int(fight) if fight.isdigit() else 0,
@@ -254,9 +229,6 @@ def _pull_view(key: str, rec: JobRecord) -> JobPull:
         difficulty=info.difficulty if info else None,
         difficulty_name=difficulty_name(info.difficulty) if info else None,
         steps=[JobStep(name=StepName(s.step.value), state=StepState(s.state.value), pct=s.pct) for s in steps],
-        stage=stage,
-        pct=pct,
-        status=status,
         message=message,
     )
 

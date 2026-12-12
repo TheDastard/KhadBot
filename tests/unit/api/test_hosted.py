@@ -485,7 +485,7 @@ class TestIngestRoutes:
         h.wcl.readable["app"] = {CODE}
         job = h.actor("Jaina").post("/v1/reports", json={"source": CODE, "fights": [2]}).json()["job"]
         (pull,) = job["pulls"]
-        assert (pull["pull_key"], pull["fight"], pull["status"]) == (f"{CODE}:2", 2, "waiting")
+        assert (pull["pull_key"], pull["fight"]) == (f"{CODE}:2", 2)
         assert [(s["name"], s["state"]) for s in pull["steps"]] == [
             ("download", "waiting"),
             ("prepare", "waiting"),
@@ -557,7 +557,7 @@ class TestIngestRoutes:
         final = events[-1][2]
         assert (final["state"], final["pct"], final["report_code"]) == ("done", 100.0, CODE)
         assert {p["pull_key"] for p in final["pulls"]} == {f"{CODE}:1", f"{CODE}:2"}
-        assert all(p["status"] == "done" for p in final["pulls"])
+        assert all(s["state"] == "done" for p in final["pulls"] for s in p["steps"])
         got = jaina.get(f"/v1/jobs/{job['id']}").json()
         assert got["state"] == "done" and got["error"] is None
         night = jaina.get(f"/v1/reports/{CODE}/night")  # the ingested report is readable now

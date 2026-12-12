@@ -88,7 +88,7 @@ export function pullOfJob(job: Job | null, fight: number): JobPull | null {
 export function isOpened(job: Job | null, fight: number): boolean {
   if (!job) return false;
   const pull = pullOfJob(job, fight);
-  if (pull) return stepsOf(pull).at(-1)?.state === "done" || pull.status === "done";
+  if (pull) return stepsOf(pull).at(-1)?.state === "done";
   return job.state === "done";
 }
 
@@ -115,7 +115,7 @@ export function phaseOf(stream: JobStreamState, fight: number): Phase {
   if (isOpened(job, fight)) return { kind: "done" };
   if (job.state === "cancelled") return { kind: "stopped" };
   const error = job.error ?? stream.failure;
-  if (job.state === "failed" || stream.failure || pull?.status === "failed") {
+  if (job.state === "failed" || stream.failure || stepsOf(pull).some((s) => s.state === "failed")) {
     const failure: JobFailure = error ?? { code: "pulls_failed", message: "This pull could not be loaded." };
     return failed(failure, stepsOf(pull).find((s) => s.state === "failed")?.name ?? null, pull?.message ?? null);
   }

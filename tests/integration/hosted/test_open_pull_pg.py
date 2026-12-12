@@ -75,7 +75,9 @@ def test_one_pull_opens_through_three_done_steps_and_a_second_visitor_follows_th
                 second = await queue.enqueue(spec, requested_by=visitor_b)  # opens the same pull mid-run
                 assert second.job.id == first.job.id and not second.created
                 before = job_view(await store.get(first.job.id), own=False)
-                assert [(p.pull_key, p.status.value) for p in before.pulls] == [("SYNTH01:1", "waiting")]
+                assert [(p.pull_key, [s.state.value for s in p.steps]) for p in before.pulls] == [
+                    ("SYNTH01:1", ["waiting"] * 3)
+                ]
                 assert not before.can_cancel
 
                 stream = event_stream(store, first.job.id, keepalive_s=5, own=False)

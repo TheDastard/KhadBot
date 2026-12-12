@@ -219,7 +219,10 @@ async def test_a_change_reaches_the_stream_in_well_under_a_second():
     await store.report_progress("j1", "ABC:1", "normalizing", 0.5)
     second = await asyncio.wait_for(pending, 2)
     elapsed = time.perf_counter() - started
-    assert second.startswith("id: 2\nevent: pull.progress\n") and '"status":"normalizing"' in second
+    assert (
+        second.startswith("id: 2\nevent: pull.progress\n")
+        and '{"name":"prepare","state":"running","pct":50.0}' in second
+    )
     assert elapsed < 1.0
     await stream.aclose()
     assert backend._subscribers == []  # the subscription is closed with the stream
@@ -303,7 +306,7 @@ async def test_other_jobs_notifications_do_not_emit_events():
 
 def test_a_job_lists_the_pulls_it_was_asked_for_before_they_report():
     view = job_view(record(spec={"fights": [3, 1]}, state=JobState.QUEUED))
-    assert [(p.pull_key, p.status.value) for p in view.pulls] == [("ABC:1", "waiting"), ("ABC:3", "waiting")]
+    assert [p.pull_key for p in view.pulls] == ["ABC:1", "ABC:3"]
     assert all([s.state.value for s in p.steps] == ["waiting"] * 3 for p in view.pulls)
 
 

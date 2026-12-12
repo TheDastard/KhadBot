@@ -21,9 +21,6 @@ function pull(fight: number, steps: [string, number][], over: Partial<JobPull> =
   return {
     pull_key: `ABC:${fight}`,
     fight,
-    stage: "fetching",
-    pct: 0,
-    status: "fetching",
     steps: names.map((name, i) => ({
       name,
       state: (steps[i]?.[0] ?? "waiting") as "waiting" | "running" | "done" | "failed" | "skipped",
@@ -60,7 +57,7 @@ describe("job stream reducer over a recorded event sequence", () => {
     { type: "state", job: first, at: 1000 },
     { type: "progress", pull: pull(12, [["running", 40]]) },
     { type: "progress", pull: pull(12, [["done", 100], ["running", 60]]) },
-    { type: "progress", pull: pull(12, [["done", 100], ["done", 100], ["running", 30]], { status: "processing" }) },
+    { type: "progress", pull: pull(12, [["done", 100], ["done", 100], ["running", 30]]) },
   ];
 
   it("follows the pull step by step", () => {
@@ -76,7 +73,7 @@ describe("job stream reducer over a recorded event sequence", () => {
   it("opens when the last step is done", () => {
     const done = jobStreamReducer(fold(events), {
       type: "progress",
-      pull: pull(12, [["done", 100], ["done", 100], ["done", 100]], { status: "done" }),
+      pull: pull(12, [["done", 100], ["done", 100], ["done", 100]]),
     });
     expect(isOpened(done.job, 12)).toBe(true);
     expect(phaseOf(done, 12).kind).toBe("done");
@@ -117,7 +114,7 @@ describe("phases", () => {
       {
         type: "state",
         at: 0,
-        job: job("failed", [pull(12, [["done", 100], ["failed", 10]], { status: "failed", message: "Events were not in order" })], {
+        job: job("failed", [pull(12, [["done", 100], ["failed", 10]], { message: "Events were not in order" })], {
           error: { code: "pulls_failed", message: "1 pull failed" },
         }),
       },
@@ -128,6 +125,24 @@ describe("phases", () => {
       message: "Events were not in order",
       step: "prepare",
     });
+  });
+
+  it("reads a pull's end from its steps alone, while the job still runs", () => {
+    const opened = fold([
+      { type: "state", at: 0, job: job("running", [pull(12, [["done", 100], ["done", 100], ["done", 100]]), pull(13, [])]) },
+    ]);
+    expect(isOpened(opened.job, 12)).toBe(true);
+    expect(phaseOf(opened, 12).kind).toBe("done");
+    const almost = fold([{ type: "state", at: 0, job: job("running", [pull(12, [["done", 100], ["done", 100], ["running", 99]])]) }]);
+    expect(isOpened(almost.job, 12)).toBe(false);
+    const failed = fold([
+      {
+        type: "state",
+        at: 0,
+        job: job("running", [pull(12, [["done", 100], ["done", 100], ["failed", 40]], { message: "No records" }), pull(13, [])]),
+      },
+    ]);
+    expect(phaseOf(failed, 12)).toEqual({ kind: "failed", code: "pulls_failed", message: "No records", step: "analyse" });
   });
 
   it("stops for a cancelled job and for a job the server does not have", () => {
