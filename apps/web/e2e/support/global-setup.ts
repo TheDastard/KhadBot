@@ -1,16 +1,15 @@
 // apps/web/e2e/support/global-setup.ts
 //
 // Before the hosted suite: check the dev loop's API answers and offers sign-in, then sign each test user in through
-// a test session (`main.py test-session --storage-state`, via scripts/dev/dev.py so it gets the dev loop's
-// environment), with read access to the e2e reports. No Warcraft Logs login and no WCL call is involved. Last, open
-// each route once in a browser, so `next dev` compiles them (and the timeline's client-only chunk) before the tests
-// start rather than inside the first test of every worker to reach them.
+// a test session (`startSession` in sessions.ts), with read access to the e2e reports. No Warcraft Logs login and no
+// WCL call is involved. Last, open each route once in a browser, so `next dev` compiles them (and the timeline's
+// client-only chunk) before the tests start rather than inside the first test of every worker to reach them.
 
 import { chromium } from "@playwright/test";
-import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 
-import { AUTH_DIR, E2E_REPORTS, HOSTED_API, REPO_ROOT, USERS, WEB_URL } from "./env";
+import { AUTH_DIR, E2E_REPORTS, HOSTED_API, USERS, WEB_URL } from "./env";
+import { startSession } from "./sessions";
 
 /** The app's routes, one address each: the Raids page and the pull page (the first e2e report's first fight). */
 const WARM_PATHS = ["/", `/r/${E2E_REPORTS[0] ?? "SYNTH01"}/p/1`];
@@ -52,26 +51,6 @@ export default async function globalSetup(): Promise<void> {
     );
   }
   mkdirSync(AUTH_DIR, { recursive: true });
-  for (const [user, file] of Object.entries(USERS)) {
-    execFileSync(
-      "uv",
-      [
-        "run",
-        "python",
-        "scripts/dev/dev.py",
-        "session",
-        "--user",
-        `e2e-${user}`,
-        "--reports",
-        ...E2E_REPORTS,
-        "--hours",
-        "6",
-        "--storage-state",
-        file,
-        "--quiet",
-      ],
-      { cwd: REPO_ROOT, stdio: ["ignore", "ignore", "inherit"], shell: process.platform === "win32" },
-    );
-  }
+  for (const [user, file] of Object.entries(USERS)) startSession(user, file, E2E_REPORTS);
   await warmRoutes();
 }

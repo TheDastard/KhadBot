@@ -1,17 +1,19 @@
 // apps/web/e2e/account.spec.ts
 //
 // Sign-in and the account menu on the hosted API (the dev loop with WCL replay): the signed-out top bar and the
-// private-log card, the signed-in menu (name, points, followed logs, Sign out) driven by keyboard, and a session that
-// ends mid-visit. Test sessions stand in for a Warcraft Logs login; SYNTH01 (seeded) is readable by the test users
+// private-log card, the signed-in menu (name, points, followed logs, Sign out) driven by keyboard, a session that
+// ends mid-visit, and Sign out everywhere (its confirmation, and every device signed out). Test sessions stand in for a Warcraft Logs login; SYNTH01 (seeded) is readable by the test users
 // only, so a signed-out lookup of it is the private log.
 
 import AxeBuilder from "@axe-core/playwright";
 import type { components } from "@khadbot/api-client";
-import type { Page } from "@playwright/test";
+import type { Browser, BrowserContext, Page } from "@playwright/test";
+import path from "node:path";
 
 import { expectAccessible } from "./support/axe";
-import { HOSTED_API } from "./support/env";
+import { AUTH_DIR, E2E_REPORTS, HOSTED_API } from "./support/env";
 import { expect, test } from "./support/fixtures";
+import { startSession } from "./support/sessions";
 import { addWatch, removeWatches } from "./support/watch";
 
 type Budget = components["schemas"]["BudgetResponse"];
@@ -152,5 +154,88 @@ test.describe("signed in, a followed log and signing out", () => {
     await expect(page.getByTestId("account-button")).toHaveCount(0);
     await expect(page.getByRole("banner")).not.toContainText("session ended");
     expect((await page.request.get(`${HOSTED_API}/v1/me`)).status()).toBe(401);
+  });
+});
+
+// Sign out everywhere ends every session of the user, so these tests sign in a user of their own, once per device,
+// and never touch the shared users' sessions. Serial: the second test ends the first one's session too.
+test.describe("signing out everywhere", () => {
+  test.describe.configure({ mode: "serial" });
+
+  /** A browser for one device of the throwaway user, offline as the fixture's own is. */
+  async function device(browser: Browser, name: string): Promise<BrowserContext> {
+    const file = path.join(AUTH_DIR, `dave-${name}.json`);
+    startSession("dave", file, E2E_REPORTS);
+    const context = await browser.newContext({ storageState: file });
+    await context.route(/^https?:\/\/(?!localhost[:/]|127\.0\.0\.1[:/]|\[::1\][:/])/, (route) =>
+      route.abort("blockedbyclient"),
+    );
+    return context;
+  }
+
+  async function askToSignOutEverywhere(page: Page): Promise<void> {
+    await page.getByTestId("account-button").click();
+    await page.getByRole("dialog", { name: "Account" }).getByRole("button", { name: "Sign out everywhere" }).click();
+    // Settled: the menu has faded out and the dialog in, so axe never sees either half drawn.
+    await expect(page.getByRole("dialog", { name: "Account" })).toHaveCount(0);
+    await expect(page.getByRole("alertdialog", { name: "Sign out everywhere?" })).toHaveCSS("opacity", "1");
+  }
+
+  test("asks first, and Cancel or Escape keeps you signed in", async ({ browser }) => {
+    const context = await device(browser, "a");
+    try {
+      const page = await context.newPage();
+      await page.goto("/");
+      await askToSignOutEverywhere(page);
+      const confirm = page.getByRole("alertdialog", { name: "Sign out everywhere?" });
+      await expect(confirm).toContainText("signed out on every device");
+      await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+
+      await page.keyboard.press("Escape");
+      await expect(confirm).toBeHidden();
+      await expect(page.getByTestId("account-button")).toBeFocused();
+
+      await askToSignOutEverywhere(page);
+      await confirm.getByRole("button", { name: "Cancel" }).click();
+      await expect(confirm).toBeHidden();
+      await expect(page.getByTestId("account-button")).toBeFocused();
+      expect((await page.request.get(`${HOSTED_API}/v1/me`)).status()).toBe(200);
+
+      await expectAccessible(page, { ready: () => askToSignOutEverywhere(page) });
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("confirming signs out this device and every other one", async ({ browser }) => {
+    const here = await device(browser, "a");
+    const elsewhere = await device(browser, "b");
+    try {
+      const other = await elsewhere.newPage();
+      await other.goto("/");
+      await expect(other.getByTestId("account-button")).toBeVisible();
+
+      const page = await here.newPage();
+      await page.goto(`/?source=${E2E_REPORTS[0] ?? PRIVATE}`);
+      await expect(page.getByTestId("night-card")).toBeVisible();
+      await askToSignOutEverywhere(page);
+      await page
+        .getByRole("alertdialog", { name: "Sign out everywhere?" })
+        .getByRole("button", { name: "Sign out everywhere" })
+        .click();
+      await expect(page).toHaveURL(/\/$/);
+      await expect(page.getByRole("heading", { name: "Raids", level: 1 })).toBeVisible();
+      await expect(page.getByRole("banner").getByRole("link", { name: "Sign in with Warcraft Logs" })).toBeVisible();
+      await expect(page.getByTestId("account-button")).toHaveCount(0);
+      expect((await page.request.get(`${HOSTED_API}/v1/me`)).status()).toBe(401);
+
+      expect((await other.request.get(`${HOSTED_API}/v1/me`)).status()).toBe(401);
+      await other.reload();
+      await expect(other.getByRole("banner").getByRole("link", { name: "Sign in with Warcraft Logs" })).toBeVisible();
+      await expect(other.getByTestId("account-button")).toHaveCount(0);
+    } finally {
+      await here.close();
+      await elsewhere.close();
+    }
   });
 });
