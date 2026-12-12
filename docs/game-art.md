@@ -136,6 +136,19 @@ A first run of the manifest built from build 12.1.7.71401 (464 files: 10 portrai
 icons) took about 5 minutes and stored 2.6 MB of PNGs; a rerun with the cache filled fetched nothing and took
 about 4 seconds (`upload_art.py`'s summary line, on the maintainer's machine).
 
+### Uploading to the dev loop's bucket
+
+The dev loop's API reads art from the SeaweedFS bucket that `deploy/dev.env` names, not from `KHADBOT_DATA_DIR`, so a
+plain run, which uses `.env`'s store (the local data directory unless `KHADBOT_STORAGE=s3`), leaves the dashboard
+drawing fallbacks. With the bucket up (`mise run dev:all` or `dev:infra`), run it with the dev loop's settings:
+
+    uv run --env-file deploy/dev.env python scripts/data/upload_art.py
+
+`uv` sets dev.env's values first and the script's `load_dotenv` never overrides a set variable, so dev.env wins over
+`.env`. The download cache is shared, so after any earlier run nothing is fetched from wago.tools. The local stack
+(`stack:up`) uses the same bucket volume. `mise run stack:reset` deletes the bucket, art included, so upload again
+after a reset.
+
 ### Uploading to a hosted bucket
 
 Run the script from a checkout with that environment's storage settings (`docs/hosting/configuration.md`):
