@@ -1,4 +1,4 @@
-# Gemellus Prime (53545), Heroic
+# Gemellus Prime (53545), Heroic, Mythic
 
 `config/encounters/60-the_worldcore_ptr/53545-gemellus_prime.yaml`: first pass from PTR logs and the journal, awaiting
 review; 10 Heroic pulls of `mzYRfPraFW94Xh2N` (fights 1 to 10, kill 10 at 395 s; furthest wipe 36.8%, pull 6).
@@ -7,9 +7,9 @@ Zone 152 (22), Psychic Sear 89 (21), Cosmic Rip 30 (8), Out of Space 11 (0), Shi
 (0), The Vast Infinity of Stars 3 (0), Silent Oblivion 2 (0). The digest's cap of 8 mechanics hides up to 4 of the
 12 active ones a pull; the counts above were taken with it lifted.
 
-- **Boss flag present.** Unlike `26GPx4n7ChL9K8Tp`, this report marks Gemellus Prime (266913) and Gemellus
-  (275579) as `subType: "Boss"`, so the digest has boss health and an AGGRO section. The file has one phase from the
-  pull, so no trigger depends on it. Check whether WCL now flags the raid's other bosses on newer reports.
+- **Boss flag present.** Unlike `26GPx4n7ChL9K8Tp`, this report and the Mythic one mark Gemellus Prime (266913)
+  and Gemellus (275579) as `subType: "Boss"`, so the digest has boss health and an AGGRO section. The file has one
+  phase from the pull, so no trigger depends on it.
 - **Constellation phases.** WCL reports no phases. The fight is a loop around Proliferate (begincast at 90 s, then
   every 102 s); the spawns' window (Shield of Many, 1319548, on the boss for up to 20 s from 102.2 s) could be its
   own repeating phase through `boss_aura_applied`, but nothing marks its end other than the shield's removal.
@@ -41,9 +41,41 @@ Zone 152 (22), Psychic Sear 89 (21), Cosmic Rip 30 (8), Out of Space 11 (0), Shi
   counts them.
 - **Damage windows.** `expected_defensive_cooldowns: 1` on Proliferate and Gravity Pulse is a guess.
 - **Unseen in the logs**: Null Zone's own spell (1318429; the damage and debuff are 1318431), Proliferate's channel
-  aura (1329960) and Candescent Stardust's pulse aura (1325950). Hunger: Entropy, Mote and Star (1327159, 1327136,
-  1327119) are Mythic-only and have no entry.
+  aura (1329960) and Candescent Stardust's pulse aura (1325950), on Mythic too.
 - **Raid size.** 10 players on pull 1, 11 on pulls 2 and 3, 12 after; counts don't compare with a full raid.
 - **ID mismatches** with the journal: Galactic Blast cast 1315806 and hit 1315807 (journal 1315808 is the debuff),
   Psychic Sear debuff 1315863 (journal 1315869 is the damage), Cosmic Rip DoT 1318409, empowered Astral Cinders
   1322963 and Gravity Pulse 1320328, and the spawns' copies listed above.
+
+Mythic: first pass from PTR logs and the 12.2.0.71371 journal, awaiting review; 12 pulls of `1Pagt467ZL9Hjh8w`
+(fights 1 to 12, 20 players, 19 on pull 1), no kill; furthest wipe 39.1% (pull 11, 363 s, third Proliferate), and
+5 pulls ended before 130 s. Coverage `full`, no `phase_trigger_unmatched`. Every Heroic entry also covers Mythic;
+Insatiable Cosmos is Mythic-only. Failures: Null Zone 212, Psychic Sear 199, Cosmic Rip 44, Insatiable Cosmos 33,
+Silent Oblivion 19, Out of Space 13, Shield of Many 12, Galactic Blast 6, The Vast Infinity of Stars 4. The digest's
+cap of 8 mechanics hides up to 5 of the 13 active a pull; the counts were taken with it lifted.
+
+- **Boss actors.** The engine counts every `Boss` actor as the boss: Gemellus Prime and both Gemellus actors
+  (275579). Boss health is WCL's own figure and tracks Gemellus Prime (39.13% on pull 11, its lowest sample 40.1%),
+  and AGGRO lists Gemellus Prime and Gemellus apart, both right. A `boss_cast` or `boss_aura_applied` trigger would
+  also fire on Gemellus's Cosmic Rip and Gravity Pulse; none is used, so nothing is wrong yet.
+- **Insatiable Cosmos marks** (Mote 1327136, Star 1327119, Entropy 1327159) are logged as debuffs the carrier
+  applies to itself, so `survey_pulls.py`'s aura table, which keeps enemy sources, misses them. The kill hit
+  (1327997, not in the journal) lands 12 to 100 ms after a mark ends; `hit_while_aura` with `grace_ms: 200` counts
+  33 of its 34 hits. The 34th is on an unmarked tank at pull 2's Proliferate (98.0 s), while neither Entropy carrier
+  was hit: check whether a star formed with an Entropy carrier is punished on someone else. Failure rate by mark:
+  Star 14 of 50, Entropy 11 of 40, Mote 8 of 77; 15 carriers died before their mark ended. Judging the star itself
+  needs positions against the Constellation, which no rule expresses.
+- **Shield of Many on Mythic.** 12 of the 13 shields judged ran the full 20.0 s and fail the 19.5 s line; the
+  thirteenth (pull 9, first Proliferate) ended at 18.0 s, 0.6 s after its last spawn died. The Constellation
+  shattered at the shield's end every time, spawns alive or not, so check whether a full shield is a failure on
+  Mythic or only a lost damage window.
+- **Galactic Blast false failures** recur: 2 of 6 (pulls 7 at 159 s and 8 at 168 s) are on a tank who died with
+  the debuff (1315808) and was brought back with no removal logged. The other 4 are real.
+- **Null Zone and Psychic Sear on the tanks**: 64 of 212 and 15 of 199 on Mythic, by the boss's melee targets.
+- **Silent Oblivion** completed 19 times (7 on pull 1, 1 on pull 4, 11 on pull 9), 6 killing blows; 310 casts begun.
+- **Proliferated Double** (NPC 278951) is logged as a pet, one ownerless and two owned by players, healed by the
+  raid's healers and hit by Silent Oblivion from 62 s. Nothing in the journal names it; check what it is.
+- **Not reached**: a fourth Proliferate (due about 401 s), and Shatter: Two From One past one pull (pull 11, from
+  323.7 s; its Cosmic Rip splits Gemellus).
+- **Damage windows.** `expected_defensive_cooldowns: 1` on Proliferate and Gravity Pulse is still a guess; Mythic's
+  Gravity Pulse windows include Gemellus's own casts after 207 s.
