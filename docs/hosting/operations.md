@@ -46,6 +46,7 @@ And in Postgres:
 | `KHADBOT_RETENTION_JOBS_DAYS` | Days a finished job's `jobs` row is kept (default 30, at least 1). |
 | `KHADBOT_RETENTION_QUEUE_JOBS_DAYS` | Days a finished procrastinate job is kept (default 30, at least 1). |
 | `KHADBOT_RETENTION_WORKERS_DAYS` | Days a dead worker's heartbeat row is kept after it was last seen (default 7, at least 1). |
+| `KHADBOT_RETENTION_GONE_REPORTS_DAYS` | Days a report Warcraft Logs said does not exist stays, hidden from lists, before the row prune deletes its rows (default 30, at least 1). |
 | `KHADBOT_PRUNE_CRON` | When a worker queues the row prune, cron in UTC (default `47 3 * * *`). Empty turns the schedule off. |
 
 ### Bucket lifecycle rules
@@ -81,6 +82,7 @@ The worker registers a second periodic job, `khadbot.prune_rows` on the `process
 - deletes expired `sessions` and `oauth_states`, which no request can use any more;
 - deletes `worker_heartbeats` rows last seen more than `KHADBOT_RETENTION_WORKERS_DAYS` ago: workers that died without stopping (a stopping worker deletes its own row);
 - deletes the read-model rows of pulls that left their report (below);
+- deletes the rows of reports Warcraft Logs no longer has, or clears their mark ("Reports Warcraft Logs no longer has", below);
 - logs how many rows it removed from each table.
 
 What keeps a finished `jobs` row past its retention:
@@ -96,6 +98,17 @@ A pull has left its report when the report's cached metadata (`raw/<code>/report
 - The report has no cached metadata (`raw/` expired after `KHADBOT_RETENTION_RAW_DAYS`), or its metadata has no fetch time, or lists no fight at all. The prune then cannot tell, and keeps every row.
 
 A deleted row is written again if its pull is processed again (its events stay in `events/`). The pull's `records/` blob is left to the records cleanup, which removes it once no row references it. The `reports` row stays.
+
+### Reports Warcraft Logs no longer has
+
+When Warcraft Logs answers a report's metadata request with "This report does not exist." (`docs/wcl/access-and-points.md`, "Unreadable reports"), the report is marked gone: `reports.gone_at` (migration `0013_reports_gone.sql`) is set, once, by `JobQueue.mark_report_gone`. Three requests can hear it: an ingest (which then fails with `wcl_report_not_found`, `report_not_found` in the API), a live watch poll (the watch stops as `report_unavailable`), and the API's report lookup (404 `report_not_found`). Only a report that has a `reports` row is marked. A private report gets a different answer and is never marked.
+
+From then on the report is left out of a user's report list, encounter progression and backfill. Opening it answers 404 once the caller's cached access answer is checked again, since the access check reads WCL's answer as not readable. Each prune pass then looks at every marked report:
+
+- If its cached metadata was fetched after the mark (WCL answered for it again), the mark is cleared and the report is listed again.
+- Otherwise, once the mark is older than `KHADBOT_RETENTION_GONE_REPORTS_DAYS`, its `reports` row is deleted; its pulls and their child rows go with it (`ON DELETE CASCADE`). Its `report_access` rows have no foreign key and stay until a check replaces them. Its blobs are left to the bucket's lifecycle rules and the records cleanup.
+
+The access check itself never marks a report: it reads any GraphQL error as "not readable". So a deleted report nobody opens, ingests or watches again stays listed.
 
 The prune has no command of its own; to run it sooner, change `KHADBOT_PRUNE_CRON` and restart a worker.
 

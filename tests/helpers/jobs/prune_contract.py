@@ -4,7 +4,8 @@ tests/helpers/jobs/prune_contract.py
 The behaviour every ``PruneStore`` must have, as one test class: finished ``jobs`` rows that ended before the cutoff go
 and nothing else does, an ingest goes only with all its process jobs, a process job stays while its ingest is active,
 expired sessions and sign-in states go while live ones stay, worker heartbeat rows go once unseen since the cutoff,
-and the read-model rows of pulls that left their report go while current pulls' and other reports' rows stay.
+the read-model rows of pulls that left their report go while current pulls' and other reports' rows stay, and a
+report WCL said is gone is marked once, then cleared or deleted with its pulls only while that mark stands.
 tests/unit/jobs/test_prune.py runs it on the in-memory store and tests/integration/hosted/test_prune_pg.py on Postgres.
 
 Each module defines ``job_backend`` (an empty ``JobBackend``), ``auth_store`` (an empty ``AuthStore``),
@@ -199,6 +200,61 @@ class PruneStoreContract:
         for code in ("unstamped", "uncached", "empty", "unreadable"):
             assert pull_rows.fights(code) == {1, 2}
         assert prune_rows(prune_store, jobs_retention=30 * DAY, report_meta=report_meta, now=NOW).left_pulls == 0
+
+    def test_a_report_is_marked_gone_once_and_only_when_it_has_rows(self, pull_rows, prune_store):
+        pull_rows.add("R1", 1, NOW - 2 * DAY)
+        assert prune_store.mark_report_gone("R1", NOW - DAY)
+        assert not prune_store.mark_report_gone("R1", NOW)  # the first mark stands
+        assert not prune_store.mark_report_gone("NOROWS", NOW)
+        assert prune_store.gone_reports() == [("R1", NOW - DAY)]
+
+    def test_a_gone_report_is_cleared_or_deleted_only_while_its_mark_stands(self, pull_rows, prune_store):
+        for code in ("R1", "R2", "R3"):
+            pull_rows.add(code, 1, NOW - 2 * DAY)
+            pull_rows.add(code, 2, NOW - 2 * DAY)
+            prune_store.mark_report_gone(code, NOW - DAY)
+        assert prune_store.delete_gone_report("R1", NOW) == 0  # marked at another time
+        assert prune_store.delete_gone_report("R1", NOW - DAY) == 1
+        assert pull_rows.fights("R1") == set()  # its pulls went with it
+        assert not prune_store.clear_report_gone("R2", NOW)
+        assert prune_store.clear_report_gone("R2", NOW - DAY)
+        assert prune_store.gone_reports() == [("R3", NOW - DAY)]
+        assert pull_rows.fights("R2") == pull_rows.fights("R3") == {1, 2}
+
+    def test_a_prune_pass_deletes_reports_gone_too_long_unless_seen_since(self, pull_rows, prune_store):
+        gone_since = {
+            "old": NOW - 31 * DAY,
+            "young": NOW - 5 * DAY,
+            "back": NOW - 40 * DAY,
+            "stale": NOW - 40 * DAY,
+            "unreadable": NOW - 40 * DAY,
+        }
+        for code, at in gone_since.items():
+            pull_rows.add(code, 1, at - DAY)
+            prune_store.mark_report_gone(code, at)
+        pull_rows.add("listed", 1, NOW - 2 * DAY)
+        metas = {
+            "back": meta(1, fetched_at=NOW - 3 * DAY),  # WCL answered for it after it was marked
+            "stale": meta(1, fetched_at=NOW - 41 * DAY),  # the last answer before the mark
+        }
+
+        def report_meta(code: str) -> dict | None:
+            if code == "unreadable":
+                raise ValueError("not JSON")
+            return metas.get(code)
+
+        result = prune_rows(
+            prune_store, jobs_retention=30 * DAY, gone_retention=30 * DAY, report_meta=report_meta, now=NOW
+        )
+        assert (result.gone_reports, result.returned_reports) == (2, 1)
+        assert pull_rows.fights("old") == pull_rows.fights("stale") == set()
+        assert pull_rows.fights("young") == pull_rows.fights("back") == pull_rows.fights("unreadable") == {1}
+        assert pull_rows.fights("listed") == {1}
+        assert {code for code, _ in prune_store.gone_reports()} == {"young", "unreadable"}
+        again = prune_rows(
+            prune_store, jobs_retention=30 * DAY, gone_retention=30 * DAY, report_meta=report_meta, now=NOW
+        )
+        assert (again.gone_reports, again.returned_reports) == (0, 0)
 
     def test_a_prune_pass_counts_what_each_table_lost(self, job_backend, auth_store, worker_store, prune_store):
         insert(job_backend, job("old", JobState.DONE, ended=CUTOFF - DAY))

@@ -14,14 +14,14 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from helpers.jobs.synth_queue import PULLS, StubWclClient, synth_env
 from procrastinate import PsycopgConnector
 
 from khadbot.config import QueueConfig, RetentionConfig
-from khadbot.db import PostgresReadModelIndex, PostgresReadModelProjector, migrate, queries
+from khadbot.db import PostgresPruneStore, PostgresReadModelIndex, PostgresReadModelProjector, migrate, queries
 from khadbot.db.read_models import project_pull
 from khadbot.encounter import digest
 from khadbot.encounter.records_store import RecordsStore
@@ -80,6 +80,17 @@ def test_pull_keys_filter_by_encounter_difficulty_and_report_start(pool, project
         if start is not None:
             assert sorted(queries.backfill_pull_keys(conn, encounter, since_ms=start)) == same
             assert queries.backfill_pull_keys(conn, encounter, since_ms=start + 1) == []
+
+
+def test_pull_keys_leave_out_reports_wcl_said_are_gone(pool, projected):
+    with pool.connection() as conn:
+        code, encounter = conn.execute("SELECT report_code, encounter_id FROM pulls LIMIT 1").fetchone()
+        before = queries.backfill_pull_keys(conn, encounter)
+    assert any(k.startswith(f"{code}:") for k in before)
+    assert PostgresPruneStore(pool).mark_report_gone(code, datetime.now(UTC))
+    with pool.connection() as conn:
+        after = queries.backfill_pull_keys(conn, encounter)
+    assert after == [k for k in before if not k.startswith(f"{code}:")]
 
 
 def test_pull_keys_come_in_pull_order_within_a_night(pool, projected):

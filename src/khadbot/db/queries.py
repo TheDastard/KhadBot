@@ -165,17 +165,20 @@ def user_reports(conn: Connection[Any], user_id: str, limit: int) -> UserReports
     """
     The reports ``user_id`` has opened (a cached "readable" access answer) or ingested (a job they requested, unless
     their latest access answer for the report is "not readable": it was made private or they left the guild), that
-    have a ``reports`` row (at least one pull was projected), newest report start first. Each row carries the user's
+    have a ``reports`` row (at least one pull was projected) that WCL has not said is gone (``gone_at``), newest
+    report start first. Each row carries the user's
     cached "readable" answer for the report, if any, so the caller can tell whether it still stands.
     """
     params = {"user": user_id, "limit": limit}
-    total = conn.execute("SELECT count(*) FROM reports WHERE code IN (" + _USER_REPORTS + ")", params).fetchone()
+    total = conn.execute(
+        "SELECT count(*) FROM reports WHERE gone_at IS NULL AND code IN (" + _USER_REPORTS + ")", params
+    ).fetchone()
     with conn.cursor(row_factory=class_row(UserReportRow)) as cur:
         reports = cur.execute(
             "SELECT r.code, r.title, r.start_time_ms, a.via AS access_via, a.checked_at AS access_checked_at, "
             "a.stands_until AS access_stands_until FROM reports r "
             "LEFT JOIN report_access a ON a.user_id = %(user)s AND a.report_code = r.code AND a.readable "
-            "WHERE r.code IN (" + _USER_REPORTS + ") "
+            "WHERE r.gone_at IS NULL AND r.code IN (" + _USER_REPORTS + ") "
             "ORDER BY r.start_time_ms DESC NULLS LAST, r.code DESC LIMIT %(limit)s",
             params,
         ).fetchall()
@@ -228,13 +231,16 @@ class Progression:
 
 
 def progression(conn: Connection[Any], encounter_id: int, difficulty: int | None) -> Progression:
-    """Best boss health and failures per mechanic for each night that pulled the encounter at ``difficulty``."""
+    """
+    Best boss health and failures per mechanic for each night that pulled the encounter at ``difficulty``, leaving
+    out reports WCL has said are gone.
+    """
     match: LiteralString
     params: tuple[Any, ...]
     if difficulty is None:
-        match, params = "p.encounter_id = %s AND p.difficulty IS NULL", (encounter_id,)
+        match, params = "r.gone_at IS NULL AND p.encounter_id = %s AND p.difficulty IS NULL", (encounter_id,)
     else:
-        match, params = "p.encounter_id = %s AND p.difficulty = %s", (encounter_id, difficulty)
+        match, params = "r.gone_at IS NULL AND p.encounter_id = %s AND p.difficulty = %s", (encounter_id, difficulty)
     night_order: LiteralString = "r.start_time_ms NULLS LAST, r.code"
     with conn.cursor(row_factory=class_row(NightProgress)) as cur:
         nights = cur.execute(
@@ -270,9 +276,9 @@ def backfill_pull_keys(
     """
     The keys of every projected pull of ``encounter_id``, oldest night first: all difficulties, or only
     ``difficulty``; with ``since_ms``, only pulls of reports that started at or after it (a report with no start time
-    uses the time it was fetched).
+    uses the time it was fetched). Reports WCL has said are gone are left out.
     """
-    clauses: list[LiteralString] = ["p.encounter_id = %s"]
+    clauses: list[LiteralString] = ["r.gone_at IS NULL", "p.encounter_id = %s"]
     params: list[Any] = [encounter_id]
     if difficulty is not None:
         clauses.append("p.difficulty = %s")

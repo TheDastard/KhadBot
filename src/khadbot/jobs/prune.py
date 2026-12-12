@@ -25,6 +25,12 @@ fight the report's stored fight list no longer names, of a report whose list nam
 projected before that list was fetched goes, so a pull projected from a newer list than the stored one stays. A report
 with no metadata (``raw/`` expired), no fetch time or no fight list is left alone. A deleted row is written again
 when its pull is processed again; its records blob goes with the records cleanup once nothing references it.
+
+A report WCL said does not exist (``reports.gone_at``, set by ``JobQueue.mark_report_gone`` when an ingest, a watch
+poll or the API's report lookup gets WCL's "This report does not exist." answer) is left out of report lists at once.
+The prune clears the mark when the report's metadata was fetched since (WCL answered for it again), and otherwise
+deletes the report's row, its pulls cascading, once the mark is older than ``KHADBOT_RETENTION_GONE_REPORTS_DAYS``.
+Its blobs age out under the bucket's own rules and the records cleanup.
 """
 
 from __future__ import annotations
@@ -75,6 +81,22 @@ class PruneStore(Protocol):
         """
         ...
 
+    def mark_report_gone(self, report_code: str, at: datetime) -> bool:
+        """Set the report's ``gone_at`` to ``at`` unless it is set already. False when there is no such row."""
+        ...
+
+    def gone_reports(self) -> list[tuple[str, datetime]]:
+        """Every report with ``gone_at`` set, and when."""
+        ...
+
+    def clear_report_gone(self, report_code: str, gone_at: datetime) -> bool:
+        """Clear the report's ``gone_at`` if it is still ``gone_at`` (a later mark is left alone)."""
+        ...
+
+    def delete_gone_report(self, report_code: str, gone_at: datetime) -> int:
+        """Delete the report's row (its pulls cascade) if its ``gone_at`` is still ``gone_at``. Returns 0 or 1."""
+        ...
+
 
 # ---------------------------------------------------------------------------
 # Prune
@@ -90,6 +112,8 @@ class PruneResult:
     login_states: int
     workers: int = 0
     left_pulls: int = 0
+    gone_reports: int = 0  # reports deleted after WCL said they no longer exist
+    returned_reports: int = 0  # reports whose "gone" mark was cleared: their metadata was fetched again since
 
 
 def listed_fights(meta: dict[str, Any] | None) -> tuple[set[int], datetime] | None:
@@ -130,18 +154,48 @@ def _prune_left_pulls(store: PruneStore, report_meta: ReportMeta) -> int:
     return deleted
 
 
+def _fetched_at(meta: dict[str, Any] | None) -> datetime | None:
+    """When the report's cached metadata was fetched; None without a timezone-aware fetch time."""
+    fetched = meta.get(FETCHED_AT_KEY) if isinstance(meta, dict) else None
+    if not isinstance(fetched, str):
+        return None
+    try:
+        at = datetime.fromisoformat(fetched)
+    except ValueError:
+        return None
+    return at if at.tzinfo is not None else None
+
+
+def _prune_gone_reports(store: PruneStore, report_meta: ReportMeta | None, before: datetime) -> tuple[int, int]:
+    """(deleted, returned): see the module docstring."""
+    deleted = returned = 0
+    for code, gone_at in store.gone_reports():
+        try:
+            fetched = _fetched_at(report_meta(code)) if report_meta is not None else None
+        except Exception as exc:  # noqa: BLE001 - one unreadable report.json must not stop the rest
+            log.warning("row prune: could not read the metadata of report %s: %s", code, exc)
+            continue
+        if fetched is not None and fetched > gone_at:
+            returned += int(store.clear_report_gone(code, gone_at))
+        elif gone_at < before:
+            deleted += store.delete_gone_report(code, gone_at)
+    return deleted, returned
+
+
 def prune_rows(
     store: PruneStore,
     *,
     jobs_retention: timedelta,
     workers_retention: timedelta = timedelta(days=7),
+    gone_retention: timedelta = timedelta(days=30),
     report_meta: ReportMeta | None = None,
     now: datetime | None = None,
 ) -> PruneResult:
     """
     Delete finished ``jobs`` rows older than ``jobs_retention``, every expired session and sign-in in progress, the
-    heartbeat rows of workers unseen for ``workers_retention`` and, given ``report_meta``, the read-model rows of pulls
-    that left their report (this module's docstring). Running it twice deletes nothing the second time.
+    heartbeat rows of workers unseen for ``workers_retention``, the rows of reports WCL said are gone more than
+    ``gone_retention`` ago and, given ``report_meta``, the read-model rows of pulls that left their report (this
+    module's docstring). Running it twice deletes nothing the second time.
 
     Raises:
         ValueError: ``jobs_retention`` is shorter than a day (the review quota counts a day of review jobs), or
@@ -151,21 +205,28 @@ def prune_rows(
         raise ValueError("The jobs retention period must be at least one day.")
     if workers_retention < timedelta(days=1):
         raise ValueError("The workers retention period must be at least one day.")
+    if gone_retention < timedelta(days=1):
+        raise ValueError("The gone reports retention period must be at least one day.")
     now = now or datetime.now(UTC)
+    gone, returned = _prune_gone_reports(store, report_meta, now - gone_retention)
     result = PruneResult(
         jobs=store.delete_finished_jobs(now - jobs_retention),
         sessions=store.delete_expired_sessions(now),
         login_states=store.delete_expired_login_states(now),
         workers=store.delete_unseen_workers(now - workers_retention),
         left_pulls=_prune_left_pulls(store, report_meta) if report_meta is not None else 0,
+        gone_reports=gone,
+        returned_reports=returned,
     )
     log.info(
         "row prune: %d jobs, %d sessions, %d sign-in states, %d worker heartbeat rows, %d pulls that left their "
-        "report deleted",
+        "report, %d reports WCL no longer has deleted; %d reports seen again",
         result.jobs,
         result.sessions,
         result.login_states,
         result.workers,
         result.left_pulls,
+        result.gone_reports,
+        result.returned_reports,
     )
     return result

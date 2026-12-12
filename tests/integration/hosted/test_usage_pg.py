@@ -70,7 +70,8 @@ def test_the_migration_gives_an_existing_jobs_wcl_row_its_last_run(pool, tmp_pat
         conn.execute("INSERT INTO usage (job_id, kind, wcl_points) VALUES ('j1', 'wcl', 12), (NULL, 'wcl', 4)")
         conn.execute("INSERT INTO usage (job_id, kind, model) VALUES ('j1', 'llm', 'm')")
 
-    assert migrate(pool) == ["0012_usage_wcl_runs"]
+    shutil.copy(MIGRATIONS_DIR / "0012_usage_wcl_runs.sql", before / "0012_usage_wcl_runs.sql")
+    assert migrate(pool, before) == ["0012_usage_wcl_runs"]
     with pool.connection() as conn:
         rows = conn.execute("SELECT kind, job_id, run FROM usage ORDER BY id").fetchall()
     assert rows == [("wcl", "j1", 3), ("wcl", None, None), ("llm", "j1", None)]

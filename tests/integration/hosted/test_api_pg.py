@@ -2,7 +2,8 @@
 tests/integration/hosted/test_api_pg.py
 
 The hosted API's Postgres-backed parts against a real database: the report directory (reports a user opened, through
-a cached "readable" access answer, or ingested, through a job they requested, newest first, never another user's),
+a cached "readable" access answer, or ingested, through a job they requested, newest first, never another user's, and
+not once WCL said the report is gone),
 and a job's event stream over a real ``LISTEN job_events`` subscription, closed cleanly when the stream ends.
 
 Each test runs its coroutine on a selector event loop, which psycopg's async connections need on Windows.
@@ -19,7 +20,7 @@ from khadbot.api.deps import SqlReportDirectory
 from khadbot.api.jobs import event_stream
 from khadbot.auth.pg import PostgresAuthStore
 from khadbot.auth.store import AccessRecord
-from khadbot.db import migrate
+from khadbot.db import PostgresPruneStore, migrate
 from khadbot.db.read_models import project_pull
 from khadbot.jobs.status import JobKind, JobState, JobStore, NewJob, PostgresJobBackend
 
@@ -68,6 +69,24 @@ def test_directory_lists_opened_and_ingested_reports_only(db, synth_dataset):
     auth.put_access(ingester.id, code, AccessRecord(readable=True, via="user", checked_at=now))
     assert [r.code for r in directory.reports_for(ingester.id, 10).reports] == [code]
     assert directory.reports_for(opener.id, 0).truncated  # total counts every report, the list is capped
+
+
+def test_a_report_wcl_said_is_gone_leaves_the_directory_until_its_mark_is_cleared(db, synth_dataset):
+    project_synth(db, synth_dataset)
+    code = synth_dataset.code
+    auth = PostgresAuthStore(db)
+    now = datetime.now(UTC)
+    opener = auth.upsert_user(1, "Opener", now)
+    auth.put_access(opener.id, code, AccessRecord(readable=True, via="user", checked_at=now))
+    directory = SqlReportDirectory(db, lambda r: now - r.checked_at < timedelta(hours=1))
+    prune = PostgresPruneStore(db)
+
+    assert prune.mark_report_gone(code, now)
+    listed = directory.reports_for(opener.id, 10)
+    assert (listed.reports, listed.total) == ([], 0)
+    (gone,) = prune.gone_reports()
+    assert prune.clear_report_gone(code, gone[1])
+    assert [r.code for r in directory.reports_for(opener.id, 10).reports] == [code]
 
 
 def test_the_event_stream_follows_a_job_over_listen_notify(db):

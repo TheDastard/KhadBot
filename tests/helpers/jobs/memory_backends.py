@@ -302,7 +302,7 @@ class MemoryPruneStore:
     """
     The prune's deletes over a ``MemoryJobBackend``, a ``MemoryAuthStore`` and a ``MemoryWorkerStore``, as
     ``db.PostgresPruneStore``. ``pulls`` stands in for the read-model ``pulls`` rows: (report, fight) -> when the row
-    was projected.
+    was projected; ``gone`` for the ``reports`` rows' ``gone_at`` (a report with a pull and no entry is not gone).
     """
 
     def __init__(self, jobs: MemoryJobBackend, auth: MemoryAuthStore, workers: MemoryWorkerStore | None = None) -> None:
@@ -310,6 +310,7 @@ class MemoryPruneStore:
         self.auth = auth
         self.workers = workers or MemoryWorkerStore()
         self.pulls: dict[tuple[str, int], datetime] = {}
+        self.gone: dict[str, datetime] = {}
 
     def delete_finished_jobs(self, before: datetime) -> int:
         with self.jobs.transaction():
@@ -359,3 +360,26 @@ class MemoryPruneStore:
         for key in left:
             del self.pulls[key]
         return len(left)
+
+    def mark_report_gone(self, report_code: str, at: datetime) -> bool:
+        if report_code not in self.pull_reports() or report_code in self.gone:
+            return False
+        self.gone[report_code] = at
+        return True
+
+    def gone_reports(self) -> list[tuple[str, datetime]]:
+        return sorted(self.gone.items())
+
+    def clear_report_gone(self, report_code: str, gone_at: datetime) -> bool:
+        if self.gone.get(report_code) != gone_at:
+            return False
+        del self.gone[report_code]
+        return True
+
+    def delete_gone_report(self, report_code: str, gone_at: datetime) -> int:
+        if self.gone.get(report_code) != gone_at:
+            return 0
+        del self.gone[report_code]
+        for key in [k for k in self.pulls if k[0] == report_code]:
+            del self.pulls[key]
+        return 1

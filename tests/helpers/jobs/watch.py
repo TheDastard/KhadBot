@@ -114,6 +114,7 @@ def make_watch_env(
     fights: list[dict[str, Any]] | None = None,
     config: WatchConfig | None = None,
     budget: BudgetManager | None = None,
+    prune: Any | None = None,
 ) -> WatchEnv:
     clock = MovableClock()
     wcl = StubWcl(fights)
@@ -131,6 +132,7 @@ def make_watch_env(
         budget=budget,
         watches=WatchStore(rows),
         watch_config=config or WatchConfig(poll_interval_s=180, quiet_period_s=2700, max_length_s=21600),
+        prune=prune,
     )
     queue.watches.clock = clock
     return WatchEnv(queue, jobs, connector, rows, wcl, resolver, clock, env)

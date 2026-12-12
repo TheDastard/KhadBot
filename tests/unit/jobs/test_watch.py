@@ -14,11 +14,12 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
+from helpers.auth.memory_store import MemoryAuthStore
 from helpers.jobs.budget import FakeReader, budget_config
-from helpers.jobs.memory_backends import MemoryBudgetBackend
+from helpers.jobs.memory_backends import MemoryBudgetBackend, MemoryJobBackend, MemoryPruneStore
 from helpers.jobs.synth_queue import synth_env
 from helpers.jobs.watch import FAKE_TOKEN, SYNTH_META, api_error, fight, make_watch_env
 
@@ -27,6 +28,7 @@ from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY
 from khadbot.encounter.ingest.normalize import parse_report_meta
 from khadbot.jobs import IngestReport, UserAuth
 from khadbot.jobs.budget_store import BudgetManager
+from khadbot.jobs.failures import ErrorCode
 from khadbot.jobs.status import JobKind, JobState
 from khadbot.jobs.watch import finished_boss_fights
 from khadbot.jobs.watch_store import StopReason, WatchState
@@ -289,6 +291,58 @@ async def test_a_report_made_private_or_gone_stops_the_watch_at_once(env, error)
         await w.service.poll(rec.id)
     stored = watch_of(w, rec.id)
     assert stored.stop_reason is StopReason.REPORT_UNAVAILABLE and stored.failures == 0 and not w.ingests()
+
+
+# ---------------------------------------------------------------------------
+# A report WCL no longer has
+# ---------------------------------------------------------------------------
+
+
+def gone_env(env, error):
+    prune = MemoryPruneStore(MemoryJobBackend(), MemoryAuthStore())
+    prune.pulls[(CODE, 1)] = datetime.now(UTC)  # the report has read-model rows
+    w = make_watch_env(env, fights=[fight(1)], prune=prune)
+    w.wcl.error = error
+    return w, prune
+
+
+async def test_a_watch_poll_told_the_report_does_not_exist_marks_it_gone(env):
+    w, prune = gone_env(env, WarcraftLogsReportNotFoundError("This report does not exist."))
+    async with w.queue.open():
+        rec, _ = await w.service.start(CODE, "u1")
+        await w.service.poll(rec.id)
+    assert set(prune.gone) == {CODE}
+    assert watch_of(w, rec.id).stop_reason is StopReason.REPORT_UNAVAILABLE
+
+
+async def test_a_report_made_private_is_not_marked_gone(env):
+    w, prune = gone_env(env, WarcraftLogsPrivateReportError("You do not have permission to view this report."))
+    async with w.queue.open():
+        rec, _ = await w.service.start(CODE, "u1")
+        await w.service.poll(rec.id)
+    assert prune.gone == {}
+
+
+@pytest.mark.parametrize(
+    ("error", "code", "gone"),
+    [
+        (WarcraftLogsReportNotFoundError("This report does not exist."), ErrorCode.REPORT_NOT_FOUND, {CODE}),
+        (
+            WarcraftLogsPrivateReportError("You do not have permission to view this report."),
+            ErrorCode.PRIVATE_REPORT,
+            set(),
+        ),
+    ],
+    ids=["gone", "made-private"],
+)
+async def test_an_ingest_told_the_report_does_not_exist_fails_and_marks_it_gone(env, error, code, gone):
+    w, prune = gone_env(env, error)
+    async with w.queue.open():
+        queued = await w.queue.enqueue(IngestReport(code=CODE, refresh_meta=True))
+        await w.queue.run_worker(queues=["ingest"], wait=False, listen_notify=False, install_signal_handlers=False)
+    job = w.jobs.rows[queued.job.id]
+    assert (job.state, job.error_code) == (JobState.FAILED, code)
+    assert set(prune.gone) == gone
 
 
 async def test_repeated_failed_polls_stop_the_watch_and_a_good_one_resets_the_count(env):

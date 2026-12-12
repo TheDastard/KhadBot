@@ -27,6 +27,7 @@ from helpers.wcl.replay import FAKE_CLIENT_ID, FAKE_CLIENT_SECRET, WCL_FIXTURES,
 from pydantic import SecretStr
 
 from khadbot.api.budget import ACCESS_CHECK_POINTS
+from khadbot.api.raids import lookup as lookup_module
 from khadbot.api.raids.lookup import best_fight, is_fresh
 from khadbot.auth.routes import SESSION_COOKIE
 from khadbot.auth.service import AuthService
@@ -35,6 +36,7 @@ from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY, FETCHED_WITH_KEY
 from khadbot.encounter.models import Pull
 from khadbot.jobs.budget import Ask
 from khadbot.jobs.budget_store import BudgetManager
+from khadbot.wcl.client import WarcraftLogsPrivateReportError, WarcraftLogsReportNotFoundError
 from khadbot.wcl.oauth import TokenSet
 from khadbot.wcl.replay import ReplayTransport
 
@@ -276,6 +278,36 @@ def test_a_bad_source_is_400(env):
 def test_a_missing_report_is_404(env):
     resp = lookup(env.browser(), "NoSuchReport1")
     assert (resp.status_code, resp.json()) == (404, {"code": "report_not_found", "message": NOT_FOUND})
+
+
+class MarkedGone:
+    """Stands in for the job queue's ``mark_report_gone``, as ``app.state.jobs``."""
+
+    def __init__(self) -> None:
+        self.codes: list[str] = []
+
+    async def mark_report_gone(self, code: str) -> None:
+        self.codes.append(code)
+
+
+@pytest.mark.parametrize(
+    ("error", "marked"),
+    [
+        (WarcraftLogsReportNotFoundError("This report does not exist.", errors=[{"message": "x"}]), [SYNTH]),
+        (WarcraftLogsPrivateReportError("You do not have permission to view this report."), []),
+    ],
+    ids=["gone", "made-private"],
+)
+def test_a_report_wcl_says_does_not_exist_is_404_and_marked_gone(env, monkeypatch, error, marked):
+    async def answers(request, user, budget, now, *, graphql_error, **kw):
+        raise graphql_error(error)
+
+    monkeypatch.setattr(lookup_module, "wcl_request", answers)
+    gone = MarkedGone()
+    env.app.state.jobs = gone
+    resp = lookup(env.browser(), SYNTH)
+    assert (resp.status_code, resp.json()) == (404, {"code": "report_not_found", "message": NOT_FOUND})
+    assert gone.codes == marked
 
 
 def test_cached_metadata_is_not_served_to_a_caller_who_cannot_read_the_report(env):

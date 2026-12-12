@@ -163,8 +163,10 @@ class WatchService:
         budget: BudgetManager | None = None,
         wake: Wake | None = None,
         clock: Clock = _utc_now,
+        report_gone: Callable[[str], Awaitable[None]] | None = None,
     ) -> None:
         self.store = store
+        self._report_gone = report_gone
         self.config = config or WatchConfig()
         self.budget = budget
         self._enqueue = enqueue
@@ -338,8 +340,12 @@ class WatchService:
             raise
         except (UserAuthUnavailableError, UserTokenRejectedError):
             raise _Stop(StopReason.SIGN_IN, "The Warcraft Logs sign-in is missing or no longer valid.") from None
-        except (WarcraftLogsPrivateReportError, WarcraftLogsReportNotFoundError):
+        except WarcraftLogsPrivateReportError:
             raise _Stop(StopReason.REPORT_UNAVAILABLE, "Warcraft Logs no longer shows you this report.") from None
+        except WarcraftLogsReportNotFoundError:
+            if self._report_gone is not None:
+                await self._report_gone(rec.report_code)
+            raise _Stop(StopReason.REPORT_UNAVAILABLE, "Warcraft Logs no longer has this report.") from None
         except TransientJobError as exc:
             return _Outcome(failed=str(exc))
         except WarcraftLogsAPIError as exc:

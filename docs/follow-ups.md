@@ -113,9 +113,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Jobs, budget and retention
 
-- **Read-model rows of deleted reports stay.** The row prune deletes pulls a report's cached fight list no longer
-  names, but nothing records that WCL deleted a report, and `reports` rows are never removed
-  (`docs/hosting/operations.md`, "The row prune").
+- **The access check never marks a report gone.** Only an ingest, a watch poll and a report lookup do, so a deleted
+  report nobody opens again stays listed (`docs/hosting/operations.md`, "Reports Warcraft Logs no longer has"). A
+  deleted report's answer is also unrecorded (`docs/wcl/access-and-points.md`, "Open questions").
 - **Retention gaps.** The lifecycle script and records cleanup have run only against moto and fakes; run the
   script against R2 on staging. A backfill selects every projected pull, current ones included.
 - **Live watch gap.** Whether WCL lists an in-progress fight with a future end is unverified.

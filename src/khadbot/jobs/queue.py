@@ -378,6 +378,7 @@ class JobQueue:
             context_factory=self._context_factory,
             budget=self.budget,
             wake=self._wake,
+            report_gone=self.mark_report_gone,
         )
 
         async def run(watch_id: str) -> None:
@@ -569,8 +570,24 @@ class JobQueue:
             self._prune_store,
             jobs_retention=timedelta(days=self._retention.jobs_days),
             workers_retention=timedelta(days=self._retention.workers_days),
+            gone_retention=timedelta(days=self._retention.gone_reports_days),
             report_meta=report_meta,
         )
+
+    async def mark_report_gone(self, report_code: str) -> None:
+        """
+        Record that WCL said ``report_code`` does not exist (``reports.gone_at``, ``jobs/prune.py``): report lists skip
+        it from now on. Nothing happens without a prune store or a ``reports`` row; never raises.
+        """
+        if self._prune_store is None:
+            return
+        try:
+            marked = await asyncio.to_thread(self._prune_store.mark_report_gone, report_code, datetime.now(UTC))
+        except Exception:  # noqa: BLE001 - a missed mark only leaves the report listed until the next one
+            logger.warning("Could not mark report %s as gone", report_code, exc_info=True)
+            return
+        if marked:
+            logger.info("Report %s is gone from Warcraft Logs; it is no longer listed", report_code)
 
     async def cancel(self, job_id: str) -> JobRecord | None:
         """
@@ -830,6 +847,8 @@ class JobQueue:
                     await self.store.requeue(job_id, failure.code, failure.message, when or hint)
                     raise transient from exc
             run.end("failed", failure.code)
+            if failure.code is ErrorCode.REPORT_NOT_FOUND:
+                await self.mark_report_gone(job.report_code)
             await self.store.finish(
                 job_id,
                 JobState.FAILED,

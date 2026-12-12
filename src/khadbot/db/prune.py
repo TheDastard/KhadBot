@@ -77,5 +77,27 @@ class PostgresPruneStore:
         with self._conn() as conn:
             return int(conn.execute(_DELETE_LEFT_PULLS, params).rowcount)
 
+    def mark_report_gone(self, report_code: str, at: datetime) -> bool:
+        with self._conn() as conn:
+            cur = conn.execute("UPDATE reports SET gone_at = %s WHERE code = %s AND gone_at IS NULL", (at, report_code))
+            return bool(cur.rowcount)
+
+    def gone_reports(self) -> list[tuple[str, datetime]]:
+        with self._conn() as conn:
+            rows = conn.execute("SELECT code, gone_at FROM reports WHERE gone_at IS NOT NULL ORDER BY code").fetchall()
+            return [(code, gone_at) for code, gone_at in rows]
+
+    def clear_report_gone(self, report_code: str, gone_at: datetime) -> bool:
+        with self._conn() as conn:
+            cur = conn.execute(
+                "UPDATE reports SET gone_at = NULL WHERE code = %s AND gone_at = %s", (report_code, gone_at)
+            )
+            return bool(cur.rowcount)
+
+    def delete_gone_report(self, report_code: str, gone_at: datetime) -> int:
+        with self._conn() as conn:
+            cur = conn.execute("DELETE FROM reports WHERE code = %s AND gone_at = %s", (report_code, gone_at))
+            return int(cur.rowcount)
+
 
 __all__ = ["PostgresPruneStore"]

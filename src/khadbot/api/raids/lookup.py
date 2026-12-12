@@ -52,6 +52,7 @@ from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY, FETCHED_WITH_KEY, Raw
 from khadbot.encounter.ingest.wcl_queries import GET_REPORT_META
 from khadbot.encounter.models import Pull
 from khadbot.jobs.budget_store import BudgetManager
+from khadbot.wcl.client import WarcraftLogsAPIError, WarcraftLogsReportNotFoundError
 from khadbot.wcl.reports import ReportSource, parse_report_source
 
 NOT_FOUND_MESSAGE = "Report not found or not shared with your Warcraft Logs account."
@@ -125,6 +126,23 @@ def _not_found() -> ApiError:
     return ApiError(404, "report_not_found", NOT_FOUND_MESSAGE)
 
 
+class _ReportGone(ApiError):
+    """The lookup's 404 when WCL said the report does not exist, so the caller can mark it gone before answering."""
+
+
+def _graphql_answer(exc: WarcraftLogsAPIError) -> ApiError:
+    if isinstance(exc, WarcraftLogsReportNotFoundError):
+        return _ReportGone(404, "report_not_found", NOT_FOUND_MESSAGE)
+    return _not_found()
+
+
+async def _mark_gone(request: Request, code: str) -> None:
+    """Hide the report from lists (``JobQueue.mark_report_gone``) when this API has the job queue."""
+    jobs = getattr(request.app.state, "jobs", None)
+    if jobs is not None:
+        await jobs.mark_report_gone(code)
+
+
 async def _fetch(
     request: Request,
     code: str,
@@ -136,20 +154,25 @@ async def _fetch(
 ) -> dict[str, Any]:
     """
     Reserve the points, ask WCL for the metadata and cache it with who fetched it (a kind of token) and when. A GraphQL
-    answer about the report (missing, or not readable after all) is 404 ``report_not_found``.
+    answer about the report (missing, or not readable after all) is 404 ``report_not_found``; when WCL says the report
+    does not exist, the report is also marked gone, so lists stop showing it.
     """
-    data, fetched_with = await wcl_request(
-        request,
-        user,
-        budget,
-        now,
-        kind="lookup",
-        group=code,
-        gql=GET_REPORT_META,
-        variables={"code": code},
-        points=config.points,
-        graphql_error=lambda _exc: _not_found(),
-    )
+    try:
+        data, fetched_with = await wcl_request(
+            request,
+            user,
+            budget,
+            now,
+            kind="lookup",
+            group=code,
+            gql=GET_REPORT_META,
+            variables={"code": code},
+            points=config.points,
+            graphql_error=_graphql_answer,
+        )
+    except _ReportGone:
+        await _mark_gone(request, code)
+        raise
     report = (data.get("reportData") or {}).get("report")
     if not isinstance(report, dict):
         raise _not_found()

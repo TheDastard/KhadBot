@@ -108,7 +108,18 @@ def test_a_workers_retention_under_a_day_is_refused(prune_store):
         prune_rows(prune_store, jobs_retention=timedelta(days=30), workers_retention=timedelta(hours=23))
 
 
-@pytest.mark.parametrize("field", ["jobs_days", "queue_jobs_days", "workers_days"])
+def test_a_gone_reports_retention_under_a_day_is_refused(prune_store):
+    with pytest.raises(ValueError, match="gone reports retention period must be at least one day"):
+        prune_rows(prune_store, jobs_retention=timedelta(days=30), gone_retention=timedelta(hours=23))
+
+
+def test_the_retention_config_refuses_a_gone_reports_retention_under_a_day(monkeypatch):
+    monkeypatch.setenv("KHADBOT_RETENTION_GONE_REPORTS_DAYS", "0")
+    with pytest.raises(ValueError, match="gone reports retention must be at least one day"):
+        RetentionConfig()
+
+
+@pytest.mark.parametrize("field", ["jobs_days", "queue_jobs_days", "workers_days", "gone_reports_days"])
 def test_the_config_refuses_a_retention_under_a_day(field):
     with pytest.raises(ValueError, match="at least one day"):
         RetentionConfig(**{field: 0})
@@ -116,12 +127,13 @@ def test_the_config_refuses_a_retention_under_a_day(field):
 
 def test_the_defaults_keep_thirty_days_and_dead_workers_for_seven():
     config = RetentionConfig()
-    assert (config.jobs_days, config.queue_jobs_days, config.workers_days, config.prune_cron) == (
-        30,
-        30,
-        7,
-        "47 3 * * *",
-    )
+    assert (
+        config.jobs_days,
+        config.queue_jobs_days,
+        config.workers_days,
+        config.gone_reports_days,
+        config.prune_cron,
+    ) == (30, 30, 7, 30, "47 3 * * *")
 
 
 # ===========================================================================
@@ -143,6 +155,7 @@ def make_queue(
     jobs_days: int = 30,
     workers_days: int = 7,
     raw: StubRawCache | None = None,
+    gone_reports_days: int = 30,
 ) -> JobQueue:
     return JobQueue(
         JobStore(MemoryJobBackend()),
@@ -155,6 +168,7 @@ def make_queue(
             jobs_days=jobs_days,
             queue_jobs_days=7,
             workers_days=workers_days,
+            gone_reports_days=gone_reports_days,
         ),
         prune=prune_store,
         context_factory=lambda: SimpleNamespace(raw_cache=lambda: raw or StubRawCache({})),  # type: ignore[arg-type,return-value]
@@ -224,3 +238,32 @@ class TestPruneTask:
         result = await make_queue(prune_store, raw=raw).run_prune()
         assert result is not None and result.left_pulls == 2
         assert set(prune_store.pulls) == {("R1", 1)}
+
+    async def test_it_deletes_reports_gone_past_the_gone_retention_unless_seen_since(self, prune_store):
+        now = datetime.now(UTC)
+        for code in ("old", "young", "back"):
+            prune_store.pulls[(code, 1)] = now - 60 * DAY
+        prune_store.gone.update({"old": now - 11 * DAY, "young": now - 9 * DAY, "back": now - 20 * DAY})
+        raw = StubRawCache({"back": meta(1, fetched_at=now - DAY)})
+        result = await make_queue(prune_store, raw=raw, gone_reports_days=10).run_prune()
+        assert result is not None and (result.gone_reports, result.returned_reports) == (1, 1)
+        assert set(prune_store.pulls) == {("young", 1), ("back", 1)}
+        assert set(prune_store.gone) == {"young"}
+
+
+class TestMarkReportGone:
+    async def test_it_marks_a_report_with_rows(self, prune_store):
+        prune_store.pulls[("R1", 1)] = datetime.now(UTC)
+        await make_queue(prune_store).mark_report_gone("R1")
+        assert set(prune_store.gone) == {"R1"}
+
+    async def test_without_a_prune_store_it_does_nothing(self):
+        await make_queue(None).mark_report_gone("R1")
+
+    async def test_a_failing_store_never_raises(self, prune_store, monkeypatch, caplog):
+        def broken(*_args):
+            raise RuntimeError("database gone")
+
+        monkeypatch.setattr(prune_store, "mark_report_gone", broken)
+        await make_queue(prune_store).mark_report_gone("R1")
+        assert "Could not mark report R1 as gone" in caplog.text

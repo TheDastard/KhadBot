@@ -23,7 +23,7 @@ from helpers.encounter.findings import make
 
 from khadbot.api.night import SqlSource, build_night, build_report_detail
 from khadbot.api.views import ApiError
-from khadbot.db import PostgresFindingsStore, migrate, queries
+from khadbot.db import PostgresFindingsStore, PostgresPruneStore, migrate, queries
 from khadbot.db.read_models import project_pull
 from khadbot.encounter.findings import SqliteFindingsStore
 from khadbot.encounter.models import ProducedBy
@@ -218,6 +218,21 @@ def test_progression_matches_the_rows(db, dataset):
         assert got.nights
     with db.connection() as conn:
         assert queries.progression(conn, -1, None) == queries.Progression(-1, None, [], [])
+
+
+def test_progression_leaves_out_reports_wcl_said_are_gone(db, dataset):
+    project_all(db, dataset)
+    with db.connection() as conn:
+        code, encounter_id, difficulty = conn.execute(
+            "SELECT report_code, encounter_id, difficulty FROM pulls LIMIT 1"
+        ).fetchone()
+        before = queries.progression(conn, encounter_id, difficulty)
+    assert code in {n.report_code for n in before.nights}
+    assert PostgresPruneStore(db).mark_report_gone(code, datetime.now(UTC))
+    with db.connection() as conn:
+        after = queries.progression(conn, encounter_id, difficulty)
+    assert [n for n in before.nights if n.report_code != code] == after.nights
+    assert all(m.report_code != code for m in after.mechanics)
 
 
 def test_query_plans(db, dataset, capsys):
