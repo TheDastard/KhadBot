@@ -18,6 +18,7 @@ from khadbot.wcl.client import (
     WarcraftLogsNetworkError,
     WarcraftLogsPrivateReportError,
     WarcraftLogsRateLimitError,
+    WarcraftLogsReportNotFoundError,
 )
 
 
@@ -30,7 +31,8 @@ from khadbot.wcl.client import (
         (UserAuthUnavailableError("u1 must sign in"), ErrorCode.SIGN_IN_REQUIRED, False),
         (UserTokenRejectedError("rejected"), ErrorCode.SIGN_IN_REQUIRED, False),
         (WarcraftLogsPrivateReportError("private"), ErrorCode.PRIVATE_REPORT, False),
-        (WarcraftLogsAPIError("report not found"), ErrorCode.WCL_ERROR, False),
+        (WarcraftLogsReportNotFoundError("This report does not exist."), ErrorCode.REPORT_NOT_FOUND, False),
+        (WarcraftLogsAPIError("something else"), ErrorCode.WCL_ERROR, False),
         (MissingFixtureError("page missing"), ErrorCode.NOT_IN_CACHE, False),
         (ModelMismatchError("other model"), ErrorCode.MODEL_MISMATCH, False),
         (KeyError("ABC:9"), ErrorCode.NOT_INGESTED, False),

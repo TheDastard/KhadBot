@@ -54,7 +54,12 @@ from khadbot.jobs.specs import IngestReport, UserAuth
 from khadbot.jobs.status import JobRecord, JobState
 from khadbot.jobs.watch_store import StopReason, WatchRecord, WatchState, WatchStore
 from khadbot.logging_setup import log_context, new_request_id
-from khadbot.wcl.client import WarcraftLogsAPIError, WarcraftLogsClient, WarcraftLogsPrivateReportError
+from khadbot.wcl.client import (
+    WarcraftLogsAPIError,
+    WarcraftLogsClient,
+    WarcraftLogsPrivateReportError,
+    WarcraftLogsReportNotFoundError,
+)
 
 if TYPE_CHECKING:
     from khadbot.jobs.budget_store import BudgetManager
@@ -333,7 +338,7 @@ class WatchService:
             raise
         except (UserAuthUnavailableError, UserTokenRejectedError):
             raise _Stop(StopReason.SIGN_IN, "The Warcraft Logs sign-in is missing or no longer valid.") from None
-        except WarcraftLogsPrivateReportError:
+        except (WarcraftLogsPrivateReportError, WarcraftLogsReportNotFoundError):
             raise _Stop(StopReason.REPORT_UNAVAILABLE, "Warcraft Logs no longer shows you this report.") from None
         except TransientJobError as exc:
             return _Outcome(failed=str(exc))

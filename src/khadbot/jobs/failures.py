@@ -23,6 +23,7 @@ from khadbot.wcl.client import (
     WarcraftLogsNetworkError,
     WarcraftLogsPrivateReportError,
     WarcraftLogsRateLimitError,
+    WarcraftLogsReportNotFoundError,
 )
 
 # ---------------------------------------------------------------------------
@@ -33,9 +34,10 @@ from khadbot.wcl.client import (
 class ErrorCode(StrEnum):
     SIGN_IN_REQUIRED = "wcl_sign_in_required"  # the user must sign in to Warcraft Logs again
     PRIVATE_REPORT = "wcl_private_report"  # the report needs a signed-in user's token
+    REPORT_NOT_FOUND = "wcl_report_not_found"  # WCL says the report does not exist (never did, or was deleted)
     RATE_LIMITED = "wcl_rate_limited"
     NETWORK = "wcl_network"
-    WCL_ERROR = "wcl_error"  # any other answer from Warcraft Logs, including "report not found"
+    WCL_ERROR = "wcl_error"  # any other answer from Warcraft Logs
     NOT_IN_CACHE = "not_in_cache"  # an offline ingest asked for a page the raw cache does not hold
     NOT_INGESTED = "pull_not_ingested"
     MODEL_MISMATCH = "model_mismatch"
@@ -75,6 +77,8 @@ def classify(exc: BaseException) -> Failure:
         return Failure(ErrorCode.NETWORK, "Warcraft Logs could not be reached.", retryable=True)
     if isinstance(exc, WarcraftLogsPrivateReportError):
         return Failure(ErrorCode.PRIVATE_REPORT, "The report is private; sign in to Warcraft Logs to ingest it.")
+    if isinstance(exc, WarcraftLogsReportNotFoundError):
+        return Failure(ErrorCode.REPORT_NOT_FOUND, "Warcraft Logs has no report with this code.")
     if isinstance(exc, WarcraftLogsAPIError):
         return Failure(ErrorCode.WCL_ERROR, str(exc))
     if isinstance(exc, MissingFixtureError):

@@ -17,6 +17,7 @@ from khadbot.wcl.client import (
     WarcraftLogsClient,
     WarcraftLogsPrivateReportError,
     WarcraftLogsRateLimitError,
+    WarcraftLogsReportNotFoundError,
     WarcraftLogsUnauthorizedError,
 )
 
@@ -31,5 +32,6 @@ __all__ = [
     "WarcraftLogsClient",
     "WarcraftLogsPrivateReportError",
     "WarcraftLogsRateLimitError",
+    "WarcraftLogsReportNotFoundError",
     "WarcraftLogsUnauthorizedError",
 ]

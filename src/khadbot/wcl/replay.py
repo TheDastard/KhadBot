@@ -306,7 +306,8 @@ def _json(status: int, body: Any) -> httpx.Response:
 
 
 def _missing_report(code: str) -> httpx.Response:
-    # WCL answers a missing report with a GraphQL error; its wording is not recorded, so this message is replay's.
+    # A GraphQL error, as WCL answers a missing report, but not WCL's "does not exist" wording: a report the
+    # recordings lack is not known to be gone from WCL (docs/wcl/replay.md).
     return _json(
         200, {"data": {"reportData": {"report": None}}, "errors": [{"message": f"WCL replay has no report '{code}'."}]}
     )

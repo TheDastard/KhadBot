@@ -31,6 +31,7 @@ from khadbot.jobs.status import JobKind, JobState
 from khadbot.jobs.watch import finished_boss_fights
 from khadbot.jobs.watch_store import StopReason, WatchState
 from khadbot.logging_setup import current_log_context
+from khadbot.wcl.client import WarcraftLogsPrivateReportError, WarcraftLogsReportNotFoundError
 
 CODE = "SYNTH01"
 
@@ -270,6 +271,24 @@ async def test_a_report_the_user_can_no_longer_see_stops_the_watch(env):
         rec, _ = await w.service.start(CODE, "u1")
         await w.service.poll(rec.id)
     assert watch_of(w, rec.id).stop_reason is StopReason.REPORT_UNAVAILABLE
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        WarcraftLogsPrivateReportError("You do not have permission to view this report."),
+        WarcraftLogsReportNotFoundError("This report does not exist."),
+    ],
+    ids=["made-private", "gone"],
+)
+async def test_a_report_made_private_or_gone_stops_the_watch_at_once(env, error):
+    w = make_watch_env(env, fights=[fight(1)])
+    w.wcl.error = error
+    async with w.queue.open():
+        rec, _ = await w.service.start(CODE, "u1")
+        await w.service.poll(rec.id)
+    stored = watch_of(w, rec.id)
+    assert stored.stop_reason is StopReason.REPORT_UNAVAILABLE and stored.failures == 0 and not w.ingests()
 
 
 async def test_repeated_failed_polls_stop_the_watch_and_a_good_one_resets_the_count(env):

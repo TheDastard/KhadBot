@@ -125,6 +125,19 @@ class WarcraftLogsPrivateReportError(WarcraftLogsAPIError):
     """
 
 
+class WarcraftLogsReportNotFoundError(WarcraftLogsAPIError):
+    """
+    Raised when WCL says the report does not exist: a code that never existed, or (presumably; a deleted report's
+    answer is not recorded yet) one its owner deleted. A private report gets ``WarcraftLogsPrivateReportError``.
+    """
+
+
+# WCL's GraphQL error messages for a report the token can't read, as recorded on 2026-12-12 (``docs/wcl/
+# access-and-points.md``, "Unreadable reports"). Matched in lower case, by substring.
+_PRIVATE_MESSAGES = ("do not have permission to view this report", "private", "forbidden")
+_NOT_FOUND_MESSAGES = ("this report does not exist",)
+
+
 # ---------------------------------------------------------------------------
 # Token cache (client credentials only — user tokens are caller-managed)
 # ---------------------------------------------------------------------------
@@ -300,6 +313,8 @@ class WarcraftLogsClient:
         WarcraftLogsPrivateReportError
             The report is private and no ``user_token`` was supplied, or the
             supplied user token does not have access.
+        WarcraftLogsReportNotFoundError
+            WCL says the report does not exist.
         WarcraftLogsUnauthorizedError
             WCL answered HTTP 401 (the token was rejected or has expired).
         WarcraftLogsNetworkError
@@ -357,7 +372,10 @@ class WarcraftLogsClient:
                     f"WarcraftLogs GraphQL error: {first_message}",
                     errors=errors,
                 )
-            if "private" in first_message.lower() or "forbidden" in first_message.lower():
+            lowered = first_message.lower()
+            if any(m in lowered for m in _NOT_FOUND_MESSAGES):
+                raise WarcraftLogsReportNotFoundError(f"WarcraftLogs GraphQL error: {first_message}", errors=errors)
+            if any(m in lowered for m in _PRIVATE_MESSAGES):
                 raise WarcraftLogsPrivateReportError(
                     "This WarcraftLogs report is private. "
                     "The log owner needs to authenticate via WarcraftLogs OAuth so "

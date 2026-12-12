@@ -17,7 +17,7 @@ name. How each request maps to the recording (a directory laid out like the raw 
 | `query ReportReadable` `{code}` | `{startTime}` from `<code>/report.json`. |
 | `query GetEventsPage`, one fight `f` | `<code>/<f>/<dataType>[-Enemies]/<filter_hash>/page_NNN.json` as `reportData.report.events`, the bytes as recorded. `page_000` answers `startTime` equal to the fight's `startTime` in `report.json`; `page_N` answers `startTime` equal to `page_N-1`'s `nextPageTimestamp`. `endTime` must be the fight's `endTime`. |
 | `query GetEventsPage`, several fights | `<code>/batch/<dir>/<filter_hash>/<fights_hash>/page_NNN.json` (`fights_hash`: the first 12 hex of SHA-256 of the sorted IDs joined by commas), from the earliest fight's `startTime` to the latest's `endTime`, chained the same way. Refused when no such stream was recorded; ingest then falls back per pull, as it does on any failed batch. `scripts/data/record_wcl_fixture.py --batch` records these streams after each pull's own pages and keeps them (ingest deletes its streams once split). |
-| A `code` with no `<code>/report.json` | HTTP 200 with a GraphQL error and a null report, as WCL answers a missing report. WCL's own wording is not recorded; replay's message ("WCL replay has no report '...'") avoids "private", "forbidden" and "rate limit", so the client raises a plain `WarcraftLogsAPIError` and the access check reads it as not readable. |
+| A `code` with no `<code>/report.json` | HTTP 200 with a GraphQL error and a null report, as WCL answers a missing report. The message is replay's own ("WCL replay has no report '...'"), not WCL's recorded "This report does not exist." (`access-and-points.md`, "Unreadable reports"), so the client raises a plain `WarcraftLogsAPIError` and the access check reads it as not readable: a report the recordings lack is not known to be gone from WCL. |
 | `query GuildHeader`, `GuildReports`, `CharacterReports` | The whole recorded GraphQL body (errors included) under `_search/`: `guilds/<region>/<server>/<name>.json` and `characters/...` the same way (name lower case, percent-encoded); `guild_reports/<guild id>.json`, whatever window and limit are asked (the caller applies its own window too). Written by `scripts/data/record_wcl_search.py`; plain git, not LFS. The server queries are not answered: the API doesn't send them. |
 | Anything else | `WclReplayRefusedError`, naming the report, fight, spec, filter hash and start time, the query, or the URL. |
 
@@ -43,8 +43,3 @@ name. How each request maps to the recording (a directory laid out like the raw 
   request at least 1), a `rateLimitData` read showing the count before its own point (`probes.md`, the budget probe's
   interleaved reads), one pool for app and user tokens (the current scheme). HTTP 429 when no point is free, with no
   `Retry-After`, since WCL isn't known to send one. Refusals cost nothing.
-
-## Open questions
-
-- **A missing report's wording.** WCL's GraphQL error for a missing or unreadable report is not recorded, so replay
-  words its own.

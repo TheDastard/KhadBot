@@ -22,6 +22,16 @@
 - **Whether a token can read a report:** `reportData { report(code) { startTime } }` (operation `ReportReadable`,
   `wcl/reports.py`). A null report or a GraphQL error means it can't; a network failure, an HTTP error or a rate
   limit leaves the answer unknown.
+- **Unreadable reports.** WCL answers HTTP 200, a null `report` and one GraphQL error whose `path` is
+  `["reportData", "report"]`. Recorded on the app token on 2026-12-12:
+
+  | Report | Message | Client raises |
+  |---|---|---|
+  | Private (a public report its owner made private) | `You do not have permission to view this report.` | `WarcraftLogsPrivateReportError` |
+  | No such code | `This report does not exist.` | `WarcraftLogsReportNotFoundError` |
+
+  `WarcraftLogsClient` matches these messages (and the older guesses "private" and "forbidden") in lower case, by
+  substring; any other GraphQL error stays a plain `WarcraftLogsAPIError`.
 - **The point counter:** `rateLimitData` ("Reading the counter" below). A read costs 1 point (`probes.md`,
   "Budget probe results").
 
@@ -100,3 +110,5 @@ An app that uses database-point fields needs WCL's explicit approval before it i
 - **Sign-in.** The refresh grant and `currentUser` follow WCL's documentation and haven't been exercised against WCL
   (`docs/follow-ups.md`).
 - **The readability check's cost.** `ReportReadable` is not measured; every request costs at least 1 point.
+- **A deleted report's answer.** Not recorded: it is taken to be the "does not exist" answer a code that never existed
+  gets. Fetch a report after its owner deletes it to confirm.

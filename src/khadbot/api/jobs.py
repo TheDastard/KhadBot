@@ -131,7 +131,9 @@ def parse_source(source: str, fights: list[int] | None) -> tuple[str, list[int] 
 
 _CODES = {
     ErrorCode.SIGN_IN_REQUIRED.value: JobErrorCode.wcl_not_signed_in,
-    ErrorCode.PRIVATE_REPORT.value: JobErrorCode.report_not_found,  # WCL does not tell private from missing
+    # One API code for both: the web's card for it says the report is missing or private to another account.
+    ErrorCode.PRIVATE_REPORT.value: JobErrorCode.report_not_found,
+    ErrorCode.REPORT_NOT_FOUND.value: JobErrorCode.report_not_found,
     ErrorCode.RATE_LIMITED.value: JobErrorCode.rate_limited,
     ErrorCode.NETWORK.value: JobErrorCode.wcl_unreachable,
     ErrorCode.WCL_ERROR.value: JobErrorCode.wcl_error,

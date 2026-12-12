@@ -56,7 +56,7 @@ async def test_null_report_is_unreadable(router):
 async def test_private_error_is_unreadable(router):
     router.post(GRAPHQL_CLIENT_URL).mock(
         return_value=httpx.Response(
-            200, json={"errors": [{"message": "You do not have permission to view this private report"}]}
+            200, json={"errors": [{"message": "You do not have permission to view this report."}]}
         )
     )
     assert await _check() is False
