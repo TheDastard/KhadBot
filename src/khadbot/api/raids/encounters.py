@@ -17,8 +17,9 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Request
 
+from khadbot.api.cache_headers import etag_response, memo_by_identity
 from khadbot.api.routes import Ctx
 from khadbot.api.schemas import EncounterList, RaidEncounter, RaidZone
 from khadbot.encounter.config_files import EncounterFile, load_all_encounters
@@ -59,16 +60,9 @@ def list_encounters(request: Request, ctx: Ctx) -> Any:
     hour; revalidate with its ETag.
     """
     encounters = load_all_encounters(ctx.data.enc_root)
-    cached: tuple[list[EncounterFile], bytes, str] | None = getattr(request.app.state, "encounter_list", None)
     files = list(encounters.values())
-    if cached is None or len(cached[0]) != len(files) or any(a is not b for a, b in zip(cached[0], files, strict=True)):
-        cached = (files, *encounter_list_response(encounters))
-        request.app.state.encounter_list = cached
-    _, body, etag = cached
-    headers = {"ETag": etag, "Cache-Control": f"public, max-age={ENCOUNTER_LIST_MAX_AGE_S}"}
-    if etag in [t.strip() for t in request.headers.get("if-none-match", "").split(",")]:
-        return Response(status_code=304, headers=headers)
-    return Response(content=body, media_type="application/json", headers=headers)
+    body, etag = memo_by_identity(request, "encounter_list", files, lambda: encounter_list_response(encounters))
+    return etag_response(request, body, etag, ENCOUNTER_LIST_MAX_AGE_S)
 
 
 __all__ = [

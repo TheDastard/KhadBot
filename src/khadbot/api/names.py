@@ -22,8 +22,9 @@ from __future__ import annotations
 from typing import Annotated, Any, get_args
 
 import orjson
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request
 
+from khadbot.api.cache_headers import etag_response, memo_by_identity
 from khadbot.api.deps import readable_report
 from khadbot.api.responses import bad_request, behind_access_check
 from khadbot.api.routes import Ctx
@@ -252,19 +253,8 @@ def list_cooldowns(request: Request, ctx: Ctx) -> Any:
     with its ETag.
     """
     registries = ctx.data.cooldown_registries()
-    cached: tuple[tuple[CooldownRegistry, ...], bytes, str] | None = getattr(request.app.state, "cooldowns", None)
-    if (
-        cached is None
-        or len(cached[0]) != len(registries)
-        or any(a is not b for a, b in zip(cached[0], registries, strict=True))
-    ):
-        cached = (registries, *cooldowns_response(registries))
-        request.app.state.cooldowns = cached
-    _, body, etag = cached
-    headers = {"ETag": etag, "Cache-Control": f"public, max-age={COOLDOWNS_MAX_AGE_S}"}
-    if etag in [t.strip() for t in request.headers.get("if-none-match", "").split(",")]:
-        return Response(status_code=304, headers=headers)
-    return Response(content=body, media_type="application/json", headers=headers)
+    body, etag = memo_by_identity(request, "cooldowns", registries, lambda: cooldowns_response(registries))
+    return etag_response(request, body, etag, COOLDOWNS_MAX_AGE_S)
 
 
 # ---------------------------------------------------------------------------

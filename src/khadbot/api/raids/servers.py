@@ -15,8 +15,9 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Request
 
+from khadbot.api.cache_headers import etag_response
 from khadbot.api.schemas import (
     ServerEntry,
     ServerList,
@@ -95,11 +96,8 @@ async def list_servers(request: Request) -> Any:
     search parameter, no filtering. Filter it in the browser as the user types (``match``). It changes only when the
     file is rebuilt: cache it for a day and revalidate with its ETag.
     """
-    etag: str = request.app.state.server_list_etag
-    headers = {"ETag": etag, "Cache-Control": f"public, max-age={SERVER_LIST_MAX_AGE_S}"}
-    if etag in [t.strip() for t in request.headers.get("if-none-match", "").split(",")]:
-        return Response(status_code=304, headers=headers)
-    return Response(content=request.app.state.server_list_body, media_type="application/json", headers=headers)
+    state = request.app.state
+    return etag_response(request, state.server_list_body, state.server_list_etag, SERVER_LIST_MAX_AGE_S)
 
 
 __all__ = [
