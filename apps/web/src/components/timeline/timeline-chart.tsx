@@ -73,7 +73,6 @@ import { cn } from "@/lib/utils";
 
 import { MarkerTip, mechanicCard } from "./marker-tip";
 import {
-  canonicalRef,
   castText,
   hiddenMarkers,
   indexOfRef,
@@ -327,7 +326,7 @@ export default function TimelineChart(props: TimelineChartProps) {
   const { code, model, durationMs, cutoffMs, phases, selectedRef: urlRef, zoom, onZoom, mechanics } = props;
   // A click or Escape shows at once; the URL catches up and then wins.
   const [local, setLocal] = useState<{ from: string | null; value: string | null } | null>(null);
-  const selectedRef = canonicalRef(model, local && local.from === urlRef ? local.value : urlRef);
+  const selectedRef = local && local.from === urlRef ? local.value : urlRef;
   const [offensiveByCaster, setOffensiveByCaster] = useState(false);
   const [allPersonals, setAllPersonals] = useState(false);
   const personalKey = personalPlayersFor(model, selectedRef, allPersonals).join("\n");

@@ -5,7 +5,6 @@ import {
   activeAt,
   assignDeathRows,
   buildTimeline,
-  canonicalRef,
   castExtentEnd,
   castGroup,
   castsForWindow,
@@ -15,7 +14,6 @@ import {
   humanize,
   indexOfRef,
   linkedIds,
-  mergeEchoes,
   offensiveDensity,
   packRows,
   personalPlayersFor,
@@ -218,31 +216,6 @@ describe("castGroup", () => {
   });
 });
 
-describe("mergeEchoes", () => {
-  it("merges a cast logged on the target and then the caster into one, keeping the recipient", () => {
-    const onTarget = cast({ t_ms: 10_000, spell_id: 10060, caster: "Pri", category: "offensive", target: "external", recipient: "Mage", end_ms: 25_000 });
-    const onCaster = cast({ t_ms: 10_015, spell_id: 10060, caster: "Pri", category: "offensive", target: "external", recipient: "Pri", end_ms: 25_015 });
-    const { casts, aliases } = mergeEchoes([onTarget, onCaster]);
-    expect(casts).toHaveLength(1);
-    expect(casts[0]).toMatchObject({ ref: onTarget.ref, recipient: "Mage", end_ms: 25_015 });
-    expect(aliases.get(onCaster.ref)).toBe(onTarget.ref);
-  });
-
-  it("takes the recipient from the echo when the first row named the caster", () => {
-    const first = cast({ t_ms: 0, spell_id: 1, caster: "Pri", recipient: "Pri" });
-    const second = cast({ t_ms: 20, spell_id: 1, caster: "Pri", recipient: "Mage" });
-    expect(mergeEchoes([first, second]).casts[0]!.recipient).toBe("Mage");
-  });
-
-  it("keeps casts apart past the gap, by another caster, or of another spell", () => {
-    const a = cast({ t_ms: 0, spell_id: 1, caster: "A" });
-    const later = cast({ t_ms: 1_500, spell_id: 1, caster: "A" });
-    const other = cast({ t_ms: 10, spell_id: 1, caster: "B" });
-    const spell = cast({ t_ms: 20, spell_id: 2, caster: "A" });
-    expect(mergeEchoes([a, other, spell, later]).casts).toHaveLength(4);
-  });
-});
-
 describe("offensiveDensity", () => {
   const mark = (tMs: number, endMs: number | null) =>
     ({ tMs, endMs: endMs ?? tMs, hasEnd: endMs !== null }) as CooldownMark;
@@ -398,18 +371,6 @@ describe("selection links", () => {
     expect(linkedIds(model, "nope")).toBeNull();
   });
 
-  it("resolves an echo's ref to the merged cast's", () => {
-    const data = lanes();
-    data.cooldowns.push(
-      cast({ t_ms: 70_000, spell_id: 10060, spell: "Power Infusion", caster: "Pri", category: "offensive", target: "external", recipient: "Mage", ref: `${R}:cd:10060:1` }),
-      cast({ t_ms: 70_015, spell_id: 10060, spell: "Power Infusion", caster: "Pri", category: "offensive", target: "external", recipient: "Pri", ref: `${R}:cd:10060:2` }),
-    );
-    const merged = buildTimeline(data);
-    expect(merged.offensive.filter((c) => c.spell === "Power Infusion")).toHaveLength(1);
-    expect(canonicalRef(merged, `${R}:cd:10060:2`)).toBe(`${R}:cd:10060:1`);
-    expect(canonicalRef(merged, `${R}:cd:871:1`)).toBe(`${R}:cd:871:1`);
-    expect(linkedIds(merged, `${R}:cd:10060:2`)!.has(`${R}:cd:10060:1`)).toBe(true);
-  });
 });
 
 describe("stepIndex", () => {

@@ -15,6 +15,7 @@ from helpers.encounter.real_fixtures import REAL_REPORTS
 from khadbot.encounter.analysis.aggro import aggro_bands, aggro_holder, aggro_summaries
 from khadbot.encounter.analysis.cooldowns import (
     AURA_MATCH_MS,
+    ECHO_MS,
     aura_intervals,
     cast_spans,
     cooldown_uses,
@@ -676,6 +677,26 @@ class TestCastSpans:
             self._cast(1_000, 1, 10),
         ]
         assert self._spans(rows)["10:1"].end_ms is None
+
+    def test_an_echo_on_the_caster_is_not_a_use(self):
+        # WarcraftLogs logs Power Infusion on its target, then on its caster a few milliseconds later.
+        rows = [
+            self._cast(3_000, 2, 30, target=1),
+            self._cast(3_015, 2, 30, target=2),  # the echo
+            self._cast(20_000, 2, 30, target=2),  # a self-cast logs one row
+            self._cast(40_000, 2, 30, target=4),
+            self._cast(40_000 + ECHO_MS + 1, 2, 30, target=2),  # too late for an echo: a use of its own
+            self._cast(50_000, 3, 20, target=3),  # a self-cast after no row on another target
+            self._cast(50_010, 3, 20, target=3),  # a double press on oneself is two uses
+        ]
+        spans = self._spans(rows)
+        assert [(k, s.recipient) for k, s in spans.items() if k.startswith("30:")] == [
+            ("30:1", "Tank"),
+            ("30:2", "Healer"),
+            ("30:3", "Beta"),
+            ("30:4", "Healer"),
+        ]
+        assert [k for k in spans if k.startswith("20:")] == ["20:1", "20:2"]
 
     def test_utility_roles_and_resurrect_recipient(self):
         spans = self._spans([self._cast(5_000, 2, 60, target=3), self._cast(6_000, 1, 70, target=BOSS)])

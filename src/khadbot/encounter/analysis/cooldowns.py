@@ -8,6 +8,9 @@ Aura activity comes from Buffs ``applybuff`` / ``removebuff`` pairs per (target,
 no remove event lasts until the pull ends; a remove with no apply (aura up before the pull) starts at 0.
 A cooldown whose aura has its own spell ID (registry ``aura_spell_ids``) gets intervals under its cast ID.
 
+WarcraftLogs logs some casts on another player twice: once on the target and, a few milliseconds later, once on the
+caster (Power Infusion). ``_casts`` drops that echo, so each use counts once and keeps the row that names its target.
+
 ``cast_spans`` gives the pull timeline what ``CooldownUse`` leaves out (who a cast landed on and when its effect
 ended). It is computed at request time and never feeds the digest or the analyst.
 """
@@ -37,6 +40,10 @@ LATE_GRACE_MS = 5_000
 # the applybuff within a few milliseconds of the cast; a second covers spell travel and a totem's first pulse,
 # and stays well under any cooldown's recast time.
 AURA_MATCH_MS = 1_000
+# A cast row on its own caster this soon after a row of the same spell by the same caster on another target is that
+# cast's echo, not a use. Power Infusion's echo lands 0 to 60 ms after its target row in the recordings; a second is
+# well under any cooldown's recast time. A self-cast logs one row, so it is never taken for an echo.
+ECHO_MS = 1_000
 
 
 class AuraInterval(NamedTuple):
@@ -93,7 +100,11 @@ class _Cast(NamedTuple):
 
 
 def _casts(a: Annotated, registries: Sequence[CooldownRegistry]) -> list[_Cast]:
-    """Friendly cast rows of the registries' entries in ``seq`` order, each with its ref (numbered per spell)."""
+    """
+    Friendly cast rows of the registries' entries in ``seq`` order, each with its ref (numbered per spell), without
+    echoes: a row whose target is its caster, up to ``ECHO_MS`` after a kept row of the same spell by the same
+    caster on another target.
+    """
     entries = {cast: (c, r.category) for r in registries for cast, c in r.cast_ids().items()}
     rows = (
         a.frame.filter(type_is("cast") & pl.col("source_friendly") & pl.col("ability_id").is_in(list(entries)))
@@ -102,9 +113,15 @@ def _casts(a: Annotated, registries: Sequence[CooldownRegistry]) -> list[_Cast]:
         .rows()
     )
     counts: dict[int, int] = {}
+    on_other: dict[tuple[int, int], int] = {}  # (spell, caster) -> time of its last kept row on another target
     out = []
     for t, logged, source, target, phase in rows:
         entry, category = entries[logged]
+        key = (entry.spell_id, source)
+        if target == source and key in on_other and t - on_other[key] <= ECHO_MS:
+            continue
+        if target is not None and target >= 0 and target != source:
+            on_other[key] = t
         counts[entry.spell_id] = counts.get(entry.spell_id, 0) + 1
         ref = make_ref(a.pull.pull_key, "cd", entry.spell_id, counts[entry.spell_id])
         out.append(_Cast(ref, entry, category, t, source, target, phase))

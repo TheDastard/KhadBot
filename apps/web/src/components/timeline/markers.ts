@@ -11,8 +11,8 @@
 // caster), personals (defensive, `target: personal`; one row per player, shown on demand). Other utility casts are
 // not drawn; the marker list names them.
 //
-// A cast and its echo (the same spell by the same caster within `ECHO_GAP_MS`, as WarcraftLogs logs Power Infusion
-// once on the target and once on the caster) are one marker; the echo's ref is an alias of the marker's.
+// Each cast in the payload is one use: the API drops the second row WarcraftLogs logs for some casts on another player
+// (Power Infusion, on the target and then on the caster), so nothing here merges casts.
 
 import { formatClockTenths } from "@/lib/format";
 import { parseRef } from "@/lib/refs";
@@ -128,8 +128,6 @@ export interface TimelineModel {
   density: OffensiveDensity;
   /** Each player's personal casts, by player name (sorted). */
   personals: Map<string, CooldownMark[]>;
-  /** An echo's ref, to the ref of the marker it was merged into. */
-  aliases: Map<string, string>;
 }
 
 /** An encounter-file ID as words when the file gave no name ("caustic_waves" -> "Caustic waves"). */
@@ -233,38 +231,6 @@ export function castGroup(c: Pick<CastIn, "category" | "target" | "role">): Cast
     return "utility";
   }
   return c.role === "resurrect" ? "rez" : "utility";
-}
-
-/** Casts of one spell by one caster closer than this are one use logged twice (Power Infusion: target, then caster). */
-export const ECHO_GAP_MS = 1_000;
-
-/**
- * Merges each cast's echoes into it: casts (given in time order) of the same spell by the same caster within
- * `gapMs` of the first. The merged cast keeps the first's time and ref, the latest end (unknown if any is), and a
- * recipient other than the caster when either names one. Returns the casts and each echo's ref mapped to the kept one.
- */
-export function mergeEchoes(casts: readonly CastIn[], gapMs = ECHO_GAP_MS): { casts: CastIn[]; aliases: Map<string, string> } {
-  const out: CastIn[] = [];
-  const aliases = new Map<string, string>();
-  const open = new Map<string, CastIn>();
-  for (const c of casts) {
-    const key = `${c.spell_id}|${c.caster}`;
-    const kept = open.get(key);
-    if (kept && c.t_ms - kept.t_ms <= gapMs) {
-      const merged: CastIn = {
-        ...kept,
-        end_ms: kept.end_ms === null || c.end_ms === null ? (kept.end_ms ?? c.end_ms) : Math.max(kept.end_ms, c.end_ms),
-        recipient: kept.recipient && kept.recipient !== kept.caster ? kept.recipient : (c.recipient ?? kept.recipient),
-      };
-      out[out.indexOf(kept)] = merged;
-      open.set(key, merged);
-      aliases.set(c.ref, kept.ref);
-      continue;
-    }
-    out.push(c);
-    open.set(key, c);
-  }
-  return { casts: out, aliases };
 }
 
 /** How many offensive casts are active in each of `bins` slices; a cast with no known end counts in its first slice. */
@@ -383,11 +349,10 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
   const deathRows = Math.max(1, ...deathRowOf.map((r) => r + 1));
 
   const inTime = [...timeline.cooldowns].sort((a, b) => a.t_ms - b.t_ms || a.ref.localeCompare(b.ref));
-  const { casts, aliases } = mergeEchoes(inTime);
   const uses = new Map<number, number>();
-  for (const c of casts) uses.set(c.spell_id, (uses.get(c.spell_id) ?? 0) + 1);
+  for (const c of inTime) uses.set(c.spell_id, (uses.get(c.spell_id) ?? 0) + 1);
   const seen = new Map<number, number>();
-  const cooldowns = casts.map((c) => {
+  const cooldowns = inTime.map((c) => {
     const useN = (seen.get(c.spell_id) ?? 0) + 1;
     seen.set(c.spell_id, useN);
     return castMark(c, castGroup(c), useN, uses.get(c.spell_id) ?? useN);
@@ -444,7 +409,6 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
     offensiveCasters,
     density: offensiveDensity(offensive, timeline.duration_ms),
     personals,
-    aliases,
   };
 }
 
@@ -477,11 +441,6 @@ export function visibleMarkers(model: TimelineModel, view: TimelineView): Marker
 export function hiddenMarkers(model: TimelineModel, visible: readonly Marker[]): CooldownMark[] {
   const drawn = new Set(visible.map((m) => m.id));
   return model.cooldowns.filter((c) => !drawn.has(c.id));
-}
-
-/** A selected ref as the model knows it: an echo's ref becomes the merged marker's. */
-export function canonicalRef(model: TimelineModel, ref: string | null): string | null {
-  return ref === null ? null : (model.aliases.get(ref) ?? ref);
 }
 
 /**
@@ -539,8 +498,7 @@ export function castsForWindow(model: TimelineModel, w: WindowMark): CooldownMar
  *   it falls in and the mechanic clusters in the `WINDOW_DEATH_MS` before it.
  * - A cast links the windows whose first hit falls inside its effect and the mechanic clusters in it.
  */
-export function linkedIds(model: TimelineModel, selectedRef: string | null): Set<string> | null {
-  const ref = canonicalRef(model, selectedRef);
+export function linkedIds(model: TimelineModel, ref: string | null): Set<string> | null {
   if (!ref) return null;
   const ids = new Set<string>();
   const clustersIn = (start: number, end: number) => {
