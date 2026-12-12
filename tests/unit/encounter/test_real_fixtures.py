@@ -118,7 +118,16 @@ def test_death_records_name_the_recorded_killer(real_store, registry, pull_key):
     expected = [(e["targetID"], e["killerID"] if e["killerID"] >= 0 else None) for e in raw]
     assert [(d.actor_id, d.killer_id) for d in records] == expected
     assert any(d.killer_id is not None for d in records)
-    assert all(d.killer_name == (names[d.killer_id] if d.killer_id is not None else None) for d in records)
+    # The name carries WCL's killerInstance when it sends one (several NPCs share the killer's actor).
+    expected_names = [
+        None
+        if e["killerID"] < 0
+        else f"{names[e['killerID']]} #{e['killerInstance']}"
+        if e.get("killerInstance") is not None
+        else names[e["killerID"]]
+        for e in raw
+    ]
+    assert [d.killer_name for d in records] == expected_names
 
 
 @pytest.mark.parametrize("pull_key", REAL_PULLS)

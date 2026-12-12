@@ -74,12 +74,12 @@ def death_records(
     deaths = (
         frame.filter(type_is("death") & pl.col("target_id").is_in(pull.friendly_player_ids))
         .sort("seq")
-        .select("t_ms", "target_id", "ability_id", "phase_id", "source_id")
+        .select("t_ms", "target_id", "ability_id", "phase_id", "source_id", "source_instance")
         .rows()
     )
     self_set = set(self_ids)
     # Each dying actor's rows, once, as Python lists in ``seq`` order (``annotate`` sorts the frame by ``seq``).
-    dying = {actor_id for _, actor_id, _, _, _ in deaths}
+    dying = {actor_id for _, actor_id, _, _, _, _ in deaths}
     by_actor: dict[int, dict[str, list]] = {}
     time_sorted: dict[int, bool] = {}
     if dying:
@@ -97,7 +97,7 @@ def death_records(
 
     previous_death: dict[int, int] = {}
     out = []
-    for n, (t, actor_id, death_ability, phase_id, death_source) in enumerate(deaths, start=1):
+    for n, (t, actor_id, death_ability, phase_id, death_source, death_instance) in enumerate(deaths, start=1):
         life_start = previous_death.get(actor_id)
         previous_death[actor_id] = t
         lower = t - window_ms if life_start is None else max(t - window_ms, life_start + 1)
@@ -148,7 +148,7 @@ def death_records(
                 killing_ability_id=killing_ability,
                 killing_ability_name=abilities.get(killing_ability) if killing_ability is not None else None,
                 killer_id=killer,
-                killer_name=actor_label(names, killer) if killer is not None else None,
+                killer_name=actor_label(names, killer, death_instance) if killer is not None else None,
                 overkill=cols["overkill"][killing_blow] if killing_blow is not None else None,
                 time_to_die_ms=_time_to_die(times, cols["hp_pct"], life, t),
                 window_ms=window_ms,

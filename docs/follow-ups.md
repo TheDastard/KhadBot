@@ -75,8 +75,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   stays where it was last sampled.
 - **Failures charged to no one.** Occurrences with no aggro holder and soak failures need raid-plan assignments
   (plan section 14).
-- **Killer instance number.** Normalize doesn't map `killerInstance`, so `killer_name` has no `#57`. Mapping it
-  changes every pull's events hash; do it with the next normalize change.
 - **A stored read still loads the annotated frame.** `RecordsStore.get` reads it even for callers that want only
   the digest; make `PullRecords.annotated` lazy if a view needs that.
 - **The CLI's `/review` doesn't use `ReviewPull`.** It needs the cross-pull synthesis `ReviewPull` leaves out; give

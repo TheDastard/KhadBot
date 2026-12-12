@@ -53,8 +53,10 @@ anomaly, who a failure is charged to, and how aggro and positions feed that. The
 - **`time_to_die_ms`** is None when the actor had no reading at 90% HP or more in that life. A second death's
   window and time-to-die are clipped to after the previous death (battle res).
 - **Death rows take the killing blow.** WCL Deaths rows carry `abilityGameID: 0` and `sourceID: -1`, so normalize
-  sets `ability_id` from `killingAbilityGameID` and `source_id` from `killerID`. `death_records` treats an ability
-  of 0 as unknown and falls back to the last hit.
+  sets `ability_id` from `killingAbilityGameID`, `source_id` from `killerID` and `source_instance` from
+  `killerInstance`, which WCL sends only when several NPCs share the killer's actor; the killer's name then carries
+  it (`Gore Rattle #2`), as top hits do. `death_records` treats an ability of 0 as unknown and falls back to the last
+  hit.
 
 ## Phases and anomalies
 

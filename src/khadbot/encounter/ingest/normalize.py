@@ -27,7 +27,7 @@ from khadbot.encounter.store import EVENT_SCHEMA, POSITION_ORDER, POSITION_SCHEM
 # Bump whenever normalize turns the same raw pages and report metadata into different events or positions (schema,
 # filtering, field mapping, ordering), so every stored pull's input fingerprint changes and the next ingest
 # re-normalizes it.
-NORMALIZE_VERSION = 1
+NORMALIZE_VERSION = 2
 
 # Sort tie-break between data types at the same millisecond.
 DATA_TYPE_ORDER = ["Deaths", "DamageTaken", "Casts", "Buffs", "Debuffs", "Interrupts", "Dispels", "Healing", "Threat"]
@@ -151,13 +151,16 @@ def _keep(e: dict, data_type: str, friendly: set[int]) -> bool:
 def _death_row(e: dict) -> dict:
     """
     WCL Deaths rows name no ability (``abilityGameID: 0``) and no source (``sourceID: -1``); the killing
-    blow is in ``killingAbilityGameID`` and ``killerID``. Fill the plain fields from those.
+    blow is in ``killingAbilityGameID``, ``killerID`` and ``killerInstance`` (sent only when several NPCs share the
+    killer's actor, as ``sourceInstance`` is). Fill the plain fields from those.
     """
     fixed = dict(e)
     if not e.get("abilityGameID") and e.get("killingAbilityGameID") is not None:
         fixed["abilityGameID"] = e["killingAbilityGameID"]
     if e.get("sourceID", -1) == -1 and e.get("killerID") is not None:
         fixed["sourceID"] = e["killerID"]
+        if e.get("sourceInstance") is None and e.get("killerInstance") is not None:
+            fixed["sourceInstance"] = e["killerInstance"]
     return fixed
 
 

@@ -108,9 +108,9 @@ records; with neither raw pages nor stored events it fails with `PullNotFetchedE
 - **Events:** one polars frame per pull with `store.EVENT_SCHEMA` (20 columns): `seq`, fight-relative `t_ms`,
   `data_type`, `type`, source and target IDs and instances, `ability_id`, `extra_ability_id`, `amount`, `absorbed`,
   `overkill`, `overheal`, `unmitigated`, `hit_type`, `stack`, `hp_pct` and the two friendly flags.
-- **Fixes:** death rows get the killing ability and killer copied into `ability_id` and `source_id`; Threat rows that
-  repeat Casts or Deaths (player casts, player deaths) are dropped; rows are stably sorted by time, then data-type
-  order, and `seq` is assigned after the sort.
+- **Fixes:** death rows get the killing ability and killer copied into `ability_id`, `source_id` and
+  `source_instance`; Threat rows that repeat Casts or Deaths (player casts, player deaths) are dropped; rows are
+  stably sorted by time, then data-type order, and `seq` is assigned after the sort.
 - **Positions:** in the same pass, every row carrying `x`/`y` gives a sample (`t_ms`, actor, instance, x, y, map) for
   the unit `resourceActor` names, deduplicated. Rows dropped from the events frame still count.
 

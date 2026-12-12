@@ -108,7 +108,7 @@
       "actor_id": 33,
       "after_cutoff": false,
       "killer_id": 100,
-      "killer_name": "Blightscale Rawling",
+      "killer_name": "Blightscale Rawling #12",
       "killing_ability_id": 1,
       "killing_ability_name": "Melee",
       "mechanic_ids": [
@@ -535,7 +535,7 @@
       "actor_id": 56,
       "after_cutoff": false,
       "killer_id": 90,
-      "killer_name": "Blightscale Viper",
+      "killer_name": "Blightscale Viper #3",
       "killing_ability_id": 1,
       "killing_ability_name": "Melee",
       "mechanic_ids": [
@@ -1286,7 +1286,7 @@
     "cutoff_fraction": "0.5",
     "defensive_cooldowns_hash": "14555dc29384",
     "encfile_hash": "02116ef78e1a",
-    "events_hash": "d3c0ccb1775ef399d5accaa067fc62d1e37be31fe1e62a1c32d8a8764a9027b0",
+    "events_hash": "d1f77edb3603eb48954aa44d57f4bb5c99ad7e06584e34e5e7fd082df947a605",
     "friendly_damage_hash": "9937b022415a",
     "offensive_cooldowns_hash": "e255ab1ed57c",
     "positions_hash": "9ce1e6be7cb77215bb75b1a30bd4386db9d8f3a6693b91f124ee5948371bf778",

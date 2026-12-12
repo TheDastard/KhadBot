@@ -133,7 +133,7 @@
       "actor_id": 4,
       "after_cutoff": false,
       "killer_id": 237,
-      "killer_name": "Blightscale Rawling",
+      "killer_name": "Blightscale Rawling #57",
       "killing_ability_id": 1,
       "killing_ability_name": "Melee",
       "mechanic_ids": [
@@ -1347,7 +1347,7 @@
     "cutoff_fraction": "0.5",
     "defensive_cooldowns_hash": "14555dc29384",
     "encfile_hash": "02116ef78e1a",
-    "events_hash": "8da19d04be496f5e651a4a16e30a2d5d5b249de1859e9142f0d805d49fa6269f",
+    "events_hash": "0b9a1b58ea2cfb1a1ac1777199c3cdc6c6bd9c01d622b2ce68195c9fdbfbfcf9",
     "friendly_damage_hash": "9937b022415a",
     "offensive_cooldowns_hash": "e255ab1ed57c",
     "positions_hash": "1921deb4f0e8f222e5360e825427dbd3fc0c82aa38b524856b5e737c66720131",

@@ -184,8 +184,8 @@ class DeathRecord(BaseModel):
     phase_id: str | None
     killing_ability_id: int | None
     killing_ability_name: str | None
-    # The death row's killer (WCL ``killerID``); None when WCL names none (-1). ``killer_name`` has no instance
-    # number: normalize does not keep WCL's ``killerInstance``.
+    # The death row's killer (WCL ``killerID``); None when WCL names none (-1). ``killer_name`` carries WCL's
+    # ``killerInstance`` when it sends one (``Spiteful Shade #57``), as top hits carry their source's instance.
     killer_id: int | None = None
     killer_name: str | None = None
     overkill: int | None

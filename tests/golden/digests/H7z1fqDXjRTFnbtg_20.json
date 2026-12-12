@@ -195,7 +195,7 @@
       "actor_id": 17,
       "after_cutoff": false,
       "killer_id": 250,
-      "killer_name": "Blightscale Shrieker",
+      "killer_name": "Blightscale Shrieker #1",
       "killing_ability_id": 1313531,
       "killing_ability_name": "Acidic Expulsion",
       "mechanic_ids": [
@@ -260,7 +260,7 @@
       "actor_id": 16,
       "after_cutoff": false,
       "killer_id": 250,
-      "killer_name": "Blightscale Shrieker",
+      "killer_name": "Blightscale Shrieker #2",
       "killing_ability_id": 1313531,
       "killing_ability_name": "Acidic Expulsion",
       "mechanic_ids": [
@@ -1346,7 +1346,7 @@
     "cutoff_fraction": "0.5",
     "defensive_cooldowns_hash": "14555dc29384",
     "encfile_hash": "02116ef78e1a",
-    "events_hash": "9e6c3040574ee897aaa46c920727e82f71c784a180a3eb4ff1783a388f7c3f3e",
+    "events_hash": "772c4555fb2512a35c0e10d58f772655f1b3e168c530dfad58237b545d1ab311",
     "friendly_damage_hash": "9937b022415a",
     "offensive_cooldowns_hash": "e255ab1ed57c",
     "positions_hash": "b94f0d59330c5501aba7e880d6a0ae91ee7c3f488105eb72dde775c0e1c6a933",
