@@ -220,7 +220,6 @@ The review's high and medium findings are fixed (HOST-17 to HOST-21 and WEB-21).
   `limit_concurrency`, and each API process counts on its own.
 - **Medium.** The CI `audit` job skips three `orjson` 3.11.8 advisories (PYSEC-2026-4403, 4405 and 4406) that no
   release fixes yet; 3.13.0 is affected too. Upgrade `orjson` and drop the `--ignore-vuln` flags once one does.
-- **Low.** "Sign out everywhere" and its confirmation (WEB-31) are not on the canvas.
 - **Low.** One watch per report, held by whoever asks first; a later watcher gets 409 `watch_in_progress`. Letting
   them join (see it, keep it when the owner stops, take over polling) needs a watchers table: a migration.
 - **Low.** Docker base images are pinned by tag; pin digests with the deploy pipeline.
