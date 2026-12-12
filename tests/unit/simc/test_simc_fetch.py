@@ -14,14 +14,14 @@ import pytest
 import respx
 
 from khadbot.simc.client_data import SIMC_FILES
-from khadbot.simc.fetch import GENERATED_DIR, SIMC_REPO, fetch_tables
+from khadbot.simc.fetch import DBC_DIR, ENUM_HEADER, FETCHED_FILES, GENERATED_DIR, SIMC_REPO, fetch_tables
 
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 _API = f"https://api.github.com/repos/{SIMC_REPO}/commits/midnight"
 
 
-def _raw(name: str) -> str:
-    return f"https://raw.githubusercontent.com/{SIMC_REPO}/{COMMIT}/{GENERATED_DIR}/{name}"
+def _raw(name: str, folder: str = GENERATED_DIR) -> str:
+    return f"https://raw.githubusercontent.com/{SIMC_REPO}/{COMMIT}/{folder}/{name}"
 
 
 @respx.mock
@@ -29,21 +29,23 @@ def test_fetch_pins_ref_to_commit(tmp_path: Path) -> None:
     respx.get(_API).respond(json={"sha": COMMIT})
     for name in SIMC_FILES:
         respx.get(_raw(name)).respond(content=f"// {name}".encode())
+    respx.get(_raw(ENUM_HEADER, DBC_DIR)).respond(content=b"// enums")
     seen: list[str] = []
 
     out, commit = fetch_tables("midnight", tmp_path, progress=seen.append)
 
     assert (out, commit) == (tmp_path / COMMIT, COMMIT)
-    assert sorted(p.name for p in out.iterdir()) == sorted(SIMC_FILES)
+    assert sorted(p.name for p in out.iterdir()) == sorted([*SIMC_FILES, ENUM_HEADER])
     assert (out / "trait_data.inc").read_text() == "// trait_data.inc"
-    assert seen == list(SIMC_FILES)
+    assert (out / ENUM_HEADER).read_text() == "// enums"  # from engine/dbc, not the generated folder
+    assert seen == list(FETCHED_FILES)
 
 
 @respx.mock
 def test_fetch_keeps_files_already_on_disk(tmp_path: Path) -> None:
     respx.get(_API).respond(json={"sha": COMMIT})
     (tmp_path / COMMIT).mkdir()
-    for name in SIMC_FILES:
+    for name in FETCHED_FILES:
         (tmp_path / COMMIT / name).write_text("cached")
     raw = respx.get(url__startswith="https://raw.githubusercontent.com/").respond(content=b"new")
 

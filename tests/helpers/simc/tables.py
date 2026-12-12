@@ -11,6 +11,7 @@ from pathlib import Path
 
 # Flat field positions in a spell row (after the name), from spell_data_t.
 _ID, _CLASS_MASK, _COOLDOWN, _CATEGORY_CD, _CHARGES, _CHARGE_CD, _DURATION = 0, 6, 15, 17, 19, 20, 27
+_CATEGORY, _CLASS_FLAGS, _FAMILY = 22, 55, 59
 
 #: Class mask spell_row writes unless told otherwise (Priest).
 DEFAULT_CLASS_MASK = "0x00000010"
@@ -26,6 +27,9 @@ def spell_row(
     charge_cd: int = 0,
     duration: int = 0,
     class_mask: str = DEFAULT_CLASS_MASK,
+    category: int = 0,
+    family: int = 0,
+    class_flags: tuple[int, int, int, int] = (0, 0, 0, 0),
 ) -> str:
     fields = ["0"] * 76
     fields[_ID] = str(spell_id)
@@ -33,6 +37,8 @@ def spell_row(
     fields[_COOLDOWN], fields[_CATEGORY_CD] = str(cooldown), str(category_cd)
     fields[_CHARGES], fields[_CHARGE_CD] = str(charges), str(charge_cd)
     fields[_DURATION] = f"{duration:.6f}"
+    fields[_CATEGORY], fields[_FAMILY] = str(category), str(family)
+    fields[_CLASS_FLAGS : _CLASS_FLAGS + 4] = [str(f) for f in class_flags]
     # spell_data_t groups attributes (17), class flags (4), aura and channel interrupts (2 each) in braces.
     flat = fields[:38]
     groups = [fields[38:55], fields[55:59]]
@@ -55,22 +61,30 @@ def effect_row(
     target_1: int = 0,
     target_2: int = 0,
     mechanic: int = 0,
+    misc_2: int = 0,
+    class_flags: tuple[int, int, int, int] = (0, 0, 0, 0),
 ) -> str:
     f = ["0"] * 34
     f[0], f[1], f[2], f[3], f[4] = str(effect_id), str(spell_id), str(index), str(type_), str(subtype)
     f[15], f[16], f[22] = f"{base:.4f}", str(misc), str(trigger)
     f[26], f[28], f[29] = str(mechanic), str(target_1), str(target_2)
+    f[17], f[18:22] = str(misc_2), [str(x) for x in class_flags]
     return "  { " + ", ".join(f[:18]) + ", { " + ", ".join(f[18:22]) + " }, " + ", ".join(f[22:]) + " },"
 
 
-def spell_data(spells: list[str], effects: list[str]) -> str:
+def spell_data(spells: list[str], effects: list[str], labels: list[tuple[int, int]] | None = None) -> str:
+    """The spell, effect and (spell, label) tables of ``sc_spell_data.inc``."""
+    label_rows = "\n".join(f"  {{ {spell}, {label} }}," for spell, label in labels or [])
     return (
         f"// {len(spells)} spells\nstatic spell_data_t __spell_data[{len(spells)}] = {{\n"
         + "\n".join(spells)
         + "\n};\n\n"
         + f"static spelleffect_data_t __spelleffect_data[{len(effects)}] = {{\n"
         + "\n".join(effects)
-        + "\n};\n"
+        + "\n};\n\n"
+        + f"static constexpr std::array<spelllabel_data_t, {len(labels or [])}> __spelllabel_data {{ {{\n"
+        + label_rows
+        + "\n} };\n"
     )
 
 
@@ -92,14 +106,45 @@ def spec_spells(rows: list[tuple[int, int, int]] | None = None) -> str:
     )
 
 
-def traits(rows: list[tuple[int, int, int]] | None = None) -> str:
-    """(class, spell, spec) talent rows."""
+def trait_row(
+    class_id: int,
+    spell_id: int,
+    spec: int = 0,
+    *,
+    node_entry: int = 1,
+    ranks: int = 1,
+    replaces: int = 0,
+    overridden_by: int = 0,
+    name: str = "Talent",
+) -> str:
+    return (
+        f"  {{ 1, {class_id}, {node_entry}, 1, {ranks}, 0, 1, {spell_id}, {replaces}, {overridden_by}, 1, 1, 0, "
+        f'"{name}", {{ {spec}, 0, 0, 0 }}, {{ 0, 0, 0, 0 }}, 0, 0 }},'
+    )
+
+
+def traits(rows: list[tuple[int, int, int] | str] | None = None) -> str:
+    """Talent rows: (class, spell, spec) tuples or ``trait_row`` lines."""
+    rows = rows or []
+    body = "\n".join(r if isinstance(r, str) else trait_row(*r) for r in rows)
+    return f"static constexpr std::array<trait_data_t, {len(rows)}> __trait_data_data {{ {{\n{body}\n}} }};\n"
+
+
+def set_bonuses(rows: list[tuple[int, int, int, int, int]] | None = None) -> str:
+    """(set, pieces, class, spec, spell) rows; spec -1 is every spec."""
     rows = rows or []
     body = "\n".join(
-        f'  {{ 1, {c}, 1, 1, 1, 0, 1, {sid}, 0, 0, 1, 1, 0, "Talent", {{ {spec}, 0, 0, 0 }}, {{ 0, 0, 0, 0 }}, 0, 0 }},'
-        for c, sid, spec in rows
+        f'  {{ "Set {sid}", "set_{sid}", "T1", 0, {sid}, {n}, {c}, {spec}, -1, {spell}, {{ 1, 2, 0 }} }},'
+        for sid, n, c, spec, spell in rows
     )
-    return f"static constexpr std::array<trait_data_t, {len(rows)}> __trait_data_data {{ {{\n{body}\n}} }};\n"
+    return f"static constexpr std::array<item_set_bonus_t, {len(rows)}> __set_bonus_data {{ {{\n{body}\n}} }};\n"
+
+
+def spell_texts(rows: list[tuple[int, str]] | None = None) -> str:
+    """(spell, description) rows."""
+    rows = rows or []
+    body = "\n".join(f'  {{ {sid}, "{text}", 0, 0 }},' for sid, text in rows)
+    return f"static constexpr std::array<spelltext_data_t, {len(rows)}> __spelltext_data {{ {{\n{body}\n}} }};\n"
 
 
 def write_tables(root: Path, spells: list[str], *, build: str = "12.1.5.70448") -> None:
@@ -109,4 +154,6 @@ def write_tables(root: Path, spells: list[str], *, build: str = "12.1.5.70448") 
     (root / "class_spells.inc").write_text(class_spells([]))
     (root / "specialization_spells.inc").write_text(spec_spells())
     (root / "trait_data.inc").write_text(traits())
+    (root / "item_set_bonus.inc").write_text(set_bonuses())
+    (root / "spelltext_data.inc").write_text(spell_texts())
     (root / "client_data_version.inc").write_text(f'#define CLIENT_DATA_WOW_VERSION "{build}"\n')

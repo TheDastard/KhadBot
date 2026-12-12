@@ -5,9 +5,12 @@ Spell-effect codes from SimC's ``engine/dbc/data_enums.hh``, with the names SimC
 
 Only the codes KhadBot reads are listed. Each map's values are SimC's enum names, so evidence strings built
 from them can be looked up in that header. Power types come from ``power_e`` in ``engine/sc_enums.hpp``.
+``check_codes`` compares every code here with a copy of the header, so a value is never taken on trust.
 """
 
 from __future__ import annotations
+
+import re
 
 # ---------------------------------------------------------------------------
 # Effect types (effect_type_t)
@@ -35,11 +38,16 @@ E_PLAYER_PULL = 124
 E_APPLY_AREA_AURA_FRIEND = 128
 E_HEAL_PCT = 136
 E_ENERGIZE_PCT = 137
+E_TRIGGER_SPELL_WITH_VALUE = 142
 E_KNOCK_BACK_DESTINATION = 144
 E_PULL_TOWARDS_DESTIANTION = 145
 E_RESURRECT_WITH_AURA = 172
 E_CREATE_AREA_TRIGGER = 179
 E_APPLY_AREA_AURA_PARTY_NONRANDOM = 271
+E_REDUCE_REMAINING_COOLDOWN = 290
+E_MODIFY_COOLDOWN = 291
+E_MODIFY_COOLDOWN_IN_CATEGORY = 292
+E_RECHARGE_CATEGORY_COOLDOWN_IMMEDIATE = 293
 
 EFFECT_TYPES: dict[int, str] = {
     E_SCHOOL_DAMAGE: "E_SCHOOL_DAMAGE",
@@ -64,11 +72,16 @@ EFFECT_TYPES: dict[int, str] = {
     E_APPLY_AREA_AURA_FRIEND: "E_APPLY_AREA_AURA_FRIEND",
     E_HEAL_PCT: "E_HEAL_PCT",
     E_ENERGIZE_PCT: "E_ENERGIZE_PCT",
+    E_TRIGGER_SPELL_WITH_VALUE: "E_TRIGGER_SPELL_WITH_VALUE",
     E_KNOCK_BACK_DESTINATION: "E_KNOCK_BACK_DESTINATION",
     E_PULL_TOWARDS_DESTIANTION: "E_PULL_TOWARDS_DESTIANTION",
     E_RESURRECT_WITH_AURA: "E_RESURRECT_WITH_AURA",
     E_CREATE_AREA_TRIGGER: "E_CREATE_AREA_TRIGGER",
     E_APPLY_AREA_AURA_PARTY_NONRANDOM: "E_APPLY_AREA_AURA_PARTY_NONRANDOM",
+    E_REDUCE_REMAINING_COOLDOWN: "E_REDUCE_REMAINING_COOLDOWN",
+    E_MODIFY_COOLDOWN: "E_MODIFY_COOLDOWN",
+    E_MODIFY_COOLDOWN_IN_CATEGORY: "E_MODIFY_COOLDOWN_IN_CATEGORY",
+    E_RECHARGE_CATEGORY_COOLDOWN_IMMEDIATE: "E_RECHARGE_CATEGORY_COOLDOWN_IMMEDIATE",
 }
 
 #: Effects that apply an aura to everyone in an area around the caster.
@@ -99,6 +112,7 @@ A_MOD_INCREASE_HEALTH = 34
 A_STATE_IMMUNITY = 38
 A_SCHOOL_IMMUNITY = 39
 A_DAMAGE_IMMUNITY = 40
+A_PROC_TRIGGER_SPELL = 42
 A_MOD_CRIT_PERCENT = 52
 A_PERIODIC_LEECH = 53
 A_MOD_CASTING_SPEED_NOT_STACK = 65
@@ -118,28 +132,47 @@ A_MOD_SPEED_ALWAYS = 129
 A_MOD_TOTAL_STAT_PERCENTAGE = 137
 A_MOD_MELEE_HASTE = 138
 A_MOD_RANGED_HASTE = 140
+A_MOD_RECHARGE_RATE_LABEL = 143
+A_MOD_CHARGE_RECHARGE_RATE = 148
 A_MOD_SPEED_NOT_STACK = 171
+A_MOD_RECHARGE_TIME_PCT_CATEGORY_MASK = 173
 A_MOD_MELEE_RANGED_HASTE = 192
 A_HASTE_ALL = 193
+A_MOD_COOLDOWN = 196
+A_MOD_RECHARGE_TIME_CATEGORY_MASK = 205
 A_ADD_PCT_LABEL_MODIFIER = 218
 A_ADD_FLAT_LABEL_MODIFIER = 219
 A_PERIODIC_DUMMY = 226
 A_MOD_AOE_DAMAGE_AVOIDANCE = 229
+A_PROC_TRIGGER_SPELL_WITH_VALUE = 231
 A_MOD_INCREASE_HEALTH_2 = 250
+A_MOD_RECHARGE_RATE = 286
 A_MOD_ALL_CRIT_CHANCE = 290
 A_MOD_ROOT_DISABLE_GRAVITY = 297
 A_MOD_STUN_DISABLE_GRAVITY = 298
 A_MOD_MINIMUM_SPEED_PCT = 305
 A_SCHOOL_ABSORB_OVERKILL = 316
 A_MOD_MASTERY_PCT = 318
+A_MODIFY_CATEGORY_COOLDOWN = 341
 A_MOD_RANGED_AND_MELEE_AUTO_ATTACK_SPEED = 342
 A_MOD_AUTO_ATTACK_PCT = 344
+A_MOD_COOLDOWN_BY_HASTE = 347
 A_MOD_MANA_REGEN_PCT = 379
+A_IGNORE_SPELL_COOLDOWN = 383
 A_MOD_FEAR_2 = 407
+A_MOD_MAX_CHARGES = 411
+A_HASTED_COOLDOWN = 416
 A_MOD_MANA_COST_PCT = 423
 A_MOD_MINIMUM_SPEED = 437
+A_MOD_RECHARGE_TIME_CATEGORY = 453
+A_MOD_RECHARGE_TIME_PCT_CATEGORY = 454
 A_MOD_ROOT_2 = 455
+A_HASTED_CATEGORY = 457
+A_HASTED_CATEGORY_REGEN = 458
+A_MOD_TIME_RATE_BY_SPELL_LABEL = 470
 A_MOD_VERSATILITY_PCT = 471
+A_IGNORE_SPELL_CHARGE_COOLDOWN_CATEGORY = 500
+A_MOD_COOLDOWN_RECOVERY_RATE = 519
 
 AURA_TYPES: dict[int, str] = {
     A_PERIODIC_DAMAGE: "A_PERIODIC_DAMAGE",
@@ -159,6 +192,7 @@ AURA_TYPES: dict[int, str] = {
     A_STATE_IMMUNITY: "A_STATE_IMMUNITY",
     A_SCHOOL_IMMUNITY: "A_SCHOOL_IMMUNITY",
     A_DAMAGE_IMMUNITY: "A_DAMAGE_IMMUNITY",
+    A_PROC_TRIGGER_SPELL: "A_PROC_TRIGGER_SPELL",
     A_MOD_CRIT_PERCENT: "A_MOD_CRIT_PERCENT",
     A_PERIODIC_LEECH: "A_PERIODIC_LEECH",
     A_MOD_CASTING_SPEED_NOT_STACK: "A_MOD_CASTING_SPEED_NOT_STACK",
@@ -178,28 +212,47 @@ AURA_TYPES: dict[int, str] = {
     A_MOD_TOTAL_STAT_PERCENTAGE: "A_MOD_TOTAL_STAT_PERCENTAGE",
     A_MOD_MELEE_HASTE: "A_MOD_MELEE_HASTE",
     A_MOD_RANGED_HASTE: "A_MOD_RANGED_HASTE",
+    A_MOD_RECHARGE_RATE_LABEL: "A_MOD_RECHARGE_RATE_LABEL",
+    A_MOD_CHARGE_RECHARGE_RATE: "A_MOD_CHARGE_RECHARGE_RATE",
     A_MOD_SPEED_NOT_STACK: "A_MOD_SPEED_NOT_STACK",
+    A_MOD_RECHARGE_TIME_PCT_CATEGORY_MASK: "A_MOD_RECHARGE_TIME_PCT_CATEGORY_MASK",
     A_MOD_MELEE_RANGED_HASTE: "A_MOD_MELEE_RANGED_HASTE",
     A_HASTE_ALL: "A_HASTE_ALL",
+    A_MOD_COOLDOWN: "A_MOD_COOLDOWN",
+    A_MOD_RECHARGE_TIME_CATEGORY_MASK: "A_MOD_RECHARGE_TIME_CATEGORY_MASK",
     A_ADD_PCT_LABEL_MODIFIER: "A_ADD_PCT_LABEL_MODIFIER",
     A_ADD_FLAT_LABEL_MODIFIER: "A_ADD_FLAT_LABEL_MODIFIER",
     A_PERIODIC_DUMMY: "A_PERIODIC_DUMMY",
     A_MOD_AOE_DAMAGE_AVOIDANCE: "A_MOD_AOE_DAMAGE_AVOIDANCE",
+    A_PROC_TRIGGER_SPELL_WITH_VALUE: "A_PROC_TRIGGER_SPELL_WITH_VALUE",
     A_MOD_INCREASE_HEALTH_2: "A_MOD_INCREASE_HEALTH_2",
+    A_MOD_RECHARGE_RATE: "A_MOD_RECHARGE_RATE",
     A_MOD_ALL_CRIT_CHANCE: "A_MOD_ALL_CRIT_CHANCE",
     A_MOD_ROOT_DISABLE_GRAVITY: "A_MOD_ROOT_DISABLE_GRAVITY",
     A_MOD_STUN_DISABLE_GRAVITY: "A_MOD_STUN_DISABLE_GRAVITY",
     A_MOD_MINIMUM_SPEED_PCT: "A_MOD_MINIMUM_SPEED_PCT",
     A_SCHOOL_ABSORB_OVERKILL: "A_SCHOOL_ABSORB_OVERKILL",
     A_MOD_MASTERY_PCT: "A_MOD_MASTERY_PCT",
+    A_MODIFY_CATEGORY_COOLDOWN: "A_MODIFY_CATEGORY_COOLDOWN",
     A_MOD_RANGED_AND_MELEE_AUTO_ATTACK_SPEED: "A_MOD_RANGED_AND_MELEE_AUTO_ATTACK_SPEED",
     A_MOD_AUTO_ATTACK_PCT: "A_MOD_AUTO_ATTACK_PCT",
+    A_MOD_COOLDOWN_BY_HASTE: "A_MOD_COOLDOWN_BY_HASTE",
     A_MOD_MANA_REGEN_PCT: "A_MOD_MANA_REGEN_PCT",
+    A_IGNORE_SPELL_COOLDOWN: "A_IGNORE_SPELL_COOLDOWN",
     A_MOD_FEAR_2: "A_MOD_FEAR_2",
+    A_MOD_MAX_CHARGES: "A_MOD_MAX_CHARGES",
+    A_HASTED_COOLDOWN: "A_HASTED_COOLDOWN",
     A_MOD_MANA_COST_PCT: "A_MOD_MANA_COST_PCT",
     A_MOD_MINIMUM_SPEED: "A_MOD_MINIMUM_SPEED",
+    A_MOD_RECHARGE_TIME_CATEGORY: "A_MOD_RECHARGE_TIME_CATEGORY",
+    A_MOD_RECHARGE_TIME_PCT_CATEGORY: "A_MOD_RECHARGE_TIME_PCT_CATEGORY",
     A_MOD_ROOT_2: "A_MOD_ROOT_2",
+    A_HASTED_CATEGORY: "A_HASTED_CATEGORY",
+    A_HASTED_CATEGORY_REGEN: "A_HASTED_CATEGORY_REGEN",
+    A_MOD_TIME_RATE_BY_SPELL_LABEL: "A_MOD_TIME_RATE_BY_SPELL_LABEL",
     A_MOD_VERSATILITY_PCT: "A_MOD_VERSATILITY_PCT",
+    A_IGNORE_SPELL_CHARGE_COOLDOWN_CATEGORY: "A_IGNORE_SPELL_CHARGE_COOLDOWN_CATEGORY",
+    A_MOD_COOLDOWN_RECOVERY_RATE: "A_MOD_COOLDOWN_RECOVERY_RATE",
 }
 
 #: Auras that change other spells' properties; the effect's ``misc_value`` names the property (``P_*``). Label
@@ -209,6 +262,26 @@ SPELL_MODIFIER_AURAS = frozenset(
 )
 #: Spell modifiers that add a value; the others multiply by a percentage.
 FLAT_MODIFIER_AURAS = frozenset({A_ADD_FLAT_MODIFIER, A_ADD_FLAT_LABEL_MODIFIER})
+#: Spell modifiers that pick the spells they change by label (``misc_value_2``).
+LABEL_MODIFIER_AURAS = frozenset({A_ADD_PCT_LABEL_MODIFIER, A_ADD_FLAT_LABEL_MODIFIER})
+#: Other auras that pick the spells they change by label, in ``misc_value`` (SimC's spell label index in
+#: ``engine/dbc/sc_const_data.cpp``).
+LABEL_AURAS = frozenset({A_MOD_RECHARGE_RATE_LABEL, A_MOD_TIME_RATE_BY_SPELL_LABEL})
+#: Auras that pick the spells they change by spell category, in ``misc_value``: SimC's
+#: ``dbc::effect_category_subtypes`` in ``engine/dbc/sc_const_data.cpp``.
+CATEGORY_AURAS = frozenset(
+    {
+        A_MOD_CHARGE_RECHARGE_RATE,
+        A_MODIFY_CATEGORY_COOLDOWN,
+        A_MOD_RECHARGE_TIME_CATEGORY,
+        A_MOD_RECHARGE_TIME_PCT_CATEGORY,
+        A_MOD_MAX_CHARGES,
+        A_HASTED_CATEGORY,
+        A_IGNORE_SPELL_CHARGE_COOLDOWN_CATEGORY,
+    }
+)
+#: Effects (not auras) that pick the spells they act on by spell category, in ``misc_value``.
+CATEGORY_EFFECTS = frozenset({E_MODIFY_COOLDOWN_IN_CATEGORY, E_RECHARGE_CATEGORY_COOLDOWN_IMMEDIATE})
 
 # ---------------------------------------------------------------------------
 # Spell-modifier properties (property_type_t)
@@ -217,6 +290,7 @@ FLAT_MODIFIER_AURAS = frozenset({A_ADD_FLAT_MODIFIER, A_ADD_FLAT_LABEL_MODIFIER}
 P_GENERIC = 0
 P_EFFECT_1 = 3
 P_CRIT = 7
+P_COOLDOWN = 11
 P_EFFECT_2 = 12
 P_CRIT_BONUS = 15
 P_TICK_DAMAGE = 22
@@ -228,6 +302,7 @@ PROPERTY_TYPES: dict[int, str] = {
     P_GENERIC: "P_GENERIC",
     P_EFFECT_1: "P_EFFECT_1",
     P_CRIT: "P_CRIT",
+    P_COOLDOWN: "P_COOLDOWN",
     P_EFFECT_2: "P_EFFECT_2",
     P_CRIT_BONUS: "P_CRIT_BONUS",
     P_TICK_DAMAGE: "P_TICK_DAMAGE",
@@ -335,3 +410,48 @@ AREA_ENEMY_TARGETS: dict[int, str] = {
     135: "T_UNIT_LINE_CASTER_TO_DESTINATION",
     151: "T_UNIT_CASTER_AREA_ENEMY",
 }
+
+# ---------------------------------------------------------------------------
+# Checking against data_enums.hh
+# ---------------------------------------------------------------------------
+
+_ENUM = re.compile(r"\benum\s+(?:class\s+)?\w*\s*(?::\s*\w+\s*)?\{(.*?)\}\s*;", re.S)
+_ENTRY = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:=\s*(.+?))?\s*$", re.S)
+_LITERAL = re.compile(r"^(0[xX][0-9a-fA-F]+|\d+)[uU]?$")
+
+
+def header_values(header: str) -> dict[str, int]:
+    """
+    Every enumerator in ``data_enums.hh`` whose value is a literal or follows one, by name.
+
+    An enumerator without ``=`` is the previous value plus one; one set to an expression is left out, and so are
+    the implicit ones after it.
+    """
+    text = re.sub(r"//[^\n]*|/\*.*?\*/", "", header, flags=re.S)
+    values: dict[str, int] = {}
+    for body in _ENUM.findall(text):
+        nxt: int | None = 0
+        for item in body.split(","):
+            m = _ENTRY.match(item)
+            if not m:
+                continue
+            name, raw = m.group(1), m.group(2)
+            if raw is not None:
+                lit = _LITERAL.match(raw.strip())
+                nxt = int(lit.group(1), 0) if lit else None
+            if nxt is not None:
+                values.setdefault(name, nxt)
+                nxt += 1
+    return values
+
+
+def check_codes(header: str) -> list[str]:
+    """Every code in this module whose value differs from ``data_enums.hh`` (or is missing there), as text."""
+    known = header_values(header)
+    maps = (EFFECT_TYPES, AURA_TYPES, PROPERTY_TYPES, MECHANICS, TARGETS, CORPSE_ALLY_TARGETS)
+    problems = []
+    for table in (*maps, SINGLE_ENEMY_TARGETS, AREA_ENEMY_TARGETS):
+        for value, name in table.items():
+            if known.get(name) != value:
+                problems.append(f"{name} is {value} here and {known.get(name)} in data_enums.hh")
+    return problems
