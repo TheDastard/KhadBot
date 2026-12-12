@@ -238,10 +238,16 @@
   --radius-lg: var(--radius);
   --radius-xl: var(--radius);
 
-  /* Fonts come from next/font (app/fonts.ts), which sets these three variables on <html> */
-  --font-display: var(--font-source-serif), Georgia, "Times New Roman", serif;
-  --font-sans: var(--font-plex-sans), "Segoe UI", system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, Consolas, Menlo, monospace;
+  /* Fonts come from next/font (app/fonts.ts), which sets these variables on <html>: each family's cyrillic and
+     latin-ext subsets come before latin, whose variable ends in its metric-matched fallback */
+  --font-display:
+    var(--font-source-serif-cyrillic), var(--font-source-serif-ext), var(--font-source-serif), Georgia,
+    "Times New Roman", serif;
+  --font-sans:
+    var(--font-plex-sans-cyrillic), var(--font-plex-sans-ext), var(--font-plex-sans), "Segoe UI", system-ui, sans-serif;
+  --font-mono:
+    var(--font-plex-mono-cyrillic), var(--font-plex-mono-ext), var(--font-plex-mono), ui-monospace, Consolas, Menlo,
+    monospace;
 }
 
 @layer base {
