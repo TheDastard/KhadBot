@@ -22,6 +22,7 @@ import pytest
 from helpers.encounter.real_fixtures import REAL_PULLS, REAL_REPORTS, WCL_FIXTURES
 from helpers.encounter.synth import GOLDEN
 
+from khadbot.encounter.analysis.burn_windows import burn_spans
 from khadbot.encounter.config_files import load_cooldowns
 from khadbot.encounter.digest import build_digest, build_pull_records, estimate_tokens, render_digest
 from khadbot.encounter.store import ParquetEventStore
@@ -157,6 +158,30 @@ def test_every_fixture_pull_has_both_progress_figures(real_store):
     for code in REAL_REPORTS:
         for pull in real_store.pulls(code):
             assert pull.boss_pct is not None and pull.boss_hp_pct is not None, pull.pull_key
+
+
+# ===========================================================================
+# Burn windows on the recorded pulls
+# ===========================================================================
+
+# Ula'tek's Venomous Heart: one occurrence per Rage of the Shackled channel, from its first pulse to its last. The
+# kill (fight 20) ends 5.5 s into its third channel, after two pulses; fight 10 resets at 37 s, before the first.
+HEART_SPANS = {
+    "H7z1fqDXjRTFnbtg:10": [],
+    "H7z1fqDXjRTFnbtg:15": [(135_529, 155_560), (284_542, 304_574), (573_737, 593_747)],
+    "H7z1fqDXjRTFnbtg:20": [(135_500, 155_509), (284_528, 304_538), (573_727, 577_751)],
+}
+
+
+@pytest.mark.parametrize("pull_key", list(HEART_SPANS))
+def test_ulatek_heart_burn_window_spans_each_channel(real_data, pull_key):
+    if pull_key not in REAL_PULLS:
+        pytest.skip(f"{pull_key} is not recorded")
+    spans = burn_spans(real_data.records(pull_key).annotated)
+    assert [(b.burn_id, b.occurrence) for b in spans] == [("venomous_heart", n + 1) for n in range(len(spans))]
+    assert [(b.start_ms, b.end_ms) for b in spans] == HEART_SPANS[pull_key]
+    for b in spans:
+        assert real_data.resolve(b.ref) == b.model_dump(mode="json")
 
 
 # ===========================================================================
