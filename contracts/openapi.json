@@ -531,9 +531,58 @@
             "title": "Category",
             "type": "string"
           },
+          "end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ms from fight start when the cast's effect ended: its aura's removal (on the caster for a personal, the recipient for an external, the last one for a raid cooldown), else the cast plus the cooldown file's duration, else null",
+            "title": "End Ms"
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The player an external or a battle resurrection was cast on, from the cast's target; null for other cooldowns or a cast with no target",
+            "title": "Recipient"
+          },
           "ref": {
             "title": "Ref",
             "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "resurrect",
+                  "mana",
+                  "freedom",
+                  "reposition",
+                  "movement",
+                  "stun",
+                  "incapacitate",
+                  "knockback",
+                  "grip",
+                  "root",
+                  "slow"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a utility cooldown does (its file's role); null otherwise",
+            "title": "Role"
           },
           "spell": {
             "title": "Spell",
@@ -546,6 +595,18 @@
           "t_ms": {
             "title": "T Ms",
             "type": "integer"
+          },
+          "target": {
+            "description": "Who the cooldown file says its effect lands on: the caster (personal), one ally (external), an area or the raid (raid), or for utility cooldowns one enemy (enemy) or several (enemies)",
+            "enum": [
+              "raid",
+              "external",
+              "personal",
+              "enemy",
+              "enemies"
+            ],
+            "title": "Target",
+            "type": "string"
           }
         },
         "required": [
@@ -554,7 +615,11 @@
           "spell",
           "category",
           "caster",
-          "ref"
+          "ref",
+          "target",
+          "role",
+          "end_ms",
+          "recipient"
         ],
         "title": "CooldownMarker",
         "type": "object"
@@ -5048,6 +5113,14 @@
             "title": "Covered",
             "type": "boolean"
           },
+          "defensive_cooldowns_active": {
+            "description": "Spell IDs of the defensive raid cooldowns active at the window's first hit",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Defensive Cooldowns Active",
+            "type": "array"
+          },
           "name": {
             "anyOf": [
               {
@@ -5082,6 +5155,7 @@
           "name",
           "occurrence",
           "covered",
+          "defensive_cooldowns_active",
           "ref"
         ],
         "title": "WindowMarker",

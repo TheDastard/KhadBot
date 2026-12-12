@@ -13,7 +13,13 @@ from helpers.encounter.events import BOSS, make_actors, make_events, make_positi
 from helpers.encounter.real_fixtures import REAL_REPORTS
 
 from khadbot.encounter.analysis.aggro import aggro_bands, aggro_holder, aggro_summaries
-from khadbot.encounter.analysis.cooldowns import aura_intervals, cooldown_uses, window_coverage
+from khadbot.encounter.analysis.cooldowns import (
+    AURA_MATCH_MS,
+    aura_intervals,
+    cast_spans,
+    cooldown_uses,
+    window_coverage,
+)
 from khadbot.encounter.analysis.deaths import death_records
 from khadbot.encounter.analysis.friendly_damage import friendly_damage
 from khadbot.encounter.analysis.mechanics import mechanic_clusters, mechanic_stats, unplaced_mechanics
@@ -577,6 +583,113 @@ class TestCooldowns:
         get, _ = synth
         a, _ = get(1)
         assert window_coverage(a, None, synth_defensive) == []
+
+
+class TestCastSpans:
+    """Each cast's target, role, effect end and recipient, as the timeline draws it."""
+
+    DEFENSIVE = {
+        "category": "defensive",
+        "cooldowns": [
+            {"spell_id": 10, "name": "Rally", "class": "Warrior", "target": "raid", "aura_spell_ids": [11]},
+            {"spell_id": 20, "name": "Wall", "class": "Warrior", "target": "personal"},
+            {"spell_id": 30, "name": "Pain Sup", "class": "Priest", "target": "external", "duration_s": 8},
+            {"spell_id": 40, "name": "Barrier", "class": "Priest", "target": "raid", "duration_s": 10},
+            {"spell_id": 50, "name": "Mystery", "class": "Priest", "target": "raid"},
+        ],
+    }
+    UTILITY = {
+        "category": "utility",
+        "cooldowns": [
+            {"spell_id": 60, "name": "Rebirth", "class": "Druid", "target": "external", "role": "resurrect"},
+            {"spell_id": 70, "name": "Stun", "class": "Warrior", "target": "enemy", "role": "stun", "duration_s": 4},
+        ],
+    }
+
+    @staticmethod
+    def _cast(t, source, spell, target=-1):
+        return {"t_ms": t, "type": "cast", "source_id": source, "target_id": target, "ability_id": spell}
+
+    @staticmethod
+    def _buff(t, typ, source, target, spell):
+        return {"t_ms": t, "type": typ, "source_id": source, "target_id": target, "ability_id": spell}
+
+    def _spans(self, rows):
+        a = annotate(make_pull(), make_events(sorted(rows, key=lambda r: r["t_ms"])), None, ACTORS)
+        registries = [parse_cooldowns(self.DEFENSIVE, "defensive"), parse_cooldowns(self.UTILITY, "utility")]
+        spans = cast_spans(a, registries, ACTORS)
+        assert list(spans) == [u.ref for u in cooldown_uses(a, registries, ACTORS)]
+        return {ref.rsplit(":cd:", 1)[1]: span for ref, span in spans.items()}
+
+    def test_raid_takes_the_latest_aura_the_cast_started(self):
+        rows = [self._cast(1_000, 1, 10)]
+        rows += [self._buff(1_050, "applybuff", 1, p, 11) for p in (1, 2, 3)]
+        rows += [self._buff(t, "removebuff", 1, p, 11) for p, t in ((1, 9_000), (2, 11_000), (3, 10_000))]
+        rows += [self._buff(1_100 + AURA_MATCH_MS, "applybuff", 1, 4, 11)]  # too late: not this cast's
+        (span,) = self._spans(rows).values()
+        assert (span.target, span.role, span.end_ms, span.recipient) == ("raid", None, 11_000, None)
+
+    def test_personal_takes_the_casters_aura(self):
+        rows = [
+            self._cast(2_000, 3, 20),
+            self._buff(2_000, "applybuff", 3, 3, 20),
+            self._buff(2_000, "applybuff", 4, 4, 20),  # another player's Wall, cast unlogged
+            self._buff(6_000, "removebuff", 3, 3, 20),
+            self._buff(9_000, "removebuff", 4, 4, 20),
+        ]
+        assert self._spans(rows)["20:1"].end_ms == 6_000
+
+    def test_external_takes_the_recipients_aura_and_names_them(self):
+        rows = [
+            self._cast(3_000, 2, 30, target=1),
+            self._buff(3_010, "applybuff", 2, 1, 30),
+            self._buff(3_010, "applybuff", 2, 2, 30),  # the caster's own copy (a talent)
+            self._buff(5_000, "removebuff", 2, 2, 30),
+            self._buff(7_500, "removebuff", 2, 1, 30),
+        ]
+        span = self._spans(rows)["30:1"]
+        assert (span.target, span.end_ms, span.recipient) == ("external", 7_500, "Tank")
+
+    def test_external_without_its_aura_uses_the_duration(self):
+        span = self._spans([self._cast(3_000, 2, 30, target=4)])["30:1"]
+        assert (span.end_ms, span.recipient) == (3_000 + 8_000, "Beta")
+
+    def test_external_with_no_target_names_no_one(self):
+        rows = [
+            self._cast(3_000, 2, 30),
+            self._buff(3_000, "applybuff", 2, 1, 30),
+            self._buff(4_000, "removebuff", 2, 1, 30),
+        ]
+        span = self._spans(rows)["30:1"]
+        assert (span.end_ms, span.recipient) == (11_000, None)
+
+    def test_without_an_aura_or_a_duration_the_end_is_unknown(self):
+        spans = self._spans([self._cast(1_000, 2, 40), self._cast(2_000, 2, 50), self._cast(58_000, 2, 40)])
+        assert spans["40:1"].end_ms == 11_000
+        assert spans["50:1"].end_ms is None
+        assert spans["40:2"].end_ms == 60_000  # capped at the pull's end
+
+    def test_an_aura_before_the_cast_is_not_its_own(self):
+        rows = [
+            self._buff(500, "applybuff", 1, 1, 11),
+            self._buff(4_000, "removebuff", 1, 1, 11),
+            self._cast(1_000, 1, 10),
+        ]
+        assert self._spans(rows)["10:1"].end_ms is None
+
+    def test_utility_roles_and_resurrect_recipient(self):
+        spans = self._spans([self._cast(5_000, 2, 60, target=3), self._cast(6_000, 1, 70, target=BOSS)])
+        assert (spans["60:1"].role, spans["60:1"].recipient, spans["60:1"].end_ms) == ("resurrect", "Alpha", None)
+        assert (spans["70:1"].target, spans["70:1"].role, spans["70:1"].recipient) == ("enemy", "stun", None)
+        assert spans["70:1"].end_ms == 10_000
+
+    def test_synth_casts(self, synth, synth_defensive):
+        get, actors = synth
+        a, _ = get(1)
+        spans = cast_spans(a, [synth_defensive], actors)
+        totem, guardian = spans["ev:SYNTH01:1:cd:900301:1"], spans["ev:SYNTH01:1:cd:900302:1"]
+        assert (totem.target, totem.end_ms, totem.recipient) == ("raid", 26_050, None)
+        assert (guardian.target, guardian.end_ms, guardian.recipient) == ("external", 44_050, "Tankyboi")
 
 
 class TestAuraIntervals:

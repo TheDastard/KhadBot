@@ -7,6 +7,9 @@ intervals coverage (and death records) use.
 Aura activity comes from Buffs ``applybuff`` / ``removebuff`` pairs per (target, spell). An aura with
 no remove event lasts until the pull ends; a remove with no apply (aura up before the pull) starts at 0.
 A cooldown whose aura has its own spell ID (registry ``aura_spell_ids``) gets intervals under its cast ID.
+
+``cast_spans`` gives the pull timeline what ``CooldownUse`` leaves out (who a cast landed on and when its effect
+ended). It is computed at request time and never feeds the digest or the analyst.
 """
 
 from __future__ import annotations
@@ -17,12 +20,23 @@ from typing import NamedTuple
 import polars as pl
 
 from khadbot.encounter.annotate import Annotated, is_hit, type_is
-from khadbot.encounter.config_files import CooldownRegistry, EncounterFile
+from khadbot.encounter.config_files import (
+    CooldownCategory,
+    CooldownEntry,
+    CooldownRegistry,
+    CooldownTarget,
+    EncounterFile,
+    UtilityRole,
+)
 from khadbot.encounter.models import Actor, CooldownUse, LateCooldown, WindowCoverage, make_ref
 
 # A defensive raid cooldown started this long after a window's first hit still counts as late, even when the
 # window's hits end sooner (a one-hit window).
 LATE_GRACE_MS = 5_000
+# A cast's aura is an interval of its spell that starts at the cast row or up to this long after it. The game logs
+# the applybuff within a few milliseconds of the cast; a second covers spell travel and a totem's first pulse,
+# and stays well under any cooldown's recast time.
+AURA_MATCH_MS = 1_000
 
 
 class AuraInterval(NamedTuple):
@@ -68,6 +82,35 @@ def aura_intervals(
     return sorted(out, key=lambda i: (i.start_ms, i.target_id, i.spell_id))
 
 
+class _Cast(NamedTuple):
+    ref: str
+    entry: CooldownEntry
+    category: CooldownCategory
+    t_ms: int
+    source_id: int
+    target_id: int | None
+    phase_id: str | None
+
+
+def _casts(a: Annotated, registries: Sequence[CooldownRegistry]) -> list[_Cast]:
+    """Friendly cast rows of the registries' entries in ``seq`` order, each with its ref (numbered per spell)."""
+    entries = {cast: (c, r.category) for r in registries for cast, c in r.cast_ids().items()}
+    rows = (
+        a.frame.filter(type_is("cast") & pl.col("source_friendly") & pl.col("ability_id").is_in(list(entries)))
+        .sort("seq")
+        .select("t_ms", "ability_id", "source_id", "target_id", "phase_id")
+        .rows()
+    )
+    counts: dict[int, int] = {}
+    out = []
+    for t, logged, source, target, phase in rows:
+        entry, category = entries[logged]
+        counts[entry.spell_id] = counts.get(entry.spell_id, 0) + 1
+        ref = make_ref(a.pull.pull_key, "cd", entry.spell_id, counts[entry.spell_id])
+        out.append(_Cast(ref, entry, category, t, source, target, phase))
+    return out
+
+
 def cooldown_uses(a: Annotated, registries: Sequence[CooldownRegistry], actors: list[Actor]) -> list[CooldownUse]:
     """
     Friendly casts of the spells in ``registries`` (one per cooldown category), in time order; refs are numbered
@@ -75,30 +118,66 @@ def cooldown_uses(a: Annotated, registries: Sequence[CooldownRegistry], actors: 
     use names the category of the file its spell is in; the files share no spell ID.
     """
     names = {x.actor_id: x.name for x in actors}
-    entries = {cast: (c, r.category) for r in registries for cast, c in r.cast_ids().items()}
-    casts = (
-        a.frame.filter(type_is("cast") & pl.col("source_friendly") & pl.col("ability_id").is_in(list(entries)))
-        .sort("seq")
-        .select("t_ms", "ability_id", "source_id", "phase_id")
-        .rows()
-    )
-    counts: dict[int, int] = {}
-    out = []
-    for t, logged, source, phase in casts:
-        entry, category = entries[logged]
-        spell = entry.spell_id
-        counts[spell] = counts.get(spell, 0) + 1
-        out.append(
-            CooldownUse(
-                ref=make_ref(a.pull.pull_key, "cd", spell, counts[spell]),
-                spell_id=spell,
-                spell_name=entry.name,
-                category=category,
-                caster=names.get(source, f"actor-{source}"),
-                t_ms=t,
-                phase_id=phase,
-            )
+    return [
+        CooldownUse(
+            ref=c.ref,
+            spell_id=c.entry.spell_id,
+            spell_name=c.entry.name,
+            category=c.category,
+            caster=names.get(c.source_id, f"actor-{c.source_id}"),
+            t_ms=c.t_ms,
+            phase_id=c.phase_id,
         )
+        for c in _casts(a, registries)
+    ]
+
+
+class CastSpan(NamedTuple):
+    """What the timeline draws for one cast beyond its ``CooldownUse``."""
+
+    target: CooldownTarget  # the registry entry's
+    role: UtilityRole | None  # the utility entry's, else None
+    end_ms: int | None  # when the effect ended; None when neither an aura nor the registry says
+    recipient: str | None  # the player an external (or a resurrect) was cast on
+
+
+def cast_spans(a: Annotated, registries: Sequence[CooldownRegistry], actors: list[Actor]) -> dict[str, CastSpan]:
+    """
+    The span of every cast ``cooldown_uses`` returns, by its ref.
+
+    ``end_ms`` comes from the cast's aura: an interval of its spell (the entry's ``aura_ids``) starting at the cast or
+    up to ``AURA_MATCH_MS`` after it, on the caster for ``personal`` cooldowns, on the cast's target for ``external``
+    ones and the latest end among every such interval otherwise. With no aura it is the cast plus the registry's
+    ``duration_s`` (capped at the pull's end), else None. ``recipient`` is the cast row's target player for
+    ``external`` cooldowns and ``resurrect`` utilities, None when the row names no target.
+    """
+    names = {x.actor_id: x.name for x in actors}
+    auras = {aura: spell for r in registries for aura, spell in r.aura_ids().items()}
+    by_spell: dict[int, list[AuraInterval]] = {}
+    for i in aura_intervals(a.frame, auras, a.pull.duration_ms):
+        by_spell.setdefault(i.spell_id, []).append(i)
+
+    out = {}
+    for c in _casts(a, registries):
+        entry = c.entry
+        target = c.target_id if c.target_id is not None and c.target_id >= 0 else None
+        on = {"personal": c.source_id, "external": target}.get(entry.target)
+        started = [
+            i
+            for i in by_spell.get(entry.spell_id, [])
+            if c.t_ms <= i.start_ms <= c.t_ms + AURA_MATCH_MS and (on is None or i.target_id == on)
+        ]
+        if entry.target == "external" and target is None:
+            started = []  # whose aura it was is unknown
+        if started:
+            end_ms: int | None = max(i.end_ms for i in started)
+        elif entry.duration_s is not None:
+            end_ms = min(c.t_ms + round(entry.duration_s * 1000), a.pull.duration_ms)
+        else:
+            end_ms = None
+        named = entry.target == "external" or entry.role == "resurrect"
+        recipient = names.get(target, f"actor-{target}") if named and target is not None else None
+        out[c.ref] = CastSpan(entry.target, entry.role, end_ms, recipient)
     return out
 
 

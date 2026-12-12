@@ -127,7 +127,7 @@ def get_digest(code: str, fight: int, ctx: Ctx, full: bool = False) -> PullDiges
 def get_timeline(code: str, fight: int, ctx: Ctx) -> PullTimeline:
     """Phase spans and markers for deaths, mechanic clusters, cooldown uses and damage windows, each with its ref."""
     with ctx.lock:
-        return timeline(ctx.records(code, fight))
+        return timeline(ctx.records(code, fight), ctx.data.cooldown_registries())
 
 
 @router.get(

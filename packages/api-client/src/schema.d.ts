@@ -1001,14 +1001,35 @@ export interface components {
              * @enum {string}
              */
             category: "defensive" | "offensive" | "utility";
+            /**
+             * End Ms
+             * @description ms from fight start when the cast's effect ended: its aura's removal (on the caster for a personal, the recipient for an external, the last one for a raid cooldown), else the cast plus the cooldown file's duration, else null
+             */
+            end_ms: number | null;
+            /**
+             * Recipient
+             * @description The player an external or a battle resurrection was cast on, from the cast's target; null for other cooldowns or a cast with no target
+             */
+            recipient: string | null;
             /** Ref */
             ref: string;
+            /**
+             * Role
+             * @description What a utility cooldown does (its file's role); null otherwise
+             */
+            role: ("resurrect" | "mana" | "freedom" | "reposition" | "movement" | "stun" | "incapacitate" | "knockback" | "grip" | "root" | "slow") | null;
             /** Spell */
             spell: string;
             /** Spell Id */
             spell_id: number;
             /** T Ms */
             t_ms: number;
+            /**
+             * Target
+             * @description Who the cooldown file says its effect lands on: the caster (personal), one ally (external), an area or the raid (raid), or for utility cooldowns one enemy (enemy) or several (enemies)
+             * @enum {string}
+             */
+            target: "raid" | "external" | "personal" | "enemy" | "enemies";
         };
         /**
          * CooldownName
@@ -2872,6 +2893,11 @@ export interface components {
         WindowMarker: {
             /** Covered */
             covered: boolean;
+            /**
+             * Defensive Cooldowns Active
+             * @description Spell IDs of the defensive raid cooldowns active at the window's first hit
+             */
+            defensive_cooldowns_active: number[];
             /** Name */
             name: string | null;
             /** Occurrence */

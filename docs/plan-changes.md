@@ -332,3 +332,19 @@ the zoomed timeline shows beside the record. The mode and position stay out of t
 or reload always opens the dialog. The window takes no room in the layout, so the overview sections or the pull's
 main column take the full width. Rail links open a pull without a ref, so switching pulls never opens the window. On
 a phone the same views will open in a bottom sheet, and the rail becomes a collapsible selector."
+
+## api/timeline-cooldown-fields
+
+### Web portal plan 4.2: API surface, timeline route
+
+Replace the `GET /v1/reports/{code}/pulls/{fight}/timeline` row's Returns cell with: "`PullTimeline {pull_key,
+duration_ms, cutoff_ms, ref, phases: {id, name, start_ms, end_ms}[], deaths: {t_ms, name, after_cutoff, ref}[],
+mechanics: {mechanic_id, name, cluster, t_ms, end_ms, hits, failures, ref}[], cooldowns: {t_ms, spell_id, spell,
+category, caster, ref, target, role, end_ms, recipient}[], windows: {t_ms, window_id, name, occurrence, covered,
+defensive_cooldowns_active, ref}[]}`. A mechanic marker is one cluster and carries its mechanic's `mech` ref. A
+cooldown marker's `target` (`raid | external | personal | enemy | enemies`) and `role` (utility only, else null) are
+its cooldown-file entry's; `end_ms` is when the cast's aura was removed (an aura of its spell starting within 1 s
+of the cast: the caster's for a personal, the recipient's for an external, the last one for any other), else the
+cast plus the file's `duration_s` capped at the pull's end, else null; `recipient` is the cast's target player for
+externals and battle resurrections, else null. These are computed per request and are not part of `CooldownUse`. A
+window marker's `defensive_cooldowns_active` is its `WindowCoverage` field (spell IDs active at the first hit)."

@@ -9,6 +9,7 @@ from the read-model tables.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from threading import RLock
 from typing import TYPE_CHECKING, Protocol
@@ -27,8 +28,9 @@ from khadbot.api.schemas import (
     PullTimeline,
     WindowMarker,
 )
+from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.analysis.mechanics import mechanic_clusters
-from khadbot.encounter.config_files import WCL_DIFFICULTY, encfile_hash, load_encounter_view
+from khadbot.encounter.config_files import WCL_DIFFICULTY, CooldownRegistry, encfile_hash, load_encounter_view
 from khadbot.encounter.digest import PullRecords
 from khadbot.encounter.evidence import EncounterData, event_row
 from khadbot.encounter.findings import FindingsStore
@@ -166,7 +168,11 @@ def full_digest(r: PullRecords) -> PullDigest:
     )
 
 
-def timeline(r: PullRecords) -> PullTimeline:
+def timeline(r: PullRecords, registries: Sequence[CooldownRegistry]) -> PullTimeline:
+    """
+    The pull's markers. Cooldown markers add each cast's target, role, effect end and recipient (``cast_spans``),
+    computed here from the annotated frame and the cooldown files the records were built with.
+    """
     key = r.pull.pull_key
     enc = r.enc
     phase_names = {p.id: p.name for p in enc.phases} if enc else {}
@@ -189,6 +195,7 @@ def timeline(r: PullRecords) -> PullTimeline:
                 )
             )
     mechanics.sort(key=lambda m: (m.t_ms, m.mechanic_id))
+    spans = cast_spans(r.annotated, registries, r.actors)
 
     return PullTimeline(
         pull_key=key,
@@ -209,6 +216,10 @@ def timeline(r: PullRecords) -> PullTimeline:
                 category=c.category,
                 caster=c.caster,
                 ref=c.ref,
+                target=spans[c.ref].target,
+                role=spans[c.ref].role,
+                end_ms=spans[c.ref].end_ms,
+                recipient=spans[c.ref].recipient,
             )
             for c in r.cooldowns
         ],
@@ -219,6 +230,7 @@ def timeline(r: PullRecords) -> PullTimeline:
                 name=window_names.get(w.window_id),
                 occurrence=w.occurrence,
                 covered=w.covered,
+                defensive_cooldowns_active=w.defensive_cooldowns_active,
                 ref=w.ref,
             )
             for w in sorted(r.windows, key=lambda w: (w.t_ms, w.window_id))

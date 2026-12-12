@@ -14,6 +14,7 @@ import pytest
 from helpers.api.datasets import MULTI_GROUP_REPORT
 
 from khadbot.api.views import EVENT_ROW_CAP, MAX_EVENT_WINDOW_MS
+from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.evidence import pull_summary
 
 
@@ -172,7 +173,23 @@ def test_timeline_markers_come_from_the_records(dataset, client):
         assert [m["t_ms"] for m in got["mechanics"]] == sorted(m["t_ms"] for m in got["mechanics"])
         assert sum(m["failures"] for m in got["mechanics"]) <= sum(m.failures for m in r.mechanics)
         assert [(c["ref"], c["category"]) for c in got["cooldowns"]] == [(c.ref, c.category) for c in r.cooldowns]
+        spans = cast_spans(r.annotated, dataset.ctx.data.cooldown_registries(), r.actors)
+        assert [(c["target"], c["role"], c["end_ms"], c["recipient"]) for c in got["cooldowns"]] == [
+            tuple(spans[c.ref]) for c in r.cooldowns
+        ]
+        assert all(c["end_ms"] is None or c["end_ms"] >= c["t_ms"] for c in got["cooldowns"])
         assert sorted(w["ref"] for w in got["windows"]) == sorted(w.ref for w in r.windows)
+        active = {w.ref: w.defensive_cooldowns_active for w in r.windows}
+        assert all(w["defensive_cooldowns_active"] == active[w["ref"]] for w in got["windows"])
+
+
+def test_timeline_cooldown_spans_on_synth(synth_dataset):
+    got = synth_dataset.client.get("/v1/reports/SYNTH01/pulls/1/timeline").json()
+    cds = {c["ref"]: c for c in got["cooldowns"]}
+    totem, guardian = cds["ev:SYNTH01:1:cd:900301:1"], cds["ev:SYNTH01:1:cd:900302:1"]
+    assert (totem["target"], totem["role"], totem["end_ms"], totem["recipient"]) == ("raid", None, 26_050, None)
+    assert (guardian["target"], guardian["end_ms"], guardian["recipient"]) == ("external", 44_050, "Tankyboi")
+    assert [w["defensive_cooldowns_active"] for w in got["windows"]] == [[900301], []]
 
 
 def test_timeline_refs_resolve(dataset, client):

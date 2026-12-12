@@ -30,7 +30,7 @@ const data: PullTimelineData = {
   mechanics: [
     { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 30_000, end_ms: 31_000, hits: 1, failures: 1, ref: `${R}:mech:m` },
   ],
-  cooldowns: [{ t_ms: 40_000, spell_id: 1, spell: "Spell", caster: "C", category: "defensive", ref: `${R}:cd:1:1` }],
+  cooldowns: [{ t_ms: 40_000, spell_id: 1, spell: "Spell", caster: "C", category: "defensive", target: "raid", role: null, end_ms: null, recipient: null, ref: `${R}:cd:1:1` }],
   windows: [],
 };
 

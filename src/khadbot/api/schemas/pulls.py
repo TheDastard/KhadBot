@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, RootModel
 
+from khadbot.encounter.config_files import CooldownTarget, UtilityRole
 from khadbot.encounter.evidence import EventRecord, MechanicRecord, PullRecord
 from khadbot.encounter.models import CooldownUse, DeathRecord, PullFindings, WindowCoverage
 
@@ -48,6 +49,20 @@ class CooldownMarker(BaseModel):
     category: Literal["defensive", "offensive", "utility"]  # the cooldown file the spell is in
     caster: str
     ref: str
+    target: CooldownTarget = Field(
+        description="Who the cooldown file says its effect lands on: the caster (personal), one ally (external), "
+        "an area or the raid (raid), or for utility cooldowns one enemy (enemy) or several (enemies)"
+    )
+    role: UtilityRole | None = Field(description="What a utility cooldown does (its file's role); null otherwise")
+    end_ms: int | None = Field(
+        description="ms from fight start when the cast's effect ended: its aura's removal (on the caster for a "
+        "personal, the recipient for an external, the last one for a raid cooldown), else the cast plus the "
+        "cooldown file's duration, else null"
+    )
+    recipient: str | None = Field(
+        description="The player an external or a battle resurrection was cast on, from the cast's target; null for "
+        "other cooldowns or a cast with no target"
+    )
 
 
 class WindowMarker(BaseModel):
@@ -56,6 +71,9 @@ class WindowMarker(BaseModel):
     name: str | None
     occurrence: int
     covered: bool
+    defensive_cooldowns_active: list[int] = Field(
+        description="Spell IDs of the defensive raid cooldowns active at the window's first hit"
+    )
     ref: str
 
 

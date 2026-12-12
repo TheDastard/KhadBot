@@ -33,11 +33,11 @@ function sample(): PullTimelineData {
       { mechanic_id: "caustic_waves", name: "Caustic Waves", cluster: 2, t_ms: 60_000, end_ms: 61_000, hits: 3, failures: 1, ref: `${R}:mech:caustic_waves` },
     ],
     cooldowns: [
-      { t_ms: 30_000, spell_id: 51052, spell: "Anti-Magic Zone", caster: "A", category: "defensive", ref: `${R}:cd:51052:1` },
-      { t_ms: 31_000, spell_id: 29166, spell: "Innervate", caster: "B", category: "utility", ref: `${R}:cd:29166:1` },
-      { t_ms: 70_000, spell_id: 51052, spell: "Anti-Magic Zone", caster: "A", category: "defensive", ref: `${R}:cd:51052:2` },
+      { t_ms: 30_000, spell_id: 51052, spell: "Anti-Magic Zone", caster: "A", category: "defensive", target: "raid", role: null, end_ms: null, recipient: null, ref: `${R}:cd:51052:1` },
+      { t_ms: 31_000, spell_id: 29166, spell: "Innervate", caster: "B", category: "utility", target: "external", role: "mana", end_ms: null, recipient: "C", ref: `${R}:cd:29166:1` },
+      { t_ms: 70_000, spell_id: 51052, spell: "Anti-Magic Zone", caster: "A", category: "defensive", target: "raid", role: null, end_ms: null, recipient: null, ref: `${R}:cd:51052:2` },
     ],
-    windows: [{ t_ms: 50_000, window_id: "rots", name: "Rage of the Shackled", occurrence: 1, covered: false, ref: `${R}:win:rots:1` }],
+    windows: [{ t_ms: 50_000, window_id: "rots", name: "Rage of the Shackled", occurrence: 1, covered: false, defensive_cooldowns_active: [], ref: `${R}:win:rots:1` }],
   };
 }
 
