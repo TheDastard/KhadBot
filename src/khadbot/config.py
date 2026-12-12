@@ -63,7 +63,7 @@ def _role_env(name: str, *, suffix: bool = False) -> dict[str, str]:
 class LLMConfig:
     provider: LLMProvider = field(default_factory=lambda: LLMProvider(_optional("LLM_PROVIDER", LLMProvider.OLLAMA)))
     anthropic_api_key: str = field(default_factory=lambda: _optional("ANTHROPIC_API_KEY"))
-    anthropic_model: str = field(default_factory=lambda: _optional("ANTHROPIC_MODEL", "claude-sonnet-4-20250514"))
+    anthropic_model: str = field(default_factory=lambda: _optional("ANTHROPIC_MODEL", "claude-sonnet-5-5"))
     openai_api_key: str = field(default_factory=lambda: _optional("OPENAI_API_KEY"))
     openai_model: str = field(default_factory=lambda: _optional("OPENAI_MODEL", "gpt-4o"))
     groq_api_key: str = field(default_factory=lambda: _optional("GROQ_API_KEY"))

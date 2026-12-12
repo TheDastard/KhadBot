@@ -3,7 +3,8 @@ tests/unit/jobs/test_model_prices.py
 
 The model price table: the shipped file loads and names its source and check date, the estimate bills plain input,
 cache reads, cache writes and output at their own rates, a prompt over the long-context line gets the other rates, an
-unknown model gets no estimate, and a table checked more than ``STALE_AFTER_DAYS`` ago gives a warning.
+unknown model gets no estimate, a table checked more than ``STALE_AFTER_DAYS`` ago gives a warning, and the default
+Anthropic model has a price.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from datetime import date
 
 import pytest
 
+from khadbot.config import LLMConfig
 from khadbot.errors import ConfigurationError
 from khadbot.jobs.model_prices import STALE_AFTER_DAYS, PriceTable, load_price_table, stale_price_warning
 
@@ -87,3 +89,8 @@ def test_prices_checked_more_than_the_limit_ago_are_stale(today, stale):
 
 def test_the_default_table_is_checked_by_default():
     assert stale_price_warning(today=load_price_table().checked) is None
+
+
+def test_the_default_anthropic_model_has_a_price(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_MODEL", raising=False)
+    assert load_price_table().price_of(LLMConfig().anthropic_model) is not None

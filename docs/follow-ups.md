@@ -114,8 +114,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   user signs out rather than falling back to the app token. A watch linked late ingests every past fight from the
   headroom.
 - **WCL budget gap.** Concurrent jobs are charged each other's points (no per-request cost from WCL).
-- **Default model has no price.** The default `ANTHROPIC_MODEL` (`claude-sonnet-4-20250514`) has no price in
-  `config/pricing/models.yaml`, so its usage rows carry a null cost.
 
 ## Logs and observability
 
