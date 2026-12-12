@@ -21,11 +21,11 @@ from fastapi.concurrency import run_in_threadpool
 
 from khadbot.api.deps import auth_service
 from khadbot.api.raids.lookup import (
-    BudgetWaitError,
     build_lookup,
     ready_fights,
     report_metadata,
 )
+from khadbot.api.raids.wcl_request import BudgetWaitError
 from khadbot.api.schemas import (
     LookupGroup,
     ReportLookup,

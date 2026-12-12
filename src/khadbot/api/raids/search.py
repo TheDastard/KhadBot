@@ -40,7 +40,6 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from khadbot.api.budget import budget_response, get_budget
 from khadbot.api.deps import Caller
 from khadbot.api.raids.lookup import (
-    BudgetWaitError,
     get_clock,
     get_lookup_config,
 )
@@ -57,7 +56,7 @@ from khadbot.api.raids.search_cache import (
     store,
 )
 from khadbot.api.raids.servers import check_server, get_server_list
-from khadbot.api.raids.wcl_request import GraphQLAnswerError, get_search_config, wcl_request
+from khadbot.api.raids.wcl_request import BudgetWaitError, GraphQLAnswerError, get_search_config, wcl_request
 from khadbot.api.responses import WCL_LOOKUP_ERRORS
 from khadbot.api.routes import get_context
 from khadbot.api.schemas import (
@@ -145,7 +144,7 @@ async def guild_identity(
 
     async def make() -> Guild:
         try:
-            data = await wcl_request(
+            data, _ = await wcl_request(
                 request, user, budget, now, group=_group("guild", source), gql=GUILD_QUERY,
                 variables=guild_variables(source), points=config.points,
             )  # fmt: skip
@@ -180,7 +179,7 @@ async def guild_listing(
             guild.id, start.timestamp() * 1000, end.timestamp() * 1000, config.max_reports
         )
         try:
-            data = await wcl_request(
+            data, _ = await wcl_request(
                 request, user, budget, now, group=f"search:guild:{guild.id}", gql=GUILD_REPORTS_QUERY,
                 variables=variables, points=config.points, database_points=config.database_points,
                 user_token=not shared,
@@ -227,7 +226,7 @@ async def character_and_listing(
 
     async def make() -> Character:
         try:
-            data = await wcl_request(
+            data, _ = await wcl_request(
                 request, user, budget, now, group=_group("character", source), gql=CHARACTER_QUERY,
                 variables=character_variables(source, config.max_reports), points=config.points,
                 database_points=config.database_points, user_token=not shared,

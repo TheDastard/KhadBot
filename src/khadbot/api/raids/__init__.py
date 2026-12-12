@@ -9,7 +9,7 @@ mounts each router with the sign-in routes.
   search's Encounter select; mounted in every mode, since it reads only the encounter files.
 - ``servers``: the US and EU server list (``GET /v1/servers``), from ``config/registries/servers.yaml``.
 - ``search``: guild and character search (``GET /v1/search/guild``, ``GET /v1/search/character``), with
-  ``wcl_request`` (one search request through the budget), ``search_cache`` (identities and listings kept between
+  ``wcl_request`` (one WCL request through the budget, the lookup's metadata fetch's too), ``search_cache`` (identities and listings kept between
   searches) and ``nights`` (the listed nights, built like a lookup and checked for access).
 """
 

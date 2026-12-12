@@ -16,8 +16,9 @@ The answer comes from the same metadata ingest reads (``GET_REPORT_META``), thro
   new pulls appear. Concurrent lookups of one report share one fetch.
 - **Whose token.** The signed-in user's own WCL token when they have one, else the app's (public reports; a visitor
   can look up a public log). A refused user token falls back to the app's.
-- **Budget.** A fetch reserves ``LookupConfig.points`` from the WCL budget like any other request. With no points
-  free the route answers 429 ``budget_exhausted`` with ``wait_s`` and ``Retry-After``; nothing is queued.
+- **Budget.** A fetch reserves ``LookupConfig.points`` from the WCL budget like any other request, through the
+  searches' budgeted request (``wcl_request.wcl_request``), which also picks the token. With no points free the
+  route answers 429 ``budget_exhausted`` with ``wait_s`` and ``Retry-After``; nothing is queued.
 - **Ready.** A pull is ``ready`` when its digest is written (the read model has it), so a client can open it without
   loading it first.
 """
@@ -25,8 +26,6 @@ The answer comes from the same metadata ingest reads (``GET_REPORT_META``), thro
 from __future__ import annotations
 
 import asyncio
-import logging
-import uuid
 from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
@@ -35,7 +34,8 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 
 from khadbot.api.budget import budget_response, get_budget
-from khadbot.api.deps import Caller, auth_service, require_readable
+from khadbot.api.deps import Caller, require_readable
+from khadbot.api.raids.wcl_request import BudgetWaitError, wcl_request
 from khadbot.api.responses import WCL_LOOKUP_ERRORS
 from khadbot.api.routes import get_context
 from khadbot.api.schemas import (
@@ -48,34 +48,16 @@ from khadbot.api.schemas import (
 )
 from khadbot.api.views import ApiContext, ApiError, difficulty_name, group_pulls
 from khadbot.auth.clock import Clock, utc_now
-from khadbot.auth.errors import WclSignInRequiredError
 from khadbot.auth.store import User
 from khadbot.config import LookupConfig
-from khadbot.encounter.ingest.fetch import (
-    FETCHED_AT_KEY,
-    FETCHED_WITH_KEY,
-    RawPageCache,
-    TokenProvider,
-    UserTokenRejectedError,
-    query_wcl,
-)
+from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY, FETCHED_WITH_KEY, RawPageCache
 from khadbot.encounter.ingest.normalize import parse_report_meta
 from khadbot.encounter.ingest.wcl_queries import GET_REPORT_META
 from khadbot.encounter.models import Pull
-from khadbot.jobs.budget import Ask
 from khadbot.jobs.budget_store import BudgetManager
-from khadbot.wcl.client import (
-    WarcraftLogsAPIError,
-    WarcraftLogsClient,
-    WarcraftLogsPrivateReportError,
-    WarcraftLogsRateLimitError,
-)
 from khadbot.wcl.reports import ReportSource, parse_report_source
 
-logger = logging.getLogger(__name__)
-
 NOT_FOUND_MESSAGE = "Report not found or not shared with your Warcraft Logs account."
-RATE_LIMITED_WAIT_S = 60.0  # what a client is told when WCL itself refused and did not say when to come back
 MAX_LOCKS = 256
 
 # ---------------------------------------------------------------------------
@@ -164,41 +146,8 @@ def is_fresh(meta: dict[str, Any], now: datetime, config: LookupConfig) -> bool:
 # ---------------------------------------------------------------------------
 
 
-class BudgetWaitError(Exception):
-    """The budget has no points for a lookup now (or WCL refused for lack of them): try again in ``wait_s``."""
-
-    def __init__(self, wait_s: float) -> None:
-        super().__init__("no points free")
-        self.wait_s = wait_s
-
-
 def _not_found() -> ApiError:
     return ApiError(404, "report_not_found", NOT_FOUND_MESSAGE)
-
-
-async def _user_provider(request: Request, user: User | None) -> TokenProvider | None:
-    """The user's own WCL token as a provider (a second ask forces a refresh), or None for the app token."""
-    service = auth_service(request)
-    if service is None or user is None or not await service.tokens.has_tokens(user.id):
-        return None
-    asked = 0
-
-    async def provider() -> str:
-        nonlocal asked
-        asked += 1
-        return await service.tokens.access_token(user.id, force_refresh=asked > 1)
-
-    return provider
-
-
-async def _query(client: WarcraftLogsClient, code: str, provider: TokenProvider | None) -> tuple[dict[str, Any], str]:
-    """The report metadata on the user's token (when there is a usable one), else on the app's; and which it was."""
-    if provider is not None:
-        try:
-            return await query_wcl(client, GET_REPORT_META, {"code": code}, provider), "user"
-        except (UserTokenRejectedError, WclSignInRequiredError):
-            logger.info("The user's WCL token was not usable for a lookup; using the app's")
-    return await query_wcl(client, GET_REPORT_META, {"code": code}), "app"
 
 
 async def _fetch(
@@ -210,45 +159,22 @@ async def _fetch(
     config: LookupConfig,
     now: Clock,
 ) -> dict[str, Any]:
-    """Reserve the points, ask WCL for the metadata and cache it with who fetched it (a kind of token) and when."""
-    service = auth_service(request)
-    assert service is not None  # the route is mounted with sign-in only
-    provider = await _user_provider(request, user)
-    ask = Ask(
-        job_id=f"lookup:{uuid.uuid4().hex}",
-        report_code=code,
-        user_id=user.id if user is not None else None,
-        user_token=provider is not None,
+    """
+    Reserve the points, ask WCL for the metadata and cache it with who fetched it (a kind of token) and when. A GraphQL
+    answer about the report (missing, or not readable after all) is 404 ``report_not_found``.
+    """
+    data, fetched_with = await wcl_request(
+        request,
+        user,
+        budget,
+        now,
+        kind="lookup",
+        group=code,
+        gql=GET_REPORT_META,
+        variables={"code": code},
         points=config.points,
-        visitor=user is None,  # signed-out callers share the visitors' allowance
-        asked_at=now(),
+        graphql_error=lambda _exc: _not_found(),
     )
-    admission = await budget.request(ask)
-    if ask.job_id not in admission.granted:
-        wait = admission.waits.get(ask.job_id)
-        await budget.release(ask.job_id)  # a lookup never waits in line: the client is told when to come back
-        raise BudgetWaitError(max(0.0, (wait.eta - ask.asked_at).total_seconds()) if wait else RATE_LIMITED_WAIT_S)
-    answered = False  # whether WCL got the request and counted it
-    try:
-        async with service.wcl_client() as client:
-            data, fetched_with = await _query(client, code, provider)
-        answered = True
-    except WarcraftLogsRateLimitError:
-        answered = True
-        raise BudgetWaitError(RATE_LIMITED_WAIT_S) from None
-    except WarcraftLogsPrivateReportError:
-        answered = True
-        raise _not_found() from None
-    except WarcraftLogsAPIError as exc:
-        if exc.errors:  # a GraphQL answer about this report: missing, or not readable after all
-            answered = True
-            raise _not_found() from None
-        raise ApiError(503, "wcl_unavailable", "Warcraft Logs could not be reached. Try again shortly.") from None
-    finally:
-        if answered:
-            await budget.settle(ask.job_id, None)
-        else:
-            await budget.release(ask.job_id)
     report = (data.get("reportData") or {}).get("report")
     if not isinstance(report, dict):
         raise _not_found()

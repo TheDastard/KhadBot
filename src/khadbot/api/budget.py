@@ -12,6 +12,8 @@ service, so an access check that has to ask WCL reserves its point first.
 
 ``budget_response`` is the 429 ``budget_exhausted`` answer every route gives when the budget has no points for a WCL
 request it would make now (the report lookup, a visitor's pull, the guild and character searches).
+``reserve_or_wait`` is the step before it that every such request shares (``raids.wcl_request`` and the access
+check): reserve the points now, or release them and give the wait.
 """
 
 from __future__ import annotations
@@ -57,6 +59,27 @@ def budget_response(wait_s: float) -> JSONResponse:
     )
 
 
+async def reserve_or_wait(manager: BudgetManager, ask: Ask, fallback_wait_s: float) -> float | None:
+    """
+    Reserve ``ask``'s points now, or refuse without waiting in line.
+
+    Args:
+        manager: The budget manager.
+        ask: The request's ask.
+        fallback_wait_s: The wait to give when the budget has no estimate.
+
+    Returns:
+        None when the points are reserved (settle or release ``ask.job_id`` afterwards); else the reservation is
+        already released and this is the seconds until points should be free.
+    """
+    admission = await manager.request(ask)
+    if ask.job_id in admission.granted:
+        return None
+    wait = admission.waits.get(ask.job_id)
+    await manager.release(ask.job_id)
+    return max(0.0, (wait.eta - ask.asked_at).total_seconds()) if wait else fallback_wait_s
+
+
 # ---------------------------------------------------------------------------
 # Access checks
 # ---------------------------------------------------------------------------
@@ -91,15 +114,10 @@ class AccessCheckBudget:
             visitor=user_id is None,
             asked_at=datetime.now(UTC),
         )
-        admission = await manager.request(ask)
-        if ask.job_id in admission.granted:
+        wait_s = await reserve_or_wait(manager, ask, ACCESS_WAIT_S)
+        if wait_s is None:
             return ask.job_id
-        wait = admission.waits.get(ask.job_id)
-        await manager.release(ask.job_id)
-        raise AccessBudgetError(
-            BUDGET_WAIT_MESSAGE,
-            wait_s=max(0.0, (wait.eta - ask.asked_at).total_seconds()) if wait else ACCESS_WAIT_S,
-        )
+        raise AccessBudgetError(BUDGET_WAIT_MESSAGE, wait_s=wait_s)
 
     async def finish(self, reservation: str, *, answered: bool) -> None:
         manager = self._manager()
@@ -165,4 +183,12 @@ async def budget(user: CurrentUser, auth: Auth, manager: Budget, response: Respo
     )
 
 
-__all__ = ["AccessCheckBudget", "AllowanceView", "BudgetResponse", "app_budget", "get_budget", "router"]
+__all__ = [
+    "AccessCheckBudget",
+    "AllowanceView",
+    "BudgetResponse",
+    "app_budget",
+    "get_budget",
+    "reserve_or_wait",
+    "router",
+]
