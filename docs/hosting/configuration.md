@@ -18,7 +18,7 @@ Secrets are supplied by the platform's environment, never by the image, a compos
 | `KHADBOT_S3_REGION` | Region (`auto` for R2, any value for SeaweedFS). |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Bucket credentials, read by boto3 itself. |
 | `KHADBOT_DATA_DIR` | Scratch directory (the image sets `/var/lib/khadbot`). Not used for data in hosted mode. |
-| `KHADBOT_VERSION` | The build, written as `version` on every log line of every hosted command. The image sets it to the git SHA it was built from (build argument `GIT_SHA`); empty leaves the field out. |
+| `KHADBOT_VERSION` | The build, written as `version` on every log line of every hosted command. The image sets it by default to the git SHA it was built from (build argument `GIT_SHA`); a value in the environment overrides it. Empty (an image built without `GIT_SHA`) leaves the field out. |
 | `KHADBOT_ENV` | The deployment, written as `env` on every log line of every hosted command: `dev` (dev loop), `stack` (local compose stack), `staging`, `prod`. Empty leaves the field out. |
 | `SENTRY_DSN` | The error tracker's DSN (Sentry or GlitchTip); the API and the worker report their errors there ([operations](operations.md#error-tracking)). Empty (the default) turns error reporting off. |
 | `SENTRY_TRACES_SAMPLE_RATE` | Share of requests and jobs also sent as performance traces, 0 to 1 (default 0: errors only). |

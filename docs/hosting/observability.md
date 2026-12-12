@@ -156,4 +156,4 @@ Decisions deferred until a hosting platform is chosen. Each has its work item in
 - Which error tracker takes the DSNs: Sentry's hosted plan or GlitchTip run ourselves (HOST-26). → "Error tracker service not chosen"
 - Where alerts are sent. Until a channel is chosen, the rules notify no one. → "Alerts have no contact point"
 
-Once these are settled, the deploy sets `KHADBOT_ENV` and `KHADBOT_VERSION` for the API and worker, and `NEXT_PUBLIC_KHADBOT_ENV`, `NEXT_PUBLIC_KHADBOT_VERSION` and `NEXT_PUBLIC_SENTRY_DSN` for the web build. → "Hosted deploys set neither `KHADBOT_ENV` nor `KHADBOT_VERSION`", "Not deployed"
+Once these are settled, the deploy sets `KHADBOT_ENV` for the API and worker (their image already carries `KHADBOT_VERSION`), and `NEXT_PUBLIC_KHADBOT_ENV`, `NEXT_PUBLIC_KHADBOT_VERSION` and `NEXT_PUBLIC_SENTRY_DSN` for the web build. → "Hosted deploys don't set `KHADBOT_ENV`", "Not deployed"

@@ -4,7 +4,7 @@ Container and platform files for hosted mode.
 
 | File | What it is |
 |---|---|
-| `Dockerfile` | The one image: API, migrations and the worker. Build from the repository root. |
+| `Dockerfile` | The one image: API, migrations and the worker. Build from the repository root; the `GIT_SHA` build argument becomes the image's default `KHADBOT_VERSION` ([configuration](../docs/hosting/configuration.md)). |
 | `compose.yaml` | The local stack: Postgres, SeaweedFS (the local S3 store), a bucket-creation step, migrate, API and the job queue worker, with the seed and the queue smoke test behind profiles. |
 | `stack.env` | Throwaway environment for the local stack. Not secrets; never put real values here. |
 | `dev.env.example` | The same values with `127.0.0.1` host names, for the API and worker running natively (`mise run dev:all`). `setup.ps1` copies it to the gitignored `dev.env`. |

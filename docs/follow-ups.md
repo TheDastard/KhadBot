@@ -125,9 +125,8 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   hosting platform and on choosing Grafana Cloud or a Loki run ourselves (HOST-23). `config.alloy` finds containers
   through the Docker socket of the `khadbot` compose project, which a platform doesn't offer: use the platform's log
   drain or an Alloy sidecar. Measure line volume on staging before choosing retention.
-- **Hosted deploys set neither `KHADBOT_ENV` nor `KHADBOT_VERSION`.** Only `deploy/stack.env`, the dev loop and CI's
-  `GIT_SHA` build argument set them; without `env=staging`/`prod` the dashboards' env picker can't tell environments
-  apart, and without a version no line names the build that wrote it.
+- **Hosted deploys don't set `KHADBOT_ENV`.** Only `deploy/stack.env` and the dev loop set it; without
+  `env=staging`/`prod` the dashboards' env picker can't tell environments apart. Set it in the platform's config.
 - **The read-only Postgres role exists only on the local stack.** `deploy/observability/postgres/readonly.sql` runs
   from the `obs-readonly` compose service. A hosted database needs the role made by an operator step, its password in
   the platform's secrets, Grafana's `khadbot-pg` data source over TLS, and a read replica if dashboard queries load the

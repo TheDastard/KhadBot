@@ -40,8 +40,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # --- Runtime stage -----------------------------------------------------------------------------------------------
 FROM python:${PYTHON_VERSION}-slim AS runtime
 
-# The commit the image is built from, written as `version` on every log line. Declared here, after the slow layers,
-# so a new SHA rebuilds nothing above.
+# The commit the image is built from: the image's default KHADBOT_VERSION (the ENV below), written as `version` on
+# every log line and as the error tracker's release. The platform's environment can still override it; an empty or
+# missing GIT_SHA leaves it empty, which leaves the field out. Declared here, after the slow layers, so a new SHA
+# rebuilds nothing above.
 ARG GIT_SHA=""
 
 RUN groupadd --system --gid 10001 khadbot \
