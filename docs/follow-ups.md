@@ -208,8 +208,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **WCL replay limits.** The point counter is per process; a short reset period confuses the budget until its next
   sync; the live report hides fights only in metadata; a stock worker can't replay SYNTH01; a registry or encounter-file
   edit makes replay refuse the changed spec until the fixtures are recorded again (points); no e2e spec opens
-  `H7z1fqDXjRTFnbtg` fights 10 and 15 in one request, so only unit tests replay a batch; `deploy/stack.env` has no
-  replay settings.
+  `H7z1fqDXjRTFnbtg` fights 10 and 15 in one request, so only unit tests replay a batch.
 - **The real recorded reports' queue replay cases don't run in CI.** The `hosted` job skips LFS, so
   `test_replay_pg.py` replays only SYNTH01 there, and a break in the real cases shows only in a local
   `mise run test:integ`. Run them in a

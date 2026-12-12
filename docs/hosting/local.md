@@ -17,6 +17,8 @@ Everything listens on 127.0.0.1: the API on 8000, Postgres on 5432 and the Seawe
 
 To search the stack's logs in Grafana, add `mise run obs:up`; see [observability.md](observability.md).
 
+The stack calls real Warcraft Logs with placeholder credentials, so anything that isn't loaded yet fails to fetch. To ingest and watch through WCL replay instead (no WCL points, no network), uncomment `KHADBOT_WCL_REPLAY` in `deploy/stack.env` and run `stack:up` again: the API and worker containers mount `tests/fixtures/encounter/wcl` read-only at the path it names (`git lfs pull` first). See "WCL replay" in [configuration.md](configuration.md).
+
 ### Seeding
 
 The seed also provisions the test user `smoke` (see [Test sessions](#test-sessions)) with each seeded report cached as readable for it and as not public, so `stack:smoke` can read them without a Warcraft Logs sign-in and a signed-out visitor gets 404 without asking WCL. Both answers stand for 24 hours, the lifetime of the session the seed starts, rather than the access re-check ages; the stack's placeholder WCL credentials cannot renew them, so after that the routes answer 503. Seed again to reset them.

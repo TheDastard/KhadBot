@@ -23,6 +23,10 @@ x-khadbot: &khadbot
   env_file: stack.env
   restart: "no"
 
+# The recorded WCL reports, read-only, for WCL replay (KHADBOT_WCL_REPLAY in stack.env, off by default). The api and
+# worker mount them; nothing reads them while replay is off.
+x-replay-fixtures: &replay-fixtures ../tests/fixtures/encounter/wcl:/app/tests/fixtures/encounter/wcl:ro
+
 services:
   postgres:
     image: postgres:17
@@ -91,6 +95,8 @@ services:
   api:
     <<: *khadbot
     command: ["api"]
+    volumes:
+      - *replay-fixtures
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -111,6 +117,8 @@ services:
   worker:
     <<: *khadbot
     command: ["worker"]
+    volumes:
+      - *replay-fixtures
     restart: on-failure
     # Longer than KHADBOT_WORKER_SHUTDOWN_TIMEOUT_S (60 s), so a stop lets running jobs finish or end `interrupted`
     # before Docker kills the worker; Docker's own 10 s would leave them running until another worker recovers them.

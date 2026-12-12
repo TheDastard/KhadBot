@@ -152,7 +152,7 @@ A development switch for the API, the worker and the CLI (`docs/decisions/repo.m
 
 **Credentials.** Replay never sends the WCL client credentials anywhere (the app token is a local placeholder), but `WarcraftLogsConfig` still requires `WARCRAFTLOGS_CLIENT_ID` and `WARCRAFTLOGS_CLIENT_SECRET` to be set, so an environment without `.env` (CI) sets placeholder values.
 
-Try it on the local stack: set `KHADBOT_WCL_REPLAY=tests/fixtures/encounter/wcl` (an absolute path when the process runs elsewhere) for the API and the worker, sign in, and ingest `QkVa6GHRK8yfrTbw` with fight 14 (the report lists every fight, but only the recorded ones have pages, so name them). For live watch, add `KHADBOT_WCL_REPLAY_LIVE=H7z1fqDXjRTFnbtg` and a short `KHADBOT_WATCH_POLL_INTERVAL_S`, then watch that report: its four recorded fights arrive one per poll.
+Try it on the dev loop: set `KHADBOT_WCL_REPLAY=tests/fixtures/encounter/wcl` (an absolute path when the process runs elsewhere) for the API and the worker; on the compose stack, uncomment the line in `deploy/stack.env`, whose path is where `deploy/compose.yaml` mounts the recordings read-only in the API and worker containers. Sign in, and ingest `QkVa6GHRK8yfrTbw` with fight 14 (the report lists every fight, but only the recorded ones have pages, so name them). For live watch, add `KHADBOT_WCL_REPLAY_LIVE=H7z1fqDXjRTFnbtg` and a short `KHADBOT_WATCH_POLL_INTERVAL_S`, then watch that report: its four recorded fights arrive one per poll.
 
 ### Fake model provider
 
