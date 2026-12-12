@@ -32,8 +32,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   - SimC has no player spell for Icy Veins, Storm, Earth, and Fire, Coordinated Assault, Summon Gargoyle and about
     fifteen more, and none was cast on the recorded nights. Confirm in game that they are gone or passive.
   - The heuristic can't tell a damage spell modifier from a healing one; reading spell class flags would.
-- **Registries are two builds behind.** They were built from WoW 12.1.5; SimC's midnight branch is at 12.1.7.71401
-  (commit `920d7abf`). Rerun `scripts/data/build_registries.py --fetch midnight` and review the diff.
+- **12.1.7 candidates not in a registry.** The review files propose no removals. Undecided: defensive Raise Ally
+  (61999), Bestow Weyrnstone (408233) and Rescue (370665), which change the Buffs filter (rerecord the fixtures);
+  utility Deep Breath (357210), Breath of Eons (403631), Upheaval (396286), Flurry (44614), Strike of the
+  Windlord (392983), Wake of Ashes (255937) and Sundering (197214).
 - **Builds aren't read.** `combatantinfo` events carry each player's talents and gear (`docs/wcl/probes.md`,
   "Combatant info results"); ingest doesn't fetch them. Cooldown availability needs: the fetch spec; which talents
   grant a registry cooldown, shorten it or add charges (SimC spell effects through `trait_data.inc`); which
