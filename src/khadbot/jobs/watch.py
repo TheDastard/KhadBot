@@ -10,13 +10,16 @@ How a watch behaves:
   next poll for ``poll_interval_s`` later, so no worker slot is held between polls and a restart loses nothing: the
   next poll is a row in the queue. The first poll runs at once, so the boss fights already in the report are
   ingested when the watch starts.
+- **Past fights are not live.** The boss fights the first successful read of the report finds were logged before the
+  watch began, so they go to an ordinary ingest, which waits its turn for points like any other; only fights that
+  appear after that are live. A watch linked at the end of a night thus can't spend the headroom on the whole night.
 - **New boss fights.** A poll fetches ``GET_REPORT_META`` (the query ingest uses) and writes the answer to the raw
   page cache, so the ingest it queues reads the same metadata. A fight is new when it has a boss encounter (trash
   has encounter ID 0), has ended (``end_ms`` after ``start_ms``) and is not in the watch's ``fights``. All new fights
-  of one poll go into one ``IngestReport`` with ``live`` set, on the user's auth. A fight is marked handed over only
-  after the ingest was queued, so a failed queueing is tried again by the next poll; an ingest found already
-  covering a fight counts, except a running whole-report ingest, which may have read its metadata before the fight
-  existed.
+  of one poll go into one ``IngestReport`` on the user's auth, with ``live`` set after the first poll. A fight is
+  marked handed over only after the ingest was queued, so a failed queueing is tried again by the next poll; an
+  ingest found already covering a fight counts, except a running whole-report ingest, which may have read its
+  metadata before the fight existed.
 - **Stopping.** A watch stops when the user stops it, when a poll finds no new boss fight for ``quiet_period_s``
   (measured from the last new fight, or the start), when it has run ``max_length_s``, when the user's WCL sign-in is
   gone or rejected, when WCL no longer shows the user the report, or after ``max_failures`` failed polls in a row.
@@ -24,7 +27,8 @@ How a watch behaves:
   one, so an expired watch spends nothing.
 - **Budget.** Each poll asks the WCL budget for ``poll_points`` as a live request (it may use the headroom) and
   settles at that estimate. A poll the budget cannot grant is skipped and counted, never queued behind other jobs:
-  the next one comes a full interval later. The ingests a watch queues carry ``live`` too (see ``jobs/queue.py``).
+  the next one comes a full interval later. The ingests a watch queues after its first poll carry ``live`` too (see
+  ``jobs/queue.py``).
 - **Request ID.** A poll runs outside any API request, so each poll generates its own request ID: the poll's lines
   carry it and the ingest it queues stores it, like an ingest queued by a request.
 """
@@ -341,11 +345,13 @@ class WatchService:
         fresh = new_fights(rec, pulls)
         if not fresh:
             return _Outcome()
-        return await self._hand_over(rec, fresh)
+        # ``polls`` counts successful polls only, so 0 means this is the first read of the report: its fights are
+        # the backlog logged before the watch began, not the live raid.
+        return await self._hand_over(rec, fresh, live=rec.polls > 0)
 
-    async def _hand_over(self, rec: WatchRecord, fresh: list[Pull]) -> _Outcome:
+    async def _hand_over(self, rec: WatchRecord, fresh: list[Pull], *, live: bool) -> _Outcome:
         spec = IngestReport(
-            code=rec.report_code, fights=[p.fight_id for p in fresh], auth=UserAuth(user_id=rec.user_id), live=True
+            code=rec.report_code, fights=[p.fight_id for p in fresh], auth=UserAuth(user_id=rec.user_id), live=live
         )
         try:
             queued = await self._enqueue(spec, rec.user_id)

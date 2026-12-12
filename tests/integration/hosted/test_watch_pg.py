@@ -3,7 +3,8 @@ tests/integration/hosted/test_watch_pg.py
 
 Live report watches on real Postgres (migration 0007) with procrastinate's own schema: the ``watches`` table contract
 (tests/helpers/jobs/watch_store_contract.py), and a worker running a watch end to end: the first poll ingests the
-report's boss fights as the user, the next poll waits in the queue for one interval, and stopping the watch cancels it.
+report's boss fights as the user, as an ordinary ingest; the next poll waits in the queue for one interval; and
+stopping the watch cancels it.
 
 The end-to-end test runs its coroutine on a selector event loop, which psycopg's async connections need on Windows.
 """
@@ -105,7 +106,8 @@ def test_a_worker_runs_a_watch_end_to_end(pool, database_url, schema_name, user_
         ).fetchall()
         pulls = conn.execute("SELECT count(*) FROM pulls WHERE report_code = %s", (CODE,)).fetchone()[0]
     assert [(s, a, u) for s, a, u, _ in ingests] == [(JobState.DONE.value, "user", user_id)]
-    assert ingests[0][3]["live"] is True and ingests[0][3]["fights"] == [1, 2]
+    # Fights logged before the watch began are an ordinary ingest, not live.
+    assert ingests[0][3]["live"] is False and ingests[0][3]["fights"] == [1, 2]
     assert pulls == 2
     assert [p[0] for p in polls] == ["succeeded", "cancelled"]  # the first poll ran; the next was dropped by the stop
     assert polls[1][1] is not None and polls[1][2] == f"watch:{polled.id}" and polls[1][3] == {"watch_id": polled.id}

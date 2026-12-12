@@ -2,7 +2,8 @@
 tests/unit/jobs/test_watch.py
 
 The live report watch against a WCL stub whose report gains fights over time, on procrastinate's in-memory connector:
-new boss fights are ingested once with the user's auth and the live flag, trash and unfinished fights are ignored,
+new boss fights are ingested once with the user's auth, the fights already logged when the watch starts as an
+ordinary ingest and later ones with the live flag, trash and unfinished fights are ignored,
 the watch stops after a quiet period, at its maximum length, when the user stops it, when the sign-in or the report
 is gone and after repeated failures; one watch exists per report; polls draw live points from the WCL budget; each
 poll runs under a request ID of its own, which the ingest it queues and that ingest's process jobs keep.
@@ -95,7 +96,7 @@ async def test_a_stopped_watch_can_be_started_again(env):
 # ---------------------------------------------------------------------------
 
 
-async def test_new_boss_fights_are_ingested_once_on_the_users_live_auth(env):
+async def test_new_boss_fights_are_ingested_once_on_the_users_auth_live_after_the_first_poll(env):
     w = make_watch_env(env, fights=[fight(1), fight(2, start=100000)])
     async with w.queue.open():
         rec, _ = await w.service.start(CODE, "u1")
@@ -106,10 +107,13 @@ async def test_new_boss_fights_are_ingested_once_on_the_users_live_auth(env):
         await w.service.poll(rec.id)
 
     first, second = w.ingests()
+    # Fights 1 and 2 were logged before the watch began: an ordinary ingest. Fight 3 came later: live.
     assert IngestReport.model_validate(first.spec) == IngestReport(
-        code=CODE, fights=[1, 2], auth=UserAuth(user_id="u1"), live=True
+        code=CODE, fights=[1, 2], auth=UserAuth(user_id="u1"), live=False
     )
-    assert IngestReport.model_validate(second.spec).fights == [3]
+    assert IngestReport.model_validate(second.spec) == IngestReport(
+        code=CODE, fights=[3], auth=UserAuth(user_id="u1"), live=True
+    )
     assert (first.requested_by, first.auth_kind) == ("u1", "user")
     stored = watch_of(w, rec.id)
     assert set(stored.fights) == {1, 2, 3} and stored.ingests == 2 and stored.polls == 4
@@ -336,13 +340,15 @@ async def test_a_poll_the_budget_has_no_points_for_is_skipped_not_queued(env):
     assert stored.next_poll_at == w.clock() + timedelta(seconds=180)
 
 
-async def test_the_ingest_a_poll_queues_asks_the_budget_as_live(env):
+async def test_the_ingest_of_a_fight_logged_after_the_first_poll_asks_the_budget_as_live(env):
     budget, reader = manager()
     reader.reading = reader.reading.__class__(1000, 850, 1800)
     await budget.sync()
-    w = make_watch_env(env, fights=[fight(1)], budget=budget)
+    w = make_watch_env(env, fights=[], budget=budget)
     async with w.queue.open():
         rec, _ = await w.service.start(CODE, "u1")
+        await w.service.poll(rec.id)  # the raid hasn't pulled a boss yet
+        w.wcl.fights.append(fight(1))
         await w.service.poll(rec.id)
         (ingest,) = w.ingests()
         await w.queue.run_worker(
@@ -351,6 +357,23 @@ async def test_the_ingest_a_poll_queues_asks_the_budget_as_live(env):
     assert w.jobs.rows[ingest.id].state is not JobState.WAITING_BUDGET  # an ordinary ingest would wait here
     asks = [r.ask for r in (await budget.state()).reservations if r.ask.job_id == ingest.id]
     assert asks and asks[0].live
+
+
+async def test_the_fights_logged_before_the_watch_began_wait_for_points_like_an_ordinary_ingest(env):
+    budget, reader = manager()
+    reader.reading = reader.reading.__class__(1000, 850, 1800)  # only the headroom is left
+    await budget.sync()
+    w = make_watch_env(env, fights=[fight(1), fight(2, start=100000)], budget=budget)
+    async with w.queue.open():
+        rec, _ = await w.service.start(CODE, "u1")
+        await w.service.poll(rec.id)
+        (ingest,) = w.ingests()
+        await w.queue.run_worker(
+            queues=["ingest", "process"], wait=False, listen_notify=False, install_signal_handlers=False
+        )
+    assert not IngestReport.model_validate(ingest.spec).live
+    assert w.jobs.rows[ingest.id].state is JobState.WAITING_BUDGET  # the headroom is for the raid being logged
+    assert set(watch_of(w, rec.id).fights) == {1, 2}  # handed over: later polls won't queue them again
 
 
 # ---------------------------------------------------------------------------

@@ -94,7 +94,7 @@ A signed-in user can watch a report that is still being logged (`POST /v1/report
 | `KHADBOT_WATCH_MAX_FAILURES` | A watch stops after this many failed polls in a row (default 5). |
 | `KHADBOT_WATCH_MAX_PER_USER` | Active watches one user may hold at once (default 3); the next start answers 409 `too_many_watches`. |
 
-Polls and the ingests a watch queues are live requests to the WCL budget, which may use the headroom (`KHADBOT_BUDGET_HEADROOM_SHARE`). A poll the budget has no points for is skipped; the watch shows it in `polls_skipped`. Watches are rows in the `watches` table (migration 0007), one active per report.
+Polls, and the ingests a watch queues for fights logged after its first poll, are live requests to the WCL budget, which may use the headroom (`KHADBOT_BUDGET_HEADROOM_SHARE`). The fights the first poll finds were logged before the watch began, so it queues them as an ordinary ingest, which waits its turn for points. A poll the budget has no points for is skipped; the watch shows it in `polls_skipped`. Watches are rows in the `watches` table (migration 0007), one active per report.
 
 ### Report lookup
 
