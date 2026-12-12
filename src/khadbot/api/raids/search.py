@@ -37,7 +37,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from khadbot.api.budget import get_budget
+from khadbot.api.budget import budget_response, get_budget
 from khadbot.api.deps import Caller
 from khadbot.api.raids.lookup import (
     BudgetWaitError,
@@ -57,7 +57,7 @@ from khadbot.api.raids.search_cache import (
     store,
 )
 from khadbot.api.raids.servers import check_server, get_server_list
-from khadbot.api.raids.wcl_request import GraphQLAnswerError, budget_response, get_search_config, wcl_request
+from khadbot.api.raids.wcl_request import GraphQLAnswerError, get_search_config, wcl_request
 from khadbot.api.responses import WCL_LOOKUP_ERRORS
 from khadbot.api.routes import get_context
 from khadbot.api.schemas import (
@@ -296,7 +296,7 @@ async def search_guild(
         in_window = [r for r in listing.reports if r.start_ms >= start.timestamp() * 1000][: config.max_reports]
         built = await build_nights(request, user, ctx, budget, lookup, now, in_window)
     except BudgetWaitError as wait:
-        return budget_response(wait)
+        return budget_response(wait.wait_s)
     except GraphQLAnswerError:
         raise ApiError(503, "wcl_unavailable", "Warcraft Logs could not answer the search.") from None
     response.headers["Cache-Control"] = "private, no-store"
@@ -363,7 +363,7 @@ async def search_character(
         reports = list(character.reports.reports[: config.max_reports])
         built = await build_nights(request, user, ctx, budget, lookup, now, reports, keep)
     except BudgetWaitError as wait:
-        return budget_response(wait)
+        return budget_response(wait.wait_s)
     response.headers["Cache-Control"] = "private, no-store"
     return CharacterSearch(
         character=SearchCharacter(

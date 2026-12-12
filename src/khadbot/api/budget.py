@@ -9,24 +9,53 @@ configuration (``jobs.budget_store.build_budget_manager``).
 
 ``AccessCheckBudget`` is the budget as the report access check uses it: ``create_app`` gives it to the sign-in
 service, so an access check that has to ask WCL reserves its point first.
+
+``budget_response`` is the 429 ``budget_exhausted`` answer every route gives when the budget has no points for a WCL
+request it would make now (the report lookup, a visitor's pull, the guild and character searches).
 """
 
 from __future__ import annotations
 
+import math
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Request, Response
+from fastapi.responses import JSONResponse
 
 from khadbot.api.responses import NOT_SIGNED_IN
-from khadbot.api.schemas import AllowanceView, BudgetResponse
+from khadbot.api.schemas import AllowanceView, BudgetResponse, BudgetWaitBody
 from khadbot.auth.errors import AccessBudgetError
 from khadbot.auth.routes import Auth, CurrentUser
 from khadbot.config import WclLimitScheme
 from khadbot.jobs.budget import Ask
 from khadbot.jobs.budget_store import BudgetManager, build_budget_manager
+
+# ---------------------------------------------------------------------------
+# No points free
+# ---------------------------------------------------------------------------
+
+BUDGET_WAIT_MESSAGE = "Warcraft Logs has no points to spare right now. Try again shortly."
+
+
+def budget_response(wait_s: float) -> JSONResponse:
+    """
+    The 429 ``budget_exhausted`` answer for a request the budget has no points for now.
+
+    Args:
+        wait_s: Seconds until points should be free; ``Retry-After`` rounds it up, to at least 1.
+
+    Returns:
+        The response, not cached, with a ``BudgetWaitBody``.
+    """
+    return JSONResponse(
+        status_code=429,
+        headers={"Retry-After": str(max(1, math.ceil(wait_s))), "Cache-Control": "no-store"},
+        content=BudgetWaitBody(code="budget_exhausted", message=BUDGET_WAIT_MESSAGE, wait_s=wait_s).model_dump(),
+    )
+
 
 # ---------------------------------------------------------------------------
 # Access checks
@@ -68,7 +97,7 @@ class AccessCheckBudget:
         wait = admission.waits.get(ask.job_id)
         await manager.release(ask.job_id)
         raise AccessBudgetError(
-            "Warcraft Logs has no points to spare right now. Try again shortly.",
+            BUDGET_WAIT_MESSAGE,
             wait_s=max(0.0, (wait.eta - ask.asked_at).total_seconds()) if wait else ACCESS_WAIT_S,
         )
 

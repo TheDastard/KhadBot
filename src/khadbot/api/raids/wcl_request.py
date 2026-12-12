@@ -4,27 +4,22 @@ api/raids/wcl_request.py
 One guild or character search request to WCL, through the budget (``wcl_request``): it reserves points (and database
 points for a report listing) like any other request, asks on the caller's own WCL token when they have one, else the
 app's, and settles the reservation. A search never waits in line: with no points free it raises ``BudgetWaitError``,
-which the routes turn into a 429 ``budget_exhausted`` with ``wait_s`` and ``Retry-After`` (``budget_response``).
+which the routes turn into a 429 ``budget_exhausted`` with ``wait_s`` and ``Retry-After`` (``api.budget.budget_response``).
 """
 
 from __future__ import annotations
 
 import logging
-import math
 import uuid
 from typing import Any
 
 from fastapi import Request
-from fastapi.responses import JSONResponse
 
 from khadbot.api.deps import auth_service
 from khadbot.api.raids.lookup import (
     RATE_LIMITED_WAIT_S,
     BudgetWaitError,
     _user_provider,
-)
-from khadbot.api.schemas import (
-    BudgetWaitBody,
 )
 from khadbot.api.views import ApiError
 from khadbot.auth.clock import Clock
@@ -121,21 +116,8 @@ async def wcl_request(
             await budget.release(ask.job_id)
 
 
-def budget_response(wait: BudgetWaitError) -> JSONResponse:
-    return JSONResponse(
-        status_code=429,
-        headers={"Retry-After": str(max(1, math.ceil(wait.wait_s))), "Cache-Control": "no-store"},
-        content=BudgetWaitBody(
-            code="budget_exhausted",
-            message="Warcraft Logs has no points to spare right now. Try again shortly.",
-            wait_s=wait.wait_s,
-        ).model_dump(),
-    )
-
-
 __all__ = [
     "GraphQLAnswerError",
-    "budget_response",
     "get_search_config",
     "wcl_request",
 ]

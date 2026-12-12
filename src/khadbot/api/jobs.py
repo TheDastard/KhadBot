@@ -60,7 +60,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from khadbot.api.budget import get_budget
+from khadbot.api.budget import budget_response, get_budget
 from khadbot.api.deps import Caller, SignedIn, auth_service, csrf, require_readable
 from khadbot.api.raids import lookup
 from khadbot.api.responses import bad_request, behind_access_check
@@ -619,15 +619,7 @@ async def _visitor_fight(request: Request, code: str, fight: int) -> JSONRespons
             clock,
         )
     except lookup.BudgetWaitError as wait:
-        return JSONResponse(
-            status_code=429,
-            headers={"Retry-After": str(max(1, math.ceil(wait.wait_s))), "Cache-Control": "no-store"},
-            content=BudgetWaitBody(
-                code="budget_exhausted",
-                message="Warcraft Logs has no points to spare right now. Try again shortly.",
-                wait_s=wait.wait_s,
-            ).model_dump(),
-        )
+        return budget_response(wait.wait_s)
     if fight not in _boss_fights(code, meta):
         raise ApiError(404, "pull_not_found", f"Report {code} has no boss pull {fight}.")
     return None

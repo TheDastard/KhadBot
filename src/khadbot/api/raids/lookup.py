@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import math
 import uuid
 from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
@@ -34,14 +33,12 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
 
-from khadbot.api.budget import get_budget
+from khadbot.api.budget import budget_response, get_budget
 from khadbot.api.deps import Caller, auth_service, require_readable
 from khadbot.api.responses import WCL_LOOKUP_ERRORS
 from khadbot.api.routes import get_context
 from khadbot.api.schemas import (
-    BudgetWaitBody,
     DifficultyName,
     ErrorBody,
     LookupGroup,
@@ -395,15 +392,7 @@ async def lookup_report(
     try:
         meta = await report_metadata(request, parsed.code, user, ctx, budget, config, now)
     except BudgetWaitError as wait:
-        return JSONResponse(
-            status_code=429,
-            headers={"Retry-After": str(max(1, math.ceil(wait.wait_s))), "Cache-Control": "no-store"},
-            content=BudgetWaitBody(
-                code="budget_exhausted",
-                message="Warcraft Logs has no points to spare right now. Try again shortly.",
-                wait_s=wait.wait_s,
-            ).model_dump(),
-        )
+        return budget_response(wait.wait_s)
     ready = await run_in_threadpool(ready_fights, ctx, parsed.code)
     response.headers["Cache-Control"] = "private, no-store"
     return build_lookup(parsed.code, meta, parsed.fight, ready)
