@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from khadbot.api.schemas.abilities import AbilityIcon, ReportAbilities
 from khadbot.api.schemas.art import EncounterArt, EncounterArtList, SpellIconList
+from khadbot.api.schemas.budget import AllowanceView, BudgetResponse
 from khadbot.api.schemas.common import API_VERSION, Coverage, DifficultyName, ErrorBody, Outcome, RateLimitedBody
 from khadbot.api.schemas.health import Features, Health
 from khadbot.api.schemas.jobs import (
@@ -97,12 +98,15 @@ from khadbot.api.schemas.reviews import (
     ReviewResponse,
     ReviewStatus,
 )
+from khadbot.api.schemas.watch import WatchList, WatchStatus
 
 __all__ = [
     "API_VERSION",
     "AbilityIcon",
+    "AllowanceView",
     "BestPull",
     "BriefingLine",
+    "BudgetResponse",
     "BudgetWaitBody",
     "CachedFindings",
     "CharacterSearch",
@@ -182,6 +186,8 @@ __all__ = [
     "StepState",
     "TrendRow",
     "VisitorQueueFullBody",
+    "WatchList",
+    "WatchStatus",
     "WindowEvidence",
     "WindowMarker",
 ]
