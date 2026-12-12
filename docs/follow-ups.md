@@ -32,6 +32,12 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   - SimC has no player spell for Icy Veins, Storm, Earth, and Fire, Coordinated Assault, Summon Gargoyle and about
     fifteen more, and none was cast on the recorded nights. Confirm in game that they are gone or passive.
   - The heuristic can't tell a damage spell modifier from a healing one; reading spell class flags would.
+- **Registries are two builds behind.** They were built from WoW 12.1.5; SimC's midnight branch is at 12.1.7.71401
+  (commit `920d7abf`). Rerun `scripts/data/build_registries.py --fetch midnight` and review the diff.
+- **Builds aren't read.** `combatantinfo` events carry each player's talents and gear (`docs/wcl/probes.md`,
+  "Combatant info results"); ingest doesn't fetch them. Cooldown availability needs: the fetch spec; which talents
+  grant a registry cooldown, shorten it or add charges (SimC spell effects through `trait_data.inc`); which
+  `setID`s are tier sets and what their bonuses change; and which of those changes come from procs.
 - **Utility cooldowns SimC can't find.** Add by hand: the battle resurrections, Mana Tide Totem, Symbol of Hope,
   Wind Rush Totem, Time Spiral and Rescue.
 - **Friendly damage nobody has classed.** Price of Progress (1233429), Guardian's Hide (1272097), Fiery Rush
@@ -40,8 +46,16 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Encounter analysis
 
-- **Offensive cooldown analysis.** Only casts are listed: no usage efficiency (needs verified cooldowns), no
-  alignment with burst phases or windows, no casts wasted in intermissions.
+- **Cooldown availability.** Only casts are listed; nothing says what was ready and not used, or used too early.
+  Needs the build data under "Cooldown registries" for exact answers.
+  - Ready but unused: raid and external defensives at each damage window, a player's personals at their death.
+  - Offensives held through a burn window (Ula'tek's heart phase, for one): encounter files have no way to mark a
+    burn window yet. Offensive casts wasted in intermissions belong here too.
+  - On cooldown when needed: a healer cooldown spent shortly before a window or away from its assignment (needs
+    raid-plan assignments, plan section 14); a damage cooldown spent shortly before a burn window.
+  - Certainty: cooldowns only come back sooner than the base value, so "ready" holds for a player known to have the
+    spell; "on cooldown" holds only for builds without proc-based reductions and is a prompt, not a failure, for
+    the rest.
 - **Utility auras aren't fetched.** Ally auras need a third Buffs filter, enemy ones an Enemies Debuffs request
   whose cost no fixture has measured. Add when an analysis needs durations or who was stunned.
 - **The analyst can't reach most cooldown casts.** A 10-minute pull casts about 320 cooldowns; the digest shows 46
@@ -182,7 +196,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **The pull rail lists only loaded pulls** until the night overview exists.
 - **Timeline markers**: window markers are neutral squares, since damage windows carry no ability ID; no range zoom.
 - **Timeline cooldown lanes** (`apps/web/src/components/timeline/`): no "ready but unused" cooldowns at a window or
-  death (needs verified `cooldown_s`); one caster's overlapping offensives share their row and overlap; packed
+  death (after "Cooldown availability" above); one caster's overlapping offensives share their row and overlap; packed
   lanes stop at six rows, past which icons can touch (their names drop out rather than overlap); an offensive
   selected by URL while the strip shows has no marker to focus; the battle rez lane stays empty until the rezzes
   are in the utility file (above); axe runs only on the default view, not with the toggles on or a selection.
