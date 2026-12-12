@@ -4,8 +4,9 @@ api/routes.py
 The read endpoints under ``/v1``. Every one is a GET that reads the event store, the authored files and the
 findings cache; none calls WCL or an LLM. Pulls are addressed by WCL fight ID.
 
-Handlers are plain functions (FastAPI runs them in its thread pool) and hold the context lock while they build
-records, because the ``EncounterData`` LRU is shared.
+Handlers are plain functions (FastAPI runs them in its thread pool). Those that read a pull's records or cached
+findings hold the context lock, because the ``EncounterData`` LRU is shared and not thread-safe. The report detail
+and night summary read only the read-model tables and the cached report metadata, so they don't take it.
 
 In hosted mode every route that names a report depends on ``deps.readable_report`` (the evidence route on
 ``readable_ref``): the caller must be able to read the report, or the route answers 404 before it reads anything.
@@ -85,8 +86,7 @@ def list_reports(directory: Directory, user: Caller) -> ReportList:
 @router.get("/reports/{code}", response_model=ReportDetail, responses=_NOT_FOUND, tags=["reports"], dependencies=_GATE)
 def get_report(code: str, ctx: Ctx) -> ReportDetail:
     """The report's groups in the order first pulled, each with its pull summaries in time order."""
-    with ctx.lock:
-        return build_report_detail(ctx.read_source, code, ctx.ordinals(code))
+    return build_report_detail(ctx.read_source, code, ctx.ordinals(code))
 
 
 @router.get(
@@ -94,8 +94,7 @@ def get_report(code: str, ctx: Ctx) -> ReportDetail:
 )
 def get_night(code: str, ctx: Ctx) -> NightSummary:
     """Report totals plus one section per encounter and difficulty: KPIs, trend, mechanic table and briefing."""
-    with ctx.lock:
-        return build_night(ctx.read_source, code, ctx.ordinals(code))
+    return build_night(ctx.read_source, code, ctx.ordinals(code))
 
 
 @router.get(

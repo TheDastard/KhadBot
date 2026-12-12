@@ -93,6 +93,17 @@ def test_multi_group_report_has_two_groups(real_dataset):
     assert {g["difficulty_name"] for g in body["groups"]} == {"heroic", "mythic"}
 
 
+def test_report_and_night_answer_while_records_are_built(dataset, client):
+    """The report detail and night summary read no records, so they don't wait for the record lock."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    lock = client.app.state.ctx.lock
+    with ThreadPoolExecutor(max_workers=1) as pool, lock:  # as if a pull's records were being built
+        for path in ("", "/night"):
+            response = pool.submit(client.get, f"/v1/reports/{dataset.code}{path}").result(timeout=30)
+            assert response.status_code == 200, response.text
+
+
 def test_unknown_report(client):
     for path in ("", "/night", "/pulls/1/digest", "/pulls/1/timeline", "/pulls/1/findings"):
         assert_error(client.get(f"/v1/reports/NOPE{path}"), 404, "report_not_found")

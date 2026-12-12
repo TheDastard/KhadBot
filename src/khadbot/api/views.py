@@ -64,7 +64,14 @@ class ApiError(Exception):
 
 @dataclass
 class ApiContext:
-    """What the endpoints read from. ``lock`` serializes record building: ``EncounterData`` is not thread-safe."""
+    """
+    What the endpoints read from.
+
+    ``lock`` serializes every use of ``data`` (``records``, ``pulls``, ``data.*``) and the cached-findings reads
+    made with it, because the ``EncounterData`` LRU is not thread-safe. ``read_source`` (Postgres through a
+    connection pool) and ``raw`` (blob reads, as ``title`` and ``ordinals`` make) need no lock, so routes that read
+    only those don't take it.
+    """
 
     data: EncounterData
     findings: FindingsStore

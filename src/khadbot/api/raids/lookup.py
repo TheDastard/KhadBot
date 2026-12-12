@@ -303,8 +303,7 @@ def best_fight(pulls: list[Pull]) -> int:
 def ready_fights(ctx: ApiContext, code: str) -> set[int]:
     """The fights of ``code`` whose digest is written: the read model's pulls."""
     try:
-        with ctx.lock:
-            return {f.fight_id for f in ctx.read_source.pulls(code)}
+        return {f.fight_id for f in ctx.read_source.pulls(code)}
     except ApiError:  # nothing of the report is loaded
         return set()
 
