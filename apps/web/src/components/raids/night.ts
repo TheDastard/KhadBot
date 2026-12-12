@@ -25,8 +25,11 @@ export interface NightGroup {
   /** "Heroic", "Mythic", "LFR"; null when WCL gives no difficulty. */
   difficulty: string | null;
   pulls: NightPull[];
-  /** The fight of the group's best pull; worked out from the pulls when the source doesn't say. */
-  bestFight: number | null;
+  /**
+   * The fight of the group's best pull, always one of `pulls`: the API's `best_fight`, which applies the one best-pull
+   * rule (first kill, else lowest fight %, then boss health, then the earliest) to the pulls it lists.
+   */
+  bestFight: number;
 }
 
 export interface Night {
@@ -71,25 +74,8 @@ export function nightFromLookup(data: LookupData): Night {
 }
 
 // ----------------------------------------------------------------------------
-// Ordering, best pull, labels
+// Ordering and labels
 // ----------------------------------------------------------------------------
-
-/** The group's best pull: its first kill, else the wipe with the lowest fight % left (the first of equals). */
-export function bestPullOf(pulls: readonly NightPull[]): NightPull | null {
-  let best: NightPull | null = null;
-  for (const pull of pulls) {
-    if (best === null) best = pull;
-    else if (pull.kill && !best.kill) best = pull;
-    else if (!pull.kill && !best.kill && (pull.bossPct ?? 100) < (best.bossPct ?? 100)) best = pull;
-  }
-  return best;
-}
-
-/** The pull marked best: the source's `bestFight` when it names one of the pulls, else worked out. */
-export function bestFightOf(group: Pick<NightGroup, "pulls" | "bestFight">): number | null {
-  if (group.bestFight !== null && group.pulls.some((p) => p.fight === group.bestFight)) return group.bestFight;
-  return bestPullOf(group.pulls)?.fight ?? null;
-}
 
 /** Kills first, then the wipes, each in pull order (the source's order, which is time order). */
 export function splitPulls(pulls: readonly NightPull[]): { kills: NightPull[]; wipes: NightPull[] } {
@@ -125,7 +111,7 @@ export function nightMeta(night: Night): string {
 
 /** "Heroic · 7 pulls · best 5.6%" or "... best kill". */
 export function groupSub(group: NightGroup): string {
-  const best = group.pulls.find((p) => p.fight === bestFightOf(group));
+  const best = group.pulls.find((p) => p.fight === group.bestFight);
   const bestText = best ? (best.kill ? "best kill" : best.bossPct === null ? null : `best ${formatPct(best.bossPct)}`) : null;
   return [group.difficulty, pluralize(group.pulls.length, "pull"), bestText].filter(Boolean).join(" · ");
 }

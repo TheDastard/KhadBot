@@ -1,10 +1,8 @@
-// apps/web/src/components/raids/night.test.ts: chip ordering, best-pull choice and the lines of text on the Raids page.
+// apps/web/src/components/raids/night.test.ts: chip ordering and the lines of text on the Raids page.
 
 import { describe, expect, it } from "vitest";
 
 import {
-  bestFightOf,
-  bestPullOf,
   groupSub,
   nightFromLookup,
   nightMeta,
@@ -29,7 +27,7 @@ const GROUP: NightGroup = {
   encounterId: 3492,
   name: "Ula'tek",
   difficulty: "Heroic",
-  bestFight: null,
+  bestFight: 12,
   pulls: [pull(10, 1, false, 96.6, 37_000), pull(11, 2, false, 5.57, 618_000), pull(12, 3, true, 0, 579_000), pull(13, 4, false, 5.65)],
 };
 
@@ -45,35 +43,6 @@ describe("splitPulls", () => {
   });
 });
 
-describe("bestPullOf", () => {
-  it("is the first kill", () => {
-    expect(bestPullOf([pull(1, 1, false, 3), pull(2, 2, true, 0), pull(3, 3, true, 0)])?.fight).toBe(2);
-  });
-
-  it("is the lowest fight % left when nobody killed", () => {
-    expect(bestPullOf([pull(1, 1, false, 40), pull(2, 2, false, 5.6), pull(3, 3, false, 5.7)])?.fight).toBe(2);
-  });
-
-  it("takes the first of equal wipes and treats an unknown % as the worst", () => {
-    expect(bestPullOf([pull(1, 1, false, null), pull(2, 2, false, 20), pull(3, 3, false, 20)])?.fight).toBe(2);
-  });
-
-  it("is null without pulls", () => {
-    expect(bestPullOf([])).toBeNull();
-  });
-});
-
-describe("bestFightOf", () => {
-  it("trusts the source's best pull when it is one of the pulls", () => {
-    expect(bestFightOf({ ...GROUP, bestFight: 10 })).toBe(10);
-  });
-
-  it("works it out when the source names none or a stranger", () => {
-    expect(bestFightOf(GROUP)).toBe(12);
-    expect(bestFightOf({ ...GROUP, bestFight: 99 })).toBe(12);
-  });
-});
-
 describe("text", () => {
   it("summarises the nights", () => {
     const night: Night = { code: "A", title: null, startedAt: "2026-10-06T19:00:00Z", groups: [GROUP] };
@@ -85,9 +54,13 @@ describe("text", () => {
 
   it("describes a group", () => {
     expect(groupSub(GROUP)).toBe("Heroic · 4 pulls · best kill");
-    const wipes = { ...GROUP, pulls: GROUP.pulls.filter((p) => !p.kill) };
+    const wipes = { ...GROUP, bestFight: 11, pulls: GROUP.pulls.filter((p) => !p.kill) };
     expect(groupSub(wipes)).toBe("Heroic · 3 pulls · best 5.6%");
-    expect(groupSub({ ...GROUP, difficulty: null, pulls: [GROUP.pulls[0]!] })).toBe("1 pull · best 96.6%");
+    expect(groupSub({ ...GROUP, difficulty: null, bestFight: 10, pulls: [GROUP.pulls[0]!] })).toBe("1 pull · best 96.6%");
+  });
+
+  it("names the best pull the API chose, not one worked out from the pulls", () => {
+    expect(groupSub({ ...GROUP, bestFight: 10 })).toBe("Heroic · 4 pulls · best 96.6%");
   });
 
   it("describes a pull", () => {

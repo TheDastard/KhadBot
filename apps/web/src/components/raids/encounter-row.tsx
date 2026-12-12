@@ -6,11 +6,11 @@
 
 import { BossPortrait } from "@/components/shared/boss-art";
 
-import { bestFightOf, groupSub, splitPulls, type NightGroup } from "./night";
+import { groupSub, splitPulls, type NightGroup } from "./night";
 import { PullChip } from "./pull-chip";
 
 export function EncounterRow({ code, group, portraitSrc }: { code: string; group: NightGroup; portraitSrc?: string }) {
-  const best = bestFightOf(group);
+  const best = group.bestFight;
   const { kills, wipes } = splitPulls(group.pulls);
   const chip = (fight: number, pull: NightGroup["pulls"][number]) => (
     <PullChip key={fight} code={code} group={group} pull={pull} best={fight === best} />
