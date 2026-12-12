@@ -21,12 +21,12 @@ watches (409 ``too_many_watches``). Letting a second user join a report's watch 
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import Any
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from khadbot.api.deps import ACCESS_BUDGET_RESPONSE, SignedIn, csrf, require_readable
+from khadbot.api.deps import SignedIn, csrf, require_readable
 from khadbot.api.jobs import Queue
+from khadbot.api.responses import CSRF_FAILED, NOT_SIGNED_IN, bad_request, behind_access_check
 from khadbot.api.schemas import ErrorBody, WatchList, WatchStatus
 from khadbot.api.views import ApiError
 from khadbot.config import WatchConfig
@@ -66,20 +66,12 @@ def watch_view(rec: WatchRecord, config: WatchConfig) -> WatchStatus:
 # Routes
 # ---------------------------------------------------------------------------
 
-_ERRORS: dict[int | str, dict[str, Any]] = {
-    401: {"model": ErrorBody, "description": "Not signed in (not_signed_in)"},
-    404: {
-        "model": ErrorBody,
-        "description": "A report you cannot read, or no watch of yours (report_not_found, watch_not_found)",
-    },
-    422: {"model": ErrorBody, "description": "Invalid parameter (bad_request)"},
-    503: {"model": ErrorBody, "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"},
-    **ACCESS_BUDGET_RESPONSE,
+_ERRORS = {
+    **NOT_SIGNED_IN,
+    **behind_access_check("A report you cannot read, or no watch of yours (report_not_found, watch_not_found)"),
+    **bad_request("Invalid parameter"),
 }
-_WRITE_ERRORS: dict[int | str, dict[str, Any]] = {
-    **_ERRORS,
-    403: {"model": ErrorBody, "description": "CSRF check failed (csrf_failed)"},
-}
+_WRITE_ERRORS = {**_ERRORS, **CSRF_FAILED}
 
 router = APIRouter(prefix="/v1", tags=["watch"])
 
@@ -127,7 +119,7 @@ async def start_watch(code: str, request: Request, response: Response, user: Sig
 @router.get(
     "/watches",
     response_model=WatchList,
-    responses={401: {"model": ErrorBody, "description": "Not signed in (not_signed_in)"}},
+    responses=NOT_SIGNED_IN,
 )
 async def list_watches(user: SignedIn, queue: Queue) -> WatchList:
     """Every live watch of yours that is still running, newest first. Stop one with ``DELETE /v1/reports/{code}/watch``."""

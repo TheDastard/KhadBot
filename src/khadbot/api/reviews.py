@@ -29,8 +29,9 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 
 from khadbot import llm_factory
-from khadbot.api.deps import ACCESS_BUDGET_RESPONSE, Caller, SignedIn, csrf, readable_report
+from khadbot.api.deps import Caller, SignedIn, csrf, readable_report
 from khadbot.api.jobs import Queue, job_view, request_eta
+from khadbot.api.responses import CSRF_FAILED, bad_request, behind_access_check
 from khadbot.api.routes import Ctx
 from khadbot.api.schemas import (
     ErrorBody,
@@ -56,11 +57,9 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1", tags=["reviews"])
 
-_ERRORS: dict[int | str, dict[str, Any]] = {
-    404: {"model": ErrorBody, "description": "Report or pull not ingested, or a report the caller cannot read"},
-    422: {"model": ErrorBody, "description": "Invalid body or parameter (bad_request)"},
-    503: {"model": ErrorBody, "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"},
-    **ACCESS_BUDGET_RESPONSE,
+_ERRORS = {
+    **behind_access_check("Report or pull not ingested, or a report the caller cannot read"),
+    **bad_request("Invalid body or parameter"),
 }
 
 # ---------------------------------------------------------------------------
@@ -159,7 +158,7 @@ async def get_review_status(
         },
         **_ERRORS,
         401: {"model": ErrorBody, "description": "Signing in is needed to review (not_signed_in)"},
-        403: {"model": ErrorBody, "description": "CSRF check failed (csrf_failed)"},
+        **CSRF_FAILED,
         429: {
             "model": QuotaExceededBody,
             "description": "The caller has used their reviews for the window (quota_exceeded, with `Retry-After` "

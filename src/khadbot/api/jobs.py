@@ -63,6 +63,7 @@ from pydantic import BaseModel
 from khadbot.api.budget import get_budget
 from khadbot.api.deps import Caller, SignedIn, auth_service, csrf, require_readable
 from khadbot.api.raids import lookup
+from khadbot.api.responses import bad_request, behind_access_check
 from khadbot.api.schemas import (
     BudgetWaitBody,
     ErrorBody,
@@ -440,13 +441,8 @@ Queue = Annotated[JobQueue, Depends(get_queue)]
 _ERRORS: dict[int | str, dict[str, Any]] = {
     401: {"model": ErrorBody, "description": "Signing in is needed for this (not_signed_in)"},
     403: {"model": ErrorBody, "description": "CSRF check failed (csrf_failed), or not your job (not_your_job)"},
-    404: {"model": ErrorBody, "description": "No such job, or a report you cannot read"},
-    422: {"model": ErrorBody, "description": "Invalid body or parameter (bad_request)"},
-    429: {
-        "model": BudgetWaitBody,
-        "description": "No WCL points free to check access to the report now (budget_exhausted); see wait_s",
-    },
-    503: {"model": ErrorBody, "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"},
+    **behind_access_check("No such job, or a report you cannot read"),
+    **bad_request("Invalid body or parameter"),
 }
 _READ_ERRORS = {k: v for k, v in _ERRORS.items() if k not in (401, 403)}  # a visitor may read a job
 

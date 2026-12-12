@@ -38,6 +38,7 @@ from fastapi.responses import JSONResponse
 
 from khadbot.api.budget import get_budget
 from khadbot.api.deps import Caller, auth_service, require_readable
+from khadbot.api.responses import WCL_LOOKUP_ERRORS
 from khadbot.api.routes import get_context
 from khadbot.api.schemas import (
     BudgetWaitBody,
@@ -366,10 +367,8 @@ router = APIRouter(prefix="/v1/lookup", tags=["lookup"])
     response_model=ReportLookup,
     responses={
         400: {"model": ErrorBody, "description": "Not a report code or URL (bad_source)"},
-        422: {"model": ErrorBody, "description": "Missing or invalid query parameter (bad_request)"},
         404: {"model": ErrorBody, "description": "Report missing or not readable by the caller (report_not_found)"},
-        429: {"model": BudgetWaitBody, "description": "No WCL points free now (budget_exhausted); see wait_s"},
-        503: {"model": ErrorBody, "description": "Warcraft Logs could not answer (wcl_unavailable)"},
+        **WCL_LOOKUP_ERRORS,
     },
 )
 async def lookup_report(

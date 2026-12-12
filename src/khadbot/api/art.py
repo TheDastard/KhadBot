@@ -35,6 +35,7 @@ from starlette.concurrency import run_in_threadpool
 
 from khadbot.api.art_files import ART_INDEX_KEY, ArtFiles, file_key
 from khadbot.api.boss_art import BossArt
+from khadbot.api.responses import bad_request
 from khadbot.api.schemas import EncounterArt, EncounterArtList, ErrorBody, SpellIconList
 from khadbot.api.views import ApiError
 from khadbot.storage import BlobStore
@@ -203,7 +204,7 @@ def get_art(request: Request) -> ArtService:
 router = APIRouter(
     prefix="/v1/art",
     tags=["art"],
-    responses={422: {"model": ErrorBody, "description": "Invalid path parameter (bad_request)"}},
+    responses=bad_request("Invalid path parameter"),
 )
 
 

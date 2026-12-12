@@ -15,12 +15,13 @@ unit tests) has no access check, so these dependencies pass every request.
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from khadbot.api.deps import ACCESS_BUDGET_RESPONSE, Caller, Directory, readable_ref, readable_report
+from khadbot.api.deps import Caller, Directory, readable_ref, readable_report
 from khadbot.api.night import build_night, build_report_detail
+from khadbot.api.responses import bad_request, behind_access_check
 from khadbot.api.schemas import (
     ErrorBody,
     EventsPage,
@@ -54,16 +55,10 @@ def get_context(request: Request) -> ApiContext:
 
 Ctx = Annotated[ApiContext, Depends(get_context)]
 
-_NOT_FOUND: dict[int | str, dict[str, Any]] = {
-    404: {"model": ErrorBody, "description": "Report or pull not ingested, or a report the caller cannot read"},
-    503: {"model": ErrorBody, "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"},
-    **ACCESS_BUDGET_RESPONSE,
-}
+_NOT_FOUND = behind_access_check("Report or pull not ingested, or a report the caller cannot read")
 _GATE = [Depends(readable_report)]
 
-router = APIRouter(
-    prefix="/v1", responses={422: {"model": ErrorBody, "description": "Invalid path or query parameter (bad_request)"}}
-)
+router = APIRouter(prefix="/v1", responses=bad_request("Invalid path or query parameter"))
 
 
 @router.get("/health", response_model=Health, tags=["meta"])
@@ -158,13 +153,8 @@ def get_events(
     response_model=Evidence,
     dependencies=[Depends(readable_ref)],
     responses={
-        404: {
-            "model": ErrorBody,
-            "description": "The ref is malformed, names no record or a report the caller cannot read",
-        },
-        503: {"model": ErrorBody, "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"},
+        **behind_access_check("The ref is malformed, names no record or a report the caller cannot read"),
         501: {"model": ErrorBody, "description": "Raid-plan refs cannot be resolved yet"},
-        **ACCESS_BUDGET_RESPONSE,
     },
     tags=["evidence"],
 )

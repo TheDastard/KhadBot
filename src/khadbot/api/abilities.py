@@ -19,18 +19,17 @@ from typing import Any
 import orjson
 from fastapi import APIRouter, Depends
 
-from khadbot.api.deps import ACCESS_BUDGET_RESPONSE, readable_report
+from khadbot.api.deps import readable_report
+from khadbot.api.responses import bad_request, behind_access_check
 from khadbot.api.routes import Ctx
-from khadbot.api.schemas import AbilityIcon, ErrorBody, ReportAbilities
+from khadbot.api.schemas import AbilityIcon, ReportAbilities
 from khadbot.api.views import ApiError
 from khadbot.storage import InvalidKeyError
 
 _ICON_NAME = re.compile(r"[a-z0-9_-]{1,100}")
 _ICON_EXTENSION = re.compile(r"\.(jpg|jpeg|png|gif)$")
 
-router = APIRouter(
-    prefix="/v1", responses={422: {"model": ErrorBody, "description": "Invalid path parameter (bad_request)"}}
-)
+router = APIRouter(prefix="/v1", responses=bad_request("Invalid path parameter"))
 
 
 def normalize_icon(raw: object) -> str | None:
@@ -48,11 +47,7 @@ def normalize_icon(raw: object) -> str | None:
     "/reports/{code}/abilities",
     response_model=ReportAbilities,
     dependencies=[Depends(readable_report)],
-    responses={
-        404: {"model": ErrorBody, "description": "No cached metadata for the report, or one the caller cannot read"},
-        503: {"model": ErrorBody, "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"},
-        **ACCESS_BUDGET_RESPONSE,
-    },
+    responses=behind_access_check("No cached metadata for the report, or one the caller cannot read"),
     tags=["reports"],
 )
 def get_abilities(code: str, ctx: Ctx) -> ReportAbilities:

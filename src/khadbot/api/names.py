@@ -24,13 +24,13 @@ from typing import Annotated, Any, get_args
 import orjson
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from khadbot.api.deps import ACCESS_BUDGET_RESPONSE, readable_report
+from khadbot.api.deps import readable_report
+from khadbot.api.responses import bad_request, behind_access_check
 from khadbot.api.routes import Ctx
 from khadbot.api.schemas import (
     CooldownList,
     CooldownName,
     EncounterNames,
-    ErrorBody,
     MechanicInfo,
     PhaseName,
     Player,
@@ -53,9 +53,7 @@ _CLASSES: frozenset[str] = frozenset(get_args(PlayerClass))
 
 COOLDOWNS_MAX_AGE_S = 86400  # a browser keeps the list a day, then revalidates it with the ETag
 
-router = APIRouter(
-    prefix="/v1", responses={422: {"model": ErrorBody, "description": "Invalid path or query parameter (bad_request)"}}
-)
+router = APIRouter(prefix="/v1", responses=bad_request("Invalid path or query parameter"))
 
 
 # ---------------------------------------------------------------------------
@@ -278,11 +276,7 @@ def list_cooldowns(request: Request, ctx: Ctx) -> Any:
     "/reports/{code}/players",
     response_model=PlayerList,
     dependencies=[Depends(readable_report)],
-    responses={
-        404: {"model": ErrorBody, "description": "No cached metadata for the report, or one the caller cannot read"},
-        503: {"model": ErrorBody, "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"},
-        **ACCESS_BUDGET_RESPONSE,
-    },
+    responses=behind_access_check("No cached metadata for the report, or one the caller cannot read"),
     tags=["reports"],
 )
 def get_players(code: str, ctx: Ctx) -> PlayerList:

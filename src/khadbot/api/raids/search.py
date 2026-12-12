@@ -58,9 +58,9 @@ from khadbot.api.raids.search_cache import (
 )
 from khadbot.api.raids.servers import check_server, get_server_list
 from khadbot.api.raids.wcl_request import GraphQLAnswerError, budget_response, get_search_config, wcl_request
+from khadbot.api.responses import WCL_LOOKUP_ERRORS
 from khadbot.api.routes import get_context
 from khadbot.api.schemas import (
-    BudgetWaitBody,
     CharacterSearch,
     ErrorBody,
     GuildSearch,
@@ -253,11 +253,6 @@ async def character_and_listing(
 
 router = APIRouter(tags=["search"])
 
-_ERRORS: dict[int | str, dict[str, Any]] = {
-    422: {"model": ErrorBody, "description": "Missing or invalid query parameter (bad_request)"},
-    429: {"model": BudgetWaitBody, "description": "No WCL points free now (budget_exhausted); see wait_s"},
-    503: {"model": ErrorBody, "description": "Warcraft Logs could not answer (wcl_unavailable)"},
-}
 
 Name = Annotated[str | None, Query(max_length=64)]
 Slug = Annotated[str | None, Query(max_length=64)]
@@ -269,7 +264,7 @@ Slug = Annotated[str | None, Query(max_length=64)]
     responses={
         400: {"model": ErrorBody, "description": "Not a warcraftlogs.com guild URL (bad_guild_url)"},
         404: {"model": ErrorBody, "description": "Unknown server (server_unknown) or guild (guild_not_found)"},
-        **_ERRORS,
+        **WCL_LOOKUP_ERRORS,
     },
 )
 async def search_guild(
@@ -327,7 +322,7 @@ async def search_guild(
     response_model=CharacterSearch,
     responses={
         404: {"model": ErrorBody, "description": "Unknown server (server_unknown) or character (character_not_found)"},
-        **_ERRORS,
+        **WCL_LOOKUP_ERRORS,
     },
 )
 async def search_character(

@@ -18,8 +18,9 @@ should be added to `docs/`.
 - Every field of a response or request schema carries `Field(description=...)` unless its name says everything.
   Units go in the description (`ms from fight start`, `percent, 0 to 100`).
 - Every error a route can answer is listed in `responses=` with `ErrorBody` and a description that names its
-  `code` (`report_not_found`, `wcl_unavailable`). Reuse the shared response maps (`_NOT_FOUND`,
-  `ACCESS_BUDGET_RESPONSE`) instead of restating them.
+  `code` (`report_not_found`, `wcl_unavailable`). Reuse the shared entries in `api/responses.py` (`behind_access_check`
+  for a route behind the report access check, `NOT_SIGNED_IN`, `CSRF_FAILED`, `bad_request`) instead of restating
+  them; keep only a route's own wording in its module.
 - Tags group routes by resource (`reports`, `pulls`, `jobs`, `meta`).
 
 ## Changing the contract
