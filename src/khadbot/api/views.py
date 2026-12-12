@@ -1,9 +1,10 @@
 """
 api/views.py
 
-Pure builders behind the read endpoints: pull grouping, the pull digest and timeline, capped event rows and cached
-findings with their staleness. They read through ``EncounterData`` (records, cached in its LRU) and the
-``FindingsStore``, and never call WCL or an LLM. The report list is ``deps.SqlReportDirectory``; the report detail
+Pure builders behind the read endpoints: the cached report metadata (``ApiContext.report_meta``), a report's boss
+pulls (``boss_pulls``) and their grouping, the pull digest and timeline, capped event rows and cached findings with
+their staleness. They read through ``EncounterData`` (records, cached in its LRU), the ``FindingsStore`` and the
+raw page cache, and never call WCL or an LLM. The report list is ``deps.SqlReportDirectory``; the report detail
 and night summary are in ``night.py``, which reads them from the read-model tables.
 """
 
@@ -12,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from threading import RLock
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import orjson
 import polars as pl
@@ -69,7 +70,7 @@ class ApiContext:
 
     ``lock`` serializes every use of ``data`` (``records``, ``pulls``, ``data.*``) and the cached-findings reads
     made with it, because the ``EncounterData`` LRU is not thread-safe. ``read_source`` (Postgres through a
-    connection pool) and ``raw`` (blob reads, as ``title`` and ``ordinals`` make) need no lock, so routes that read
+    connection pool) and ``raw`` (blob reads, as ``report_meta`` and ``ordinals`` make) need no lock, so routes that read
     only those don't take it.
     """
 
@@ -80,32 +81,39 @@ class ApiContext:
     raw: RawPageCache | None = None
     lock: RLock = field(default_factory=RLock)
 
-    def title(self, code: str) -> str | None:
-        """The report title from the cached report metadata (``raw/<code>/report.json``), if present."""
+    def report_meta(self, code: str) -> dict[str, Any] | None:
+        """
+        The cached report metadata (``raw/<code>/report.json``; no WCL request). None when there is no report cache,
+        nothing is cached for the code, the code is no valid key, or the cached copy is not a readable JSON object.
+        """
         if self.raw is None:
             return None
         try:
-            title = (self.raw.report_meta(code) or {}).get("title")
-        except (orjson.JSONDecodeError, AttributeError, InvalidKeyError):
+            meta = self.raw.report_meta(code)
+        except (InvalidKeyError, orjson.JSONDecodeError):
             return None
-        return title if isinstance(title, str) else None
+        return meta if isinstance(meta, dict) else None
+
+    def report_meta_or_404(self, code: str) -> dict[str, Any]:
+        """The cached report metadata (``report_meta``). Raises ``report_not_found`` when there is none."""
+        meta = self.report_meta(code)
+        if meta is None:
+            raise ApiError(404, "report_not_found", f"Report {code} has no cached metadata.")
+        return meta
 
     def ordinals(self, code: str) -> dict[int, int]:
         """
         Each boss fight's ordinal within its encounter and difficulty in the whole report, from the cached report
-        metadata (``raw/<code>/report.json``; no WCL request), so a loaded pull keeps the label the log search gives
-        it. Empty when the metadata isn't cached or can't be read.
+        metadata (``report_meta``), so a loaded pull keeps the label the log search gives it. Empty when the metadata
+        isn't cached or can't be read.
         """
-        if self.raw is None:
+        meta = self.report_meta(code)
+        if not meta:
             return {}
         try:
-            meta = self.raw.report_meta(code)
-            if not meta:
-                return {}
-            pulls, _ = parse_report_meta(code, meta)
+            bosses = boss_pulls(code, meta)
         except Exception:  # noqa: BLE001 - labels fall back to the loaded pulls' own numbering
             return {}
-        bosses = sorted((p for p in pulls if p.encounter_id != 0), key=lambda p: (p.start_ms, p.fight_id))
         return {p.fight_id: i for _, members in group_pulls(bosses) for i, p in enumerate(members, start=1)}
 
     def pulls(self, code: str) -> list[Pull]:
@@ -146,6 +154,12 @@ def group_pulls[P: _Groupable](pulls: list[P]) -> list[tuple[GroupKey, list[P]]]
     for p in pulls:
         groups.setdefault((p.encounter_id, p.difficulty), []).append(p)
     return list(groups.items())
+
+
+def boss_pulls(code: str, meta: dict[str, Any]) -> list[Pull]:
+    """The boss pulls report metadata lists (trash fights are not pulls), in time order."""
+    pulls, _ = parse_report_meta(code, meta)
+    return sorted((p for p in pulls if p.encounter_id != 0), key=lambda p: (p.start_ms, p.fight_id))
 
 
 def difficulty_name(difficulty: int | None) -> DifficultyName | None:

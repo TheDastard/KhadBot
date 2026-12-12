@@ -80,11 +80,10 @@ from khadbot.api.schemas import (
     StepState,
     VisitorQueueFullBody,
 )
-from khadbot.api.views import ApiError, difficulty_name
+from khadbot.api.views import ApiError, boss_pulls, difficulty_name
 from khadbot.auth.errors import AccessBudgetError, NotSignedInError, ReportNotFoundError, WclUnavailableError
 from khadbot.auth.store import User
 from khadbot.config import ApiConfig, QueueConfig
-from khadbot.encounter.ingest.normalize import parse_report_meta
 from khadbot.jobs.budget_store import BudgetManager
 from khadbot.jobs.failures import ErrorCode
 from khadbot.jobs.queue import JobQueue  # hosted only: this module is imported only when the app has a queue
@@ -581,8 +580,7 @@ def _boss_fights(code: str, meta: dict[str, Any] | None) -> set[int]:
     """The boss fights report metadata lists (trash fights are not pulls)."""
     if meta is None:
         return set()
-    pulls, _ = parse_report_meta(code, meta)
-    return {p.fight_id for p in pulls if p.encounter_id != 0}
+    return {p.fight_id for p in boss_pulls(code, meta)}
 
 
 async def _visitor_fight(request: Request, code: str, fight: int) -> JSONResponse | None:
@@ -599,7 +597,8 @@ async def _visitor_fight(request: Request, code: str, fight: int) -> JSONRespons
     ctx = request.app.state.ctx
     if ctx.raw is None:
         raise ApiError(503, "lookup_unavailable", "This server has no report cache to check the pull against.")
-    cached = await asyncio.to_thread(ctx.raw.report_meta, code)
+    # An unreadable cached copy reads as none here; the lookup below then reads the same copy and fails as before.
+    cached = await asyncio.to_thread(ctx.report_meta, code)
     if fight in _boss_fights(code, cached):
         return None
     config, clock = lookup.get_lookup_config(request), lookup.get_clock(request)

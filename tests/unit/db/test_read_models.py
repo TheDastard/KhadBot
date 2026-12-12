@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from helpers.api.hosted import report_title
 
 from khadbot.db.migrate import MIGRATIONS_DIR
 from khadbot.db.read_models import (
@@ -186,7 +187,7 @@ def test_report_row_from_cached_metadata(dataset):
         meta = raw.report_meta(code)
         row = report_row(code, meta)
         assert row.code == code
-        assert row.title == dataset.ctx.title(code)  # what the API shows
+        assert row.title == report_title(dataset.ctx, code)  # what the API shows
         assert row.start_time_ms == meta["startTime"]
         assert (row.guild_id, row.guild_name, row.visibility, row.fetched_at) == (None, None, None, None)
 

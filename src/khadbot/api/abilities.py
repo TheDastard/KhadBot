@@ -16,15 +16,12 @@ from __future__ import annotations
 import re
 from typing import Any
 
-import orjson
 from fastapi import APIRouter, Depends
 
 from khadbot.api.deps import readable_report
 from khadbot.api.responses import bad_request, behind_access_check
 from khadbot.api.routes import Ctx
 from khadbot.api.schemas import AbilityIcon, ReportAbilities
-from khadbot.api.views import ApiError
-from khadbot.storage import InvalidKeyError
 
 _ICON_NAME = re.compile(r"[a-z0-9_-]{1,100}")
 _ICON_EXTENSION = re.compile(r"\.(jpg|jpeg|png|gif)$")
@@ -55,14 +52,7 @@ def get_abilities(code: str, ctx: Ctx) -> ReportAbilities:
     The abilities in the report's cached metadata: game ID, name and WCL's icon name. `icon` is null for metadata cached
     before the report query asked for it (the recorded fixtures).
     """
-    meta = None
-    if ctx.raw is not None:
-        try:
-            meta = ctx.raw.report_meta(code)
-        except (InvalidKeyError, orjson.JSONDecodeError):
-            meta = None
-    if not isinstance(meta, dict):
-        raise ApiError(404, "report_not_found", f"Report {code} has no cached metadata.")
+    meta = ctx.report_meta_or_404(code)
     raw: list[dict[str, Any]] = (meta.get("masterData") or {}).get("abilities") or []
     abilities: dict[int, AbilityIcon] = {}
     for a in raw:

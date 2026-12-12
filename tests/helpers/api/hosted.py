@@ -41,6 +41,12 @@ CONFIG = QueueConfig(max_retries=2, retry_backoff_s=0, progress_interval_s=0.01)
 BASE = "http://localhost:8000"
 
 
+def report_title(ctx: ApiContext, code: str) -> str | None:
+    """The report title in the cached report metadata, if it has one."""
+    title = (ctx.report_meta(code) or {}).get("title")
+    return title if isinstance(title, str) else None
+
+
 def report_info(ctx: ApiContext, code: str) -> ReportInfo:
     """A report's listing entry from its stored pulls."""
     pulls = ctx.pulls(code)
@@ -54,7 +60,7 @@ def report_info(ctx: ApiContext, code: str) -> ReportInfo:
         )
         for (eid, diff), members in group_pulls(pulls)
     ]
-    return ReportInfo(code=code, title=ctx.title(code), pulls=len(pulls), groups=groups)
+    return ReportInfo(code=code, title=report_title(ctx, code), pulls=len(pulls), groups=groups)
 
 
 class StubDirectory:

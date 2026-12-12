@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
 import pytest
+from helpers.api.hosted import report_title
 from helpers.db.read_models import expected_progression, project_reports, records_source
 from helpers.encounter.findings import make
 
@@ -77,7 +78,7 @@ def test_sql_night_and_report_detail_equal_the_in_memory_read_models(db, dataset
     for code in codes(dataset):
         assert build_night(sql, code) == build_night(memory, code)
         assert build_report_detail(sql, code) == build_report_detail(memory, code)
-        assert sql.title(code) == dataset.ctx.title(code)
+        assert sql.title(code) == report_title(dataset.ctx, code)
 
 
 def test_unknown_report_is_not_found(db, synth_dataset):

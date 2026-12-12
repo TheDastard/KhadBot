@@ -46,12 +46,11 @@ from khadbot.api.schemas import (
     LookupZone,
     ReportLookup,
 )
-from khadbot.api.views import ApiContext, ApiError, difficulty_name, group_pulls
+from khadbot.api.views import ApiContext, ApiError, boss_pulls, difficulty_name, group_pulls
 from khadbot.auth.clock import Clock, utc_now
 from khadbot.auth.store import User
 from khadbot.config import LookupConfig
 from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY, FETCHED_WITH_KEY, RawPageCache
-from khadbot.encounter.ingest.normalize import parse_report_meta
 from khadbot.encounter.ingest.wcl_queries import GET_REPORT_META
 from khadbot.encounter.models import Pull
 from khadbot.jobs.budget_store import BudgetManager
@@ -236,8 +235,7 @@ def ready_fights(ctx: ApiContext, code: str) -> set[int]:
 
 def build_lookup(code: str, meta: dict[str, Any], focus: int | None, ready: set[int]) -> ReportLookup:
     """The lookup answer for report metadata: boss pulls in time order, grouped by encounter and difficulty."""
-    pulls, _ = parse_report_meta(code, meta)
-    bosses = sorted((p for p in pulls if p.encounter_id != 0), key=lambda p: (p.start_ms, p.fight_id))
+    bosses = boss_pulls(code, meta)
     groups = []
     for (encounter_id, difficulty), members in group_pulls(bosses):
         diff_name: DifficultyName | None = difficulty_name(difficulty)

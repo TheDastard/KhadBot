@@ -21,7 +21,6 @@ from __future__ import annotations
 
 from typing import Annotated, Any, get_args
 
-import orjson
 from fastapi import APIRouter, Depends, Query, Request
 
 from khadbot.api.cache_headers import etag_response, memo_by_identity
@@ -38,7 +37,7 @@ from khadbot.api.schemas import (
     PlayerClass,
     PlayerList,
 )
-from khadbot.api.views import ApiError, difficulty_name
+from khadbot.api.views import difficulty_name
 from khadbot.encounter.config_files import (
     Blame,
     CooldownRegistry,
@@ -48,7 +47,6 @@ from khadbot.encounter.config_files import (
     cooldowns_hash,
     load_encounter_view,
 )
-from khadbot.storage import InvalidKeyError
 
 _CLASSES: frozenset[str] = frozenset(get_args(PlayerClass))
 
@@ -275,7 +273,7 @@ def get_players(code: str, ctx: Ctx) -> PlayerList:
     (null when WCL gives ``Unknown`` or a class not in ``PlayerClass``), by actor ID. Bystanders a big report lists
     among its actors without them ever being in a fight are left out.
     """
-    meta = _report_meta(ctx, code)
+    meta = ctx.report_meta_or_404(code)
     actors: list[dict[str, Any]] = (meta.get("masterData") or {}).get("actors") or []
     fought = {i for f in meta.get("fights") or [] if isinstance(f, dict) for i in f.get("friendlyPlayers") or []}
     players = [
@@ -288,16 +286,3 @@ def get_players(code: str, ctx: Ctx) -> PlayerList:
         if a.get("type") == "Player" and isinstance(a.get("id"), int) and a["id"] in fought
     ]
     return PlayerList(code=code, players=sorted(players, key=lambda p: p.id))
-
-
-def _report_meta(ctx: Ctx, code: str) -> dict[str, Any]:
-    """The cached report metadata, or ``report_not_found``."""
-    meta = None
-    if ctx.raw is not None:
-        try:
-            meta = ctx.raw.report_meta(code)
-        except (InvalidKeyError, orjson.JSONDecodeError):
-            meta = None
-    if not isinstance(meta, dict):
-        raise ApiError(404, "report_not_found", f"Report {code} has no cached metadata.")
-    return meta
