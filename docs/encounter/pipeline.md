@@ -154,17 +154,16 @@ files and the friendly-damage registry are not used here.
 - **Phases:** ordered triggers (`docs/encounter/analysis-rules.md`) become spans; detection stops at the first
   trigger that never fires. Phases marked `repeat: true` form one run, walked again after its last phase fires (one
   span per repeat under one ID) until the phase listed after it fires first or in the same millisecond.
-- **Mechanics and damage windows:** `ability_id` maps to `mechanic_id` and `window_id`; consecutive hits within
-  `cluster_window_ms` form a cluster or a window occurrence (per source NPC with `cluster_per_source`).
+- **Mechanics, damage and burn windows:** `ability_id` maps to `mechanic_id`, `window_id` and `burn_id`; consecutive
+  hits (burn markers) within `cluster_window_ms` form a cluster or occurrence (per source NPC: `cluster_per_source`).
 - **Failures and blame:** each mechanic's failure rule marks failure rows and the player charged (`blamed_id`,
   null when no one is, as for `per_cluster` with `by: nobody`). Other `per_cluster` blame also records where that
   player was (in or beyond reach, dead, distance, no position), and a rule's `range` places its hits (`range_state`).
 - **Wipe cutoff:** when cumulative player deaths reach `ceil(cutoff_fraction × raid size)`; kills have none.
 
-The cached frame is the whole event frame plus ten columns (`phase_id`, `mechanic_id`, `cluster_id`, `is_failure`,
-`blamed_id`, `window_id`, `window_occurrence`, `blame_state`, `blame_dist_yd`, `blame_pos_age_ms`), with a JSON
-sidecar for the phase spans, cutoff, unmatched phase, input hashes, `ANNOTATION_VERSION` and a hash of the pull
-metadata annotation reads (start, end, duration, kill, phase transitions, friendly player IDs):
+The cached frame is the event frame plus the annotation columns `annotate/frame.py` lists, with a JSON sidecar for
+the phase spans, cutoff, unmatched phase, input hashes, `ANNOTATION_VERSION` and a hash of the pull metadata
+annotation reads (start, end, duration, kill, phase transitions, friendly player IDs):
 
 ```
 annotated/<report>/<fight>__<encfile_hash>.parquet
@@ -207,9 +206,10 @@ write is logged and the read still succeeds. Without a records store (tests, `bu
 | Unregistered damage | `digest` | damage from abilities the encounter file doesn't name, with each one's share |
 
 A `pull` ref resolves to the pull summary: outcome, progress, death counts, coverage, anomalies, aggro, friendly and
-unregistered damage. An `event:<seq>` ref resolves to one annotated event. Each kind's resolved dict has a model in
-`evidence.RECORD_MODELS` (`DeathRecord`, `MechanicRecord`, `CooldownUse`, `WindowCoverage`, `EventRecord`,
-`PullRecord`), which the API's `GET /v1/evidence/{ref}` publishes as a union on `kind`.
+unregistered damage. An `event:<seq>` ref resolves to one annotated event, a `burn:<id>:<n>` ref to a burn-window
+occurrence's first and last marker times (`analysis/burn_windows.py`). Each kind's resolved dict has a model in
+`evidence.RECORD_MODELS`, which `GET /v1/evidence/{ref}` publishes as a union on `kind`, bar `UNSERVED_REF_KINDS`
+(`api/routes.py`: `burn`), which it answers 404.
 
 ## 6. Digest
 

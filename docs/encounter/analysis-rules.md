@@ -11,7 +11,7 @@ anomaly, who a failure is charged to, and how aggro and positions feed that. The
   lowercase, apostrophes dropped, other runs of non-alphanumerics turned into `_`. The file declares
   `zone: {id, name}`; the loader rejects a path that doesn't match the declared zone, encounter ID and name, and an
   encounter ID with two files.
-- **Difficulties.** Every entry (phase, mechanic, damage window, ignored ability) has a required `difficulties` list
+- **Difficulties.** Every entry (phase, mechanic, damage window, burn window, ignored ability) has a required `difficulties` list
   (`lfr`, `normal`, `heroic`, `mythic`; WCL codes 1, 3, 4, 5, of which 4 and 5 are confirmed on recorded reports).
   Validation runs per difficulty, so an ID may repeat on entries whose difficulties don't overlap. Analysis uses
   `load_encounter_view(encounter_id, pull.difficulty)`: that difficulty's entries only, or None (coverage `none`)
@@ -34,6 +34,15 @@ anomaly, who a failure is charged to, and how aggro and positions feed that. The
   `encfile_hash` only when set. `GET /v1/encounters/{id}/names` serves the resolved ID in `mechanic_info`, beside
   the abilities, kind, severity and `failure_summary`, the failure rule in plain words (one template per rule in
   `api/names.py`, after `failure-rules.md`).
+- **Burn windows.** `burn_windows` (optional) lists stretches of the fight to spend offensive cooldowns in. Two
+  kinds qualify: (A) a prolonged stretch where the boss takes increased damage, and (B) a damage check, where a
+  set amount of damage must land in time or the boss heals, wipes the raid or casts a devastating mechanic.
+  Fields: `id`, `name`, `difficulties`, `ability_ids`, `cluster_window_ms` (required, above 0) and `phases`
+  (optional). Its markers are hits on players and casts by enemies of `ability_ids`, kept only inside `phases`
+  when set; markers whose gap is at most `cluster_window_ms` form one occurrence, from its first marker to its last
+  (`burn:` ref). An ability may be in a damage window and a burn window at once, but in one burn window per
+  difficulty. An empty list is left out of `encfile_hash`, as unset `phases` are. Nothing in analysis or the
+  digest reads them yet.
 - **Unknown keys are errors** (`extra="forbid"`), so typos fail at load.
 - **Phase triggers** are `pull`, `boss_cast`, `boss_aura_applied`, `npc_aura_applied`, `boss_hp_below`, `time`
   and `wcl_phase`. `boss_hp_below` matches nothing yet: it needs damage on the boss (no DamageDone spec).

@@ -5,7 +5,9 @@ encounter/annotate/pipeline.py
 are listed in frame.py).
 
 Clusters are consecutive hits of one mechanic (or window) whose gap is at most its ``cluster_window_ms``; a
-mechanic with ``cluster_per_source`` clusters each source NPC (actor and instance) apart.
+mechanic with ``cluster_per_source`` clusters each source NPC (actor and instance) apart. A burn window's
+occurrences cluster its markers the same way: hits on players and casts by enemies, in its ``phases`` when it has
+them.
 ``per_cluster`` failures also get their blame context from the pull's position table, and the hits of a rule with a
 ``range`` their placement (``range_state``, ``range_dist_yd``). The wipe cutoff is the time cumulative player deaths reach ``ceil(cutoff_fraction * raid_size)``; kills
 have no cutoff.
@@ -21,7 +23,7 @@ from khadbot.encounter.annotate.failures import BlameContext, blame_context, mec
 from khadbot.encounter.annotate.frame import ANNOTATION_COLUMNS, Annotated, aggro_events, is_hit, type_is
 from khadbot.encounter.annotate.phases import boss_ids_of, detect_phases, unmatched_phase
 from khadbot.encounter.annotate.placement import Placement, hit_ranges
-from khadbot.encounter.config_files import EncounterFile, encfile_hash
+from khadbot.encounter.config_files import BurnWindow, EncounterFile, encfile_hash
 from khadbot.encounter.models import Actor, PhaseSpan, Pull
 from khadbot.encounter.store import empty_positions
 
@@ -50,12 +52,14 @@ def _clusters(
     windows: dict[str, int],
     out_col: str,
     per_source: frozenset[str] = frozenset(),
+    rows: pl.Expr | None = None,
 ) -> pl.DataFrame:
     """
-    ``seq`` -> 1-based gap cluster per group, over hits that have ``group_col`` set. Groups in ``per_source`` are
-    split by source actor and instance first; their clusters are then numbered by first hit across sources.
+    ``seq`` -> 1-based gap cluster per group, over the rows that have ``group_col`` set and match ``rows`` (hits by
+    default). Groups in ``per_source`` are split by source actor and instance first; their clusters are then numbered
+    by first hit across sources.
     """
-    hits = frame.filter(is_hit() & pl.col(group_col).is_not_null()).select(
+    hits = frame.filter((is_hit() if rows is None else rows) & pl.col(group_col).is_not_null()).select(
         "seq", "t_ms", group_col, "source_id", "source_instance"
     )
     if hits.is_empty():
@@ -80,6 +84,18 @@ def _clusters(
     return local.join(firsts, on=[group_col, "_src", "_inst", "_local"], how="left", nulls_equal=True).select(
         "seq", out_col
     )
+
+
+def _burn_markers(burns: list[BurnWindow]) -> pl.Expr:
+    """Rows that mark a burn window: hits on players and casts by enemies, inside the window's phases if it has any."""
+    marker = is_hit() | (type_is("cast") & pl.col("source_friendly").not_())
+    limited = [b for b in burns if b.phases is not None]
+    if not limited:
+        return marker
+    in_phase = pl.lit(True)
+    for b in limited:
+        in_phase = pl.when(pl.col("burn_id") == b.id).then(pl.col("phase_id").is_in(b.phases or [])).otherwise(in_phase)
+    return marker & in_phase.fill_null(False)
 
 
 def wipe_cutoff(pull: Pull, frame: pl.DataFrame, cutoff_fraction: float) -> int | None:
@@ -109,19 +125,21 @@ def annotate(
     cutoff_fraction: float = 0.5,
 ) -> Annotated:
     """
-    Tag ``events`` with phases, mechanics, clusters, failures and damage windows. ``positions`` is the pull's
-    position table (``store.POSITION_SCHEMA``); without one, every living blamed player is ``no_position``.
+    Tag ``events`` with phases, mechanics, clusters, failures, damage windows and burn windows. ``positions`` is the
+    pull's position table (``store.POSITION_SCHEMA``); without one, every living blamed player is ``no_position``.
     """
     frame = events.sort("seq")
     game_ids = {a.actor_id: a.game_id for a in actors}
     phases = detect_phases(pull, frame, enc, boss_ids_of(actors), game_ids) if enc else []
     mechanics = enc.mechanics if enc else []
     windows = enc.damage_windows if enc else []
+    burns = enc.burn_windows if enc else []
 
     frame = frame.with_columns(
         _phase_expr(phases),
         _ability_map([(m.id, m.ability_ids) for m in mechanics], "mechanic_id"),
         _ability_map([(w.id, w.ability_ids) for w in windows], "window_id"),
+        _ability_map([(b.id, b.ability_ids) for b in burns], "burn_id"),
     )
     mech_clusters = _clusters(
         frame,
@@ -131,13 +149,19 @@ def annotate(
         frozenset(m.id for m in mechanics if m.cluster_per_source),
     )
     win_clusters = _clusters(frame, "window_id", {w.id: w.cluster_window_ms for w in windows}, "window_occurrence")
+    burn_clusters = _clusters(
+        frame, "burn_id", {b.id: b.cluster_window_ms for b in burns}, "burn_occurrence", rows=_burn_markers(burns)
+    )
     frame = (
         frame.join(mech_clusters, on="seq", how="left")
         .join(win_clusters, on="seq", how="left")
+        .join(burn_clusters, on="seq", how="left")
         .sort("seq")
         .with_columns(
             # window_id stays only on window hits; casts of the ability are not occurrences.
-            pl.when(pl.col("window_occurrence").is_not_null()).then(pl.col("window_id")).alias("window_id")
+            pl.when(pl.col("window_occurrence").is_not_null()).then(pl.col("window_id")).alias("window_id"),
+            # burn_id stays only on burn markers.
+            pl.when(pl.col("burn_occurrence").is_not_null()).then(pl.col("burn_id")).alias("burn_id"),
         )
     )
 

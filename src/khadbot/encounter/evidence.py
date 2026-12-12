@@ -10,6 +10,7 @@ Ref kinds::
     ev:<report>:<fight>:mech:<mechanic_id>
     ev:<report>:<fight>:cd:<spell_id>:<n>    n = 1-based per spell
     ev:<report>:<fight>:win:<window_id>:<n>  n = 1-based occurrence
+    ev:<report>:<fight>:burn:<burn_id>:<n>   n = 1-based occurrence
     ev:<report>:<fight>:event:<seq>
     ev:<report>:<fight>:pull
     plan:<plan_id>:<assignment_index>        reserved for raid plans; not resolvable yet
@@ -19,8 +20,8 @@ in-process, keyed by pull and content hashes) and resolves refs against them. A 
 same JSON-safe dict a query tool returned for it, so a claim is checked against what the model saw.
 
 Each kind's resolved shape has a model, so the dashboard API can publish it: ``DeathRecord``,
-``MechanicRecord`` (the stat, the mechanic's description and its cluster rows), ``CooldownUse``, ``WindowCoverage``, ``EventRecord``
-and ``PullRecord``. The resolver still builds plain dicts; ``RECORD_MODELS`` names each kind's model, and
+``MechanicRecord`` (the stat, the mechanic's description and its cluster rows), ``CooldownUse``, ``WindowCoverage``,
+``BurnWindowSpan``, ``EventRecord`` and ``PullRecord``. The resolver still builds plain dicts; ``RECORD_MODELS`` names each kind's model, and
 a resolved dict dumps back unchanged through it (``extra="forbid"`` catches a field the model lacks).
 """
 
@@ -37,6 +38,7 @@ import polars as pl
 from pydantic import BaseModel, ConfigDict, Field
 
 from khadbot.config import EncounterConfig
+from khadbot.encounter.analysis.burn_windows import burn_spans
 from khadbot.encounter.analysis.mechanics import blame_reach_yd, mechanic_clusters
 from khadbot.encounter.annotate import AnnotationCache
 from khadbot.encounter.config_files import (
@@ -50,6 +52,7 @@ from khadbot.encounter.config_files import (
 from khadbot.encounter.digest import PullRecords, build_pull_records, records_inputs
 from khadbot.encounter.models import (
     AggroSummary,
+    BurnWindowSpan,
     CooldownUse,
     DeathRecord,
     FriendlyDamage,
@@ -95,10 +98,10 @@ class UnresolvableRef(Exception):
 # Parsing
 # ---------------------------------------------------------------------------
 
-RefKind = Literal["death", "mech", "cd", "win", "event", "pull", "plan"]
+RefKind = Literal["death", "mech", "cd", "win", "burn", "event", "pull", "plan"]
 
 # Number of parts after ``ev:<report>:<fight>:<kind>``.
-_SHAPES: dict[str, int] = {"death": 1, "mech": 1, "cd": 2, "win": 2, "event": 1, "pull": 0}
+_SHAPES: dict[str, int] = {"death": 1, "mech": 1, "cd": 2, "win": 2, "burn": 2, "event": 1, "pull": 0}
 
 
 @dataclass(frozen=True)
@@ -106,7 +109,7 @@ class ParsedRef:
     raw: str
     kind: RefKind
     pull_key: str | None  # None for plan refs
-    key: str | None = None  # mechanic id, window id, or plan id
+    key: str | None = None  # mechanic id, window id, burn window id, or plan id
     n: int | None = None  # death index, occurrence, event seq, or assignment index
     spell_id: int | None = None
 
@@ -142,6 +145,8 @@ def parse_ref(ref: str) -> ParsedRef:
         return ParsedRef(ref, "cd", pull_key, spell_id=_int(rest[0], ref, 0), n=_int(rest[1], ref, 1))
     if kind == "win":
         return ParsedRef(ref, "win", pull_key, key=rest[0], n=_int(rest[1], ref, 1))
+    if kind == "burn":
+        return ParsedRef(ref, "burn", pull_key, key=rest[0], n=_int(rest[1], ref, 1))
     if kind == "event":
         return ParsedRef(ref, "event", pull_key, n=_int(rest[0], ref, 0))
     return ParsedRef(ref, "pull", pull_key)
@@ -321,6 +326,7 @@ RECORD_MODELS: dict[str, type[BaseModel]] = {
     "mech": MechanicRecord,
     "cd": CooldownUse,
     "win": WindowCoverage,
+    "burn": BurnWindowSpan,
     "event": EventRecord,
     "pull": PullRecord,
 }
@@ -510,6 +516,10 @@ class EncounterData:
             win = next((w for w in r.windows if w.window_id == p.key and w.occurrence == p.n), None)
             if win is not None:
                 return win.model_dump(mode="json")
+        if p.kind == "burn":
+            span = next((b for b in burn_spans(r.annotated) if b.burn_id == p.key and b.occurrence == p.n), None)
+            if span is not None:
+                return span.model_dump(mode="json")
         if p.kind == "event":
             rows = r.annotated.frame.filter(pl.col("seq") == p.n)
             if rows.height:

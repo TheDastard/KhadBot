@@ -51,8 +51,8 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Cooldown availability.** Only casts are listed; nothing says what was ready and not used, or used too early.
   Needs the build data under "Cooldown registries" for exact answers.
   - Ready but unused: raid and external defensives at each damage window, a player's personals at their death.
-  - Offensives held through a burn window (Ula'tek's heart phase, for one): encounter files have no way to mark a
-    burn window yet. Offensive casts wasted in intermissions belong here too.
+  - Offensives held through a burn window: encounter files mark burn windows (`burn_windows`, `burn:` refs), but
+    analysis doesn't read them yet. Offensive casts wasted in intermissions belong here too.
   - On cooldown when needed: a healer cooldown spent shortly before a window or away from its assignment (needs
     raid-plan assignments, plan section 14); a damage cooldown spent shortly before a burn window.
   - Certainty: cooldowns only come back sooner than the base value, so "ready" holds for a player known to have the
@@ -155,6 +155,8 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **No hosting platform chosen** for the API, the worker and the web app. Every hosted item in "Logs and
   observability" and the web app's "Not deployed" wait on it;
   `docs/hosting/observability.md` ("Open questions") lists the decisions due with it.
+- **Burn refs aren't served.** `GET /v1/evidence/{ref}` answers `burn:` refs 404 (`UNSERVED_REF_KINDS` in
+  `api/routes.py`) until the Evidence union has a member for `BurnWindowSpan` and the dashboard a panel for it.
 - **Damage-window panel's other occurrences** don't show their active cooldowns yet; the timeline's `WindowMarker`
   carries them as `defensive_cooldowns_active`.
 - **Unused Blizzard client.** Game art no longer uses Blizzard's Game Data API (`docs/game-art.md`). Review

@@ -1,7 +1,7 @@
 """
 tests/unit/encounter/annotate/test_annotate.py
 
-Annotation: cluster boundaries, each failure rule positive and negative, blame context, damage windows,
+Annotation: cluster boundaries, each failure rule positive and negative, blame context, damage and burn windows,
 the wipe cutoff, enc=None, and the on-disk annotation cache.
 """
 
@@ -18,7 +18,7 @@ from khadbot.encounter.config_files import encfile_hash, parse_encounter
 ACTORS = make_actors()
 
 
-def enc_with(mechanics=(), windows=(), phases=()):
+def enc_with(mechanics=(), windows=(), phases=(), burns=()):
     return parse_encounter(
         {
             "encounter_id": 1,
@@ -31,6 +31,7 @@ def enc_with(mechanics=(), windows=(), phases=()):
             ],
             "mechanics": [{**m, "difficulties": ["heroic"]} for m in mechanics],
             "damage_windows": [{**w, "difficulties": ["heroic"]} for w in windows],
+            "burn_windows": [{**b, "difficulties": ["heroic"]} for b in burns],
         }
     )
 
@@ -901,6 +902,41 @@ def test_damage_window_occurrences_on_hits_only():
     assert col(a, "window_id") == [None, "w", "w", "w"]
     assert col(a, "window_occurrence") == [None, 1, 1, 2]
     assert col(a, "mechanic_id") == [None] * 4
+
+
+def _burn(**kw):
+    return {"id": "b", "name": "B", "ability_ids": [300], "cluster_window_ms": 5000, **kw}
+
+
+def test_burn_window_markers_are_player_hits_and_enemy_casts():
+    rows = [
+        {"t_ms": 0, "type": "begincast", "source_id": BOSS, "ability_id": 300},  # not a marker
+        {"t_ms": 1000, "type": "cast", "source_id": BOSS, "ability_id": 300},
+        hit(3000, 1, 300),
+        {"t_ms": 4000, "type": "cast", "source_id": 1, "ability_id": 300},  # a friendly cast never marks
+        {"t_ms": 4500, "type": "damage", "source_id": 1, "target_id": BOSS, "ability_id": 300},  # nor damage to it
+        hit(7000, 2, 300),  # 4 s gap: same occurrence
+        hit(12_001, 1, 300),  # 5,001 ms gap: a new one
+    ]
+    a = run(rows, enc_with(burns=[_burn()]))
+    assert col(a, "burn_id") == [None, "b", "b", None, None, "b", "b"]
+    assert col(a, "burn_occurrence") == [None, 1, 1, None, None, 1, 2]
+    assert col(a, "window_id") == [None] * 7
+
+
+def test_burn_and_damage_windows_tag_one_ability_apart():
+    window = {"id": "w", "name": "W", "ability_ids": [300], "cluster_window_ms": 500}
+    a = run([hit(0, 1, 300), hit(1000, 1, 300)], enc_with(windows=[window], burns=[_burn()]))
+    assert col(a, "window_occurrence") == [1, 2]
+    assert col(a, "burn_occurrence") == [1, 1]
+
+
+def test_burn_window_phases_keep_only_markers_in_them():
+    phases = [{"id": "p2", "name": "P2", "start": {"trigger": "time", "t_ms": 10_000}}]
+    rows = [hit(1000, 1, 300), hit(11_000, 1, 300), hit(12_000, 2, 300)]
+    a = run(rows, enc_with(phases=phases, burns=[_burn(phases=["p2"])]))
+    assert col(a, "burn_id") == [None, "b", "b"]
+    assert col(a, "burn_occurrence") == [None, 1, 1]
 
 
 # ===========================================================================

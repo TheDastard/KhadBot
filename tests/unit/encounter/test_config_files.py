@@ -1058,6 +1058,76 @@ class TestEncounterFile:
 # ===========================================================================
 
 
+class TestBurnWindows:
+    BURN = {
+        "id": "onslaught",
+        "name": "Onslaught",
+        "difficulties": ["mythic"],
+        "ability_ids": [900201],
+        "cluster_window_ms": 5000,
+    }
+
+    def with_burns(self, enc_data, *burns):
+        enc_data["burn_windows"] = [copy.deepcopy(b) for b in burns]
+        return enc_data
+
+    def test_parses_and_joins_ability_ids_and_views(self, enc_data):
+        enc = parse_encounter(self.with_burns(enc_data, {**self.BURN, "ability_ids": [900777], "phases": ["p2"]}))
+        burn = enc.burn_windows[0]
+        assert (burn.id, burn.cluster_window_ms, burn.phases) == ("onslaught", 5000, ["p2"])
+        assert 900777 in enc.ability_ids()
+        assert enc.for_difficulty("mythic").burn_windows == [burn]
+
+    def test_for_difficulty_drops_other_difficulties(self, enc_data):
+        enc_data["phases"] = [{**p, "difficulties": ["heroic", "mythic"]} for p in enc_data["phases"]]
+        enc = parse_encounter(self.with_burns(enc_data, self.BURN))
+        assert enc.for_difficulty("heroic").burn_windows == []
+        assert enc.difficulties() == ["heroic", "mythic"]
+
+    def test_no_burn_windows_keeps_the_hash(self, enc_data):
+        before = parse_encounter(copy.deepcopy(enc_data))
+        assert "burn_windows" not in before.model_dump()
+        assert encfile_hash(parse_encounter(self.with_burns(enc_data))) == encfile_hash(before)
+        assert encfile_hash(parse_encounter(self.with_burns(enc_data, self.BURN))) != encfile_hash(before)
+
+    def test_unset_phases_stay_out_of_the_dump(self, enc_data):
+        assert "phases" not in parse_encounter(self.with_burns(enc_data, self.BURN)).burn_windows[0].model_dump()
+
+    @pytest.mark.parametrize(
+        ("change", "match"),
+        [
+            ({"ability_ids": []}, "ability_ids"),
+            ({"cluster_window_ms": 0}, "cluster_window_ms"),
+            ({"cluster_window_ms": None}, "cluster_window_ms"),
+            ({"phases": []}, "phases"),
+            ({"phases": ["p2", "p2"]}, "duplicate phase"),
+            ({"phases": ["p9"]}, "burn window 'onslaught' limits its markers to phase"),
+            ({"window_ms": 5000}, "window_ms"),
+        ],
+    )
+    def test_entry_validation(self, enc_data, change, match):
+        burn = {k: v for k, v in {**self.BURN, **change}.items() if v is not None}
+        with pytest.raises(ConfigurationError, match=match):
+            parse_encounter(self.with_burns(enc_data, burn))
+
+    def test_cluster_window_is_required(self, enc_data):
+        burn = {k: v for k, v in self.BURN.items() if k != "cluster_window_ms"}
+        with pytest.raises(ConfigurationError, match="cluster_window_ms"):
+            parse_encounter(self.with_burns(enc_data, burn))
+
+    def test_duplicate_id_raises(self, enc_data):
+        with pytest.raises(ConfigurationError, match="duplicate burn window id"):
+            parse_encounter(self.with_burns(enc_data, self.BURN, {**self.BURN, "ability_ids": [900202]}))
+
+    def test_ability_in_two_burn_windows_raises(self, enc_data):
+        with pytest.raises(ConfigurationError, match="ability 900201 is in burn windows 'onslaught' and 'other'"):
+            parse_encounter(self.with_burns(enc_data, self.BURN, {**self.BURN, "id": "other"}))
+
+    def test_ability_may_also_be_in_a_damage_window(self, enc_data):
+        # 900201 is the synthetic file's damage window too: the two kinds tag it apart.
+        assert parse_encounter(self.with_burns(enc_data, self.BURN)).damage_windows[0].ability_ids == [900201]
+
+
 class TestLoadCache:
     @pytest.fixture(autouse=True)
     def _fresh_cache(self):

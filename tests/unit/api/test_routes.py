@@ -13,6 +13,7 @@ from urllib.parse import quote
 import pytest
 from helpers.api.datasets import MULTI_GROUP_REPORT
 
+from khadbot.api.routes import UNSERVED_REF_KINDS
 from khadbot.api.views import EVENT_ROW_CAP, MAX_EVENT_WINDOW_MS
 from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.evidence import pull_summary
@@ -314,6 +315,13 @@ def test_plan_refs_are_not_implemented(client):
     assert_error(evidence(client, "plan:abc:3"), 501, "plan_refs_unavailable")
 
 
+def test_burn_refs_are_not_served_yet(dataset, client):
+    # Burn refs resolve (test_evidence), but the Evidence union has no member for them yet.
+    response = evidence(client, f"ev:{dataset.code}:{dataset.fights[0]}:burn:any_burn:1")
+    assert_error(response, 404, "unresolvable_ref")
+    assert "not served yet" in response.json()["message"]
+
+
 def test_unresolvable_refs(dataset, client):
     fight = dataset.fights[0]
     for ref in (
@@ -356,7 +364,7 @@ def test_every_ref_of_the_long_fixture_pull_resolves_to_its_typed_record(real_da
         model = RECORD_MODELS[body["kind"]]
         assert model.model_validate(body["record"]).model_dump(mode="json") == body["record"]
         seen.add(body["kind"])
-    assert seen == set(RECORD_MODELS)
+    assert seen == set(RECORD_MODELS) - UNSERVED_REF_KINDS
     event_model = RECORD_MODELS["event"]
     shapes: dict[tuple, dict] = {}
     for row in r.annotated.frame.iter_rows(named=True):

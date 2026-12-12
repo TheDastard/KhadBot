@@ -3,7 +3,7 @@ tests/unit/api/test_app.py
 
 The app as a whole: the committed OpenAPI contract matches the API (regenerate with
 ``uv run python scripts/dev/gen_contracts.py``),
-``Evidence`` is a union over the ref grammar's resolvable kinds, every error response is documented as ``ErrorBody``, and
+``Evidence`` is a union over the ref grammar's resolvable kinds the API serves, every error response is documented as ``ErrorBody``, and
 ``create_app`` takes extra routers.
 """
 
@@ -19,6 +19,7 @@ from helpers.api.apps import build_app
 
 from khadbot.api import openapi_document
 from khadbot.api.app import hosted_documentation_app
+from khadbot.api.routes import UNSERVED_REF_KINDS
 from khadbot.encounter import evidence
 from khadbot.encounter.analyst.verify import check_finding
 from khadbot.encounter.models import Finding
@@ -37,9 +38,9 @@ def test_contract_is_independent_of_the_data_directory(tmp_path):
 
 
 def test_evidence_is_a_union_discriminated_on_every_resolvable_ref_kind():
-    # One member per kind of the ref grammar that resolves; plan refs answer 501 and have none.
-    resolvable = [k for k in get_args(evidence.RefKind) if k != "plan"]
-    assert list(evidence.RECORD_MODELS) == resolvable
+    # One member per kind of the ref grammar that resolves; plan refs answer 501 and unserved kinds 404, with none.
+    assert list(evidence.RECORD_MODELS) == [k for k in get_args(evidence.RefKind) if k != "plan"]
+    resolvable = [k for k in evidence.RECORD_MODELS if k not in UNSERVED_REF_KINDS]
     schemas = orjson.loads(CONTRACT.read_bytes())["components"]["schemas"]
     discriminator = schemas["Evidence"]["discriminator"]
     assert discriminator["propertyName"] == "kind"

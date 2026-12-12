@@ -275,6 +275,16 @@ class WindowCoverage(BaseModel):
     defensive_cooldowns_late: list[LateCooldown] = Field(default_factory=list)
 
 
+class BurnWindowSpan(BaseModel):
+    """One occurrence of an encounter file's burn window: from its first marker to its last."""
+
+    ref: Ref
+    burn_id: str
+    occurrence: int  # 1-based
+    start_ms: int
+    end_ms: int
+
+
 class UnregisteredAbility(BaseModel):
     ability_id: int
     name: str | None

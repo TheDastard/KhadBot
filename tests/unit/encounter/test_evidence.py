@@ -1,7 +1,7 @@
 """
 tests/unit/encounter/test_evidence.py
 
-Evidence refs: parsing, resolution of every ref kind on SYNTH01, malformed and stale refs,
+Evidence refs: parsing, resolution of every ref kind on SYNTH01 (burn refs with a burn window added to its file), malformed and stale refs,
 the in-process records cache, and number extraction and matching for the verify step.
 """
 
@@ -14,12 +14,15 @@ import polars as pl
 import pytest
 import yaml
 from helpers.encounter.synth import (
+    SYNTH_ENCOUNTER_FILE,
     SYNTH_FRIENDLY_DAMAGE,
     SYNTH_OFFENSIVE_COOLDOWNS_FILE,
     SYNTH_UTILITY_COOLDOWNS_FILE,
     add_friendly_damage,
+    install_synth_encounter,
 )
 
+from khadbot.encounter.analysis.burn_windows import burn_spans
 from khadbot.encounter.config_files import parse_friendly_damage
 from khadbot.encounter.digest import render_digest
 from khadbot.encounter.evidence import (
@@ -50,6 +53,8 @@ def test_parse_every_kind():
     assert (cd.kind, cd.spell_id, cd.n) == ("cd", 98008, 2)
     win = parse_ref("ev:ABC:7:win:big_aoe:1")
     assert (win.kind, win.key, win.n) == ("win", "big_aoe", 1)
+    burn = parse_ref("ev:ABC:7:burn:heart:3")
+    assert (burn.kind, burn.key, burn.n) == ("burn", "heart", 3)
     assert parse_ref("ev:ABC:7:event:0").n == 0
     assert parse_ref("ev:ABC:7:pull").kind == "pull"
     plan = parse_ref("plan:p1:0")
@@ -72,6 +77,9 @@ def test_parse_every_kind():
         "ev:ABC:7:death:1:2",
         "ev:ABC:7:cd:98008",
         "ev:ABC:7:win:big_aoe:0",
+        "ev:ABC:7:burn:heart:0",
+        "ev:ABC:7:burn:heart",
+        "ev:ABC:7:burn::1",
         "ev:ABC:7:event:-1",
         "ev:ABC:7:mech:",
         "ev:ABC:7:pull:1",
@@ -140,11 +148,45 @@ def test_resolve_every_kind(synth_data):
     ]
 
 
+# The synthetic file plus a burn window on Synth Cataclysm (900201), limited to the second phase in one variant.
+def _install_burn(root, **extra) -> None:
+    data = yaml.safe_load(SYNTH_ENCOUNTER_FILE.read_text(encoding="utf-8"))
+    burn = {"id": "onslaught", "name": "Synth Onslaught", "difficulties": ["mythic"], "ability_ids": [900201]}
+    data["burn_windows"] = [{**burn, "cluster_window_ms": 3000, **extra}]
+    install_synth_encounter(root, yaml.safe_dump(data, sort_keys=False))
+
+
+def test_burn_refs_resolve_to_occurrence_spans(synth_data, synth_enc_root):
+    _install_burn(synth_enc_root)
+    # The cast a millisecond before the hits starts each occurrence; the begincasts 2 s earlier don't mark it.
+    assert [(b.occurrence, b.start_ms, b.end_ms) for b in burn_spans(synth_data.records("SYNTH01:1").annotated)] == [
+        (1, 19_999, 20_000),
+        (2, 39_999, 40_000),
+    ]
+    assert synth_data.resolve("ev:SYNTH01:2:burn:onslaught:2") == {
+        "ref": "ev:SYNTH01:2:burn:onslaught:2",
+        "burn_id": "onslaught",
+        "occurrence": 2,
+        "start_ms": 44_999,
+        "end_ms": 45_000,
+    }
+    for ref in ("ev:SYNTH01:1:burn:onslaught:3", "ev:SYNTH01:1:burn:nothing:1"):
+        with pytest.raises(UnresolvableRef):
+            synth_data.resolve(ref)
+
+
+def test_burn_window_phases_limit_its_occurrences(synth_data, synth_enc_root):
+    _install_burn(synth_enc_root, phases=["p2"])
+    spans = burn_spans(synth_data.records("SYNTH01:1").annotated)
+    assert [(b.ref, b.start_ms, b.end_ms) for b in spans] == [("ev:SYNTH01:1:burn:onslaught:1", 39_999, 40_000)]
+
+
 @pytest.mark.parametrize("fight", [1, 2])
-def test_every_resolved_record_dumps_back_through_its_model(synth_data, fight):
+def test_every_resolved_record_dumps_back_through_its_model(synth_data, synth_enc_root, fight):
+    _install_burn(synth_enc_root)
     r = synth_data.records(f"SYNTH01:{fight}")
     refs = [f"ev:SYNTH01:{fight}:pull", *(d.ref for d in r.deaths), *(m.ref for m in r.mechanics)]
-    refs += [c.ref for c in r.cooldowns] + [w.ref for w in r.windows]
+    refs += [c.ref for c in r.cooldowns] + [w.ref for w in r.windows] + [b.ref for b in burn_spans(r.annotated)]
     refs += [f"ev:SYNTH01:{fight}:event:{seq}" for seq in r.annotated.frame["seq"].to_list()]
     kinds = set()
     for ref in refs:

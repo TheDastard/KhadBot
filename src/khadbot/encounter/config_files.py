@@ -632,6 +632,33 @@ class DamageWindow(_Entry):
     expected_defensive_cooldowns: int = 1  # defensive raid cooldowns a covered occurrence needs
 
 
+class BurnWindow(_Entry):
+    """
+    A stretch of the fight to spend offensive cooldowns in, marked by events of ``ability_ids``: hits on players and
+    casts by enemies. Markers whose gap is at most ``cluster_window_ms`` form one occurrence, which runs from its first
+    marker to its last. ``phases`` keeps only the markers that fall in one of those phases.
+    """
+
+    id: str
+    name: str
+    ability_ids: list[int] = Field(min_length=1)
+    cluster_window_ms: int = Field(gt=0)
+    phases: list[str] | None = Field(None, min_length=1)
+
+    @model_validator(mode="after")
+    def _unique_phases(self) -> BurnWindow:
+        if self.phases is not None and len(set(self.phases)) != len(self.phases):
+            raise ValueError(f"burn window '{self.id}': duplicate phase in 'phases' {self.phases}")
+        return self
+
+    @model_serializer(mode="wrap")
+    def _drop_unset_phases(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if data.get("phases") is None:
+            data.pop("phases", None)
+        return data
+
+
 class IgnoredAbility(_Entry):
     """Known noise, excluded from unregistered damage."""
 
@@ -654,6 +681,7 @@ class EncounterFile(_Strict):
     phases: list[Phase] = Field(min_length=1)
     mechanics: list[Mechanic] = []
     damage_windows: list[DamageWindow] = []
+    burn_windows: list[BurnWindow] = []
     ignored_abilities: list[IgnoredAbility] = []
 
     @model_validator(mode="after")
@@ -662,9 +690,23 @@ class EncounterFile(_Strict):
             _check_view(self, difficulty)
         return self
 
+    @model_serializer(mode="wrap")
+    def _drop_no_burn_windows(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # Leaving an empty burn_windows out keeps the content hash of files without any what it was before.
+        data: dict[str, Any] = handler(self)
+        if not data.get("burn_windows"):
+            data.pop("burn_windows", None)
+        return data
+
     def difficulties(self) -> list[Difficulty]:
         """Every difficulty any entry applies to, easiest first."""
-        entries: list[_Entry] = [*self.phases, *self.mechanics, *self.damage_windows, *self.ignored_abilities]
+        entries: list[_Entry] = [
+            *self.phases,
+            *self.mechanics,
+            *self.damage_windows,
+            *self.burn_windows,
+            *self.ignored_abilities,
+        ]
         used = {d for e in entries for d in e.difficulties}
         return [d for d in _DIFFICULTY_ORDER if d in used]
 
@@ -685,14 +727,16 @@ class EncounterFile(_Strict):
                 "phases": pick(self.phases),
                 "mechanics": pick(self.mechanics),
                 "damage_windows": pick(self.damage_windows),
+                "burn_windows": pick(self.burn_windows),
                 "ignored_abilities": pick(self.ignored_abilities),
             }
         )
 
     def ability_ids(self) -> list[int]:
-        """Every ability ID the file refers to (mechanics, windows, phase triggers), sorted."""
+        """Every ability ID the file refers to (mechanics, damage and burn windows, phase triggers), sorted."""
         ids = {i for m in self.mechanics for i in m.ability_ids}
         ids |= {i for w in self.damage_windows for i in w.ability_ids}
+        ids |= {i for w in self.burn_windows for i in w.ability_ids}
         ids |= {p.start.ability_id for p in self.phases if p.start.ability_id is not None}
         return sorted(ids)
 
@@ -735,6 +779,22 @@ def _check_view(enc: EncounterFile, difficulty: Difficulty) -> None:
                     f"{difficulty}: ability {ability_id} is in mechanics '{owner[ability_id]}' and '{mech.id}'"
                 )
             owner[ability_id] = mech.id
+    burns = on(enc.burn_windows)
+    _unique("burn window", [b.id for b in burns], difficulty)
+    burn_owner: dict[int, str] = {}
+    for burn in burns:
+        unknown = [p for p in (burn.phases or []) if p not in phase_ids]
+        if unknown:
+            raise ValueError(
+                f"{difficulty}: burn window '{burn.id}' limits its markers to phase(s) {', '.join(unknown)}, which "
+                f"{difficulty} doesn't have"
+            )
+        for ability_id in burn.ability_ids:
+            if ability_id in burn_owner:
+                raise ValueError(
+                    f"{difficulty}: ability {ability_id} is in burn windows '{burn_owner[ability_id]}' and '{burn.id}'"
+                )
+            burn_owner[ability_id] = burn.id
 
 
 def _check_repeat(phases: list[Phase], difficulty: Difficulty) -> None:

@@ -12,6 +12,9 @@ The annotated frame: a pull's normalized events plus the annotation columns.
                               ``by: nobody``); null if no one
     window_id          Utf8   damage window owning ability_id; set on hits only
     window_occurrence  Int32  1-based occurrence of the window; set on hits only
+    burn_id            Utf8   burn window owning ability_id; set on its markers only (hits on players and casts
+                              by enemies, in the window's ``phases`` when it has them)
+    burn_occurrence    Int32  1-based occurrence of the burn window; set on its markers only
     blame_state        Utf8   on per_cluster failure rows (every blame but ``nobody``), where the
                               blamed player was at the hit: ``beyond_reach`` / ``in_reach`` (alive, farther than
                               or within the blame's ``reach_yd`` from the NPC), ``dead`` (a Deaths row at or
@@ -55,6 +58,8 @@ ANNOTATION_COLUMNS: dict[str, pl.DataType] = {
     "blamed_id": pl.Int32(),
     "window_id": pl.Utf8(),
     "window_occurrence": pl.Int32(),
+    "burn_id": pl.Utf8(),
+    "burn_occurrence": pl.Int32(),
     "blame_state": pl.Utf8(),
     "blame_dist_yd": pl.Float32(),
     "blame_pos_age_ms": pl.Int32(),
@@ -63,7 +68,7 @@ ANNOTATION_COLUMNS: dict[str, pl.DataType] = {
 }
 
 # Bump when annotation columns or failure rules change, so cached frames are rebuilt.
-ANNOTATION_VERSION = 11
+ANNOTATION_VERSION = 12
 
 
 class Annotated:
