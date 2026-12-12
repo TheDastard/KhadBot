@@ -9,6 +9,15 @@
 # the logs, to be checked once guides and kills exist. What no pull reached (most of Stage Two's later casts) is
 # judged on pull 41 only.
 #
+# Mythic: the 12.2.0.71371 journal and 18 Mythic pulls of 1Pagt467ZL9Hjh8w (fights 28 and 31 to 47, about 33
+# minutes, no kill; 20 players, 19 on pull 28). Every pull wiped in Stage One, at 56 to 148 s with the boss at 76.3
+# to 89.4%, so the intermission and Stage Two have no Mythic entries. Counts in comments are over the Heroic pulls
+# unless they say Mythic, then over the 18 Mythic pulls. Against 71269 the 71371 journal drops Fractured Will, adds
+# Stellar Might (the boss's melee stacking until he changes target) and Power Failure (an Apparatus in the eclipse),
+# limits Neutralizing Shield to one health threshold, and adds the Mythic Hardened Mote to Forging Strike. Mythic
+# also splits Lockdown in two (Umbral Grasp and Dark Tethers) and adds Waning Twilight and Eclipsed Mote, none of
+# them in the journal. Entries list the difficulties they have been checked on.
+#
 # Unlike the raid's first PTR report, this one marks the Echo as the boss (subType "Boss"), so aggro and boss_cast
 # triggers work as on live logs. Boss health still comes only from WCL's end-of-pull percentage and the boss's own
 # casts: ingest stores no damage on the boss, so boss_hp_below can't fire. The enemy Buffs data is present (shields,
@@ -19,8 +28,9 @@
 # Verdict, Corrupted Mass, Darkened Cosmos and Eradicate differ, and most damage rows carry their own IDs; the
 # comments give both).
 #
-# Failures are charged to the player hit or debuffed, except Void Convulsions and Corruption Overload (per_cluster,
-# blamed on nobody), Titanic Barrage (not_interrupted) and the add buffs (enemy_aura_applied), which charge no one.
+# Failures are charged to the player hit or debuffed, except Void Convulsions, Corruption Overload and the missed
+# Hardened Mote (per_cluster, blamed on nobody), Titanic Barrage (not_interrupted) and the add buffs
+# (enemy_aura_applied), which charge no one.
 encounter_id: 53546
 # WCL's PTR encounter ID; the journal gives 3546, likely the live ID (follow-ups, raid-wide).
 name: Echo of Archaedas
@@ -32,10 +42,14 @@ file_version: 1
 # Reverberating Slams from 51 s. The intermission began at 213.3 s on both pulls that lived that long (39 and 41),
 # with the boss at 64.3% and 70.6%, so it looks timed rather than health-driven. On pull 41 Core Discharge ended it
 # at 277.3 s and Totality (281.3 s) opened Stage Two. WarcraftLogs lists no phases.
+#
+# Mythic keeps the Stage One timings (Lockdown 12 s and 75 s, Forging Strike 27.7 s and every 31.7 s, constructs
+# from 40 s, Slams from 51.5 s). No Mythic pull lived to 213 s, so only stage_one is checked on Mythic: the
+# meltdown and stage_two triggers never had a chance to fire there.
 phases:
   - id: stage_one
     name: "Stage One: The Titans' Will"
-    difficulties: [heroic]
+    difficulties: [heroic, mythic]
     start: {trigger: pull}
   - id: meltdown
     name: "Intermission: Meltdown"
@@ -63,7 +77,8 @@ mechanics:
     # bursts, 10 to 57 per pull. Of the 390 groups 1 s apart, 282 land within 25 ms of a player's Eclipse aura
     # applying or dropping (entering or leaving) and 108 with no player crossing, so a construct. The aura row
     # follows the burst by 1 to 25 ms on most, so cast_target blame would miss them (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 9,223 hits on 20 players, 108 killing blows (the most), 543 bursts, 21 to 44 a pull.
+    difficulties: [heroic, mythic]
     ability_ids: [1327328]
     kind: avoidable
     failure:
@@ -79,7 +94,8 @@ mechanics:
     # In-eclipse aura and its "cast" 1322483 from The Dark Eclipse (NPC 277002), damage 1322488 (the journal's
     # spell is 1317303). 8,619 hits, 15 killing blows. 7,849 hits land on players with Unauthorized Access
     # (median 34k) and 770 on players without it (median 161k); no rule counts the latter yet (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 10,284 hits, 30 killing blows; Waning Twilight now marks players inside without access.
+    difficulties: [heroic, mythic]
     ability_ids: [1322483, 1322488]
     kind: unavoidable
     cluster_window_ms: 2000
@@ -90,10 +106,27 @@ mechanics:
     verified: false
     description: "Arcane damage to players outside The Dark Eclipse. Not counted as a failure."
     # Damage 1326587 from the boss (the journal's aura is 1325973). 7,632 hits from 2 s, 11 killing blows.
-    difficulties: [heroic]
+    # Mythic: 10,117 hits, 22 killing blows.
+    difficulties: [heroic, mythic]
     ability_ids: [1326587]
     kind: unavoidable
     cluster_window_ms: 2000
+    severity: medium
+
+  - id: waning_twilight
+    name: Waning Twilight
+    verified: false
+    description: >-
+      Stacking max-health loss on players inside The Dark Eclipse without Unauthorized Access. Kept longer than
+      5 s, it is a failure charged to that player.
+    # Mythic only; in the 71371 spell table but not the journal. Debuff 1335361 from The Dark Eclipse (NPC
+    # 277002), a stack a second up to 45: 113 applications on 17 pulls, none on a player holding Unauthorized
+    # Access, kept 0 to 49.5 s (median 9.1 s, a quarter under 2 s). About half land 56 to 66 s after the player
+    # entered the eclipse, as their Unauthorized Access ran out inside it. The 5 s line is a guess (follow-ups).
+    difficulties: [mythic]
+    ability_ids: [1335361]
+    kind: debuff
+    failure: {rule: debuff_duration_gt, ms: 5000}
     severity: medium
 
   # -- Lockdown --------------------------------------------------------------------------------
@@ -104,7 +137,8 @@ mechanics:
     # Cast 1321568 (journal section spell; the overview names 1319949) at 12 s and every 63 s, 44 casts. The mark
     # 1321541 lands 6 s before (224 applications) and the strike 1321545 hits the marked players as it ends (211 of
     # 215 hits), 6 killing blows.
-    difficulties: [heroic]
+    # Mythic: 37 casts at 12 s and 75 s; the mark lands on about ten players (325), Umbral Grasp on the rest.
+    difficulties: [heroic, mythic]
     ability_ids: [1321568, 1321541, 1321545]
     kind: debuff
     cluster_window_ms: 1000
@@ -119,7 +153,9 @@ mechanics:
     # Debuff 1319895 (journal ID) and its ticks 1321592. 202 debuffs: all of one network end within 1 ms of each
     # other, after 0 to 57 s (median 10.8 s, p90 25.6 s). Longer than 15 s: 41 debuffs on 8 pulls. The line is a
     # guess (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 309 debuffs, about ten per network, kept 1.6 to 22 s (median 7.7 s); longer than 15 s: 11, ten of
+    # them one network on pull 40 that ran to the wipe.
+    difficulties: [heroic, mythic]
     ability_ids: [1319895, 1321592]
     kind: debuff
     failure: {rule: debuff_duration_gt, ms: 15000}
@@ -131,10 +167,40 @@ mechanics:
     verified: false
     description: "75 s buff on players freed from a Lockdown Network, reducing The Dark Eclipse's damage to them."
     # Journal ID 1326106 matches. 180 applications, each 75.0 s, applied 11 ms after the network breaks.
-    difficulties: [heroic]
+    # Mythic: 285 applications, each after a Lockdown Network breaks; never after Dark Tethers.
+    difficulties: [heroic, mythic]
     ability_ids: [1326106]
     kind: debuff
     severity: low
+
+  - id: umbral_grasp
+    name: Umbral Grasp
+    verified: false
+    description: "Mythic twin of Lockdown: marks the players Lockdown doesn't, then strikes them and binds them in Dark Tethers."
+    # Not in the 71371 journal. Mark 1335603 lands with Lockdown's at 6 s (324 applications against Lockdown's
+    # 325, never on the same player: about ten each, so the whole raid), strike 1335606 at 12 s (316 hits,
+    # 331k unmitigated, no killing blow).
+    difficulties: [mythic]
+    ability_ids: [1335603, 1335606]
+    kind: debuff
+    cluster_window_ms: 1000
+    severity: low
+
+  - id: dark_tethers
+    name: Dark Tethers
+    verified: false
+    description: >-
+      Void beams linking the players Umbral Grasp struck, ticking until broken like a Lockdown Network but giving
+      no Unauthorized Access. A tether kept longer than 15 s fails, charged to each linked player.
+    # Not in the 71371 journal. Debuff 1335607 and ticks 1335608 (66k, as the Network's), 312 debuffs from 12 s;
+    # kept 1.3 to 14.7 s (median 7.7 s), so the 15 s line, kept from Lockdown Network, has not fired.
+    # Unauthorized Access follows 285 of the 309 Mythic Network breaks and none of the tethers.
+    difficulties: [mythic]
+    ability_ids: [1335607, 1335608]
+    kind: debuff
+    failure: {rule: debuff_duration_gt, ms: 15000}
+    cluster_window_ms: 2000
+    severity: medium
 
   - id: purging_protocol
     name: Purging Protocol
@@ -146,7 +212,8 @@ mechanics:
     # 188 end as the player enters the eclipse and 35 at their death. Ticks grow from 148k to 546k unmitigated
     # over 28 s. 16 killing blows. Longer than 10 s: 51 debuffs on 14 pulls. The first debuffs land at 16 to 27 s,
     # before or as the eclipse appears. The 10 s line is a guess (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 308 debuffs, up to 26 stacks, 7 killing blows; longer than 10 s: 104 on 17 pulls.
+    difficulties: [heroic, mythic]
     ability_ids: [1333946, 1333950]
     kind: debuff
     failure: {rule: debuff_duration_gt, ms: 10000}
@@ -170,6 +237,23 @@ mechanics:
     failure: {rule: hit_while_aura, aura_ids: [1329815], min_age_ms: 1}
     cluster_window_ms: 2000
     severity: medium
+  - id: forging_strike
+    name: Forging Strike
+    verified: false
+    description: >-
+      Hammer blow on the boss's marked target that also hits players near it. Anyone else hit fails, charged to
+      the player hit.
+    # Mythic: cast 1317329 at 27.7 s and about every 31.7 s, 53 casts; hits 1321915 and 1321916, 8 killing
+    # blows; target mark 1321860 6 s before, dropped about 130 ms before the hits, hence the grace. Fractured
+    # Will (1329815) never appears (the 71371 journal drops it) and the same tank took 35 of the 35 Strikes after
+    # each pull's first, so the Heroic swap rule can't apply. 104 of 115 hits land on the marked tank; 11 hits
+    # on 7 other players in 6 Strikes, two of them immune hits of 0.
+    difficulties: [mythic]
+    ability_ids: [1317329, 1321915, 1321916, 1321860]
+    kind: avoidable
+    failure: {rule: hit_without_aura, aura_ids: [1321860], grace_ms: 200}
+    cluster_window_ms: 2000
+    severity: medium
 
   - id: replication_circuit
     name: Replication Circuit
@@ -180,7 +264,8 @@ mechanics:
     # Discharge 1329402 (journal ID): 33 discharges hit 1 to 3 players (46 hits, 738k each), 6 killing blows.
     # The circuit's slow 1329337 (515 debuffs) is left out: it also logs 60 zero-damage hits on the tanks, which
     # this rule would count.
-    difficulties: [heroic]
+    # Mythic: 109 hits of 991k on 19 players, every hit a failure (2 to 14 a pull from 30 s), 15 killing blows.
+    difficulties: [heroic, mythic]
     ability_ids: [1329402]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -193,7 +278,8 @@ mechanics:
     description: "Holographic Guardian barrier that hits, knocks back and stuns a player entering it. Each player hit fails, charged to that player."
     # Hit and stun 1322168 (the journal's is 1318179) from the Holographic Guardians (NPC 275381). 96 occurrences,
     # 100 hits, 5 killing blows.
-    difficulties: [heroic]
+    # Mythic: 77 hits of 661k, 1 killing blow.
+    difficulties: [heroic, mythic]
     ability_ids: [1322168]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -205,11 +291,55 @@ mechanics:
     description: "Holographic Guardians spinning through the raid. Each player hit fails, charged to that player."
     # Cast 1322317 (journal ID) and the hit and debuff 1322255 (159 debuffs, 31 damaging hits on 12 pulls, 197k
     # each). The journal's text for it is a reference, so the response is a guess (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 85 debuffs, 27 damaging hits of 463k; 24 failures.
+    difficulties: [heroic, mythic]
     ability_ids: [1322317, 1322255]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
     severity: low
+
+  # -- Motes (Mythic) --------------------------------------------------------------------------
+  - id: hardened_mote
+    name: Hardened Mote
+    verified: false
+    description: "Mote each Forging Strike launches into The Dark Eclipse, to be caught by players inside it. Not counted as a failure."
+    # Journal 1335375 (Mythic only); the soak hit is 1335386, on players inside the eclipse, 8.2 s after a
+    # Strike and then about every 16 s: 133 hits of 661k unmitigated, 1 to 3 players each, 2 killing blows.
+    difficulties: [mythic]
+    ability_ids: [1335386]
+    kind: soak
+    cluster_window_ms: 1000
+    severity: medium
+
+  - id: hardened_mote_unsoaked
+    name: "Hardened Mote: missed"
+    verified: false
+    description: "A Hardened Mote no one caught, hitting the whole raid instead. Each is a failure, charged to no one."
+    # 1335387, 661k unmitigated on every living player: 208 hits, 36 killing blows (third after Void Convulsions and
+    # Reverberating Slams). Occurrences counted by the digest are in follow-ups.
+    difficulties: [mythic]
+    ability_ids: [1335387]
+    kind: avoidable
+    failure:
+      rule: per_cluster
+      blame: {by: nobody}
+    cluster_window_ms: 1000
+    severity: high
+
+  - id: eclipsed_mote
+    name: Eclipsed Mote
+    verified: false
+    description: >-
+      Heal absorb from the void mote that follows each Hardened Mote, caught by players outside The Dark Eclipse;
+      left uncaught it lands on the whole raid. Not counted as a failure yet.
+    # Mythic only, not in the journal. Debuff 1335390 8 s after each Hardened Mote, on 1 or 2 players outside the
+    # eclipse when caught and on every living player when not; zero-damage rows 1335389 and 1335390. 284
+    # applications. No rule tells a raid-wide burst of applications from a catch yet (follow-ups).
+    difficulties: [mythic]
+    ability_ids: [1335390, 1335389]
+    kind: soak
+    cluster_window_ms: 1000
+    severity: medium
 
   # -- Containment Apparatus -------------------------------------------------------------------
   - id: containment
@@ -218,7 +348,8 @@ mechanics:
     description: "Containment Apparatus tether on the nearest player; an interrupt moves it to the interrupter. Not counted as a failure."
     # Cast and debuff 1326854 and ticks 1326856 (the journal's is 1326841) from the Containment Apparatuses (NPC
     # 276012). 234 casts, 61 interrupted; 3 killing blows.
-    difficulties: [heroic]
+    # Mythic: 232 casts, 198 debuffs, 11 killing blows.
+    difficulties: [heroic, mythic]
     ability_ids: [1326854, 1326856]
     kind: debuff
     cluster_window_ms: 1000
@@ -230,7 +361,8 @@ mechanics:
     description: "Containment Apparatus beam. Each player hit fails, once per beam, charged to that player."
     # Damage 1326894 (the journal's 1326892 is the Apparatus's channel buff). 118 occurrences, 213 hits of 394k,
     # 98 on one player; 9 killing blows.
-    difficulties: [heroic]
+    # Mythic: 127 hits of 529k, 96 failures (up to 18 a pull), 9 killing blows.
+    difficulties: [heroic, mythic]
     ability_ids: [1326894]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -245,7 +377,8 @@ mechanics:
       is a failure, charged to no one.
     # Cast 1319739 (journal ID) and the DoT 1322677 (up to 9 stacks). 353 casts begun, 65 interrupted, 237
     # completed; 25 killing blows, the most of any add ability.
-    difficulties: [heroic]
+    # Mythic: 224 casts begun, 111 completed, 19 killing blows.
+    difficulties: [heroic, mythic]
     ability_ids: [1319739, 1322677]
     kind: interrupt
     failure: {rule: not_interrupted}
@@ -258,7 +391,8 @@ mechanics:
     description: "Two raid-wide impacts from each Worldcore Warder slam. Not counted as a failure."
     # Cast 1331541 (journal ID) from the Warders (NPC 275377), damage 1331543. 87 casts from 51 s, about every
     # 16 s. 246k unmitigated per impact, up to 1.48M; 21 killing blows, five at once on pulls 24, 25 and 32.
-    difficulties: [heroic]
+    # Mythic: 55 casts from 51.5 s every 15.8 s; 264k unmitigated per impact, 41 killing blows.
+    difficulties: [heroic, mythic]
     ability_ids: [1331541, 1331543]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -270,7 +404,8 @@ mechanics:
     description: "A Worldcore Warder left outside The Dark Eclipse until its Resonance fills, raising its damage. Each is a failure, charged to no one."
     # Buff 1326775 on the Warder (the journal's mechanic is 1319665), from the enemy Buffs data. 7 applications on
     # 7 pulls.
-    difficulties: [heroic]
+    # Mythic: 2 applications (pulls 28 and 35).
+    difficulties: [heroic, mythic]
     ability_ids: [1326775]
     kind: unavoidable
     failure: {rule: enemy_aura_applied}
@@ -284,7 +419,8 @@ mechanics:
       explosion is a failure, charged to no one.
     # Journal ID 1323334 matches (hit and DoT). 6 explosions on 6 pulls, each at a Warder's death; 362 hits,
     # 16 killing blows. Pulls 31, 36 and 37 wiped within 30 s of one.
-    difficulties: [heroic]
+    # Mythic: 4 explosions (pulls 31, 32, 34, 37), 64 hits, 8 killing blows.
+    difficulties: [heroic, mythic]
     ability_ids: [1323334]
     kind: avoidable
     failure:
@@ -299,7 +435,8 @@ mechanics:
     description: "Damage reduction the Echo gives Worldcore Warders near him. Plating kept more than 8 s is a failure, charged to no one."
     # Buff 1326934 on the Warder from the boss (the journal's is 1321071). 59 applications, the first at 42.3 s as
     # the Warder appears; kept 0.5 to 15.5 s (median 4 s), 11 longer than 8 s. The line is a guess (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 26 applications, 9 kept longer than 8 s.
+    difficulties: [heroic, mythic]
     ability_ids: [1326934]
     kind: unavoidable
     failure: {rule: enemy_aura_applied, ms: 8000}
@@ -313,7 +450,8 @@ mechanics:
       while it holds. A shield held more than 6 s is a failure, charged to no one.
     # Shield 1334568 and the heal absorb 1334571 (journal IDs). 42 shields, held 2.3 to 16.8 s (median 3.5 s),
     # 7 longer than 6 s. The line is a guess (follow-ups).
-    difficulties: [heroic]
+    # Mythic: 14 shields, 11 held longer than 6 s; 630 heal absorbs.
+    difficulties: [heroic, mythic]
     ability_ids: [1334568, 1334571]
     kind: unavoidable
     failure: {rule: enemy_aura_applied, ms: 6000}
@@ -482,9 +620,10 @@ mechanics:
 damage_windows:
   - id: reverberating_slams
     name: Reverberating Slams
-    # Two impacts about 2 s apart; a 3 s window keeps them as one occurrence. 83 occurrences.
+    # Two impacts about 2 s apart; a 3 s window keeps them as one occurrence. 83 occurrences; Mythic: 55 casts,
+    # 41 killing blows, five at once on pull 28.
     # expected_defensive_cooldowns is a guess (follow-ups).
-    difficulties: [heroic]
+    difficulties: [heroic, mythic]
     ability_ids: [1331543]
     cluster_window_ms: 3000
     expected_defensive_cooldowns: 1
@@ -497,8 +636,8 @@ damage_windows:
     expected_defensive_cooldowns: 1
 
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [heroic]}   # the Echo and the Warders on their tanks
+  - {ability_id: 1, name: Melee, difficulties: [heroic, mythic]}   # the Echo and the Warders on their tanks
   # Zero-damage rows: a Forging Strike side effect from the Environment (21 on one tank) and the Replication
-  # Circuit slow's ticks (60 on the tanks).
-  - {ability_id: 1325724, name: Forging Strike, difficulties: [heroic]}
-  - {ability_id: 1329337, name: Replication Circuit, difficulties: [heroic]}
+  # Circuit slow's ticks (60 on the tanks; Mythic 23 and 81).
+  - {ability_id: 1325724, name: Forging Strike, difficulties: [heroic, mythic]}
+  - {ability_id: 1329337, name: Replication Circuit, difficulties: [heroic, mythic]}

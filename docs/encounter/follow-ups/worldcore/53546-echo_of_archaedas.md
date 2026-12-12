@@ -1,4 +1,4 @@
-# Echo of Archaedas (53546), Heroic
+# Echo of Archaedas (53546), Heroic, Mythic
 
 `config/encounters/60-the_worldcore_ptr/53546-echo_of_archaedas.yaml`: first pass from PTR logs and the journal,
 awaiting review; no kill. 19 Heroic pulls of `mzYRfPraFW94Xh2N` (fights 23 to 41, 11 or 12 players). Furthest
@@ -13,7 +13,8 @@ Upload 1, Darkened Cosmos 0, Eclipsed Verdict 0.
 - **Never reached.** Only pull 41 saw Stage Two (175 s of it) and only pulls 39 and 41 the intermission, so every
   Stage Two entry rests on one pull and the intermission on two. Pull 41's boss gained Extinction Protocol
   (1333270, not in the journal) at 450 s, 6 s before the wipe: possibly a berserk; it has no entry until a longer
-  pull shows what it does. The journal lists no Mythic-only ability for this boss.
+  pull shows what it does. The 71269 journal listed no Mythic-only ability; 71371 adds Hardened Mote, and the Mythic
+  pulls show three more (Mythic part below).
 - **Boss flag and enemy buffs.** WCL marks the Echo (NPC 272770) as the boss, so aggro and `boss_cast` work: Stage
   Two starts on Totality's cast (1324139). Ingest stores no damage on the boss, so `boss_hp_below` can't fire and
   health comes from WCL's end-of-pull figure and the boss's own casts. Enemy buffs are present (Overwrite,
@@ -37,7 +38,8 @@ Upload 1, Darkened Cosmos 0, Eclipsed Verdict 0.
   5.9 s, 21 failures on 2 pulls) are all judgements on these pulls.
 - **Forging Strike bystanders.** The rule charges a Strike on a tank still carrying Fractured Will (5). The 9 hits
   on players without the target mark (1321860) are not counted: a mechanic takes one rule, and a second mechanic
-  would need the hit IDs split.
+  would need the hit IDs split. The 71371 journal drops Fractured Will, and no Mythic pull logs it (Mythic part
+  below): recheck the Heroic swap rule on a Heroic report of the newer build.
 - **Eclipsed Verdict** has not fired: no tank carried Null Fracture into a Verdict on pull 41, yet both Verdict
   deaths (360 and 390 s) were tanks, with hits up to 17.25M. Check on a longer Stage Two what killed them.
 - **Barely tested rules.** Darkened Cosmos (24 hits, all on marked players) never fired and Dark Lightning fired
@@ -58,3 +60,44 @@ Upload 1, Darkened Cosmos 0, Eclipsed Verdict 0.
   1323477), Corrupted Mass (1323561; 1323698), Darkened Cosmos (1330345; 1330866, 1330873) and Directive: Eradicate
   (1333721; 1333901), plus damage rows and marks the journal lacks (Lockdown 1321541 and 1321545, Forging Strike
   1321860, 1321915 and 1321916).
+
+Mythic: first pass from PTR logs and the journal, awaiting review; 18 pulls of `1Pagt467ZL9Hjh8w` (fights 28 and
+31 to 47, 20 players, 19 on pull 28), no kill. Every pull wiped in Stage One, at 56 to 148 s with the boss at 76.3 to
+89.4%; furthest: pulls 44 and 45 (146 and 148 s, 76.3% and 76.9%). Coverage `full`, no `phase_trigger_unmatched`;
+every pull stays in `stage_one`, the only phase checked on Mythic. Every pull cast the full Stage One set: none ran
+with abilities switched off. Failures: Void Convulsions 543, Titanic Barrage 111, Replication Circuit 109, Purging
+Protocol 104, Extermination Beam 96, Directive: Bulwark 77, Waning Twilight 67, Hardened Mote missed 40, Directive:
+Whirlwind 24, Lockdown Network 11, Neutralizing Shield 11, Projected Plating 9, Forging Strike 7, Corruption Overload
+4, Titanic Resonance 2, Dark Tethers 0.
+
+- **Never reached.** No Mythic pull lived to the intermission (213 s on Heroic), so the meltdown and Stage Two
+  triggers are untested on Mythic and their entries stay Heroic-only. Check whether Mythic changes the timings once a
+  pull gets there.
+- **Forging Strike.** Fractured Will (1329815) never appears on Mythic, and the same tank took every Strike after
+  each pull's first (35 of 35), so the Mythic entry charges bystanders instead (`hit_without_aura` on the mark
+  1321860, 7 failures from 11 hits; two are immune hits of 0). What makes the tanks swap is unclear: the boss gains
+  Stellar Might (1331627, 47 applications and 307 stack rows, reset 34 times), which the journal says resets when he
+  changes target. It has no entry; a stack-count rule on an enemy buff doesn't exist.
+- **Umbral Grasp and Dark Tethers** (1335603, 1335606; 1335607, 1335608) are in neither the journal nor the spell
+  table. Lockdown and Umbral Grasp each mark about ten players, never the same one. Freeing a Lockdown Network gives
+  Unauthorized Access (285 of 309), a tether gives nothing. Dark Tethers keeps Lockdown Network's 15 s line and never
+  fired (longest 14.7 s; 59 over 10 s, 32 over 12 s); Lockdown Network fired 11 times, 10 of them one network on pull
+  40 that ran to the wipe (61 over 10 s). Check both lines against a guide.
+- **Waning Twilight** (1335361) charges a debuff kept over 5 s: 67 of 113, median 9.1 s. About half land 56 to 66 s
+  after the player entered the eclipse, as their access ran out inside it. The line is a guess; check whether the
+  access holders are meant to leave the eclipse before it runs out.
+- **Hardened Mote** (journal 1335375; logs 1335386 caught, 1335387 missed). The missed mote counts once per
+  occurrence, charged to no one: 40 on 16 pulls, 208 hits and 36 killing blows. Who should have caught it isn't in
+  the logs.
+- **Eclipsed Mote** (1335390, not in the journal) follows each Hardened Mote by 8 s, caught by players outside the
+  eclipse without access. Uncaught, it lands on the whole raid: 14 groups of five or more applications on 8 pulls
+  (81 groups were single catches). No rule counts a burst of applications, so it has no failure; a
+  `soak_count_lt`-style rule on aura rows, or a count-above rule, would.
+- **Power Failure** (1335031), new in the 71371 journal, is never logged; Apparatuses inside the eclipse still cast
+  Titanic Barrage (224 begun, 111 completed).
+- **Replication Circuit** charges every hit: 109 on Mythic (2 to 14 a pull), against 46 over 19 Heroic pulls. Check
+  whether the bigger raid can avoid the discharge or whether some hits are forced.
+- **Neutralizing Shield** fired on 11 of 14 Mythic shields (6 s line; the 71371 journal leaves one health threshold).
+  Mythic may need a longer line.
+- **IDs differ from the journal** for Hardened Mote (1335375; 1335386, 1335387); Umbral Grasp, Dark Tethers, Waning
+  Twilight and Eclipsed Mote have no journal entry.

@@ -12,7 +12,7 @@ as for `docs/follow-ups.md` (`.claude/rules/docs.md`).
 | [53543-vixilath.md](53543-vixilath.md) | Vixilath: Heroic, Mythic |
 | [53545-gemellus_prime.md](53545-gemellus_prime.md) | Gemellus Prime: Heroic, Mythic |
 | [53544-the_oracle.md](53544-the_oracle.md) | The Oracle: Heroic, Mythic |
-| [53546-echo_of_archaedas.md](53546-echo_of_archaedas.md) | Echo of Archaedas: Heroic |
+| [53546-echo_of_archaedas.md](53546-echo_of_archaedas.md) | Echo of Archaedas: Heroic, Mythic |
 | [53549-noctinaxx.md](53549-noctinaxx.md) | Noctinaxx: Heroic |
 
 ## The Worldcore, raid-wide
