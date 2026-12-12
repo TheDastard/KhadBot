@@ -89,8 +89,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **WCL approval for commercial use.** Confirm against the schema that ingest uses no database-point fields, and
   ask WCL before any paid tier, with the questions on storing and serving derived data.
 - **WCL's limit on filter length** is unknown; the defensive Buffs filter holds 95 IDs.
-- **Batched fetch gaps.** Live ingests are batched too; record that in ENC-22 or send them per pull. The saving
-  hasn't been measured through the shipped code path.
+- **Batched fetch saving unmeasured.** The saving (ENC-22) hasn't been measured through the shipped code path.
 - **Filter Healing to `type in ("heal", "damage")`.** Saves about 20% of Healing's points and kept every record on
   the fixtures apart from one Buffs-filter artifact. Before setting it: probe the `in (...)` form live, pin recorded
   ingest to unfiltered Healing, and check an absorb defensive still shows from Buffs alone.
