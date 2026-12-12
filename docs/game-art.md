@@ -54,20 +54,23 @@ Before any link renders, in the page head:
 
 The script scans for links when it loads. The dashboard renders after load, so it asks the script to scan again after
 each render with `WH.Tooltips.refreshLinks(element)`. That function is in the script's code (`tooltips.js`), not on
-the tooltips page, so the web app keeps the call in one component.
+the tooltips page, so the web app keeps the call in one component. In a browser on the dev loop, a spell link added
+after load and passed to it gets its icon and, on hover, its tooltip.
 
 ### Content-Security-Policy
 
 The hosts the script talks to, read from `tooltips.js`:
 
 - `script-src https://wow.zamimg.com`: the script itself.
-- `connect-src https://nether.wowhead.com`: tooltip data, `GET /tooltip/spell/<id>?dataEnv=1&locale=0` (CORS `*`).
+- `connect-src https://nether.wowhead.com`: tooltip data, `GET /tooltip/spell/<id>?dataEnv=1&locale=0` (CORS `*`),
+  and spell scaling data, `GET /data/spell-scaling&dataEnv=1&json`.
 - `img-src https://wow.zamimg.com`: icons, `/images/wow/icons/<size>/<name>.jpg` (`tiny` is a gif).
 - `style-src https://wow.zamimg.com`: it adds `/css/universal.css`. The script also sets inline styles (icons are
   background images) and inserts style rules, so `style-src` needs `'unsafe-inline'` or a nonce.
 
 Other hosts in the script (`use.typekit.net` fonts) serve Diablo titles only; WoW tooltips need no `font-src`
-addition. These come from the script's code, not documentation, so Wowhead may change them. Every other game image
+addition. These come from the script's code, not documentation, so Wowhead may change them; a browser showing a
+tooltip on the dev loop requested nothing from any other host. Every other game image
 comes from the KhadBot API's origin ([Serving them](#serving-them)), so it adds no host. The web app declares no
 Content-Security-Policy yet; these hosts wait for the deploy pipeline (`docs/follow-ups.md`, "Not deployed").
 
