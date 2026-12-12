@@ -31,7 +31,7 @@ from urllib.parse import quote
 import orjson
 from fastapi import Request
 
-from khadbot.api.deps import auth_service
+from khadbot.api.deps import KeyedLocks, app_singleton, auth_service
 from khadbot.api.views import ApiContext, ApiError
 from khadbot.auth.clock import Clock
 from khadbot.auth.store import User
@@ -44,7 +44,7 @@ from khadbot.wcl.search import (
 )
 
 CACHE_PREFIX = "search"  # blob store keys: search/guilds/..., search/characters/..., search/listings/...
-MAX_CACHED = 512  # user listings kept in memory, least recently used dropped first
+MAX_CACHED = 512  # user listings, and search locks, kept in memory; least recently used dropped first
 
 
 @dataclass
@@ -54,14 +54,10 @@ class _Entry:
 
 
 class _Memo:
-    """
-    The per-app part of the cache: users' own listings, in memory, and a lock per key, so concurrent searches for one
-    thing share a WCL request.
-    """
+    """The per-app part of the cache: users' own listings, in memory, least recently used dropped first."""
 
     def __init__(self) -> None:
         self.entries: OrderedDict[tuple[Any, ...], _Entry] = OrderedDict()
-        self.locks: dict[tuple[Any, ...], asyncio.Lock] = {}
 
     def get(self, key: tuple[Any, ...], max_age_s: float, now: datetime) -> Any | None:
         entry = self.entries.get(key)
@@ -76,22 +72,14 @@ class _Memo:
         while len(self.entries) > MAX_CACHED:
             self.entries.popitem(last=False)
 
-    def lock(self, key: tuple[Any, ...]) -> asyncio.Lock:
-        lock = self.locks.get(key)
-        if lock is None:
-            if len(self.locks) > MAX_CACHED:
-                for k in [k for k, v in self.locks.items() if not v.locked()]:
-                    del self.locks[k]
-            lock = self.locks[key] = asyncio.Lock()
-        return lock
-
 
 def _memo(request: Request, name: str = "search_memo") -> _Memo:
-    memo: _Memo | None = getattr(request.app.state, name, None)
-    if memo is None:
-        memo = _Memo()
-        setattr(request.app.state, name, memo)
-    return memo
+    return app_singleton(request.app, name, _Memo)
+
+
+def _locks(request: Request) -> KeyedLocks[tuple[Any, ...]]:
+    """A lock per search key, so concurrent searches for one thing share a WCL request; apart from the lookup's."""
+    return app_singleton(request.app, "search_locks", lambda: KeyedLocks[tuple[Any, ...]](MAX_CACHED))
 
 
 def _misses(request: Request) -> _Memo:
@@ -143,7 +131,7 @@ async def locked[T](
     """``load()``'s answer, else ``make()``'s, with one ``make`` at a time per key (a second caller loads its answer)."""
     if (hit := await load()) is not None:
         return hit
-    async with _memo(request).lock(key):
+    async with _locks(request).lock(key):
         if (hit := await load()) is not None:
             return hit
         return await make()

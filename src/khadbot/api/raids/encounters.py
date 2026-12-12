@@ -20,7 +20,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 
 from khadbot.api.cache_headers import etag_response, memo_by_identity
-from khadbot.api.routes import Ctx
+from khadbot.api.deps import Ctx
 from khadbot.api.schemas import EncounterList, RaidEncounter, RaidZone
 from khadbot.encounter.config_files import EncounterFile, load_all_encounters
 

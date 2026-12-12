@@ -61,7 +61,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from khadbot.api.budget import budget_response, get_budget
-from khadbot.api.deps import Caller, SignedIn, auth_service, csrf, require_readable
+from khadbot.api.deps import Caller, SignedIn, auth_service, csrf, get_clock, require_readable
 from khadbot.api.raids import lookup
 from khadbot.api.responses import bad_request, behind_access_check
 from khadbot.api.schemas import (
@@ -601,7 +601,7 @@ async def _visitor_fight(request: Request, code: str, fight: int) -> JSONRespons
     cached = await asyncio.to_thread(ctx.report_meta, code)
     if fight in _boss_fights(code, cached):
         return None
-    config, clock = lookup.get_lookup_config(request), lookup.get_clock(request)
+    config, clock = lookup.get_lookup_config(request), get_clock(request)
     if cached is not None and lookup.is_fresh(cached, clock(), config):
         raise ApiError(404, "pull_not_found", f"Report {code} has no boss pull {fight}.")
     try:

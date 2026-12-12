@@ -4,6 +4,8 @@ tests/unit/api/test_deps.py
 ``access_stale``: whether ``GET /v1/reports`` marks a listed report because its cached "readable" answer is missing or
 older than the report routes' re-check age (``ReportAccess.stands``). The directory's SQL is tested against Postgres
 in tests/integration/hosted/test_api_pg.py.
+
+app_singleton and KeyedLocks: the per-app state the routes keep on app.state.
 """
 
 from __future__ import annotations
@@ -11,8 +13,9 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi import FastAPI
 
-from khadbot.api.deps import access_stale
+from khadbot.api.deps import KeyedLocks, access_stale, app_singleton
 from khadbot.auth.access import ReportAccess
 from khadbot.db.queries import UserReportRow
 
@@ -77,3 +80,61 @@ def test_a_test_sessions_mark_stands_until_its_end(stands, clock):
     assert not access_stale(listed, stands)
     clock.advance(hours=2)
     assert access_stale(listed, stands)
+
+
+# ---------------------------------------------------------------------------
+# Per-app state
+# ---------------------------------------------------------------------------
+
+
+def test_app_singleton_builds_once_and_keeps_a_value_set_first() -> None:
+    app = FastAPI()
+    made: list[object] = []
+
+    def make() -> object:
+        made.append(object())
+        return made[-1]
+
+    first = app_singleton(app, "thing", make)
+    assert app_singleton(app, "thing", make) is first
+    assert app.state.thing is first
+    assert len(made) == 1
+
+    preset = object()
+    app.state.other = preset
+    assert app_singleton(app, "other", make) is preset
+    assert len(made) == 1
+
+
+async def test_keyed_locks_give_one_lock_per_key() -> None:
+    locks = KeyedLocks[str](4)
+    assert locks.lock("a") is locks.lock("a")
+    assert locks.lock("a") is not locks.lock("b")
+
+
+async def test_keyed_locks_respect_the_bound_dropping_the_least_recently_used() -> None:
+    locks = KeyedLocks[str](3)
+    a = locks.lock("a")
+    for key in ("b", "c", "a", "d"):
+        locks.lock(key)
+    assert len(locks) == 3
+    assert locks.lock("a") is a  # used again after "b", so "b" went first
+    first_b = locks.lock("b")
+    assert len(locks) == 3
+    assert locks.lock("b") is first_b
+
+
+async def test_keyed_locks_never_drop_a_held_lock() -> None:
+    locks = KeyedLocks[str](2)
+    held = locks.lock("held")
+    async with held:
+        for i in range(10):
+            locks.lock(str(i))
+            assert len(locks) <= 2
+        assert locks.lock("held") is held
+        others = [locks.lock("x"), locks.lock("y")]
+        assert all(not lock.locked() for lock in others)
+        assert len(locks) == 2  # the held lock stays; idle ones go to keep the bound
+    async with locks.lock("x"), locks.lock("y"):
+        locks.lock("z")
+        assert len(locks) == 3  # past the bound only while more than it are held

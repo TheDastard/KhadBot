@@ -24,9 +24,8 @@ from typing import Annotated, Any, get_args
 from fastapi import APIRouter, Depends, Query, Request
 
 from khadbot.api.cache_headers import etag_response, memo_by_identity
-from khadbot.api.deps import readable_report
+from khadbot.api.deps import Ctx, readable_report
 from khadbot.api.responses import bad_request, behind_access_check
-from khadbot.api.routes import Ctx
 from khadbot.api.schemas import (
     CooldownList,
     CooldownName,

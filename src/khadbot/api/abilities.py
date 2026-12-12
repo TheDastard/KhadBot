@@ -18,9 +18,8 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 
-from khadbot.api.deps import readable_report
+from khadbot.api.deps import Ctx, readable_report
 from khadbot.api.responses import bad_request, behind_access_check
-from khadbot.api.routes import Ctx
 from khadbot.api.schemas import AbilityIcon, ReportAbilities
 
 _ICON_NAME = re.compile(r"[a-z0-9_-]{1,100}")

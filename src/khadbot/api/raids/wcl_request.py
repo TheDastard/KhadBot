@@ -19,7 +19,7 @@ from typing import Any, Literal, NamedTuple
 from fastapi import Request
 
 from khadbot.api.budget import reserve_or_wait
-from khadbot.api.deps import auth_service
+from khadbot.api.deps import app_singleton, auth_service
 from khadbot.api.views import ApiError
 from khadbot.auth.clock import Clock
 from khadbot.auth.errors import WclSignInRequiredError
@@ -36,11 +36,7 @@ RATE_LIMITED_WAIT_S = 60.0  # what a client is told when WCL itself refused and 
 
 
 def get_search_config(request: Request) -> SearchConfig:
-    config: SearchConfig | None = getattr(request.app.state, "search_config", None)
-    if config is None:
-        config = SearchConfig()
-        request.app.state.search_config = config
-    return config
+    return app_singleton(request.app, "search_config", SearchConfig)
 
 
 # ---------------------------------------------------------------------------

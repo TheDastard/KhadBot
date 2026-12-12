@@ -1,8 +1,17 @@
 """
 api/deps.py
 
-The request dependencies that tie the dashboard routes to sign-in and report access, and the report directory behind
-``GET /v1/reports``.
+The request dependencies the routes share: the API context, the clock, sign-in and report access, and the report
+directory behind ``GET /v1/reports``; and the per-app state they keep on ``app.state``.
+
+- ``Ctx`` is the ``ApiContext`` the app was built with (``app.state.ctx``).
+- ``Now`` is the clock the report lookup and searches read the time from: ``app.state.lookup_clock`` when a caller
+  set one (tests), else ``auth.clock.utc_now``.
+- ``app_singleton`` builds an ``app.state`` attribute on first use (the budget manager, the lookup and search
+  settings, the search memos); ``KeyedLocks`` is a bounded table of a lock per key, so concurrent requests for one
+  thing share one WCL request (the report lookup and the searches each keep their own table).
+
+The WCL budget dependency (``Budget``) lives in ``budget.py``, which imports the sign-in routes.
 
 The API mounts the sign-in service (``create_app(auth=...)``); then
 
@@ -20,13 +29,16 @@ inside the dependencies.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import asyncio
+from collections import OrderedDict
+from collections.abc import Callable, Hashable
 from typing import TYPE_CHECKING, Annotated, Protocol
 
-from fastapi import Depends, Request
+from fastapi import Depends, FastAPI, Request
 
 from khadbot.api.schemas import GroupInfo, ReportInfo, ReportList
-from khadbot.api.views import difficulty_name
+from khadbot.api.views import ApiContext, difficulty_name
+from khadbot.auth.clock import Clock, utc_now
 from khadbot.auth.errors import NotSignedInError
 from khadbot.auth.store import AccessRecord, AccessVia, User
 from khadbot.encounter.evidence import UnresolvableRef, parse_ref
@@ -36,6 +48,81 @@ if TYPE_CHECKING:
 
     from khadbot.auth.service import AuthService
     from khadbot.db.queries import UserReportRow
+
+# ---------------------------------------------------------------------------
+# Per-app state
+# ---------------------------------------------------------------------------
+
+
+def app_singleton[T](app: FastAPI, name: str, make: Callable[[], T]) -> T:
+    """
+    ``app.state.<name>``, built with ``make()`` and stored there on first use.
+
+    Args:
+        app: The app (``request.app`` in a dependency).
+        name: The ``app.state`` attribute; a caller (a test) may have set it already.
+        make: Builds the value while the attribute is missing or None.
+
+    Returns:
+        The stored value.
+    """
+    value: T | None = getattr(app.state, name, None)
+    if value is None:
+        value = make()
+        setattr(app.state, name, value)
+    return value
+
+
+class KeyedLocks[K: Hashable]:
+    """
+    A lock per key, so concurrent requests for one thing take turns (the second then finds the first's answer).
+
+    At most ``max_size`` locks are kept: past that, the least recently used locks nobody holds are dropped. A held
+    lock is never dropped, so the table outgrows the bound only while more than ``max_size`` locks are held.
+
+    Args:
+        max_size: How many locks to keep.
+    """
+
+    def __init__(self, max_size: int) -> None:
+        self.max_size = max_size
+        self._locks: OrderedDict[K, asyncio.Lock] = OrderedDict()
+
+    def __len__(self) -> int:
+        return len(self._locks)
+
+    def lock(self, key: K) -> asyncio.Lock:
+        """The lock for ``key``: the same one for as long as anyone holds it."""
+        lock = self._locks.get(key)
+        if lock is None:
+            lock = self._locks[key] = asyncio.Lock()
+        self._locks.move_to_end(key)
+        excess = len(self._locks) - self.max_size
+        if excess > 0:
+            idle = [k for k, held in self._locks.items() if k != key and not held.locked()]
+            for k in idle[:excess]:
+                del self._locks[k]
+        return lock
+
+
+# ---------------------------------------------------------------------------
+# Context and clock
+# ---------------------------------------------------------------------------
+
+
+def get_context(request: Request) -> ApiContext:
+    ctx: ApiContext = request.app.state.ctx
+    return ctx
+
+
+def get_clock(request: Request) -> Clock:
+    """The clock a caller (a test) set on ``app.state.lookup_clock``, else the real one, which is not stored."""
+    clock: Clock | None = getattr(request.app.state, "lookup_clock", None)
+    return clock if clock is not None else utc_now
+
+
+Ctx = Annotated[ApiContext, Depends(get_context)]
+Now = Annotated[Clock, Depends(get_clock)]
 
 # ---------------------------------------------------------------------------
 # Who is calling

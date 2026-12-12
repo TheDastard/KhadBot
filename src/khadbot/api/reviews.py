@@ -29,10 +29,9 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 
 from khadbot import llm_factory
-from khadbot.api.deps import Caller, SignedIn, csrf, readable_report
+from khadbot.api.deps import Caller, Ctx, SignedIn, csrf, readable_report
 from khadbot.api.jobs import Queue, job_view, request_eta
 from khadbot.api.responses import CSRF_FAILED, bad_request, behind_access_check
-from khadbot.api.routes import Ctx
 from khadbot.api.schemas import (
     ErrorBody,
     QuotaExceededBody,

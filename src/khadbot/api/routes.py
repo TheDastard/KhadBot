@@ -20,7 +20,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from khadbot.api.deps import Caller, Directory, readable_ref, readable_report
+from khadbot.api.deps import Caller, Ctx, Directory, readable_ref, readable_report
 from khadbot.api.night import build_night, build_report_detail
 from khadbot.api.responses import bad_request, behind_access_check
 from khadbot.api.schemas import (
@@ -35,7 +35,6 @@ from khadbot.api.schemas import (
     ReportList,
 )
 from khadbot.api.views import (
-    ApiContext,
     ApiError,
     cached_findings,
     events_page,
@@ -48,13 +47,6 @@ from khadbot.encounter.models import PullDigest
 REPORT_CAP = 200
 FINDINGS_CAP = 50
 
-
-def get_context(request: Request) -> ApiContext:
-    ctx: ApiContext = request.app.state.ctx
-    return ctx
-
-
-Ctx = Annotated[ApiContext, Depends(get_context)]
 
 _NOT_FOUND = behind_access_check("Report or pull not ingested, or a report the caller cannot read")
 _GATE = [Depends(readable_report)]

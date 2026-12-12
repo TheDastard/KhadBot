@@ -37,12 +37,9 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from khadbot.api.budget import budget_response, get_budget
-from khadbot.api.deps import Caller
-from khadbot.api.raids.lookup import (
-    get_clock,
-    get_lookup_config,
-)
+from khadbot.api.budget import Budget, budget_response
+from khadbot.api.deps import Caller, Ctx, Now
+from khadbot.api.raids.lookup import LookupSettings
 from khadbot.api.raids.nights import build_nights, character_actor_ids, only_pulls_of
 from khadbot.api.raids.search_cache import (
     Store,
@@ -58,7 +55,6 @@ from khadbot.api.raids.search_cache import (
 from khadbot.api.raids.servers import check_server, get_server_list
 from khadbot.api.raids.wcl_request import BudgetWaitError, GraphQLAnswerError, get_search_config, wcl_request
 from khadbot.api.responses import WCL_LOOKUP_ERRORS
-from khadbot.api.routes import get_context
 from khadbot.api.schemas import (
     CharacterSearch,
     ErrorBody,
@@ -70,7 +66,7 @@ from khadbot.api.schemas import (
 from khadbot.api.views import ApiContext, ApiError
 from khadbot.auth.clock import Clock
 from khadbot.auth.store import User
-from khadbot.config import LookupConfig, SearchConfig
+from khadbot.config import SearchConfig
 from khadbot.jobs.budget_store import BudgetManager
 from khadbot.wcl.search import (
     CHARACTER_QUERY,
@@ -91,12 +87,8 @@ from khadbot.wcl.search import (
     parse_guild_source,
 )
 
-Settings = Annotated[SearchConfig, Depends(get_search_config)]
+SearchSettings = Annotated[SearchConfig, Depends(get_search_config)]
 Servers = Annotated["tuple[Region, ...]", Depends(get_server_list)]
-Lookup = Annotated[LookupConfig, Depends(get_lookup_config)]
-Now = Annotated[Clock, Depends(get_clock)]
-Ctx = Annotated[ApiContext, Depends(get_context)]
-Budget = Annotated[BudgetManager, Depends(get_budget)]
 
 
 def _source(region: str | None, server: str | None, name: str | None, url: str | None = None) -> GuildSource:
@@ -272,9 +264,9 @@ async def search_guild(
     user: Caller,
     ctx: Ctx,
     budget: Budget,
-    config: Settings,
+    config: SearchSettings,
     servers: Servers,
-    lookup: Lookup,
+    lookup: LookupSettings,
     now: Now,
     region: Slug = None,
     server: Slug = None,
@@ -330,9 +322,9 @@ async def search_character(
     user: Caller,
     ctx: Ctx,
     budget: Budget,
-    config: Settings,
+    config: SearchSettings,
     servers: Servers,
-    lookup: Lookup,
+    lookup: LookupSettings,
     now: Now,
     region: Annotated[str, Query(min_length=2, max_length=4)],
     server: Annotated[str, Query(min_length=1, max_length=64)],

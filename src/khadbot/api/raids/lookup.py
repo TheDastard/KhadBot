@@ -26,18 +26,16 @@ The answer comes from the same metadata ingest reads (``GET_REPORT_META``), thro
 from __future__ import annotations
 
 import asyncio
-from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 
-from khadbot.api.budget import budget_response, get_budget
-from khadbot.api.deps import Caller, require_readable
+from khadbot.api.budget import Budget, budget_response
+from khadbot.api.deps import Caller, Ctx, KeyedLocks, Now, app_singleton, require_readable
 from khadbot.api.raids.wcl_request import BudgetWaitError, wcl_request
 from khadbot.api.responses import WCL_LOOKUP_ERRORS
-from khadbot.api.routes import get_context
 from khadbot.api.schemas import (
     DifficultyName,
     ErrorBody,
@@ -47,7 +45,7 @@ from khadbot.api.schemas import (
     ReportLookup,
 )
 from khadbot.api.views import ApiContext, ApiError, boss_pulls, difficulty_name, group_pulls
-from khadbot.auth.clock import Clock, utc_now
+from khadbot.auth.clock import Clock
 from khadbot.auth.store import User
 from khadbot.config import LookupConfig
 from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY, FETCHED_WITH_KEY, RawPageCache
@@ -60,43 +58,21 @@ NOT_FOUND_MESSAGE = "Report not found or not shared with your Warcraft Logs acco
 MAX_LOCKS = 256
 
 # ---------------------------------------------------------------------------
-# Settings, clock and locks
+# Settings and locks
 # ---------------------------------------------------------------------------
 
 
 def get_lookup_config(request: Request) -> LookupConfig:
-    config: LookupConfig | None = getattr(request.app.state, "lookup_config", None)
-    if config is None:
-        config = LookupConfig()
-        request.app.state.lookup_config = config
-    return config
-
-
-def get_clock(request: Request) -> Clock:
-    clock: Clock | None = getattr(request.app.state, "lookup_clock", None)
-    return clock if clock is not None else utc_now
+    return app_singleton(request.app, "lookup_config", LookupConfig)
 
 
 def _lock_for(request: Request, code: str) -> asyncio.Lock:
     """The lock that makes concurrent lookups of one report share a fetch. Least recently used ones are dropped."""
-    locks: OrderedDict[str, asyncio.Lock] | None = getattr(request.app.state, "lookup_locks", None)
-    if locks is None:
-        locks = OrderedDict()
-        request.app.state.lookup_locks = locks
-    lock = locks.setdefault(code, asyncio.Lock())
-    locks.move_to_end(code)
-    while len(locks) > MAX_LOCKS:
-        oldest = next(iter(locks))
-        if locks[oldest].locked():
-            break
-        del locks[oldest]
-    return lock
+    locks: KeyedLocks[str] = app_singleton(request.app, "lookup_locks", lambda: KeyedLocks[str](MAX_LOCKS))
+    return locks.lock(code)
 
 
-Settings = Annotated[LookupConfig, Depends(get_lookup_config)]
-Now = Annotated[Clock, Depends(get_clock)]
-Ctx = Annotated[ApiContext, Depends(get_context)]
-Budget = Annotated[BudgetManager, Depends(get_budget)]
+LookupSettings = Annotated[LookupConfig, Depends(get_lookup_config)]
 
 # ---------------------------------------------------------------------------
 # Cached metadata
@@ -297,7 +273,7 @@ async def lookup_report(
     user: Caller,
     ctx: Ctx,
     budget: Budget,
-    config: Settings,
+    config: LookupSettings,
     now: Now,
     source: Annotated[str, Query(min_length=1, max_length=500, description="A report code or warcraftlogs.com URL")],
 ) -> Any:

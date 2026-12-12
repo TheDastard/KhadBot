@@ -5,7 +5,9 @@ api/budget.py
 left and the current wait. Hosted only: ``create_app`` mounts this router with the sign-in routes.
 
 The budget manager comes from ``app.state.budget`` when a caller set one (tests), else it is built once from the
-configuration (``jobs.budget_store.build_budget_manager``).
+configuration (``jobs.budget_store.build_budget_manager``). ``Budget`` is the route dependency on it, shared by
+every route that spends WCL points; it lives here rather than in ``deps.py`` because this module imports the sign-in
+routes.
 
 ``AccessCheckBudget`` is the budget as the report access check uses it: ``create_app`` gives it to the sign-in
 service, so an access check that has to ask WCL reserves its point first.
@@ -27,6 +29,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
+from khadbot.api.deps import app_singleton
 from khadbot.api.responses import NOT_SIGNED_IN
 from khadbot.api.schemas import AllowanceView, BudgetResponse, BudgetWaitBody
 from khadbot.auth.errors import AccessBudgetError
@@ -131,11 +134,7 @@ class AccessCheckBudget:
 
 def app_budget(app: FastAPI) -> BudgetManager:
     """The app's budget manager, built on first use (tests put their own on ``app.state.budget``)."""
-    manager: BudgetManager | None = getattr(app.state, "budget", None)
-    if manager is None:
-        manager = build_budget_manager()
-        app.state.budget = manager
-    return manager
+    return app_singleton(app, "budget", build_budget_manager)
 
 
 # ---------------------------------------------------------------------------
@@ -186,6 +185,7 @@ async def budget(user: CurrentUser, auth: Auth, manager: Budget, response: Respo
 __all__ = [
     "AccessCheckBudget",
     "AllowanceView",
+    "Budget",
     "BudgetResponse",
     "app_budget",
     "get_budget",
