@@ -1,0 +1,206 @@
+"""
+scripts/data/build_cooldown_builds.py
+
+Generate config/registries/cooldown_builds.yaml from SimulationCraft's client data: for every spell in the three
+cooldown files, its base cooldown and charges, the talents that teach it, the specs that have it without one, and
+every talent, set bonus and class or spec spell that changes its cooldown or charges.
+
+    uv run python scripts/data/build_cooldown_builds.py --fetch 920d7abf0b8f3ad9374e6cdcf6dcee674df866f0
+    uv run python scripts/data/build_cooldown_builds.py --simc-dir path/to/simc/<commit>
+
+--fetch downloads SimC's tables and data_enums.hh at that branch, tag or commit into
+$KHADBOT_DATA_DIR/simc/<commit>/ (once per commit); pass a commit, so the file names the data it came from.
+--simc-dir reads a directory holding the same files. Either way the codes in khadbot.simc.codes are checked
+against that data_enums.hh first, and the script stops on any mismatch. The format is in
+docs/encounter/cooldown-registries.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+from pathlib import Path
+from typing import Any
+
+import yaml
+from dotenv import load_dotenv
+
+from khadbot.config import get_config
+from khadbot.encounter.config_files import (
+    DEFAULT_COOLDOWN_BUILDS_PATH,
+    DEFAULT_DEFENSIVE_COOLDOWNS_PATH,
+    DEFAULT_OFFENSIVE_COOLDOWNS_PATH,
+    DEFAULT_UTILITY_COOLDOWNS_PATH,
+    CooldownCategory,
+    CooldownRegistry,
+    load_cooldowns,
+    parse_cooldown_builds,
+)
+from khadbot.simc import codes
+from khadbot.simc.client_data import CLASS_NAMES, ClientData, load_client_data
+from khadbot.simc.fetch import ENUM_HEADER, fetch_tables
+from khadbot.simc.modifiers import Modifier, cooldown_hasted, cooldown_modifiers, spell_class
+
+_COMMIT = re.compile(r"^[0-9a-f]{40}$")
+_CLASS_IDS = {name: class_id for class_id, name in CLASS_NAMES.items()}
+
+# ---------------------------------------------------------------------------
+# Building
+# ---------------------------------------------------------------------------
+
+
+def _number(value: float) -> int | float:
+    return int(value) if float(value).is_integer() else value
+
+
+def _modifier_row(data: ClientData, m: Modifier) -> dict[str, Any]:
+    t = m.touch
+    row: dict[str, Any] = {
+        "spell_id": t.source_spell_id,
+        "name": data.spells[t.source_spell_id].name,
+        "source": m.source,
+    }
+    if m.source == "talent":
+        row["node_entry"] = m.node_entry
+        if m.max_ranks and m.max_ranks > 1:
+            row["ranks"] = m.max_ranks
+    if m.source == "set":
+        row["set_id"], row["pieces"] = m.set_id, m.pieces
+    if m.spec_ids:
+        row["spec_ids"] = list(m.spec_ids)
+    row["via"], row["kind"] = t.via, t.kind
+    if t.value is not None:
+        row["value"] = _number(t.value)
+    row["proc"] = t.proc
+    if t.effect_spell_id != t.source_spell_id:
+        row["effect_spell_id"] = t.effect_spell_id
+    return row
+
+
+def _sort_key(row: dict[str, Any]) -> tuple[Any, ...]:
+    return (
+        ("talent", "set", "baseline").index(row["source"]),
+        row.get("node_entry") or row.get("set_id") or 0,
+        row.get("pieces") or 0,
+        row["spell_id"],
+        row.get("spec_ids", []),
+        row.get("effect_spell_id") or 0,
+        row["kind"],
+        row.get("value") or 0,
+    )
+
+
+def build_entry(
+    data: ClientData, category: CooldownCategory, spell_id: int, name: str, class_name: str, cast_ids: list[int]
+) -> dict[str, Any]:
+    """One spell's row; ``cast_ids`` are the other IDs its casts are logged under, whose modifiers count too."""
+    ids = [spell_id, *cast_ids]
+    class_id = spell_class(data, spell_id) or _CLASS_IDS.get(class_name)
+    spell = data.spells.get(spell_id)
+    rows: dict[tuple[Any, ...], dict[str, Any]] = {}
+    hasted: bool | None = None
+    if class_id is not None:
+        for target in ids:
+            for m in cooldown_modifiers(data, target, class_id):
+                if m.touch.source_spell_id in ids:  # one of the entry's own IDs, not a modifier of it
+                    continue
+                row = _modifier_row(data, m)
+                rows.setdefault(tuple(sorted((k, str(v)) for k, v in row.items())), row)
+        hasted = cooldown_hasted(data, spell_id, class_id)
+    baseline: list[int] | None = None
+    for target in ids:
+        if target in data.baseline_spells:
+            specs = data.baseline_spells[target][1]
+            baseline = [] if not specs or baseline == [] else sorted(set(baseline or []) | specs)
+    return {
+        "spell_id": spell_id,
+        "name": name,
+        "category": category,
+        "class": class_name,
+        "cooldown_ms": max(spell.cooldown_ms, spell.category_cooldown_ms) if spell else None,
+        "charge_cooldown_ms": spell.charge_cooldown_ms if spell else None,
+        "charges": max(spell.charges, 1) if spell else None,
+        "hasted": hasted,
+        "talents": sorted({t.node_entry for t in data.traits if t.spell_id in ids or t.overridden_by in ids}),
+        "replaced_by": sorted({t.node_entry for t in data.traits if t.replaces in ids}),
+        "baseline_spec_ids": baseline,
+        "modifiers": sorted(rows.values(), key=_sort_key),
+    }
+
+
+def build_file(data: ClientData, registries: list[CooldownRegistry], commit: str) -> dict[str, Any]:
+    """The whole file's data, spells sorted by ID."""
+    spells = [
+        build_entry(data, r.category, c.spell_id, c.name, c.class_name, c.cast_spell_ids)
+        for r in registries
+        for c in r.cooldowns
+    ]
+    return {"simc_commit": commit, "wow_build": data.build, "spells": sorted(spells, key=lambda s: s["spell_id"])}
+
+
+def header(commit: str, build: str) -> str:
+    return (
+        "# Generated by scripts/data/build_cooldown_builds.py; do not edit. Regenerate:\n"
+        f"#   uv run python scripts/data/build_cooldown_builds.py --fetch {commit}\n"
+        f"# From SimC commit {commit} (WoW build {build}).\n"
+        "# Format: docs/encounter/cooldown-registries.md. Values are SimC's client data, before modifiers and\n"
+        "# unverified in game; a modifier with proc: true can't be valued exactly.\n"
+    )
+
+
+def summary(file: dict[str, Any]) -> str:
+    mods = [m for s in file["spells"] for m in s["modifiers"]]
+    proc = sum(m["proc"] for m in mods)
+    return (
+        f"{len(file['spells'])} spells ({sum(s['cooldown_ms'] is None for s in file['spells'])} not in the data), "
+        f"{len(mods)} modifiers: {len(mods) - proc} static, {proc} proc"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--fetch", metavar="REF", help="SimC branch, tag or commit to download (pass a commit)")
+    source.add_argument("--simc-dir", type=Path, help="Directory holding SimC's tables and data_enums.hh")
+    parser.add_argument("--commit", help="The SimC commit --simc-dir holds (default: the directory's name)")
+    parser.add_argument("--defensive", type=Path, default=DEFAULT_DEFENSIVE_COOLDOWNS_PATH)
+    parser.add_argument("--offensive", type=Path, default=DEFAULT_OFFENSIVE_COOLDOWNS_PATH)
+    parser.add_argument("--utility", type=Path, default=DEFAULT_UTILITY_COOLDOWNS_PATH)
+    parser.add_argument("--out", type=Path, default=DEFAULT_COOLDOWN_BUILDS_PATH)
+    args = parser.parse_args()
+    load_dotenv()
+
+    if args.fetch:
+        root = Path(get_config().encounter.data_dir) / "simc"
+        simc_dir, commit = fetch_tables(args.fetch, root, progress=lambda name: print(f"downloading {name}"))
+    else:
+        simc_dir, commit = args.simc_dir, args.commit or args.simc_dir.resolve().name
+    if not _COMMIT.match(commit):
+        raise SystemExit(f"{commit!r} is not a SimC commit; pass --commit")
+    problems = codes.check_codes((simc_dir / ENUM_HEADER).read_text(encoding="utf-8"))
+    if problems:
+        raise SystemExit("khadbot.simc.codes disagrees with data_enums.hh:\n" + "\n".join(problems))
+
+    data = load_client_data(simc_dir)
+    registries = [
+        load_cooldowns("defensive", args.defensive),
+        load_cooldowns("offensive", args.offensive),
+        load_cooldowns("utility", args.utility),
+    ]
+    file = build_file(data, registries, commit)
+    parse_cooldown_builds(file, registries)  # what the loader will read back
+    args.out.write_text(
+        header(commit, data.build) + yaml.safe_dump(file, sort_keys=False, allow_unicode=True, width=120),
+        encoding="utf-8",
+    )
+    print(summary(file))
+    print(f"wrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()

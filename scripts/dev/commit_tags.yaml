@@ -35,12 +35,14 @@ tags:
           - src/khadbot/encounter/records_store.py
           - tests/unit/encounter/ingest/**
       config:
-        description: Encounter-file and cooldown-registry formats and loaders, and the registry builder
+        description: Encounter-file and cooldown-registry formats and loaders, and the registry builders
         paths:
           - src/khadbot/encounter/config_files.py
           - src/khadbot/encounter/registry_candidates.py
           - config/registries/**
           - scripts/data/build_registries.py
+          - scripts/data/build_cooldown_builds.py
+          - tests/unit/scripts/data/test_build_cooldown_builds.py
       annotate:
         description: Phase detection, annotation, failure rules and blame
         paths:

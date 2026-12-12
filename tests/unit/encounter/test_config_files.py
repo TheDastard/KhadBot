@@ -30,17 +30,20 @@ from khadbot.encounter.config_files import (
     EncounterFile,
     check_cooldown_ids,
     clear_config_cache,
+    cooldown_builds_hash,
     cooldowns_hash,
     encfile_hash,
     encounter_relpath,
     fetch_filter_inputs,
     friendly_damage_hash,
     load_all_encounters,
+    load_cooldown_builds,
     load_cooldowns,
     load_encounter,
     load_encounter_file,
     load_encounter_view,
     load_friendly_damage,
+    parse_cooldown_builds,
     parse_cooldowns,
     parse_encounter,
     parse_friendly_damage,
@@ -1241,3 +1244,118 @@ class TestLoadCache:
     @pytest.mark.skipif(not yaml.__with_libyaml__, reason="PyYAML was built without libyaml")
     def test_the_c_loader_is_used_when_available(self):
         assert config_files._SAFE_LOADER is yaml.CSafeLoader
+
+
+# ===========================================================================
+# Cooldown builds
+# ===========================================================================
+
+
+def _builds(**entry: object) -> dict[str, object]:
+    modifier = {
+        "spell_id": 900402,
+        "name": "Shorter",
+        "source": "talent",
+        "node_entry": 1001,
+        "via": "family",
+        "kind": "cooldown_flat_ms",
+        "value": -60000,
+        "proc": False,
+    }
+    row = {
+        "spell_id": 900401,
+        "name": "X",
+        "category": "defensive",
+        "class": "Mage",
+        "cooldown_ms": 180000,
+        "charge_cooldown_ms": 0,
+        "charges": 1,
+        "hasted": False,
+        "talents": [1000],
+        "modifiers": [modifier],
+        **entry,
+    }
+    return {"simc_commit": "c" * 40, "wow_build": "12.1.7.71401", "spells": [row]}
+
+
+class TestCooldownBuilds:
+    @pytest.fixture
+    def registries(self):
+        return [parse_cooldowns(_cooldown_file("defensive"), "defensive")]
+
+    def test_default_file_loads_against_the_cooldown_files(self):
+        builds = load_cooldown_builds()
+        assert builds.wow_build == "12.1.7.71401"
+        ids = {c.spell_id for cat in ("defensive", "offensive", "utility") for c in load_cooldowns(cat).cooldowns}
+        assert {s.spell_id for s in builds.spells} == ids
+        assert [s.spell_id for s in builds.spells] == sorted(ids)
+
+    def test_rallying_cry_is_taught_by_its_talent(self):
+        """Hand-checked against SimC's trait_data.inc: node entry 112188 teaches Rallying Cry (97462)."""
+        rally = load_cooldown_builds().get(97462)
+        assert rally is not None
+        assert (rally.name, rally.category, rally.class_name) == ("Rallying Cry", "defensive", "Warrior")
+        assert (rally.cooldown_ms, rally.charges, rally.base_recovery_ms) == (180000, 1, 180000)
+        assert rally.talents == [112188]
+        assert rally.baseline_spec_ids is None
+
+    def test_shield_wall_modifiers_are_hand_checked(self):
+        """Defender's Aegis: one more charge and 60 s off; Anger Management's reduction is scripted."""
+        wall = load_cooldown_builds().get(871)
+        assert wall is not None
+        by_source = {(m.spell_id, m.kind): m for m in wall.modifiers}
+        aegis = by_source[(397103, "charges")]
+        assert (aegis.source, aegis.node_entry, aegis.value, aegis.proc) == ("talent", 112174, 1, False)
+        assert by_source[(397103, "charge_cooldown_flat_ms")].value == -60000
+        anger = by_source[(152278, "other")]
+        assert (anger.via, anger.proc) == ("description", True)
+
+    def test_parse_checks_against_the_registries(self, registries):
+        builds = parse_cooldown_builds(_builds(), registries)
+        entry = builds.spells[0]
+        assert entry.modifiers[0].value == -60000
+        assert cooldown_builds_hash(builds) == cooldown_builds_hash(parse_cooldown_builds(_builds(), registries))
+
+    def test_a_spell_in_no_cooldown_file_fails(self, registries):
+        with pytest.raises(ConfigurationError, match="spell 900499 .* is in no cooldown file"):
+            parse_cooldown_builds(_builds(spell_id=900499), registries)
+
+    def test_a_spell_under_the_wrong_category_fails(self, registries):
+        with pytest.raises(ConfigurationError, match="offensive here and in the defensive file"):
+            parse_cooldown_builds(_builds(category="offensive"), registries)
+
+    def test_duplicate_spells_fail(self, registries):
+        data = _builds()
+        data["spells"] = [*data["spells"], *data["spells"]]  # type: ignore[misc]
+        with pytest.raises(ConfigurationError, match="duplicate spell_id 900401"):
+            parse_cooldown_builds(data, registries)
+
+    @pytest.mark.parametrize(
+        ("change", "match"),
+        [
+            ({"node_entry": None}, "a talent names node_entry"),
+            ({"source": "set"}, "a talent names node_entry, a set set_id and pieces"),
+            ({"value": None}, "cooldown_flat_ms needs a value"),
+            ({"kind": "other", "value": None}, "a other modifier is always a proc"),
+            ({"via": "rumour"}, "via"),
+        ],
+        ids=["talent without node", "set without set", "exact without value", "other not proc", "unknown via"],
+    )
+    def test_bad_modifiers_fail(self, registries, change, match):
+        data = _builds()
+        data["spells"][0]["modifiers"][0].update(change)  # type: ignore[index]
+        with pytest.raises(ConfigurationError, match=match):
+            parse_cooldown_builds(data, registries)
+
+    def test_load_reads_a_path(self, tmp_path, registries):
+        path = tmp_path / "cooldown_builds.yaml"
+        path.write_text(yaml.safe_dump(_builds()), encoding="utf-8")
+        assert load_cooldown_builds(path, registries).spells[0].spell_id == 900401
+
+    def test_base_recovery_follows_charges(self, registries):
+        charged = parse_cooldown_builds(_builds(cooldown_ms=1500, charge_cooldown_ms=90000, charges=2), registries)
+        assert charged.spells[0].base_recovery_ms == 90000
+        missing = parse_cooldown_builds(
+            _builds(cooldown_ms=None, charge_cooldown_ms=None, charges=None, hasted=None), registries
+        )
+        assert missing.spells[0].base_recovery_ms is None

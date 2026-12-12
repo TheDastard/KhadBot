@@ -5,6 +5,7 @@ Authored configuration for encounter review:
 
     config/registries/defensive_cooldowns.yaml                                → CooldownRegistry
     config/registries/friendly_damage.yaml                                    → FriendlyDamageRegistry
+    config/registries/cooldown_builds.yaml (generated from SimC)              → CooldownBuilds
     config/encounters/<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml → EncounterFile
 
 All are validated with Pydantic and fail fast with ``ConfigurationError``. Each has a
@@ -51,6 +52,7 @@ _CONFIG_ROOT = Path(__file__).resolve().parents[3] / "config"
 DEFAULT_DEFENSIVE_COOLDOWNS_PATH = _CONFIG_ROOT / "registries" / "defensive_cooldowns.yaml"
 DEFAULT_OFFENSIVE_COOLDOWNS_PATH = _CONFIG_ROOT / "registries" / "offensive_cooldowns.yaml"
 DEFAULT_UTILITY_COOLDOWNS_PATH = _CONFIG_ROOT / "registries" / "utility_cooldowns.yaml"
+DEFAULT_COOLDOWN_BUILDS_PATH = _CONFIG_ROOT / "registries" / "cooldown_builds.yaml"
 DEFAULT_FRIENDLY_DAMAGE_PATH = _CONFIG_ROOT / "registries" / "friendly_damage.yaml"
 DEFAULT_ENCOUNTER_ROOT = _CONFIG_ROOT / "encounters"
 
@@ -203,6 +205,112 @@ class CooldownRegistry(_Strict):
     def all_ids(self) -> set[int]:
         """Every ID the file names: each entry's spell_id, cast IDs and aura IDs."""
         return {i for c in self.cooldowns for i in (c.spell_id, *c.cast_spell_ids, *c.aura_spell_ids)}
+
+
+# ---------------------------------------------------------------------------
+# Cooldown builds
+# ---------------------------------------------------------------------------
+
+# What a modifier changes: the cooldown by milliseconds or percent, the charges, the charge cooldown by milliseconds
+# or percent (static, exact values); ``hasted`` makes the cooldown scale with haste; ``other`` is an effect the data
+# can't value (scripted, dummy, trigger, reset).
+CooldownModifierKind = Literal[
+    "cooldown_flat_ms",
+    "cooldown_pct",
+    "charges",
+    "charge_cooldown_flat_ms",
+    "charge_cooldown_pct",
+    "hasted",
+    "other",
+]
+_EXACT_KINDS: frozenset[str] = frozenset(
+    {"cooldown_flat_ms", "cooldown_pct", "charges", "charge_cooldown_flat_ms", "charge_cooldown_pct"}
+)
+
+
+class CooldownModifier(_Strict):
+    """One effect of a talent, set bonus or class or spec spell that touches a cooldown (docs/encounter/cooldown-registries.md)."""
+
+    spell_id: int
+    name: str
+    source: Literal["talent", "set", "baseline"]
+    node_entry: int | None = None  # talent
+    ranks: int | None = None  # talent with more than one rank
+    set_id: int | None = None  # set
+    pieces: int | None = None  # set
+    spec_ids: list[int] = Field(default_factory=list)  # empty: every spec of the class
+    via: Literal["family", "label", "category", "description"]
+    kind: CooldownModifierKind
+    value: float | None = None
+    proc: bool
+    # The spell owning the effect when the source triggers it, rather than the source itself.
+    effect_spell_id: int | None = None
+
+    @model_validator(mode="after")
+    def _source_fields_and_value_fit(self) -> CooldownModifier:
+        talent, bonus = self.node_entry is not None, self.set_id is not None and self.pieces is not None
+        if (self.source == "talent") != talent or (self.source == "set") != bonus:
+            raise ValueError(f"modifier {self.spell_id}: a talent names node_entry, a set set_id and pieces")
+        if self.kind in _EXACT_KINDS and self.value is None:
+            raise ValueError(f"modifier {self.spell_id}: {self.kind} needs a value")
+        if self.kind not in _EXACT_KINDS and not self.proc:
+            raise ValueError(f"modifier {self.spell_id}: a {self.kind} modifier is always a proc")
+        return self
+
+
+class CooldownBuild(_Strict):
+    """One cooldown's base values, who has it, and what changes it."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+
+    spell_id: int
+    name: str
+    category: CooldownCategory
+    class_name: str = Field(alias="class")
+    # The spell's cooldown, its charge cooldown (0 without a charge category) and its charges, before modifiers;
+    # None when the spell is missing from the game data. ``cooldown_*`` modifiers change the first, ``charge_*``
+    # ones the other two.
+    cooldown_ms: int | None
+    charge_cooldown_ms: int | None
+    charges: int | None
+    # Whether a class or spec spell makes the cooldown scale with haste; None when the data can't tell.
+    hasted: bool | None
+    # Talent node entries (CombatantInfo talentTree IDs) whose talent teaches the spell.
+    talents: list[int] = Field(default_factory=list)
+    # Talent node entries whose talent replaces the spell with another.
+    replaced_by: list[int] = Field(default_factory=list)
+    # Specs that have the spell without a talent; empty for every spec of the class, None for none.
+    baseline_spec_ids: list[int] | None = None
+    modifiers: list[CooldownModifier] = Field(default_factory=list)
+
+    @property
+    def base_recovery_ms(self) -> int | None:
+        """Time to get one use back before modifiers: the charge cooldown for several charges, else the longer one."""
+        if self.cooldown_ms is None or self.charge_cooldown_ms is None:
+            return None
+        if (self.charges or 1) > 1 and self.charge_cooldown_ms:
+            return self.charge_cooldown_ms
+        return max(self.cooldown_ms, self.charge_cooldown_ms)
+
+
+class CooldownBuilds(_Strict):
+    """``config/registries/cooldown_builds.yaml``, generated from SimC by ``scripts/data/build_cooldown_builds.py``."""
+
+    simc_commit: str
+    wow_build: str
+    spells: list[CooldownBuild]
+
+    @model_validator(mode="after")
+    def _unique_spell_ids(self) -> CooldownBuilds:
+        seen: set[int] = set()
+        for entry in self.spells:
+            if entry.spell_id in seen:
+                raise ValueError(f"duplicate spell_id {entry.spell_id} in cooldown builds")
+            seen.add(entry.spell_id)
+        return self
+
+    def get(self, spell_id: int) -> CooldownBuild | None:
+        return next((s for s in self.spells if s.spell_id == spell_id), None)
 
 
 # ---------------------------------------------------------------------------
@@ -948,6 +1056,39 @@ def check_cooldown_ids(*registries: CooldownRegistry) -> None:
             owner[aura] = registry.category
 
 
+def parse_cooldown_builds(
+    data: object, registries: Sequence[CooldownRegistry], label: str = "cooldown builds"
+) -> CooldownBuilds:
+    """Validate the cooldown-builds file; every spell it names must be in the cooldown file of its category."""
+    try:
+        builds = CooldownBuilds.model_validate(data)
+    except ValidationError as e:
+        raise ConfigurationError(f"Schema validation failed for {label}:\n{e}") from e
+    owner = {c.spell_id: r.category for r in registries for c in r.cooldowns}
+    for entry in builds.spells:
+        if entry.spell_id not in owner:
+            raise ConfigurationError(f"{label}: spell {entry.spell_id} ({entry.name}) is in no cooldown file")
+        if owner[entry.spell_id] != entry.category:
+            raise ConfigurationError(
+                f"{label}: spell {entry.spell_id} is {entry.category} here and in the {owner[entry.spell_id]} file"
+            )
+    return builds
+
+
+def load_cooldown_builds(
+    path: Path | None = None, registries: Sequence[CooldownRegistry] | None = None
+) -> CooldownBuilds:
+    """
+    The cooldown-builds file (``config/registries/cooldown_builds.yaml`` unless ``path`` is given), checked against
+    ``registries`` (the three default cooldown files unless given).
+    """
+    path = Path(path) if path else DEFAULT_COOLDOWN_BUILDS_PATH
+    categories: tuple[CooldownCategory, ...] = ("defensive", "offensive", "utility")
+    regs = list(registries) if registries is not None else [load_cooldowns(c) for c in categories]
+    key = ("cooldown_builds", path.resolve(), tuple(cooldowns_hash(r) for r in regs))
+    return _cached_load(key, path, lambda: parse_cooldown_builds(_read_yaml(path), regs, str(path)))
+
+
 def load_friendly_damage(path: Path | None = None) -> FriendlyDamageRegistry:
     path = Path(path) if path else DEFAULT_FRIENDLY_DAMAGE_PATH
     return _cached_load(("friendly", path.resolve()), path, lambda: parse_friendly_damage(_read_yaml(path), str(path)))
@@ -1059,3 +1200,7 @@ def fetch_filter_inputs(
         "offensive_spell_ids": list(offensive.aura_ids()) if offensive is not None else None,
         "enemy_cast_ids": {eid: enc.ability_ids() for eid, enc in encounters.items()},
     }
+
+
+def cooldown_builds_hash(builds: CooldownBuilds) -> str:
+    return _content_hash(builds)
