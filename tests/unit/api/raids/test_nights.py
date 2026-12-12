@@ -27,10 +27,10 @@ def test_actors_match_by_name_in_any_case_and_only_players():
 
 
 def test_only_pulls_of_recomputes_the_best_pull():
-    def pull(fight, outcome, pct):
+    def pull(fight, outcome, pct, hp=None):
         return LookupPull(
             fight=fight, ordinal=fight, label=f"P{fight}", outcome=outcome, duration_ms=1, boss_pct=pct,
-            boss_hp_pct=None, ready=False,
+            boss_hp_pct=hp, ready=False,
         )  # fmt: skip
 
     night = ReportLookup(
@@ -45,12 +45,12 @@ def test_only_pulls_of_recomputes_the_best_pull():
                 encounter_name="Boss",
                 difficulty=None,
                 difficulty_name=None,
-                pulls=[pull(1, "wipe", 40.0), pull(2, "wipe", 10.0), pull(3, "kill", 0.0)],
+                pulls=[pull(1, "wipe", 10.0, hp=30.0), pull(2, "wipe", 10.0, hp=20.0), pull(3, "kill", 0.0)],
                 best_fight=3,
             )
         ],
     )
     narrowed = only_pulls_of(night, {1, 2}, None)
-    assert narrowed.groups[0].best_fight == 2
+    assert narrowed.groups[0].best_fight == 2  # equal fight %: the lower boss health wins
     assert [p.label for p in narrowed.groups[0].pulls] == ["P1", "P2"]
     assert only_pulls_of(night, {1}, 2).groups == []

@@ -21,7 +21,7 @@ class NightTotals(BaseModel):
 
 
 class BestPull(BaseModel):
-    """The section's first kill, or else its wipe with the lowest boss health (ties: lower fight progress)."""
+    """The section's first kill, else its wipe with the lowest fight % left, then boss health, then the earliest."""
 
     fight: int
     ordinal: int

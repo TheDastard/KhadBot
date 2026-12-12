@@ -156,6 +156,32 @@ def group_pulls[P: _Groupable](pulls: list[P]) -> list[tuple[GroupKey, list[P]]]
     return list(groups.items())
 
 
+class _Rankable(Protocol):
+    @property
+    def kill(self) -> bool: ...
+    @property
+    def boss_pct(self) -> float | None: ...
+    @property
+    def boss_hp_pct(self) -> float | None: ...
+
+
+def best_pull[P: _Rankable](pulls: Sequence[P]) -> P | None:
+    """
+    A group's best pull, from its pulls in time order: the first kill; with no kill, the wipe with the lowest fight %
+    left (``boss_pct``), then the lowest boss health (``boss_hp_pct``), then the earliest. A missing figure ranks after
+    any present one. None without pulls. Every best pull the API names (night summary, lookup, searches) is this one.
+    """
+    kill = next((p for p in pulls if p.kill), None)
+    if kill is not None:
+        return kill
+
+    def key(p: P) -> tuple[float, float]:
+        inf = float("inf")
+        return (inf if p.boss_pct is None else p.boss_pct, inf if p.boss_hp_pct is None else p.boss_hp_pct)
+
+    return min(pulls, key=key, default=None)  # min keeps the first of equals: the earliest pull
+
+
 def boss_pulls(code: str, meta: dict[str, Any]) -> list[Pull]:
     """The boss pulls report metadata lists (trash fights are not pulls), in time order."""
     pulls, _ = parse_report_meta(code, meta)

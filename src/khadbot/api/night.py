@@ -37,6 +37,7 @@ from khadbot.api.schemas import (
 from khadbot.api.views import (
     PULL_CAP,
     ApiError,
+    best_pull,
     difficulty_name,
     findings_stale,
     group_pulls,
@@ -298,20 +299,9 @@ def _first_death_key(r: PullFacts) -> tuple[int | None, str | None] | None:
 
 
 def _best(members: list[tuple[int, PullFacts]]) -> tuple[int, PullFacts] | None:
-    """The first kill; otherwise the wipe with the lowest boss health, ties going to the lower fight progress."""
-    if not members:
-        return None
-    kills = [m for m in members if m[1].kill]
-    if kills:
-        return kills[0]
-
-    def key(m: tuple[int, PullFacts]) -> tuple[float, float, int]:
-        p = m[1]
-        hp = p.boss_hp_pct if p.boss_hp_pct is not None else float("inf")
-        progress = p.boss_pct if p.boss_pct is not None else float("inf")
-        return hp, progress, m[0]
-
-    return min(members, key=key)
+    """The section's best pull with its ordinal, by the API's one rule (``views.best_pull``); members in time order."""
+    best = best_pull([r for _, r in members])
+    return next((m for m in members if m[1] is best), None)
 
 
 def build_section(

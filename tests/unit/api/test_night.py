@@ -152,8 +152,8 @@ def test_section_values_match_the_records(dataset):
             pick = min(
                 group,
                 key=lambda r: (
-                    inf if r.pull.boss_hp_pct is None else r.pull.boss_hp_pct,
                     inf if r.pull.boss_pct is None else r.pull.boss_pct,
+                    inf if r.pull.boss_hp_pct is None else r.pull.boss_hp_pct,
                 ),
             )
         assert best["fight"] == pick.pull.fight_id

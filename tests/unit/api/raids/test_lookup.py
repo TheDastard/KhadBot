@@ -338,7 +338,7 @@ def test_naming_new_report_codes_cannot_spend_past_the_visitor_allowance(tmp_pat
     assert env.browser("Jaina").get("/v1/reports/NoSuchReport99").status_code == 404  # a user has their own allowance
 
 
-def test_best_fight_is_the_first_kill_else_the_lowest_fight_percent():
+def test_best_fight_is_the_groups_best_pull():
     def pull(fight, kill, pct, hp=None, start=0):
         return Pull(
             report_code="X", fight_id=fight, encounter_id=1, encounter_name="B", difficulty=5, kill=kill,
@@ -349,4 +349,4 @@ def test_best_fight_is_the_first_kill_else_the_lowest_fight_percent():
     wipes = [pull(1, False, 40.0), pull(2, False, 12.5, hp=20.0), pull(3, False, 12.5, hp=30.0), pull(4, False, None)]
     assert best_fight(wipes) == 2
     assert best_fight([*wipes, pull(5, True, 0.01), pull(6, True, 0.01)]) == 5
-    assert best_fight([pull(7, False, None, start=5), pull(8, False, None, start=2)]) == 8
+    assert best_fight([pull(7, False, None, start=2), pull(8, False, None, start=5)]) == 7  # time order: earliest wins

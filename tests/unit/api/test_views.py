@@ -1,19 +1,71 @@
 """
 tests/unit/api/test_views.py
 
-Cached findings through the API: returned as stored, marked stale once the pull's events or its encounter file
-change, and counted in the night summary. Each test builds its own synthetic data directory, because it edits it.
+The best-pull rule (``best_pull``), and cached findings through the API: returned as stored, marked stale once the
+pull's events or its encounter file change, and counted in the night summary. Each findings test builds its own
+synthetic data directory, because it edits it.
 """
 
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 import pytest
 from helpers.api.datasets import build_synth
 from helpers.encounter.findings import make
 from helpers.encounter.synth import SYNTH_ENCOUNTER_FILE, install_synth_encounter
 
+from khadbot.api.views import best_pull
 from khadbot.encounter.config_files import encfile_hash, load_encounter_view
 from khadbot.encounter.models import ProducedBy
+
+# ---------------------------------------------------------------------------
+# best_pull
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _P:
+    name: str
+    kill: bool = False
+    boss_pct: float | None = None
+    boss_hp_pct: float | None = None
+
+
+def _best(*pulls: _P) -> str | None:
+    best = best_pull(list(pulls))
+    return None if best is None else best.name
+
+
+def test_best_pull_is_the_first_kill():
+    assert _best(_P("a", boss_pct=1.0, boss_hp_pct=1.0), _P("b", kill=True), _P("c", kill=True)) == "b"
+
+
+def test_best_pull_ranks_wipes_by_fight_percent_first():
+    assert _best(_P("a", boss_pct=20.0, boss_hp_pct=1.0), _P("b", boss_pct=10.0, boss_hp_pct=50.0)) == "b"
+
+
+def test_best_pull_breaks_a_fight_percent_tie_on_boss_health():
+    assert _best(_P("a", boss_pct=10.0, boss_hp_pct=30.0), _P("b", boss_pct=10.0, boss_hp_pct=20.0)) == "b"
+
+
+def test_best_pull_breaks_a_full_tie_on_the_earlier_pull():
+    assert _best(_P("a", boss_pct=10.0, boss_hp_pct=20.0), _P("b", boss_pct=10.0, boss_hp_pct=20.0)) == "a"
+    assert _best(_P("a"), _P("b")) == "a"
+
+
+def test_best_pull_ranks_missing_figures_last():
+    assert _best(_P("a"), _P("b", boss_pct=99.0)) == "b"
+    assert _best(_P("a", boss_pct=10.0), _P("b", boss_pct=10.0, boss_hp_pct=90.0)) == "b"
+
+
+def test_best_pull_of_no_pulls_is_none():
+    assert _best() is None
+
+
+# ---------------------------------------------------------------------------
+# Cached findings
+# ---------------------------------------------------------------------------
 
 
 @pytest.fixture

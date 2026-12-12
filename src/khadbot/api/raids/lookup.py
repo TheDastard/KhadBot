@@ -44,7 +44,7 @@ from khadbot.api.schemas import (
     LookupZone,
     ReportLookup,
 )
-from khadbot.api.views import ApiContext, ApiError, boss_pulls, difficulty_name, group_pulls
+from khadbot.api.views import ApiContext, ApiError, best_pull, boss_pulls, difficulty_name, group_pulls
 from khadbot.auth.clock import Clock
 from khadbot.auth.store import User
 from khadbot.config import LookupConfig
@@ -189,16 +189,11 @@ async def report_metadata(
 # ---------------------------------------------------------------------------
 
 
-def _pct(value: float | None) -> float:
-    return value if value is not None else 101.0  # no figure ranks last
-
-
 def best_fight(pulls: list[Pull]) -> int:
-    """A group's best pull: its first kill, else the wipe with the lowest fight % left (then boss health, then time)."""
-    for p in pulls:
-        if p.kill:
-            return p.fight_id
-    return min(pulls, key=lambda p: (_pct(p.boss_pct), _pct(p.boss_hp_pct), p.start_ms, p.fight_id)).fight_id
+    """A group's best pull (``views.best_pull``) from its pulls in time order; the group is never empty."""
+    best = best_pull(pulls)
+    assert best is not None
+    return best.fight_id
 
 
 def ready_fights(ctx: ApiContext, code: str) -> set[int]:

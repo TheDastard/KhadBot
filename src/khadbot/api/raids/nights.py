@@ -30,7 +30,7 @@ from khadbot.api.schemas import (
     LookupGroup,
     ReportLookup,
 )
-from khadbot.api.views import ApiContext, ApiError
+from khadbot.api.views import ApiContext, ApiError, best_pull
 from khadbot.auth.clock import Clock
 from khadbot.auth.errors import AccessBudgetError, WclUnavailableError
 from khadbot.auth.store import User
@@ -113,7 +113,10 @@ def character_actor_ids(meta: dict[str, Any], name: str) -> set[int]:
 
 
 def only_pulls_of(night: ReportLookup, fights: set[int], encounter: int | None) -> ReportLookup:
-    """``night`` with only ``fights`` (and only ``encounter``'s, if given); each group's best pull is recomputed."""
+    """
+    ``night`` with only ``fights`` (and only ``encounter``'s, if given); each group's best pull is recomputed over the
+    pulls left, by the same rule (``views.best_pull``).
+    """
     groups: list[LookupGroup] = []
     for group in night.groups:
         if encounter is not None and group.encounter_id != encounter:
@@ -121,9 +124,9 @@ def only_pulls_of(night: ReportLookup, fights: set[int], encounter: int | None) 
         pulls = [p for p in group.pulls if p.fight in fights]
         if not pulls:
             continue
-        kill = next((p.fight for p in pulls if p.outcome == "kill"), None)
-        best = kill if kill is not None else min(pulls, key=lambda p: 101.0 if p.boss_pct is None else p.boss_pct).fight
-        groups.append(group.model_copy(update={"pulls": pulls, "best_fight": best}))
+        best = best_pull(pulls)  # pulls keep the group's time order
+        assert best is not None
+        groups.append(group.model_copy(update={"pulls": pulls, "best_fight": best.fight}))
     return night.model_copy(update={"groups": groups})
 
 

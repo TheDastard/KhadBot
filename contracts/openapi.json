@@ -145,7 +145,7 @@
         "type": "object"
       },
       "BestPull": {
-        "description": "The section's first kill, or else its wipe with the lowest boss health (ties: lower fight progress).",
+        "description": "The section's first kill, else its wipe with the lowest fight % left, then boss health, then the earliest.",
         "properties": {
           "boss_hp_pct": {
             "anyOf": [
@@ -2272,7 +2272,7 @@
         "description": "One encounter and difficulty of the night.",
         "properties": {
           "best_fight": {
-            "description": "The group's best pull: its first kill, else the one with the lowest fight %",
+            "description": "The group's best pull: its first kill, else the wipe with the lowest fight % left, then the lowest boss health, then the earliest",
             "title": "Best Fight",
             "type": "integer"
           },

@@ -798,7 +798,7 @@ export interface components {
         };
         /**
          * BestPull
-         * @description The section's first kill, or else its wipe with the lowest boss health (ties: lower fight progress).
+         * @description The section's first kill, else its wipe with the lowest fight % left, then boss health, then the earliest.
          */
         BestPull: {
             /** Boss Hp Pct */
@@ -1723,7 +1723,7 @@ export interface components {
         LookupGroup: {
             /**
              * Best Fight
-             * @description The group's best pull: its first kill, else the one with the lowest fight %
+             * @description The group's best pull: its first kill, else the wipe with the lowest fight % left, then the lowest boss health, then the earliest
              */
             best_fight: number;
             /** Difficulty */

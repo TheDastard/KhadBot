@@ -42,6 +42,11 @@ class LookupPull(BaseModel):
     boss_hp_pct: float | None = Field(description="The boss's health left, 0-100")
     ready: bool = Field(description="Whether the pull's digest is already written, so the pull page opens at once")
 
+    @property
+    def kill(self) -> bool:
+        """Whether the pull is a kill (not serialised; ``outcome`` carries it)."""
+        return self.outcome == "kill"
+
 
 class LookupGroup(BaseModel):
     """One encounter and difficulty of the night."""
@@ -51,7 +56,12 @@ class LookupGroup(BaseModel):
     difficulty: int | None
     difficulty_name: DifficultyName | None
     pulls: list[LookupPull] = Field(description="Time order; ordering kills first is the client's job")
-    best_fight: int = Field(description="The group's best pull: its first kill, else the one with the lowest fight %")
+    best_fight: int = Field(
+        description=(
+            "The group's best pull: its first kill, else the wipe with the lowest fight % left, then the lowest boss "
+            "health, then the earliest"
+        )
+    )
 
 
 class ReportLookup(BaseModel):
