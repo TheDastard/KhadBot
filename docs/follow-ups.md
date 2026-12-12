@@ -161,6 +161,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   `raids/lookup.report_metadata` reads the same blob without that guard, so a visitor opening one pull (and a
   lookup) of such a report gets a 500 instead of a fresh fetch. Reading it through `report_meta` there would
   refetch it on the next lookup's points.
+- **`night.py` copies its read-model rows.** `facts_from_rows` copies each `PullRow` into `PullFacts` (with
+  `FirstDeathFact` and `MechanicFact`), a shape left from when two sources fed the builders, so a new pull field
+  takes three edits. Fold it in when `night.py` next changes how it reads pulls; the derived first death, sorted
+  mechanics and narrowed coverage still need a home, and the builders shouldn't see `PullRow`'s storage fields.
 
 ## Web dashboard
 
