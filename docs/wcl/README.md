@@ -19,7 +19,7 @@ points). How to update these files is in `.claude/rules/docs.md`; each ends with
 | [positions.md](positions.md) | NPC instances and position samples: what carries a position, scale, freshness, what positions answer |
 | [search.md](search.md) | Guild, character and server search: schema fields, queries and measured costs, caching, the server list |
 | [costs.md](costs.md) | Measured ingest cost, raw page compression, live watch poll cost |
-| [probes.md](probes.md) | The budget and merged-filter probe scripts and their results |
+| [probes.md](probes.md) | The budget, merged-filter and combatant info probe scripts and their results |
 | [replay.md](replay.md) | How WCL replay answers each request from recordings |
 
 ## Reference reports

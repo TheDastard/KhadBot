@@ -1,4 +1,4 @@
-# WarcraftLogs API: budget and merged-filter probes
+# WarcraftLogs API: probes
 
 ## Budget and merged-filter probes
 
@@ -136,6 +136,38 @@ run, the variant second:
   missing rows, identical frames. That confirms the `type = "<event type>"` form for this one value.
 - It drops 28% of Healing rows (the `absorbed`, `removebuff` and other rows) and 16% of its bytes, and saves 2
   of 10 points on this pull. Only 73 of 58,902 Healing position samples are lost.
+
+## Combatant info probe
+
+**What WCL records about each player's build** (`scripts/wcl/probe_combatant_info.py`). For one recorded pull (fight
+times from its `report.json`) it fetches `events(dataType: CombatantInfo)` and `playerDetails(includeCombatantInfo:
+true)`, reads `rateLimitData` around each, and prints the shape of both responses. `--dump DIR` writes them raw;
+they hold player names, so keep `DIR` out of the repo.
+
+    uv run python scripts/wcl/probe_combatant_info.py --code H7z1fqDXjRTFnbtg --fight 10
+
+### Combatant info results
+
+On `H7z1fqDXjRTFnbtg:10` (Mythic Ula'tek, 37 s, 21 players). Both fields are in the live schema (`CombatantInfo` in
+the `EventDataType` enum; `includeCombatantInfo` on `playerDetails`), checked by introspection before fetching.
+
+| Source | Points | What it returns |
+|---|---|---|
+| `events(dataType: CombatantInfo)` | 1 | One `combatantinfo` event per player (21 of 21), at the pull's start |
+| `playerDetails(includeCombatantInfo: true)` | 2 | Players grouped as `tanks`, `healers`, `dps`, each with a `combatantInfo` |
+
+- **An event's fields:** `sourceID`, `specID`, `talentTree` (74 to 80 entries a player, each `{id, rank, nodeID}`),
+  `gear` (18 items, each `id`, `itemLevel`, `bonusIDs`, `setID`, `permanentEnchant`), `auras` up at the pull's
+  start (`ability`, `source`, `stacks`), `pvpTalents` and stats. `talents` is empty; `talentTree` replaces it.
+- **`playerDetails` adds** item and enchant names, spec names and potion and healthstone use, and gives stats as
+  `{min, max}`. It has the same talents and gear.
+- **Talent IDs are SimC's node entry IDs.** All 1,622 `talentTree` entries matched a row of SimC's
+  `trait_data.inc` (midnight branch, commit `920d7abf`, WoW build 12.1.7.71401) by its node entry, and every
+  `nodeID` agreed with that row's node, so a talent resolves to its spell through the trait table.
+- **Set pieces:** every player had 4 to 7 items with a `setID`, across 15 set IDs. Which set IDs are tier sets, and
+  which spells their bonuses are, is not mapped.
+- The combat log records casts and auras, never a cooldown's state, so a talent or set bonus that shortens a
+  cooldown on a proc leaves the true cooldown unknown unless the proc shows as an aura.
 
 ## Open questions
 
