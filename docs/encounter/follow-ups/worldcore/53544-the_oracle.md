@@ -1,4 +1,4 @@
-# The Oracle (53544), Heroic
+# The Oracle (53544), Heroic, Mythic
 
 `config/encounters/60-the_worldcore_ptr/53544-the_oracle.yaml`: first pass from PTR logs and the journal, awaiting
 review. 11 Heroic pulls of `mzYRfPraFW94Xh2N` (fights 11 to 21), 12 players each, 10 wipes and a kill on fight 21
@@ -53,3 +53,36 @@ Light 3, Annihilation Pulse 1, Spirit Convergence 1, Mindshatter Assault 1.
   1321065 (1320608), Spirit Convergence 1321092 (1321085), Desolation Beam 1319588 and 1319598 (1319578),
   Mindshatter Assault 1319371 and 1319374 (1319370), Shade Invocation 1324016 and Phantasmal Invocation 1318033 (not
   in the journal).
+
+Mythic: first pass from PTR logs and the journal, awaiting review; 15 pulls of `1Pagt467ZL9Hjh8w` (fights 13 to 27),
+20 players, no kill. Pulls 13 to 25 are Stage One wipes of 22.9 to 56.3 s; the furthest, pull 22, left The Oracle
+at 84.5%. Coverage `full` on all 15, no `phase_trigger_unmatched`. Failures over pulls 13 to 25: Cosmic Threads 49,
+Rift-Charged 23, Umbral Expulsion 21, Consume 14, Black Hole 13, Phantasmal Burst 9, Dark Discharge 6, Devour Soul 0.
+
+- **Pulls 26 and 27** (218.8 s to 46.3%, and 112.8 s): The Oracle cast nothing but melee, no mechanic damage is
+  logged, and 33 of the 40 deaths have no ability. They look like a test with the boss's abilities off; they
+  digest with no failures and their counts don't compare.
+- **Phases.** No Mythic pull reached Calamity Foretold (Heroic: 120 s; the longest real Mythic pull lasted 56 s),
+  so only `stage_one` lists Mythic. Future Sight, Stage Two, their triggers and their damage windows need a Mythic
+  pull that gets there; the boss is flagged, so `boss_cast` should fire then.
+- **Black Hole ended every pull** from 13 to 25 (13.5 to 48.3 s, 123 killing blows). Its rule still charges no one;
+  which rift went unsoaked, and whether Mythic rifts grow faster than Heroic's, is not in the logs.
+- **Cosmic Threads** (49) counts immune players: a paladin and a hunter took 24 to 105 zero-damage hits in one
+  Threads on 6 pulls, and 1316682 (Mythic only) is logged only as immune hits. The engine can't skip immune or
+  missed hits, so check whether immunities soaking strands is the intended play.
+- **Umbral Collapse** (1335118 cast, 1335119 debuff; journal 1335113) is dispelled (30 of 40); `hit_without_aura`
+  with `grace_ms: 200` on Umbral Expulsion (1335124) charges the others hit (21). The debuffed player's own hit
+  lands 0 to 35 ms after the debuff ends. Who dispelled, and whether an undispelled debuff runs out, is unjudged.
+- **Rift-Charged** (`enemy_aura_applied`, 23) mostly lands at 42 to 55 s, as the raid dies to a Black Hole, so
+  many applications follow the wipe rather than cause it.
+- **Dark Discharge** (6): on pulls 16, 19 and 25 the first tank stood in the second tank's beam at 37 s while
+  still under Dark Remnants. On pull 23 the same tank took both Discharges; a swap rule needs more pulls.
+- **Phantasmal Burst** (9) still caps at 4 stacks and fits `debuff_stacks_gt: 1`; no Devour Soul ran its full
+  20 s (all ended within 0.8 to 18.2 s), so Devour Soul's rule went untested.
+- **Damage windows.** None for Mythic: Calamity Foretold and Cosmic Release were never reached, and Phantasmal Burst
+  and Umbral Expulsion depend on the raid's timing.
+- **Never seen** on Mythic: Annihilation Pulse, Fixate, everything after Calamity Foretold (Future Sight, the
+  Lightforged Construct, Fire of Resentment, Unchecked Resentment, Touch of Emptiness, Stage Two), and Rift
+  Corrosion, which the 12.2.0.71371 journal drops.
+- **ID mismatches** with the journal (Mythic only): Umbral Collapse 1335118 and 1335119 (1335113); Cosmic Threads
+  1316682. Rift-Charged 1334881 matches the 71371 journal (71269 gave 1333951), as does Umbral Expulsion 1335124.
