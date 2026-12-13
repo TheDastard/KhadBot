@@ -19,6 +19,8 @@ export interface Names {
   /** The mechanic an ability (by spell ID) belongs to, or null. */
   mechanicOfAbility: (abilityId: number | null | undefined) => string | null;
   window: (id: string) => string;
+  /** A burn window's name, or its ID made readable. */
+  burn: (id: string) => string;
   /** The phase's full name, or its ID made readable. */
   phase: (id: string | null | undefined) => string | null;
   /** The phase's short name ("Stage Three"). */
@@ -65,6 +67,7 @@ export function buildNames(
     },
     mechanicOfAbility: (abilityId) => (typeof abilityId === "number" ? (byAbility.get(abilityId) ?? null) : null),
     window: (id) => encounter?.damage_windows[id] ?? humanize(id),
+    burn: (id) => encounter?.burn_windows?.[id] ?? humanize(id),
     phase: (id) => (id ? (encounter?.phases[id]?.name ?? humanize(id)) : null),
     phaseShort: (id) =>
       id ? (encounter?.phases[id]?.short_name ?? encounter?.phases[id]?.name ?? humanize(id)) : null,

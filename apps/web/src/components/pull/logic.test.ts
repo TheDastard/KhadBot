@@ -110,6 +110,7 @@ describe("names", () => {
       mechanic_verified: { swirl: false, bite: true },
       mechanic_info: {},
       damage_windows: {},
+      burn_windows: {},
     } as Parameters<typeof buildNames>[0];
     const names = buildNames(encounter, undefined);
     expect(names.mechanicVerified("swirl")).toBe(false);

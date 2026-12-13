@@ -917,6 +917,20 @@ export interface components {
             wait_s: number;
         };
         /**
+         * BurnEvidence
+         * @description A ``burn`` ref: one occurrence of a burn window and the offensive cooldowns used, held and spent before it.
+         */
+        BurnEvidence: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "burn";
+            record: components["schemas"]["BurnWindowUse"];
+            /** Ref */
+            ref: string;
+        };
+        /**
          * BurnMarker
          * @description One occurrence of a burn window (a stretch to spend offensive cooldowns in) and the offensives around it.
          */
@@ -1269,6 +1283,13 @@ export interface components {
          *     Cooldown names are ``GET /v1/cooldowns``.
          */
         EncounterNames: {
+            /**
+             * Burn Windows
+             * @description Burn window ID -> name
+             */
+            burn_windows: {
+                [key: string]: string;
+            };
             /** Damage Windows */
             damage_windows: {
                 [key: string]: string;
@@ -1411,7 +1432,7 @@ export interface components {
          * @description The record a ref names, exactly as the analyst's verify step resolves it, typed by ``kind``. Plan refs have no
          *     member: the route answers them 501 ``plan_refs_unavailable`` until raid plans exist.
          */
-        Evidence: components["schemas"]["DeathEvidence"] | components["schemas"]["MechanicEvidence"] | components["schemas"]["CooldownEvidence"] | components["schemas"]["WindowEvidence"] | components["schemas"]["EventEvidence"] | components["schemas"]["PullEvidence"];
+        Evidence: components["schemas"]["DeathEvidence"] | components["schemas"]["MechanicEvidence"] | components["schemas"]["CooldownEvidence"] | components["schemas"]["WindowEvidence"] | components["schemas"]["BurnEvidence"] | components["schemas"]["EventEvidence"] | components["schemas"]["PullEvidence"];
         /**
          * Features
          * @description The optional areas of the API and whether this server offers each. A flag is true only when the area's routes are

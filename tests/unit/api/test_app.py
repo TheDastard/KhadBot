@@ -19,7 +19,6 @@ from helpers.api.apps import build_app
 
 from khadbot.api import openapi_document
 from khadbot.api.app import hosted_documentation_app
-from khadbot.api.routes import UNSERVED_REF_KINDS
 from khadbot.encounter import evidence
 from khadbot.encounter.analyst.verify import check_finding
 from khadbot.encounter.models import Finding
@@ -38,9 +37,9 @@ def test_contract_is_independent_of_the_data_directory(tmp_path):
 
 
 def test_evidence_is_a_union_discriminated_on_every_resolvable_ref_kind():
-    # One member per kind of the ref grammar that resolves; plan refs answer 501 and unserved kinds 404, with none.
+    # One member per kind of the ref grammar that resolves; plan refs answer 501, with none.
     assert list(evidence.RECORD_MODELS) == [k for k in get_args(evidence.RefKind) if k != "plan"]
-    resolvable = [k for k in evidence.RECORD_MODELS if k not in UNSERVED_REF_KINDS]
+    resolvable = list(evidence.RECORD_MODELS)
     schemas = orjson.loads(CONTRACT.read_bytes())["components"]["schemas"]
     discriminator = schemas["Evidence"]["discriminator"]
     assert discriminator["propertyName"] == "kind"

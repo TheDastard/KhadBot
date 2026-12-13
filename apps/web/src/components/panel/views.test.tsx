@@ -6,7 +6,7 @@ import type { EncounterNamesData } from "@/components/pull/queries";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { FrameContext } from "./frame";
-import { DeathView, MechanicView, WindowView, clusterWindow, type RecordOf } from "./views";
+import { BurnView, DeathView, MechanicView, WindowView, burnWindow, clusterWindow, fromStart, type RecordOf } from "./views";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/r/A/p/1",
@@ -48,6 +48,7 @@ const ENCOUNTER = {
     waves: { ability_ids: [1301100], icon_ability_id: 1301100, kind: "avoidable", severity: "medium", failure_summary: null },
   },
   damage_windows: {},
+  burn_windows: {},
 } as EncounterNamesData;
 const names = buildNames(ENCOUNTER, undefined);
 
@@ -333,5 +334,73 @@ describe("WindowView availability", () => {
     for (const name of ["Ready and not used", "On cooldown from a cast before", "To check"]) {
       expect(screen.queryByRole("region", { name })).toBeNull();
     }
+  });
+});
+
+describe("BurnView", () => {
+  const BURN: RecordOf<"burn"> = {
+    ref: "ev:A:1:burn:venomous_heart:2",
+    burn_id: "venomous_heart",
+    occurrence: 2,
+    start_ms: 284_542,
+    end_ms: 304_574,
+    offensives_used: [
+      { player: "Dastard", spell_id: 114050, spell_name: "Ascendance", cast_ref: "ev:A:1:cd:114050:2", t_ms: 285_402 },
+      { player: "Moombly", spell_id: 265187, spell_name: "Summon Demonic Tyrant", cast_ref: "ev:A:1:cd:265187:2", t_ms: 272_547 },
+    ],
+    held: [{ player: "Dean", spell_id: 191427, spell_name: "Metamorphosis", known_by: "baseline" }],
+    spent_before: [
+      { player: "Dastard", spell_id: 2825, spell_name: "Bloodlust", cast_ref: "ev:A:1:cd:2825:1", before_ms: 161_947, certainty: "exact" },
+      { player: "Kouw", spell_id: 31884, spell_name: "Avenging Wrath", cast_ref: "ev:A:1:cd:31884:2", before_ms: 40_030, certainty: "prompt" },
+    ],
+  };
+  const burnNames = buildNames({ ...ENCOUNTER, burn_windows: { venomous_heart: "Venomous Heart" } }, undefined);
+
+  it("titles the occurrence and tags its span and how many were held", () => {
+    renderIn(<BurnView record={BURN} evidenceRef={BURN.ref} code="A" fight={1} names={burnNames} />);
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Venomous Heart · 2");
+    expect(document.body.textContent).toContain("4:44.5 – 5:04.6");
+    expect(document.body.textContent).toContain("1 held");
+  });
+
+  it("lists held, spent, to-check and used offensives, used in cast order from the start", () => {
+    renderIn(<BurnView record={BURN} evidenceRef={BURN.ref} code="A" fight={1} names={burnNames} />);
+    expect(screen.getByRole("region", { name: "Held" }).textContent).toContain("Metamorphosis");
+    expect(screen.getByRole("region", { name: "On cooldown from a cast before" }).textContent).toContain("Bloodlust");
+    const ask = screen.getByRole("region", { name: "To check" });
+    expect(ask.textContent).toContain("Was Kouw's Avenging Wrath back when the window opened? Cast 40.0 s before.");
+    const used = screen.getByRole("region", { name: "Used" });
+    expect(used.textContent!.indexOf("−12.0 s")).toBeLessThan(used.textContent!.indexOf("+0.9 s"));
+  });
+
+  it("zooms the timeline to the window", () => {
+    const zoom = vi.fn();
+    render(
+      <TooltipProvider>
+        <FrameContext.Provider value={{ onZoom: zoom }}>
+          <BurnView record={BURN} evidenceRef={BURN.ref} code="A" fight={1} names={burnNames} />
+        </FrameContext.Provider>
+      </TooltipProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Zoom the timeline to this window" }));
+    expect(new URLSearchParams(window.location.search).get("t")).toBe("284542-304574");
+    expect(zoom).toHaveBeenCalledTimes(1);
+  });
+
+  it("names a burn window the encounter file doesn't by its ID", () => {
+    renderIn(<BurnView record={BURN} evidenceRef={BURN.ref} code="A" fight={1} names={names} />);
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Venomous heart · 2");
+  });
+});
+
+describe("burnWindow and fromStart", () => {
+  it("zooms to the span, at most 30 s", () => {
+    expect(burnWindow({ start_ms: 1_000, end_ms: 21_000 })).toEqual({ startMs: 1_000, endMs: 21_000 });
+    expect(burnWindow({ start_ms: 1_000, end_ms: 61_000 })).toEqual({ startMs: 1_000, endMs: 31_000 });
+  });
+
+  it("times a cast from the window's start", () => {
+    expect(fromStart(272_547, 284_542)).toBe("−12.0 s");
+    expect(fromStart(285_402, 284_542)).toBe("+0.9 s");
   });
 });

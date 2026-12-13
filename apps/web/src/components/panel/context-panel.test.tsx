@@ -1,9 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { buildNames } from "@/components/pull/names";
 import { replaceFocus } from "@/lib/focus";
+import { parseRef } from "@/lib/refs";
 
-import { clampPosition, ContextPanel, EMPTY_TRAIL, nextTrail } from "./context-panel";
+import { clampPosition, ContextPanel, EMPTY_TRAIL, nextTrail, windowTitle } from "./context-panel";
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -358,5 +360,12 @@ describe("ContextPanel inspector", () => {
     expect(currentRef()).toBe(REF);
     press("Zoom");
     expect(mode()).toBe("inspector");
+  });
+});
+
+describe("windowTitle", () => {
+  it("names a burn window's occurrence", () => {
+    const names = buildNames(undefined, undefined);
+    expect(windowTitle(parseRef("ev:A:1:burn:venomous_heart:2")!, names)).toBe("Burn window · Venomous heart · 2");
   });
 });

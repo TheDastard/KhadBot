@@ -13,7 +13,6 @@ from urllib.parse import quote
 import pytest
 from helpers.api.datasets import MULTI_GROUP_REPORT
 
-from khadbot.api.routes import UNSERVED_REF_KINDS
 from khadbot.api.views import EVENT_ROW_CAP, MAX_EVENT_WINDOW_MS, burn_markers
 from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.evidence import pull_summary
@@ -240,9 +239,18 @@ def test_timeline_names_burn_windows_in_time_order():
     assert burn_markers([early], {})[0].name is None
 
 
-def test_timeline_names_the_recorded_burn_windows(real_dataset):
+def test_timeline_burn_refs_resolve(real_dataset):
     got = real_dataset.client.get(f"/v1/reports/{real_dataset.code}/pulls/15/timeline").json()
     assert [(b["name"], b["occurrence"]) for b in got["burns"]] == [("Venomous Heart", n) for n in (1, 2, 3)]
+    for b in got["burns"]:
+        body = evidence(real_dataset.client, b["ref"]).json()
+        assert body["kind"] == "burn"
+        record = body["record"]
+        assert (record["start_ms"], record["held"], record["spent_before"]) == (
+            b["start_ms"],
+            b["held"],
+            b["spent_before"],
+        )
 
 
 def test_timeline_refs_resolve(dataset, client):
@@ -356,11 +364,8 @@ def test_plan_refs_are_not_implemented(client):
     assert_error(evidence(client, "plan:abc:3"), 501, "plan_refs_unavailable")
 
 
-def test_burn_refs_are_not_served_yet(dataset, client):
-    # Burn refs resolve (test_evidence), but the Evidence union has no member for them yet.
-    response = evidence(client, f"ev:{dataset.code}:{dataset.fights[0]}:burn:any_burn:1")
-    assert_error(response, 404, "unresolvable_ref")
-    assert "not served yet" in response.json()["message"]
+def test_unknown_burn_occurrence(dataset, client):
+    assert_error(evidence(client, f"ev:{dataset.code}:{dataset.fights[0]}:burn:any_burn:1"), 404, "unresolvable_ref")
 
 
 def test_unresolvable_refs(dataset, client):
@@ -392,7 +397,7 @@ def test_every_ref_of_the_long_fixture_pull_resolves_to_its_typed_record(real_da
     r = records(ds, 15)
     key = r.pull.pull_key
     refs = [f"ev:{key}:pull", *(d.ref for d in r.deaths), *(m.ref for m in r.mechanics)]
-    refs += [c.ref for c in r.cooldowns] + [w.ref for w in r.windows]
+    refs += [c.ref for c in r.cooldowns] + [w.ref for w in r.windows] + [b.ref for b in r.burns]
     seqs = r.annotated.frame["seq"].to_list()
     refs += [f"ev:{key}:event:{seq}" for seq in seqs[:: max(1, len(seqs) // 40)]]
     data = ds.encounter_data()
@@ -405,7 +410,7 @@ def test_every_ref_of_the_long_fixture_pull_resolves_to_its_typed_record(real_da
         model = RECORD_MODELS[body["kind"]]
         assert model.model_validate(body["record"]).model_dump(mode="json") == body["record"]
         seen.add(body["kind"])
-    assert seen == set(RECORD_MODELS) - UNSERVED_REF_KINDS
+    assert seen == set(RECORD_MODELS)
     event_model = RECORD_MODELS["event"]
     shapes: dict[tuple, dict] = {}
     for row in r.annotated.frame.iter_rows(named=True):

@@ -6,6 +6,7 @@
 //   ev:<report>:<fight>:mech:<mechanic_id>
 //   ev:<report>:<fight>:cd:<spell_id>:<n>    n >= 1
 //   ev:<report>:<fight>:win:<window_id>:<n>  n >= 1
+//   ev:<report>:<fight>:burn:<burn_id>:<n>   n >= 1
 //   ev:<report>:<fight>:event:<seq>          seq >= 0
 //   ev:<report>:<fight>:pull
 //   plan:<plan_id>:<n>                       n >= 0
@@ -15,7 +16,7 @@
 import type { Schema } from "@khadbot/api-client";
 
 /** The ref kinds, matching the API's RefKind. `plan` has no record yet (the API answers 501). */
-export type RefKind = "death" | "mech" | "cd" | "win" | "event" | "pull" | "plan";
+export type RefKind = "death" | "mech" | "cd" | "win" | "burn" | "event" | "pull" | "plan";
 
 /** The kinds the evidence route resolves, from the generated union (`Evidence.kind`). */
 export type EvidenceKind = Schema<"Evidence">["kind"];
@@ -25,11 +26,12 @@ export type ParsedRef =
   | { kind: "mech"; report: string; fight: number; key: string }
   | { kind: "cd"; report: string; fight: number; spellId: number; n: number }
   | { kind: "win"; report: string; fight: number; key: string; n: number }
+  | { kind: "burn"; report: string; fight: number; key: string; n: number }
   | { kind: "event"; report: string; fight: number; n: number }
   | { kind: "pull"; report: string; fight: number }
   | { kind: "plan"; key: string; n: number };
 
-const SHAPES: Record<Exclude<RefKind, "plan">, number> = { death: 1, mech: 1, cd: 2, win: 2, event: 1, pull: 0 };
+const SHAPES: Record<Exclude<RefKind, "plan">, number> = { death: 1, mech: 1, cd: 2, win: 2, burn: 2, event: 1, pull: 0 };
 
 function toInt(text: string, minimum: number): number | null {
   if (!/^-?\d+$/.test(text)) return null;
@@ -65,7 +67,8 @@ export function parseRef(ref: string): ParsedRef | null {
       const n = toInt(b, 1);
       return spellId === null || n === null ? null : { kind: k, report, fight, spellId, n };
     }
-    case "win": {
+    case "win":
+    case "burn": {
       const n = toInt(b, 1);
       return n === null ? null : { kind: k, report, fight, key: a, n };
     }
@@ -91,7 +94,8 @@ export function buildRef(ref: ParsedRef): string {
     case "cd":
       return `ev:${ref.report}:${ref.fight}:cd:${ref.spellId}:${ref.n}`;
     case "win":
-      return `ev:${ref.report}:${ref.fight}:win:${ref.key}:${ref.n}`;
+    case "burn":
+      return `ev:${ref.report}:${ref.fight}:${ref.kind}:${ref.key}:${ref.n}`;
     case "pull":
       return `ev:${ref.report}:${ref.fight}:pull`;
   }
@@ -112,11 +116,12 @@ export function pullPagePath(report: string, fight: number): string {
   return `/r/${encodeURIComponent(report)}/p/${fight}`;
 }
 
-/** A short visible label for a chip ("death 2", "mech", "cd", "win 2", "event", "pull", "plan"). */
+/** A short visible label for a chip ("death 2", "mech", "cd", "win 2", "burn 2", "event", "pull", "plan"). */
 export function refShortLabel(ref: ParsedRef): string {
   switch (ref.kind) {
     case "death":
     case "win":
+    case "burn":
       return `${ref.kind} ${ref.n}`;
     default:
       return ref.kind;

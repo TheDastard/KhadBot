@@ -80,6 +80,7 @@ def test_names_for_each_stored_encounter_and_difficulty(dataset, client):
         assert body["mechanic_verified"] == ({x.id: x.verified for x in enc.mechanics} if enc else {})
         assert body["mechanic_info"] == _info(enc)
         assert body["damage_windows"] == ({x.id: x.name for x in enc.damage_windows} if enc else {})
+        assert body["burn_windows"] == ({x.id: x.name for x in enc.burn_windows} if enc else {})
         assert "cooldowns" not in body
 
 
@@ -92,6 +93,7 @@ def test_names_cover_every_id_the_digest_carries(dataset, client):
             continue
         assert {m.mechanic_id for m in r.mechanics} <= set(names["mechanics"])
         assert {w.window_id for w in r.windows} <= set(names["damage_windows"])
+        assert {b.burn_id for b in r.burns} <= set(names["burn_windows"])
         assert {s.phase_id for s in r.annotated.phases} <= set(names["phases"])
         assert {c.spell_id for c in r.cooldowns} <= spells
         assert {s for d in r.deaths for s in d.active_defensives} <= spells
@@ -110,6 +112,7 @@ def test_names_for_ulatek_heroic(real_dataset):
     assert body["mechanics"] == {x.id: x.name for x in enc.mechanics}
     assert body["damage_windows"] == {x.id: x.name for x in enc.damage_windows}
     assert body["mechanics"] and body["damage_windows"]
+    assert body["burn_windows"] == {"venomous_heart": "Venomous Heart"}
     # Every mechanic with a failure rule has a description; others may leave it out.
     assert {x.id for x in enc.mechanics if x.failure} <= set(body["mechanic_descriptions"]) <= set(body["mechanics"])
     assert body["mechanic_descriptions"] == {x.id: x.description for x in enc.mechanics if x.description}
@@ -138,6 +141,7 @@ def test_a_difficulty_without_an_encounter_file_is_an_empty_lookup(real_dataset)
         "mechanic_verified": {},
         "mechanic_info": {},
         "damage_windows": {},
+        "burn_windows": {},
     }
 
 

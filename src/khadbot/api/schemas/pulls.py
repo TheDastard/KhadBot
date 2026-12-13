@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, RootModel
 from khadbot.encounter.config_files import CooldownTarget, UtilityRole
 from khadbot.encounter.evidence import EventRecord, MechanicRecord, PullRecord
 from khadbot.encounter.models import (
+    BurnWindowUse,
     CooldownUse,
     DeathRecord,
     LateCooldown,
@@ -184,6 +185,14 @@ class WindowEvidence(BaseModel):
     record: WindowCoverage
 
 
+class BurnEvidence(BaseModel):
+    """A ``burn`` ref: one occurrence of a burn window and the offensive cooldowns used, held and spent before it."""
+
+    kind: Literal["burn"]
+    ref: str
+    record: BurnWindowUse
+
+
 class EventEvidence(BaseModel):
     """An ``event`` ref: one annotated event."""
 
@@ -203,7 +212,13 @@ class PullEvidence(BaseModel):
 class Evidence(
     RootModel[
         Annotated[
-            DeathEvidence | MechanicEvidence | CooldownEvidence | WindowEvidence | EventEvidence | PullEvidence,
+            DeathEvidence
+            | MechanicEvidence
+            | CooldownEvidence
+            | WindowEvidence
+            | BurnEvidence
+            | EventEvidence
+            | PullEvidence,
             Field(discriminator="kind"),
         ]
     ]

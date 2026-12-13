@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import type { RefKind } from "@/lib/refs";
 
 import {
+  BurnView,
   CooldownView,
   DeathView,
   EventView,
@@ -25,6 +26,7 @@ export const EVIDENCE_RENDERERS = {
   mech: MechanicView,
   cd: CooldownView,
   win: WindowView,
+  burn: BurnView,
   event: EventView,
   pull: PullView,
 } satisfies { [K in EvidenceKindName]: (props: ViewProps<K>) => ReactNode };
@@ -35,6 +37,7 @@ export const REF_KIND_VIEWS = {
   mech: "evidence",
   cd: "evidence",
   win: "evidence",
+  burn: "evidence",
   event: "evidence",
   pull: "evidence",
   plan: "plan",
@@ -56,6 +59,8 @@ export function renderEvidence(
       return <CooldownView {...common} record={evidence.record} />;
     case "win":
       return <WindowView {...common} record={evidence.record} />;
+    case "burn":
+      return <BurnView {...common} record={evidence.record} />;
     case "event":
       return <EventView {...common} record={evidence.record} />;
     case "pull":

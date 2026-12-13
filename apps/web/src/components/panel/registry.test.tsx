@@ -8,7 +8,7 @@ describe("renderer registry", () => {
     const withRecords = Object.keys(REF_KIND_VIEWS).filter((k) => REF_KIND_VIEWS[k as keyof typeof REF_KIND_VIEWS] === "evidence");
     expect(Object.keys(EVIDENCE_RENDERERS).sort()).toEqual(withRecords.sort());
     expect(REF_KIND_VIEWS.plan).toBe("plan");
-    expect(Object.keys(REF_KIND_VIEWS).sort()).toEqual(["cd", "death", "event", "mech", "plan", "pull", "win"]);
+    expect(Object.keys(REF_KIND_VIEWS).sort()).toEqual(["burn", "cd", "death", "event", "mech", "plan", "pull", "win"]);
   });
 
   it("formats an event's exact time", () => {

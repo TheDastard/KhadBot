@@ -14,7 +14,7 @@ export function PanelLayout({
   evidenceRef,
   children,
 }: {
-  /** The ref kind in small mono capitals: "death", "mech", "cd", "win", "event", "pull", "plan", "error", "loading". */
+  /** The ref kind in small mono capitals: "death", "mech", "cd", "win", "burn", "event", "pull", "plan", "error", "loading". */
   kind: string;
   title?: ReactNode;
   /** The full ref, shown under the title. */

@@ -212,6 +212,7 @@ def get_names(
         mechanic_verified={m.id: m.verified for m in enc.mechanics} if enc else {},
         mechanic_info={m.id: mechanic_info(m) for m in enc.mechanics} if enc else {},
         damage_windows={w.id: w.name for w in enc.damage_windows} if enc else {},
+        burn_windows={b.id: b.name for b in enc.burn_windows} if enc else {},
     )
 
 

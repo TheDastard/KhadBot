@@ -374,6 +374,30 @@
         "title": "BudgetWaitBody",
         "type": "object"
       },
+      "BurnEvidence": {
+        "description": "A ``burn`` ref: one occurrence of a burn window and the offensive cooldowns used, held and spent before it.",
+        "properties": {
+          "kind": {
+            "const": "burn",
+            "title": "Kind",
+            "type": "string"
+          },
+          "record": {
+            "$ref": "#/components/schemas/BurnWindowUse"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "ref",
+          "record"
+        ],
+        "title": "BurnEvidence",
+        "type": "object"
+      },
       "BurnMarker": {
         "description": "One occurrence of a burn window (a stretch to spend offensive cooldowns in) and the offensives around it.",
         "properties": {
@@ -1162,6 +1186,14 @@
       "EncounterNames": {
         "description": "Display names for the IDs records carry: phases, mechanics (with their descriptions) and damage windows from the\nencounter file's view for one difficulty. Without an encounter file for that difficulty the lookup is empty (``encounter_name`` null).\nCooldown names are ``GET /v1/cooldowns``.",
         "properties": {
+          "burn_windows": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Burn window ID -> name",
+            "title": "Burn Windows",
+            "type": "object"
+          },
           "damage_windows": {
             "additionalProperties": {
               "type": "string"
@@ -1254,7 +1286,8 @@
           "mechanic_descriptions",
           "mechanic_verified",
           "mechanic_info",
-          "damage_windows"
+          "damage_windows",
+          "burn_windows"
         ],
         "title": "EncounterNames",
         "type": "object"
@@ -1565,6 +1598,7 @@
         "description": "The record a ref names, exactly as the analyst's verify step resolves it, typed by ``kind``. Plan refs have no\nmember: the route answers them 501 ``plan_refs_unavailable`` until raid plans exist.",
         "discriminator": {
           "mapping": {
+            "burn": "#/components/schemas/BurnEvidence",
             "cd": "#/components/schemas/CooldownEvidence",
             "death": "#/components/schemas/DeathEvidence",
             "event": "#/components/schemas/EventEvidence",
@@ -1586,6 +1620,9 @@
           },
           {
             "$ref": "#/components/schemas/WindowEvidence"
+          },
+          {
+            "$ref": "#/components/schemas/BurnEvidence"
           },
           {
             "$ref": "#/components/schemas/EventEvidence"

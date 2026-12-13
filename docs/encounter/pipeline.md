@@ -207,9 +207,9 @@ write is logged and the read still succeeds. Without a records store (tests, `bu
 
 A `pull` ref resolves to the pull summary: outcome, progress, death counts, coverage, anomalies, aggro, friendly and
 unregistered damage. An `event:<seq>` ref resolves to one annotated event, a `burn:<id>:<n>` ref to a burn-window
-occurrence's first and last marker times (`analysis/burn_windows.py`). Each kind's resolved dict has a model in
-`evidence.RECORD_MODELS`, which `GET /v1/evidence/{ref}` publishes as a union on `kind`, bar `UNSERVED_REF_KINDS`
-(`api/routes.py`: `burn`), which it answers 404.
+occurrence's first and last marker times (`analysis/burn_windows.py`) with the offensives used, held and spent
+before it (`analysis/availability.py`). Each kind's resolved dict has a model in
+`evidence.RECORD_MODELS`, which `GET /v1/evidence/{ref}` publishes as a union on `kind`.
 
 ## 6. Digest
 

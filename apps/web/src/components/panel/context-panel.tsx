@@ -187,6 +187,8 @@ export function windowTitle(ref: ParsedRef, names: Names): string {
       return `Cooldown · ${names.spell(ref.spellId)} · ${ref.n}`;
     case "win":
       return `Damage window · ${names.window(ref.key)} · ${ref.n}`;
+    case "burn":
+      return `Burn window · ${names.burn(ref.key)} · ${ref.n}`;
     case "event":
       return `Event ${ref.n}`;
     case "pull":

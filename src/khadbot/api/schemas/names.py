@@ -102,6 +102,7 @@ class EncounterNames(BaseModel):
         description="Mechanic ID -> its abilities, icon ability, kind, severity and failure summary; every mechanic"
     )
     damage_windows: dict[str, str]  # damage window ID -> name
+    burn_windows: dict[str, str] = Field(description="Burn window ID -> name")
 
 
 class Player(BaseModel):

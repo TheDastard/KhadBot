@@ -46,8 +46,6 @@ from khadbot.encounter.models import PullDigest
 
 REPORT_CAP = 200
 FINDINGS_CAP = 50
-# Ref kinds that resolve but that the Evidence union has no member for yet; the route answers them 404.
-UNSERVED_REF_KINDS: frozenset[str] = frozenset({"burn"})
 
 
 _NOT_FOUND = behind_access_check("Report or pull not ingested, or a report the caller cannot read")
@@ -162,8 +160,6 @@ def get_evidence(ref: str, ctx: Ctx) -> Evidence:
         raise ApiError(404, "unresolvable_ref", str(exc)) from None
     if parsed.kind == "plan":
         raise ApiError(501, "plan_refs_unavailable", "Raid plans aren't available yet, so plan refs cannot resolve.")
-    if parsed.kind in UNSERVED_REF_KINDS:
-        raise ApiError(404, "unresolvable_ref", f"{parsed.kind} refs are not served yet: {ref}")
     try:
         with ctx.lock:
             record = ctx.data.resolve(ref)

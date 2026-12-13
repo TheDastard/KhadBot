@@ -54,6 +54,7 @@ from khadbot.api.schemas.night import (
     TrendRow,
 )
 from khadbot.api.schemas.pulls import (
+    BurnEvidence,
     BurnMarker,
     CachedFindings,
     CooldownEvidence,
@@ -108,6 +109,7 @@ __all__ = [
     "BriefingLine",
     "BudgetResponse",
     "BudgetWaitBody",
+    "BurnEvidence",
     "BurnMarker",
     "CachedFindings",
     "CharacterSearch",

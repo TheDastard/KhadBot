@@ -37,6 +37,7 @@ const names = buildNames(
       },
     },
     damage_windows: {},
+    burn_windows: {},
   } as EncounterNamesData,
   undefined,
 );

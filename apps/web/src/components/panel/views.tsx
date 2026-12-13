@@ -1,7 +1,8 @@
 // apps/web/src/components/panel/views.tsx
 //
 // One renderer per evidence kind, from the canvas's "Context panel, every ref kind" artboard: the death moment, the
-// mechanic card, a cooldown use, a damage window's coverage, an event row and the pull summary, plus the plan, error
+// mechanic card, a cooldown use, a damage window's coverage and what was ready at it, a burn window's
+// offensives (used, held, spent before), an event row and the pull summary, plus the plan, error
 // and loading views. The mechanic card is the mechanic's drill-down: what it is (description, abilities as Wowhead
 // links), how it is judged (the failure rule in plain words), how it went (tiles, failures by player, each cluster
 // with its blame context) and what it cost (the deaths in its window). Opened at a cluster (`?c=`, which a timeline
@@ -672,6 +673,84 @@ export function WindowView({ record: w, evidenceRef, code, fight, names }: ViewP
             .join(" · ")}
         </Muted>
       ) : null}
+    </PanelLayout>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Burn window
+// ---------------------------------------------------------------------------
+
+/** The longest window the timeline zooms to (timeline/scale.ts's MAX_ZOOM_MS; the events route serves 30 s). */
+const MAX_BURN_ZOOM_MS = 30_000;
+
+/** A burn occurrence's zoom: its span, cut to the first 30 s when longer. */
+export function burnWindow(b: { start_ms: number; end_ms: number }): TimeWindow {
+  const startMs = Math.round(b.start_ms);
+  return { startMs, endMs: Math.min(Math.round(Math.max(b.end_ms, b.start_ms)), startMs + MAX_BURN_ZOOM_MS) };
+}
+
+/** "−12.0 s" or "+0.9 s": a cast's time from the window's start. */
+export function fromStart(tMs: number, startMs: number): string {
+  const d = tMs - startMs;
+  return `${d < 0 ? "−" : "+"}${(Math.abs(d) / 1000).toFixed(1)} s`;
+}
+
+export function BurnView({ record: b, evidenceRef, code, names }: ViewProps<"burn">) {
+  const zoom = useZoomTimeline();
+  const used = [...(b.offensives_used ?? [])].sort((x, y) => x.t_ms - y.t_ms);
+  const held = b.held ?? [];
+  const spent = b.spent_before ?? [];
+  const name = names.burn(b.burn_id);
+  return (
+    <PanelLayout kind="burn" evidenceRef={evidenceRef} title={`${name} · ${b.occurrence}`}>
+      <div className="flex flex-wrap gap-1.5">
+        <Tag>
+          {formatClockTenths(b.start_ms)} – {formatClockTenths(b.end_ms)}
+        </Tag>
+        <Tag>{((b.end_ms - b.start_ms) / 1000).toFixed(1)} s</Tag>
+        <Tag tone={held.length ? "warn" : "plain"}>{held.length ? `${held.length} held` : "None held"}</Tag>
+      </div>
+      <Rows>
+        <Row label="Offensive cooldowns used">{used.length}</Row>
+        <Row label="Held">{held.length}</Row>
+        <Row label="On cooldown from a cast before">{exactSpent(spent).length}</Row>
+        <Row label="To check">{promptSpent(spent).length}</Row>
+      </Rows>
+      <ReadyList
+        title="Held"
+        why="Offensives ready for the whole window, their player alive throughout, not cast in it."
+        items={held}
+        code={code}
+        name="held"
+      />
+      <SpentLists
+        items={spent}
+        momentMs={b.start_ms}
+        why="Cast too shortly before to be back when the window opened, by the build's shortest cooldown."
+        what="when the window opened"
+        code={code}
+      />
+      <ListSection
+        title="Used"
+        count={used.length}
+        why="Offensives whose effect covered part of the window, by cast time from the window's start."
+        name="used"
+      >
+        {used.map((u) => (
+          <ListRow key={u.cast_ref} columns="62px 92px minmax(0,1fr) auto">
+            <span className={cn("font-mono", u.t_ms < b.start_ms && "text-mut")}>{fromStart(u.t_ms, b.start_ms)}</span>
+            <PlayerName name={u.player} code={code} className="truncate" />
+            <span className="min-w-0">
+              <AbilityName spellId={spellIdOf(u.spell_id)} name={u.spell_name} />
+            </span>
+            <EvidenceChip evidenceRef={u.cast_ref} label={`cast ${formatClockTenths(u.t_ms)}`} />
+          </ListRow>
+        ))}
+      </ListSection>
+      <Button variant="secondary" size="sm" className="self-start" onClick={() => zoom(burnWindow(b))}>
+        Zoom the timeline to this window
+      </Button>
     </PanelLayout>
   );
 }
