@@ -32,10 +32,10 @@ const data: PullTimelineData = {
   cutoff_ms: null,
   phases: [],
   deaths: [
-    { t_ms: 19_000, name: "Early", after_cutoff: false, ref: `${R}:death:1` },
-    { t_ms: 30_500, name: "Kouw", after_cutoff: false, ref: `${R}:death:2` },
-    { t_ms: 31_000, name: "Mekerakesh", after_cutoff: false, ref: `${R}:death:3` },
-    { t_ms: 31_100, name: "Late", after_cutoff: false, ref: `${R}:death:4` },
+    { t_ms: 19_000, name: "Early", after_cutoff: false, ref: `${R}:death:1`, personals_ready: [] },
+    { t_ms: 30_500, name: "Kouw", after_cutoff: false, ref: `${R}:death:2`, personals_ready: [] },
+    { t_ms: 31_000, name: "Mekerakesh", after_cutoff: false, ref: `${R}:death:3`, personals_ready: [] },
+    { t_ms: 31_100, name: "Late", after_cutoff: false, ref: `${R}:death:4`, personals_ready: [] },
   ],
   mechanics: [
     { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 10_000, end_ms: 11_000, hits: 3, failures: 0, ref: MECH },
@@ -43,6 +43,7 @@ const data: PullTimelineData = {
   ],
   cooldowns: [],
   windows: [],
+  burns: [],
 };
 
 const model = buildTimeline(data);

@@ -12,7 +12,28 @@ from pydantic import BaseModel, Field, RootModel
 
 from khadbot.encounter.config_files import CooldownTarget, UtilityRole
 from khadbot.encounter.evidence import EventRecord, MechanicRecord, PullRecord
-from khadbot.encounter.models import CooldownUse, DeathRecord, PullFindings, WindowCoverage
+from khadbot.encounter.models import (
+    CooldownUse,
+    DeathRecord,
+    LateCooldown,
+    PlayerReadyCooldown,
+    PullFindings,
+    ReadyCooldown,
+    SpentCooldown,
+    UsedCooldown,
+    WindowCoverage,
+)
+
+# What the availability lists mean, shared by every marker that carries them.
+_READY_UNUSED = (
+    "Raid and external defensive cooldowns ready at the window's first hit (known to the player, off cooldown, the "
+    "player alive) and not used on this occurrence"
+)
+_SPENT_BEFORE = (
+    "Cooldowns still on cooldown at the moment that mattered because of a cast before it; before_ms is the moment "
+    "minus the cast's time. certainty exact: the build's shortest cooldown says so; prompt: something in the build "
+    "could have brought it back, a question for the reviewer, never a failure"
+)
 
 
 class PhaseMarker(BaseModel):
@@ -27,6 +48,10 @@ class DeathMarker(BaseModel):
     name: str
     after_cutoff: bool
     ref: str
+    personals_ready: list[ReadyCooldown] = Field(
+        description="The player's personal defensives ready at the death (known, off cooldown) and not used in its "
+        "window"
+    )
 
 
 class MechanicMarker(BaseModel):
@@ -74,6 +99,31 @@ class WindowMarker(BaseModel):
     defensive_cooldowns_active: list[int] = Field(
         description="Spell IDs of the defensive raid cooldowns active at the window's first hit"
     )
+    defensive_cooldowns_late: list[LateCooldown] = Field(
+        description="Defensive raid cooldowns not active at the first hit whose aura started during the occurrence; "
+        "late_ms is ms after the first hit"
+    )
+    ready_unused: list[PlayerReadyCooldown] = Field(description=_READY_UNUSED)
+    spent_before: list[SpentCooldown] = Field(description=_SPENT_BEFORE)
+    ref: str
+
+
+class BurnMarker(BaseModel):
+    """One occurrence of a burn window (a stretch to spend offensive cooldowns in) and the offensives around it."""
+
+    burn_id: str
+    name: str | None = Field(description="The encounter file's name for the burn window; null without one")
+    occurrence: int = Field(description="1-based")
+    start_ms: int = Field(description="ms from fight start of the occurrence's first marker event")
+    end_ms: int = Field(description="ms from fight start of the occurrence's last marker event")
+    offensives_used: list[UsedCooldown] = Field(
+        description="Offensive cooldown casts whose effect covered part of the occurrence, in cast order"
+    )
+    held: list[PlayerReadyCooldown] = Field(
+        description="Personal and external offensives ready for the whole occurrence, their player alive throughout, "
+        "not cast in it"
+    )
+    spent_before: list[SpentCooldown] = Field(description=_SPENT_BEFORE)
     ref: str
 
 
@@ -89,6 +139,7 @@ class PullTimeline(BaseModel):
     mechanics: list[MechanicMarker]
     cooldowns: list[CooldownMarker]
     windows: list[WindowMarker]
+    burns: list[BurnMarker] = Field(description="Burn-window occurrences in time order; empty without burn windows")
 
 
 class EventsPage(BaseModel):

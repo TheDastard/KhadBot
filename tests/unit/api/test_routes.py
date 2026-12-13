@@ -14,7 +14,7 @@ import pytest
 from helpers.api.datasets import MULTI_GROUP_REPORT
 
 from khadbot.api.routes import UNSERVED_REF_KINDS
-from khadbot.api.views import EVENT_ROW_CAP, MAX_EVENT_WINDOW_MS
+from khadbot.api.views import EVENT_ROW_CAP, MAX_EVENT_WINDOW_MS, burn_markers
 from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.evidence import pull_summary
 
@@ -192,8 +192,17 @@ def test_timeline_markers_come_from_the_records(dataset, client):
         ]
         assert all(c["end_ms"] is None or c["end_ms"] >= c["t_ms"] for c in got["cooldowns"])
         assert sorted(w["ref"] for w in got["windows"]) == sorted(w.ref for w in r.windows)
-        active = {w.ref: w.defensive_cooldowns_active for w in r.windows}
-        assert all(w["defensive_cooldowns_active"] == active[w["ref"]] for w in got["windows"])
+        windows = {w.ref: w.model_dump(mode="json") for w in r.windows}
+        for w in got["windows"]:
+            for field in ("defensive_cooldowns_active", "defensive_cooldowns_late", "ready_unused", "spent_before"):
+                assert w[field] == windows[w["ref"]][field], (w["ref"], field)
+        deaths = {d.ref: d.model_dump(mode="json")["personals_ready"] for d in r.deaths}
+        assert all(d["personals_ready"] == deaths[d["ref"]] for d in got["deaths"])
+        assert [b["ref"] for b in got["burns"]] == [b.ref for b in sorted(r.burns, key=lambda b: b.start_ms)]
+        burns = {b.ref: b.model_dump(mode="json") for b in r.burns}
+        for b in got["burns"]:
+            for field in ("burn_id", "occurrence", "start_ms", "end_ms", "offensives_used", "held", "spent_before"):
+                assert b[field] == burns[b["ref"]][field], (b["ref"], field)
 
 
 def test_timeline_cooldown_spans_on_synth(synth_dataset):
@@ -203,6 +212,37 @@ def test_timeline_cooldown_spans_on_synth(synth_dataset):
     assert (totem["target"], totem["role"], totem["end_ms"], totem["recipient"]) == ("raid", None, 26_050, None)
     assert (guardian["target"], guardian["end_ms"], guardian["recipient"]) == ("external", 44_050, "Tankyboi")
     assert [w["defensive_cooldowns_active"] for w in got["windows"]] == [[900301], []]
+
+
+def test_timeline_names_burn_windows_in_time_order():
+    from khadbot.encounter.models import BurnWindowUse, PlayerReadyCooldown, SpentCooldown, UsedCooldown
+
+    held = PlayerReadyCooldown(player="Ann", spell_id=1, spell_name="Burst", known_by="talent")
+    spent = SpentCooldown(
+        player="Bo", spell_id=2, spell_name="Rage", cast_ref="ev:T:1:cd:2:1", before_ms=9_000, certainty="prompt"
+    )
+    used = UsedCooldown(player="Cy", spell_id=3, spell_name="Fury", cast_ref="ev:T:1:cd:3:1", t_ms=59_000)
+    late = BurnWindowUse(ref="ev:T:1:burn:heart:2", burn_id="heart", occurrence=2, start_ms=90_000, end_ms=95_000)
+    early = BurnWindowUse(
+        ref="ev:T:1:burn:heart:1",
+        burn_id="heart",
+        occurrence=1,
+        start_ms=60_000,
+        end_ms=80_000,
+        offensives_used=[used],
+        held=[held],
+        spent_before=[spent],
+    )
+    first, second = burn_markers([late, early], {"heart": "Venomous Heart"})
+    assert (first.ref, first.name, first.start_ms, first.end_ms) == (early.ref, "Venomous Heart", 60_000, 80_000)
+    assert (first.offensives_used, first.held, first.spent_before) == ([used], [held], [spent])
+    assert second.ref == late.ref and second.offensives_used == [] and second.held == []
+    assert burn_markers([early], {})[0].name is None
+
+
+def test_timeline_names_the_recorded_burn_windows(real_dataset):
+    got = real_dataset.client.get(f"/v1/reports/{real_dataset.code}/pulls/15/timeline").json()
+    assert [(b["name"], b["occurrence"]) for b in got["burns"]] == [("Venomous Heart", n) for n in (1, 2, 3)]
 
 
 def test_timeline_refs_resolve(dataset, client):

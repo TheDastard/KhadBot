@@ -374,6 +374,83 @@
         "title": "BudgetWaitBody",
         "type": "object"
       },
+      "BurnMarker": {
+        "description": "One occurrence of a burn window (a stretch to spend offensive cooldowns in) and the offensives around it.",
+        "properties": {
+          "burn_id": {
+            "title": "Burn Id",
+            "type": "string"
+          },
+          "end_ms": {
+            "description": "ms from fight start of the occurrence's last marker event",
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "held": {
+            "description": "Personal and external offensives ready for the whole occurrence, their player alive throughout, not cast in it",
+            "items": {
+              "$ref": "#/components/schemas/PlayerReadyCooldown"
+            },
+            "title": "Held",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The encounter file's name for the burn window; null without one",
+            "title": "Name"
+          },
+          "occurrence": {
+            "description": "1-based",
+            "title": "Occurrence",
+            "type": "integer"
+          },
+          "offensives_used": {
+            "description": "Offensive cooldown casts whose effect covered part of the occurrence, in cast order",
+            "items": {
+              "$ref": "#/components/schemas/UsedCooldown"
+            },
+            "title": "Offensives Used",
+            "type": "array"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "spent_before": {
+            "description": "Cooldowns still on cooldown at the moment that mattered because of a cast before it; before_ms is the moment minus the cast's time. certainty exact: the build's shortest cooldown says so; prompt: something in the build could have brought it back, a question for the reviewer, never a failure",
+            "items": {
+              "$ref": "#/components/schemas/SpentCooldown"
+            },
+            "title": "Spent Before",
+            "type": "array"
+          },
+          "start_ms": {
+            "description": "ms from fight start of the occurrence's first marker event",
+            "title": "Start Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "burn_id",
+          "name",
+          "occurrence",
+          "start_ms",
+          "end_ms",
+          "offensives_used",
+          "held",
+          "spent_before",
+          "ref"
+        ],
+        "title": "BurnMarker",
+        "type": "object"
+      },
       "BurnWindowUse": {
         "description": "What a ``burn`` ref resolves to: one burn-window occurrence and the offensive cooldowns around it\n(``analysis/availability.py``). ``held``: personal and external offensives ready for the whole window, their\nplayer alive throughout, not used in it. ``spent_before``: offensives on cooldown at ``start_ms`` because of a\ncast before it.",
         "properties": {
@@ -797,6 +874,14 @@
             "title": "Name",
             "type": "string"
           },
+          "personals_ready": {
+            "description": "The player's personal defensives ready at the death (known, off cooldown) and not used in its window",
+            "items": {
+              "$ref": "#/components/schemas/ReadyCooldown"
+            },
+            "title": "Personals Ready",
+            "type": "array"
+          },
           "ref": {
             "title": "Ref",
             "type": "string"
@@ -810,7 +895,8 @@
           "t_ms",
           "name",
           "after_cutoff",
-          "ref"
+          "ref",
+          "personals_ready"
         ],
         "title": "DeathMarker",
         "type": "object"
@@ -3922,6 +4008,14 @@
       "PullTimeline": {
         "description": "Digest-level markers for one pull, built from the same uncapped records the digest uses.",
         "properties": {
+          "burns": {
+            "description": "Burn-window occurrences in time order; empty without burn windows",
+            "items": {
+              "$ref": "#/components/schemas/BurnMarker"
+            },
+            "title": "Burns",
+            "type": "array"
+          },
           "cooldowns": {
             "items": {
               "$ref": "#/components/schemas/CooldownMarker"
@@ -3990,7 +4084,8 @@
           "deaths",
           "mechanics",
           "cooldowns",
-          "windows"
+          "windows",
+          "burns"
         ],
         "title": "PullTimeline",
         "type": "object"
@@ -5316,6 +5411,14 @@
             "title": "Defensive Cooldowns Active",
             "type": "array"
           },
+          "defensive_cooldowns_late": {
+            "description": "Defensive raid cooldowns not active at the first hit whose aura started during the occurrence; late_ms is ms after the first hit",
+            "items": {
+              "$ref": "#/components/schemas/LateCooldown"
+            },
+            "title": "Defensive Cooldowns Late",
+            "type": "array"
+          },
           "name": {
             "anyOf": [
               {
@@ -5331,9 +5434,25 @@
             "title": "Occurrence",
             "type": "integer"
           },
+          "ready_unused": {
+            "description": "Raid and external defensive cooldowns ready at the window's first hit (known to the player, off cooldown, the player alive) and not used on this occurrence",
+            "items": {
+              "$ref": "#/components/schemas/PlayerReadyCooldown"
+            },
+            "title": "Ready Unused",
+            "type": "array"
+          },
           "ref": {
             "title": "Ref",
             "type": "string"
+          },
+          "spent_before": {
+            "description": "Cooldowns still on cooldown at the moment that mattered because of a cast before it; before_ms is the moment minus the cast's time. certainty exact: the build's shortest cooldown says so; prompt: something in the build could have brought it back, a question for the reviewer, never a failure",
+            "items": {
+              "$ref": "#/components/schemas/SpentCooldown"
+            },
+            "title": "Spent Before",
+            "type": "array"
           },
           "t_ms": {
             "title": "T Ms",
@@ -5351,6 +5470,9 @@
           "occurrence",
           "covered",
           "defensive_cooldowns_active",
+          "defensive_cooldowns_late",
+          "ready_unused",
+          "spent_before",
           "ref"
         ],
         "title": "WindowMarker",

@@ -19,6 +19,7 @@ import orjson
 import polars as pl
 
 from khadbot.api.schemas import (
+    BurnMarker,
     CachedFindings,
     CooldownMarker,
     DeathMarker,
@@ -37,7 +38,7 @@ from khadbot.encounter.evidence import EncounterData, event_row
 from khadbot.encounter.findings import FindingsStore
 from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.ingest.normalize import parse_report_meta
-from khadbot.encounter.models import Pull, PullDigest, make_ref
+from khadbot.encounter.models import BurnWindowUse, Pull, PullDigest, make_ref
 from khadbot.storage import InvalidKeyError
 
 if TYPE_CHECKING:
@@ -226,6 +227,7 @@ def timeline(r: PullRecords, registries: Sequence[CooldownRegistry]) -> PullTime
     phase_names = {p.id: p.name for p in enc.phases} if enc else {}
     mech_names = {m.id: m.name for m in enc.mechanics} if enc else {}
     window_names = {w.id: w.name for w in enc.damage_windows} if enc else {}
+    burn_names = {b.id: b.name for b in enc.burn_windows} if enc else {}
 
     mechanics = []
     for stat in r.mechanics:
@@ -254,7 +256,12 @@ def timeline(r: PullRecords, registries: Sequence[CooldownRegistry]) -> PullTime
             PhaseMarker(id=s.phase_id, name=phase_names.get(s.phase_id), start_ms=s.start_ms, end_ms=s.end_ms)
             for s in r.annotated.phases
         ],
-        deaths=[DeathMarker(t_ms=d.t_ms, name=d.name, after_cutoff=d.after_cutoff, ref=d.ref) for d in r.deaths],
+        deaths=[
+            DeathMarker(
+                t_ms=d.t_ms, name=d.name, after_cutoff=d.after_cutoff, ref=d.ref, personals_ready=d.personals_ready
+            )
+            for d in r.deaths
+        ],
         mechanics=mechanics,
         cooldowns=[
             CooldownMarker(
@@ -279,11 +286,33 @@ def timeline(r: PullRecords, registries: Sequence[CooldownRegistry]) -> PullTime
                 occurrence=w.occurrence,
                 covered=w.covered,
                 defensive_cooldowns_active=w.defensive_cooldowns_active,
+                defensive_cooldowns_late=w.defensive_cooldowns_late,
+                ready_unused=w.ready_unused,
+                spent_before=w.spent_before,
                 ref=w.ref,
             )
             for w in sorted(r.windows, key=lambda w: (w.t_ms, w.window_id))
         ],
+        burns=burn_markers(r.burns, burn_names),
     )
+
+
+def burn_markers(burns: Sequence[BurnWindowUse], names: dict[str, str]) -> list[BurnMarker]:
+    """The timeline's burn-window markers, in time order, each named from the encounter file (``names`` by id)."""
+    return [
+        BurnMarker(
+            burn_id=b.burn_id,
+            name=names.get(b.burn_id),
+            occurrence=b.occurrence,
+            start_ms=b.start_ms,
+            end_ms=b.end_ms,
+            offensives_used=b.offensives_used,
+            held=b.held,
+            spent_before=b.spent_before,
+            ref=b.ref,
+        )
+        for b in sorted(burns, key=lambda b: (b.start_ms, b.burn_id, b.occurrence))
+    ]
 
 
 def events_page(

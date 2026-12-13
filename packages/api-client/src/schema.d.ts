@@ -917,6 +917,51 @@ export interface components {
             wait_s: number;
         };
         /**
+         * BurnMarker
+         * @description One occurrence of a burn window (a stretch to spend offensive cooldowns in) and the offensives around it.
+         */
+        BurnMarker: {
+            /** Burn Id */
+            burn_id: string;
+            /**
+             * End Ms
+             * @description ms from fight start of the occurrence's last marker event
+             */
+            end_ms: number;
+            /**
+             * Held
+             * @description Personal and external offensives ready for the whole occurrence, their player alive throughout, not cast in it
+             */
+            held: components["schemas"]["PlayerReadyCooldown"][];
+            /**
+             * Name
+             * @description The encounter file's name for the burn window; null without one
+             */
+            name: string | null;
+            /**
+             * Occurrence
+             * @description 1-based
+             */
+            occurrence: number;
+            /**
+             * Offensives Used
+             * @description Offensive cooldown casts whose effect covered part of the occurrence, in cast order
+             */
+            offensives_used: components["schemas"]["UsedCooldown"][];
+            /** Ref */
+            ref: string;
+            /**
+             * Spent Before
+             * @description Cooldowns still on cooldown at the moment that mattered because of a cast before it; before_ms is the moment minus the cast's time. certainty exact: the build's shortest cooldown says so; prompt: something in the build could have brought it back, a question for the reviewer, never a failure
+             */
+            spent_before: components["schemas"]["SpentCooldown"][];
+            /**
+             * Start Ms
+             * @description ms from fight start of the occurrence's first marker event
+             */
+            start_ms: number;
+        };
+        /**
          * BurnWindowUse
          * @description What a ``burn`` ref resolves to: one burn-window occurrence and the offensive cooldowns around it
          *     (``analysis/availability.py``). ``held``: personal and external offensives ready for the whole window, their
@@ -1111,6 +1156,11 @@ export interface components {
             after_cutoff: boolean;
             /** Name */
             name: string;
+            /**
+             * Personals Ready
+             * @description The player's personal defensives ready at the death (known, off cooldown) and not used in its window
+             */
+            personals_ready: components["schemas"]["ReadyCooldown"][];
             /** Ref */
             ref: string;
             /** T Ms */
@@ -2332,6 +2382,11 @@ export interface components {
          * @description Digest-level markers for one pull, built from the same uncapped records the digest uses.
          */
         PullTimeline: {
+            /**
+             * Burns
+             * @description Burn-window occurrences in time order; empty without burn windows
+             */
+            burns: components["schemas"]["BurnMarker"][];
             /** Cooldowns */
             cooldowns: components["schemas"]["CooldownMarker"][];
             /** Cutoff Ms */
@@ -2993,12 +3048,27 @@ export interface components {
              * @description Spell IDs of the defensive raid cooldowns active at the window's first hit
              */
             defensive_cooldowns_active: number[];
+            /**
+             * Defensive Cooldowns Late
+             * @description Defensive raid cooldowns not active at the first hit whose aura started during the occurrence; late_ms is ms after the first hit
+             */
+            defensive_cooldowns_late: components["schemas"]["LateCooldown"][];
             /** Name */
             name: string | null;
             /** Occurrence */
             occurrence: number;
+            /**
+             * Ready Unused
+             * @description Raid and external defensive cooldowns ready at the window's first hit (known to the player, off cooldown, the player alive) and not used on this occurrence
+             */
+            ready_unused: components["schemas"]["PlayerReadyCooldown"][];
             /** Ref */
             ref: string;
+            /**
+             * Spent Before
+             * @description Cooldowns still on cooldown at the moment that mattered because of a cast before it; before_ms is the moment minus the cast's time. certainty exact: the build's shortest cooldown says so; prompt: something in the build could have brought it back, a question for the reviewer, never a failure
+             */
+            spent_before: components["schemas"]["SpentCooldown"][];
             /** T Ms */
             t_ms: number;
             /** Window Id */

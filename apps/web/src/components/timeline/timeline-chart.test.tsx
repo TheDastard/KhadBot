@@ -24,14 +24,15 @@ const data: PullTimelineData = {
   cutoff_ms: null,
   phases: [],
   deaths: [
-    { t_ms: 20_000, name: "Aaa", after_cutoff: false, ref: `${R}:death:1` },
-    { t_ms: 50_000, name: "Bbb", after_cutoff: false, ref: `${R}:death:2` },
+    { t_ms: 20_000, name: "Aaa", after_cutoff: false, ref: `${R}:death:1`, personals_ready: [] },
+    { t_ms: 50_000, name: "Bbb", after_cutoff: false, ref: `${R}:death:2`, personals_ready: [] },
   ],
   mechanics: [
     { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 30_000, end_ms: 31_000, hits: 1, failures: 1, ref: `${R}:mech:m` },
   ],
   cooldowns: [{ t_ms: 40_000, spell_id: 1, spell: "Spell", caster: "C", category: "defensive", target: "raid", role: null, end_ms: null, recipient: null, ref: `${R}:cd:1:1` }],
   windows: [],
+  burns: [],
 };
 
 function setup(selectedRef: string | null = null) {
@@ -271,9 +272,9 @@ describe("TimelineChart death lane", () => {
     const crowded: PullTimelineData = {
       ...data,
       deaths: [
-        { t_ms: 20_000, name: "Aaa", after_cutoff: false, ref: `${R}:death:1` },
-        { t_ms: 20_100, name: "Bbb", after_cutoff: false, ref: `${R}:death:2` },
-        { t_ms: 20_200, name: "Ccc", after_cutoff: true, ref: `${R}:death:3` },
+        { t_ms: 20_000, name: "Aaa", after_cutoff: false, ref: `${R}:death:1`, personals_ready: [] },
+        { t_ms: 20_100, name: "Bbb", after_cutoff: false, ref: `${R}:death:2`, personals_ready: [] },
+        { t_ms: 20_200, name: "Ccc", after_cutoff: true, ref: `${R}:death:3`, personals_ready: [] },
       ],
     };
     render(
@@ -321,9 +322,9 @@ describe("TimelineChart cooldown lanes", () => {
   });
   const lanes: PullTimelineData = {
     ...data,
-    deaths: [{ t_ms: 54_000, name: "Tank", after_cutoff: false, ref: `${R}:death:1` }],
+    deaths: [{ t_ms: 54_000, name: "Tank", after_cutoff: false, ref: `${R}:death:1`, personals_ready: [] }],
     windows: [
-      { t_ms: 50_000, window_id: "w", name: "Pulse", occurrence: 1, covered: true, defensive_cooldowns_active: [97462], ref: `${R}:win:w:1` },
+      { t_ms: 50_000, window_id: "w", name: "Pulse", occurrence: 1, covered: true, defensive_cooldowns_active: [97462], defensive_cooldowns_late: [], ready_unused: [], spent_before: [], ref: `${R}:win:w:1` },
     ],
     cooldowns: [
       c({ t_ms: 2_000, spell_id: 2825, spell: "Bloodlust", caster: "Sham", category: "offensive", end_ms: 42_000, ref: `${R}:cd:2825:1` }),
