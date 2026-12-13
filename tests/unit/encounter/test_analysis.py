@@ -762,6 +762,75 @@ class TestAuraIntervals:
             (3, 10, 5_000, 60_000),
         ]
 
+    def test_refreshes_extend_and_an_unlogged_end_is_inferred(self):
+        # Divine Hymn's pattern: a 15 s buff stacked and refreshed through the channel, its end never logged, then
+        # applied again by the next Hymn a minute later.
+        def aura(t, typ):
+            return {"t_ms": t, "type": typ, "source_id": 2, "target_id": 3, "ability_id": 1}
+
+        rows = [
+            aura(10_000, "applybuff"),
+            aura(11_000, "applybuffstack"),
+            aura(12_000, "refreshbuff"),
+            aura(70_000, "applybuff"),  # no remove between: the first buff ended unlogged at 12 s + 15 s
+            aura(71_000, "applybuff"),  # a second use while it is up extends it
+            aura(86_000, "removebuff"),
+            aura(200_000, "applybuff"),  # never removed: ends at its duration, not the pull's end
+        ]
+        got = aura_intervals(make_events(rows), [1], end_ms=400_000, durations_ms={1: 15_000})
+        assert [(i.start_ms, i.end_ms) for i in got] == [(10_000, 27_000), (70_000, 86_000), (200_000, 215_000)]
+
+    def test_a_remove_after_an_inferred_end_moves_it(self):
+        def aura(t, typ):
+            return {"t_ms": t, "type": typ, "source_id": 2, "target_id": 3, "ability_id": 1}
+
+        # The duration is too short for this aura: its logged end wins over the inferred one.
+        rows = [aura(10_000, "applybuff"), aura(40_000, "removebuff")]
+        got = aura_intervals(make_events(rows), [1], end_ms=400_000, durations_ms={1: 15_000})
+        assert [(i.start_ms, i.end_ms) for i in got] == [(10_000, 40_000)]
+
+    def test_a_remove_within_the_grace_closes_normally(self):
+        def aura(t, typ):
+            return {"t_ms": t, "type": typ, "source_id": 2, "target_id": 3, "ability_id": 1}
+
+        rows = [aura(10_000, "applybuff"), aura(25_040, "removebuff")]
+        got = aura_intervals(make_events(rows), [1], end_ms=400_000, durations_ms={1: 15_000})
+        assert [(i.start_ms, i.end_ms) for i in got] == [(10_000, 25_040)]
+
+    def test_a_repeated_remove_is_not_an_aura_from_the_pull_start(self):
+        # Some players' rows are all logged twice; only a remove that comes first means up before the pull.
+        def aura(t, typ):
+            return {"t_ms": t, "type": typ, "source_id": 2, "target_id": 3, "ability_id": 1}
+
+        rows = [
+            aura(5_000, "removebuff"),
+            aura(10_000, "applybuff"),
+            aura(20_000, "removebuff"),
+            aura(20_000, "removebuff"),
+        ]
+        got = aura_intervals(make_events(rows), [1], end_ms=400_000, durations_ms={1: 15_000})
+        assert [(i.start_ms, i.end_ms) for i in got] == [(0, 5_000), (10_000, 20_000)]
+
+    def test_a_remove_without_its_apply_starts_one_duration_before(self):
+        # Anti-Magic Shell in the recordings: removes with no applies. The first means up before the pull; each later
+        # one started at most its duration before it, and without a duration it adds nothing.
+        def aura(t, typ):
+            return {"t_ms": t, "type": typ, "source_id": 2, "target_id": 3, "ability_id": 1}
+
+        rows = [aura(4_000, "removebuff"), aura(100_000, "removebuff"), aura(200_000, "removebuff")]
+        got = aura_intervals(make_events(rows), [1], end_ms=400_000, durations_ms={1: 5_000})
+        assert [(i.start_ms, i.end_ms) for i in got] == [(0, 4_000), (95_000, 100_000), (195_000, 200_000)]
+        got = aura_intervals(make_events(rows), [1], end_ms=400_000)
+        assert [(i.start_ms, i.end_ms) for i in got] == [(0, 4_000)]
+
+    def test_without_a_duration_an_aura_stays_open(self):
+        def aura(t, typ):
+            return {"t_ms": t, "type": typ, "source_id": 2, "target_id": 3, "ability_id": 1}
+
+        rows = [aura(10_000, "applybuff"), aura(70_000, "applybuff")]
+        got = aura_intervals(make_events(rows), [1], end_ms=400_000)
+        assert [(i.start_ms, i.end_ms) for i in got] == [(10_000, 400_000)]
+
     def test_registry_targets_filter(self, synth_defensive):
         assert synth_defensive.spell_ids(["raid"]) == [900301]
         reg = parse_cooldowns({"category": "defensive", "cooldowns": []}, "defensive")

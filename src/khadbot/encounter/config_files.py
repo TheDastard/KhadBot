@@ -188,6 +188,18 @@ class CooldownRegistry(_Strict):
             for aura in (*c.logged_cast_ids, *c.aura_spell_ids)
         }
 
+    def aura_durations_ms(self, targets: Sequence[CooldownTarget] | None = None) -> dict[int, int]:
+        """
+        Every ID ``aura_ids`` returns -> its entry's ``duration_s`` in milliseconds, for entries with a duration:
+        how long one application or refresh of the aura lasts when the log never records its end.
+        """
+        return {
+            aura: round(c.duration_s * 1000)
+            for c in self.cooldowns
+            if c.duration_s is not None and (targets is None or c.target in targets)
+            for aura in (*c.logged_cast_ids, *c.aura_spell_ids)
+        }
+
     def all_ids(self) -> set[int]:
         """Every ID the file names: each entry's spell_id, cast IDs and aura IDs."""
         return {i for c in self.cooldowns for i in (c.spell_id, *c.cast_spell_ids, *c.aura_spell_ids)}

@@ -4,8 +4,10 @@ encounter/analysis/cooldowns.py
 Cooldown casts (defensive, offensive and utility) and damage-window coverage (defensive only), plus the aura
 intervals coverage (and death records) use.
 
-Aura activity comes from Buffs ``applybuff`` / ``removebuff`` pairs per (target, spell). An aura with
-no remove event lasts until the pull ends; a remove with no apply (aura up before the pull) starts at 0.
+Aura activity comes from Buffs rows per (target, spell): an ``applybuff`` opens an interval, stacks, refreshes and
+further applies extend it, and a ``removebuff`` closes it. The log often leaves the remove out, so an aura with a
+registry duration ends at its last refresh plus that duration (``aura_intervals``); without one it lasts until the
+pull ends. A first remove with no apply (aura up before the pull) starts at 0.
 A cooldown whose aura has its own spell ID (registry ``aura_spell_ids``) gets intervals under its cast ID.
 
 WarcraftLogs logs some casts on another player twice: once on the target and, a few milliseconds later, once on the
@@ -44,6 +46,10 @@ AURA_MATCH_MS = 1_000
 # cast's echo, not a use. Power Infusion's echo lands 0 to 60 ms after its target row in the recordings; a second is
 # well under any cooldown's recast time. A self-cast logs one row, so it is never taken for an echo.
 ECHO_MS = 1_000
+# A logged aura end lands within a few tens of milliseconds of its last apply, stack or refresh plus its duration
+# (Divine Hymn's 15 s buff in the recordings: 15.00 to 15.04 s). A second keeps a late remove from reading as an
+# unlogged end, and stays well under any aura's duration.
+AURA_END_GRACE_MS = 1_000
 
 
 class AuraInterval(NamedTuple):
@@ -57,35 +63,81 @@ class AuraInterval(NamedTuple):
 
 
 def aura_intervals(
-    frame: pl.DataFrame, spell_ids: Mapping[int, int] | Iterable[int], end_ms: int
+    frame: pl.DataFrame,
+    spell_ids: Mapping[int, int] | Iterable[int],
+    end_ms: int,
+    durations_ms: Mapping[int, int] | None = None,
 ) -> list[AuraInterval]:
     """
     Buff intervals for ``spell_ids`` on friendly targets, in start order. Buffs on enemies (the enemy Buffs data) never
     count, even under a cooldown's aura ID.
 
     ``spell_ids`` is a list of aura IDs, or a mapping from aura ID to the spell ID the interval is reported
-    under (``CooldownRegistry.aura_ids``). Applies and removes still pair by the aura ID on the row.
+    under (``CooldownRegistry.aura_ids``). Rows pair by target and the aura ID on the row.
+
+    An interval runs from an ``applybuff`` to its ``removebuff``. Another apply, a stack or a refresh while it is
+    open extends it, so overlapping uses on one player make one interval. The log often leaves an aura's end out, so
+    with the aura's duration in ``durations_ms`` (``CooldownRegistry.aura_durations_ms``) an open interval whose next
+    row comes later than its last apply, stack or refresh plus the duration (and ``AURA_END_GRACE_MS``) ended
+    unlogged then; a remove that arrives after that inferred end moves the end to the remove, since a logged end
+    wins. An interval still open at the pull's end ends there, or sooner by its duration. Without a duration an
+    interval stays open until a remove or the pull's end. A remove with nothing open is an aura up before the pull
+    when it is the first row of that aura on that target. Later, the log left the apply out: with a duration the aura
+    started that long before the remove (never before the previous end), and without one, or at the same time as the
+    previous end (the log repeats some rows), the remove adds nothing.
     """
     report_as = dict(spell_ids) if isinstance(spell_ids, Mapping) else {i: i for i in spell_ids}
     if not report_as:
         return []
+    durations = durations_ms or {}
     rows = (
         frame.filter(
-            type_is("applybuff", "removebuff") & pl.col("target_friendly") & pl.col("ability_id").is_in(list(report_as))
+            type_is("applybuff", "applybuffstack", "refreshbuff", "removebuff")
+            & pl.col("target_friendly")
+            & pl.col("ability_id").is_in(list(report_as))
         )
         .sort("seq")
         .select("t_ms", pl.col("type").cast(pl.Utf8), "target_id", "ability_id")
         .rows()
     )
-    open_at: dict[tuple[int, int], int] = {}
+    open_at: dict[tuple[int, int], list[int]] = {}  # (target, aura) -> [start, last apply, stack or refresh]
+    inferred: dict[tuple[int, int], int] = {}  # (target, aura) -> index in out of its interval with an inferred end
     out: list[AuraInterval] = []
+    last_end: dict[tuple[int, int], int] = {}  # (target, aura) seen so far -> its latest remove, -1 before one
     for t, typ, target, spell in rows:
         key = (target, spell)
-        if typ == "applybuff":
-            open_at.setdefault(key, t)
+        span = open_at.get(key)
+        duration = durations.get(spell)
+        if span is not None and duration is not None and t > span[1] + duration + AURA_END_GRACE_MS:
+            inferred[key] = len(out)
+            out.append(AuraInterval(target, report_as[spell], span[0], span[1] + duration))
+            del open_at[key]
+            span = None
+        if typ == "removebuff":
+            if span is not None:
+                out.append(AuraInterval(target, report_as[spell], span[0], t))
+                del open_at[key]
+            elif key in inferred:
+                i = inferred[key]
+                out[i] = out[i]._replace(end_ms=t)
+            elif key not in last_end:
+                out.append(AuraInterval(target, report_as[spell], 0, t))  # up before the pull
+            elif duration is not None and t > last_end[key]:
+                # An apply the log left out: the aura started at most its duration before its remove.
+                out.append(AuraInterval(target, report_as[spell], max(last_end[key], t - duration, 0), t))
+            # else a repeat of a remove already counted, or no way to tell when the aura started
+            inferred.pop(key, None)
+            last_end[key] = max(last_end.get(key, 0), t)
+        elif span is not None:
+            span[1] = t
         else:
-            out.append(AuraInterval(target, report_as[spell], open_at.pop(key, 0), t))
-    out += [AuraInterval(target, report_as[spell], start, end_ms) for (target, spell), start in open_at.items()]
+            open_at[key] = [t, t]
+            inferred.pop(key, None)
+            last_end.setdefault(key, -1)
+    for (target, spell), (start, last) in open_at.items():
+        duration = durations.get(spell)
+        stop = end_ms if duration is None else min(last + duration, end_ms)
+        out.append(AuraInterval(target, report_as[spell], start, stop))
     return sorted(out, key=lambda i: (i.start_ms, i.target_id, i.spell_id))
 
 
@@ -170,8 +222,9 @@ def cast_spans(a: Annotated, registries: Sequence[CooldownRegistry], actors: lis
     """
     names = {x.actor_id: x.name for x in actors}
     auras = {aura: spell for r in registries for aura, spell in r.aura_ids().items()}
+    durations = {aura: ms for r in registries for aura, ms in r.aura_durations_ms().items()}
     by_spell: dict[int, list[AuraInterval]] = {}
-    for i in aura_intervals(a.frame, auras, a.pull.duration_ms):
+    for i in aura_intervals(a.frame, auras, a.pull.duration_ms, durations):
         by_spell.setdefault(i.spell_id, []).append(i)
 
     out = {}
@@ -211,7 +264,9 @@ def window_coverage(a: Annotated, enc: EncounterFile | None, defensive: Cooldown
     """
     if enc is None or not enc.damage_windows:
         return []
-    intervals = aura_intervals(a.frame, defensive.aura_ids(["raid"]), a.pull.duration_ms)
+    intervals = aura_intervals(
+        a.frame, defensive.aura_ids(["raid"]), a.pull.duration_ms, defensive.aura_durations_ms(["raid"])
+    )
     spans = (
         a.frame.filter(is_hit() & pl.col("window_id").is_not_null())
         .group_by("window_id", "window_occurrence")

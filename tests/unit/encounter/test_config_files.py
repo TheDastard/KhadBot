@@ -258,6 +258,9 @@ class TestRegistry:
         assert reg.spell_ids(["raid"]) == [900301]
         assert reg.aura_ids() == {900301: 900301, 900311: 900301, 900302: 900302}
         assert reg.aura_ids(["external"]) == {900302: 900302}
+        # Each aura ID takes its entry's duration, the cast ID logged as an aura too; no duration, no entry.
+        assert reg.aura_durations_ms() == {900301: 8_000, 900311: 8_000}
+        assert reg.aura_durations_ms(["external"]) == {}
         assert reg.get(900301).class_name == "Shaman"
         assert reg.get(1) is None
 
