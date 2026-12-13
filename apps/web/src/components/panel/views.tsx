@@ -15,6 +15,15 @@
 "use client";
 
 import { AbilityName } from "@/components/shared/ability-name";
+import {
+  AskMark,
+  KNOWN_BY_TEXT,
+  ReadyMark,
+  castAtText,
+  exactSpent,
+  promptSpent,
+  secondsBefore,
+} from "@/components/shared/availability";
 import { EvidenceChip } from "@/components/shared/evidence-chip";
 import { MechanicIcon } from "@/components/shared/mechanic-tip";
 import { PlayerName } from "@/components/shared/player-name";
@@ -34,7 +43,7 @@ import { AlertTriangleIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { useZoomTimeline } from "./frame";
-import { Muted, PanelLayout, Row, Rows, Tag } from "./parts";
+import { ListRow, ListSection, Muted, PanelLayout, Row, Rows, Tag } from "./parts";
 
 export type EvidenceKindName = EvidenceData["kind"];
 export type RecordOf<K extends EvidenceKindName> = Extract<EvidenceData, { kind: K }>["record"];
@@ -135,6 +144,7 @@ export function DeathView({ record: d, evidenceRef, code, fight, names }: ViewPr
           {d.active_defensives.length ? d.active_defensives.map((id) => names.spell(id)).join(", ") : "None"}
         </Row>
       </Rows>
+      <PersonalsReady items={d.personals_ready ?? []} />
       {d.top_hits.length ? (
         <div className="flex flex-col gap-1">
           <Muted>Top hits</Muted>
@@ -491,6 +501,129 @@ export function CooldownView({ record: c, evidenceRef, code, fight, names }: Vie
 }
 
 // ---------------------------------------------------------------------------
+// Cooldown availability (damage windows, deaths, burn windows)
+// ---------------------------------------------------------------------------
+
+type ReadyItem = NonNullable<RecordOf<"win">["ready_unused"]>[number];
+type SpentItem = NonNullable<RecordOf<"win">["spent_before"]>[number];
+type PersonalItem = NonNullable<RecordOf<"death">["personals_ready"]>[number];
+
+const PLAYER_ROW = "96px minmax(0,1fr) auto";
+
+function Known({ by }: { by: ReadyItem["known_by"] }) {
+  return <span className="text-right text-xs whitespace-nowrap text-mut">{KNOWN_BY_TEXT[by]}</span>;
+}
+
+/** Cooldowns a player had ready and did not use (or held): player, spell, how they know it. */
+export function ReadyList({
+  title,
+  why,
+  items,
+  code,
+  name,
+}: {
+  title: string;
+  why: string;
+  items: readonly ReadyItem[];
+  code: string;
+  name: string;
+}) {
+  return (
+    <ListSection title={title} count={items.length} why={why} mark={<ReadyMark />} name={name}>
+      {items.map((r) => (
+        <ListRow key={`${r.player}:${r.spell_id}`} columns={PLAYER_ROW}>
+          <PlayerName name={r.player} code={code} className="truncate" />
+          <span className="min-w-0">
+            <AbilityName spellId={spellIdOf(r.spell_id)} name={r.spell_name} />
+          </span>
+          <Known by={r.known_by} />
+        </ListRow>
+      ))}
+    </ListSection>
+  );
+}
+
+/**
+ * Spent-before items, measured against `momentMs` (the window's first hit or start): those the build proves were
+ * still on cooldown, then the prompts in their own muted "To check" list, each a question (`what` names the moment:
+ * "for it", "when the window opened").
+ */
+export function SpentLists({
+  items,
+  momentMs,
+  why,
+  what,
+  code,
+}: {
+  items: readonly SpentItem[];
+  momentMs: number;
+  why: string;
+  what: string;
+  code: string;
+}) {
+  const exact = exactSpent(items);
+  const prompt = promptSpent(items);
+  return (
+    <>
+      <ListSection title="On cooldown from a cast before" count={exact.length} why={why} name="spent-before">
+        {exact.map((s) => (
+          <ListRow key={s.cast_ref} columns={PLAYER_ROW}>
+            <PlayerName name={s.player} code={code} className="truncate" />
+            <span className="min-w-0">
+              <AbilityName spellId={spellIdOf(s.spell_id)} name={s.spell_name} />
+            </span>
+            <span className="flex items-center justify-end gap-2 text-xs whitespace-nowrap text-mut">
+              {secondsBefore(s.before_ms)}
+              <EvidenceChip evidenceRef={s.cast_ref} label={castAtText(momentMs, s.before_ms)} />
+            </span>
+          </ListRow>
+        ))}
+      </ListSection>
+      <ListSection
+        title="To check"
+        count={prompt.length}
+        why="Questions, not failures: these were likely still on cooldown, but something in the build can bring them back sooner."
+        mark={<AskMark />}
+        name="to-check"
+      >
+        {prompt.map((s) => (
+          <ListRow key={s.cast_ref} columns="16px minmax(0,1fr)" muted>
+            <AskMark className="mt-0.5" />
+            <span>
+              Was <PlayerName name={s.player} code={code} />
+              &apos;s <span className="font-medium">{s.spell_name}</span> back {what}? Cast {secondsBefore(s.before_ms)}.{" "}
+              <EvidenceChip evidenceRef={s.cast_ref} label={castAtText(momentMs, s.before_ms)} className="text-ink" />
+            </span>
+          </ListRow>
+        ))}
+      </ListSection>
+    </>
+  );
+}
+
+/** A player's personal defensives ready at their death and not used: spell, how they know it. */
+function PersonalsReady({ items }: { items: readonly PersonalItem[] }) {
+  return (
+    <ListSection
+      title="Personals ready, not used"
+      count={items.length}
+      why="Known, off cooldown at the death and not cast in its window."
+      mark={<ReadyMark />}
+      name="personals-ready"
+    >
+      {items.map((r) => (
+        <ListRow key={r.spell_id} columns="minmax(0,1fr) auto">
+          <span className="min-w-0">
+            <AbilityName spellId={spellIdOf(r.spell_id)} name={r.spell_name} />
+          </span>
+          <Known by={r.known_by} />
+        </ListRow>
+      ))}
+    </ListSection>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Damage window coverage
 // ---------------------------------------------------------------------------
 
@@ -514,11 +647,28 @@ export function WindowView({ record: w, evidenceRef, code, fight, names }: ViewP
           </Row>
         ))}
       </Rows>
+      <ReadyList
+        title="Ready and not used"
+        why="Raid and external defensives off cooldown at the first hit, their player alive, not cast on this occurrence."
+        items={w.ready_unused ?? []}
+        code={code}
+        name="ready-unused"
+      />
+      <SpentLists
+        items={w.spent_before ?? []}
+        momentMs={w.t_ms}
+        why="Cast too shortly before to be back at the first hit, by the build's shortest cooldown."
+        what="for it"
+        code={code}
+      />
       {others.length ? (
         <Muted>
           Other occurrences:{" "}
           {others
-            .map((o) => `${o.occurrence} (${formatClockTenths(o.t_ms)}) ${o.covered ? "covered" : "missed"}`)
+            .map((o) => {
+              const ready = o.ready_unused?.length ?? 0;
+              return `${o.occurrence} (${formatClockTenths(o.t_ms)}) ${o.covered ? "covered" : "missed"}${ready ? `, ${ready} ready` : ""}`;
+            })
             .join(" · ")}
         </Muted>
       ) : null}

@@ -67,3 +67,49 @@ export function Tag({ children, tone = "plain" }: { children: ReactNode; tone?: 
 export function Muted({ children }: { children: ReactNode }) {
   return <span className="text-xs text-mut">{children}</span>;
 }
+
+/**
+ * A titled list in a view: an optional mark before the title, the item count after it, a muted line saying what the
+ * list holds, then its rows. Renders nothing when `count` is 0.
+ */
+export function ListSection({
+  title,
+  count,
+  why,
+  mark,
+  name,
+  children,
+}: {
+  title: string;
+  count: number;
+  why?: ReactNode;
+  mark?: ReactNode;
+  /** `data-section`, for tests and the e2e suite. */
+  name: string;
+  children: ReactNode;
+}) {
+  if (count === 0) return null;
+  return (
+    <section className="flex flex-col gap-1" data-section={name} aria-label={title}>
+      <h3 className="m-0 flex items-center gap-1.5 font-sans text-[13px] font-semibold">
+        {mark}
+        {title}
+        <span className="font-medium text-mut">{count}</span>
+      </h3>
+      {why ? <span className="text-xs text-mut">{why}</span> : null}
+      <div className="flex flex-col">{children}</div>
+    </section>
+  );
+}
+
+/** One row of a ListSection: cells on a grid (`columns`, a grid-template-columns value), divided by a top rule. */
+export function ListRow({ columns, muted, children }: { columns: string; muted?: boolean; children: ReactNode }) {
+  return (
+    <div
+      className={cn("grid items-center gap-2 border-t border-line py-1 text-[13px]", muted && "items-start text-mut")}
+      style={{ gridTemplateColumns: columns }}
+    >
+      {children}
+    </div>
+  );
+}

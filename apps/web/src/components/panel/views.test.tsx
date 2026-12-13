@@ -6,7 +6,7 @@ import type { EncounterNamesData } from "@/components/pull/queries";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { FrameContext } from "./frame";
-import { DeathView, MechanicView, clusterWindow, type RecordOf } from "./views";
+import { DeathView, MechanicView, WindowView, clusterWindow, type RecordOf } from "./views";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/r/A/p/1",
@@ -247,5 +247,91 @@ describe("DeathView", () => {
     const tip = document.querySelector("[data-mechanic-tip=rage]");
     expect(tip?.textContent).toContain("The boss hits the raid when nobody is in melee.");
     expect(spell.getAttribute("aria-describedby") ?? "").not.toContain(tip?.closest("[id]")?.id ?? "-");
+  });
+});
+
+describe("DeathView personals", () => {
+  const DEATH: RecordOf<"death"> = {
+    ref: "ev:A:1:death:6",
+    actor_id: 10,
+    name: "Wilmer",
+    t_ms: 482_058,
+    after_cutoff: false,
+    phase_id: null,
+    killing_ability_id: null,
+    killing_ability_name: null,
+    overkill: null,
+    time_to_die_ms: null,
+    window_ms: 10_000,
+    window_damage: 1,
+    window_self_damage: 0,
+    window_healing: null,
+    active_defensives: [],
+    mechanic_ids: [],
+    top_hits: [],
+  };
+
+  it("lists the personals ready at the death and how the player knows each", () => {
+    const record = { ...DEATH, personals_ready: [{ spell_id: 264735, spell_name: "Survival of the Fittest", known_by: "cast" as const }] };
+    renderIn(<DeathView record={record} evidenceRef={record.ref} code="A" fight={1} names={names} />);
+    const section = screen.getByRole("region", { name: "Personals ready, not used" });
+    expect(section.textContent).toContain("Survival of the Fittest");
+    expect(section.textContent).toContain("cast this pull");
+  });
+
+  it("leaves the section out when nothing was ready", () => {
+    renderIn(<DeathView record={DEATH} evidenceRef={DEATH.ref} code="A" fight={1} names={names} />);
+    expect(screen.queryByRole("region", { name: "Personals ready, not used" })).toBeNull();
+  });
+});
+
+describe("WindowView availability", () => {
+  const WINDOW: RecordOf<"win"> = {
+    ref: "ev:A:1:win:rots:2",
+    window_id: "rots",
+    occurrence: 2,
+    t_ms: 284_542,
+    defensive_cooldowns_active: [],
+    covered: false,
+    expected_defensive_cooldowns: 1,
+    ready_unused: [
+      { player: "Hugedonut", spell_id: 196718, spell_name: "Darkness", known_by: "talent" },
+      { player: "Novic", spell_id: 47788, spell_name: "Guardian Spirit", known_by: "cast" },
+    ],
+    spent_before: [
+      { player: "Talyssah", spell_id: 357170, spell_name: "Time Dilation", cast_ref: "ev:A:1:cd:357170:2", before_ms: 59_594, certainty: "exact" },
+      { player: "Kindrella", spell_id: 64843, spell_name: "Divine Hymn", cast_ref: "ev:A:1:cd:64843:3", before_ms: 79_358, certainty: "prompt" },
+    ],
+  };
+
+  it("lists ready, spent and to-check cooldowns in their own sections", () => {
+    renderIn(<WindowView record={WINDOW} evidenceRef={WINDOW.ref} code="A" fight={1} names={names} />);
+    const ready = screen.getByRole("region", { name: "Ready and not used" });
+    expect(within(ready).getByText("Hugedonut")).toBeTruthy();
+    expect(ready.textContent).toContain("talent");
+    expect(ready.querySelector("[data-ready-mark]")).not.toBeNull();
+
+    const spent = screen.getByRole("region", { name: "On cooldown from a cast before" });
+    expect(spent.textContent).toContain("Time Dilation");
+    expect(spent.textContent).toContain("59.6 s before");
+    expect(within(spent).getByRole("link", { name: /^cast 3:44\.9: open evidence ev:A:1:cd:357170:2$/ })).toBeTruthy();
+    expect(spent.textContent).not.toContain("Divine Hymn");
+
+    const ask = screen.getByRole("region", { name: "To check" });
+    expect(ask.textContent).toContain("Was Kindrella's Divine Hymn back for it? Cast 79.4 s before.");
+    expect(ask.querySelector("[data-ask-mark]")).not.toBeNull();
+  });
+
+  it("never draws a prompt in the failure colours", () => {
+    renderIn(<WindowView record={WINDOW} evidenceRef={WINDOW.ref} code="A" fight={1} names={names} />);
+    const ask = screen.getByRole("region", { name: "To check" });
+    expect(ask.innerHTML).not.toMatch(/text-bad|bg-bad|bg-badt/);
+  });
+
+  it("leaves out the lists that are empty", () => {
+    renderIn(<WindowView record={{ ...WINDOW, ready_unused: [], spent_before: [] }} evidenceRef={WINDOW.ref} code="A" fight={1} names={names} />);
+    for (const name of ["Ready and not used", "On cooldown from a cast before", "To check"]) {
+      expect(screen.queryByRole("region", { name })).toBeNull();
+    }
   });
 });
