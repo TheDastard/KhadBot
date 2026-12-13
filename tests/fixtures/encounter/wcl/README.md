@@ -64,6 +64,11 @@ is `none`. Fixture ingest replays SYNTH01 per pull with these filters (`SYNTH_FI
 - **Debuff duration / dispel**: Curse (900601) on the tank lasts 16 s in fight 1 (dispelled
   late) and 5 s in fight 2.
 - **Pets**: actor 6 is owned by actor 3 and casts once, to test the friendly flag for pets.
+- **Builds** (`CombatantInfo`): one `combatantinfo` event per player at each pull's start, with fake spec IDs
+  (9001+), talent node entries (910001+), set ID 9100 and a self-cast Synth Flask aura (900020). Node entries 910301,
+  910302, 912001 and 912002 stand for the talents granting Link Totem, Guardian, Battle Cry and Fury: the healer has
+  Link Totem's and Battle Cry's (and wears 4 set pieces), the Mage Guardian's and Fury's, and Alphadps Guardian's,
+  which it never casts.
 
 # Real WCL fixtures
 
@@ -85,7 +90,8 @@ other data type without a filter are unfiltered (`none`). The filtered specs are
 - **Current** (recorded 2026-12-04 with `scripts/data/record_wcl_fixture.py`): defensive `Buffs` (`02b7a01829d3`),
   offensive `Buffs` (`22b9f66e88ff`), enemy `Buffs` (`none`) and enemy `Casts` filtered to the encounter file
   (`ca3cd3a332a0` for Ula'tek, `6f1318a83d96` for Nymrissa): what a stock ingest job asks for, which WCL replay
-  serves. `H7z1fqDXjRTFnbtg/batch/` holds the nine batched specs' streams for fights 10 and 15 together. A
+  serves. `CombatantInfo` (unfiltered, `none`) was recorded 2026-12-12 for every real pull. `H7z1fqDXjRTFnbtg/batch/`
+holds the ten batched specs' streams for fights 10 and 15 together. A
   registry or encounter-file edit changes these hashes; record the pulls again (`--dry-run` first lists what is
   missing).
 

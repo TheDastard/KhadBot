@@ -8,9 +8,10 @@ in-process ``ingest_report`` calls ``normalize_pull_into_store`` right after fet
 ``normalize_pull_into_store`` is the one place that reads a pull's pages, normalizes them, compares the result with
 the stored events and writes it. A pull whose input fingerprint (``fetch.input_fingerprint``: normalize version,
 pull metadata, actors, and each spec's page names and sizes) and metadata match the stored ones is skipped before any
-page is read; otherwise one whose events hash, positions hash and metadata all match is left alone (only a missing
-or stale fingerprint is recorded), so running it twice writes nothing. It normalizes exactly the specs in the fetch manifest it is given, never specs
-derived from the authored files, which may have changed since the fetch.
+page is read; otherwise one whose events, positions and builds hashes and metadata all match is left alone (only a
+missing or stale fingerprint is recorded), so running it twice writes nothing. It normalizes exactly the specs in the
+fetch manifest it is given, never specs derived from the authored files, which may have changed since the fetch. The
+players' builds come from the manifest's ``CombatantInfo`` pages; a manifest without that spec stores none.
 
 ``process_pull_events`` adds what a process job meets in a cache it did not fill itself: raw pages that expired
 (hosted mode keeps ``raw/`` for 14 days) or a pull fetched before manifests existed. With stored events those are
@@ -24,13 +25,15 @@ from enum import StrEnum
 
 from khadbot.encounter.ingest.fetch import RawPageCache, input_fingerprint
 from khadbot.encounter.ingest.normalize import (
+    BUILDS_SPEC_KEY,
     events_hash,
+    normalize_builds,
     normalize_pull_with_positions,
     parse_abilities,
     parse_report_meta,
 )
 from khadbot.encounter.models import Actor, FetchManifest, Pull
-from khadbot.encounter.store import EventStore, positions_hash, split_pull_key
+from khadbot.encounter.store import EventStore, builds_hash, positions_hash, split_pull_key
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +46,7 @@ class EventsOutcome(StrEnum):
     """What processing did to a pull's stored events."""
 
     WRITTEN = "written"  # normalized and stored: new, or changed
-    UNCHANGED = "unchanged"  # normalized; the stored events, positions and metadata already matched
+    UNCHANGED = "unchanged"  # normalized; the stored events, positions, builds and metadata already matched
     KEPT = "kept"  # no fetched pages to normalize (expired, or fetched before manifests); stored events are final
 
 
@@ -71,8 +74,8 @@ def normalize_pull_into_store(
 ) -> bool:
     """
     Read the pages ``manifest`` names, normalize them and store the pull unless it is unchanged. Returns True when it
-    wrote the pull; False when the input fingerprint matched (no page read) or the normalized events, positions and
-    metadata matched the stored ones (then only a missing or stale fingerprint is recorded). ``truncated`` comes
+    wrote the pull; False when the input fingerprint matched (no page read) or the normalized events, positions,
+    builds and metadata matched the stored ones (then only a missing or stale fingerprint is recorded). ``truncated`` comes
     from the manifest.
     """
     code, key = pull.report_code, pull.pull_key
@@ -86,9 +89,16 @@ def normalize_pull_into_store(
     df, positions = normalize_pull_with_positions(pull, actors, pages)
     new_hash = events_hash(df)
     pos_hash = positions_hash(positions)
-    # Pull metadata can change without the events (a field added to the report query), and a pull stored before
-    # positions were kept has no positions_hash, so all three must match.
-    if store.events_hash(key) == new_hash and store.positions_hash(key) == pos_hash and stored == pull:
+    builds = normalize_builds(pages[BUILDS_SPEC_KEY]) if BUILDS_SPEC_KEY in pages else None
+    b_hash = builds_hash(builds) if builds is not None else None
+    # Pull metadata can change without the events (a field added to the report query), a pull stored before
+    # positions were kept has no positions_hash, and builds come from a spec of their own, so all four must match.
+    if (
+        store.events_hash(key) == new_hash
+        and store.positions_hash(key) == pos_hash
+        and store.builds_hash(key) == b_hash
+        and stored == pull
+    ):
         if fingerprint is not None and store.input_fingerprint(key) != fingerprint:
             store.set_input_fingerprint(key, fingerprint)
         return False
@@ -100,6 +110,8 @@ def normalize_pull_into_store(
         positions,
         input_fingerprint=fingerprint,
         positions_hash=pos_hash,
+        builds=builds,
+        builds_hash=b_hash,
     )
     return True
 

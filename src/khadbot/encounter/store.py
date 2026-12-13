@@ -1,21 +1,25 @@
 """
 encounter/store.py
 
-Event store: the normalized event and position schemas, and events and positions per pull, behind a
-protocol so the implementation (polars + parquet today, possibly DuckDB later) can change without touching
+Event store: the normalized event and position schemas, and events, positions and players' builds per pull, behind
+a protocol so the implementation (polars + parquet today, possibly DuckDB later) can change without touching
 callers.
 
 Keys, under ``events/`` in the blob store (``$KHADBOT_DATA_DIR/events`` in the local store)::
 
     <report>/pulls.json        # [{"pull": Pull, "events_hash": str, "positions_hash": str | None,
-                               #   "input_fingerprint": str | None, "truncated": [dir_name]}]
+                               #   "builds_hash": str | None, "input_fingerprint": str | None,
+                               #   "truncated": [dir_name]}]
     <report>/actors.parquet
     <report>/abilities.json    # {ability_id: name} from report masterData
     <report>/<fight>.parquet
     <report>/positions/<fight>.parquet
+    <report>/builds/<fight>.json   # [PlayerBuild], only when the pull's fetch had the CombatantInfo spec
 
 A record written before positions were stored has no ``positions_hash`` and no position table; it reads
-as an empty table until the pull is re-ingested. A record written before fingerprints has no
+as an empty table until the pull is re-ingested. A pull fetched without ``CombatantInfo`` (or stored before builds
+were) has a null or missing ``builds_hash`` and no builds object, and ``builds`` returns None for it, never an empty
+list: "no build data" and "no player" stay apart. A record written before fingerprints has no
 ``input_fingerprint``; ``set_input_fingerprint`` adds one without rewriting the pull.
 
 ``pulls.json`` is rewritten by every ``write_pull``, and process jobs for different pulls of one report write in
@@ -43,7 +47,7 @@ from typing import Protocol
 import orjson
 import polars as pl
 
-from khadbot.encounter.models import Actor, Pull
+from khadbot.encounter.models import Actor, PlayerBuild, Pull
 from khadbot.storage import BlobStore, join_key, resolve_blobs
 
 # ---------------------------------------------------------------------------
@@ -108,8 +112,22 @@ def positions_hash(df: pl.DataFrame) -> str:
     return h.hexdigest()
 
 
-# ``write_pull`` has a ``positions_hash`` parameter that shadows the function above.
+def _builds_bytes(builds: list[PlayerBuild]) -> bytes:
+    """Builds as stored and hashed: sorted by actor ID, keys sorted."""
+    ordered = sorted(builds, key=lambda b: b.actor_id)
+    return orjson.dumps(
+        [b.model_dump(mode="json") for b in ordered], option=orjson.OPT_SORT_KEYS | orjson.OPT_NON_STR_KEYS
+    )
+
+
+def builds_hash(builds: list[PlayerBuild]) -> str:
+    """SHA-256 of the builds as stored (``_builds_bytes``)."""
+    return hashlib.sha256(_builds_bytes(builds)).hexdigest()
+
+
+# ``write_pull`` has ``positions_hash`` and ``builds_hash`` parameters that shadow the functions above.
 _positions_hash = positions_hash
+_builds_hash = builds_hash
 
 
 # ---------------------------------------------------------------------------
@@ -125,6 +143,7 @@ class StoredPull:
     events_hash: str | None
     positions_hash: str | None
     truncated: tuple[str, ...] = ()
+    builds_hash: str | None = None  # None: the pull's fetch had no CombatantInfo spec
 
 
 # Serializes the writers of one report's ``pulls.json``: called with the report code, held around the update.
@@ -154,6 +173,8 @@ class EventStore(Protocol):
         *,
         input_fingerprint: str | None = None,
         positions_hash: str | None = None,
+        builds: list[PlayerBuild] | None = None,
+        builds_hash: str | None = None,
     ) -> None: ...
 
     def set_input_fingerprint(self, pull_key: str, fingerprint: str) -> None: ...
@@ -173,6 +194,8 @@ class EventStore(Protocol):
     def events_hash(self, pull_key: str) -> str | None: ...
 
     def positions_hash(self, pull_key: str) -> str | None: ...
+
+    def builds_hash(self, pull_key: str) -> str | None: ...
 
     def input_fingerprint(self, pull_key: str) -> str | None: ...
 
@@ -195,6 +218,8 @@ class EventStore(Protocol):
 
     def positions(self, pull_key: str) -> pl.DataFrame: ...
 
+    def builds(self, pull_key: str) -> list[PlayerBuild] | None: ...
+
 
 def split_pull_key(pull_key: str) -> tuple[str, int]:
     code, _, fight = pull_key.rpartition(":")
@@ -215,6 +240,7 @@ def _stored_pull(rec: dict) -> StoredPull:
         events_hash=rec["events_hash"],
         positions_hash=rec.get("positions_hash"),
         truncated=tuple(rec["truncated"]),
+        builds_hash=rec.get("builds_hash"),
     )
 
 
@@ -252,6 +278,10 @@ class ParquetEventStore:
         code, fight = split_pull_key(pull_key)
         return self._key(code, "positions", f"{fight}.parquet")
 
+    def _builds_key(self, pull_key: str) -> str:
+        code, fight = split_pull_key(pull_key)
+        return self._key(code, "builds", f"{fight}.json")
+
     def _records(self, code: str) -> list[dict]:
         data = self.blobs.get(self._pulls_key(code))
         return orjson.loads(data) if data is not None else []
@@ -268,13 +298,17 @@ class ParquetEventStore:
         *,
         input_fingerprint: str | None = None,
         positions_hash: str | None = None,
+        builds: list[PlayerBuild] | None = None,
+        builds_hash: str | None = None,
     ) -> None:
         """
-        Store a pull's events and, when given, its position table. Without ``positions`` the pull has no
-        position table: a stale one is removed and the record's ``positions_hash`` is null.
+        Store a pull's events and, when given, its position table and players' builds. Without ``positions`` the
+        pull has no position table, and without ``builds`` no builds: a stale one is removed and the record's hash
+        is null. An empty ``builds`` list is stored as such (fetched, naming no player).
 
-        ``positions_hash`` is the hash of ``positions`` when the caller already has it; otherwise it is computed
-        here. ``input_fingerprint`` is recorded with the pull (see ``ingest.fetch.input_fingerprint``).
+        ``positions_hash`` and ``builds_hash`` are the hashes of ``positions`` and ``builds`` when the caller already
+        has them; otherwise they are computed here. ``input_fingerprint`` is recorded with the pull (see
+        ``ingest.fetch.input_fingerprint``).
         """
         self.blobs.put(self._events_key(pull.pull_key), _parquet_bytes(df))
         pos_key = self._positions_key(pull.pull_key)
@@ -285,10 +319,18 @@ class ParquetEventStore:
             pos_hash = positions_hash if positions_hash is not None else _positions_hash(table)
         else:
             self.blobs.delete(pos_key)
+        b_key = self._builds_key(pull.pull_key)
+        b_hash: str | None = None
+        if builds is not None:
+            self.blobs.put(b_key, _builds_bytes(builds))
+            b_hash = builds_hash if builds_hash is not None else _builds_hash(builds)
+        else:
+            self.blobs.delete(b_key)
         record = {
             "pull": pull.model_dump(mode="json"),
             "events_hash": events_hash,
             "positions_hash": pos_hash,
+            "builds_hash": b_hash,
             "input_fingerprint": input_fingerprint,
             "truncated": truncated or [],
         }
@@ -354,6 +396,10 @@ class ParquetEventStore:
         rec = self._record(pull_key)
         return rec.get("positions_hash") if rec else None
 
+    def builds_hash(self, pull_key: str) -> str | None:
+        rec = self._record(pull_key)
+        return rec.get("builds_hash") if rec else None
+
     def input_fingerprint(self, pull_key: str) -> str | None:
         rec = self._record(pull_key)
         return rec.get("input_fingerprint") if rec else None
@@ -410,6 +456,18 @@ class ParquetEventStore:
             return empty_positions()
         return pl.read_parquet(io.BytesIO(data))
 
+    def builds(self, pull_key: str) -> list[PlayerBuild] | None:
+        """
+        The players' builds in the pull, sorted by actor ID. None when the pull's fetch had no ``CombatantInfo`` spec
+        (or it was stored before builds were); an empty list when it had one that named no player.
+        """
+        if self.builds_hash(pull_key) is None:
+            return None
+        data = self.blobs.get(self._builds_key(pull_key))
+        if data is None:
+            return None
+        return [PlayerBuild.model_validate(b) for b in orjson.loads(data)]
+
 
 _ACTOR_SCHEMA = {
     "actor_id": pl.Int32(),
@@ -428,6 +486,7 @@ __all__ = [
     "ParquetEventStore",
     "ReportLock",
     "StoredPull",
+    "builds_hash",
     "empty_positions",
     "local_report_lock",
     "positions_hash",

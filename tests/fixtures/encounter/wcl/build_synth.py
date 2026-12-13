@@ -49,6 +49,23 @@ BOSS_MELEE = 900010
 TAUNT = 900703
 ENRAGE, SHIELD = 900711, 900712  # buffs on enemies: the boss's enrage, the add's shield
 
+FLASK = 900020  # an aura every player has up when the pull starts
+
+# --- builds (all fake) ----------------------------------------------------------
+# One combatantinfo event per player at each pull's start. Spec IDs (9001+), talent node entry IDs (910001+) and the
+# item set ID (9100) are invented like the spell IDs. Entries 9103xx and 9120xx stand for the talent that grants the
+# cooldown with the same last digits: 910301 Link Totem, 910302 Guardian, 912001 Battle Cry, 912002 Fury.
+TALENT_LINK_TOTEM, TALENT_GUARDIAN, TALENT_BATTLE_CRY, TALENT_FURY = 910301, 910302, 912001, 912002
+SYNTH_SET = 9100
+BUILDS = {
+    # actor: (spec ID, {talent node entry: rank}, set pieces worn)
+    TANK: (9001, {910001: 1, 910002: 2}, 0),
+    HEALER: (9002, {910003: 1, TALENT_LINK_TOTEM: 1, TALENT_BATTLE_CRY: 1}, 4),
+    DPS1: (9003, {910004: 1, TALENT_GUARDIAN: 1}, 2),  # knows Guardian and never casts it
+    DPS2: (9004, {910005: 2}, 0),
+    DPS3: (9005, {910006: 1, TALENT_GUARDIAN: 1, TALENT_FURY: 1}, 1),
+}
+
 ENEMY_CAST_FILTER_IDS = [SWIRL, CATACLYSM, SHADOWBOLT, PHASE_SHIFT, CURSE]
 BUFF_FILTER_IDS = [LINK_TOTEM, EXTERNAL, LINK_TOTEM_AURA]
 OFFENSIVE_BUFF_FILTER_IDS = [BATTLE_CRY, FURY, BATTLE_CRY_AURA]
@@ -351,6 +368,28 @@ def build_fight(fight: dict) -> dict[str, list[dict]]:
 
     sim.run()
 
+    # Builds at the pull's start, one combatantinfo event per player, as WCL sends them.
+    combatant_info = []
+    for actor, (spec, talents, pieces) in BUILDS.items():
+        gear: list[dict] = [{"id": 990000 + slot, "itemLevel": 300} for slot in range(16)]
+        for item in gear[:pieces]:
+            item["setID"] = SYNTH_SET
+        combatant_info.append(
+            {
+                "timestamp": s,
+                "type": "combatantinfo",
+                "fight": 0,
+                "sourceID": actor,
+                "specID": spec,
+                "talentTree": [
+                    {"id": entry, "rank": rank, "nodeID": entry + 50_000} for entry, rank in talents.items()
+                ],
+                "talents": [],
+                "gear": gear,
+                "auras": [{"source": actor, "ability": FLASK, "stacks": 1, "name": "Synth Flask"}],
+            }
+        )
+
     # Friendly filler casts so the Casts type has volume.
     for i, t in enumerate(range(1500, dur, 3000)):
         for j, p in enumerate(PLAYERS):
@@ -370,6 +409,7 @@ def build_fight(fight: dict) -> dict[str, list[dict]]:
         "Dispels": sorted(dispels, key=_sort_key),
         "Healing": sorted(sim.healing, key=_sort_key),
         "Threat": sorted(threat, key=_sort_key),
+        "CombatantInfo": sorted(combatant_info, key=_sort_key),
     }
 
 

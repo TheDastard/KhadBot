@@ -54,7 +54,7 @@ resumed fetch no longer loses it. `ingest_report` (fetch and normalize in one ca
 run leaves the raw page cache it reads as it was.
 
 Batch entries are transient: they exist only until their stream has been split by each row's `fight` into the
-per-fight entries, which stay the only thing normalize reads. `fetch_batches` fetches the nine small specs
+per-fight entries, which stay the only thing normalize reads. `fetch_batches` fetches the ten small specs
 (`BATCHED_SPEC_KEYS`) once per spec, filter and chunk of up to `wcl_batch_max_fights` pulls; pulls already partly
 fetched, single pulls, offline and metadata-refresh runs go per pull, and a failed batch falls back to per-pull requests.
 `fetch_report(batch=False)` and `ingest_report(batch=False)` fetch every spec per pull. Ingest jobs batch with or without WCL replay; replay serves a
@@ -64,7 +64,7 @@ Specs per pull (`DEFAULT_SPECS` plus `specs_for`):
 
 | Spec | Filter |
 |---|---|
-| Deaths, DamageTaken, Casts (friendly), Debuffs, Interrupts, Dispels, Healing | none |
+| Deaths, DamageTaken, Casts (friendly), Debuffs, Interrupts, Dispels, Healing, CombatantInfo (players' builds) | none |
 | Casts, enemies | the encounter file's ability IDs, every difficulty |
 | Buffs | the defensive cooldown file's cast and aura IDs |
 | Buffs `:offensive` | the offensive cooldown file's cast and aura IDs; left out when the file is empty |
@@ -73,10 +73,10 @@ Specs per pull (`DEFAULT_SPECS` plus `specs_for`):
 
 The authored files decide part of what is downloaded: a friendly buff no cooldown file names is never fetched.
 `filter_hash` (the first 12 hex of SHA-256 of the filter) is part of the path, so a changed filter refetches only its
-own spec. The utility cooldown file and the friendly-damage registry add no request. Enemy Buffs
+own spec. The utility cooldown file and the friendly-damage registry add no request. Enemy Buffs and CombatantInfo
 (`OFFLINE_OPTIONAL_SPEC_KEYS`) postdate older caches: offline ingest and a metadata refresh leave them out of a pull
-whose cache lacks them, and `enemy_buffs=False` (the fixtures' pinned filters) always does. Not fetched: damage done to
-enemies, enemy-side Threat and enemy Debuffs; that data is unavailable to every later stage.
+whose cache lacks them; `enemy_buffs=False` (the fixtures' pinned filters) always omits enemy Buffs. Not fetched:
+damage done to enemies, enemy-side Threat and enemy Debuffs; that data is unavailable to every later stage.
 
 Requests are retried with backoff on WCL rate limits; `EncounterConfig` sets the page size, concurrency and retry
 count.
@@ -113,37 +113,37 @@ records; with neither raw pages nor stored events it fails with `PullNotFetchedE
   stably sorted by time, then data-type order, and `seq` is assigned after the sort.
 - **Positions:** in the same pass, every row carrying `x`/`y` gives a sample (`t_ms`, actor, instance, x, y, map) for
   the unit `resourceActor` names, deduplicated. Rows dropped from the events frame still count.
+- **Builds:** CombatantInfo pages become one `PlayerBuild` per player, never rows of the events frame (ENC-41).
 
 ## 3. Event store
 
 `encounter/store.py`, behind the `EventStore` protocol (polars and parquet today):
 
 ```
-events/<report>/pulls.json                 # [{pull, events_hash, positions_hash, input_fingerprint, truncated: [spec]}]
+events/<report>/pulls.json                 # [{pull, events_hash, positions_hash, builds_hash, input_fingerprint, truncated: [spec]}]
 events/<report>/actors.parquet
 events/<report>/abilities.json
 events/<report>/<fight>.parquet            # the normalized event frame
 events/<report>/positions/<fight>.parquet  # position samples
+events/<report>/builds/<fight>.json        # [PlayerBuild]; absent (builds() is None) when fetched without CombatantInfo
 ```
 
-`events_hash` and `positions_hash` are content hashes. A normalize whose hashes and pull metadata match is skipped
-without a write. The event store is written only by the process job (and the in-process `ingest_report`); the
-report's actors and abilities are rewritten only when they differ. `pulls.json` is rewritten under a per-report lock
-(`ReportLock`): within the process by default, a Postgres advisory lock in hosted mode (`db/locks.py`), because
-process jobs of one report run in parallel.
+The three `*_hash` fields are content hashes. A normalize whose hashes and pull metadata match is skipped without a
+write. The event store is written only by the process job (and the in-process `ingest_report`); the report's actors
+and abilities are rewritten only when they differ. `pulls.json` is rewritten under a per-report lock (`ReportLock`):
+within the process by default, a Postgres advisory lock in hosted mode (`db/locks.py`), because process jobs of one
+report run in parallel.
 
-`input_fingerprint` is one hash of what the pull's events are made from: `NORMALIZE_VERSION`, the pull metadata, the
-actors, and for each fetch spec its key, filter hash and the name and size of every cached page. It is computed from the
-raw cache listing alone, so a pull whose fingerprint and pull metadata equal the stored ones is skipped before any of
-its pages is read or normalized (`None`, never matching, while a spec is not complete in the cache). The check runs at
-the top of `normalize_pull_into_store`, over the specs of the pull's fetch manifest, so it serves the process job (a
-repeated, retried or backfill `ProcessPull` reports `unchanged` without reading a page) and the in-process
-`ingest_report` alike; the ingest job never normalizes, so it never needs it. A pull stored
-before fingerprints existed is normalized once more; when its hashes still match it only gets the fingerprint written to
-its `pulls.json` record, with no events or positions rewrite. Raw pages are written once and never changed in place (a
-changed filter gets a new directory), so names and sizes identify them. Bumping `NORMALIZE_VERSION` (in
-`ingest/normalize.py`, whenever normalize would turn the same pages into different events or positions) changes every
-fingerprint, so each pull is re-normalized by its next process job.
+`input_fingerprint` hashes what a pull's stored data is made from: `NORMALIZE_VERSION`, the pull metadata, the actors,
+and for each fetch spec its key, filter hash and the name and size of every cached page. It is computed from the raw
+cache listing alone, so a pull whose fingerprint and pull metadata equal the stored ones is skipped before any page is
+read (`None`, never matching, while a spec is incomplete). The check runs at the top of `normalize_pull_into_store`,
+over the specs of the pull's fetch manifest, so a repeated, retried or backfill `ProcessPull` (or `ingest_report`)
+reports `unchanged` without reading a page. A pull stored before fingerprints existed is normalized once more; when its
+hashes still match it only gets the fingerprint written to its `pulls.json` record. Raw pages are written once and never
+changed in place (a changed filter gets a new directory), so names and sizes identify them. Bumping `NORMALIZE_VERSION`
+(`ingest/normalize.py`, whenever the same pages would normalize differently) changes every fingerprint, so each pull is
+re-normalized by its next process job.
 
 ## 4. Annotate: annotation cache
 

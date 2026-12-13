@@ -137,10 +137,16 @@ async def test_two_pulls_in_one_job_are_fetched_batched_from_their_recorded_stre
 
     assert all(r.state is JobState.DONE for r in jobs.rows.values()), [r.error_message for r in jobs.rows.values()]
     batched = [f for f in transport.events_fights if len(f) > 1]
-    assert len(batched) == 9 and all(f == [10, 15] for f in batched)  # one recorded page per batched spec
+    assert len(batched) == 10 and all(f == [10, 15] for f in batched)  # one recorded page per batched spec
     assert "falling back per pull" not in caplog.text
     replayed = {p.pull_key: env.events.events_hash(p.pull_key) for p in env.events.pulls(BATCHED_REAL)}
     assert replayed == await offline_hashes(BATCHED_REAL, tmp_path, [10, 15])
+    # The batched CombatantInfo stream, split by fight, gives each pull the builds its own recording gives.
+    offline = ParquetEventStore(tmp_path / "offline")
+    for pull in env.events.pulls(BATCHED_REAL):
+        builds = env.events.builds(pull.pull_key)
+        assert builds is not None and len(builds) == len(pull.friendly_player_ids)
+        assert env.events.builds_hash(pull.pull_key) == offline.builds_hash(pull.pull_key) is not None
 
 
 async def test_an_unrecorded_report_fails_the_ingest_as_wcl_would(tmp_path):

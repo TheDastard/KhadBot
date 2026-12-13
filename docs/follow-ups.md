@@ -36,8 +36,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   (61999), Bestow Weyrnstone (408233) and Rescue (370665), which change the Buffs filter (rerecord the fixtures);
   utility Deep Breath (357210), Breath of Eons (403631), Upheaval (396286), Flurry (44614), Strike of the
   Windlord (392983), Wake of Ashes (255937) and Sundering (197214).
-- **Builds aren't read.** `combatantinfo` events carry each player's talents and gear (`docs/wcl/probes.md`,
-  "Combatant info results"); ingest doesn't fetch them, so nothing applies `cooldown_builds.yaml` to a player yet.
+- **Builds aren't read.** Ingest stores each player's talents, set pieces and starting auras (`PlayerBuild`,
+  `docs/encounter/pipeline.md`) and `cooldown_builds.yaml` maps talents and set bonuses to cooldown changes, but
+  no analysis applies them to a player yet.
 - **Cooldown builds' blind spots** ([cooldown-registries.md](encounter/cooldown-registries.md#open-questions)): a
   ranked talent's value per rank, category-mask recharge auras, and whether the description match flags too many
   procs (463 of 654 modifiers). Some class or spec spells lengthen a cooldown (Retribution's Divine Protection,

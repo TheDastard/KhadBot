@@ -102,6 +102,9 @@ DEFAULT_SPECS: list[FetchSpec] = [
     # Friendlies Threat: NPC melee swings at players (misses included) and taunts. The Enemies side is
     # player threat generation, about 40 times larger, and is not fetched.
     FetchSpec(data_type="Threat"),
+    # One combatantinfo event per player at the pull's start (spec, talents, gear, auras), about one page per pull.
+    # Normalize turns it into the pull's builds, never into rows of the events frame (``normalize.BUILDS_SPEC_KEY``).
+    FetchSpec(data_type="CombatantInfo"),
 ]
 
 # Specs fetched in one request across pulls when several pulls need them (``fetch_batches``): each is about one page
@@ -117,12 +120,13 @@ BATCHED_SPEC_KEYS = frozenset(
         "Interrupts",
         "Threat",
         "Casts-Enemies",
+        "CombatantInfo",
     }
 )
 
 # Specs added after some pulls were fetched (recorded fixtures, older data directories). Offline ingest of a pull
 # whose cache lacks one goes on without it; an online fetch requests it as usual.
-OFFLINE_OPTIONAL_SPEC_KEYS = frozenset({"Buffs-Enemies"})
+OFFLINE_OPTIONAL_SPEC_KEYS = frozenset({"Buffs-Enemies", "CombatantInfo"})
 
 
 def _ids_filter(ids: Sequence[int]) -> str | None:

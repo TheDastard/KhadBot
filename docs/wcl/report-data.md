@@ -55,7 +55,7 @@ Players count stages, not IDs: "phase 3" on Ula'tek means phase ID 4. On Heroic 
 ### Arguments and paging
 
 - Arguments in use, all confirmed: `dataType` (`Deaths`, `DamageTaken`, `Casts`, `Buffs`, `Debuffs`, `Interrupts`,
-  `Dispels`, `Healing`, `Threat`), `hostilityType` (`Friendlies`, `Enemies`), `fightIDs`, `startTime`, `endTime`,
+  `Dispels`, `Healing`, `Threat`, `CombatantInfo`), `hostilityType` (`Friendlies`, `Enemies`), `fightIDs`, `startTime`, `endTime`,
   `filterExpression`, `includeResources`, `limit`.
 - Paged: follow `nextPageTimestamp` until it is null. A long pull needs up to 9 pages for Buffs or Healing.
 - A request needs a `dataType`: a Friendlies request without one gets an internal server error (`probes.md`,
@@ -105,6 +105,18 @@ From the 47 Heroic Ula'tek pulls; the encounter details are in `docs/encounter/r
 - **Friendly Casts carry the aimed target** (`targetID`) of player spells. A cast with no target names actor
   -1, the Environment. Auto-attacks and pet spells appear only on the Enemies side of Threat, and no fetched data
   type records damage done to an NPC: that needs DamageDone, which KhadBot doesn't fetch.
+
+### Players' builds (`CombatantInfo`)
+
+- `dataType: CombatantInfo` returns one `combatantinfo` event per player at the pull's start: spec, `talentTree`
+  (SimC trait node entries with rank), `gear` (with `setID`), the `auras` already up and stats. Field list and the
+  node-entry check: `probes.md`, "Combatant info results".
+- KhadBot fetches it unfiltered, as a batched spec, for about 1 point per pull (measured on `H7z1fqDXjRTFnbtg:10`,
+  `scripts/wcl/probe_combatant_info.py`); a multi-fight request splits by each row's `fight` like the other data
+  types. Every recorded fixture pull has it, and each pull's events name exactly its `friendlyPlayers`.
+- Normalize keeps `sourceID`, `specID`, each talent's `id` and `rank`, the number of items per `setID` and each
+  aura's `ability` and `source` (`PlayerBuild`, `docs/encounter/pipeline.md`). The rest (stats, item and bonus
+  IDs, PvP talents) is dropped. An aura's `source` can be another player: a raid buff cast before the pull.
 
 ## Threat data
 

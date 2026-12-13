@@ -4,7 +4,8 @@ encounter/models.py
 Pydantic models shared across encounter review. Times inside a pull are
 fight-relative milliseconds unless a field says otherwise.
 
-Ingest models: WclPhase, Pull, Actor, FetchSpec, ManifestEntry, FetchManifest, IngestResult.
+Ingest models: WclPhase, Pull, Actor, FetchSpec, ManifestEntry, FetchManifest, AuraAtStart, PlayerBuild,
+IngestResult.
 Annotation and analysis models: PhaseSpan, DeathRecord, MechanicStat, MechanicCluster, CooldownUse,
 LateCooldown, WindowCoverage, FriendlyDamage, PullDigest.
 Analyst contracts: ToolResult, AnalysisRequest, Finding, ProducedBy, AnalysisReport.
@@ -22,7 +23,9 @@ from pydantic import BaseModel, Field
 # Ingest models
 # ---------------------------------------------------------------------------
 
-DataType = Literal["Deaths", "DamageTaken", "Casts", "Buffs", "Debuffs", "Interrupts", "Dispels", "Healing", "Threat"]
+DataType = Literal[
+    "Deaths", "DamageTaken", "Casts", "Buffs", "Debuffs", "Interrupts", "Dispels", "Healing", "Threat", "CombatantInfo"
+]
 
 
 class WclPhase(BaseModel):
@@ -123,13 +126,36 @@ class FetchManifest(BaseModel):
         return sorted(entry.key for entry in self.specs if entry.truncated)
 
 
+class AuraAtStart(BaseModel):
+    """An aura a player had when the pull started, and who applied it (``combatantinfo`` ``auras``)."""
+
+    spell_id: int
+    source_id: int | None  # the aura's caster: another player for an external or raid buff
+
+
+class PlayerBuild(BaseModel):
+    """
+    One player's build in one pull, from WCL's ``combatantinfo`` event at the pull's start
+    (``docs/wcl/report-data.md``).
+
+    ``talents`` maps each chosen talent's node entry ID (``talentTree[].id``, SimC's trait node entry) to its rank;
+    ``sets`` maps each item set ID the player wears (``gear[].setID``) to the number of pieces worn.
+    """
+
+    actor_id: int
+    spec_id: int | None
+    talents: dict[int, int] = {}
+    sets: dict[int, int] = {}
+    auras_at_start: list[AuraAtStart] = []
+
+
 class IngestResult(BaseModel):
     """
     What an ingest did. From the ingest job (``fetch_report``) every pull in ``pulls`` and ``skipped`` has complete
     raw pages and a fetch manifest, and is ready to process: ``pulls`` are those whose pages or manifest this run
     wrote, ``skipped`` those already fetched with the same specs (nothing written). From ``ingest_report``, which
     also normalizes, ``pulls`` are the pulls whose events were written and ``skipped`` those whose stored events,
-    positions and metadata already matched.
+    positions, builds and metadata already matched.
     """
 
     report_code: str

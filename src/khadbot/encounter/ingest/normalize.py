@@ -3,7 +3,8 @@ encounter/ingest/normalize.py
 
 Raw WCL report metadata and event pages -> typed ``Pull`` / ``Actor`` models, one polars events
 frame per pull (schema: ``store.EVENT_SCHEMA``) and, in the same pass over the pages, the pull's
-position samples (schema: ``store.POSITION_SCHEMA``).
+position samples (schema: ``store.POSITION_SCHEMA``). The ``CombatantInfo`` pages become the pull's
+``PlayerBuild`` list instead (``normalize_builds``) and never enter the events frame.
 
 Pages are turned into small frames and concatenated; no per-event Python objects are
 kept beyond a single page's JSON list.
@@ -17,15 +18,15 @@ from collections.abc import Iterable
 import orjson
 import polars as pl
 
-from khadbot.encounter.models import Actor, Pull, WclPhase
+from khadbot.encounter.models import Actor, AuraAtStart, PlayerBuild, Pull, WclPhase
 from khadbot.encounter.store import EVENT_SCHEMA, POSITION_ORDER, POSITION_SCHEMA, empty_events, empty_positions
 
 # ---------------------------------------------------------------------------
 # Ordering and field mapping
 # ---------------------------------------------------------------------------
 
-# Bump whenever normalize turns the same raw pages and report metadata into different events or positions (schema,
-# filtering, field mapping, ordering), so every stored pull's input fingerprint changes and the next ingest
+# Bump whenever normalize turns the same raw pages and report metadata into different events, positions or builds
+# (schema, filtering, field mapping, ordering), so every stored pull's input fingerprint changes and the next ingest
 # re-normalizes it.
 NORMALIZE_VERSION = 2
 
@@ -33,6 +34,10 @@ NORMALIZE_VERSION = 2
 DATA_TYPE_ORDER = ["Deaths", "DamageTaken", "Casts", "Buffs", "Debuffs", "Interrupts", "Dispels", "Healing", "Threat"]
 
 _ENEMIES_SUFFIX = "-Enemies"
+
+# The spec whose pages are players' builds: ``normalize_builds`` reads them and the events frame leaves them out, so
+# fetching them changes no pull's events, ``seq`` numbering or events hash.
+BUILDS_SPEC_KEY = "CombatantInfo"
 
 # WCL raw field -> frame column, for plain numeric passthrough.
 _INT_FIELDS = {
@@ -233,6 +238,8 @@ def _normalize(
 
     for name in sorted(pages_by_type, key=sort_key):
         base = data_type(name)
+        if base == BUILDS_SPEC_KEY:
+            continue  # builds, not events (normalize_builds)
         rank = sort_key(name)[0]
         for page in pages_by_type[name]:
             frame = _page_frame(page.get("data") or [], base, pull.start_ms, friendly, positions)
@@ -247,6 +254,44 @@ def _normalize(
     df = df.sort(["t_ms", "_rank"], maintain_order=True).drop("_rank")
     df = df.with_columns(pl.int_range(pl.len(), dtype=pl.UInt32).alias("seq"))
     return df.select(list(EVENT_SCHEMA))
+
+
+# ---------------------------------------------------------------------------
+# Builds
+# ---------------------------------------------------------------------------
+
+
+def normalize_builds(pages: Iterable[dict]) -> list[PlayerBuild]:
+    """
+    One ``PlayerBuild`` per player from a pull's ``CombatantInfo`` pages, sorted by actor ID.
+
+    WCL sends one ``combatantinfo`` event per player at the pull's start; should a player have two, the first is kept.
+    Talents come from ``talentTree`` (node entry ID -> rank), sets from each gear item's ``setID`` (set ID -> pieces
+    worn), and ``auras_at_start`` from ``auras`` (spell and caster, sorted, without duplicates).
+    """
+    builds: dict[int, PlayerBuild] = {}
+    for page in pages:
+        for e in page.get("data") or []:
+            actor = e.get("sourceID")
+            if e.get("type") != "combatantinfo" or actor is None or actor in builds:
+                continue
+            talents = {int(t["id"]): int(t.get("rank") or 0) for t in e.get("talentTree") or [] if t.get("id")}
+            sets: dict[int, int] = {}
+            for item in e.get("gear") or []:
+                if set_id := item.get("setID"):
+                    sets[int(set_id)] = sets.get(int(set_id), 0) + 1
+            auras = {(int(a["ability"]), a.get("source")) for a in e.get("auras") or [] if a.get("ability") is not None}
+            builds[actor] = PlayerBuild(
+                actor_id=actor,
+                spec_id=e.get("specID"),
+                talents=dict(sorted(talents.items())),
+                sets=dict(sorted(sets.items())),
+                auras_at_start=[
+                    AuraAtStart(spell_id=spell, source_id=source)
+                    for spell, source in sorted(auras, key=lambda a: (a[0], -1 if a[1] is None else a[1]))
+                ],
+            )
+    return [builds[actor] for actor in sorted(builds)]
 
 
 # ---------------------------------------------------------------------------

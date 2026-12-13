@@ -374,7 +374,16 @@ class RateLimitStub(StubClient):
         return {"pointsSpentThisHour": 0.0}
 
 
-BATCHED_TYPES = {"Deaths", "Buffs", "Debuffs", "Dispels", "Interrupts", "Threat", "Casts"}  # Casts: enemies only
+BATCHED_TYPES = {
+    "Deaths",
+    "Buffs",
+    "Debuffs",
+    "Dispels",
+    "Interrupts",
+    "Threat",
+    "Casts",
+    "CombatantInfo",
+}  # Casts: enemies only
 
 
 class TestIngestReport:
@@ -389,8 +398,8 @@ class TestIngestReport:
         multi = [c for c in client.calls if len(c["fightIDs"]) == 2]
         single = [c for c in client.calls if len(c["fightIDs"]) == 1]
         assert all(c["fightIDs"] == ids for c in multi)
-        # Nine batched specs (including the offensive and enemy Buffs requests), once each.
-        assert len(multi) == 9
+        # Ten batched specs (including the offensive and enemy Buffs requests), once each.
+        assert len(multi) == 10
         assert {c["dataType"] for c in multi} == BATCHED_TYPES
         assert sorted((c["dataType"], c["hostility"], c["fightIDs"][0]) for c in single) == sorted(
             (dt, hostility, f)
@@ -420,8 +429,8 @@ class TestIngestReport:
         result = await ingest_report(SYNTH, client=client, **kwargs)
         assert result.failed == {} and len(result.pulls) == 2
         single = [c for c in client.calls if len(c["fightIDs"]) == 1]
-        assert len(single) == 2 * 12  # every spec once per pull: 11 default specs plus offensive Buffs
-        assert len(client.calls) == len(single) + 9  # the nine refused batched attempts
+        assert len(single) == 2 * 13  # every spec once per pull: 12 default specs plus offensive Buffs
+        assert len(client.calls) == len(single) + 10  # the ten refused batched attempts
 
     async def test_offline_runs_make_no_batched_requests(self, online):
         kwargs, _ = online
