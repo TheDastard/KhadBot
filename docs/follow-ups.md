@@ -36,13 +36,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   (61999), Bestow Weyrnstone (408233) and Rescue (370665), which change the Buffs filter (rerecord the fixtures);
   utility Deep Breath (357210), Breath of Eons (403631), Upheaval (396286), Flurry (44614), Strike of the
   Windlord (392983), Wake of Ashes (255937) and Sundering (197214).
-- **Builds aren't read.** Ingest stores each player's talents, set pieces and starting auras (`PlayerBuild`,
-  `docs/encounter/pipeline.md`) and `cooldown_builds.yaml` maps talents and set bonuses to cooldown changes, but
-  no analysis applies them to a player yet.
 - **Cooldown builds' blind spots** ([cooldown-registries.md](encounter/cooldown-registries.md#open-questions)): a
   ranked talent's value per rank, category-mask recharge auras, and whether the description match flags too many
-  procs (463 of 654 modifiers). Some class or spec spells lengthen a cooldown (Retribution's Divine Protection,
-  +30 s), so `cooldown_ms` is not always the longest a build has.
+  procs (463 of 654 modifiers), which makes most "spent before" items prompts.
 - **Utility cooldowns SimC can't find.** Add by hand: the battle resurrections, Mana Tide Totem, Symbol of Hope,
   Wind Rush Totem, Time Spiral and Rescue.
 - **Friendly damage nobody has classed.** Price of Progress (1233429), Guardian's Hide (1272097), Fiery Rush
@@ -51,16 +47,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Encounter analysis
 
-- **Cooldown availability.** Only casts are listed; nothing says what was ready and not used, or used too early.
-  Needs the build data under "Cooldown registries" for exact answers.
-  - Ready but unused: raid and external defensives at each damage window, a player's personals at their death.
-  - Offensives held through a burn window: encounter files mark burn windows (`burn_windows`, `burn:` refs), but
-    analysis doesn't read them yet. Offensive casts wasted in intermissions belong here too.
-  - On cooldown when needed: a healer cooldown spent shortly before a window or away from its assignment (needs
-    raid-plan assignments, plan section 14); a damage cooldown spent shortly before a burn window.
-  - Certainty: cooldowns only come back sooner than the base value, so "ready" holds for a player known to have the
-    spell; "on cooldown" holds only for builds without proc-based reductions and is a prompt, not a failure, for
-    the rest.
+- **Cooldown availability gaps** ([analysis-rules.md](encounter/analysis-rules.md#cooldown-availability)): healer
+  cooldowns used away from their assignment need raid-plan assignments; offensives cast in intermissions, when
+  nothing can be hit, need the encounter files to say which phases have no target; cooldown reductions from other
+  players' spells show in no build of the caster.
 - **Utility auras aren't fetched.** Ally auras need a third Buffs filter, enemy ones an Enemies Debuffs request
   whose cost no fixture has measured. Add when an analysis needs durations or who was stunned.
 - **The analyst can't reach most cooldown casts.** A 10-minute pull casts about 320 cooldowns; the digest shows 46
@@ -200,10 +190,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **The pull rail lists only loaded pulls** until the night overview exists.
 - **Timeline markers**: window markers are neutral squares, since damage windows carry no ability ID; no range zoom.
 - **Timeline cooldown lanes** (`apps/web/src/components/timeline/`): no "ready but unused" cooldowns at a window or
-  death (after "Cooldown availability" above); one caster's overlapping offensives share their row and overlap; packed
-  lanes stop at six rows, past which icons can touch (their names drop out rather than overlap); an offensive
-  selected by URL while the strip shows has no marker to focus; the battle rez lane stays empty until the rezzes
-  are in the utility file (above); axe runs only on the default view, not with the toggles on or a selection.
+  death (the window, death and burn records carry them); one caster's overlapping offensives share their row and
+  overlap; packed lanes stop at six rows, past which icons can touch (their names drop out rather than overlap); an
+  offensive selected by URL while the strip shows has no marker to focus; the battle rez lane stays empty until the
+  rezzes are in the utility file (above); axe runs only on the default view, not with the toggles on or a selection.
 - **Mechanic panel gaps**: no strip of the pull; aura and cast rules' failures are in no cluster (needs
   `failure_rows`); `MechanicCluster` has no ref to its first hit; timeline mechanic markers carry no `blamed` or
   `blame_state`, and their tooltip, which names who failed from the mechanic's evidence, shows no blame state.

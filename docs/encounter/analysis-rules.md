@@ -1,7 +1,7 @@
 # Encounter analysis rules
 
 How annotation and analysis read a pull: what the encounter file declares, what counts as a hit, a failure and an
-anomaly, who a failure is charged to, and how aggro and positions feed that. The stages around them are in
+anomaly, who a failure is charged to, how aggro and positions feed that, and when a cooldown counts as ready. The stages around them are in
 `pipeline.md`; what the recorded nights showed is in `recorded-nights.md`.
 
 ## Encounter files
@@ -36,13 +36,13 @@ anomaly, who a failure is charged to, and how aggro and positions feed that. The
   `api/names.py`, after `failure-rules.md`).
 - **Burn windows.** `burn_windows` (optional) lists stretches of the fight to spend offensive cooldowns in. Two
   kinds qualify: (A) a prolonged stretch where the boss takes increased damage, and (B) a damage check, where a
-  set amount of damage must land in time or the boss heals, wipes the raid or casts a devastating mechanic.
-  Fields: `id`, `name`, `difficulties`, `ability_ids`, `cluster_window_ms` (required, above 0) and `phases`
-  (optional). Its markers are hits on players and casts by enemies of `ability_ids`, kept only inside `phases`
-  when set; markers whose gap is at most `cluster_window_ms` form one occurrence, from its first marker to its last
-  (`burn:` ref). An ability may be in a damage window and a burn window at once, but in one burn window per
-  difficulty. An empty list is left out of `encfile_hash`, as unset `phases` are. Nothing in analysis or the
-  digest reads them yet.
+  set amount of damage must land in time or the boss heals, wipes the raid or casts a devastating mechanic
+  (Ula'tek's Venomous Heart). Fields: `id`, `name`, `difficulties`, `ability_ids`, `cluster_window_ms` (required,
+  above 0) and `phases` (optional). Its markers are hits on players and casts by enemies of `ability_ids`, kept
+  only inside `phases` when set; markers whose gap is at most `cluster_window_ms` form one occurrence, from its
+  first marker to its last (`burn:` ref). An ability may be in a damage window and a burn window at once, but in
+  one burn window per difficulty. An empty list is left out of `encfile_hash`, as unset `phases` are. Cooldown
+  availability reads them (below).
 - **Unknown keys are errors** (`extra="forbid"`), so typos fail at load.
 - **Phase triggers** are `pull`, `boss_cast`, `boss_aura_applied`, `npc_aura_applied`, `boss_hp_below`, `time`
   and `wcl_phase`. `boss_hp_below` matches nothing yet: it needs damage on the boss (no DamageDone spec).
@@ -66,6 +66,50 @@ anomaly, who a failure is charged to, and how aggro and positions feed that. The
   `killerInstance`, which WCL sends only when several NPCs share the killer's actor; the killer's name then carries
   it (`Gore Rattle #2`), as top hits do. `death_records` treats an ability of 0 as unknown and falls back to the last
   hit.
+
+## Cooldown availability
+
+`encounter/analysis/availability.py` judges, from casts, auras, deaths, the players' builds (CombatantInfo,
+`EventStore.builds`) and `config/registries/cooldown_builds.yaml` ([cooldown-registries.md](cooldown-registries.md)),
+which cooldowns a player had ready or had spent at the moments that matter. The log records casts and auras, never
+cooldown state, so every claim is a bound that holds for every value the player's build allows.
+
+- **Knows the spell** (`known_by`): `cast` when they cast it in the pull; `talent` when their build has a node entry
+  in the spell's `talents` and none in its `replaced_by`; `baseline` when `baseline_spec_ids` is `[]` (every spec)
+  or holds their spec, their class (`Actor.sub_type`) is the spell's, and nothing in `replaced_by` is taken. A
+  player with no build (a pull fetched without CombatantInfo, or a player missing from it) knows only what they
+  cast. An aura of the spell up at the pull's start from the player's own cast counts as a cast.
+- **Uses.** Each cast, plus one at 0 for an aura the player had up when the pull started (a CombatantInfo aura they
+  are the source of, or a Buffs remove with no apply before it). Otherwise every cooldown is ready at the pull's
+  start. A use whose effect (its aura, else the registry's duration) covers part of a window counts as used on it.
+- **Which modifiers apply.** A talent modifier when the build has its node entry, a set one when the build wears
+  `pieces` of the set, a baseline one always; each only for the specs in `spec_ids` (none: every spec). With the
+  build or its spec unknown a modifier may apply, and is applied wherever that keeps the claim safe.
+- **Longest recovery**: base cooldown and charge cooldown with every static modifier that lengthens them and may
+  apply (Retribution's Divine Protection, +30 s; Unyielding Will, +20 s on Anti-Magic Shell), at the base charges.
+  **Shortest**: with every static modifier that shortens them or adds a charge and may apply. Time to get a use
+  back follows `CooldownBuild.base_recovery_ms`; flat changes apply before percentages.
+- **Ready** at `t`: knows it, alive just before `t` (no death since the last cast or resurrect), and a charge left
+  just before `t` when uses are replayed with the longest recovery and the base charges, one recharge running at
+  a time. With one charge that is: no use in the longest recovery before `t`.
+- **On cooldown** at `t`: no charge left when uses are replayed with the shortest recovery and the most charges.
+  `certainty: exact` when no `proc: true` modifier that may apply touches the spell and its cooldown is known not to
+  scale with haste (`hasted: false`); otherwise `prompt`, a question for the reviewer, never a failure. Between the
+  two bounds nothing is claimed. A spell with no entry in the cooldown-builds file gets no claims.
+- **Damage windows** (`WindowCoverage`): `ready_unused` lists every alive player's raid and external defensives
+  ready at the first hit and not used on the occurrence (first to last hit); `spent_before` those on cooldown at
+  the first hit because of an earlier cast whose effect ended before the window, with the cast's `cd:` ref and
+  `before_ms`.
+- **Deaths** (`DeathRecord.personals_ready`): personal defensives ready at the death and not used in its window
+  (clipped to the previous death).
+- **Burn windows** (`BurnWindowUse`, the `burn:` ref): `offensives_used` (casts whose effect covers part of the
+  window), `held` (personal and external offensives ready at the start, not used, their player alive throughout)
+  and `spent_before` (offensives of any target on cooldown at the start). Raid offensives are never `held`:
+  Bloodlust and its kin are gated by a raid-wide debuff the cooldown data doesn't show.
+- **Dead players** are never ready and never listed as having spent a cooldown, since they couldn't have used it.
+- The digest's `COOLDOWN AVAILABILITY` section shows a few names per line (`AVAILABILITY_*` caps in `digest.py`),
+  marks prompts with `?`, and puts uncovered windows and deaths before the cutoff first; `cooldown_timeline` and
+  `query_deaths` return every item.
 
 ## Phases and anomalies
 

@@ -917,6 +917,31 @@ export interface components {
             wait_s: number;
         };
         /**
+         * BurnWindowUse
+         * @description What a ``burn`` ref resolves to: one burn-window occurrence and the offensive cooldowns around it
+         *     (``analysis/availability.py``). ``held``: personal and external offensives ready for the whole window, their
+         *     player alive throughout, not used in it. ``spent_before``: offensives on cooldown at ``start_ms`` because of a
+         *     cast before it.
+         */
+        BurnWindowUse: {
+            /** Burn Id */
+            burn_id: string;
+            /** End Ms */
+            end_ms: number;
+            /** Held */
+            held?: components["schemas"]["PlayerReadyCooldown"][];
+            /** Occurrence */
+            occurrence: number;
+            /** Offensives Used */
+            offensives_used?: components["schemas"]["UsedCooldown"][];
+            /** Ref */
+            ref: string;
+            /** Spent Before */
+            spent_before?: components["schemas"]["SpentCooldown"][];
+            /** Start Ms */
+            start_ms: number;
+        };
+        /**
          * CachedFindings
          * @description Cached findings for a pull; ``stale`` when the pull's events or encounter file changed since.
          */
@@ -1113,6 +1138,8 @@ export interface components {
             name: string;
             /** Overkill */
             overkill: number | null;
+            /** Personals Ready */
+            personals_ready?: components["schemas"]["ReadyCooldown"][];
             /** Phase Id */
             phase_id: string | null;
             /** Ref */
@@ -2100,6 +2127,23 @@ export interface components {
             /** Players */
             players: components["schemas"]["Player"][];
         };
+        /**
+         * PlayerReadyCooldown
+         * @description A ``ReadyCooldown`` of one named player.
+         */
+        PlayerReadyCooldown: {
+            /**
+             * Known By
+             * @enum {string}
+             */
+            known_by: "cast" | "talent" | "baseline";
+            /** Player */
+            player: string;
+            /** Spell Id */
+            spell_id: number;
+            /** Spell Name */
+            spell_name: string;
+        };
         /** PlayerSelfDamage */
         PlayerSelfDamage: {
             /** Abilities */
@@ -2137,6 +2181,11 @@ export interface components {
             boss_hp_pct?: number | null;
             /** Boss Pct */
             boss_pct: number | null;
+            /**
+             * Burn Windows
+             * @default []
+             */
+            burn_windows: components["schemas"]["BurnWindowUse"][];
             /**
              * Coverage
              * @enum {string}
@@ -2377,6 +2426,21 @@ export interface components {
              * @description Seconds until the address's request window ends, to 0.1 s; try again then
              */
             wait_s: number;
+        };
+        /**
+         * ReadyCooldown
+         * @description A cooldown the player knew and had ready (off cooldown, alive) and did not use.
+         */
+        ReadyCooldown: {
+            /**
+             * Known By
+             * @enum {string}
+             */
+            known_by: "cast" | "talent" | "baseline";
+            /** Spell Id */
+            spell_id: number;
+            /** Spell Name */
+            spell_name: string;
         };
         /**
          * ReportAbilities
@@ -2687,6 +2751,27 @@ export interface components {
             };
         };
         /**
+         * SpentCooldown
+         * @description A cooldown on cooldown at a moment that mattered because of a cast shortly before it.
+         */
+        SpentCooldown: {
+            /** Before Ms */
+            before_ms: number;
+            /** Cast Ref */
+            cast_ref: string;
+            /**
+             * Certainty
+             * @enum {string}
+             */
+            certainty: "exact" | "prompt";
+            /** Player */
+            player: string;
+            /** Spell Id */
+            spell_id: number;
+            /** Spell Name */
+            spell_name: string;
+        };
+        /**
          * StepName
          * @description The three steps a player sees while a pull opens: "Download the fight", "Prepare the events", "Find what happened".
          * @enum {string}
@@ -2738,6 +2823,22 @@ export interface components {
             name: string | null;
             /** Share Pct */
             share_pct: number;
+        };
+        /**
+         * UsedCooldown
+         * @description A cooldown cast whose effect covered part of a window.
+         */
+        UsedCooldown: {
+            /** Cast Ref */
+            cast_ref: string;
+            /** Player */
+            player: string;
+            /** Spell Id */
+            spell_id: number;
+            /** Spell Name */
+            spell_name: string;
+            /** T Ms */
+            t_ms: number;
         };
         /**
          * VisitorQueueFullBody
@@ -2858,8 +2959,12 @@ export interface components {
             expected_defensive_cooldowns: number;
             /** Occurrence */
             occurrence: number;
+            /** Ready Unused */
+            ready_unused?: components["schemas"]["PlayerReadyCooldown"][];
             /** Ref */
             ref: string;
+            /** Spent Before */
+            spent_before?: components["schemas"]["SpentCooldown"][];
             /** T Ms */
             t_ms: number;
             /** Window Id */

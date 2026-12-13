@@ -26,6 +26,7 @@
   ],
   "boss_hp_pct": 41.0,
   "boss_pct": 35.0,
+  "burn_windows": [],
   "coverage": "full",
   "coverage_windows": [
     {
@@ -36,7 +37,22 @@
       "defensive_cooldowns_late": [],
       "expected_defensive_cooldowns": 1,
       "occurrence": 1,
+      "ready_unused": [
+        {
+          "known_by": "talent",
+          "player": "Alphadps",
+          "spell_id": 900302,
+          "spell_name": "Synth Guardian"
+        },
+        {
+          "known_by": "cast",
+          "player": "Gammadps",
+          "spell_id": 900302,
+          "spell_name": "Synth Guardian"
+        }
+      ],
       "ref": "ev:SYNTH01:1:win:cataclysm:1",
+      "spent_before": [],
       "t_ms": 20000,
       "window_id": "cataclysm"
     },
@@ -46,7 +62,25 @@
       "defensive_cooldowns_late": [],
       "expected_defensive_cooldowns": 1,
       "occurrence": 2,
+      "ready_unused": [
+        {
+          "known_by": "talent",
+          "player": "Alphadps",
+          "spell_id": 900302,
+          "spell_name": "Synth Guardian"
+        }
+      ],
       "ref": "ev:SYNTH01:1:win:cataclysm:2",
+      "spent_before": [
+        {
+          "before_ms": 22000,
+          "cast_ref": "ev:SYNTH01:1:cd:900301:1",
+          "certainty": "exact",
+          "player": "Healz",
+          "spell_id": 900301,
+          "spell_name": "Synth Link Totem"
+        }
+      ],
       "t_ms": 40000,
       "window_id": "cataclysm"
     }
@@ -66,6 +100,7 @@
       ],
       "name": "Alphadps",
       "overkill": 40000,
+      "personals_ready": [],
       "phase_id": "p1",
       "ref": "ev:SYNTH01:1:death:1",
       "t_ms": 8000,
@@ -106,6 +141,7 @@
       ],
       "name": "Gammadps",
       "overkill": 18000,
+      "personals_ready": [],
       "phase_id": "p1",
       "ref": "ev:SYNTH01:1:death:2",
       "t_ms": 23000,
@@ -165,6 +201,7 @@
       ],
       "name": "Betadps",
       "overkill": 66000,
+      "personals_ready": [],
       "phase_id": "p2",
       "ref": "ev:SYNTH01:1:death:3",
       "t_ms": 41000,
@@ -208,6 +245,7 @@
       "mechanic_ids": [],
       "name": "Tankyboi",
       "overkill": 267000,
+      "personals_ready": [],
       "phase_id": "p2",
       "ref": "ev:SYNTH01:1:death:4",
       "t_ms": 50000,
@@ -347,6 +385,8 @@
   "phase_reached": "p2",
   "produced_from": {
     "annotation_version": "12",
+    "builds_hash": "3253b80c4e8aa3c2d63e73c8e808968466b3be2775b85aa9946639c6e270aaa0",
+    "cooldown_builds_hash": "4c1ca8931361",
     "cutoff_fraction": "0.5",
     "defensive_cooldowns_hash": "14ce0bdd3652",
     "encfile_hash": "ed77ba7075c2",
@@ -355,7 +395,7 @@
     "offensive_cooldowns_hash": "bee16b79e5c1",
     "positions_hash": "e1b812c9b12f9762eb905fbb733affa95c7e1396f142b7de9b0ddb28c873a8b8",
     "pull_hash": "943507b64b20820d",
-    "records_version": "4",
+    "records_version": "5",
     "utility_cooldowns_hash": "ee9c7763e587"
   },
   "pull_key": "SYNTH01:1",

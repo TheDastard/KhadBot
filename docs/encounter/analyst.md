@@ -15,7 +15,10 @@ section 6 of the [design plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE
 - **What refs resolve to**: `pull` → a summary (outcome, duration, boss %, phase reached, cutoff, death counts,
   coverage, anomalies); `mech:<id>` → the `MechanicStat`, the encounter file's `description` when it has one, and
   `cluster_rows` (`MechanicCluster`: per-cluster first/last hit, hits, players, damage, failures); `event:<seq>` →
-  the annotated event with actor and ability names instead of actor IDs, nulls dropped, `hp_pct` rounded to 0.1.
+  the annotated event with actor and ability names instead of actor IDs, nulls dropped, `hp_pct` rounded to 0.1;
+  `win:` → the `WindowCoverage` with its `ready_unused` and `spent_before`; `death:` → the `DeathRecord` with its
+  `personals_ready`; `burn:` → the `BurnWindowUse` (span, offensives used, held, spent before), from
+  `PullRecords.burns` (`analysis-rules.md`, "Cooldown availability").
   Query tools return exactly these dicts, so verify checks claims against what the model saw. `plan:` refs parse
   but do not resolve until raid plans exist.
 - **Claim numbers** also accept `2:14` (m:ss), `12.4 seconds`, `250ms`, `1.2k` and `3.4m`; digits inside words
@@ -24,10 +27,10 @@ section 6 of the [design plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE
 - **Query tool shapes**: rows are the resolved record for their ref, or a
   subset of its fields (`list_pulls` and `compare_pulls` rows are slim pull summaries). `query_mechanic` returns
   `{"mechanic": stat, "clusters": [...]}`; cluster rows carry the mechanic's ref. `cooldown_timeline` returns
-  cooldown uses and damage-window rows in one list sorted by time; a window's phase is the phase active at its
-  first hit. `compare_pulls(metric="mechanic_failures")` rows carry the `mech:` ref. A bare fight ID is accepted
+  cooldown uses, damage-window rows and burn-window rows in one list sorted by time (`start_ms` for a burn window);
+  a window's phase is the phase active at its first hit or start. `compare_pulls(metric="mechanic_failures")` rows carry the `mech:` ref. A bare fight ID is accepted
   as `pull` when exactly one pull in scope has it.
-- **`get_digest` is exempt from the 4,000-character cap**: the rendered digest targets 1.5k-3k tokens, so the
+- **`get_digest` is exempt from the 4,000-character cap**: the rendered digest targets 1.5k-3.6k tokens, so the
   digest's own caps bound it instead.
 - **`submit_report` arguments** are `findings` (claim, refs (min 1), confidence) and `unknowns`. The finding
   `id`, `scope`, request ID and `produced_by` are filled in by code, not the model.
@@ -40,7 +43,13 @@ section 6 of the [design plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE
   must resolve to a pull inside the request, not just any ingested pull; and the number of refs cited (overall
   and per kind) counts as a supported value, so "3 players died" citing three death refs passes. Numbers come from
   every field of the cited records, including IDs and digits inside strings, so a small count can match by
-  coincidence; definitions that are not recorded values (the 90% time-to-die threshold) are rejected.
+  coincidence; definitions that are not recorded values (the 90% time-to-die threshold) are rejected. A claim that
+  says a cooldown was ready, unused, held, spent, available or (off) cooldown and names defensive or offensive
+  registry cooldowns (whole name or spell ID) must cite a record whose `ready_unused`, `spent_before`,
+  `personals_ready` or `held` list holds one of them (`analyst/verify.py`, rule 3).
+- **Prompt items are questions.** The system prompt tells the analyst that a `spent_before` item with
+  `certainty: prompt` (`?` in the digest) may have come back through a proc or haste the log doesn't show, so a
+  finding words it as a question and never counts it against the player.
 - **Rejection reasons** are recorded as `<finding id> "<claim>": <reason>`.
 - **Analyst graph wiring**: `build_analyst_graph()` takes no store. The data, model, model ID, prompt version
   and tools travel in `config["configurable"]["analyst"]` (`AnalystRun`), never in graph state, and the tools node

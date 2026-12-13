@@ -200,7 +200,7 @@ def difficulty_name(difficulty: int | None) -> DifficultyName | None:
 def full_digest(r: PullRecords) -> PullDigest:
     """
     The digest with its capped lists replaced by every record (``?full=true``): every death, mechanic, cooldown cast
-    of each category, and window, in time order (deaths and mechanics in the digest's own order).
+    of each category, damage window and burn window, in time order (deaths and mechanics in the digest's own order).
     """
     mechanics = sorted(r.mechanics, key=lambda m: (-m.failures, -m.damage_taken))
     return r.digest.model_copy(
@@ -211,6 +211,7 @@ def full_digest(r: PullRecords) -> PullDigest:
             "offensive_cooldowns": [c for c in r.cooldowns if c.category == "offensive"],
             "utility_cooldowns": [c for c in r.cooldowns if c.category == "utility"],
             "coverage_windows": list(r.windows),
+            "burn_windows": list(r.burns),
         }
     )
 

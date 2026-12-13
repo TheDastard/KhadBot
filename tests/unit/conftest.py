@@ -109,6 +109,15 @@ def synth_utility():
 
 
 @pytest.fixture
+def synth_cooldown_builds(synth_defensive, synth_offensive, synth_utility):
+    from helpers.encounter.synth import SYNTH_COOLDOWN_BUILDS_FILE
+
+    from khadbot.encounter.config_files import load_cooldown_builds
+
+    return load_cooldown_builds(SYNTH_COOLDOWN_BUILDS_FILE, [synth_defensive, synth_offensive, synth_utility])
+
+
+@pytest.fixture
 def synth_enc_root(tmp_path):
     """Encounter-file root holding only the synthetic encounter file, at its canonical path."""
     from helpers.encounter.synth import install_synth_encounter
@@ -119,8 +128,8 @@ def synth_enc_root(tmp_path):
 
 
 @pytest.fixture
-def synth_data(synth_ingested, synth_enc_root, synth_defensive, synth_offensive, synth_utility):
-    """EncounterData over ingested SYNTH01 with the synthetic encounter file and cooldown registries."""
+def synth_data(synth_ingested, synth_enc_root, synth_defensive, synth_offensive, synth_utility, synth_cooldown_builds):
+    """EncounterData over ingested SYNTH01 with the synthetic encounter file, cooldown registries and builds file."""
     from khadbot.encounter.evidence import EncounterData
 
     return EncounterData(
@@ -129,4 +138,5 @@ def synth_data(synth_ingested, synth_enc_root, synth_defensive, synth_offensive,
         defensive=synth_defensive,
         offensive=synth_offensive,
         utility=synth_utility,
+        cooldown_builds=synth_cooldown_builds,
     )

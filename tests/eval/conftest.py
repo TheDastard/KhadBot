@@ -28,15 +28,12 @@ from helpers.encounter.golden import GoldenOutcome, GoldenQuestion, load_questio
 from helpers.encounter.real_fixtures import ingest_recording
 from helpers.encounter.synth import (
     FIXTURES,
-    SYNTH_DEFENSIVE_COOLDOWNS_FILE,
     SYNTH_FILTERS,
-    SYNTH_OFFENSIVE_COOLDOWNS_FILE,
-    SYNTH_UTILITY_COOLDOWNS_FILE,
     install_synth_encounter,
+    synth_registries,
 )
 
 from khadbot.config import EncounterConfig
-from khadbot.encounter.config_files import load_cooldowns
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.store import ParquetEventStore
 
@@ -77,9 +74,7 @@ def eval_data(golden_questions, tmp_path_factory) -> dict[str, EncounterData]:
             data[code] = EncounterData(
                 store,
                 enc_root=enc_root,
-                defensive=load_cooldowns("defensive", SYNTH_DEFENSIVE_COOLDOWNS_FILE),
-                offensive=load_cooldowns("offensive", SYNTH_OFFENSIVE_COOLDOWNS_FILE),
-                utility=load_cooldowns("utility", SYNTH_UTILITY_COOLDOWNS_FILE),
+                **synth_registries(),
             )
         else:
             data[code] = EncounterData(store)

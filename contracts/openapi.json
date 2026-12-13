@@ -374,6 +374,61 @@
         "title": "BudgetWaitBody",
         "type": "object"
       },
+      "BurnWindowUse": {
+        "description": "What a ``burn`` ref resolves to: one burn-window occurrence and the offensive cooldowns around it\n(``analysis/availability.py``). ``held``: personal and external offensives ready for the whole window, their\nplayer alive throughout, not used in it. ``spent_before``: offensives on cooldown at ``start_ms`` because of a\ncast before it.",
+        "properties": {
+          "burn_id": {
+            "title": "Burn Id",
+            "type": "string"
+          },
+          "end_ms": {
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "held": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerReadyCooldown"
+            },
+            "title": "Held",
+            "type": "array"
+          },
+          "occurrence": {
+            "title": "Occurrence",
+            "type": "integer"
+          },
+          "offensives_used": {
+            "items": {
+              "$ref": "#/components/schemas/UsedCooldown"
+            },
+            "title": "Offensives Used",
+            "type": "array"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "spent_before": {
+            "items": {
+              "$ref": "#/components/schemas/SpentCooldown"
+            },
+            "title": "Spent Before",
+            "type": "array"
+          },
+          "start_ms": {
+            "title": "Start Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ref",
+          "burn_id",
+          "occurrence",
+          "start_ms",
+          "end_ms"
+        ],
+        "title": "BurnWindowUse",
+        "type": "object"
+      },
       "CachedFindings": {
         "description": "Cached findings for a pull; ``stale`` when the pull's events or encounter file changed since.",
         "properties": {
@@ -842,6 +897,13 @@
               }
             ],
             "title": "Overkill"
+          },
+          "personals_ready": {
+            "items": {
+              "$ref": "#/components/schemas/ReadyCooldown"
+            },
+            "title": "Personals Ready",
+            "type": "array"
           },
           "phase_id": {
             "anyOf": [
@@ -3308,6 +3370,40 @@
         "title": "PlayerList",
         "type": "object"
       },
+      "PlayerReadyCooldown": {
+        "description": "A ``ReadyCooldown`` of one named player.",
+        "properties": {
+          "known_by": {
+            "enum": [
+              "cast",
+              "talent",
+              "baseline"
+            ],
+            "title": "Known By",
+            "type": "string"
+          },
+          "player": {
+            "title": "Player",
+            "type": "string"
+          },
+          "spell_id": {
+            "title": "Spell Id",
+            "type": "integer"
+          },
+          "spell_name": {
+            "title": "Spell Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spell_id",
+          "spell_name",
+          "known_by",
+          "player"
+        ],
+        "title": "PlayerReadyCooldown",
+        "type": "object"
+      },
       "PlayerSelfDamage": {
         "properties": {
           "abilities": {
@@ -3415,6 +3511,14 @@
               }
             ],
             "title": "Boss Pct"
+          },
+          "burn_windows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BurnWindowUse"
+            },
+            "title": "Burn Windows",
+            "type": "array"
           },
           "coverage": {
             "enum": [
@@ -4024,6 +4128,35 @@
           "wait_s"
         ],
         "title": "RateLimitedBody",
+        "type": "object"
+      },
+      "ReadyCooldown": {
+        "description": "A cooldown the player knew and had ready (off cooldown, alive) and did not use.",
+        "properties": {
+          "known_by": {
+            "enum": [
+              "cast",
+              "talent",
+              "baseline"
+            ],
+            "title": "Known By",
+            "type": "string"
+          },
+          "spell_id": {
+            "title": "Spell Id",
+            "type": "integer"
+          },
+          "spell_name": {
+            "title": "Spell Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spell_id",
+          "spell_name",
+          "known_by"
+        ],
+        "title": "ReadyCooldown",
         "type": "object"
       },
       "ReportAbilities": {
@@ -4654,6 +4787,49 @@
         "title": "SpellIconList",
         "type": "object"
       },
+      "SpentCooldown": {
+        "description": "A cooldown on cooldown at a moment that mattered because of a cast shortly before it.",
+        "properties": {
+          "before_ms": {
+            "title": "Before Ms",
+            "type": "integer"
+          },
+          "cast_ref": {
+            "title": "Cast Ref",
+            "type": "string"
+          },
+          "certainty": {
+            "enum": [
+              "exact",
+              "prompt"
+            ],
+            "title": "Certainty",
+            "type": "string"
+          },
+          "player": {
+            "title": "Player",
+            "type": "string"
+          },
+          "spell_id": {
+            "title": "Spell Id",
+            "type": "integer"
+          },
+          "spell_name": {
+            "title": "Spell Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "player",
+          "spell_id",
+          "spell_name",
+          "cast_ref",
+          "before_ms",
+          "certainty"
+        ],
+        "title": "SpentCooldown",
+        "type": "object"
+      },
       "StepName": {
         "description": "The three steps a player sees while a pull opens: \"Download the fight\", \"Prepare the events\", \"Find what happened\".",
         "enum": [
@@ -4794,6 +4970,40 @@
           "share_pct"
         ],
         "title": "UnregisteredAbility",
+        "type": "object"
+      },
+      "UsedCooldown": {
+        "description": "A cooldown cast whose effect covered part of a window.",
+        "properties": {
+          "cast_ref": {
+            "title": "Cast Ref",
+            "type": "string"
+          },
+          "player": {
+            "title": "Player",
+            "type": "string"
+          },
+          "spell_id": {
+            "title": "Spell Id",
+            "type": "integer"
+          },
+          "spell_name": {
+            "title": "Spell Name",
+            "type": "string"
+          },
+          "t_ms": {
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "player",
+          "spell_id",
+          "spell_name",
+          "cast_ref",
+          "t_ms"
+        ],
+        "title": "UsedCooldown",
         "type": "object"
       },
       "VisitorQueueFullBody": {
@@ -5029,9 +5239,23 @@
             "title": "Occurrence",
             "type": "integer"
           },
+          "ready_unused": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerReadyCooldown"
+            },
+            "title": "Ready Unused",
+            "type": "array"
+          },
           "ref": {
             "title": "Ref",
             "type": "string"
+          },
+          "spent_before": {
+            "items": {
+              "$ref": "#/components/schemas/SpentCooldown"
+            },
+            "title": "Spent Before",
+            "type": "array"
           },
           "t_ms": {
             "title": "T Ms",

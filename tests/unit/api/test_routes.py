@@ -150,6 +150,7 @@ def test_full_digest_has_every_record(dataset, client):
             uses = [c.ref for c in r.cooldowns if c.category == category]
             assert [c["ref"] for c in got[f"{category}_cooldowns"]] == uses
         assert [w["ref"] for w in got["coverage_windows"]] == [w.ref for w in r.windows]
+        assert [b["ref"] for b in got["burn_windows"]] == [b.ref for b in r.burns]
         capped = r.digest.model_dump(mode="json")
         for field in (
             "pull_key",

@@ -6,7 +6,8 @@ Persisted ``PullRecords``: the analysis records and digest for one pull as a JSO
 (events, positions, encounter file, cooldown files, registry, code versions, cutoff and the whole ``Pull``). A
 process that did not build a pull's records reads them here instead of re-running the analysis.
 
-What the blob holds: the deaths, mechanics, cooldown uses, window coverage and the capped digest. What it leaves
+What the blob holds: the deaths, mechanics, cooldown uses, window coverage and the capped digest (which keeps every
+burn window). What it leaves
 out is rebuilt on load from stages that are already stored: the annotation (``annotated/``, through the annotation
 cache), the pull, actors and abilities (the event store) and the encounter file (``config/``). The annotation's
 phases and cutoff come from the cache's sidecar; its frame is read only when something first uses it (event and
@@ -144,6 +145,7 @@ class RecordsStore:
             cooldowns=body.cooldowns,
             windows=body.windows,
             digest=body.digest,
+            burns=body.digest.burn_windows,  # the digest keeps every burn window
         )
 
     def put(self, records: PullRecords) -> bool:

@@ -16,6 +16,7 @@ import json
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from fastapi.testclient import TestClient
 
@@ -24,16 +25,13 @@ from helpers.encounter.real_fixtures import REAL_REPORTS, WCL_FIXTURES
 from helpers.encounter.synth import (
     FIXTURES,
     SYNTH_DEFENSIVE_COOLDOWN_IDS,
-    SYNTH_DEFENSIVE_COOLDOWNS_FILE,
     SYNTH_ENEMY_CAST_IDS,
     SYNTH_OFFENSIVE_COOLDOWN_IDS,
-    SYNTH_OFFENSIVE_COOLDOWNS_FILE,
-    SYNTH_UTILITY_COOLDOWNS_FILE,
     install_synth_encounter,
+    synth_registries,
 )
 from khadbot.api.views import ApiContext
 from khadbot.encounter.annotate import AnnotationCache
-from khadbot.encounter.config_files import CooldownRegistry, load_cooldowns
 from khadbot.encounter.digest import PullRecords, build_digest, build_pull_records
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.findings import SqliteFindingsStore
@@ -54,7 +52,8 @@ class Dataset:
     code: str  # a report to exercise every endpoint on
     store: ParquetEventStore
     enc_root: Path | None
-    registries: dict[str, CooldownRegistry]  # defensive / offensive / utility; empty means the config defaults
+    # defensive / offensive / utility (and cooldown_builds for SYNTH01); empty means the config defaults
+    registries: dict[str, Any]
     cache: AnnotationCache
     data_dir: Path
 
@@ -114,11 +113,7 @@ def build_synth(root: Path) -> Dataset:
     assert not result.failed, result.failed
     enc_root = root / "encounters"
     install_synth_encounter(enc_root)
-    registries = {
-        "defensive": load_cooldowns("defensive", SYNTH_DEFENSIVE_COOLDOWNS_FILE),
-        "offensive": load_cooldowns("offensive", SYNTH_OFFENSIVE_COOLDOWNS_FILE),
-        "utility": load_cooldowns("utility", SYNTH_UTILITY_COOLDOWNS_FILE),
-    }
+    registries = synth_registries()
     cache = AnnotationCache(root / "annotated")
     data = EncounterData(store, enc_root=enc_root, cache=cache, **registries)
     app = build_app(data, SqliteFindingsStore(root / "khadbot.sqlite"), data_dir=root)

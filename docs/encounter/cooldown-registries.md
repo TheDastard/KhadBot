@@ -57,7 +57,9 @@ spells:                         # sorted by spell_id
 Values are before modifiers. A spell's time to get a use back is its charge cooldown when it has more than one
 charge, else the longer of the two (`CooldownBuild.base_recovery_ms`). `cooldown_*` modifiers change
 `cooldown_ms`; `charge_*` ones change `charge_cooldown_ms` and `charges`. Some talents carry both (Time
-Manipulation), so each applies to its own field, never both to one.
+Manipulation), so each applies to its own field, never both to one. A few lengthen a cooldown (Retribution's Divine
+Protection, +30 s), so `cooldown_ms` is not the longest every build has; cooldown availability reads the file with
+that in mind ([analysis-rules.md](analysis-rules.md#cooldown-availability)).
 
 | kind | value | From |
 |---|---|---|
@@ -96,5 +98,3 @@ proc modifier.
 - `A_MOD_RECHARGE_TIME_CATEGORY_MASK` and its percent form pick spells by category type mask; how is not read, so
   they are not matched (one player source uses it: Swift Justice).
 - `hasted` reads haste auras only; SimC's spell attributes have no hasted-cooldown flag.
-- Some class or spec spells lengthen a cooldown (Retribution's Divine Protection, +30 s), so `cooldown_ms` is not
-  the longest every build has.

@@ -63,6 +63,7 @@
   ],
   "boss_hp_pct": 78.33,
   "boss_pct": 78.33,
+  "burn_windows": [],
   "coverage": "full",
   "coverage_windows": [
     {
@@ -71,7 +72,118 @@
       "defensive_cooldowns_late": [],
       "expected_defensive_cooldowns": 1,
       "occurrence": 1,
+      "ready_unused": [
+        {
+          "known_by": "talent",
+          "player": "Hugedonut",
+          "spell_id": 196718,
+          "spell_name": "Darkness"
+        },
+        {
+          "known_by": "talent",
+          "player": "Widowmaker",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kindrella",
+          "spell_id": 64843,
+          "spell_name": "Divine Hymn"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kindrella",
+          "spell_id": 47788,
+          "spell_name": "Guardian Spirit"
+        },
+        {
+          "known_by": "talent",
+          "player": "Cocodiablo",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "known_by": "talent",
+          "player": "Mekerakesh",
+          "spell_id": 97462,
+          "spell_name": "Rallying Cry"
+        },
+        {
+          "known_by": "cast",
+          "player": "Talyssah",
+          "spell_id": 363534,
+          "spell_name": "Rewind"
+        },
+        {
+          "known_by": "talent",
+          "player": "Talyssah",
+          "spell_id": 357170,
+          "spell_name": "Time Dilation"
+        },
+        {
+          "known_by": "talent",
+          "player": "Talyssah",
+          "spell_id": 374227,
+          "spell_name": "Zephyr"
+        },
+        {
+          "known_by": "talent",
+          "player": "Dripington",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "known_by": "cast",
+          "player": "Verrydis",
+          "spell_id": 114052,
+          "spell_name": "Ascendance"
+        },
+        {
+          "known_by": "talent",
+          "player": "Verrydis",
+          "spell_id": 98008,
+          "spell_name": "Spirit Link Totem"
+        },
+        {
+          "known_by": "talent",
+          "player": "Dean",
+          "spell_id": 196718,
+          "spell_name": "Darkness"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 1022,
+          "spell_name": "Blessing of Protection"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 6940,
+          "spell_name": "Blessing of Sacrifice"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 633,
+          "spell_name": "Lay on Hands"
+        },
+        {
+          "known_by": "cast",
+          "player": "Novic",
+          "spell_id": 64843,
+          "spell_name": "Divine Hymn"
+        },
+        {
+          "known_by": "talent",
+          "player": "Novic",
+          "spell_id": 47788,
+          "spell_name": "Guardian Spirit"
+        }
+      ],
       "ref": "ev:H7z1fqDXjRTFnbtg:23:win:abyssal_rain:1",
+      "spent_before": [],
       "t_ms": 11033,
       "window_id": "abyssal_rain"
     },
@@ -81,7 +193,100 @@
       "defensive_cooldowns_late": [],
       "expected_defensive_cooldowns": 1,
       "occurrence": 2,
+      "ready_unused": [
+        {
+          "known_by": "talent",
+          "player": "Hugedonut",
+          "spell_id": 196718,
+          "spell_name": "Darkness"
+        },
+        {
+          "known_by": "talent",
+          "player": "Widowmaker",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kindrella",
+          "spell_id": 64843,
+          "spell_name": "Divine Hymn"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kindrella",
+          "spell_id": 47788,
+          "spell_name": "Guardian Spirit"
+        },
+        {
+          "known_by": "talent",
+          "player": "Cocodiablo",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "known_by": "talent",
+          "player": "Mekerakesh",
+          "spell_id": 97462,
+          "spell_name": "Rallying Cry"
+        },
+        {
+          "known_by": "talent",
+          "player": "Talyssah",
+          "spell_id": 357170,
+          "spell_name": "Time Dilation"
+        },
+        {
+          "known_by": "talent",
+          "player": "Talyssah",
+          "spell_id": 374227,
+          "spell_name": "Zephyr"
+        },
+        {
+          "known_by": "talent",
+          "player": "Dripington",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "known_by": "talent",
+          "player": "Verrydis",
+          "spell_id": 98008,
+          "spell_name": "Spirit Link Totem"
+        },
+        {
+          "known_by": "talent",
+          "player": "Dean",
+          "spell_id": 196718,
+          "spell_name": "Darkness"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 1022,
+          "spell_name": "Blessing of Protection"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 6940,
+          "spell_name": "Blessing of Sacrifice"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 633,
+          "spell_name": "Lay on Hands"
+        },
+        {
+          "known_by": "talent",
+          "player": "Novic",
+          "spell_id": 47788,
+          "spell_name": "Guardian Spirit"
+        }
+      ],
       "ref": "ev:H7z1fqDXjRTFnbtg:23:win:abyssal_rain:2",
+      "spent_before": [],
       "t_ms": 44028,
       "window_id": "abyssal_rain"
     },
@@ -91,7 +296,125 @@
       "defensive_cooldowns_late": [],
       "expected_defensive_cooldowns": 1,
       "occurrence": 3,
+      "ready_unused": [
+        {
+          "known_by": "talent",
+          "player": "Hugedonut",
+          "spell_id": 196718,
+          "spell_name": "Darkness"
+        },
+        {
+          "known_by": "talent",
+          "player": "Widowmaker",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kindrella",
+          "spell_id": 64843,
+          "spell_name": "Divine Hymn"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kindrella",
+          "spell_id": 47788,
+          "spell_name": "Guardian Spirit"
+        },
+        {
+          "known_by": "talent",
+          "player": "Cocodiablo",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "known_by": "talent",
+          "player": "Mekerakesh",
+          "spell_id": 97462,
+          "spell_name": "Rallying Cry"
+        },
+        {
+          "known_by": "talent",
+          "player": "Talyssah",
+          "spell_id": 357170,
+          "spell_name": "Time Dilation"
+        },
+        {
+          "known_by": "talent",
+          "player": "Talyssah",
+          "spell_id": 374227,
+          "spell_name": "Zephyr"
+        },
+        {
+          "known_by": "talent",
+          "player": "Dripington",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "known_by": "talent",
+          "player": "Verrydis",
+          "spell_id": 98008,
+          "spell_name": "Spirit Link Totem"
+        },
+        {
+          "known_by": "talent",
+          "player": "Dean",
+          "spell_id": 196718,
+          "spell_name": "Darkness"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 1022,
+          "spell_name": "Blessing of Protection"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 6940,
+          "spell_name": "Blessing of Sacrifice"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 633,
+          "spell_name": "Lay on Hands"
+        },
+        {
+          "known_by": "talent",
+          "player": "Novic",
+          "spell_id": 47788,
+          "spell_name": "Guardian Spirit"
+        }
+      ],
       "ref": "ev:H7z1fqDXjRTFnbtg:23:win:abyssal_rain:3",
+      "spent_before": [
+        {
+          "before_ms": 26883,
+          "cast_ref": "ev:H7z1fqDXjRTFnbtg:23:cd:64843:1",
+          "certainty": "prompt",
+          "player": "Novic",
+          "spell_id": 64843,
+          "spell_name": "Divine Hymn"
+        },
+        {
+          "before_ms": 34536,
+          "cast_ref": "ev:H7z1fqDXjRTFnbtg:23:cd:114052:1",
+          "certainty": "prompt",
+          "player": "Verrydis",
+          "spell_id": 114052,
+          "spell_name": "Ascendance"
+        },
+        {
+          "before_ms": 40252,
+          "cast_ref": "ev:H7z1fqDXjRTFnbtg:23:cd:363534:1",
+          "certainty": "exact",
+          "player": "Talyssah",
+          "spell_id": 363534,
+          "spell_name": "Rewind"
+        }
+      ],
       "t_ms": 88035,
       "window_id": "abyssal_rain"
     },
@@ -101,7 +424,43 @@
       "defensive_cooldowns_late": [],
       "expected_defensive_cooldowns": 1,
       "occurrence": 1,
+      "ready_unused": [
+        {
+          "known_by": "talent",
+          "player": "Hugedonut",
+          "spell_id": 196718,
+          "spell_name": "Darkness"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kindrella",
+          "spell_id": 64843,
+          "spell_name": "Divine Hymn"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kindrella",
+          "spell_id": 47788,
+          "spell_name": "Guardian Spirit"
+        },
+        {
+          "known_by": "talent",
+          "player": "Novic",
+          "spell_id": 47788,
+          "spell_name": "Guardian Spirit"
+        }
+      ],
       "ref": "ev:H7z1fqDXjRTFnbtg:23:win:pop:1",
+      "spent_before": [
+        {
+          "before_ms": 58865,
+          "cast_ref": "ev:H7z1fqDXjRTFnbtg:23:cd:64843:1",
+          "certainty": "prompt",
+          "player": "Novic",
+          "spell_id": 64843,
+          "spell_name": "Divine Hymn"
+        }
+      ],
       "t_ms": 120017,
       "window_id": "pop"
     }
@@ -123,6 +482,13 @@
       ],
       "name": "Moombly",
       "overkill": 19006,
+      "personals_ready": [
+        {
+          "known_by": "baseline",
+          "spell_id": 104773,
+          "spell_name": "Unending Resolve"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:1",
       "t_ms": 47312,
@@ -185,6 +551,13 @@
       ],
       "name": "Dastard",
       "overkill": 39566,
+      "personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 108271,
+          "spell_name": "Astral Shift"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:2",
       "t_ms": 88762,
@@ -244,6 +617,18 @@
       ],
       "name": "Wilmer",
       "overkill": 128339,
+      "personals_ready": [
+        {
+          "known_by": "baseline",
+          "spell_id": 186265,
+          "spell_name": "Aspect of the Turtle"
+        },
+        {
+          "known_by": "talent",
+          "spell_id": 264735,
+          "spell_name": "Survival of the Fittest"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:3",
       "t_ms": 90111,
@@ -303,6 +688,13 @@
       ],
       "name": "Snanth",
       "overkill": 75474,
+      "personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 414658,
+          "spell_name": "Ice Cold"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:4",
       "t_ms": 90112,
@@ -362,6 +754,13 @@
       ],
       "name": "Lesnichii",
       "overkill": 49830,
+      "personals_ready": [
+        {
+          "known_by": "baseline",
+          "spell_id": 22812,
+          "spell_name": "Barkskin"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:5",
       "t_ms": 90113,
@@ -421,6 +820,13 @@
       ],
       "name": "Verrydis",
       "overkill": 60643,
+      "personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 108271,
+          "spell_name": "Astral Shift"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:6",
       "t_ms": 90114,
@@ -480,6 +886,18 @@
       ],
       "name": "Kouw",
       "overkill": 34892,
+      "personals_ready": [
+        {
+          "known_by": "baseline",
+          "spell_id": 403876,
+          "spell_name": "Divine Protection"
+        },
+        {
+          "known_by": "baseline",
+          "spell_id": 642,
+          "spell_name": "Divine Shield"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:7",
       "t_ms": 90182,
@@ -539,6 +957,18 @@
       ],
       "name": "Mainmoon",
       "overkill": 46015,
+      "personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 115203,
+          "spell_name": "Fortifying Brew"
+        },
+        {
+          "known_by": "baseline",
+          "spell_id": 122470,
+          "spell_name": "Touch of Karma"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:8",
       "t_ms": 90183,
@@ -598,6 +1028,13 @@
       ],
       "name": "Talyssah",
       "overkill": 12255,
+      "personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 363916,
+          "spell_name": "Obsidian Scales"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:9",
       "t_ms": 90184,
@@ -657,6 +1094,13 @@
       ],
       "name": "Mortamur",
       "overkill": 6217,
+      "personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 414658,
+          "spell_name": "Ice Cold"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:23:death:10",
       "t_ms": 90185,
@@ -1078,6 +1522,8 @@
   "phase_reached": "p1",
   "produced_from": {
     "annotation_version": "12",
+    "builds_hash": "5dab9fbabd2508885f8b7d6e025a242046245d423e478d05340cc830317e82e5",
+    "cooldown_builds_hash": "ad189890d30f",
     "cutoff_fraction": "0.5",
     "defensive_cooldowns_hash": "14555dc29384",
     "encfile_hash": "d4ecccc51d56",
@@ -1086,7 +1532,7 @@
     "offensive_cooldowns_hash": "e255ab1ed57c",
     "positions_hash": "a9fb07bd85b5344b6d0d1829d69e91f073aee3106f98b89fa36401535df6027d",
     "pull_hash": "bee6ea45731ac46a",
-    "records_version": "4",
+    "records_version": "5",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "H7z1fqDXjRTFnbtg:23",

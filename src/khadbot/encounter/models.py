@@ -6,8 +6,9 @@ fight-relative milliseconds unless a field says otherwise.
 
 Ingest models: WclPhase, Pull, Actor, FetchSpec, ManifestEntry, FetchManifest, AuraAtStart, PlayerBuild,
 IngestResult.
-Annotation and analysis models: PhaseSpan, DeathRecord, MechanicStat, MechanicCluster, CooldownUse,
-LateCooldown, WindowCoverage, FriendlyDamage, PullDigest.
+Annotation and analysis models: PhaseSpan, ReadyCooldown, PlayerReadyCooldown, SpentCooldown, UsedCooldown,
+DeathRecord, MechanicStat, MechanicCluster, CooldownUse, LateCooldown, WindowCoverage, BurnWindowSpan,
+BurnWindowUse, FriendlyDamage, PullDigest.
 Analyst contracts: ToolResult, AnalysisRequest, Finding, ProducedBy, AnalysisReport.
 """
 
@@ -194,6 +195,49 @@ def make_ref(pull_key: str, *parts: object) -> Ref:
     return ":".join(["ev", pull_key, *(str(p) for p in parts)])
 
 
+# How a player is known to have a cooldown (``analysis/availability.py``): they cast it in the pull, a talent in
+# their build teaches it, or it is baseline for their class and spec.
+KnownBy = Literal["cast", "talent", "baseline"]
+# Whether "on cooldown" holds for every value the player's build allows (``exact``), or only without a proc or haste
+# reduction the log can't show (``prompt``: a question for the reviewer, never a failure).
+Certainty = Literal["exact", "prompt"]
+
+
+class ReadyCooldown(BaseModel):
+    """A cooldown the player knew and had ready (off cooldown, alive) and did not use."""
+
+    spell_id: int
+    spell_name: str
+    known_by: KnownBy
+
+
+class PlayerReadyCooldown(ReadyCooldown):
+    """A ``ReadyCooldown`` of one named player."""
+
+    player: str
+
+
+class SpentCooldown(BaseModel):
+    """A cooldown on cooldown at a moment that mattered because of a cast shortly before it."""
+
+    player: str
+    spell_id: int
+    spell_name: str
+    cast_ref: Ref  # the ``cd`` ref of the cast that left it on cooldown
+    before_ms: int  # the moment minus the cast's time
+    certainty: Certainty
+
+
+class UsedCooldown(BaseModel):
+    """A cooldown cast whose effect covered part of a window."""
+
+    player: str
+    spell_id: int
+    spell_name: str
+    cast_ref: Ref
+    t_ms: int  # the cast's time
+
+
 class Hit(BaseModel):
     t_ms: int
     ability_id: int | None
@@ -224,6 +268,8 @@ class DeathRecord(BaseModel):
     mechanic_ids: list[str]  # mechanics that hit the actor in the window
     active_defensives: list[int]  # registry spell IDs whose aura was active on the actor at death
     after_cutoff: bool
+    # Personal defensives ready at the death and not used in its window (``analysis/availability.py``).
+    personals_ready: list[ReadyCooldown] = Field(default_factory=list)
 
 
 # Where the player a ``per_cluster`` failure is charged to was when the occurrence's first hit landed
@@ -299,6 +345,10 @@ class WindowCoverage(BaseModel):
     expected_defensive_cooldowns: int  # the encounter file's count for this window, which ``covered`` is judged by
     # Defensive raid cooldowns not active at t_ms whose aura started during the occurrence (see window_coverage).
     defensive_cooldowns_late: list[LateCooldown] = Field(default_factory=list)
+    # Raid and external defensives ready at t_ms and not used on the occurrence, and those on cooldown at t_ms
+    # because of a cast before it (``analysis/availability.py``).
+    ready_unused: list[PlayerReadyCooldown] = Field(default_factory=list)
+    spent_before: list[SpentCooldown] = Field(default_factory=list)
 
 
 class BurnWindowSpan(BaseModel):
@@ -309,6 +359,19 @@ class BurnWindowSpan(BaseModel):
     occurrence: int  # 1-based
     start_ms: int
     end_ms: int
+
+
+class BurnWindowUse(BurnWindowSpan):
+    """
+    What a ``burn`` ref resolves to: one burn-window occurrence and the offensive cooldowns around it
+    (``analysis/availability.py``). ``held``: personal and external offensives ready for the whole window, their
+    player alive throughout, not used in it. ``spent_before``: offensives on cooldown at ``start_ms`` because of a
+    cast before it.
+    """
+
+    offensives_used: list[UsedCooldown] = Field(default_factory=list)
+    held: list[PlayerReadyCooldown] = Field(default_factory=list)
+    spent_before: list[SpentCooldown] = Field(default_factory=list)
 
 
 class UnregisteredAbility(BaseModel):
@@ -390,13 +453,14 @@ class PullDigest(BaseModel):
     offensive_cooldowns: list[CooldownUse] = []  # cap 15; raid, then external, then personal, kept in time order
     utility_cooldowns: list[CooldownUse] = []  # see UTILITY_COOLDOWN_CAP; raid and enemy-side first, time order
     coverage_windows: list[WindowCoverage]
+    burn_windows: list[BurnWindowUse] = []
     unregistered: list[UnregisteredAbility]  # cap 5; boss damage only, friendly damage is in friendly_damage
     friendly_damage: FriendlyDamage = Field(default_factory=FriendlyDamage)
     aggro: list[AggroSummary] = []  # one per boss NPC that swung at a player
     coverage: Literal["full", "partial", "none"]
     anomalies: list[str]
-    # events_hash, positions_hash, encfile_hash, defensive_cooldowns_hash, offensive_cooldowns_hash,
-    # utility_cooldowns_hash, friendly_damage_hash
+    # events_hash, positions_hash, builds_hash, encfile_hash, defensive_cooldowns_hash, offensive_cooldowns_hash,
+    # utility_cooldowns_hash, cooldown_builds_hash, friendly_damage_hash, and the code versions (records_inputs)
     produced_from: dict[str, str]
 
 

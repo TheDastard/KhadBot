@@ -19,7 +19,6 @@ from helpers.encounter.synth import (
 )
 
 from khadbot.encounter.annotate import AnnotationCache
-from khadbot.encounter.config_files import load_cooldowns
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.findings import SqliteFindingsStore
 from khadbot.encounter.ingest.fetch import RawPageCache
@@ -76,10 +75,8 @@ def blobs(tmp_path) -> LocalBlobStore:
 def data_for(blobs, tmp_path):
     """Builds an ``EncounterData`` over a given event store with the synthetic encounter file and registries."""
     from helpers.encounter.synth import (
-        SYNTH_DEFENSIVE_COOLDOWNS_FILE,
-        SYNTH_OFFENSIVE_COOLDOWNS_FILE,
-        SYNTH_UTILITY_COOLDOWNS_FILE,
         install_synth_encounter,
+        synth_registries,
     )
 
     root = tmp_path / "synth_encounters"
@@ -89,9 +86,7 @@ def data_for(blobs, tmp_path):
         return EncounterData(
             store,
             enc_root=root,
-            defensive=load_cooldowns("defensive", SYNTH_DEFENSIVE_COOLDOWNS_FILE),
-            offensive=load_cooldowns("offensive", SYNTH_OFFENSIVE_COOLDOWNS_FILE),
-            utility=load_cooldowns("utility", SYNTH_UTILITY_COOLDOWNS_FILE),
+            **synth_registries(),
             cache=AnnotationCache(blobs),
             records_store=RecordsStore(blobs),
         )

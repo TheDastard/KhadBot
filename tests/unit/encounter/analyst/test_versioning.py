@@ -70,7 +70,12 @@ def test_role_changes_hash():
 
 
 def test_verify_rules_version_changes_hash(monkeypatch):
-    assert prompt_version("analyst", ["system prompt"], [alpha, beta], verify_rules_version=2) != BASE
+    assert (
+        prompt_version(
+            "analyst", ["system prompt"], [alpha, beta], verify_rules_version=versioning.VERIFY_RULES_VERSION + 1
+        )
+        != BASE
+    )
     monkeypatch.setattr(versioning, "VERIFY_RULES_VERSION", versioning.VERIFY_RULES_VERSION + 1)
     assert prompt_version("analyst", ["system prompt"], [alpha, beta]) != BASE
 

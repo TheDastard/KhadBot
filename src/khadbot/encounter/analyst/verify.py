@@ -8,14 +8,20 @@ Verify rules for analyst findings (``VERIFY_RULES_VERSION`` in versioning.py; bu
 2. Every number in the claim matches a value in the resolved records at the claim's precision (times
    may be written in seconds). The number of refs cited, overall and per kind, also counts as a value,
    so "3 players died" citing three death refs passes. Otherwise ``unsupported number <n>``.
+3. A claim that says a cooldown was ready, unused, held, spent or (off) cooldown, and names defensive or offensive
+   registry cooldowns (by name or spell ID), must cite a record whose availability lists (``ready_unused``,
+   ``spent_before``, ``personals_ready``, ``held``) hold at least one of them. Otherwise
+   ``availability claim cites no record listing <names>``.
 
 Pure functions over ``EncounterData``: the analyst graph applies them before accepting a report.
 """
 
 from __future__ import annotations
 
+import re
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
+from typing import Any
 
 from khadbot.encounter.evidence import (
     EncounterData,
@@ -30,24 +36,57 @@ from khadbot.encounter.models import (
     Finding,
 )
 
+# Words that make a claim about a cooldown's availability (rule 3).
+_AVAILABILITY_WORDS = re.compile(r"\b(?:ready|unused|held|spent|available|(?:on|off) cooldown)\b", re.IGNORECASE)
+# The record fields that list a cooldown's availability.
+_AVAILABILITY_LISTS = ("ready_unused", "spent_before", "personals_ready", "held")
+
+
+def _named_cooldowns(claim: str, data: EncounterData) -> dict[int, str]:
+    """Defensive and offensive registry cooldowns the claim names, by spell ID or as a whole word or phrase."""
+    defensive, offensive, _ = data.cooldown_registries()
+    out = {}
+    for entry in (*defensive.cooldowns, *offensive.cooldowns):
+        for text in (entry.name, str(entry.spell_id)):
+            if re.search(rf"(?<!\w){re.escape(text)}(?!\w)", claim, re.IGNORECASE):
+                out[entry.spell_id] = entry.name
+    return out
+
+
+def _listed(records: Iterable[dict[str, Any]]) -> set[int]:
+    """Spell IDs in the availability lists of resolved records."""
+    return {
+        item["spell_id"]
+        for record in records
+        for field in _AVAILABILITY_LISTS
+        for item in record.get(field) or []
+        if isinstance(item, dict) and "spell_id" in item
+    }
+
 
 def check_finding(finding: Finding, data: EncounterData, pulls: Collection[str] | None = None) -> str | None:
     """The reason ``finding`` fails verification, or None if it passes."""
     values: set[float] = set()
     kinds: Counter[str] = Counter()
+    records: list[dict[str, Any]] = []
     for ref in finding.refs:
         try:
             parsed = parse_ref(ref)
             if pulls is not None and parsed.pull_key not in pulls:
                 return f"unresolvable ref {ref} (pull is not part of this request)"
-            values |= numeric_values(data.resolve(ref))
+            record = data.resolve(ref)
         except UnresolvableRef:
             return f"unresolvable ref {ref}"
+        values |= numeric_values(record)
+        records.append(record)
         kinds[parsed.kind] += 1
     values |= {float(len(finding.refs)), *(float(n) for n in kinds.values())}
     for number in claim_numbers(finding.claim):
         if not number_supported(number, values):
             return f"unsupported number {number.text}"
+    if _AVAILABILITY_WORDS.search(finding.claim) and (named := _named_cooldowns(finding.claim, data)):
+        if not named.keys() & _listed(records):
+            return f"availability claim cites no record listing {', '.join(sorted(named.values()))}"
     return None
 
 

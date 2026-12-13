@@ -68,6 +68,7 @@
   ],
   "boss_hp_pct": 79.93,
   "boss_pct": 85.7,
+  "burn_windows": [],
   "coverage": "full",
   "coverage_windows": [],
   "cutoff_ms": 98116,
@@ -87,6 +88,13 @@
       ],
       "name": "Hugedonut",
       "overkill": 38335,
+      "personals_ready": [
+        {
+          "known_by": "baseline",
+          "spell_id": 198589,
+          "spell_name": "Blur"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:1",
       "t_ms": 94038,
@@ -148,6 +156,13 @@
       ],
       "name": "Moombly",
       "overkill": 192597,
+      "personals_ready": [
+        {
+          "known_by": "baseline",
+          "spell_id": 104773,
+          "spell_name": "Unending Resolve"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:2",
       "t_ms": 94039,
@@ -209,6 +224,13 @@
       ],
       "name": "Kouw",
       "overkill": 94941,
+      "personals_ready": [
+        {
+          "known_by": "baseline",
+          "spell_id": 642,
+          "spell_name": "Divine Shield"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:3",
       "t_ms": 97347,
@@ -271,6 +293,7 @@
       ],
       "name": "Shinrael",
       "overkill": 50514,
+      "personals_ready": [],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:4",
       "t_ms": 97959,
@@ -333,6 +356,13 @@
       ],
       "name": "Wilmer",
       "overkill": 442498,
+      "personals_ready": [
+        {
+          "known_by": "baseline",
+          "spell_id": 186265,
+          "spell_name": "Aspect of the Turtle"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:5",
       "t_ms": 97960,
@@ -395,6 +425,13 @@
       ],
       "name": "Lesnichii",
       "overkill": 269476,
+      "personals_ready": [
+        {
+          "known_by": "baseline",
+          "spell_id": 22812,
+          "spell_name": "Barkskin"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:6",
       "t_ms": 97963,
@@ -456,6 +493,13 @@
       ],
       "name": "Dastard",
       "overkill": 151941,
+      "personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 108271,
+          "spell_name": "Astral Shift"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:7",
       "t_ms": 97967,
@@ -518,6 +562,18 @@
       ],
       "name": "Aluriel",
       "overkill": 1417,
+      "personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 108416,
+          "spell_name": "Dark Pact"
+        },
+        {
+          "known_by": "baseline",
+          "spell_id": 104773,
+          "spell_name": "Unending Resolve"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:8",
       "t_ms": 98012,
@@ -580,6 +636,13 @@
       ],
       "name": "Snanth",
       "overkill": 193276,
+      "personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 414658,
+          "spell_name": "Ice Cold"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:9",
       "t_ms": 98013,
@@ -642,6 +705,13 @@
       ],
       "name": "Talyssah",
       "overkill": 423255,
+      "personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 363916,
+          "spell_name": "Obsidian Scales"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:10",
       "t_ms": 98014,
@@ -1115,6 +1185,8 @@
   "phase_reached": "p1",
   "produced_from": {
     "annotation_version": "12",
+    "builds_hash": "2d22c32059c684602fcec06b8c9a5d737d86304d2b0a19117fa14741d44e9a49",
+    "cooldown_builds_hash": "ad189890d30f",
     "cutoff_fraction": "0.5",
     "defensive_cooldowns_hash": "14555dc29384",
     "encfile_hash": "db62a98b5028",
@@ -1123,7 +1195,7 @@
     "offensive_cooldowns_hash": "e255ab1ed57c",
     "positions_hash": "f75b1008260fa2246e19e2551cafca3b99edee25fb79193f49d18c55dea0170e",
     "pull_hash": "708eef03c7353c26",
-    "records_version": "4",
+    "records_version": "5",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "QkVa6GHRK8yfrTbw:14",

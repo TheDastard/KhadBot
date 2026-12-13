@@ -1,0 +1,82 @@
+# Cooldown builds for the synthetic SYNTH01 report. All IDs and values are fake, like the rest of the fixture; the
+# talent node entries and set ID are the ones tests/fixtures/encounter/wcl/build_synth.py gives the players.
+# - Link Totem: taught by 910301 (the healer's); 910003 (also the healer's) takes 30 s off it, exactly.
+# - Guardian: taught by 910302 (Alphadps's and Gammadps's); 2 pieces of set 9100 add a proc reduction, which
+#   Alphadps (2 pieces) has and Gammadps (1 piece) doesn't.
+# - Battle Cry: taught by 912001 (the healer's); the healer's spec (9002) lengthens it by 30 s.
+# - Fury: taught by 912002 (Gammadps's); no modifiers.
+simc_commit: synthetic
+wow_build: synthetic
+spells:
+- spell_id: 900301
+  name: Synth Link Totem
+  category: defensive
+  class: Shaman
+  cooldown_ms: 180000
+  charge_cooldown_ms: 0
+  charges: 1
+  hasted: false
+  talents: [910301]
+  replaced_by: []
+  baseline_spec_ids: null
+  modifiers:
+  - spell_id: 900951
+    name: Synth Totemic Focus
+    source: talent
+    node_entry: 910003
+    via: family
+    kind: cooldown_flat_ms
+    value: -30000
+    proc: false
+- spell_id: 900302
+  name: Synth Guardian
+  category: defensive
+  class: Priest
+  cooldown_ms: 120000
+  charge_cooldown_ms: 0
+  charges: 1
+  hasted: false
+  talents: [910302]
+  replaced_by: []
+  baseline_spec_ids: null
+  modifiers:
+  - spell_id: 900952
+    name: Synth Guardian Set Bonus
+    source: set
+    set_id: 9100
+    pieces: 2
+    via: description
+    kind: other
+    proc: true
+- spell_id: 902001
+  name: Synth Battle Cry
+  category: offensive
+  class: Shaman
+  cooldown_ms: 300000
+  charge_cooldown_ms: 0
+  charges: 1
+  hasted: false
+  talents: [912001]
+  replaced_by: []
+  baseline_spec_ids: null
+  modifiers:
+  - spell_id: 900953
+    name: Synth Restoration Passive
+    source: baseline
+    spec_ids: [9002]
+    via: family
+    kind: cooldown_flat_ms
+    value: 30000
+    proc: false
+- spell_id: 902002
+  name: Synth Fury
+  category: offensive
+  class: Mage
+  cooldown_ms: 120000
+  charge_cooldown_ms: 0
+  charges: 1
+  hasted: false
+  talents: [912002]
+  replaced_by: []
+  baseline_spec_ids: null
+  modifiers: []

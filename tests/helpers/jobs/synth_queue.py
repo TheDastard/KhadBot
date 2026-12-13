@@ -15,15 +15,12 @@ from pathlib import Path
 from helpers.encounter.synth import (
     FIXTURES,
     SYNTH_DEFENSIVE_COOLDOWN_IDS,
-    SYNTH_DEFENSIVE_COOLDOWNS_FILE,
     SYNTH_ENEMY_CAST_IDS,
     SYNTH_OFFENSIVE_COOLDOWN_IDS,
-    SYNTH_OFFENSIVE_COOLDOWNS_FILE,
-    SYNTH_UTILITY_COOLDOWNS_FILE,
     install_synth_encounter,
+    synth_registries,
 )
 from khadbot.encounter.annotate import AnnotationCache
-from khadbot.encounter.config_files import load_cooldowns
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.records_store import RecordsStore
@@ -67,9 +64,7 @@ def synth_env(root: Path, *, blobs: BlobStore | None = None, projector=None) -> 
     data = EncounterData(
         events,
         enc_root=enc_root,
-        defensive=load_cooldowns("defensive", SYNTH_DEFENSIVE_COOLDOWNS_FILE),
-        offensive=load_cooldowns("offensive", SYNTH_OFFENSIVE_COOLDOWNS_FILE),
-        utility=load_cooldowns("utility", SYNTH_UTILITY_COOLDOWNS_FILE),
+        **synth_registries(),
         cache=AnnotationCache(blobs),
         records_store=records,
     )

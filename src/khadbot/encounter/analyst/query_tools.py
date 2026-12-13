@@ -185,6 +185,7 @@ def get_digest_result(scope: AnalystScope, pull: str) -> ToolResult:
             *d.mechanics,
             *d.defensive_cooldowns,
             *d.coverage_windows,
+            *d.burn_windows,
             *d.offensive_cooldowns,
             *d.utility_cooldowns,
         ]
@@ -286,14 +287,18 @@ def cooldown_timeline_result(scope: AnalystScope, pull: str, phase: str | None =
         return r
     uses = r.cooldowns
     windows = r.windows
+    burns = r.burns
     if phase:
         if (err := _check_phase(r, phase)) is not None:
             return err
         uses = [c for c in uses if c.phase_id == phase]
         windows = [w for w in windows if phase_at(r.annotated.phases, w.t_ms) == phase]
+        burns = [b for b in burns if phase_at(r.annotated.phases, b.start_ms) == phase]
     rows = sorted(
-        [c.model_dump(mode="json") for c in uses] + [w.model_dump(mode="json") for w in windows],
-        key=lambda row: (row["t_ms"], row["ref"]),
+        [c.model_dump(mode="json") for c in uses]
+        + [w.model_dump(mode="json") for w in windows]
+        + [b.model_dump(mode="json") for b in burns],
+        key=lambda row: (row.get("t_ms", row.get("start_ms")), row["ref"]),
     )
     return envelope(rows, hint="Filter by phase to see the rest.")
 
@@ -359,11 +364,11 @@ def list_pulls(*, config: RunnableConfig) -> str:
 @tool(parse_docstring=True)
 def get_digest(pull: str, *, config: RunnableConfig) -> str:
     """Get the rendered digest of one pull: deaths, mechanics, defensive, offensive and utility cooldowns, damage
-    windows and anomalies.
+    windows, cooldown availability and anomalies.
 
     Every record line starts with its evidence ref in brackets. Use it to orient on a pull before
     querying details. The digest is capped (10 deaths, 8 mechanics, 30 defensive, 15 offensive and 1 utility
-    cooldowns); use query_deaths or cooldown_timeline for the full lists.
+    cooldowns, and a few names per availability line); use query_deaths or cooldown_timeline for the full lists.
 
     Args:
         pull: Pull key in scope, for example "abc123:7".
@@ -383,7 +388,8 @@ def query_deaths(
     """Get player death records for one pull, in time order.
 
     Each record has the killing ability, overkill, time to die from 90% health, damage and healing in
-    the 10 s before death, the top hits, the mechanics involved and the defensives active. Deaths after
+    the 10 s before death, the top hits, the mechanics involved, the defensives active and the personal
+    defensives the player had ready and did not use in that window (personals_ready). Deaths after
     the wipe cutoff (when half the raid was already dead) are hidden unless asked for, because they
     rarely explain a wipe.
 
@@ -442,7 +448,7 @@ def query_events(
 
 @tool(parse_docstring=True)
 def cooldown_timeline(pull: str, phase: str | None = None, *, config: RunnableConfig) -> str:
-    """Get cooldown casts and damage-window coverage for one pull, in time order.
+    """Get cooldown casts, damage-window coverage and burn windows for one pull, in time order.
 
     Cooldown rows say who cast which registry cooldown when; their category is "defensive" (keeps players
     alive), "offensive" (raises damage done, such as Bloodlust) or "utility" (moves, frees or restores
@@ -450,7 +456,13 @@ def cooldown_timeline(pull: str, phase: str | None = None, *, config: RunnableCo
     occurrence of a raid-wide damage event, which defensive raid cooldowns were active at its first hit and
     whether that met the expected number (defensive_cooldowns_active, covered); offensive and utility
     cooldowns never count toward it. Their defensive_cooldowns_late lists defensive raid cooldowns started
-    after the first hit (late_ms after it); used that much earlier, they would have covered it.
+    after the first hit (late_ms after it); used that much earlier, they would have covered it. Their
+    ready_unused lists raid and external defensives a player had ready at the first hit and did not use on
+    the window, and spent_before those on cooldown then because of a cast before_ms earlier. Burn-window rows
+    (start_ms to end_ms, a stretch to spend offensive cooldowns in) list the offensives used in it, held
+    (ready the whole window and not used) and spent_before. known_by says how the player is known to have
+    the cooldown (cast, talent or baseline). A spent_before item with certainty "prompt" may have been ready
+    again through a proc or haste the log doesn't show: word it as a question, never as a mistake.
 
     Args:
         pull: Pull key in scope, for example "abc123:7".

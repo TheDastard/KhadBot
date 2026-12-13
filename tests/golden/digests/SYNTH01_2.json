@@ -23,6 +23,7 @@
   "anomalies": [],
   "boss_hp_pct": 0.0,
   "boss_pct": 0.0,
+  "burn_windows": [],
   "coverage": "full",
   "coverage_windows": [
     {
@@ -33,7 +34,22 @@
       "defensive_cooldowns_late": [],
       "expected_defensive_cooldowns": 1,
       "occurrence": 1,
+      "ready_unused": [
+        {
+          "known_by": "talent",
+          "player": "Alphadps",
+          "spell_id": 900302,
+          "spell_name": "Synth Guardian"
+        },
+        {
+          "known_by": "talent",
+          "player": "Gammadps",
+          "spell_id": 900302,
+          "spell_name": "Synth Guardian"
+        }
+      ],
       "ref": "ev:SYNTH01:2:win:cataclysm:1",
+      "spent_before": [],
       "t_ms": 20000,
       "window_id": "cataclysm"
     },
@@ -45,7 +61,22 @@
       "defensive_cooldowns_late": [],
       "expected_defensive_cooldowns": 1,
       "occurrence": 2,
+      "ready_unused": [
+        {
+          "known_by": "talent",
+          "player": "Alphadps",
+          "spell_id": 900302,
+          "spell_name": "Synth Guardian"
+        },
+        {
+          "known_by": "talent",
+          "player": "Gammadps",
+          "spell_id": 900302,
+          "spell_name": "Synth Guardian"
+        }
+      ],
       "ref": "ev:SYNTH01:2:win:cataclysm:2",
+      "spent_before": [],
       "t_ms": 45000,
       "window_id": "cataclysm"
     }
@@ -65,6 +96,7 @@
       ],
       "name": "Gammadps",
       "overkill": 83000,
+      "personals_ready": [],
       "phase_id": "p2",
       "ref": "ev:SYNTH01:2:death:1",
       "t_ms": 55000,
@@ -166,6 +198,8 @@
   "phase_reached": "p2",
   "produced_from": {
     "annotation_version": "12",
+    "builds_hash": "3253b80c4e8aa3c2d63e73c8e808968466b3be2775b85aa9946639c6e270aaa0",
+    "cooldown_builds_hash": "4c1ca8931361",
     "cutoff_fraction": "0.5",
     "defensive_cooldowns_hash": "14ce0bdd3652",
     "encfile_hash": "ed77ba7075c2",
@@ -174,7 +208,7 @@
     "offensive_cooldowns_hash": "bee16b79e5c1",
     "positions_hash": "e1b812c9b12f9762eb905fbb733affa95c7e1396f142b7de9b0ddb28c873a8b8",
     "pull_hash": "82035c6b73514e13",
-    "records_version": "4",
+    "records_version": "5",
     "utility_cooldowns_hash": "ee9c7763e587"
   },
   "pull_key": "SYNTH01:2",

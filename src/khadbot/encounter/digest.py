@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import orjson
@@ -21,6 +21,13 @@ import polars as pl
 
 from khadbot.config import EncounterConfig
 from khadbot.encounter.analysis.aggro import aggro_summaries
+from khadbot.encounter.analysis.availability import (
+    Availability,
+    burn_availability,
+    death_availability,
+    window_availability,
+)
+from khadbot.encounter.analysis.burn_windows import burn_spans
 from khadbot.encounter.analysis.cooldowns import cooldown_uses, window_coverage
 from khadbot.encounter.analysis.deaths import death_records
 from khadbot.encounter.analysis.friendly_damage import UNCLASSIFIED, classified_hits, friendly_damage
@@ -28,13 +35,16 @@ from khadbot.encounter.analysis.mechanics import mechanic_stats, unplaced_mechan
 from khadbot.encounter.annotate import Annotated, AnnotationCache, annotate_pull, unmatched_phases
 from khadbot.encounter.annotate.frame import ANNOTATION_VERSION
 from khadbot.encounter.config_files import (
+    CooldownBuilds,
     CooldownRegistry,
     EncounterFile,
     FriendlyDamageRegistry,
     check_cooldown_ids,
+    cooldown_builds_hash,
     cooldowns_hash,
     encfile_hash,
     friendly_damage_hash,
+    load_cooldown_builds,
     load_cooldowns,
     load_encounter_view,
     load_friendly_damage,
@@ -42,12 +52,14 @@ from khadbot.encounter.config_files import (
 from khadbot.encounter.models import (
     Actor,
     BlameState,
+    BurnWindowUse,
     CooldownUse,
     DeathRecord,
     FriendlyDamage,
     MechanicStat,
     Pull,
     PullDigest,
+    SpentCooldown,
     UnregisteredAbility,
     WindowCoverage,
     make_ref,
@@ -57,7 +69,7 @@ from khadbot.encounter.store import EventStore, StoredPull
 # Bump when analysis or record-building code changes what PullRecords or the digest hold for the same inputs
 # (anything under encounter/analysis/, build_pull_records, caps, record models). It joins ``produced_from``, so
 # the in-process records key and every cached finding miss. Annotation code has ANNOTATION_VERSION instead.
-RECORDS_VERSION = 4
+RECORDS_VERSION = 5
 
 DEATH_CAP = 10
 MECHANIC_CAP = 8
@@ -67,9 +79,16 @@ DEFENSIVE_COOLDOWN_CAP = 30
 OFFENSIVE_COOLDOWN_CAP = 15
 # Pulls cast up to 70 utility cooldowns, most of them personal movement. The section holds one cast, the
 # top-ranked raid or enemy-side one; cooldown_timeline lists the rest. With it the largest recorded digest is
-# about 3,001 tokens, under the 3.1k ceiling. Which cast survives the cap: see ``capped_utility``.
+# about 3,001 tokens before the availability section joined it. Which cast survives the cap: see ``capped_utility``.
 UTILITY_COOLDOWN_CAP = 1
 UNREGISTERED_CAP = 5
+# The COOLDOWN AVAILABILITY section (``_render_availability``): at most this many window, death and burn-window
+# lines, and this many names per list on a line, the rest counted as "+N more". Uncovered windows and deaths before
+# the cutoff come first; query_deaths and cooldown_timeline list everything.
+AVAILABILITY_WINDOW_CAP = 6
+AVAILABILITY_DEATH_CAP = 4
+AVAILABILITY_BURN_CAP = 4
+AVAILABILITY_ITEM_CAP = 3
 FULL_COVERAGE_MAX_PCT = 10.0  # unregistered share of friendly damage taken below which coverage is "full"
 
 # Data types every real pull has rows for; zero rows means the fetch is missing, not that nothing happened.
@@ -158,6 +177,7 @@ class PullRecords:
     cooldowns: list[CooldownUse]  # every cooldown cast, of every category, time order
     windows: list[WindowCoverage]
     digest: PullDigest
+    burns: list[BurnWindowUse] = field(default_factory=list)  # every burn-window occurrence, by start
 
 
 def capped_offensive(uses: list[CooldownUse], offensive: CooldownRegistry) -> list[CooldownUse]:
@@ -213,22 +233,26 @@ def records_inputs(
     utility: CooldownRegistry,
     friendly: FriendlyDamageRegistry,
     cutoff_fraction: float,
+    cooldown_builds: CooldownBuilds | None = None,
 ) -> dict[str, str]:
     """
     Everything a pull's records are a function of, as the digest's ``produced_from``: content hashes of the stored
-    events and positions, the encounter file, the three cooldown files and the friendly-damage registry, the two
-    code versions, the cutoff fraction and the whole ``Pull``. The in-process records key and the records store's
-    blob key both come from this, so they can't disagree about what a change invalidates.
+    events, positions and players' builds, the encounter file, the three cooldown files, the cooldown-builds file
+    (the shipped one unless given) and the friendly-damage registry, the two code versions, the cutoff fraction and
+    the whole ``Pull``. The in-process records key and the records store's blob key both come from this, so they
+    can't disagree about what a change invalidates.
 
     ``stored`` is the pull's record as ``EventStore.stored_pull`` read it: the pull and its stored hashes.
     """
     return {
         "events_hash": stored.events_hash or "",
         "positions_hash": stored.positions_hash or "",
+        "builds_hash": stored.builds_hash or "",
         "encfile_hash": encfile_hash(enc),
         "defensive_cooldowns_hash": cooldowns_hash(defensive),
         "offensive_cooldowns_hash": cooldowns_hash(offensive),
         "utility_cooldowns_hash": cooldowns_hash(utility),
+        "cooldown_builds_hash": cooldown_builds_hash(cooldown_builds or load_cooldown_builds()),
         "friendly_damage_hash": friendly_damage_hash(friendly),
         "annotation_version": str(ANNOTATION_VERSION),
         "records_version": str(RECORDS_VERSION),
@@ -246,6 +270,7 @@ def build_pull_records(
     offensive: CooldownRegistry | None = None,
     utility: CooldownRegistry | None = None,
     friendly: FriendlyDamageRegistry | None = None,
+    cooldown_builds: CooldownBuilds | None = None,
     cache: AnnotationCache | None = None,
     cutoff_fraction: float | None = None,
     unregistered_cap: int = UNREGISTERED_CAP,
@@ -253,7 +278,8 @@ def build_pull_records(
 ) -> PullRecords:
     """
     Analysis records and digest for one ingested pull. The encounter file is looked up by the pull's
-    ``encounter_id``. Evidence refs resolve against these uncapped records.
+    ``encounter_id``. Evidence refs resolve against these uncapped records. ``cooldown_builds`` defaults to the
+    shipped cooldown-builds file; a registry spell it lacks gets no availability claims.
 
     ``unregistered_cap`` widens the unregistered and unclassified friendly-damage lists for authoring
     the encounter file and the friendly-damage registry (``--unregistered``). ``stored`` is the pull's record when
@@ -268,6 +294,7 @@ def build_pull_records(
     utility = utility or load_cooldowns("utility")
     check_cooldown_ids(defensive, offensive, utility)
     friendly = friendly or load_friendly_damage()
+    cooldown_builds = cooldown_builds or load_cooldown_builds()
     enc = load_encounter_view(pull.encounter_id, pull.difficulty, enc_root)
     fraction = EncounterConfig().cutoff_fraction if cutoff_fraction is None else cutoff_fraction
     a = annotate_pull(pull_key, store, enc, cache=cache, cutoff_fraction=fraction, stored=stored)
@@ -278,6 +305,10 @@ def build_pull_records(
     mechanics = mechanic_stats(a, enc, actors, deaths)
     cooldowns = cooldown_uses(a, [defensive, offensive, utility], actors)
     windows = window_coverage(a, enc, defensive)
+    av = Availability(a, actors, store.builds(pull_key), cooldown_builds, defensive, offensive)
+    windows = window_availability(av, windows)
+    deaths = death_availability(av, deaths)
+    burns = burn_availability(av, burn_spans(a))
     unregistered, unregistered_pct = unregistered_damage(a, enc, abilities, friendly)
     friendly_dmg = friendly_damage(a, enc, friendly, actors, abilities, unclassified_cap=unregistered_cap)
 
@@ -330,12 +361,13 @@ def build_pull_records(
         offensive_cooldowns=capped_offensive([c for c in cooldowns if c.category == "offensive"], offensive),
         utility_cooldowns=capped_utility([c for c in cooldowns if c.category == "utility"], utility),
         coverage_windows=windows,
+        burn_windows=burns,
         unregistered=unregistered[:unregistered_cap],
         friendly_damage=friendly_dmg,
         aggro=aggro_summaries(a, actors),
         coverage=coverage,
         anomalies=anomalies,
-        produced_from=records_inputs(stored, enc, defensive, offensive, utility, friendly, fraction),
+        produced_from=records_inputs(stored, enc, defensive, offensive, utility, friendly, fraction, cooldown_builds),
     )
     return PullRecords(
         pull=pull,
@@ -348,6 +380,7 @@ def build_pull_records(
         cooldowns=cooldowns,
         windows=windows,
         digest=digest,
+        burns=burns,
     )
 
 
@@ -360,6 +393,7 @@ def build_digest(
     offensive: CooldownRegistry | None = None,
     utility: CooldownRegistry | None = None,
     friendly: FriendlyDamageRegistry | None = None,
+    cooldown_builds: CooldownBuilds | None = None,
     cache: AnnotationCache | None = None,
     cutoff_fraction: float | None = None,
     unregistered_cap: int = UNREGISTERED_CAP,
@@ -377,6 +411,7 @@ def build_digest(
         offensive=offensive,
         utility=utility,
         friendly=friendly,
+        cooldown_builds=cooldown_builds,
         cache=cache,
         cutoff_fraction=cutoff_fraction,
         unregistered_cap=unregistered_cap,
@@ -439,6 +474,52 @@ def _render_friendly(d: PullDigest) -> list[str]:
     for p in fd.self_inflicted:
         hits = ", ".join(f"{x.name or x.ability_id} {_n(x.damage)}" for x in p.abilities)
         lines.append(f"- {p.name} {_n(p.damage)}: {hits}")
+    return lines
+
+
+def _names(items: list[str]) -> str:
+    """At most ``AVAILABILITY_ITEM_CAP`` items, then how many more there are."""
+    more = len(items) - AVAILABILITY_ITEM_CAP
+    return ", ".join(items[:AVAILABILITY_ITEM_CAP]) + (f" +{more} more" if more > 0 else "")
+
+
+def _spent_clause(spent: list[SpentCooldown]) -> str:
+    items = [
+        f"{x.player} {x.spell_name} {_s(x.before_ms)} before{'?' if x.certainty == 'prompt' else ''}" for x in spent
+    ]
+    return "spent: " + _names(items)
+
+
+def _render_availability(d: PullDigest) -> list[str]:
+    """
+    The COOLDOWN AVAILABILITY section: per damage window the raid and external defensives ready and unused and those
+    spent before it, per death the personal defensives ready and unused, per burn window the offensives held and
+    spent before it. Capped by the ``AVAILABILITY_*`` caps; nothing when there is nothing to list.
+    """
+    windows = [w for w in d.coverage_windows if w.ready_unused or w.spent_before]
+    windows = sorted(windows, key=lambda w: (w.covered, w.t_ms))[:AVAILABILITY_WINDOW_CAP]
+    deaths = [x for x in sorted(d.deaths, key=lambda x: (x.after_cutoff, x.t_ms)) if x.personals_ready]
+    burns = d.burn_windows[:AVAILABILITY_BURN_CAP]
+    if not (windows or deaths or burns):
+        return []
+    lines = ["COOLDOWN AVAILABILITY (? marks a prompt: a question for the reviewer, never a failure)"]
+    for w in sorted(windows, key=lambda w: w.t_ms):
+        parts = []
+        if w.ready_unused:
+            parts.append("ready, unused: " + _names([f"{x.player} {x.spell_name}" for x in w.ready_unused]))
+        if w.spent_before:
+            parts.append(_spent_clause(w.spent_before))
+        lines.append(f"- [{w.ref}] {w.window_id} #{w.occurrence} at {_s(w.t_ms)}: " + "; ".join(parts))
+    for x in deaths[:AVAILABILITY_DEATH_CAP]:
+        ready = _names([c.spell_name for c in x.personals_ready])
+        lines.append(f"- [{x.ref}] {_s(x.t_ms)} {x.name} died, personals ready: {ready}")
+    for b in burns:
+        parts = [f"{len(b.offensives_used)} offensives used"]
+        if b.held:
+            parts.append("held: " + _names([f"{x.player} {x.spell_name}" for x in b.held]))
+        if b.spent_before:
+            parts.append(_spent_clause(b.spent_before))
+        lines.append(f"- [{b.ref}] {b.burn_id} #{b.occurrence} {_s(b.start_ms)}-{_s(b.end_ms)}: " + "; ".join(parts))
     return lines
 
 
@@ -505,6 +586,7 @@ def render_digest(d: PullDigest) -> str:
 
     lines += _render_cooldowns("OFFENSIVE COOLDOWNS", d.offensive_cooldowns)
     lines += _render_cooldowns("UTILITY COOLDOWNS", d.utility_cooldowns)
+    lines += _render_availability(d)
 
     if d.aggro:
         lines.append(f"AGGRO (melee swings by target, taunts landed) [{make_ref(d.pull_key, 'pull')}]")

@@ -163,13 +163,34 @@ def test_burn_refs_resolve_to_occurrence_spans(synth_data, synth_enc_root):
         (1, 19_999, 20_000),
         (2, 39_999, 40_000),
     ]
+    # Gammadps knows Fury from a talent and never casts it in fight 2; the healer's Battle Cry (cast at 3 s, aura to
+    # 43 s) is still on cooldown at the start under its shortest recovery (300 s).
     assert synth_data.resolve("ev:SYNTH01:2:burn:onslaught:2") == {
         "ref": "ev:SYNTH01:2:burn:onslaught:2",
         "burn_id": "onslaught",
         "occurrence": 2,
         "start_ms": 44_999,
         "end_ms": 45_000,
+        "offensives_used": [],
+        "held": [{"player": "Gammadps", "spell_id": 902002, "spell_name": "Synth Fury", "known_by": "talent"}],
+        "spent_before": [
+            {
+                "player": "Healz",
+                "spell_id": 902001,
+                "spell_name": "Synth Battle Cry",
+                "cast_ref": "ev:SYNTH01:2:cd:902001:1",
+                "before_ms": 41_999,
+                "certainty": "exact",
+            }
+        ],
     }
+    # Battle Cry's aura and Fury's (5 s, 20 s registry duration) cover fight 1's first occurrence: both are used.
+    first = synth_data.resolve("ev:SYNTH01:1:burn:onslaught:1")
+    assert [(u["player"], u["spell_id"], u["t_ms"]) for u in first["offensives_used"]] == [
+        ("Healz", 902001, 3_000),
+        ("Gammadps", 902002, 5_000),
+    ]
+    assert (first["held"], first["spent_before"]) == ([], [])
     for ref in ("ev:SYNTH01:1:burn:onslaught:3", "ev:SYNTH01:1:burn:nothing:1"):
         with pytest.raises(UnresolvableRef):
             synth_data.resolve(ref)
@@ -415,7 +436,7 @@ def test_records_rebuild_when_a_registry_on_disk_changes(synth_ingested, synth_e
 
 
 def test_records_rebuild_when_the_offensive_registry_on_disk_changes(
-    synth_ingested, synth_enc_root, synth_defensive, tmp_path, monkeypatch
+    synth_ingested, synth_enc_root, synth_defensive, synth_cooldown_builds, tmp_path, monkeypatch
 ):
     from khadbot.encounter import config_files
 
@@ -423,7 +444,10 @@ def test_records_rebuild_when_the_offensive_registry_on_disk_changes(
     data = yaml.safe_load(SYNTH_OFFENSIVE_COOLDOWNS_FILE.read_text(encoding="utf-8"))
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     monkeypatch.setattr(config_files, "DEFAULT_OFFENSIVE_COOLDOWNS_PATH", path)
-    encounter_data = EncounterData(synth_ingested, enc_root=synth_enc_root, defensive=synth_defensive)
+    # The shipped cooldown-builds file names spells the synthetic registry lacks, so the synthetic one is passed.
+    encounter_data = EncounterData(
+        synth_ingested, enc_root=synth_enc_root, defensive=synth_defensive, cooldown_builds=synth_cooldown_builds
+    )
     first = encounter_data.records("SYNTH01:1")
     assert encounter_data.records("SYNTH01:1") is first
 
@@ -438,7 +462,7 @@ def test_records_rebuild_when_the_offensive_registry_on_disk_changes(
 
 
 def test_records_rebuild_when_the_utility_registry_on_disk_changes(
-    synth_ingested, synth_enc_root, synth_defensive, synth_offensive, tmp_path, monkeypatch
+    synth_ingested, synth_enc_root, synth_defensive, synth_offensive, synth_cooldown_builds, tmp_path, monkeypatch
 ):
     from khadbot.encounter import config_files
 
@@ -447,7 +471,11 @@ def test_records_rebuild_when_the_utility_registry_on_disk_changes(
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     monkeypatch.setattr(config_files, "DEFAULT_UTILITY_COOLDOWNS_PATH", path)
     encounter_data = EncounterData(
-        synth_ingested, enc_root=synth_enc_root, defensive=synth_defensive, offensive=synth_offensive
+        synth_ingested,
+        enc_root=synth_enc_root,
+        defensive=synth_defensive,
+        offensive=synth_offensive,
+        cooldown_builds=synth_cooldown_builds,
     )
     first = encounter_data.records("SYNTH01:1")
     assert encounter_data.records("SYNTH01:1") is first

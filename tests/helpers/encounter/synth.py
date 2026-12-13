@@ -19,6 +19,8 @@ SYNTH_DEFENSIVE_COOLDOWNS_FILE = FIXTURES / "registries" / "synth_defensive_cool
 SYNTH_OFFENSIVE_COOLDOWNS_FILE = FIXTURES / "registries" / "synth_offensive_cooldowns.yaml"
 # Utility casts come from the unfiltered Casts pages, so the utility file has no filter IDs.
 SYNTH_UTILITY_COOLDOWNS_FILE = FIXTURES / "registries" / "synth_utility_cooldowns.yaml"
+# What each SYNTH01 player's talents and set pieces do to the synthetic cooldowns (fake values; see the file).
+SYNTH_COOLDOWN_BUILDS_FILE = FIXTURES / "registries" / "synth_cooldown_builds.yaml"
 SYNTH_ENCOUNTER_ID = 90001
 SYNTH_ENCOUNTER_RELPATH = "9000-synthetic_citadel/90001-synthetic_boss.yaml"
 
@@ -29,6 +31,21 @@ SYNTH_FILTERS = {
     "offensive_spell_ids": SYNTH_OFFENSIVE_COOLDOWN_IDS,
     "enemy_cast_ids": SYNTH_ENEMY_CAST_IDS,
 }
+
+
+def synth_registries() -> dict:
+    """
+    SYNTH01's cooldown files and cooldown-builds file, as the ``defensive``, ``offensive``, ``utility`` and
+    ``cooldown_builds`` keyword arguments ``EncounterData`` and ``build_pull_records`` take.
+    """
+    from khadbot.encounter.config_files import load_cooldown_builds, load_cooldowns
+
+    regs = {
+        "defensive": load_cooldowns("defensive", SYNTH_DEFENSIVE_COOLDOWNS_FILE),
+        "offensive": load_cooldowns("offensive", SYNTH_OFFENSIVE_COOLDOWNS_FILE),
+        "utility": load_cooldowns("utility", SYNTH_UTILITY_COOLDOWNS_FILE),
+    }
+    return {**regs, "cooldown_builds": load_cooldown_builds(SYNTH_COOLDOWN_BUILDS_FILE, list(regs.values()))}
 
 
 def install_synth_encounter(root: Path, text: str | None = None) -> Path:

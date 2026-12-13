@@ -63,13 +63,10 @@ async def seed_report(code: str, fixtures: Path, scratch: Path) -> list[str]:
     if code == SYNTHETIC:
         # SYNTH01 has an encounter file and registries of its own, and was recorded with filters of its own.
         from helpers.encounter.synth import (
-            SYNTH_DEFENSIVE_COOLDOWNS_FILE,
-            SYNTH_OFFENSIVE_COOLDOWNS_FILE,
-            SYNTH_UTILITY_COOLDOWNS_FILE,
             install_synth_encounter,
+            synth_registries,
         )
 
-        from khadbot.encounter.config_files import load_cooldowns
         from khadbot.encounter.evidence import EncounterData
 
         result = await ingest_synth(store, root=fixtures)
@@ -77,9 +74,7 @@ async def seed_report(code: str, fixtures: Path, scratch: Path) -> list[str]:
         data = EncounterData(
             store,
             enc_root=scratch,
-            defensive=load_cooldowns("defensive", SYNTH_DEFENSIVE_COOLDOWNS_FILE),
-            offensive=load_cooldowns("offensive", SYNTH_OFFENSIVE_COOLDOWNS_FILE),
-            utility=load_cooldowns("utility", SYNTH_UTILITY_COOLDOWNS_FILE),
+            **synth_registries(),
             cache=wiring.annotation_cache(blobs),
             records_store=wiring.records_store(blobs),
         )

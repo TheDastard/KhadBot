@@ -29,9 +29,9 @@ from khadbot.encounter.store import ParquetEventStore
 
 pytestmark = pytest.mark.skipif(not REAL_REPORTS, reason="real WCL fixtures not pulled from Git LFS")
 
-# The digest targets 1.5k to 3.1k tokens; early resets fall below the floor, so only the ceiling is a hard limit.
-# The ceiling was 3k until the utility section joined the digest (docs/decisions/encounter.md).
-MAX_DIGEST_TOKENS = 3_100
+# The digest targets 1.5k to 3.6k tokens; early resets fall below the floor, so only the ceiling is a hard limit.
+# Why the ceiling is where it is: ENC-45 in docs/decisions/encounter.md.
+MAX_DIGEST_TOKENS = 3_600
 
 
 @pytest.fixture(scope="module")
@@ -181,7 +181,49 @@ def test_ulatek_heart_burn_window_spans_each_channel(real_data, pull_key):
     assert [(b.burn_id, b.occurrence) for b in spans] == [("venomous_heart", n + 1) for n in range(len(spans))]
     assert [(b.start_ms, b.end_ms) for b in spans] == HEART_SPANS[pull_key]
     for b in spans:
-        assert real_data.resolve(b.ref) == b.model_dump(mode="json")
+        resolved = real_data.resolve(b.ref)
+        span = b.model_dump(mode="json")
+        assert {k: resolved[k] for k in span} == span
+
+
+# ===========================================================================
+# Cooldown availability on the recorded pulls
+# ===========================================================================
+
+# (ready_unused, personals_ready, held, spent_before exact, spent_before prompt) over the pull's windows, deaths and
+# burn windows; spent_before counts damage windows and burn windows together.
+AVAILABILITY_COUNTS = {
+    "H7z1fqDXjRTFnbtg:15": (30, 5, 6, 11, 15),
+    "H7z1fqDXjRTFnbtg:20": (30, 4, 7, 10, 21),
+}
+
+
+@pytest.mark.parametrize("pull_key", sorted(REAL_PULLS))
+def test_availability_items_are_consistent(real_data, pull_key):
+    r = real_data.records(pull_key)
+    _, offensive, _ = real_data.cooldown_registries()
+    raid_offensives = set(offensive.spell_ids(["raid"]))
+    casts = {c.ref: c for c in r.cooldowns}
+    for moment, spent in [(w.t_ms, w.spent_before) for w in r.windows] + [
+        (b.start_ms, b.spent_before) for b in r.burns
+    ]:
+        for x in spent:
+            c = casts[x.cast_ref]  # every spent item cites a cast of that spell by that player
+            assert (c.caster, c.spell_id, c.t_ms) == (x.player, x.spell_id, moment - x.before_ms)
+    for b in r.burns:
+        assert not {x.spell_id for x in b.held} & raid_offensives
+        used = {(x.player, x.spell_id) for x in b.offensives_used}
+        assert not {(x.player, x.spell_id) for x in b.held} & used
+    if pull_key in AVAILABILITY_COUNTS:
+        spent = Counter(x.certainty for w in r.windows for x in w.spent_before)
+        spent += Counter(x.certainty for b in r.burns for x in b.spent_before)
+        assert (
+            sum(len(w.ready_unused) for w in r.windows),
+            sum(len(d.personals_ready) for d in r.deaths),
+            sum(len(b.held) for b in r.burns),
+            spent["exact"],
+            spent["prompt"],
+        ) == AVAILABILITY_COUNTS[pull_key]
 
 
 # ===========================================================================

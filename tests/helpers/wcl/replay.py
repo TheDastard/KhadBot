@@ -16,15 +16,12 @@ import pytest
 
 from helpers.encounter.synth import (
     FIXTURES,
-    SYNTH_DEFENSIVE_COOLDOWNS_FILE,
     SYNTH_FILTERS,
-    SYNTH_OFFENSIVE_COOLDOWNS_FILE,
-    SYNTH_UTILITY_COOLDOWNS_FILE,
     install_synth_encounter,
+    synth_registries,
 )
 from helpers.jobs.budget import MovableClock
 from khadbot.encounter.annotate import AnnotationCache
-from khadbot.encounter.config_files import load_cooldowns
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.records_store import RecordsStore
@@ -101,9 +98,7 @@ def replay_env(root: Path, client: WarcraftLogsClient, *, synthetic: bool) -> Re
         data = EncounterData(
             events,
             enc_root=enc_root,
-            defensive=load_cooldowns("defensive", SYNTH_DEFENSIVE_COOLDOWNS_FILE),
-            offensive=load_cooldowns("offensive", SYNTH_OFFENSIVE_COOLDOWNS_FILE),
-            utility=load_cooldowns("utility", SYNTH_UTILITY_COOLDOWNS_FILE),
+            **synth_registries(),
             cache=AnnotationCache(blobs),
             records_store=records,
         )

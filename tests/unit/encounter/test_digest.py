@@ -25,6 +25,7 @@ from khadbot.config import EncounterConfig
 from khadbot.encounter import digest as digest_mod
 from khadbot.encounter.annotate.frame import ANNOTATION_VERSION
 from khadbot.encounter.config_files import (
+    cooldown_builds_hash,
     cooldowns_hash,
     encfile_hash,
     friendly_damage_hash,
@@ -47,10 +48,11 @@ def enc_root(tmp_path):
 
 
 @pytest.fixture
-def digest_of(synth_ingested, enc_root, synth_defensive, synth_offensive, synth_utility):
+def digest_of(synth_ingested, enc_root, synth_defensive, synth_offensive, synth_utility, synth_cooldown_builds):
     def build(fight, root=None, **kw):
         kw.setdefault("offensive", synth_offensive)
         kw.setdefault("utility", synth_utility)
+        kw.setdefault("cooldown_builds", synth_cooldown_builds)
         return build_digest(f"SYNTH01:{fight}", synth_ingested, root or enc_root, synth_defensive, **kw)
 
     return build
@@ -91,7 +93,9 @@ def test_golden(digest_of, update_goldens, fight):
 # ===========================================================================
 
 
-def test_wipe_summary(digest_of, synth_ingested, synth_defensive, synth_offensive, synth_utility):
+def test_wipe_summary(
+    digest_of, synth_ingested, synth_defensive, synth_offensive, synth_utility, synth_cooldown_builds
+):
     d = digest_of(1)
     assert (d.outcome, d.duration_ms, d.phase_reached, d.boss_pct, d.boss_hp_pct, d.cutoff_ms) == (
         "wipe",
@@ -107,10 +111,12 @@ def test_wipe_summary(digest_of, synth_ingested, synth_defensive, synth_offensiv
     assert d.produced_from == {
         "events_hash": synth_ingested.events_hash("SYNTH01:1"),
         "positions_hash": synth_ingested.positions_hash("SYNTH01:1"),
+        "builds_hash": synth_ingested.builds_hash("SYNTH01:1"),
         "encfile_hash": encfile_hash(load_encounter_file(SYNTH_ENCOUNTER_FILE)),
         "defensive_cooldowns_hash": cooldowns_hash(synth_defensive),
         "offensive_cooldowns_hash": cooldowns_hash(synth_offensive),
         "utility_cooldowns_hash": cooldowns_hash(synth_utility),
+        "cooldown_builds_hash": cooldown_builds_hash(synth_cooldown_builds),
         "friendly_damage_hash": friendly_damage_hash(load_friendly_damage()),
         "annotation_version": str(ANNOTATION_VERSION),
         "records_version": str(digest_mod.RECORDS_VERSION),
@@ -498,6 +504,60 @@ def test_render_late_cooldowns(digest_of):
     )
     text = render_digest(d.model_copy(update={"coverage_windows": [d.coverage_windows[0], window]}))
     assert "cataclysm #2 at 40.0s: NOT covered (active: none; late: 900301 +1.2s, 7 +3.0s)" in text
+
+
+def test_render_cooldown_availability(digest_of):
+    lines = render_digest(digest_of(1)).splitlines()
+    start = lines.index("COOLDOWN AVAILABILITY (? marks a prompt: a question for the reviewer, never a failure)")
+    assert (
+        lines.index("UTILITY COOLDOWNS")
+        < start
+        < lines.index("AGGRO (melee swings by target, taunts landed) [ev:SYNTH01:1:pull]")
+    )
+    # Healz's Link Totem (cast at 18 s, 150 s at its shortest with the healer's talent) is spent at the second
+    # Cataclysm; Alphadps and Gammadps know Guardian from a talent. Gammadps is dead by the second one.
+    assert lines[start + 1 : start + 3] == [
+        "- [ev:SYNTH01:1:win:cataclysm:1] cataclysm #1 at 20.0s: ready, unused: Alphadps Synth Guardian, Gammadps"
+        " Synth Guardian",
+        "- [ev:SYNTH01:1:win:cataclysm:2] cataclysm #2 at 40.0s: ready, unused: Alphadps Synth Guardian; spent:"
+        " Healz Synth Link Totem 22.0s before",
+    ]
+
+
+def test_render_availability_caps_and_prompts(digest_of, monkeypatch):
+    from khadbot.encounter.models import BurnWindowUse, PlayerReadyCooldown, ReadyCooldown, SpentCooldown
+
+    monkeypatch.setattr(digest_mod, "AVAILABILITY_ITEM_CAP", 2)
+    monkeypatch.setattr(digest_mod, "AVAILABILITY_WINDOW_CAP", 1)
+    d = digest_of(1)
+    ready = [PlayerReadyCooldown(player=f"P{i}", spell_id=i, spell_name=f"S{i}", known_by="cast") for i in range(4)]
+    spent = SpentCooldown(
+        player="Q", spell_id=9, spell_name="T", cast_ref="ev:SYNTH01:1:cd:9:1", before_ms=1_500, certainty="prompt"
+    )
+    covered = d.coverage_windows[0].model_copy(update={"covered": True, "ready_unused": ready})
+    uncovered = d.coverage_windows[1].model_copy(update={"spent_before": [spent]})
+    burn = BurnWindowUse(
+        ref="ev:SYNTH01:1:burn:b:1", burn_id="b", occurrence=1, start_ms=1_000, end_ms=3_000, held=ready[:1]
+    )
+    death = d.deaths[0].model_copy(
+        update={"personals_ready": [ReadyCooldown(spell_id=1, spell_name="Wall", known_by="talent")]}
+    )
+    text = render_digest(
+        d.model_copy(update={"coverage_windows": [covered, uncovered], "burn_windows": [burn], "deaths": [death]})
+    )
+    # One window line, the uncovered one first; the prompt is marked "?".
+    assert "cataclysm #2 at 40.0s: ready, unused: Alphadps Synth Guardian; spent: Q T 1.5s before?" in text
+    assert "cataclysm #1" not in text.split("COOLDOWN AVAILABILITY")[1]
+    assert "- [ev:SYNTH01:1:death:1] 8.0s Alphadps died, personals ready: Wall" in text
+    assert "- [ev:SYNTH01:1:burn:b:1] b #1 1.0s-3.0s: 0 offensives used; held: P0 S0" in text
+    window = render_digest(d.model_copy(update={"coverage_windows": [covered]}))
+    assert "ready, unused: P0 S0, P1 S1 +2 more" in window
+
+
+def test_render_without_availability(digest_of):
+    d = digest_of(2)
+    empty = [w.model_copy(update={"ready_unused": [], "spent_before": []}) for w in d.coverage_windows]
+    assert "COOLDOWN AVAILABILITY" not in render_digest(d.model_copy(update={"coverage_windows": empty}))
 
 
 def test_render_friendly_damage(friendly_of):

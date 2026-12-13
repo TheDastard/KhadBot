@@ -99,6 +99,415 @@
   ],
   "boss_hp_pct": 28.03,
   "boss_pct": 19.97,
+  "burn_windows": [
+    {
+      "burn_id": "venomous_heart",
+      "end_ms": 155501,
+      "held": [
+        {
+          "known_by": "talent",
+          "player": "Lesnichii",
+          "spell_id": 194223,
+          "spell_name": "Celestial Alignment"
+        },
+        {
+          "known_by": "baseline",
+          "player": "Dean",
+          "spell_id": 191427,
+          "spell_name": "Metamorphosis"
+        }
+      ],
+      "occurrence": 1,
+      "offensives_used": [
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:2825:1",
+          "player": "Dastard",
+          "spell_id": 2825,
+          "spell_name": "Bloodlust",
+          "t_ms": 123981
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:365350:3",
+          "player": "Mortamur",
+          "spell_id": 365350,
+          "spell_name": "Arcane Surge",
+          "t_ms": 126824
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:102560:2",
+          "player": "Lesnichii",
+          "spell_id": 102560,
+          "spell_name": "Incarnation: Chosen of Elune",
+          "t_ms": 131483
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:204066:4",
+          "player": "Shinrael",
+          "spell_id": 204066,
+          "spell_name": "Lunar Beam",
+          "t_ms": 133313
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:42650:2",
+          "player": "Widowmaker",
+          "spell_id": 42650,
+          "spell_name": "Army of the Dead",
+          "t_ms": 133405
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:265187:5",
+          "player": "Aluriel",
+          "spell_id": 265187,
+          "spell_name": "Summon Demonic Tyrant",
+          "t_ms": 133444
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:19574:4",
+          "player": "Wilmer",
+          "spell_id": 19574,
+          "spell_name": "Bestial Wrath",
+          "t_ms": 134123
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:228260:2",
+          "player": "Discô",
+          "spell_id": 228260,
+          "spell_name": "Voidform",
+          "t_ms": 134265
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:10060:4",
+          "player": "Discô",
+          "spell_id": 10060,
+          "spell_name": "Power Infusion",
+          "t_ms": 134569
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:365350:4",
+          "player": "Snanth",
+          "spell_id": 365350,
+          "spell_name": "Arcane Surge",
+          "t_ms": 134655
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:10060:5",
+          "player": "Novic",
+          "spell_id": 10060,
+          "spell_name": "Power Infusion",
+          "t_ms": 134818
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:191427:2",
+          "player": "Hugedonut",
+          "spell_id": 191427,
+          "spell_name": "Metamorphosis",
+          "t_ms": 135209
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:31884:3",
+          "player": "Kouw",
+          "spell_id": 31884,
+          "spell_name": "Avenging Wrath",
+          "t_ms": 136377
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:107574:3",
+          "player": "Mekerakesh",
+          "spell_id": 107574,
+          "spell_name": "Avatar",
+          "t_ms": 136378
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:51271:5",
+          "player": "Dripington",
+          "spell_id": 51271,
+          "spell_name": "Pillar of Frost",
+          "t_ms": 136378
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:51271:6",
+          "player": "Cocodiablo",
+          "spell_id": 51271,
+          "spell_name": "Pillar of Frost",
+          "t_ms": 136620
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:1249658:3",
+          "player": "Cocodiablo",
+          "spell_id": 1249658,
+          "spell_name": "Breath of Sindragosa",
+          "t_ms": 136621
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:114050:2",
+          "player": "Dastard",
+          "spell_id": 114050,
+          "spell_name": "Ascendance",
+          "t_ms": 137044
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:1249625:4",
+          "player": "Mainmoon",
+          "spell_id": 1249625,
+          "spell_name": "Zenith",
+          "t_ms": 137322
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:10060:6",
+          "player": "Kindrella",
+          "spell_id": 10060,
+          "spell_name": "Power Infusion",
+          "t_ms": 137385
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:265187:6",
+          "player": "Moombly",
+          "spell_id": 265187,
+          "spell_name": "Summon Demonic Tyrant",
+          "t_ms": 138235
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:121471:2",
+          "player": "Teppic",
+          "spell_id": 121471,
+          "spell_name": "Shadow Blades",
+          "t_ms": 138810
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:1249658:4",
+          "player": "Dripington",
+          "spell_id": 1249658,
+          "spell_name": "Breath of Sindragosa",
+          "t_ms": 139206
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:1233448:4",
+          "player": "Widowmaker",
+          "spell_id": 1233448,
+          "spell_name": "Dark Transformation",
+          "t_ms": 140237
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:191634:4",
+          "player": "Dastard",
+          "spell_id": 191634,
+          "spell_name": "Stormkeeper",
+          "t_ms": 145243
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:102560:3",
+          "player": "Lesnichii",
+          "spell_id": 102560,
+          "spell_name": "Incarnation: Chosen of Elune",
+          "t_ms": 150238
+        }
+      ],
+      "ref": "ev:trMgApZCVYkv3jdq:18:burn:venomous_heart:1",
+      "spent_before": [],
+      "start_ms": 135531
+    },
+    {
+      "burn_id": "venomous_heart",
+      "end_ms": 304583,
+      "held": [
+        {
+          "known_by": "talent",
+          "player": "Lesnichii",
+          "spell_id": 194223,
+          "spell_name": "Celestial Alignment"
+        },
+        {
+          "known_by": "baseline",
+          "player": "Dean",
+          "spell_id": 191427,
+          "spell_name": "Metamorphosis"
+        }
+      ],
+      "occurrence": 2,
+      "offensives_used": [
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:31884:5",
+          "player": "Kouw",
+          "spell_id": 31884,
+          "spell_name": "Avenging Wrath",
+          "t_ms": 264715
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:365350:5",
+          "player": "Mortamur",
+          "spell_id": 365350,
+          "spell_name": "Arcane Surge",
+          "t_ms": 277720
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:10060:7",
+          "player": "Kindrella",
+          "spell_id": 10060,
+          "spell_name": "Power Infusion",
+          "t_ms": 278534
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:10060:8",
+          "player": "Novic",
+          "spell_id": 10060,
+          "spell_name": "Power Infusion",
+          "t_ms": 279664
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:204066:7",
+          "player": "Shinrael",
+          "spell_id": 204066,
+          "spell_name": "Lunar Beam",
+          "t_ms": 280023
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:42650:3",
+          "player": "Widowmaker",
+          "spell_id": 42650,
+          "spell_name": "Army of the Dead",
+          "t_ms": 280431
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:1233448:7",
+          "player": "Widowmaker",
+          "spell_id": 1233448,
+          "spell_name": "Dark Transformation",
+          "t_ms": 281217
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:365350:6",
+          "player": "Snanth",
+          "spell_id": 365350,
+          "spell_name": "Arcane Surge",
+          "t_ms": 283211
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:265187:8",
+          "player": "Aluriel",
+          "spell_id": 265187,
+          "spell_name": "Summon Demonic Tyrant",
+          "t_ms": 283603
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:1249625:6",
+          "player": "Mainmoon",
+          "spell_id": 1249625,
+          "spell_name": "Zenith",
+          "t_ms": 284730
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:102560:4",
+          "player": "Lesnichii",
+          "spell_id": 102560,
+          "spell_name": "Incarnation: Chosen of Elune",
+          "t_ms": 284852
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:228260:3",
+          "player": "Discô",
+          "spell_id": 228260,
+          "spell_name": "Voidform",
+          "t_ms": 284994
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:10060:9",
+          "player": "Discô",
+          "spell_id": 10060,
+          "spell_name": "Power Infusion",
+          "t_ms": 285078
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:107574:4",
+          "player": "Mekerakesh",
+          "spell_id": 107574,
+          "spell_name": "Avatar",
+          "t_ms": 285243
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:114050:3",
+          "player": "Dastard",
+          "spell_id": 114050,
+          "spell_name": "Ascendance",
+          "t_ms": 285243
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:19574:7",
+          "player": "Wilmer",
+          "spell_id": 19574,
+          "spell_name": "Bestial Wrath",
+          "t_ms": 285418
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:51271:10",
+          "player": "Dripington",
+          "spell_id": 51271,
+          "spell_name": "Pillar of Frost",
+          "t_ms": 285534
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:1249658:5",
+          "player": "Cocodiablo",
+          "spell_id": 1249658,
+          "spell_name": "Breath of Sindragosa",
+          "t_ms": 285574
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:51271:11",
+          "player": "Cocodiablo",
+          "spell_id": 51271,
+          "spell_name": "Pillar of Frost",
+          "t_ms": 285574
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:1249658:6",
+          "player": "Dripington",
+          "spell_id": 1249658,
+          "spell_name": "Breath of Sindragosa",
+          "t_ms": 285883
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:121471:3",
+          "player": "Teppic",
+          "spell_id": 121471,
+          "spell_name": "Shadow Blades",
+          "t_ms": 285937
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:265187:9",
+          "player": "Moombly",
+          "spell_id": 265187,
+          "spell_name": "Summon Demonic Tyrant",
+          "t_ms": 288079
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:191634:7",
+          "player": "Dastard",
+          "spell_id": 191634,
+          "spell_name": "Stormkeeper",
+          "t_ms": 290252
+        },
+        {
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:191427:3",
+          "player": "Hugedonut",
+          "spell_id": 191427,
+          "spell_name": "Metamorphosis",
+          "t_ms": 290960
+        }
+      ],
+      "ref": "ev:trMgApZCVYkv3jdq:18:burn:venomous_heart:2",
+      "spent_before": [
+        {
+          "before_ms": 160559,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:2825:1",
+          "certainty": "exact",
+          "player": "Dastard",
+          "spell_id": 2825,
+          "spell_name": "Bloodlust"
+        }
+      ],
+      "start_ms": 284540
+    }
+  ],
   "coverage": "full",
   "coverage_windows": [
     {
@@ -107,7 +516,127 @@
       "defensive_cooldowns_late": [],
       "expected_defensive_cooldowns": 1,
       "occurrence": 1,
+      "ready_unused": [
+        {
+          "known_by": "cast",
+          "player": "Hugedonut",
+          "spell_id": 196718,
+          "spell_name": "Darkness"
+        },
+        {
+          "known_by": "cast",
+          "player": "Widowmaker",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "known_by": "cast",
+          "player": "Kindrella",
+          "spell_id": 64843,
+          "spell_name": "Divine Hymn"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kindrella",
+          "spell_id": 47788,
+          "spell_name": "Guardian Spirit"
+        },
+        {
+          "known_by": "cast",
+          "player": "Cocodiablo",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "known_by": "cast",
+          "player": "Mekerakesh",
+          "spell_id": 97462,
+          "spell_name": "Rallying Cry"
+        },
+        {
+          "known_by": "cast",
+          "player": "Talyssah",
+          "spell_id": 363534,
+          "spell_name": "Rewind"
+        },
+        {
+          "known_by": "cast",
+          "player": "Talyssah",
+          "spell_id": 374227,
+          "spell_name": "Zephyr"
+        },
+        {
+          "known_by": "cast",
+          "player": "Dripington",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "known_by": "cast",
+          "player": "Verrydis",
+          "spell_id": 114052,
+          "spell_name": "Ascendance"
+        },
+        {
+          "known_by": "cast",
+          "player": "Dean",
+          "spell_id": 196718,
+          "spell_name": "Darkness"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 1022,
+          "spell_name": "Blessing of Protection"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 6940,
+          "spell_name": "Blessing of Sacrifice"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 633,
+          "spell_name": "Lay on Hands"
+        }
+      ],
       "ref": "ev:trMgApZCVYkv3jdq:18:win:rage_of_the_shackled:1",
+      "spent_before": [
+        {
+          "before_ms": 15557,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:98008:1",
+          "certainty": "prompt",
+          "player": "Verrydis",
+          "spell_id": 98008,
+          "spell_name": "Spirit Link Totem"
+        },
+        {
+          "before_ms": 52740,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:47788:1",
+          "certainty": "prompt",
+          "player": "Novic",
+          "spell_id": 47788,
+          "spell_name": "Guardian Spirit"
+        },
+        {
+          "before_ms": 53902,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:357170:1",
+          "certainty": "exact",
+          "player": "Talyssah",
+          "spell_id": 357170,
+          "spell_name": "Time Dilation"
+        },
+        {
+          "before_ms": 105153,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:64843:1",
+          "certainty": "prompt",
+          "player": "Novic",
+          "spell_id": 64843,
+          "spell_name": "Divine Hymn"
+        }
+      ],
       "t_ms": 135531,
       "window_id": "rage_of_the_shackled"
     },
@@ -117,7 +646,141 @@
       "defensive_cooldowns_late": [],
       "expected_defensive_cooldowns": 1,
       "occurrence": 2,
+      "ready_unused": [
+        {
+          "known_by": "cast",
+          "player": "Hugedonut",
+          "spell_id": 196718,
+          "spell_name": "Darkness"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kindrella",
+          "spell_id": 47788,
+          "spell_name": "Guardian Spirit"
+        },
+        {
+          "known_by": "cast",
+          "player": "Talyssah",
+          "spell_id": 357170,
+          "spell_name": "Time Dilation"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 1022,
+          "spell_name": "Blessing of Protection"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 6940,
+          "spell_name": "Blessing of Sacrifice"
+        },
+        {
+          "known_by": "talent",
+          "player": "Kouw",
+          "spell_id": 633,
+          "spell_name": "Lay on Hands"
+        },
+        {
+          "known_by": "cast",
+          "player": "Novic",
+          "spell_id": 47788,
+          "spell_name": "Guardian Spirit"
+        }
+      ],
       "ref": "ev:trMgApZCVYkv3jdq:18:win:rage_of_the_shackled:2",
+      "spent_before": [
+        {
+          "before_ms": 66156,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:374227:1",
+          "certainty": "exact",
+          "player": "Talyssah",
+          "spell_id": 374227,
+          "spell_name": "Zephyr"
+        },
+        {
+          "before_ms": 74474,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:196718:1",
+          "certainty": "exact",
+          "player": "Dean",
+          "spell_id": 196718,
+          "spell_name": "Darkness"
+        },
+        {
+          "before_ms": 76354,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:51052:3",
+          "certainty": "exact",
+          "player": "Dripington",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "before_ms": 76632,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:64843:3",
+          "certainty": "prompt",
+          "player": "Kindrella",
+          "spell_id": 64843,
+          "spell_name": "Divine Hymn"
+        },
+        {
+          "before_ms": 78059,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:51052:2",
+          "certainty": "exact",
+          "player": "Cocodiablo",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "before_ms": 84003,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:363534:1",
+          "certainty": "exact",
+          "player": "Talyssah",
+          "spell_id": 363534,
+          "spell_name": "Rewind"
+        },
+        {
+          "before_ms": 84554,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:64843:2",
+          "certainty": "prompt",
+          "player": "Novic",
+          "spell_id": 64843,
+          "spell_name": "Divine Hymn"
+        },
+        {
+          "before_ms": 88173,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:97462:1",
+          "certainty": "prompt",
+          "player": "Mekerakesh",
+          "spell_id": 97462,
+          "spell_name": "Rallying Cry"
+        },
+        {
+          "before_ms": 90584,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:51052:1",
+          "certainty": "exact",
+          "player": "Widowmaker",
+          "spell_id": 51052,
+          "spell_name": "Anti-Magic Zone"
+        },
+        {
+          "before_ms": 103761,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:114052:1",
+          "certainty": "prompt",
+          "player": "Verrydis",
+          "spell_id": 114052,
+          "spell_name": "Ascendance"
+        },
+        {
+          "before_ms": 164566,
+          "cast_ref": "ev:trMgApZCVYkv3jdq:18:cd:98008:1",
+          "certainty": "prompt",
+          "player": "Verrydis",
+          "spell_id": 98008,
+          "spell_name": "Spirit Link Totem"
+        }
+      ],
       "t_ms": 284540,
       "window_id": "rage_of_the_shackled"
     }
@@ -139,6 +802,7 @@
       ],
       "name": "Teppic",
       "overkill": 1486,
+      "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:1",
       "t_ms": 393763,
@@ -201,6 +865,13 @@
       ],
       "name": "Dastard",
       "overkill": 151200,
+      "personals_ready": [
+        {
+          "known_by": "cast",
+          "spell_id": 108271,
+          "spell_name": "Astral Shift"
+        }
+      ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:2",
       "t_ms": 395043,
@@ -263,6 +934,13 @@
       ],
       "name": "Moombly",
       "overkill": 9953,
+      "personals_ready": [
+        {
+          "known_by": "cast",
+          "spell_id": 104773,
+          "spell_name": "Unending Resolve"
+        }
+      ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:3",
       "t_ms": 395072,
@@ -326,6 +1004,13 @@
       ],
       "name": "Dean",
       "overkill": 530516,
+      "personals_ready": [
+        {
+          "known_by": "cast",
+          "spell_id": 198589,
+          "spell_name": "Blur"
+        }
+      ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:4",
       "t_ms": 395074,
@@ -388,6 +1073,13 @@
       ],
       "name": "Aluriel",
       "overkill": 222266,
+      "personals_ready": [
+        {
+          "known_by": "cast",
+          "spell_id": 108416,
+          "spell_name": "Dark Pact"
+        }
+      ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:5",
       "t_ms": 395075,
@@ -450,6 +1142,7 @@
       ],
       "name": "Talyssah",
       "overkill": 274183,
+      "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:6",
       "t_ms": 395076,
@@ -512,6 +1205,13 @@
       ],
       "name": "Discô",
       "overkill": 427809,
+      "personals_ready": [
+        {
+          "known_by": "cast",
+          "spell_id": 47585,
+          "spell_name": "Dispersion"
+        }
+      ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:7",
       "t_ms": 395077,
@@ -574,6 +1274,13 @@
       ],
       "name": "Mortamur",
       "overkill": 252102,
+      "personals_ready": [
+        {
+          "known_by": "cast",
+          "spell_id": 414658,
+          "spell_name": "Ice Cold"
+        }
+      ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:8",
       "t_ms": 395078,
@@ -635,6 +1342,18 @@
       ],
       "name": "Widowmaker",
       "overkill": 63079,
+      "personals_ready": [
+        {
+          "known_by": "cast",
+          "spell_id": 48707,
+          "spell_name": "Anti-Magic Shell"
+        },
+        {
+          "known_by": "talent",
+          "spell_id": 48743,
+          "spell_name": "Death Pact"
+        }
+      ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:9",
       "t_ms": 395078,
@@ -698,6 +1417,13 @@
       ],
       "name": "Lesnichii",
       "overkill": 325398,
+      "personals_ready": [
+        {
+          "known_by": "cast",
+          "spell_id": 22812,
+          "spell_name": "Barkskin"
+        }
+      ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:10",
       "t_ms": 395080,
@@ -1339,6 +2065,8 @@
   "phase_reached": "p3",
   "produced_from": {
     "annotation_version": "12",
+    "builds_hash": "a670655b0a4d147463dfd1b3af2d3b6fc2cf5cdb259e2460d16a3ad79cd7a038",
+    "cooldown_builds_hash": "ad189890d30f",
     "cutoff_fraction": "0.5",
     "defensive_cooldowns_hash": "14555dc29384",
     "encfile_hash": "db62a98b5028",
@@ -1347,7 +2075,7 @@
     "offensive_cooldowns_hash": "e255ab1ed57c",
     "positions_hash": "e2ba87617afb16bd6b2426fd15ea0cdd018c015847a2ea15d2b70273a8cc75d9",
     "pull_hash": "d536447964cc6027",
-    "records_version": "4",
+    "records_version": "5",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "trMgApZCVYkv3jdq:18",

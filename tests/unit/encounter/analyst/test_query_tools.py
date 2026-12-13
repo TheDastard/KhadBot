@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 
 import pytest
+import yaml
+from helpers.encounter.synth import SYNTH_ENCOUNTER_FILE, install_synth_encounter
 
 from khadbot.encounter.analyst import query_tools as qt
 from khadbot.encounter.analyst.query_tools import AnalystScope, envelope
@@ -261,6 +263,26 @@ def test_cooldown_timeline(scope, synth_data):
         "ev:SYNTH01:1:cd:903003:1",
     ]
     assert not qt.cooldown_timeline_result(scope, "SYNTH01:1", phase="p7").ok
+
+
+def test_cooldown_timeline_and_digest_carry_burn_windows(scope, synth_data, synth_enc_root):
+    # The synthetic file plus a burn window on Synth Cataclysm (900201): one occurrence per Cataclysm.
+    data = yaml.safe_load(SYNTH_ENCOUNTER_FILE.read_text(encoding="utf-8"))
+    burn = {"id": "onslaught", "name": "Synth Onslaught", "difficulties": ["mythic"], "ability_ids": [900201]}
+    data["burn_windows"] = [{**burn, "cluster_window_ms": 3000}]
+    install_synth_encounter(synth_enc_root, yaml.safe_dump(data, sort_keys=False))
+    rows = qt.cooldown_timeline_result(scope, "SYNTH01:2").data
+    burns = [r for r in rows if ":burn:" in r["ref"]]
+    assert [(r["ref"], r["start_ms"]) for r in burns] == [
+        ("ev:SYNTH01:2:burn:onslaught:1", 19_999),
+        ("ev:SYNTH01:2:burn:onslaught:2", 44_999),
+    ]
+    assert [x["player"] for x in burns[1]["held"]] == ["Gammadps"]
+    assert_rows_match_records(qt.cooldown_timeline_result(scope, "SYNTH01:2"), synth_data)
+    digest = qt.get_digest_result(scope, "SYNTH01:2")
+    assert "ev:SYNTH01:2:burn:onslaught:2" in digest.refs
+    line = "[ev:SYNTH01:2:burn:onslaught:2] onslaught #2 45.0s-45.0s: 0 offensives used; held: Gammadps Synth Fury"
+    assert line + "; spent: Healz Synth Battle Cry 42.0s before" in digest.data["text"]
 
 
 @pytest.mark.parametrize(

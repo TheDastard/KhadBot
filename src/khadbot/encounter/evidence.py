@@ -21,7 +21,7 @@ same JSON-safe dict a query tool returned for it, so a claim is checked against 
 
 Each kind's resolved shape has a model, so the dashboard API can publish it: ``DeathRecord``,
 ``MechanicRecord`` (the stat, the mechanic's description and its cluster rows), ``CooldownUse``, ``WindowCoverage``,
-``BurnWindowSpan``, ``EventRecord`` and ``PullRecord``. The resolver still builds plain dicts; ``RECORD_MODELS`` names each kind's model, and
+``BurnWindowUse``, ``EventRecord`` and ``PullRecord``. The resolver still builds plain dicts; ``RECORD_MODELS`` names each kind's model, and
 a resolved dict dumps back unchanged through it (``extra="forbid"`` catches a field the model lacks).
 """
 
@@ -38,13 +38,14 @@ import polars as pl
 from pydantic import BaseModel, ConfigDict, Field
 
 from khadbot.config import EncounterConfig
-from khadbot.encounter.analysis.burn_windows import burn_spans
 from khadbot.encounter.analysis.mechanics import blame_reach_yd, mechanic_clusters
 from khadbot.encounter.annotate import AnnotationCache
 from khadbot.encounter.config_files import (
+    CooldownBuilds,
     CooldownRegistry,
     EncounterFile,
     FriendlyDamageRegistry,
+    load_cooldown_builds,
     load_cooldowns,
     load_encounter_view,
     load_friendly_damage,
@@ -52,7 +53,7 @@ from khadbot.encounter.config_files import (
 from khadbot.encounter.digest import PullRecords, build_pull_records, records_inputs
 from khadbot.encounter.models import (
     AggroSummary,
-    BurnWindowSpan,
+    BurnWindowUse,
     CooldownUse,
     DeathRecord,
     FriendlyDamage,
@@ -326,7 +327,7 @@ RECORD_MODELS: dict[str, type[BaseModel]] = {
     "mech": MechanicRecord,
     "cd": CooldownUse,
     "win": WindowCoverage,
-    "burn": BurnWindowSpan,
+    "burn": BurnWindowUse,
     "event": EventRecord,
     "pull": PullRecord,
 }
@@ -343,6 +344,7 @@ class _Inputs(NamedTuple):
     offensive: CooldownRegistry
     utility: CooldownRegistry
     friendly: FriendlyDamageRegistry
+    cooldown_builds: CooldownBuilds
     fraction: float
     inputs: dict[str, str]
 
@@ -351,10 +353,10 @@ class EncounterData:
     """
     Read-only access to analysed pulls: records per pull, cached in-process, and ref resolution.
 
-    The pull key plus ``digest.records_inputs`` (events_hash, positions_hash, encfile_hash, the three cooldown
-    hashes, friendly_damage_hash, ANNOTATION_VERSION, RECORDS_VERSION, the cutoff fraction, pull_hash) key the
-    records, so re-ingesting a pull, refreshing its metadata or editing its encounter file or a registry rebuilds
-    them on next use. Registries not passed in are re-checked on every lookup, like encounter files, and
+    The pull key plus ``digest.records_inputs`` (events_hash, positions_hash, builds_hash, encfile_hash, the three
+    cooldown hashes, cooldown_builds_hash, friendly_damage_hash, ANNOTATION_VERSION, RECORDS_VERSION, the cutoff
+    fraction, pull_hash) key the records, so re-ingesting a pull, refreshing its metadata or editing its encounter
+    file or a registry rebuilds them on next use. Registries not passed in are re-checked on every lookup, like encounter files, and
     reparsed only when the file changed (path, modification time and size).
 
     A lookup reads the in-process cache, then ``records_store`` (when given) under the same inputs, then builds
@@ -370,6 +372,7 @@ class EncounterData:
         offensive: CooldownRegistry | None = None,
         utility: CooldownRegistry | None = None,
         friendly: FriendlyDamageRegistry | None = None,
+        cooldown_builds: CooldownBuilds | None = None,
         cache: AnnotationCache | None = None,
         records_store: RecordsStore | None = None,
         cutoff_fraction: float | None = None,
@@ -381,6 +384,7 @@ class EncounterData:
         self._offensive = offensive
         self._utility = utility
         self._friendly = friendly
+        self._cooldown_builds = cooldown_builds
         self.cache = cache
         self.records_store = records_store
         self.cutoff_fraction = cutoff_fraction
@@ -410,10 +414,11 @@ class EncounterData:
         pull = stored.pull
         defensive, offensive, utility = self.cooldown_registries()
         friendly = self._friendly or load_friendly_damage()
+        builds = self._cooldown_builds or load_cooldown_builds()
         enc = load_encounter_view(pull.encounter_id, pull.difficulty, self.enc_root)
         fraction = EncounterConfig().cutoff_fraction if self.cutoff_fraction is None else self.cutoff_fraction
-        inputs = records_inputs(stored, enc, defensive, offensive, utility, friendly, fraction)
-        return _Inputs(enc, defensive, offensive, utility, friendly, fraction, inputs)
+        inputs = records_inputs(stored, enc, defensive, offensive, utility, friendly, fraction, builds)
+        return _Inputs(enc, defensive, offensive, utility, friendly, builds, fraction, inputs)
 
     def records_stored(self, pull_key: str) -> bool:
         """
@@ -457,7 +462,7 @@ class EncounterData:
             raise KeyError(f"pull {pull_key} is not in the event store; ingest it first")
         pull = stored.pull
         pull_key = pull.pull_key
-        enc, defensive, offensive, utility, friendly, fraction, inputs = self._inputs(stored)
+        enc, defensive, offensive, utility, friendly, builds, fraction, inputs = self._inputs(stored)
         key = (pull_key, *inputs.values())
         if (hit := self._records.get(key)) is not None:
             self._records.move_to_end(key)
@@ -476,6 +481,7 @@ class EncounterData:
                 offensive=offensive,
                 utility=utility,
                 friendly=friendly,
+                cooldown_builds=builds,
                 cache=self.cache,
                 cutoff_fraction=self.cutoff_fraction,
                 stored=stored,
@@ -517,9 +523,9 @@ class EncounterData:
             if win is not None:
                 return win.model_dump(mode="json")
         if p.kind == "burn":
-            span = next((b for b in burn_spans(r.annotated) if b.burn_id == p.key and b.occurrence == p.n), None)
-            if span is not None:
-                return span.model_dump(mode="json")
+            burn = next((b for b in r.burns if b.burn_id == p.key and b.occurrence == p.n), None)
+            if burn is not None:
+                return burn.model_dump(mode="json")
         if p.kind == "event":
             rows = r.annotated.frame.filter(pl.col("seq") == p.n)
             if rows.height:

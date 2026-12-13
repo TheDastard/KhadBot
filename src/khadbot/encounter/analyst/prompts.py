@@ -32,6 +32,11 @@ starting "ev:") of the records that support it, copied exactly from tool results
 average or estimate. Times in the data are fight-relative milliseconds; you may write them as seconds \
 with one decimal (23000 becomes 23.0s).
 - Never cite a ref you have not seen.
+- A claim that a cooldown was ready, unused, held or spent must cite the damage-window, death or \
+burn-window ref whose record lists that cooldown (ready_unused, personals_ready, held, spent_before).
+- A spent_before item with certainty "prompt" (marked "?" in the digest) is a question for the reviewer, \
+not a failure: a proc or haste the log doesn't show may have brought the cooldown back. Word it as a \
+question and never count it against the player.
 - Use confidence "high" only when the cited records directly show the claim.
 - If the data cannot answer part of the question (for example a mechanic is not in the encounter file, \
 or a data type was not recorded), say so in unknowns with the reason instead of guessing. No findings \

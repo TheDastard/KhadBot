@@ -154,3 +154,37 @@ def test_self_inflicted_claims_with_wrong_numbers_fail(friendly_data):
 def test_death_window_self_damage_verifies_against_the_death_ref(friendly_data):
     claim = "Alphadps took 2,000 self-inflicted damage in the 10s before dying."
     assert check_finding(finding(claim, D1), friendly_data) is None
+
+
+# ---------------------------------------------------------------------------
+# Availability claims (rule 3)
+# ---------------------------------------------------------------------------
+
+W2 = "ev:SYNTH01:1:win:cataclysm:2"  # ready_unused: Alphadps Synth Guardian; spent_before: Healz Synth Link Totem
+
+
+@pytest.mark.parametrize(
+    ("claim", "refs"),
+    [
+        ("Alphadps had Synth Guardian ready and unused at the second Cataclysm.", [W2]),
+        ("Healz's Synth Link Totem was spent 22.0s before the second Cataclysm.", [W2]),
+        ("Synth Guardian (900302) was available to Alphadps.", [W2, D1]),
+        # Naming no cooldown, or saying nothing about availability, leaves rule 3 out of it.
+        ("Alphadps was not ready for Synth Swirl at 8.0s.", [D1]),
+        ("Healz cast Synth Link Totem at 18.0s.", ["ev:SYNTH01:1:cd:900301:1"]),
+    ],
+)
+def test_availability_claims_citing_a_listing_record_pass(synth_data, claim, refs):
+    assert check_finding(finding(claim, *refs), synth_data) is None
+
+
+@pytest.mark.parametrize(
+    ("claim", "refs", "names"),
+    [
+        ("Alphadps had Synth Guardian ready when she died.", [D1], "Synth Guardian"),
+        ("Synth Battle Cry was held through the second Cataclysm.", [W2], "Synth Battle Cry"),
+        ("Healz's Synth Link Totem was on cooldown at 18.0s.", ["ev:SYNTH01:1:cd:900301:1"], "Synth Link Totem"),
+    ],
+)
+def test_availability_claims_without_a_listing_record_fail(synth_data, claim, refs, names):
+    assert check_finding(finding(claim, *refs), synth_data) == f"availability claim cites no record listing {names}"
