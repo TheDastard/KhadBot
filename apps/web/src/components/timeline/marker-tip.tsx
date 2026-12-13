@@ -12,20 +12,37 @@
 // mechanic's ref): only the one shown tooltip asks, once per mechanic, cached, which also warms the click; until it
 // arrives, or if it fails, those two lines are left out. The deaths are the timeline's own death markers.
 //
-// Player names take their class colour only on the light card (cooldowns, described mechanics). The compact ink
-// tooltip (deaths, windows, mechanics without a description) inverts the theme, and the class colours, tuned for the
-// page's background, fall under 4.5:1 on it in both themes, so names there stay in the tooltip's text colour.
+// A damage window, a death or a burn window with availability lines (ready and not used, held, spent before) gets the
+// light card too: the window's time, phase and coverage (with any late raid defensive), then each list grouped by
+// spell, at most four spells a list and "and n more" (the detail window lists every item). `prompt` items go last,
+// under "To check", each asked as a question in muted text (shared/availability.tsx); they are never counted with
+// the findings. A window or death with nothing to list keeps the compact ink tooltip.
+//
+// Player names take their class colour only on the light card (cooldowns, described mechanics, availability). The
+// compact ink tooltip (deaths, windows, mechanics without a description) inverts the theme, and the class colours,
+// tuned for the page's background, fall under 4.5:1 on it in both themes, so names there stay in the tooltip's text
+// colour.
 
 "use client";
 
 import { AbilityName, IconFallback } from "@/components/shared/ability-name";
+import {
+  AskMark,
+  KNOWN_BY_TEXT,
+  ReadyMark,
+  bySpell,
+  exactSpent,
+  promptSpent,
+  secondsBefore,
+} from "@/components/shared/availability";
 import { MechanicIcon, type MechanicFacts } from "@/components/shared/mechanic-tip";
 import { PlayerName } from "@/components/shared/player-name";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { useWowheadReady } from "@/components/shared/wowhead";
 import { useEvidence } from "@/components/pull/queries";
 import { formatClockTenths, formatNumber } from "@/lib/format";
 
-import type { CooldownMark, DeathMark, Marker, MechanicMark } from "./markers";
+import type { BurnMark, CooldownMark, DeathMark, Marker, MechanicMark, PlayerReady, Spent, WindowMark } from "./markers";
 
 /**
  * What a marker's tooltip may add from outside the marker: the mechanic's facts, the marker's phase and the
@@ -35,6 +52,23 @@ export interface MarkerContext {
   mechanic?: MechanicFacts;
   phase?: string | null;
   deaths?: readonly DeathMark[];
+  /** A cooldown spell's name by ID (for a window's late raid defensives). */
+  spellName?: (id: number) => string;
+}
+
+/** Whether a marker's tooltip is the light card rather than the compact ink one. */
+export function tipIsCard(m: Marker, mechanic?: MechanicFacts): boolean {
+  switch (m.lane) {
+    case "cooldown":
+    case "burn":
+      return true;
+    case "mechanic":
+      return mechanicCard(mechanic);
+    case "window":
+      return m.readyUnused.length > 0 || m.spentBefore.length > 0;
+    case "death":
+      return m.personalsReady.length > 0;
+  }
 }
 
 /** The deaths inside a mechanic cluster's window, `[tMs, endMs]`, in time order. */
@@ -156,6 +190,177 @@ function MechanicCard({
   );
 }
 
+/** Most spells a tooltip list names before "and n more". */
+const TIP_SPELLS = 4;
+
+/** A list's heading: its mark, its words and its count. */
+function TipHeading({ mark, children }: { mark?: React.ReactNode; children: React.ReactNode }) {
+  return <span className="flex items-center gap-1.5 text-mut">{mark}{children}</span>;
+}
+
+function More({ groups }: { groups: number }) {
+  return groups > TIP_SPELLS ? <span className="text-mut">and {groups - TIP_SPELLS} more</span> : null;
+}
+
+/** "Darkness · Hugedonut, Dean" lines, one per spell. */
+function ReadyLines({ items, code }: { items: readonly PlayerReady[]; code?: string }) {
+  const groups = bySpell(items);
+  return (
+    <>
+      {groups.slice(0, TIP_SPELLS).map(([spell, xs]) => (
+        <span key={spell}>
+          {spell} ·{" "}
+          {xs.map((x, i) => (
+            <span key={x.player}>
+              {i ? ", " : ""}
+              <PlayerName name={x.player} code={code} />
+            </span>
+          ))}
+        </span>
+      ))}
+      <More groups={groups.length} />
+    </>
+  );
+}
+
+/** The spent-before lists: the proven ones, then the questions under "To check". */
+function SpentLines({ items, what, code }: { items: readonly Spent[]; what: string; code?: string }) {
+  const exact = bySpell(exactSpent(items));
+  const prompt = bySpell(promptSpent(items));
+  return (
+    <>
+      {exact.length ? (
+        <span className="flex flex-col gap-0.5 border-t border-line pt-1.5" data-tip-section="spent-before">
+          <TipHeading>On cooldown from a cast before · {exactSpent(items).length}</TipHeading>
+          {exact.slice(0, TIP_SPELLS).map(([spell, xs]) => (
+            <span key={spell}>
+              {spell} ·{" "}
+              {xs.map((x, i) => (
+                <span key={x.cast_ref}>
+                  {i ? ", " : ""}
+                  <PlayerName name={x.player} code={code} /> <span className="text-mut">{secondsBefore(x.before_ms)}</span>
+                </span>
+              ))}
+            </span>
+          ))}
+          <More groups={exact.length} />
+        </span>
+      ) : null}
+      {prompt.length ? (
+        <span className="flex flex-col gap-0.5 border-t border-line pt-1.5 text-mut" data-tip-section="to-check">
+          <TipHeading mark={<AskMark />}>To check · {promptSpent(items).length}</TipHeading>
+          {prompt.slice(0, TIP_SPELLS).map(([spell, xs]) => (
+            <span key={spell}>
+              Was {spell} back {what}?{" "}
+              {xs.map((x, i) => (
+                <span key={x.cast_ref}>
+                  {i ? "; " : ""}
+                  <PlayerName name={x.player} code={code} /> cast it {secondsBefore(x.before_ms)}
+                </span>
+              ))}
+            </span>
+          ))}
+          <More groups={prompt.length} />
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+function WindowCard({ m, code, context }: { m: WindowMark; code?: string; context?: MarkerContext }) {
+  const name = context?.spellName ?? ((id: number) => `Spell ${id}`);
+  return (
+    <div className="flex flex-col gap-[7px] text-[13px]" data-window-tip={m.id}>
+      <span className="flex items-center gap-1.5 font-semibold">
+        <IconFallback size={16} />
+        {m.name} {m.occurrence}
+      </span>
+      <span className="flex flex-col gap-0.5 text-xs">
+        <span className="font-mono">
+          {formatClockTenths(m.tMs)}
+          {context?.phase ? ` · ${context.phase}` : ""}
+        </span>
+        <span className="flex flex-wrap items-center gap-1.5">
+          <StatusBadge status={m.covered ? "covered" : "missed"} />
+          {m.defensiveActive.length
+            ? `Active: ${m.defensiveActive.map(name).join(", ")}`
+            : "No raid defensive active"}
+        </span>
+        {m.late.map((l) => (
+          <span key={l.spellId}>
+            {name(l.spellId)} was late, {(l.lateMs / 1000).toFixed(1)} s
+          </span>
+        ))}
+      </span>
+      {m.readyUnused.length ? (
+        <span className="flex flex-col gap-0.5 border-t border-line pt-1.5 text-xs" data-tip-section="ready-unused">
+          <TipHeading mark={<ReadyMark />}>Ready, not used · {m.readyUnused.length}</TipHeading>
+          <ReadyLines items={m.readyUnused} code={code} />
+        </span>
+      ) : null}
+      <span className="flex flex-col gap-[7px] text-xs">
+        <SpentLines items={m.spentBefore} what="for it" code={code} />
+      </span>
+      <span className="text-xs text-mut">Click to open</span>
+    </div>
+  );
+}
+
+function DeathCard({ m, code }: { m: DeathMark; code?: string }) {
+  return (
+    <div className="flex flex-col gap-[7px] text-[13px]" data-death-tip={m.id}>
+      <span className="font-semibold">
+        Death {m.n} · <PlayerName name={m.player} code={code} />
+      </span>
+      <span className="text-xs">
+        <span className="font-mono">{formatClockTenths(m.tMs)}</span> · {m.afterCutoff ? "after cutoff" : "before cutoff"}
+      </span>
+      <span className="flex flex-col gap-0.5 border-t border-line pt-1.5 text-xs" data-tip-section="personals-ready">
+        <TipHeading mark={<ReadyMark />}>
+          {m.personalsReady.length === 1 ? "Personal ready, not used" : `Personals ready, not used · ${m.personalsReady.length}`}
+        </TipHeading>
+        {m.personalsReady.map((r) => (
+          <span key={r.spell_id}>
+            {r.spell_name} <span className="text-mut">· {KNOWN_BY_TEXT[r.known_by]}</span>
+          </span>
+        ))}
+      </span>
+      <span className="text-xs text-mut">Enter opens the death moment</span>
+    </div>
+  );
+}
+
+function BurnCard({ m, code, context }: { m: BurnMark; code?: string; context?: MarkerContext }) {
+  return (
+    <div className="flex flex-col gap-[7px] text-[13px]" data-burn-tip={m.id}>
+      <span className="font-semibold">
+        {m.name} {m.occurrence}
+      </span>
+      <span className="flex flex-col gap-0.5 text-xs">
+        <span className="font-mono">
+          {formatClockTenths(m.tMs)} – {formatClockTenths(m.endMs)} · {((m.endMs - m.tMs) / 1000).toFixed(1)} s
+          {context?.phase ? ` · ${context.phase}` : ""}
+        </span>
+        <span>
+          {m.used.length} offensive cooldown{m.used.length === 1 ? "" : "s"} used in it
+        </span>
+      </span>
+      {m.held.length ? (
+        <span className="flex flex-col gap-0.5 border-t border-line pt-1.5 text-xs" data-tip-section="held">
+          <TipHeading mark={<ReadyMark />}>Held, ready the whole window · {m.held.length}</TipHeading>
+          <ReadyLines items={m.held} code={code} />
+        </span>
+      ) : (
+        <span className="border-t border-line pt-1.5 text-xs">No offensive held through it</span>
+      )}
+      <span className="flex flex-col gap-[7px] text-xs">
+        <SpentLines items={m.spentBefore} what="when it opened" code={code} />
+      </span>
+      <span className="text-xs text-mut">Click to open</span>
+    </div>
+  );
+}
+
 function SpellLine({ m }: { m: CooldownMark }) {
   const ready = useWowheadReady();
   if (ready) return <AbilityName spellId={m.spellId} name={m.spell} />;
@@ -187,6 +392,7 @@ const GROUP_TEXT: Record<CooldownMark["group"], string> = {
 export function MarkerTip({ marker: m, code, context }: { marker: Marker; code?: string; context?: MarkerContext }) {
   switch (m.lane) {
     case "death":
+      if (m.personalsReady.length) return <DeathCard m={m} code={code} />;
       return (
         <div className="flex flex-col gap-0.5">
           <b className="font-semibold">
@@ -228,7 +434,10 @@ export function MarkerTip({ marker: m, code, context }: { marker: Marker; code?:
         </div>
       );
     }
+    case "burn":
+      return <BurnCard m={m} code={code} context={context} />;
     case "window":
+      if (tipIsCard(m)) return <WindowCard m={m} code={code} context={context} />;
       return (
         <div className="flex flex-col gap-0.5">
           <b className="font-semibold">

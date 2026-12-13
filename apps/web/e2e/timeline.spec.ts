@@ -147,7 +147,12 @@ type TimelineCast = {
   target: string;
   recipient: string | null;
 };
-type TimelineBody = { cooldowns: TimelineCast[]; deaths: Array<{ ref: string; name: string; after_cutoff: boolean }> };
+type TimelineBody = {
+  cooldowns: TimelineCast[];
+  deaths: Array<{ ref: string; name: string; after_cutoff: boolean; personals_ready: unknown[] }>;
+  windows: Array<{ ref: string; ready_unused: unknown[] }>;
+  burns: Array<{ ref: string; held: unknown[] }>;
+};
 
 async function timelineBody(page: import("@playwright/test").Page): Promise<TimelineBody> {
   const res = await page.request.get(`${HOSTED_API}/v1/reports/${CODE}/pulls/${FIGHT}/timeline`);
@@ -213,6 +218,28 @@ test("a selected death dims what it doesn't link to and shows the player's perso
   await expect(group).not.toHaveAttribute("data-linking");
   await expect(page.locator(`[data-marker="${death.ref}"]`)).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("[data-personal-label]")).toHaveCount(0);
+});
+
+test("burn windows, ready counts and death caps match the timeline's availability lists", async ({ page }) => {
+  const body = await timelineBody(page);
+  await open(page);
+  await expect(page.locator("[data-lane=burn]")).toHaveCount(body.burns.length);
+  for (const b of body.burns) {
+    await expect(page.locator(`[data-marker="${b.ref}"]`)).toHaveAttribute("data-held", String(b.held.length));
+  }
+  for (const w of body.windows) {
+    const count = page.locator(`[data-marker="${w.ref}"] [data-ready]`);
+    if (w.ready_unused.length) await expect(count).toHaveAttribute("data-ready", String(w.ready_unused.length));
+    else await expect(count).toHaveCount(0);
+  }
+  await expect(page.locator("[data-lane=death] [data-cap]")).toHaveCount(
+    body.deaths.filter((d) => d.personals_ready.length).length,
+  );
+  const burn = body.burns[0];
+  if (burn) {
+    await page.locator(`[data-marker="${burn.ref}"]`).click();
+    await expect(page.getByTestId("context-panel")).toContainText("Burn window");
+  }
 });
 
 test("the timeline passes axe in both themes, with the events table open", async ({ page }) => {

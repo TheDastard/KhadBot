@@ -407,6 +407,89 @@ describe("selection links", () => {
 
 });
 
+/** `lanes()` with availability: a spent and a to-check cast before window 2, a personal ready at the Tank's death, and
+ * a burn window with an offensive used in it, one held and one spent before it. */
+function availability(): PullTimelineData {
+  const data = lanes();
+  data.windows[1] = {
+    ...data.windows[1]!,
+    ready_unused: [
+      { player: "War", spell_id: 97462, spell_name: "Rallying Cry", known_by: "cast" },
+      { player: "Dru", spell_id: 102342, spell_name: "Ironbark", known_by: "talent" },
+    ],
+    spent_before: [
+      { player: "Pri", spell_id: 62618, spell_name: "Power Word: Barrier", cast_ref: `${R}:cd:62618:1`, before_ms: 32_000, certainty: "exact" },
+      { player: "War", spell_id: 97462, spell_name: "Rallying Cry", cast_ref: `${R}:cd:97462:1`, before_ms: 35_000, certainty: "prompt" },
+    ],
+  };
+  data.deaths[0] = { ...data.deaths[0]!, personals_ready: [{ spell_id: 871, spell_name: "Shield Wall", known_by: "baseline" }] };
+  data.burns = [
+    {
+      burn_id: "heart",
+      name: "Venomous Heart",
+      occurrence: 1,
+      start_ms: 15_000,
+      end_ms: 35_000,
+      ref: `${R}:burn:heart:1`,
+      offensives_used: [{ player: "War", spell_id: 1719, spell_name: "Recklessness", cast_ref: `${R}:cd:1719:1`, t_ms: 10_000 }],
+      held: [{ player: "Mage", spell_id: 365350, spell_name: "Arcane Surge", known_by: "cast" }],
+      spent_before: [],
+    },
+  ];
+  return data;
+}
+
+describe("buildTimeline availability", () => {
+  const model = buildTimeline(availability());
+  const id = (spell: string) => model.cooldowns.find((c) => c.spell === spell)!.id;
+  const [, w2] = model.windows;
+  const burn = model.burns[0]!;
+
+  it("carries the window's ready and spent lists and says how many were ready", () => {
+    expect(w2!.readyUnused.map((r) => r.spell_name)).toEqual(["Rallying Cry", "Ironbark"]);
+    expect(w2!.spentBefore).toHaveLength(2);
+    expect(w2!.label).toBe("Pulse 2, 1:20.0, missed, 2 ready");
+    expect(model.windows[0]!.label).toBe("Pulse 1, 0:50.0, covered");
+  });
+
+  it("carries a death's personals ready", () => {
+    const tank = model.deaths.find((d) => d.player === "Tank")!;
+    expect(tank.personalsReady.map((r) => r.spell_name)).toEqual(["Shield Wall"]);
+    expect(tank.label).toBe("Death 1, Tank, 0:54.0, 1 personal ready");
+  });
+
+  it("makes a burn mark per occurrence, in the arrow keys' order", () => {
+    expect(burn).toMatchObject({ lane: "burn", name: "Venomous Heart", short: "VH", tMs: 15_000, endMs: 35_000 });
+    expect(burn.label).toBe("Venomous Heart 1, 0:15.0 to 0:35.0, 1 held");
+    expect(burn.listText).toBe("Venomous Heart 1, 1 held");
+    expect(model.ordered.map((m) => m.id)).toContain(burn.id);
+    expect(visibleMarkers(model, { offensiveByCaster: false, personalPlayers: [] })).toContain(burn);
+  });
+
+  it("names a burn window without a name by its ID, and says none were held", () => {
+    const data = availability();
+    data.burns[0] = { ...data.burns[0]!, name: null, held: [] };
+    const b = buildTimeline(data).burns[0]!;
+    expect(b.name).toBe("Heart");
+    expect(b.label).toBe("Heart 1, 0:15.0 to 0:35.0, none held");
+  });
+
+  it("links a window to the casts that left a cooldown down at it", () => {
+    const linked = linkedIds(model, w2!.ref)!;
+    expect(linked.has(id("Power Word: Barrier"))).toBe(true);
+    expect(linked.has(id("Rallying Cry"))).toBe(true);
+  });
+
+  it("links a burn window to the offensives used in it, and a cast to the burn windows it was used in", () => {
+    const linked = linkedIds(model, burn.ref)!;
+    expect(linked.has(burn.id)).toBe(true);
+    expect(linked.has(id("Recklessness"))).toBe(true);
+    expect(linked.has(id("Rallying Cry"))).toBe(false);
+    expect(linkedIds(model, id("Recklessness"))!.has(burn.id)).toBe(true);
+    expect(linkedIds(model, id("Power Word: Barrier"))!.has(w2!.id)).toBe(true);
+  });
+});
+
 describe("stepIndex", () => {
   it("steps without wrapping", () => {
     expect(stepIndex(5, 2, "ArrowRight")).toBe(3);

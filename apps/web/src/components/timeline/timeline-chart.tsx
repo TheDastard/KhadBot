@@ -13,6 +13,12 @@
 //      Escape clears, Z zooms to 10 s;
 //   3. one tooltip for the marker under the pointer or with keyboard focus, in a portal.
 //
+// Burn windows (an encounter file's stretches to spend offensives in) get a row of their own right above the offensive
+// lane, as damage windows sit above raid defensives: one labelled button per occurrence ("VH 2 · 2 held"), warn-toned
+// when an offensive was held through it, and the occurrence shaded over that row and the offensive lane. A damage
+// window's button adds a muted "· n ready" (raid and external defensives ready and not used), and a death whose player
+// had a personal ready gets a warn cap above its bar. Questions (`prompt` items) never count in these numbers.
+//
 // Cooldown lanes (markers.ts sorts casts into them): raid buffs (a labelled button in its own row over the band),
 // raid defensives, externals and battle rez (each cast its spell icon with a tail as long as the effect lasted and
 // the caster, `→ recipient` for externals and rezzes, packed into rows), offensive (a density strip, or with the
@@ -71,7 +77,7 @@ import type { TimeWindow } from "@/lib/focus";
 import { formatClockTenths } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { MarkerTip, mechanicCard } from "./marker-tip";
+import { MarkerTip, tipIsCard } from "./marker-tip";
 import {
   castText,
   hiddenMarkers,
@@ -88,6 +94,7 @@ import {
   type Marker,
   type OffensiveDensity,
   type TimelineModel,
+  type BurnMark,
   type WindowMark,
 } from "./markers";
 import { clampWindow, formatTick, makeTimeScale, tickTimes, type TimeScale } from "./scale";
@@ -105,6 +112,8 @@ const H_DEATH = 40;
 const H_DEATH_ROW = 14;
 const DEATH_PAD = 4;
 const H_WINDOW = 30;
+/** The burn windows row, when the pull has a burn window. */
+const H_BURN = 22;
 /** A packed cast lane's row (raid defensives, externals, battle rez), and the padding above and below its rows. */
 const H_CAST_ROW = 22;
 const CAST_PAD = 3;
@@ -127,6 +136,8 @@ export interface LaneCounts {
   rezRows?: number;
   /** 0 draws the density strip; otherwise one row per caster. */
   offensiveRows?: number;
+  /** Whether the pull has a burn window (the burn windows row shows only then). */
+  burns?: boolean;
 }
 
 export interface TimelineLayout {
@@ -147,6 +158,8 @@ export interface TimelineLayout {
   /** The battle rez lane's top, or null when the pull has none. */
   rez: number | null;
   rezHeight: number;
+  /** The burn windows row's top, or null when the pull has none. */
+  burn: number | null;
   offensive: number;
   offensiveHeight: number;
   /** 0 for the strip. */
@@ -160,7 +173,7 @@ export interface TimelineLayout {
 const packedHeight = (rows: number) => Math.max(1, rows) * H_CAST_ROW + 2 * CAST_PAD;
 
 export function layoutLanes(counts: LaneCounts, personalRows = 0): TimelineLayout {
-  const { mechanicRows, deathRows = 1, bands = false, raidRows = 1, externalRows = 1, rezRows = 0 } = counts;
+  const { mechanicRows, deathRows = 1, bands = false, raidRows = 1, externalRows = 1, rezRows = 0, burns = false } = counts;
   const offensiveRows = counts.offensiveRows ?? 0;
   const band = bands ? H_PHASE : null;
   const top = H_PHASE + (bands ? H_BAND : 0);
@@ -174,7 +187,8 @@ export function layoutLanes(counts: LaneCounts, personalRows = 0): TimelineLayou
   const externalHeight = packedHeight(externalRows);
   const rez = rezRows > 0 ? external + externalHeight : null;
   const rezHeight = rezRows > 0 ? packedHeight(rezRows) : 0;
-  const offensive = external + externalHeight + rezHeight;
+  const burn = burns ? external + externalHeight + rezHeight : null;
+  const offensive = external + externalHeight + rezHeight + (burns ? H_BURN : 0);
   const offensiveHeight = offensiveRows > 0 ? offensiveRows * H_PLAYER_ROW : H_STRIP;
   const personal = offensive + offensiveHeight;
   const ticks = personal + personalRows * H_PLAYER_ROW;
@@ -192,6 +206,7 @@ export function layoutLanes(counts: LaneCounts, personalRows = 0): TimelineLayou
     externalHeight,
     rez,
     rezHeight,
+    burn,
     offensive,
     offensiveHeight,
     offensiveRows,
@@ -348,6 +363,7 @@ export default function TimelineChart(props: TimelineChartProps) {
       externalRows: model.externalRows,
       rezRows: model.rez.length ? model.rezRows : 0,
       offensiveRows: offensiveByCaster ? model.offensiveCasters.length : 0,
+      burns: model.burns.length > 0,
     }),
     [model, offensiveByCaster],
   );
@@ -462,6 +478,7 @@ export default function TimelineChart(props: TimelineChartProps) {
                 cutoffMs={cutoffMs}
                 phases={phases}
                 bands={model.bands}
+                burns={model.burns}
                 zoom={zoom}
                 onZoom={onZoom}
               />
@@ -505,7 +522,7 @@ export default function TimelineChart(props: TimelineChartProps) {
         </ViewToggle>
         <span className="text-xs text-mut">Select a death to show that player&apos;s personals.</span>
       </div>
-      <Legend />
+      <Legend burns={model.burns.length > 0} />
       <MarkerList ordered={ordered} model={model} store={store} />
       <MarkerTooltip store={store} model={model} code={code} phases={phases} mechanics={mechanics} />
     </div>
@@ -564,6 +581,8 @@ const MarkerLayer = memo(function MarkerLayer({
       {packed(model.raid, layout.raid)}
       {packed(model.externals, layout.external)}
       {layout.rez !== null && packed(model.rez, layout.rez)}
+      {layout.burn !== null &&
+        model.burns.map((m) => <BurnButton key={m.id} m={m} top={layout.burn!} scale={scale} actions={actions} />)}
       {offensiveByCaster ? (
         model.offensive.map((m) => (
           <CastButton
@@ -686,6 +705,7 @@ const ChartSvg = memo(function ChartSvg({
   cutoffMs,
   phases,
   bands,
+  burns,
   zoom,
   onZoom,
 }: {
@@ -697,6 +717,8 @@ const ChartSvg = memo(function ChartSvg({
   phases: TimelineChartProps["phases"];
   /** Raid buffs (Bloodlust and its kin), shaded across every lane under the phases. */
   bands: readonly CooldownMark[];
+  /** Burn windows, shaded over their row and the offensive lane. */
+  burns: readonly BurnMark[];
   zoom: TimeWindow | null;
   onZoom: (window: TimeWindow | null) => void;
 }) {
@@ -711,7 +733,12 @@ const ChartSvg = memo(function ChartSvg({
     { y: layout.raid, h: layout.raidHeight, fill: "fill-s2" },
     { y: layout.external, h: layout.externalHeight, fill: "fill-s1" },
     ...(layout.rez !== null ? [{ y: layout.rez, h: layout.rezHeight, fill: "fill-s2" }] : []),
-    { y: layout.offensive, h: layout.offensiveHeight, fill: layout.rez !== null ? "fill-s1" : "fill-s2" },
+    ...(layout.burn !== null ? [{ y: layout.burn, h: H_BURN, fill: layout.rez !== null ? "fill-s1" : "fill-s2" }] : []),
+    {
+      y: layout.offensive,
+      h: layout.offensiveHeight,
+      fill: (layout.rez !== null) !== (layout.burn !== null) ? "fill-s1" : "fill-s2",
+    },
     ...Array.from({ length: layout.personalRows }, (_, i) => ({
       y: layout.personal + i * H_PLAYER_ROW,
       h: H_PLAYER_ROW,
@@ -766,6 +793,21 @@ const ChartSvg = memo(function ChartSvg({
             </g>
           );
         })}
+        {layout.burn !== null &&
+          burns.map((b) => {
+            const x = scale.toX(b.tMs);
+            const w = Math.max(2, scale.toX(b.endMs) - x);
+            const top = layout.burn!;
+            const bottom = layout.offensive + layout.offensiveHeight;
+            return (
+              <g key={b.id} data-burn-band={b.id}>
+                <rect x={x} y={top} width={w} height={bottom - top} className="fill-warn" fillOpacity={0.09} />
+                {[x, x + w].map((lx) => (
+                  <line key={lx} x1={lx} x2={lx} y1={top} y2={bottom} className="stroke-warn" strokeOpacity={0.5} />
+                ))}
+              </g>
+            );
+          })}
         {ticks.map((t) => (
           <g key={t}>
             <line x1={scale.toX(t)} x2={scale.toX(t)} y1={H_PHASE} y2={layout.ticks} className="stroke-line" opacity={0.45} />
@@ -875,6 +917,11 @@ const LaneLabels = memo(function LaneLabels({
           Battle rez
         </span>
       )}
+      {layout.burn !== null && (
+        <span className={strong} style={{ height: H_BURN }}>
+          Burn windows
+        </span>
+      )}
       {offensiveByCaster ? (
         model.offensiveCasters.map((name) => (
           <span key={name} className={player} style={{ height: H_PLAYER_ROW }} data-offensive-row={name}>
@@ -936,7 +983,7 @@ function LaneLabel({ row, facts }: { row: TimelineModel["rows"][number]; facts: 
   );
 }
 
-const Legend = memo(function Legend() {
+const Legend = memo(function Legend({ burns }: { burns: boolean }) {
   const item = "inline-flex items-center gap-1.5";
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-mut">
@@ -957,9 +1004,16 @@ const Legend = memo(function Legend() {
         Death after cutoff
       </span>
       <span className={item}>
+        <span className="inline-flex flex-col items-center">
+          <span className="mb-0.5 inline-block size-[7px] rounded-[1px] bg-warn" />
+          <span className="inline-block h-2.5 w-[3px] bg-bad" />
+        </span>
+        Death with a personal defensive ready, not used
+      </span>
+      <span className={item}>
         <span className="rounded-sm bg-okt px-1.5 font-semibold text-ok">✓ Covered</span>
         <span className="rounded-sm bg-badt px-1.5 font-semibold text-bad">✗ Missed</span>
-        Damage window
+        Damage window; · n ready: raid and external defensives ready, not used
       </span>
       <span className={item}>
         <span className="relative inline-flex h-3.5 w-9 items-center">
@@ -972,6 +1026,14 @@ const Legend = memo(function Legend() {
         <span className="inline-block h-3.5 w-5 border-x border-dashed border-acc bg-acc/10" />
         Raid buff (Bloodlust and its kin)
       </span>
+      {burns ? (
+        <span className={item}>
+          <span className="rounded-sm bg-warnt px-1.5 font-semibold text-warn shadow-[inset_0_0_0_1px_var(--warn)]">n held</span>
+          <span className="rounded-sm bg-okt px-1.5 font-semibold text-ok">none held</span>
+          <span className="inline-block h-3.5 w-5 border-x border-warn bg-warn/10" />
+          Burn window: offensives ready the whole window and not cast are held
+        </span>
+      ) : null}
       <span className={item}>
         <span className="inline-block h-2.5 w-3.5 rounded-sm border-2 border-acc" />
         Selected; markers it doesn&apos;t link to are dimmed
@@ -1091,6 +1153,10 @@ function MarkerTooltip({
   const tip = useSyncExternalStore(store.subscribe, () => store.get().tip, () => null);
   const byId = useMemo(() => new Map(model.ordered.map((m) => [m.id, m])), [model]);
   const marker = tip ? byId.get(tip.id) : undefined;
+  const spellName = useMemo(() => {
+    const byId = new Map(model.cooldowns.map((c) => [c.spellId, c.spell]));
+    return (id: number) => byId.get(id) ?? `Spell ${id}`;
+  }, [model]);
   const ref = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -1131,10 +1197,10 @@ function MarkerTooltip({
   if (!tip || !marker) return null;
   const mechanic = marker.lane === "mechanic" ? mechanics?.(marker.mechanicId) : undefined;
   const phase =
-    marker.lane === "mechanic"
+    marker.lane === "mechanic" || marker.lane === "window" || marker.lane === "burn"
       ? shortPhase(phases.find((p) => marker.tMs >= p.start_ms && marker.tMs < p.end_ms)?.name)
       : null;
-  const wide = marker.lane === "cooldown" || (marker.lane === "mechanic" && mechanicCard(mechanic));
+  const wide = tipIsCard(marker, mechanic);
   return createPortal(
     <div
       ref={ref}
@@ -1147,7 +1213,7 @@ function MarkerTooltip({
         wide ? "w-72 max-w-72 border border-line bg-s1 p-3 text-ink shadow-lg" : "bg-ink text-bg",
       )}
     >
-      <MarkerTip marker={marker} code={code} context={{ mechanic, phase, deaths: model.deaths }} />
+      <MarkerTip marker={marker} code={code} context={{ mechanic, phase, deaths: model.deaths, spellName }} />
     </div>,
     document.body,
   );
@@ -1165,6 +1231,9 @@ interface MarkerProps<M extends Marker> {
 }
 
 const RING = "shadow-[0_0_0_3px_var(--acc),0_0_0_7px_var(--acct)]";
+/** The selection ring on a marker that also draws an inset outline (a missed window, a burn window with holds). */
+const RING_ON_BAD = "shadow-[inset_0_0_0_1px_var(--bad),0_0_0_3px_var(--acc),0_0_0_7px_var(--acct)]";
+const RING_ON_WARN = "shadow-[inset_0_0_0_1px_var(--warn),0_0_0_3px_var(--acc),0_0_0_7px_var(--acct)]";
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-info";
 
 function pct(scale: TimeScale, ms: number): string {
@@ -1233,9 +1302,13 @@ const DeathButton = memo(function DeathButton({
     <button
       {...button}
       data-row={m.row}
-      className="group pointer-events-auto absolute flex w-2 -translate-x-1/2 items-end justify-center border-0 bg-transparent p-0 outline-none"
+      data-personals-ready={m.personalsReady.length || undefined}
+      className="group pointer-events-auto absolute flex w-2 -translate-x-1/2 flex-col items-center justify-end border-0 bg-transparent p-0 outline-none"
       style={{ ...place, left: pct(scale, m.tMs) }}
     >
+      {m.personalsReady.length ? (
+        <span aria-hidden data-cap="" className={cn("block shrink-0 rounded-[1px] bg-warn", stacked ? "mb-px size-[5px]" : "mb-0.5 size-[7px]")} />
+      ) : null}
       <span
         className={cn(
           "block w-[3px] rounded-[1px]",
@@ -1344,19 +1417,45 @@ const BandButton = memo(function BandButton({ m, top, scale, actions }: MarkerPr
 
 const WindowButton = memo(function WindowButton({ m, top, scale, actions }: MarkerProps<WindowMark>) {
   const { selected, button } = useMarkerButton(m, actions, "window");
+  const ready = m.readyUnused.length;
   return (
     <button
       {...button}
-      data-text={`${m.covered ? "✓" : "✗"} ${m.short} ${m.occurrence}`}
       className={cn(
-        "pointer-events-auto absolute inline-flex h-5 after:content-[attr(data-text)] items-center gap-1 whitespace-nowrap rounded-sm border-0 py-0 pr-1.5 pl-[3px] text-[11px] font-semibold",
-        m.covered ? "bg-okt text-ok" : "bg-badt text-bad shadow-[inset_0_0_0_1px_var(--bad)]",
+        "pointer-events-auto absolute inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-sm border-0 py-0 pr-1.5 pl-[3px] text-[11px] font-semibold",
+        m.covered ? "bg-okt text-ok" : "bg-badt text-bad",
         FOCUS_RING,
-        selected && RING,
+        selected ? (m.covered ? RING : RING_ON_BAD) : !m.covered && "shadow-[inset_0_0_0_1px_var(--bad)]",
       )}
       style={{ top: top + 4, left: pct(scale, m.tMs) }}
     >
       <IconFallback size={16} className="align-middle" />
+      <span data-text={`${m.covered ? "✓" : "✗"} ${m.short} ${m.occurrence}`} className="after:content-[attr(data-text)]" />
+      {ready ? (
+        <span data-ready={ready} data-text={`· ${ready} ready`} className="font-medium text-mut after:content-[attr(data-text)]" />
+      ) : null}
     </button>
+  );
+});
+
+/** A burn window's button in its row: "VH 2 · 2 held" over the occurrence's span, warn-toned when something was held. */
+const BurnButton = memo(function BurnButton({ m, top, scale, actions }: MarkerProps<BurnMark>) {
+  const { selected, button } = useMarkerButton(m, actions, "burn");
+  const held = m.held.length;
+  const spanPct = +(scale.toPct(Math.min(m.endMs, scale.durationMs)) - scale.toPct(m.tMs)).toFixed(3);
+  return (
+    <button
+      {...button}
+      data-held={held}
+      data-text={`${m.short} ${m.occurrence} · ${held ? `${held} held` : "none held"}`}
+      className={cn(
+        "pointer-events-auto absolute flex h-4 items-center overflow-visible whitespace-nowrap rounded-sm border-0 px-1.5 py-0",
+        "text-[11px] font-semibold after:content-[attr(data-text)]",
+        held ? "bg-warnt text-warn" : "bg-okt text-ok",
+        FOCUS_RING,
+        selected ? (held ? RING_ON_WARN : RING) : held && "shadow-[inset_0_0_0_1px_var(--warn)]",
+      )}
+      style={{ top: top + 3, left: pct(scale, m.tMs), minWidth: `max(8px, ${spanPct}%)` }}
+    />
   );
 });

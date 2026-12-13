@@ -6,7 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { buildTimeline } from "./markers";
 import type { PullTimelineData } from "./queries";
-import TimelineChart from "./timeline-chart";
+import TimelineChart, { layoutLanes } from "./timeline-chart";
 
 const spellIcons = vi.hoisted(() => ({ data: undefined as { icons: Record<string, string> } | undefined }));
 vi.mock("@/lib/queries", () => ({ usePlayers: () => ({ data: undefined }), useSpellIcons: () => spellIcons }));
@@ -439,5 +439,114 @@ describe("TimelineChart cooldown lanes", () => {
     expect(hidden.join(" ")).toContain("Recklessness, War");
     expect(hidden.join(" ")).toContain("Innervate, Dru → Pri");
     expect(hidden.join(" ")).toContain("Shield Wall, Tank");
+  });
+});
+
+describe("TimelineChart availability", () => {
+  const withLists: PullTimelineData = {
+    ...data,
+    deaths: [
+      { t_ms: 20_000, name: "Aaa", after_cutoff: false, ref: `${R}:death:1`, personals_ready: [{ spell_id: 642, spell_name: "Divine Shield", known_by: "talent" }] },
+      { t_ms: 50_000, name: "Bbb", after_cutoff: false, ref: `${R}:death:2`, personals_ready: [] },
+    ],
+    windows: [
+      {
+        t_ms: 40_000,
+        window_id: "rots",
+        name: "Rage of the Shackled",
+        occurrence: 1,
+        covered: false,
+        defensive_cooldowns_active: [],
+        defensive_cooldowns_late: [],
+        ready_unused: [{ player: "Aaa", spell_id: 196718, spell_name: "Darkness", known_by: "talent" }],
+        spent_before: [{ player: "Bbb", spell_id: 64843, spell_name: "Divine Hymn", cast_ref: `${R}:cd:64843:1`, before_ms: 9_000, certainty: "prompt" }],
+        ref: `${R}:win:rots:1`,
+      },
+    ],
+    burns: [
+      { burn_id: "heart", name: "Venomous Heart", occurrence: 1, start_ms: 40_000, end_ms: 60_000, ref: `${R}:burn:heart:1`, offensives_used: [], held: [{ player: "Aaa", spell_id: 191427, spell_name: "Metamorphosis", known_by: "baseline" }], spent_before: [] },
+      { burn_id: "heart", name: "Venomous Heart", occurrence: 2, start_ms: 80_000, end_ms: 90_000, ref: `${R}:burn:heart:2`, offensives_used: [], held: [], spent_before: [] },
+    ],
+  };
+
+  function draw() {
+    const onSelect = vi.fn();
+    const view = render(
+      <TooltipProvider>
+        <TimelineChart
+          code="T"
+          model={buildTimeline(withLists)}
+          durationMs={withLists.duration_ms}
+          cutoffMs={null}
+          phases={[]}
+          selectedRef={null}
+          zoom={null}
+          onSelect={onSelect}
+          onZoom={vi.fn()}
+          onZoomAround={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+    return { ...view, onSelect };
+  }
+
+  it("adds a burn windows row above the offensive lane only when the pull has one", () => {
+    const without = layoutLanes({ mechanicRows: 1 });
+    const withBurn = layoutLanes({ mechanicRows: 1, burns: true });
+    expect(without.burn).toBeNull();
+    expect(withBurn.burn).toBe(without.offensive);
+    expect(withBurn.offensive).toBe(without.offensive + 22);
+    expect(withBurn.total).toBe(without.total + 22);
+  });
+
+  it("draws a labelled button per burn occurrence, saying how many were held", () => {
+    const { onSelect } = draw();
+    expect(screen.getByText("Burn windows")).toBeTruthy();
+    const first = screen.getByRole("button", { name: "Venomous Heart 1, 0:40.0 to 1:00.0, 1 held" });
+    expect(first.getAttribute("data-text")).toBe("VH 1 · 1 held");
+    expect(first.className).toContain("text-warn");
+    const second = screen.getByRole("button", { name: /^Venomous Heart 2/ });
+    expect(second.getAttribute("data-text")).toBe("VH 2 · none held");
+    expect(second.className).toContain("text-ok");
+    fireEvent.click(first);
+    expect(onSelect).toHaveBeenLastCalledWith(`${R}:burn:heart:1`);
+  });
+
+  it("counts a window's ready cooldowns on its button, not its questions", () => {
+    draw();
+    const win = screen.getByRole("button", { name: /^Rage of the Shackled 1/ });
+    expect(win.querySelector("[data-ready]")?.getAttribute("data-text")).toBe("· 1 ready");
+  });
+
+  it("caps a death whose player had a personal ready", () => {
+    draw();
+    expect(screen.getByRole("button", { name: /^Death 1/ }).querySelector("[data-cap]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: /^Death 2/ }).querySelector("[data-cap]")).toBeNull();
+  });
+
+  it("explains the burn row in the legend", () => {
+    draw();
+    expect(screen.getByText(/Burn window: offensives ready the whole window/)).toBeTruthy();
+  });
+
+  it("leaves the burn row and its legend out of a pull without burn windows", () => {
+    render(
+      <TooltipProvider>
+        <TimelineChart
+          code="T"
+          model={buildTimeline(data)}
+          durationMs={data.duration_ms}
+          cutoffMs={null}
+          phases={[]}
+          selectedRef={null}
+          zoom={null}
+          onSelect={vi.fn()}
+          onZoom={vi.fn()}
+          onZoomAround={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+    expect(screen.queryByText("Burn windows")).toBeNull();
+    expect(screen.queryByText(/Burn window: offensives/)).toBeNull();
   });
 });

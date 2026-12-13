@@ -7,9 +7,13 @@
 // Lanes, top to bottom: phases (bands, not markers) and the raid buffs row (Bloodlust and its kin: offensive casts
 // with `target: raid`, drawn as a band across every lane), one row per mechanic, deaths (stacked into rows where they
 // crowd), damage windows, raid defensives (defensive, `target: raid`), externals (defensive, `target: external`),
-// battle rez (utility, role `resurrect`), offensive (every other offensive cast: a density strip, or one row per
-// caster), personals (defensive, `target: personal`; one row per player, shown on demand). Other utility casts are
-// not drawn; the marker list names them.
+// battle rez (utility, role `resurrect`), burn windows (one marker per occurrence of an encounter file's burn window),
+// offensive (every other offensive cast: a density strip, or one row per caster), personals (defensive,
+// `target: personal`; one row per player, shown on demand). Other utility casts are not drawn; the marker list names
+// them.
+//
+// Windows, deaths and burn windows carry the availability lists from the payload (ready and not used, held, spent
+// before): `readyCount` and `heldCount` count only the findings, never the `prompt` items, which are questions.
 //
 // Each cast in the payload is one use: the API drops the second row WarcraftLogs logs for some casts on another player
 // (Power Infusion, on the target and then on the caster), so nothing here merges casts.
@@ -19,10 +23,10 @@ import { parseRef } from "@/lib/refs";
 
 import type { PullTimelineData } from "./queries";
 
-export type Lane = "mechanic" | "death" | "window" | "cooldown";
+export type Lane = "mechanic" | "death" | "window" | "cooldown" | "burn";
 
 /** Time ties break by lane in this order, then by id, so the order never depends on the payload's. */
-export const LANE_RANK: Record<Lane, number> = { mechanic: 0, death: 1, window: 2, cooldown: 3 };
+export const LANE_RANK: Record<Lane, number> = { mechanic: 0, death: 1, window: 2, cooldown: 3, burn: 4 };
 
 /** Which cooldown lane a cast is drawn in; `utility` casts are not drawn. */
 export type CastGroup = "band" | "raid" | "external" | "rez" | "offensive" | "personal" | "utility";
@@ -59,6 +63,8 @@ export interface DeathMark extends MarkerBase {
   row: number;
   player: string;
   afterCutoff: boolean;
+  /** The player's personal defensives ready at the death and not used in its window. */
+  personalsReady: PersonalReady[];
 }
 export interface CooldownMark extends MarkerBase {
   lane: "cooldown";
@@ -89,9 +95,33 @@ export interface WindowMark extends MarkerBase {
   covered: boolean;
   /** Spell IDs of the raid defensives active at the window's first hit. */
   defensiveActive: number[];
+  /** Raid defensives that started during the occurrence, `lateMs` after its first hit. */
+  late: Array<{ spellId: number; lateMs: number }>;
+  /** Raid and external defensives ready at the first hit and not used on it. */
+  readyUnused: PlayerReady[];
+  /** Cooldowns down at the first hit because of a cast shortly before (exact) or maybe (prompt). */
+  spentBefore: Spent[];
+}
+export interface BurnMark extends MarkerBase {
+  lane: "burn";
+  name: string;
+  short: string;
+  occurrence: number;
+  /** Offensive casts whose effect covered part of the occurrence. */
+  used: Used[];
+  /** Offensives ready for the whole occurrence and not cast in it. */
+  held: PlayerReady[];
+  spentBefore: Spent[];
 }
 
-export type Marker = MechanicMark | DeathMark | CooldownMark | WindowMark;
+export type Marker = MechanicMark | DeathMark | CooldownMark | WindowMark | BurnMark;
+
+type WindowIn = PullTimelineData["windows"][number];
+type BurnIn = PullTimelineData["burns"][number];
+export type PlayerReady = WindowIn["ready_unused"][number];
+export type Spent = WindowIn["spent_before"][number];
+export type Used = BurnIn["offensives_used"][number];
+export type PersonalReady = PullTimelineData["deaths"][number]["personals_ready"][number];
 
 export interface MechanicRow {
   mechanicId: string;
@@ -118,6 +148,8 @@ export interface TimelineModel {
   /** How many rows the death lane needs (at least 1, at most `MAX_DEATH_ROWS`). */
   deathRows: number;
   windows: WindowMark[];
+  /** Burn-window occurrences in time order. */
+  burns: BurnMark[];
   /** Every cast after merging echoes, in time order. */
   cooldowns: CooldownMark[];
   bands: CooldownMark[];
@@ -133,6 +165,11 @@ export interface TimelineModel {
   density: OffensiveDensity;
   /** Each player's personal casts, by player name (sorted). */
   personals: Map<string, CooldownMark[]>;
+}
+
+/** "1 personal", "2 personals". */
+function countText(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
 /** An encounter-file ID as words when the file gave no name ("caustic_waves" -> "Caustic waves"). */
@@ -357,6 +394,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
     const parsed = parseRef(d.ref);
     const n = parsed?.kind === "death" ? parsed.n : i + 1;
     const after = d.after_cutoff ? ", after cutoff" : "";
+    const ready = d.personals_ready.length;
     return {
       id: d.ref,
       lane: "death",
@@ -367,7 +405,8 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
       row: deathRowOf[i]!,
       player: d.name,
       afterCutoff: d.after_cutoff,
-      label: `Death ${n}, ${d.name}, ${formatClockTenths(d.t_ms)}${after}`,
+      personalsReady: d.personals_ready,
+      label: `Death ${n}, ${d.name}, ${formatClockTenths(d.t_ms)}${after}${ready ? `, ${countText(ready, "personal")} ready` : ""}`,
       listText: `Death ${n}, ${d.name}${d.after_cutoff ? " (after cutoff)" : ""}`,
     };
   });
@@ -402,6 +441,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
   const windows: WindowMark[] = timeline.windows.map((w) => {
     const name = w.name ?? humanize(w.window_id);
     const state = w.covered ? "covered" : "missed";
+    const ready = w.ready_unused.length;
     return {
       id: w.ref,
       lane: "window",
@@ -413,18 +453,50 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
       occurrence: w.occurrence,
       covered: w.covered,
       defensiveActive: w.defensive_cooldowns_active,
-      label: `${name} ${w.occurrence}, ${formatClockTenths(w.t_ms)}, ${state}`,
-      listText: `${name} ${w.occurrence}, ${state}`,
+      late: w.defensive_cooldowns_late.map((l) => ({ spellId: l.spell_id, lateMs: l.late_ms })),
+      readyUnused: w.ready_unused,
+      spentBefore: w.spent_before,
+      label: `${name} ${w.occurrence}, ${formatClockTenths(w.t_ms)}, ${state}${ready ? `, ${ready} ready` : ""}`,
+      listText: `${name} ${w.occurrence}, ${state}${ready ? `, ${ready} ready` : ""}`,
     };
   });
 
-  const ordered = orderMarkers<Marker>([...rows.flatMap((r) => r.marks), ...deaths, ...cooldowns, ...windows]);
+  const burns: BurnMark[] = [...timeline.burns]
+    .sort((a, b) => a.start_ms - b.start_ms || a.ref.localeCompare(b.ref))
+    .map((b) => {
+      const name = b.name ?? humanize(b.burn_id);
+      const held = b.held.length ? `${b.held.length} held` : "none held";
+      return {
+        id: b.ref,
+        lane: "burn",
+        tMs: b.start_ms,
+        endMs: Math.max(b.end_ms, b.start_ms),
+        ref: b.ref,
+        name,
+        short: abbreviate(name),
+        occurrence: b.occurrence,
+        used: b.offensives_used,
+        held: b.held,
+        spentBefore: b.spent_before,
+        label: `${name} ${b.occurrence}, ${formatClockTenths(b.start_ms)} to ${formatClockTenths(b.end_ms)}, ${held}`,
+        listText: `${name} ${b.occurrence}, ${held}`,
+      };
+    });
+
+  const ordered = orderMarkers<Marker>([
+    ...rows.flatMap((r) => r.marks),
+    ...deaths,
+    ...cooldowns,
+    ...windows,
+    ...burns,
+  ]);
   return {
     ordered,
     rows,
     deaths,
     deathRows,
     windows,
+    burns,
     cooldowns,
     bands: of("band"),
     raid,
@@ -520,11 +592,13 @@ export function castsForWindow(model: TimelineModel, w: WindowMark): CooldownMar
  * The ids of the markers a selection links to, the selected markers included; null when the selection links
  * nothing (none, a mechanic, or a ref the timeline doesn't have), so nothing dims.
  *
- * - A window links the casts active at its first hit (`castsForWindow`), the deaths up to `WINDOW_DEATH_MS` after
- *   it and the mechanic clusters in that span.
+ * - A window links the casts active at its first hit (`castsForWindow`), the casts that left a cooldown down at it
+ *   (`spentBefore`), the deaths up to `WINDOW_DEATH_MS` after it and the mechanic clusters in that span.
+ * - A burn window links the offensive casts used in it and those that left an offensive down at its start.
  * - A death links the casts on that player (an external's or a rez's recipient), the player's personals, the window
  *   it falls in and the mechanic clusters in the `WINDOW_DEATH_MS` before it.
- * - A cast links the windows whose first hit falls inside its effect and the mechanic clusters in it.
+ * - A cast links the windows whose first hit falls inside its effect, the windows and burn windows it was spent
+ *   before or used in, and the mechanic clusters in it.
  */
 export function linkedIds(model: TimelineModel, ref: string | null): Set<string> | null {
   if (!ref) return null;
@@ -537,8 +611,16 @@ export function linkedIds(model: TimelineModel, ref: string | null): Set<string>
   if (w) {
     ids.add(w.id);
     for (const c of castsForWindow(model, w)) ids.add(c.id);
+    for (const s of w.spentBefore) ids.add(s.cast_ref);
     for (const d of model.deaths) if (d.tMs >= w.tMs && d.tMs <= w.tMs + WINDOW_DEATH_MS) ids.add(d.id);
     clustersIn(w.tMs, w.tMs + WINDOW_DEATH_MS);
+    return ids;
+  }
+  const b = model.burns.find((x) => x.ref === ref);
+  if (b) {
+    ids.add(b.id);
+    for (const u of b.used) ids.add(u.cast_ref);
+    for (const s of b.spentBefore) ids.add(s.cast_ref);
     return ids;
   }
   const d = model.deaths.find((x) => x.ref === ref);
@@ -555,7 +637,12 @@ export function linkedIds(model: TimelineModel, ref: string | null): Set<string>
   const c = model.cooldowns.find((x) => x.ref === ref);
   if (c) {
     ids.add(c.id);
-    for (const x of model.windows) if (activeAt(c, x.tMs)) ids.add(x.id);
+    for (const x of model.windows) {
+      if (activeAt(c, x.tMs) || x.spentBefore.some((s) => s.cast_ref === c.ref)) ids.add(x.id);
+    }
+    for (const x of model.burns) {
+      if (x.used.some((u) => u.cast_ref === c.ref) || x.spentBefore.some((s) => s.cast_ref === c.ref)) ids.add(x.id);
+    }
     clustersIn(c.tMs, c.endMs);
     return ids;
   }
