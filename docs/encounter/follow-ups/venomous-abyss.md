@@ -68,6 +68,9 @@ Noxious Shell 8, Noxious Splash 4, Dread Roar 1.
   Lethal Sever 1301681 (Normal) is in no entry. Soul Sever needs Malacrass's tank (taunts, Dread Bolt, raid plan).
 - **Confirm**: Noxious Ground's free tick, Toxic Deluge as avoidable, Fangs' `expected_defensive_cooldowns: 1`, and
   Unworthy's (1312424) trigger. No source yet for Venomfang, Venom Rupture, Corrupted Toxin, Dreadmarch rules.
+- **Ghastly Regeneration burn window** spans the whole intermission. Which aura on Zul'jan carries the damage-taken
+  increase is unsettled: 1304498 (23 s) would make the real window about 12 s shorter, 1304033 lasts the whole
+  intermission. Also unsettled: whether the burn target is Zul'jan or Malacrass (Deathguard cuts his damage taken).
 
 ## Kith'ix (3513), Heroic, Mythic
 

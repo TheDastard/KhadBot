@@ -17,7 +17,7 @@
 encounter_id: 3429
 name: The Coiled Altar
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 3
+file_version: 4
 
 # WarcraftLogs reports phase transitions for this encounter (phase IDs 1-4). Stage Two starts when Zul'jan
 # (NPC 257911) falls, the intermission when Hex Lord Malacrass (NPC 259854) does.
@@ -775,6 +775,21 @@ damage_windows:
     ability_ids: [1282512]
     cluster_window_ms: 3000
     expected_defensive_cooldowns: 1
+
+burn_windows:
+  - id: ghastly_regeneration
+    name: Ghastly Regeneration
+    # In the intermission Zul'jan heals through Ghastly Regeneration while taking increased damage. Which aura
+    # carries the increase is unsettled (below), so the markers are the intermission's opening casts (Deathguard
+    # 1304028, Soulbinding 1304032, Ghastly Regeneration 1304033 and 1304498, one each) and the Spirit Erasure
+    # hits (1287722) as fragments are blocked, kept to the intermission phase. Gaps inside it reach 11.6 s (Heroic
+    # cRCyqxhkWQvfLF1a:13), and there is one intermission per pull, 37 to 39 s long, so a 40 s gap keeps it as one
+    # occurrence. Which aura carries the damage-taken increase is unsettled (follow-ups): 1304498 lasts 23 s,
+    # 1304033 the whole intermission; if it is 1304498, this window runs about 12 s past the real one.
+    difficulties: [heroic, normal, mythic]
+    ability_ids: [1287722, 1304028, 1304032, 1304033, 1304498]
+    cluster_window_ms: 40000
+    phases: [intermission]
 
 ignored_abilities:
   - {ability_id: 1, name: Melee, difficulties: [heroic, normal, mythic]}  # Zul'jan on the tanks
