@@ -21,7 +21,7 @@ encounter_id: 53542
 # WCL's PTR encounter ID; the journal gives 3542, likely the live ID (follow-ups, raid-wide).
 name: Forgewatcher Eccutus
 zone: {id: 60, name: "The Worldcore (PTR)"}
-file_version: 1
+file_version: 2
 
 # WarcraftLogs reports no phases for this encounter. The fight is a cycle of about 150 s: Celestial Static on
 # the raid, Titanic Matrices, Hammer of Conviction twice, the cycle's Titanforged Weapon, Lens Flare, then
@@ -346,6 +346,20 @@ damage_windows:
     ability_ids: [1325522]
     cluster_window_ms: 3000
     expected_defensive_cooldowns: 2
+
+burn_windows:
+  - id: forge_order
+    name: "Protocol: Forge Order"
+    # Eccutus takes increased damage while he works at the forge (journal; unverified, like the rest of this
+    # draft). The vulnerability is an enemy buff (1321646), stored on Mythic only: the Heroic report has no enemy
+    # buffs. So the markers are his Forge Order cast (1321646) and the forge's pulse on players (1325522), about 1 s
+    # apart. Gaps inside a Forge Order are at most 1.5 s and 112 to 122 s between them, so a 3 s gap keeps one
+    # Forge Order as one occurrence. The window ends about 1 s before the buff comes off, and runs 14 to 17 s
+    # instead of 35 s when beams reach the forge (Mythic fight 45; follow-ups). No phases: the Heroic report
+    # flags no boss, so the forge_order phase never starts there and a phase limit would drop every occurrence.
+    difficulties: [heroic, mythic]
+    ability_ids: [1321646, 1325522]
+    cluster_window_ms: 3000
 
 ignored_abilities:
   - {ability_id: 1, name: Melee, difficulties: [heroic, mythic]}   # Eccutus on the tanks

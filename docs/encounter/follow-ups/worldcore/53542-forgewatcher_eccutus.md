@@ -39,7 +39,8 @@ Field 53, Matrix Obliteration 11, Alignment Blade decoy 9, Hammer of Conviction 
 - **Forge Efficiency has no rule.** A beam reaching the forge puts Forge Efficiency (1322710, stacking) on Eccutus
   and shortens Forge Order. Fight 45 soaked no beam, took 4 stacks within 4 s of each Forge Order, and its Forge
   Orders lasted 15 to 18 s instead of 35 s; it was the furthest pull but met the enrage at 392 s. Whether letting
-  beams through is a mistake or a plan needs a reviewer; `enemy_aura_applied` on 1322710 could count it. Energy
+  beams through is a mistake or a plan needs a reviewer; `enemy_aura_applied` on 1322710 could count it. The
+  `forge_order` burn window shrinks with it, to 14 to 17 s in fight 45. Energy
   Beam's description now says the beams speed up the crafting, after the newer journal.
 - **Stellar Shrapnel may be harsh.** 269 failures from 312 hits (24 a pull, 59 in fight 45, whose third cycle
   disarmed matrices with the Cynosure Staff); bursts hit 1 to 7 players. Each outward and return pass counts on its
