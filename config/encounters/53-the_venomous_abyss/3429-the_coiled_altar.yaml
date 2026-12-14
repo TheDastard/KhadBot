@@ -17,7 +17,7 @@
 encounter_id: 3429
 name: The Coiled Altar
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 5
+file_version: 6
 
 # WarcraftLogs reports phase transitions for this encounter (phase IDs 1-4). Stage Two starts when Zul'jan
 # (NPC 257911) falls, the intermission when Hex Lord Malacrass (NPC 259854) does.
@@ -793,6 +793,21 @@ burn_windows:
     ability_ids: [1287722, 1304028, 1304032, 1304033, 1304498]
     cluster_window_ms: 40000
     phases: [intermission]
+
+  - id: veil_of_twilight
+    name: Veil of Twilight
+    # Before each Eternal Nightfall Malacrass shields himself with Veil of Twilight; damage on the shield breaks it
+    # and stops the channel, which otherwise deals deadly raid damage (eternal_nightfall above). The Veil (1286912)
+    # is an enemy buff on Malacrass (NPC 259854) with an apply and a remove each time, so its span is the window:
+    # 5 to 17 s, from the shield to its break or the channel's end. Veils come in Stage Two and Stage Three, never
+    # in the intermission, 70 s or more apart, so a 5 s gap never joins two. Critical: missing the window wipes
+    # the raid directly: a channel that goes through kills many (95 killing blows from 9 channels on Heroic)
+    # and ended every Mythic pull it reached.
+    difficulties: [heroic, normal, mythic]
+    stakes: critical
+    aura_ids: [1286912]
+    npc_game_id: 259854
+    cluster_window_ms: 5000
 
 ignored_abilities:
   - {ability_id: 1, name: Melee, difficulties: [heroic, normal, mythic]}  # Zul'jan on the tanks
