@@ -33,7 +33,7 @@
 encounter_id: 3455
 name: Vashnik the Malignant
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 2
+file_version: 3
 
 # A single phase that repeats until Vashnik dies; WarcraftLogs reports no phases for this encounter. Imbibe
 # comes every 84 s (24, 108, 192 and 276 s into all three kills). Mythic: the same, 24 to 360 s in the kill.
@@ -459,6 +459,24 @@ damage_windows:
     ability_ids: [1284663, 1298583, 1298587, 1298582]
     cluster_window_ms: 5000
     expected_defensive_cooldowns: 1
+
+burn_windows:
+  - id: living_venoms
+    name: Living venoms
+    # Each Imbibe brings living venoms from the fountains drunk; any that reach the Malignant Cavity (or, on
+    # Mythic, are left alive) burst on the raid with a stacking DoT, so they are a damage check on adds. The
+    # markers are the Imbibe cast (1284663), which opens each set, and the hits of the venoms alive: Burning
+    # Presence (1305901, every 3 s while a Burning Venom lives) and Congealing Bolt (1305833, Shrouded Venoms).
+    # So an occurrence runs from the Imbibe to the last venom's last hit: how long the set lived, not a fixed
+    # deadline. Gaps inside a set reach 15.0 s on Mythic and sets are 18.0 s or more apart there (44.7 s on Heroic
+    # and Normal), so a 16 s gap keeps each set as one occurrence. A Burning Venom alive but hitting no one longer
+    # (18 to 33 s, in five Mythic wipes) splits its set in two, and no venom aura spans its life (follow-ups).
+    # Normal's Clotting Venoms (Fountain of Blood) deal no damage, so they don't mark it. Optimal (the
+    # maintainer's call): killing a set in time eases the fight; missing it adds raid damage.
+    difficulties: [heroic, normal, mythic]
+    stakes: optimal
+    ability_ids: [1284663, 1305833, 1305901]
+    cluster_window_ms: 16000
 
 ignored_abilities:
   - {ability_id: 1, name: Melee, difficulties: [heroic, normal, mythic]}         # Vashnik on the tanks

@@ -191,6 +191,8 @@ and two Normal kills and 18 Mythic pulls (one kill). Failures (Heroic; Normal by
   infected players and loses the count per player hit; it needs an option judging only bursts that hit a non-carrier.
 - **Staggered dispels and add kills** (Exploding Infection, Burning Venom deaths) need a rule kind for two occurrences
   closer than a limit; Caustic Surge has no stack counts (nor a DoT on Normal), so `debuff_stacks_gt` can't see it.
+- **Living venoms burn window splits** in five Mythic wipes: a Burning Venom alive but hitting no one for 18 to 33 s
+  ends its set early and opens a short second occurrence (between-set gaps are 18 s), and no aura spans a venom's life.
 - **Unconfirmed**: unsoaked Bile (1282616), Virulent Fumes and Congealing Bolt (not in the Journal), Imbibe's cooldown
   count, how Normal's Siphon Blood picks targets, infected players per Imbibe (2 to 6 on Normal). Unseen: Blood fountain
   on Heroic and Mythic, Clotting Venom damage and Malignant Burst on both, Malignant Catalyst and Catalytic Bile on Normal.
