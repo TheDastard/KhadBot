@@ -2,7 +2,8 @@
 //
 // The timeline's time axis, without any drawing library so the pull page's main bundle stays small: a linear map
 // between fight-relative milliseconds and a width (both ways), tick steps that suit the pull's length, and the zoom
-// window rules (a brushed or keyed window is clamped to the fight and to 30 s, the events route's limit).
+// window rules (a brushed or keyed window is clamped to the fight and to 30 s, the events route's limit), and the
+// axis zoom the mouse wheel changes (whole pull out, 10 s across the track in; each step 1.25 times the last).
 
 import type { TimeWindow } from "@/lib/focus";
 import { formatClock } from "@/lib/format";
@@ -91,4 +92,50 @@ export function zoomWindowAround(atMs: number, durationMs: number, spanMs: numbe
 /** A window from the URL made safe for the events route: inside the fight and at most 30 s. Null when nothing is left. */
 export function fitWindow(window: TimeWindow, durationMs: number): TimeWindow | null {
   return clampWindow(window.startMs, window.endMs, durationMs);
+}
+
+// ---------------------------------------------------------------------------
+// Axis zoom (the mouse wheel)
+// ---------------------------------------------------------------------------
+
+/** Zoomed all the way in, the track shows this much of the pull. */
+export const MIN_VIEW_MS = 10_000;
+/** Each wheel notch (or + and -) zooms by this factor. */
+export const ZOOM_STEP = 1.25;
+/** Wheel delta, px, that makes one step: a mouse notch is about 100; a trackpad's small deltas add up to it. */
+export const WHEEL_STEP_PX = 100;
+/**
+ * A pinch's delta, px, that makes one step. Chrome, Edge and Firefox send a trackpad pinch as wheel events with Ctrl
+ * held and small deltas, where a delta of 100 is a factor of about e; ln 1.25 of that is one 1.25x step. A wheel
+ * event with Ctrl held moves one step at most, so Ctrl + a mouse notch (delta 100) is one step, as a notch is.
+ */
+export const PINCH_STEP_PX = 22;
+
+/** How far the axis zooms in: enough that the track shows MIN_VIEW_MS; 1 for a pull no longer than that. */
+export function maxZoom(durationMs: number): number {
+  return Math.max(1, durationMs / MIN_VIEW_MS);
+}
+
+/** The zoom `steps` steps from `zoom` (negative zooms out), kept within [1, maxZoom], landing on whole steps. */
+export function stepZoom(zoom: number, steps: number, durationMs: number): number {
+  const top = maxZoom(durationMs);
+  const k = Math.round(Math.log(Math.max(1, zoom)) / Math.log(ZOOM_STEP)) + steps;
+  return Math.min(top, Math.max(1, ZOOM_STEP ** k));
+}
+
+/**
+ * The scroll offset that keeps the point `atPx` from the viewport's left edge over the same time when the track goes
+ * from `fromZoom` to `toZoom` times the viewport's width, clamped to what the track can scroll.
+ */
+export function anchoredScroll(
+  scrollLeft: number,
+  atPx: number,
+  viewportPx: number,
+  fromZoom: number,
+  toZoom: number,
+): number {
+  if (viewportPx <= 0 || fromZoom <= 0) return 0;
+  const fraction = (scrollLeft + atPx) / (viewportPx * fromZoom);
+  const next = fraction * viewportPx * toZoom - atPx;
+  return Math.min(Math.max(0, viewportPx * toZoom - viewportPx), Math.max(0, next));
 }

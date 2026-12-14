@@ -550,3 +550,93 @@ describe("TimelineChart availability", () => {
     expect(screen.queryByText(/Burn window: offensives/)).toBeNull();
   });
 });
+
+describe("TimelineChart axis zoom", () => {
+  const viewport = () => screen.getByTestId("timeline-viewport");
+  const zoomOf = () => Number(viewport().dataset.zoom);
+  const wheel = (deltaY: number, init: WheelEventInit = {}) => {
+    const event = new WheelEvent("wheel", { deltaY, bubbles: true, cancelable: true, ...init });
+    act(() => {
+      viewport().dispatchEvent(event);
+    });
+    return event;
+  };
+
+  it("zooms in one step per wheel notch and out again, never past the whole pull", () => {
+    setup();
+    expect(zoomOf()).toBe(1);
+    const up = wheel(-100);
+    expect(up.defaultPrevented).toBe(true);
+    expect(zoomOf()).toBeCloseTo(1.25, 6);
+    wheel(-100);
+    expect(zoomOf()).toBeCloseTo(1.5625, 6);
+    wheel(100);
+    wheel(100);
+    expect(zoomOf()).toBe(1);
+    // At the whole pull, wheeling down scrolls the page.
+    expect(wheel(100).defaultPrevented).toBe(false);
+    expect(zoomOf()).toBe(1);
+  });
+
+  it("adds up a trackpad's small deltas, and leaves shift + wheel to scroll sideways", () => {
+    setup();
+    wheel(-40);
+    expect(zoomOf()).toBe(1);
+    wheel(-60);
+    expect(zoomOf()).toBeCloseTo(1.25, 6);
+    expect(wheel(-100, { shiftKey: true }).defaultPrevented).toBe(false);
+    expect(zoomOf()).toBeCloseTo(1.25, 6);
+  });
+
+  it("zooms the chart on a pinch (Ctrl + wheel), never the page, a step per 22 px", () => {
+    setup();
+    // Pinching out at the whole pull still belongs to the chart: the page doesn't zoom.
+    expect(wheel(5, { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(zoomOf()).toBe(1);
+    // The 5 px out is kept: five 6 px pinches in make 25 px, one step.
+    for (let i = 0; i < 5; i++) wheel(-6, { ctrlKey: true });
+    expect(zoomOf()).toBeCloseTo(1.25, 6);
+    // Ctrl + a mouse notch is one step, not four.
+    wheel(-100, { ctrlKey: true });
+    expect(zoomOf()).toBeCloseTo(1.5625, 6);
+  });
+
+  it("follows Safari's pinch gesture from the zoom it started at", () => {
+    setup();
+    const gesture = (type: string, scale: number) => {
+      const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { scale, clientX: 0 });
+      act(() => {
+        viewport().dispatchEvent(event);
+      });
+      return event;
+    };
+    expect(gesture("gesturestart", 1).defaultPrevented).toBe(true);
+    expect(gesture("gesturechange", 1.6).defaultPrevented).toBe(true);
+    expect(zoomOf()).toBeCloseTo(1.5625, 6);
+    gesture("gesturechange", 0.5);
+    expect(zoomOf()).toBe(1);
+  });
+
+  it("stops at 10 s across the track", () => {
+    setup(); // a 100 s pull: 10 times at most
+    for (let i = 0; i < 20; i++) wheel(-100);
+    expect(zoomOf()).toBe(10);
+    expect((screen.getByRole("button", { name: "Zoom in" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("zooms with the buttons and with + - 0", () => {
+    const { group } = setup();
+    expect((screen.getByRole("button", { name: "Zoom out" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(zoomOf()).toBeCloseTo(1.25, 6);
+    fireEvent.keyDown(group, { key: "+" });
+    expect(zoomOf()).toBeCloseTo(1.5625, 6);
+    fireEvent.keyDown(group, { key: "-" });
+    expect(zoomOf()).toBeCloseTo(1.25, 6);
+    fireEvent.keyDown(group, { key: "0" });
+    expect(zoomOf()).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Whole pull" }));
+    expect(zoomOf()).toBe(1);
+  });
+});

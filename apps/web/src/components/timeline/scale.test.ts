@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { clampWindow, fitWindow, formatTick, makeTimeScale, tickStepMs, tickTimes, zoomWindowAround } from "./scale";
+import {
+  anchoredScroll,
+  clampWindow,
+  fitWindow,
+  formatTick,
+  makeTimeScale,
+  maxZoom,
+  stepZoom,
+  tickStepMs,
+  tickTimes,
+  zoomWindowAround,
+} from "./scale";
 
 describe("makeTimeScale", () => {
   const scale = makeTimeScale(618_026, 1000);
@@ -85,5 +96,30 @@ describe("fitWindow", () => {
   it("makes a URL window safe for the events route", () => {
     expect(fitWindow({ startMs: 0, endMs: 100_000 }, 618_026)).toEqual({ startMs: 0, endMs: 30_000 });
     expect(fitWindow({ startMs: 700_000, endMs: 710_000 }, 618_026)).toBeNull();
+  });
+});
+
+describe("axis zoom", () => {
+  it("zooms from the whole pull to 10 s across the track", () => {
+    expect(maxZoom(600_000)).toBe(60);
+    expect(maxZoom(8_000)).toBe(1);
+  });
+
+  it("steps by 1.25 and stays within the limits", () => {
+    expect(stepZoom(1, 1, 600_000)).toBeCloseTo(1.25, 6);
+    expect(stepZoom(1.25, 2, 600_000)).toBeCloseTo(1.25 ** 3, 6);
+    expect(stepZoom(1, -1, 600_000)).toBe(1);
+    expect(stepZoom(50, 5, 600_000)).toBe(60);
+    expect(stepZoom(60, -1, 600_000)).toBeLessThan(60);
+    expect(stepZoom(1, 1, 8_000)).toBe(1);
+  });
+
+  it("keeps the point under the pointer over the same time", () => {
+    // 1000 px box at 2x (2000 px track), scrolled 500: the pointer at 250 px is at 750 / 2000 of the pull.
+    const next = anchoredScroll(500, 250, 1000, 2, 4);
+    expect((next + 250) / 4000).toBeCloseTo(750 / 2000, 6);
+    // Clamped to what the track can scroll.
+    expect(anchoredScroll(0, 0, 1000, 2, 1)).toBe(0);
+    expect(anchoredScroll(1000, 1000, 1000, 2, 4)).toBe(3000);
   });
 });

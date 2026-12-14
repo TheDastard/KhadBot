@@ -193,6 +193,33 @@ test("the cooldown lanes draw each group, the toggles add rows, and nothing runs
   expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(1);
 });
 
+test("the wheel zooms the time axis around the pointer, and the cast lanes re-pack for it", async ({ page }) => {
+  await open(page);
+  const viewport = page.getByTestId("timeline-viewport");
+  const box = (await viewport.boundingBox())!;
+  const atPx = box.width * 0.75;
+  // The fraction of the pull under the pointer.
+  const under = () => viewport.evaluate((v, x) => (v.scrollLeft + x) / v.scrollWidth, atPx);
+  const labels = () => page.locator("[data-group='raid'] [data-text], [data-group='external'] [data-text]").count();
+  const before = await under();
+  const labelsBefore = await labels();
+  const raidRows = () =>
+    page.locator("[data-group='raid']").evaluateAll((els) => new Set(els.map((e) => (e as HTMLElement).style.top)).size);
+  const rowsBefore = await raidRows();
+
+  await page.mouse.move(box.x + atPx, box.y + 80);
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -100);
+  await expect(viewport).toHaveAttribute("data-zoom", String(1.25 ** 4));
+  expect(await under()).toBeCloseTo(before, 2);
+  // A pixel is less time, so casts that crowded have room: as many labels or more, as few rows or fewer.
+  await expect.poll(labels).toBeGreaterThanOrEqual(labelsBefore);
+  await expect.poll(raidRows).toBeLessThanOrEqual(rowsBefore);
+
+  await page.getByRole("button", { name: "Whole pull" }).click();
+  await expect(viewport).toHaveAttribute("data-zoom", "1");
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(1);
+});
+
 test("a selected death dims what it doesn't link to and shows the player's personals; closing clears both", async ({
   page,
 }) => {

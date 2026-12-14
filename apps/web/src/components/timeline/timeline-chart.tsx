@@ -41,6 +41,16 @@
 // Deaths closer together than a marker's width stack into rows of the death lane (markers.ts), which grows to fit
 // them, so each death has its own target for the pointer; the arrow keys and the list follow time order as before.
 //
+// Axis zoom: the mouse wheel, or a trackpad's two-finger scroll or pinch, over the track zooms the time axis around the
+// pointer, from the whole pull out to 10 s across the track in (scale.ts); + and - (keys and buttons) zoom around the
+// middle, 0 shows the whole pull. A pinch arrives as a wheel event with Ctrl held (Chrome, Edge, Firefox) or as
+// Safari's gesture events, and over the track it always zooms the chart, never the page. The track grows to that many
+// times its box and scrolls sideways (shift + wheel, a trackpad's sideways swipe, the scrollbar); the lane labels stay
+// put. Markers are placed by percentage, so they follow at once; what depends on how much time a pixel is (cast rows
+// and labels, stacked deaths, the strip's slices, the ticks) is laid out again for the new zoom (`zoomModel` in
+// markers.ts) a moment later, off the wheel's path. Wheeling down at the whole pull scrolls the page. The zoom is
+// component state, like the view toggles: a shared link doesn't carry it.
+//
 // Focus (the 2 px info ring) and selection (the accent ring with its halo) are separate and may sit on different
 // markers. The component takes its state and callbacks as props; the URL lives in pull-timeline.tsx.
 //
@@ -58,6 +68,7 @@ import { scaleLinear } from "@visx/scale";
 import {
   memo,
   useCallback,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -96,8 +107,21 @@ import {
   type TimelineModel,
   type BurnMark,
   type WindowMark,
+  zoomModel,
 } from "./markers";
-import { clampWindow, formatTick, makeTimeScale, tickTimes, type TimeScale } from "./scale";
+import {
+  anchoredScroll,
+  clampWindow,
+  formatTick,
+  makeTimeScale,
+  maxZoom,
+  stepZoom,
+  tickStepMs,
+  PINCH_STEP_PX,
+  tickTimes,
+  WHEEL_STEP_PX,
+  type TimeScale,
+} from "./scale";
 
 // ---------------------------------------------------------------------------
 // Layout (lane heights, px)
@@ -281,6 +305,12 @@ class MarkerUiStore {
   }
 }
 
+/** Safari's GestureEvent, which the DOM types don't include: the pinch's factor since it began, and where it is. */
+interface GestureLike extends Event {
+  scale: number;
+  clientX: number;
+}
+
 const SELECTED = 1;
 const TABBABLE = 2;
 const ACTIVE = 4;
@@ -338,7 +368,11 @@ export interface TimelineChartProps {
 
 export default function TimelineChart(props: TimelineChartProps) {
   const icons = useSpellIconUrls();
-  const { code, model, durationMs, cutoffMs, phases, selectedRef: urlRef, zoom, onZoom, mechanics } = props;
+  const { code, model: baseModel, durationMs, cutoffMs, phases, selectedRef: urlRef, zoom, onZoom, mechanics } = props;
+  // The axis zoom: the track is `axisZoom` times its box. The markers' layout follows a moment later (`layoutZoom`).
+  const [axisZoom, setAxisZoom] = useState(1);
+  const layoutZoom = useDeferredValue(axisZoom);
+  const model = useMemo(() => zoomModel(baseModel, durationMs, layoutZoom), [baseModel, durationMs, layoutZoom]);
   // A click or Escape shows at once; the URL catches up and then wins.
   const [local, setLocal] = useState<{ from: string | null; value: string | null } | null>(null);
   // Once the URL moves off the value it had at the click (caught up, or changed elsewhere, as closing the detail
@@ -370,6 +404,7 @@ export default function TimelineChart(props: TimelineChartProps) {
   // The lanes above the personal rows don't move when those rows change, so the main marker layer keeps its layout.
   const baseLayout = useMemo(() => layoutLanes(counts), [counts]);
   const layout = useMemo(() => layoutLanes(counts, personalPlayers.length), [counts, personalPlayers.length]);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(trackRef);
@@ -397,12 +432,92 @@ export default function TimelineChart(props: TimelineChartProps) {
     if (activeId && !ordered.some((m) => m.id === activeId)) store.set({ activeId: null });
   }, [store, ordered]);
 
-  // A selection made elsewhere (a chip, the panel, Back) moves the tab stop to it, unless focus is in the timeline.
+  // The zoom as of the last change (state lags a render behind), and the scroll a change must keep anchored: the
+  // zoom and scroll before the first change not yet drawn, and the point under the pointer.
+  const zoomNow = useRef(1);
+  const anchor = useRef<{ from: number; scrollLeft: number; atPx: number } | null>(null);
+  const zoomTo = useCallback((next: number, atPx?: number) => {
+    if (next === zoomNow.current) return;
+    const vp = viewportRef.current;
+    const at = atPx ?? (vp ? vp.clientWidth / 2 : 0);
+    anchor.current = anchor.current
+      ? { ...anchor.current, atPx: at }
+      : { from: zoomNow.current, scrollLeft: vp?.scrollLeft ?? 0, atPx: at };
+    zoomNow.current = next;
+    setAxisZoom(next);
+  }, []);
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    const vp = viewportRef.current;
+    anchor.current = null;
+    if (a && vp) vp.scrollLeft = anchoredScroll(a.scrollLeft, a.atPx, vp.clientWidth, a.from, axisZoom);
+  }, [axisZoom]);
+  const zoomBy = useCallback(
+    (steps: number) => zoomTo(stepZoom(zoomNow.current, steps, durationMs)),
+    [zoomTo, durationMs],
+  );
+
+  // The wheel zooms around the pointer. It needs a listener that isn't passive (React's wheel handler is), so it can
+  // keep the page from scrolling; sideways and shift + wheel are left to scroll the track. A trackpad pinch arrives as
+  // a wheel event with Ctrl held (Chrome, Edge, Firefox) or as Safari's gesture events; over the track both always
+  // zoom the chart, never the page.
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const offset = (clientX: number) => clientX - vp.getBoundingClientRect().left;
+    let pending = 0;
+    const onWheel = (event: WheelEvent) => {
+      const pinch = event.ctrlKey;
+      if (!pinch && (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY))) return;
+      const dy = event.deltaMode === 1 ? event.deltaY * 40 : event.deltaMode === 2 ? event.deltaY * 800 : event.deltaY;
+      if (!pinch && dy > 0 && zoomNow.current <= 1) return; // the whole pull already: the page scrolls
+      event.preventDefault();
+      const stepPx = pinch ? PINCH_STEP_PX : WHEEL_STEP_PX;
+      pending += pinch ? Math.min(stepPx, Math.max(-stepPx, dy)) : dy;
+      const steps = Math.trunc(pending / stepPx);
+      if (!steps) return;
+      pending -= steps * stepPx;
+      zoomTo(stepZoom(zoomNow.current, -steps, durationMs), offset(event.clientX));
+    };
+    // Safari: `scale` is the pinch's factor since it began, so the zoom follows it from the zoom at the start.
+    let startZoom = 1;
+    const onGestureStart = (event: Event) => {
+      event.preventDefault();
+      startZoom = zoomNow.current;
+    };
+    const onGestureChange = (event: Event) => {
+      event.preventDefault();
+      const { scale, clientX } = event as GestureLike;
+      if (!Number.isFinite(scale) || scale <= 0) return;
+      zoomTo(stepZoom(startZoom * scale, 0, durationMs), offset(clientX));
+    };
+    vp.addEventListener("wheel", onWheel, { passive: false });
+    vp.addEventListener("gesturestart", onGestureStart);
+    vp.addEventListener("gesturechange", onGestureChange);
+    return () => {
+      vp.removeEventListener("wheel", onWheel);
+      vp.removeEventListener("gesturestart", onGestureStart);
+      vp.removeEventListener("gesturechange", onGestureChange);
+    };
+  }, [zoomTo, durationMs]);
+
+  // Scrolling the track moves the markers out from under their tooltip.
+  const onScroll = useCallback(() => {
+    if (store.get().tip) store.set({ tip: null });
+  }, [store]);
+
+  // A selection made elsewhere (a chip, the panel, Back) moves the tab stop to it, unless focus is in the timeline,
+  // and scrolls a zoomed track to show it.
   useEffect(() => {
     if (!selectedRef || selectedIndex < 0) return;
+    const vp = viewportRef.current;
+    if (vp && zoomNow.current > 1 && durationMs > 0) {
+      const x = (ordered[selectedIndex]!.tMs / durationMs) * vp.scrollWidth;
+      if (x < vp.scrollLeft || x > vp.scrollLeft + vp.clientWidth) vp.scrollLeft = x - vp.clientWidth / 2;
+    }
     if (groupRef.current?.contains(document.activeElement)) return;
     store.set({ activeId: ordered[selectedIndex]!.id });
-  }, [store, selectedRef, selectedIndex, ordered]);
+  }, [store, selectedRef, selectedIndex, ordered, durationMs]);
 
   const chooseRef = useCallback(
     (value: string | null, cluster?: number) => {
@@ -453,8 +568,18 @@ export default function TimelineChart(props: TimelineChartProps) {
         event.preventDefault();
         latest.current.props.onZoomAround(at.tMs);
       }
+    } else if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      zoomBy(1);
+    } else if (event.key === "-") {
+      event.preventDefault();
+      zoomBy(-1);
+    } else if (event.key === "0") {
+      event.preventDefault();
+      zoomTo(1);
     }
   };
+  const top = maxZoom(durationMs);
 
   return (
     <div className="flex flex-col gap-2">
@@ -468,52 +593,72 @@ export default function TimelineChart(props: TimelineChartProps) {
             personalPlayers={personalPlayers}
             mechanics={mechanics}
           />
-          <div ref={trackRef} className="relative" style={{ height: layout.total }}>
-            {width > 0 && (
-              <ChartSvg
-                width={width}
-                layout={layout}
-                scale={scale}
-                durationMs={durationMs}
-                cutoffMs={cutoffMs}
-                phases={phases}
-                bands={model.bands}
-                burns={model.burns}
-                zoom={zoom}
-                onZoom={onZoom}
-              />
-            )}
-            <div
-              ref={groupRef}
-              role="group"
-              aria-label="Timeline markers"
-              aria-describedby="timeline-keys"
-              onKeyDown={onKeyDown}
-              data-linking={linked ? "" : undefined}
-              // Clipped sideways: a marker or label at the pull's end would otherwise widen the scroll box.
-              className={cn("pointer-events-none absolute inset-0 overflow-x-clip", DIM_UNLINKED)}
-            >
-              <MarkerLayer
-                model={model}
-                layout={baseLayout}
-                scale={pctScale}
-                actions={actions}
-                icons={icons}
-                offensiveByCaster={offensiveByCaster}
-              />
-              <PersonalLayer
-                model={model}
-                players={personalPlayers}
-                top={layout.personal}
-                scale={pctScale}
-                actions={actions}
-                icons={icons}
-              />
+          <div
+            ref={viewportRef}
+            data-testid="timeline-viewport"
+            data-zoom={axisZoom}
+            onScroll={onScroll}
+            className="relative min-w-0 overflow-x-auto overflow-y-hidden"
+          >
+            <div ref={trackRef} className="relative" style={{ height: layout.total, width: `${axisZoom * 100}%` }}>
+              {width > 0 && (
+                <ChartSvg
+                  width={width}
+                  layout={layout}
+                  scale={scale}
+                  tickStep={tickStepMs(durationMs / layoutZoom)}
+                  durationMs={durationMs}
+                  cutoffMs={cutoffMs}
+                  phases={phases}
+                  bands={model.bands}
+                  burns={model.burns}
+                  zoom={zoom}
+                  onZoom={onZoom}
+                />
+              )}
+              <div
+                ref={groupRef}
+                role="group"
+                aria-label="Timeline markers"
+                aria-describedby="timeline-keys"
+                onKeyDown={onKeyDown}
+                data-linking={linked ? "" : undefined}
+                // Clipped sideways: a marker or label at the pull's end would otherwise widen the scroll box.
+                className={cn("pointer-events-none absolute inset-0 overflow-x-clip", DIM_UNLINKED)}
+              >
+                <MarkerLayer
+                  model={model}
+                  layout={baseLayout}
+                  scale={pctScale}
+                  actions={actions}
+                  icons={icons}
+                  offensiveByCaster={offensiveByCaster}
+                />
+                <PersonalLayer
+                  model={model}
+                  players={personalPlayers}
+                  top={layout.personal}
+                  scale={pctScale}
+                  actions={actions}
+                  icons={icons}
+                />
+              </div>
             </div>
           </div>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Time axis zoom" className="flex items-center gap-1">
+          <Button type="button" variant="secondary" size="sm" onClick={() => zoomBy(-1)} disabled={axisZoom <= 1}>
+            Zoom out
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => zoomBy(1)} disabled={axisZoom >= top}>
+            Zoom in
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => zoomTo(1)} disabled={axisZoom <= 1}>
+            Whole pull
+          </Button>
+        </div>
         <ViewToggle pressed={offensiveByCaster} onChange={setOffensiveByCaster}>
           Offensive per player
         </ViewToggle>
@@ -701,6 +846,7 @@ const ChartSvg = memo(function ChartSvg({
   width,
   layout,
   scale,
+  tickStep,
   durationMs,
   cutoffMs,
   phases,
@@ -712,6 +858,8 @@ const ChartSvg = memo(function ChartSvg({
   width: number;
   layout: TimelineLayout;
   scale: TimeScale;
+  /** Time between ticks, ms: a round step for the time the track's box shows. */
+  tickStep: number;
   durationMs: number;
   cutoffMs: number | null;
   phases: TimelineChartProps["phases"];
@@ -724,7 +872,7 @@ const ChartSvg = memo(function ChartSvg({
 }) {
   const xScale = useMemo(() => scaleLinear<number>({ domain: [0, durationMs], range: [0, width] }), [durationMs, width]);
   const yScale = useMemo(() => scaleLinear<number>({ domain: [0, layout.ticks], range: [0, layout.ticks] }), [layout.ticks]);
-  const ticks = useMemo(() => tickTimes(durationMs), [durationMs]);
+  const ticks = useMemo(() => tickTimes(durationMs, tickStep), [durationMs, tickStep]);
   const laneRects: Array<{ y: number; h: number; fill: string }> = [
     ...(layout.band !== null ? [{ y: layout.band, h: H_BAND, fill: "fill-s2" }] : []),
     ...layout.mech.map((y) => ({ y, h: H_MECH, fill: "fill-s1" })),

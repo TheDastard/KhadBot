@@ -20,6 +20,7 @@ import {
   personalPlayersFor,
   stepIndex,
   visibleMarkers,
+  zoomModel,
   windowOfDeath,
   type CooldownMark,
 } from "./markers";
@@ -512,5 +513,60 @@ describe("names", () => {
     expect(humanize("caustic_waves")).toBe("Caustic waves");
     expect(abbreviate("Rage of the Shackled")).toBe("RotS");
     expect(abbreviate("Soak")).toBe("Soak");
+  });
+});
+
+describe("zoomModel", () => {
+  // A 10-minute pull: at the whole pull a pixel is 1 s, so two raid defensives 4 s apart touch; zoomed 20 times a
+  // pixel is 50 ms, and the first one's icon and name end before the second starts.
+  function crowded(): PullTimelineData {
+    const data = lanes();
+    return {
+      ...data,
+      duration_ms: 600_000,
+      deaths: [
+        { t_ms: 100_000, name: "Aaa", after_cutoff: false, ref: `${R}:death:1`, personals_ready: [] },
+        { t_ms: 102_000, name: "Bbb", after_cutoff: false, ref: `${R}:death:2`, personals_ready: [] },
+      ],
+      cooldowns: [
+        cast({ t_ms: 10_000, spell_id: 1, caster: "Aaa" }),
+        cast({ t_ms: 14_000, spell_id: 2, caster: "Bbb" }),
+        cast({ t_ms: 0, spell_id: 3, category: "offensive", target: "personal", end_ms: 20_000 }),
+      ],
+      windows: [],
+      burns: [],
+    };
+  }
+
+  it("returns the model itself at the whole pull", () => {
+    const model = buildTimeline(crowded());
+    expect(zoomModel(model, 600_000, 1)).toBe(model);
+  });
+
+  it("packs casts, labels and deaths again for the zoom, on copies", () => {
+    const model = buildTimeline(crowded());
+    expect(model.raid.map((c) => [c.row, c.showText])).toEqual([
+      [0, true],
+      [1, true],
+    ]);
+    expect(model.deathRows).toBe(2);
+
+    const zoomed = zoomModel(model, 600_000, 20);
+    expect(zoomed.raid.map((c) => [c.row, c.showText])).toEqual([
+      [0, true],
+      [0, true],
+    ]);
+    expect(zoomed.raidRows).toBe(1);
+    expect(zoomed.deathRows).toBe(1);
+    // The model given is unchanged, and the zoomed one's lists point at the same copies.
+    expect(model.raid.map((c) => c.row)).toEqual([0, 1]);
+    expect(zoomed.ordered.find((m) => m.id === zoomed.raid[1]!.id)).toBe(zoomed.raid[1]);
+    expect(zoomed.cooldowns.find((m) => m.id === zoomed.raid[1]!.id)).toBe(zoomed.raid[1]);
+  });
+
+  it("slices the density strip finer when zoomed", () => {
+    const model = buildTimeline(crowded());
+    expect(model.density.counts).toHaveLength(120);
+    expect(zoomModel(model, 600_000, 4).density.counts).toHaveLength(480);
   });
 });

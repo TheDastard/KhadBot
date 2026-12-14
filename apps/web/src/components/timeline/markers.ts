@@ -15,6 +15,9 @@
 // Windows, deaths and burn windows carry the availability lists from the payload (ready and not used, held, spent
 // before): `readyCount` and `heldCount` count only the findings, never the `prompt` items, which are questions.
 //
+// Rows, labels, stacked deaths and the density strip are laid out for the narrowest track; `zoomModel` lays them out
+// again for a track zoomed in (the chart's mouse-wheel zoom), on copies of the markers it changes.
+//
 // Each cast in the payload is one use: the API drops the second row WarcraftLogs logs for some casts on another player
 // (Power Infusion, on the target and then on the caster), so nothing here merges casts.
 
@@ -230,9 +233,15 @@ export function assignDeathRows(times: readonly number[], gapMs: number, maxRows
 
 /**
  * The track is at least 600 px (the chart's 760 px minimum less the lane labels). Widths in px become fractions of
- * the pull at that width, so what doesn't touch there touches nowhere.
+ * the pull at that width, so what doesn't touch there touches nowhere. Zoomed `zoom` times, the track is at least
+ * `zoom` × 600 px, so a pixel is that much less time (`msPerPx`).
  */
 export const TRACK_MIN_PX = 600;
+
+/** Milliseconds per pixel at the narrowest track, zoomed `zoom` times. */
+export function msPerPx(durationMs: number, zoom = 1): number {
+  return durationMs / (TRACK_MIN_PX * Math.max(1, zoom));
+}
 /** A death marker is 8 px wide. */
 export const DEATH_GAP_FRACTION = 8 / TRACK_MIN_PX;
 /** The most rows the death lane grows to; a crowd past this shares rows, still reached by the arrow keys. */
@@ -255,10 +264,10 @@ export function castText(c: Pick<CooldownMark, "group" | "caster" | "recipient" 
 }
 
 /** Where a packed cast's icon, tail and label end, ms: the label follows the tail, or the icon when it is longer. */
-export function castExtentEnd(c: CooldownMark, durationMs: number): number {
-  const msPerPx = durationMs / TRACK_MIN_PX;
-  const tail = Math.max(c.endMs, c.tMs + CAST_ICON_PX * msPerPx);
-  return tail + (LABEL_PAD_PX + castText(c).length * LABEL_CHAR_PX) * msPerPx;
+export function castExtentEnd(c: CooldownMark, durationMs: number, zoom = 1): number {
+  const perPx = msPerPx(durationMs, zoom);
+  const tail = Math.max(c.endMs, c.tMs + CAST_ICON_PX * perPx);
+  return tail + (LABEL_PAD_PX + castText(c).length * LABEL_CHAR_PX) * perPx;
 }
 
 // ---------------------------------------------------------------------------
@@ -325,24 +334,30 @@ function castMark(c: CastIn, group: CastGroup, useN: number, useOf: number): Coo
  * icon, tail and text end before the next cast in the same row starts and before the pull ends, measured at the
  * narrowest track, so no two labels touch and none runs past the chart's right edge at any width.
  */
-export function fitLabels(marks: readonly CooldownMark[], durationMs: number): void {
+export function fitLabels(marks: readonly CooldownMark[], durationMs: number, zoom = 1): void {
   const nextInRow = new Map<number, number>();
   for (let i = marks.length - 1; i >= 0; i--) {
     const m = marks[i]!;
-    m.showText = castExtentEnd(m, durationMs) <= (nextInRow.get(m.row) ?? durationMs);
+    m.showText = castExtentEnd(m, durationMs, zoom) <= (nextInRow.get(m.row) ?? durationMs);
     nextInRow.set(m.row, m.tMs);
   }
 }
 
-function packLane(marks: CooldownMark[], durationMs: number): number {
+function packLane(marks: CooldownMark[], durationMs: number, zoom = 1): number {
   const rows = packRows(
-    marks.map((m) => ({ start: m.tMs, end: castExtentEnd(m, durationMs) })),
+    marks.map((m) => ({ start: m.tMs, end: castExtentEnd(m, durationMs, zoom) })),
     MAX_CAST_ROWS,
   );
   marks.forEach((m, i) => (m.row = rows[i]!));
-  fitLabels(marks, durationMs);
+  fitLabels(marks, durationMs, zoom);
   return Math.max(1, ...rows.map((r) => r + 1));
 }
+
+/** The density strip's slices: 120 across the pull, more when zoomed so a slice stays about 5 px wide. */
+export function densityBins(zoom = 1): number {
+  return Math.min(MAX_DENSITY_BINS, Math.round(120 * Math.max(1, zoom)));
+}
+const MAX_DENSITY_BINS = 4_800;
 
 // ---------------------------------------------------------------------------
 // The model
@@ -508,6 +523,53 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
     offensive,
     offensiveCasters,
     density: offensiveDensity(offensive, timeline.duration_ms),
+    personals,
+  };
+}
+
+/**
+ * The model laid out for a track zoomed `zoom` times: what depends on how much time a pixel is (the death lane's
+ * stacking, the packed cast lanes' rows, which casts have room for their text, the density strip's slices) is worked
+ * out again, on copies of the markers it changes, so the model given is never changed. At 1 it returns that model.
+ */
+export function zoomModel(model: TimelineModel, durationMs: number, zoom: number): TimelineModel {
+  if (zoom <= 1) return model;
+  const copies = new Map<string, Marker>();
+  const copy = <T extends DeathMark | CooldownMark>(m: T): T => {
+    const c = { ...m };
+    copies.set(m.id, c);
+    return c;
+  };
+  const deaths = model.deaths.map(copy);
+  const deathRowOf = assignDeathRows(
+    deaths.map((d) => d.tMs),
+    durationMs * DEATH_GAP_FRACTION / Math.max(1, zoom),
+    MAX_DEATH_ROWS,
+  );
+  deaths.forEach((d, i) => (d.row = deathRowOf[i]!));
+  const raid = model.raid.map(copy);
+  const externals = model.externals.map(copy);
+  const rez = model.rez.map(copy);
+  const personals = new Map<string, CooldownMark[]>();
+  for (const [player, list] of model.personals) {
+    const marks = list.map(copy);
+    fitLabels(marks, durationMs, zoom);
+    personals.set(player, marks);
+  }
+  const swap = <T extends Marker>(m: T): T => (copies.get(m.id) as T | undefined) ?? m;
+  return {
+    ...model,
+    ordered: model.ordered.map(swap),
+    deaths,
+    deathRows: Math.max(1, ...deathRowOf.map((r) => r + 1)),
+    cooldowns: model.cooldowns.map(swap),
+    raid,
+    raidRows: packLane(raid, durationMs, zoom),
+    externals,
+    externalRows: packLane(externals, durationMs, zoom),
+    rez,
+    rezRows: packLane(rez, durationMs, zoom),
+    density: offensiveDensity(model.offensive, durationMs, densityBins(zoom)),
     personals,
   };
 }
