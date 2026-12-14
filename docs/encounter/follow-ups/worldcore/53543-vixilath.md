@@ -62,6 +62,10 @@ Eruption 13, Cosmic Collision 9, Voidclaw Slam 7, The Oracle's Berserk 6, Volati
   NPC. His retreat health is unresolved in the journal; the logs show him leaving 18 to 27 s after Whispers of
   Fate begins (8 of 16 visits, 2 just after a Berserk), and Berserk (26662, a generic ID) 24.6 to 25.7 s after it
   on 6. If Vixilath has a hard enrage under 26662, `oracle_berserk` counts it too.
+- **Void Shell and the `oracle_visit` burn window.** The window runs from Void Shell (1327373) to the last Whispers
+  of Fate pulse. What breaks the nigh-indestructible shell (a Colossal Titanshell, a Realmbreaker Round, or
+  nothing) is unknown; if a shot does, the real window starts at a firing the logs don't mark, and offensives
+  spent before it are wasted. Confirm with a guide or a Mythic kill.
 - **Cosmic Threads** charges every hit (`any_hit`); 14 of 68 hit one tank. Check whether tanks can avoid them.
 - **Omega Beam frontal on Mythic**: pull 50 charges 14 players hit beside a living tank; check for a turning beam.
 - **Cosmic Collision** keeps `soak_count_lt: 10` for 20 players: 6 of 7 lethal impacts were shared by 8 or fewer,

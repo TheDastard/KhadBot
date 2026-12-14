@@ -28,7 +28,7 @@ encounter_id: 53543
 # WCL's PTR encounter ID; the journal gives 3543, likely the live ID (follow-ups, raid-wide).
 name: Vixilath
 zone: {id: 60, name: "The Worldcore (PTR)"}
-file_version: 1
+file_version: 2
 
 # One stage: neither the journal nor WarcraftLogs lists any. Vixilath runs one loop from the pull: Unstable
 # Energy at 7 s, Voidclaw Slam at 9 s and every 20 s, Cosmic Collision at 22 s and every 42 s, Unstable
@@ -421,6 +421,22 @@ damage_windows:
     ability_ids: [1327510]
     cluster_window_ms: 4000
     expected_defensive_cooldowns: 1
+
+burn_windows:
+  - id: oracle_visit
+    name: "The Oracle's visit"
+    # Each visit The Oracle has to be driven off (to a health the journal leaves unresolved) or he goes berserk
+    # (26662, oracle_berserk above) about 25 s after his Whispers aura begins, multiplying the raid-wide pulses.
+    # The markers are his Void Shell cast (1327373, 23.0 s and about 191 s) and Whispers of Fate's pulses on players
+    # (1327502), which start 7.9 to 8.8 s after the cast and come every 3 s, so a 10 s gap joins the cast to its
+    # pulses and keeps one visit as one occurrence; visits are about 145 s apart. The target is The Oracle, an add.
+    # Void Shell is called nigh-indestructible damage reduction, and what breaks it (a Colossal Titanshell, a
+    # Realmbreaker Round, or nothing) is open: if a shot breaks it, the real window starts at a firing the logs
+    # don't mark (follow-ups). No phases: The Oracle is a plain NPC. Critical: Berserk when he is not driven off.
+    difficulties: [mythic]
+    stakes: critical
+    ability_ids: [1327373, 1327502]
+    cluster_window_ms: 10000
 
 ignored_abilities:
   - {ability_id: 1, name: Melee, difficulties: [heroic, mythic]}   # Vixilath on the tanks, Burrowers on their targets
