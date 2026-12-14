@@ -20,7 +20,7 @@ encounter_id: 53540
 # WCL's PTR encounter ID; the journal gives 3540, likely the live ID (follow-ups, raid-wide).
 name: Azhemoth
 zone: {id: 60, name: "The Worldcore (PTR)"}
-file_version: 1
+file_version: 2
 
 # WarcraftLogs reports no phases for this encounter yet. Stage one is a 32 s loop (Bonecrumble Slam at 5 s,
 # Earthfracture Stomp 12 s, Crystalline Sling 24 s, Rupturing Spikes 28 s), run three times; then
@@ -342,6 +342,22 @@ damage_windows:
     ability_ids: [1315457]
     cluster_window_ms: 5000
     expected_defensive_cooldowns: 1
+
+burn_windows:
+  - id: crumbled_azerite
+    name: Crumbled Azerite
+    # Shattering Descent breaks the adds' crust into Crumbled Azerite, whose shards surge into players and raise
+    # their damage and healing done for the stretch (journal), so the raid deals more damage, not the boss takes
+    # more. The markers are the Descent's landing cast (1311563) and Crumbled Azerite's ticks on players (1315457).
+    # The first tick lands 3.3 to 7.0 s after the landing (7.0 s on Heroic fight 7), the ticks are at most 3.3 s
+    # apart, and Descents at least 152 s, so an 8 s gap keeps one Descent as one occurrence. A Descent that wipes
+    # the raid leaves the landing alone, an occurrence of one instant (Heroic fight 4). No phases: the Heroic report
+    # flags no boss. Optimal: no enrage timer is known, so a missed stretch slows the kill without wiping it
+    # (follow-ups).
+    difficulties: [heroic, mythic]
+    stakes: optimal
+    ability_ids: [1311563, 1315457]
+    cluster_window_ms: 8000
 
 ignored_abilities:
   - {ability_id: 1, name: Melee, difficulties: [heroic, mythic]}   # Azhemoth on the tanks, Shardlings on fixated players; Mythic adds the geodes

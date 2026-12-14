@@ -28,6 +28,9 @@ Rupturing Spikes eruption 7 (all on the kill), Radiant Blast 3 (0).
 - **Damage windows.** `expected_defensive_cooldowns: 1` on Crystalline Rebound and Crumbled Azerite is a guess.
   Earthfracture Stomp, the largest damage source, ticks every 3 s for 30 s with Stomps 32 s apart, so it never
   forms a separate window occurrence.
+- **Enrage timing.** No enrage timer is known (the kills ended at 367 s Heroic and 408 s Mythic, the longest wipe at
+  458 s), so the `crumbled_azerite` burn window is `optimal`. Confirm the enrage from a guide or a long pull; a tight
+  one would make the stretches critical.
 - **Unseen in the Heroic logs**: the adds' buffs, since this report fetched friendly Buffs only; Crystalized Crust
   (1309281) never appears. Shardling bleeds have no rule: nearly every fixated player gets Jagged Fists, never past 3.
 
