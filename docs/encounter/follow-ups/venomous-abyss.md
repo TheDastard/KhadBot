@@ -113,6 +113,9 @@ kill) and eleven Mythic pulls of one raid (one kill).
 - **Confirm** the intermission starting on Ritual of Awakening (WCL's transition is 23 s later on Heroic, 21.4 to
   21.5 on Normal and Mythic). No rule yet for Latent Cultist emergence, Essence Rend placement (positions) or
   Corpse Blight stacks.
+- **Uncoiling race burn window** is Heroic and Mythic only: Uncoiled Rage never happened on Normal. Add Normal once a
+  Normal log shows the enrage. The Drowned Echo window judges the whole raid's held offensives, though only the
+  team in the well can reach the Echo.
 
 ## Entombed Sentinels (3445), Heroic, Normal, Mythic
 

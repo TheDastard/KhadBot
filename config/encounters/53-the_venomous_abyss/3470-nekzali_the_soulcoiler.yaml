@@ -24,7 +24,7 @@
 encounter_id: 3470
 name: Nek'zali the Soulcoiler
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 4
+file_version: 5
 
 # WarcraftLogs reports three phases for this encounter (phase IDs 1-3). Its intermission transition lands
 # 23 s after Nek'zali retreats to the well at 50% health and casts Ritual of Awakening (22.9 to 23.0 s in
@@ -529,6 +529,37 @@ damage_windows:
     ability_ids: [1292034]
     cluster_window_ms: 3000
     expected_defensive_cooldowns: 1
+
+burn_windows:
+  - id: uncoiling_race
+    name: Uncoiling race
+    # Stage Two is a race: Uncoiling fills Nek'zali's energy, and at full energy Uncoiled Rage (1284034) gives her
+    # 500% damage and 150% attack speed. Uncoiling's own aura (1290003) is a 5 s buff at the start of the stage, so
+    # the markers are the Uncoiling raid ticks (1292315), every 0.9 s from 3.4 s into the stage to her death, kept to
+    # Stage Two; gaps inside it stay under 1 s, so a 5 s gap keeps the stage as one occurrence. Her energy also
+    # comes from Soulcoil Rites (Invokes, Amani reaching the well), so the deadline is not a fixed time: two Mythic
+    # wipes met Uncoiled Rage 6 s into the stage. Critical: missing the window wipes the raid directly, since the
+    # enraged boss kills it. Heroic and Mythic only, like uncoiled_rage: it never happened on Normal (follow-ups).
+    difficulties: [heroic, mythic]
+    stakes: critical
+    ability_ids: [1292315]
+    cluster_window_ms: 5000
+    phases: [p2]
+
+  - id: drowned_echo
+    name: Drowned Echo
+    # Mythic: each Drowned Echo in the well has to die before Grasping Depths' stacks and pull overwhelm the raid
+    # (grasping_depths above). The Soulcoil Well (NPC 266756) carries Grasping Depths (1293212) as a buff for
+    # exactly the Echo's life, with an apply and a remove, so its span is the window: from the Echo's arrival, 1 s
+    # before the first tick, to its death, or to the intermission, which cuts one short. Echoes come 6.9 s or more
+    # apart, so a 6 s gap never joins two. Only the
+    # team in the well can damage the Echo, so the held offensives listed cover the whole raid. Optimal: an Echo
+    # left alive ramps the raid damage, but the kills lived through Echoes of up to 49 s.
+    difficulties: [mythic]
+    stakes: optimal
+    aura_ids: [1293212]
+    npc_game_id: 266756
+    cluster_window_ms: 6000
 
 ignored_abilities:
   - {ability_id: 1, name: Melee, difficulties: [normal, heroic, mythic]}  # boss on the tanks, Echoes and Amani
