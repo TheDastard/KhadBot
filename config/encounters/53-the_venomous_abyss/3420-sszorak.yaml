@@ -17,7 +17,7 @@
 encounter_id: 3420
 name: Sszorak
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 2
+file_version: 3
 
 # The fight is one loop: Apex Predator (two Ravage, two Mutilate and a Tempest in a random order), Venomous
 # Surge and Raging Crosswinds, twice, then the intermission at 100 energy, when Sszorak casts Dig In and the
@@ -392,6 +392,19 @@ damage_windows:
     ability_ids: [1306120]
     cluster_window_ms: 3000
     expected_defensive_cooldowns: 1
+
+burn_windows:
+  - id: dig_in
+    name: Dig In
+    # Sszorak hunkers down through each Howling Maelstrom and takes increased damage while Dig In lasts. Dig In
+    # (1286033) is an enemy buff on Sszorak with an apply and a remove each intermission, so its span is the
+    # window: 25 s from the Dig In cast, the same stretch as WarcraftLogs' phase 2. Intermissions are over 100 s
+    # apart, so a 5 s gap never joins two. Optimal: his enrage (Unbound Ferocity, Mythic) comes from energy when
+    # the raid misses a Serpent's Fury charge, not from time, so a missed Dig In only makes the kill longer.
+    difficulties: [heroic, normal, mythic]
+    stakes: optimal
+    aura_ids: [1286033]
+    cluster_window_ms: 5000
 
 ignored_abilities:
   # Normal has no Falling rows. 1287177 is an environment row for 0 damage, once in RzFgvG7xV1AHLXh6 fight 8.
