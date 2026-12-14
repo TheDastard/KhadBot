@@ -2,7 +2,7 @@
 //
 // One renderer per evidence kind, from the canvas's "Context panel, every ref kind" artboard: the death moment, the
 // mechanic card, a cooldown use, a damage window's coverage and what was ready at it, a burn window's
-// offensives (used, held, spent before), an event row and the pull summary, plus the plan, error
+// stakes and offensives (used, held, spent before), an event row and the pull summary, plus the plan, error
 // and loading views. The mechanic card is the mechanic's drill-down: what it is (description, abilities as Wowhead
 // links), how it is judged (the failure rule in plain words), how it went (tiles, failures by player, each cluster
 // with its blame context) and what it cost (the deaths in its window). Opened at a cluster (`?c=`, which a timeline
@@ -20,8 +20,12 @@ import {
   AskMark,
   KNOWN_BY_TEXT,
   ReadyMark,
+  STAKES_TEXT,
+  STAKES_WHY,
   castAtText,
   exactSpent,
+  heldIsFinding,
+  heldText,
   promptSpent,
   secondsBefore,
 } from "@/components/shared/availability";
@@ -515,24 +519,29 @@ function Known({ by }: { by: ReadyItem["known_by"] }) {
   return <span className="text-right text-xs whitespace-nowrap text-mut">{KNOWN_BY_TEXT[by]}</span>;
 }
 
-/** Cooldowns a player had ready and did not use (or held): player, spell, how they know it. */
+/**
+ * Cooldowns a player had ready and did not use (or held): player, spell, how they know it. Findings by default; with
+ * `ask` they are questions (held through an optimal burn window): the dashed "?" and muted rows.
+ */
 export function ReadyList({
   title,
   why,
   items,
   code,
   name,
+  ask = false,
 }: {
   title: string;
   why: string;
   items: readonly ReadyItem[];
   code: string;
   name: string;
+  ask?: boolean;
 }) {
   return (
-    <ListSection title={title} count={items.length} why={why} mark={<ReadyMark />} name={name}>
+    <ListSection title={title} count={items.length} why={why} mark={ask ? <AskMark /> : <ReadyMark />} name={name}>
       {items.map((r) => (
-        <ListRow key={`${r.player}:${r.spell_id}`} columns={PLAYER_ROW}>
+        <ListRow key={`${r.player}:${r.spell_id}`} columns={PLAYER_ROW} muted={ask}>
           <PlayerName name={r.player} code={code} className="truncate" />
           <span className="min-w-0">
             <AbilityName spellId={spellIdOf(r.spell_id)} name={r.spell_name} />
@@ -702,6 +711,8 @@ export function BurnView({ record: b, evidenceRef, code, names }: ViewProps<"bur
   const held = b.held ?? [];
   const spent = b.spent_before ?? [];
   const name = names.burn(b.burn_id);
+  const finding = heldIsFinding(b.stakes);
+  const heldWords = heldText(b.stakes, held.length);
   return (
     <PanelLayout kind="burn" evidenceRef={evidenceRef} title={`${name} · ${b.occurrence}`}>
       <div className="flex flex-wrap gap-1.5">
@@ -709,20 +720,31 @@ export function BurnView({ record: b, evidenceRef, code, names }: ViewProps<"bur
           {formatClockTenths(b.start_ms)} – {formatClockTenths(b.end_ms)}
         </Tag>
         <Tag>{((b.end_ms - b.start_ms) / 1000).toFixed(1)} s</Tag>
-        <Tag tone={held.length ? "warn" : "plain"}>{held.length ? `${held.length} held` : "None held"}</Tag>
+        <Tag>{STAKES_TEXT[b.stakes]} window</Tag>
+        <Tag tone={held.length && finding ? "warn" : "plain"}>
+          {heldWords.charAt(0).toUpperCase() + heldWords.slice(1)}
+        </Tag>
       </div>
+      <span className="text-xs text-mut" data-stakes={b.stakes}>
+        {STAKES_WHY[b.stakes]}
+      </span>
       <Rows>
         <Row label="Offensive cooldowns used">{used.length}</Row>
-        <Row label="Held">{held.length}</Row>
+        <Row label="Held">{finding ? held.length : 0}</Row>
         <Row label="On cooldown from a cast before">{exactSpent(spent).length}</Row>
-        <Row label="To check">{promptSpent(spent).length}</Row>
+        <Row label="To check">{promptSpent(spent).length + (finding ? 0 : held.length)}</Row>
       </Rows>
       <ReadyList
-        title="Held"
-        why="Offensives ready for the whole window, their player alive throughout, not cast in it."
+        title={finding ? "Held" : "To check: held"}
+        why={
+          finding
+            ? "Offensives ready for the whole window, their player alive throughout, not cast in it."
+            : "Questions, not failures: offensives ready for the whole window and not cast in it, which the window's stakes leave room for."
+        }
         items={held}
         code={code}
-        name="held"
+        name={finding ? "held" : "held-to-check"}
+        ask={!finding}
       />
       <SpentLists
         items={spent}

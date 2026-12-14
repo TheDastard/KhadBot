@@ -60,14 +60,19 @@ what you need; spend your budget on the logs and judgement.
    the templates: a header comment (boss, PTR build, report and fights, pull counts, furthest progress, pointer to
    its follow-ups heading, that WCL IDs differ from journal IDs), phases (only those the logs show), mechanics
    (kind, severity, failure rule, blame where one player's mistake costs the raid), damage windows with
-   `expected_defensive_cooldowns`, burn windows (a stretch to spend offensive cooldowns in, marked by an
-   ability's hits or enemy casts) only where the logs show one, and ignored abilities where needed. Look for a
-   burn window where the journal describes (A) a prolonged stretch of increased damage taken by the boss, or (B)
-   a damage check: damage that must land in time or the boss heals, wipes the raid or casts a devastating
-   mechanic. Use only rule kinds the format supports today. Every entry is `verified: false` and lists
-   `difficulties: [<difficulty>]` only. Use the journal's role notes and icon flags to decide which mechanics are
-   failures and how severe; where journal and logs disagree, the
-   logs win and you add a follow-up. Mythic-only journal abilities get no entry. A value you can't establish is
+   `expected_defensive_cooldowns`, burn windows (a stretch to spend offensive cooldowns in) only where the logs
+   show one, and ignored abilities where needed. Look for a burn window where the journal describes (A) a
+   prolonged stretch of increased damage taken by the boss, (B) a damage check: damage that must land in time, on
+   the boss or on adds, or the boss heals, wipes the raid or casts a devastating mechanic, or (C) a stretch of
+   increased damage dealt by the raid. An execute that exists only on kills is not one. Mark it by its aura
+   (`aura_ids`) when the aura's apply and remove rows are stored, else by hits or enemy casts already in the file.
+   Give each one `stakes` and name the ground in its comment: `critical` if missing it wipes the raid directly, or
+   if it is the fight's dedicated burn against an enrage too tight to miss it; `optimal` if the enrage leaves
+   room. Check the enrage timer (journal, the longest pulls, the kill's length) before calling one `optimal`
+   (`docs/encounter/analysis-rules.md`, "Burn windows"). Use only rule kinds the format supports today. Every
+   entry is `verified: false` and lists `difficulties: [<difficulty>]` only. Use the journal's role notes and icon
+   flags to decide which mechanics are failures and how severe; where journal and logs disagree, the logs win and
+   you add a follow-up. Mythic-only journal abilities get no entry. A value you can't establish is
    `null` with `verified: false`, or left out with a follow-up, never a guess written as fact. Comment your evidence
    (counts over these pulls).
 3. **Measure.** Annotate and digest every pull (`digest <code> <fight> --json`). Check each failure rule's count is

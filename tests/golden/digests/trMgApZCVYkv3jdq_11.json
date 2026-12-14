@@ -286,6 +286,7 @@
       ],
       "ref": "ev:trMgApZCVYkv3jdq:11:burn:venomous_heart:1",
       "spent_before": [],
+      "stakes": "critical",
       "start_ms": 135547
     }
   ],
@@ -1641,13 +1642,13 @@
     "cooldown_builds_hash": "ad189890d30f",
     "cutoff_fraction": "0.5",
     "defensive_cooldowns_hash": "14555dc29384",
-    "encfile_hash": "db62a98b5028",
+    "encfile_hash": "86bb3f4f933a",
     "events_hash": "d1f77edb3603eb48954aa44d57f4bb5c99ad7e06584e34e5e7fd082df947a605",
     "friendly_damage_hash": "9937b022415a",
     "offensive_cooldowns_hash": "e255ab1ed57c",
     "positions_hash": "9ce1e6be7cb77215bb75b1a30bd4386db9d8f3a6693b91f124ee5948371bf778",
     "pull_hash": "e87b8fcdb6a3be6d",
-    "records_version": "5",
+    "records_version": "6",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "trMgApZCVYkv3jdq:11",

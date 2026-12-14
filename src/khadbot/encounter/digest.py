@@ -69,7 +69,7 @@ from khadbot.encounter.store import EventStore, StoredPull
 # Bump when analysis or record-building code changes what PullRecords or the digest hold for the same inputs
 # (anything under encounter/analysis/, build_pull_records, caps, record models). It joins ``produced_from``, so
 # the in-process records key and every cached finding miss. Annotation code has ANNOTATION_VERSION instead.
-RECORDS_VERSION = 5
+RECORDS_VERSION = 6
 
 DEATH_CAP = 10
 MECHANIC_CAP = 8
@@ -83,8 +83,8 @@ OFFENSIVE_COOLDOWN_CAP = 15
 UTILITY_COOLDOWN_CAP = 1
 UNREGISTERED_CAP = 5
 # The COOLDOWN AVAILABILITY section (``_render_availability``): at most this many window, death and burn-window
-# lines, and this many names per list on a line, the rest counted as "+N more". Uncovered windows and deaths before
-# the cutoff come first; query_deaths and cooldown_timeline list everything.
+# lines, and this many names per list on a line, the rest counted as "+N more". Uncovered windows, deaths before
+# the cutoff and critical burn windows come first; query_deaths and cooldown_timeline list everything.
 AVAILABILITY_WINDOW_CAP = 6
 AVAILABILITY_DEATH_CAP = 4
 AVAILABILITY_BURN_CAP = 4
@@ -494,12 +494,12 @@ def _render_availability(d: PullDigest) -> list[str]:
     """
     The COOLDOWN AVAILABILITY section: per damage window the raid and external defensives ready and unused and those
     spent before it, per death the personal defensives ready and unused, per burn window the offensives held and
-    spent before it. Capped by the ``AVAILABILITY_*`` caps; nothing when there is nothing to list.
+    spent before it (held through a critical window a miss, through an optimal one a ``?`` prompt). Capped by the ``AVAILABILITY_*`` caps; nothing when there is nothing to list.
     """
     windows = [w for w in d.coverage_windows if w.ready_unused or w.spent_before]
     windows = sorted(windows, key=lambda w: (w.covered, w.t_ms))[:AVAILABILITY_WINDOW_CAP]
     deaths = [x for x in sorted(d.deaths, key=lambda x: (x.after_cutoff, x.t_ms)) if x.personals_ready]
-    burns = d.burn_windows[:AVAILABILITY_BURN_CAP]
+    burns = sorted(d.burn_windows, key=lambda b: (b.stakes != "critical", b.start_ms))[:AVAILABILITY_BURN_CAP]
     if not (windows or deaths or burns):
         return []
     lines = ["COOLDOWN AVAILABILITY (? marks a prompt: a question for the reviewer, never a failure)"]
@@ -513,13 +513,16 @@ def _render_availability(d: PullDigest) -> list[str]:
     for x in deaths[:AVAILABILITY_DEATH_CAP]:
         ready = _names([c.spell_name for c in x.personals_ready])
         lines.append(f"- [{x.ref}] {_s(x.t_ms)} {x.name} died, personals ready: {ready}")
-    for b in burns:
+    for b in sorted(burns, key=lambda b: b.start_ms):
         parts = [f"{len(b.offensives_used)} offensives used"]
         if b.held:
-            parts.append("held: " + _names([f"{x.player} {x.spell_name}" for x in b.held]))
+            # Held through a critical window is a missed use; through an optimal one, a prompt.
+            label = "held, missed:" if b.stakes == "critical" else "held?:"
+            parts.append(f"{label} " + _names([f"{x.player} {x.spell_name}" for x in b.held]))
         if b.spent_before:
             parts.append(_spent_clause(b.spent_before))
-        lines.append(f"- [{b.ref}] {b.burn_id} #{b.occurrence} {_s(b.start_ms)}-{_s(b.end_ms)}: " + "; ".join(parts))
+        span = f"{b.burn_id} #{b.occurrence} ({b.stakes}) {_s(b.start_ms)}-{_s(b.end_ms)}"
+        lines.append(f"- [{b.ref}] {span}: " + "; ".join(parts))
     return lines
 
 

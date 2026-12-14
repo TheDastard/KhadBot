@@ -6,9 +6,37 @@
 // missed window and a death. A spent-before item is `exact` (the build's shortest cooldown proves it was down) or a
 // `prompt`: a proc could have brought it back, so it is asked as a question in its own muted "To check" group, marked
 // with a dashed "?", and never counted with the findings.
+//
+// A burn window's `stakes` decides what a held offensive is. Through a `critical` window (missing it wipes the raid)
+// it is a missed use, a finding with the warn square; through an `optimal` one (using it eases or shortens the fight)
+// it is a question, shown like a prompt: muted, under "To check", with the dashed "?", never counted as held.
+
+import type { Schema } from "@khadbot/api-client";
 
 import { formatClockTenths } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+export type Stakes = Schema<"BurnMarker">["stakes"];
+
+/** A burn window's stakes in words: "Critical" or "Optimal". */
+export const STAKES_TEXT: Record<Stakes, string> = { critical: "Critical", optimal: "Optimal" };
+
+/** What the stakes mean for an offensive held through the window. */
+export const STAKES_WHY: Record<Stakes, string> = {
+  critical: "Missing this window wipes the raid, so an offensive held through it is a missed use.",
+  optimal: "Using this window eases or shortens the fight, so an offensive held through it is a question, not a failure.",
+};
+
+/** Whether a held offensive is a finding (a critical window) rather than a question (an optimal one). */
+export function heldIsFinding(stakes: Stakes): boolean {
+  return stakes === "critical";
+}
+
+/** The held count in words: "2 held" through a critical window, "2 to check" through an optimal one, "none held". */
+export function heldText(stakes: Stakes, count: number): string {
+  if (!count) return "none held";
+  return heldIsFinding(stakes) ? `${count} held` : `${count} to check`;
+}
 
 /** How the player knows the spell (`known_by`), in words. */
 export const KNOWN_BY_TEXT: Record<"cast" | "talent" | "baseline", string> = {

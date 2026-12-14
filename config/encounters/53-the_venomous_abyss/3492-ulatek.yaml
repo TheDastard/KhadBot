@@ -17,7 +17,7 @@
 encounter_id: 3492
 name: Ula'tek
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 7
+file_version: 8
 
 # WarcraftLogs reports phase transitions for this encounter (phase IDs 1-4). Mythic reaches stage two at
 # 174.0 s, the intermission at 318.9 s and stage three at 372.1 to 374.0 s (339.6 s in the kill).
@@ -705,8 +705,10 @@ burn_windows:
     # The Heart casts Venomous Heart (1299526) once per channel, 55 casts for 55 channels, and has no death in the
     # Threat data, so its lifetime has to come from the channel (docs/encounter/recorded-nights.md). The channel's
     # pulses (1307367) span its 20 s, about 4 s apart, so a 5 s gap keeps one channel as one occurrence, as the
-    # damage window above does.
+    # damage window above does. Critical: the heart phase is the fight's dedicated burn, light on mechanics, and
+    # Fury Unleashed (the enrage, 608.7 s on Mythic) leaves no room to miss one; the Mythic kill came at 601 s.
     difficulties: [heroic, normal, mythic]
+    stakes: critical
     ability_ids: [1307367]
     cluster_window_ms: 5000
 

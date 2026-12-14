@@ -151,7 +151,7 @@ type TimelineBody = {
   cooldowns: TimelineCast[];
   deaths: Array<{ ref: string; name: string; after_cutoff: boolean; personals_ready: unknown[] }>;
   windows: Array<{ ref: string; ready_unused: unknown[] }>;
-  burns: Array<{ ref: string; held: unknown[] }>;
+  burns: Array<{ ref: string; stakes: string; held: unknown[] }>;
 };
 
 async function timelineBody(page: import("@playwright/test").Page): Promise<TimelineBody> {
@@ -252,7 +252,9 @@ test("burn windows, ready counts and death caps match the timeline's availabilit
   await open(page);
   await expect(page.locator("[data-lane=burn]")).toHaveCount(body.burns.length);
   for (const b of body.burns) {
-    await expect(page.locator(`[data-marker="${b.ref}"]`)).toHaveAttribute("data-held", String(b.held.length));
+    // Only a critical window counts its holds; through an optimal one they are questions.
+    const held = b.stakes === "critical" ? b.held.length : 0;
+    await expect(page.locator(`[data-marker="${b.ref}"]`)).toHaveAttribute("data-held", String(held));
   }
   for (const w of body.windows) {
     const count = page.locator(`[data-marker="${w.ref}"] [data-ready]`);

@@ -21,7 +21,7 @@ encounter_id: 53542
 # WCL's PTR encounter ID; the journal gives 3542, likely the live ID (follow-ups, raid-wide).
 name: Forgewatcher Eccutus
 zone: {id: 60, name: "The Worldcore (PTR)"}
-file_version: 2
+file_version: 3
 
 # WarcraftLogs reports no phases for this encounter. The fight is a cycle of about 150 s: Celestial Static on
 # the raid, Titanic Matrices, Hammer of Conviction twice, the cycle's Titanforged Weapon, Lens Flare, then
@@ -357,7 +357,10 @@ burn_windows:
     # Forge Order as one occurrence. The window ends about 1 s before the buff comes off, and runs 14 to 17 s
     # instead of 35 s when beams reach the forge (Mythic fight 45; follow-ups). No phases: the Heroic report
     # flags no boss, so the forge_order phase never starts there and a phase limit would drop every occurrence.
+    # Critical: the third Forge Order crafts Val'denar Perfected, the enrage that wipes the raid, so the kill has
+    # to come within the first two windows.
     difficulties: [heroic, mythic]
+    stakes: critical
     ability_ids: [1321646, 1325522]
     cluster_window_ms: 3000
 

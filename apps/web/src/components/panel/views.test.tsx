@@ -344,6 +344,7 @@ describe("BurnView", () => {
     occurrence: 2,
     start_ms: 284_542,
     end_ms: 304_574,
+    stakes: "critical",
     offensives_used: [
       { player: "Dastard", spell_id: 114050, spell_name: "Ascendance", cast_ref: "ev:A:1:cd:114050:2", t_ms: 285_402 },
       { player: "Moombly", spell_id: 265187, spell_name: "Summon Demonic Tyrant", cast_ref: "ev:A:1:cd:265187:2", t_ms: 272_547 },
@@ -361,6 +362,20 @@ describe("BurnView", () => {
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Venomous Heart · 2");
     expect(document.body.textContent).toContain("4:44.5 – 5:04.6");
     expect(document.body.textContent).toContain("1 held");
+    expect(document.body.textContent).toContain("Critical window");
+    expect(document.body.textContent).toContain("Missing this window wipes the raid");
+  });
+
+  it("lists offensives held through an optimal window as questions", () => {
+    const optimal = { ...BURN, stakes: "optimal" as const };
+    renderIn(<BurnView record={optimal} evidenceRef={BURN.ref} code="A" fight={1} names={burnNames} />);
+    expect(document.body.textContent).toContain("Optimal window");
+    expect(document.body.textContent).toContain("1 to check");
+    expect(screen.queryByRole("region", { name: "Held" })).toBeNull();
+    const ask = screen.getByRole("region", { name: "To check: held" });
+    expect(ask.textContent).toContain("Metamorphosis");
+    expect(ask.querySelector("[data-ask-mark]")).not.toBeNull();
+    expect(ask.innerHTML).not.toMatch(/text-bad|bg-bad|text-warn/);
   });
 
   it("lists held, spent, to-check and used offensives, used in cast order from the start", () => {

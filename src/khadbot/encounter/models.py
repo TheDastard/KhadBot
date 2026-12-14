@@ -201,6 +201,10 @@ KnownBy = Literal["cast", "talent", "baseline"]
 # Whether "on cooldown" holds for every value the player's build allows (``exact``), or only without a proc or haste
 # reduction the log can't show (``prompt``: a question for the reviewer, never a failure).
 Certainty = Literal["exact", "prompt"]
+# What a burn window is worth (the encounter file's ``stakes``): ``critical`` when missing it wipes the raid, directly
+# or through an enrage that leaves no room to miss it, so an offensive held through it is a finding; ``optimal`` when
+# using it eases or shortens the fight, so a held offensive is a question for the reviewer.
+Stakes = Literal["critical", "optimal"]
 
 
 class ReadyCooldown(BaseModel):
@@ -362,14 +366,16 @@ class BurnWindowSpan(BaseModel):
     occurrence: int  # 1-based
     start_ms: int
     end_ms: int
+    stakes: Stakes  # the encounter file's, for the window
 
 
 class BurnWindowUse(BurnWindowSpan):
     """
     What a ``burn`` ref resolves to: one burn-window occurrence and the offensive cooldowns around it
     (``analysis/availability.py``). ``held``: personal and external offensives ready for the whole window, their
-    player alive throughout, not used in it. ``spent_before``: offensives on cooldown at ``start_ms`` because of a
-    cast before it.
+    player alive throughout, not used in it; a missed use when ``stakes`` is ``critical``, a question for the
+    reviewer when it is ``optimal``. ``spent_before``: offensives on cooldown at ``start_ms`` because of a cast
+    before it.
     """
 
     offensives_used: list[UsedCooldown] = Field(default_factory=list)

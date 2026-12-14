@@ -151,7 +151,7 @@ def test_resolve_every_kind(synth_data):
 def _install_burn(root, **extra) -> None:
     data = yaml.safe_load(SYNTH_ENCOUNTER_FILE.read_text(encoding="utf-8"))
     burn = {"id": "onslaught", "name": "Synth Onslaught", "difficulties": ["mythic"], "ability_ids": [900201]}
-    data["burn_windows"] = [{**burn, "cluster_window_ms": 3000, **extra}]
+    data["burn_windows"] = [{**burn, "stakes": "optimal", "cluster_window_ms": 3000, **extra}]
     install_synth_encounter(root, yaml.safe_dump(data, sort_keys=False))
 
 
@@ -170,6 +170,7 @@ def test_burn_refs_resolve_to_occurrence_spans(synth_data, synth_enc_root):
         "occurrence": 2,
         "start_ms": 44_999,
         "end_ms": 45_000,
+        "stakes": "optimal",
         "offensives_used": [],
         "held": [{"player": "Gammadps", "spell_id": 902002, "spell_name": "Synth Fury", "known_by": "talent"}],
         "spent_before": [

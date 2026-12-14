@@ -297,6 +297,7 @@
       ],
       "ref": "ev:H7z1fqDXjRTFnbtg:15:burn:venomous_heart:1",
       "spent_before": [],
+      "stakes": "critical",
       "start_ms": 135529
     },
     {
@@ -500,6 +501,7 @@
           "spell_name": "Bloodlust"
         }
       ],
+      "stakes": "critical",
       "start_ms": 284542
     },
     {
@@ -626,6 +628,7 @@
           "spell_name": "Incarnation: Chosen of Elune"
         }
       ],
+      "stakes": "critical",
       "start_ms": 573737
     }
   ],
@@ -2272,13 +2275,13 @@
     "cooldown_builds_hash": "ad189890d30f",
     "cutoff_fraction": "0.5",
     "defensive_cooldowns_hash": "14555dc29384",
-    "encfile_hash": "db62a98b5028",
+    "encfile_hash": "86bb3f4f933a",
     "events_hash": "0b9a1b58ea2cfb1a1ac1777199c3cdc6c6bd9c01d622b2ce68195c9fdbfbfcf9",
     "friendly_damage_hash": "9937b022415a",
     "offensive_cooldowns_hash": "e255ab1ed57c",
     "positions_hash": "1921deb4f0e8f222e5360e825427dbd3fc0c82aa38b524856b5e737c66720131",
     "pull_hash": "21ecef411be93cb9",
-    "records_version": "5",
+    "records_version": "6",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "H7z1fqDXjRTFnbtg:15",

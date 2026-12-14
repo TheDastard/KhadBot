@@ -168,6 +168,12 @@ def availability(rows, builds=PLAYER_BUILDS, duration_ms=600_000) -> Availabilit
     return Availability(a, ACTORS, builds, BUILDS, DEFENSIVE, OFFENSIVE)
 
 
+def burn_span(n, start, end, stakes) -> BurnWindowSpan:
+    return BurnWindowSpan(
+        ref=f"ev:TEST:1:burn:b:{n}", burn_id="b", occurrence=n, start_ms=start, end_ms=end, stakes=stakes
+    )
+
+
 # ===========================================================================
 # Recovery bounds and the charge replay
 # ===========================================================================
@@ -355,25 +361,22 @@ class TestRecords:
             death(118_000, HEALER),
         ]
         av = availability(rows)
-        (b,) = burn_availability(
-            av, [BurnWindowSpan(ref="ev:TEST:1:burn:b:1", burn_id="b", occurrence=1, start_ms=60_000, end_ms=80_000)]
-        )
+        (b,) = burn_availability(av, [burn_span(1, 60_000, 80_000, "critical")])
+        assert b.stakes == "critical"  # the window's stakes carry through to the record
         assert b.offensives_used == []
         # Gamma's Surge is ready and unused; Lust (a raid offensive) is never held; Tank's Rage is spent.
         assert [(x.player, x.spell_name) for x in b.held] == [("Gamma", "Surge")]
         assert [(x.player, x.spell_name, x.before_ms, x.certainty) for x in b.spent_before] == [
             ("Tank", "Rage", 50_000, "prompt")
         ]
-        (late,) = burn_availability(
-            av, [BurnWindowSpan(ref="ev:TEST:1:burn:b:2", burn_id="b", occurrence=2, start_ms=110_000, end_ms=125_000)]
-        )
+        (late,) = burn_availability(av, [burn_span(2, 110_000, 125_000, "optimal")])
+        assert late.stakes == "optimal"
         assert [(x.player, x.spell_name) for x in late.offensives_used] == [("Gamma", "Lust")]
         assert [(x.player, x.spell_name) for x in late.held] == [("Tank", "Rage"), ("Gamma", "Surge")]
 
     def test_a_player_who_dies_in_the_window_holds_nothing(self):
         av = availability([death(70_000, GAMMA)])
-        span = BurnWindowSpan(ref="ev:TEST:1:burn:b:1", burn_id="b", occurrence=1, start_ms=60_000, end_ms=80_000)
-        (b,) = burn_availability(av, [span])
+        (b,) = burn_availability(av, [burn_span(1, 60_000, 80_000, "optimal")])
         assert "Gamma" not in {x.player for x in b.held}
 
 

@@ -252,6 +252,7 @@ describe("MarkerTip availability cards", () => {
         occurrence: 2,
         start_ms: 40_000,
         end_ms: 60_000,
+        stakes: "critical",
         ref: `${R}:burn:heart:2`,
         offensives_used: [{ player: "Alpha", spell_id: 10060, spell_name: "Power Infusion", cast_ref: `${R}:cd:10060:1`, t_ms: 41_000 }],
         held: [{ player: "Bravo", spell_id: 191427, spell_name: "Metamorphosis", known_by: "baseline" }],
@@ -312,9 +313,21 @@ describe("MarkerTip availability cards", () => {
     const { container } = render(<MarkerTip marker={burn} code="A" context={{ phase: "Stage Two" }} />);
     expect(container.textContent).toContain("0:40.0 – 1:00.0 · 20.0 s · Stage Two");
     expect(container.textContent).toContain("1 offensive cooldown used in it");
+    expect(container.querySelector("[data-tip-stakes=critical]")!.textContent).toContain("Critical window");
     expect(container.querySelector("[data-tip-section=held]")!.textContent).toContain("Metamorphosis · Bravo");
     expect(container.querySelector("[data-tip-section=to-check]")!.textContent).toContain(
       "Was Avenging Wrath back when it opened? Kouw cast it 40.0 s before",
     );
+  });
+
+  it("ask about offensives held through an optimal burn window, never in the failure colours", () => {
+    const optimal = buildTimeline({ ...withLists, burns: [{ ...withLists.burns[0]!, stakes: "optimal" }] }).burns[0]!;
+    const { container } = render(<MarkerTip marker={optimal} code="A" />);
+    expect(container.querySelector("[data-tip-stakes=optimal]")!.textContent).toContain("Optimal window");
+    expect(container.querySelector("[data-tip-section=held]")).toBeNull();
+    const ask = container.querySelector("[data-tip-section=held-to-check]")!;
+    expect(ask.textContent).toContain("To check: held, ready the whole window · 1");
+    expect(ask.querySelector("[data-ask-mark]")).not.toBeNull();
+    expect(ask.outerHTML).not.toMatch(/text-bad|bg-bad|text-warn/);
   });
 });

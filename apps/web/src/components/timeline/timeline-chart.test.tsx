@@ -464,8 +464,9 @@ describe("TimelineChart availability", () => {
       },
     ],
     burns: [
-      { burn_id: "heart", name: "Venomous Heart", occurrence: 1, start_ms: 40_000, end_ms: 60_000, ref: `${R}:burn:heart:1`, offensives_used: [], held: [{ player: "Aaa", spell_id: 191427, spell_name: "Metamorphosis", known_by: "baseline" }], spent_before: [] },
-      { burn_id: "heart", name: "Venomous Heart", occurrence: 2, start_ms: 80_000, end_ms: 90_000, ref: `${R}:burn:heart:2`, offensives_used: [], held: [], spent_before: [] },
+      { burn_id: "heart", name: "Venomous Heart", occurrence: 1, start_ms: 40_000, end_ms: 60_000, stakes: "critical", ref: `${R}:burn:heart:1`, offensives_used: [], held: [{ player: "Aaa", spell_id: 191427, spell_name: "Metamorphosis", known_by: "baseline" }], spent_before: [] },
+      { burn_id: "heart", name: "Venomous Heart", occurrence: 2, start_ms: 80_000, end_ms: 90_000, stakes: "critical", ref: `${R}:burn:heart:2`, offensives_used: [], held: [], spent_before: [] },
+      { burn_id: "surge", name: "Surge", occurrence: 1, start_ms: 100_000, end_ms: 110_000, stakes: "optimal", ref: `${R}:burn:surge:1`, offensives_used: [], held: [{ player: "Aaa", spell_id: 191427, spell_name: "Metamorphosis", known_by: "baseline" }], spent_before: [] },
     ],
   };
 
@@ -502,7 +503,7 @@ describe("TimelineChart availability", () => {
   it("draws a labelled button per burn occurrence, saying how many were held", () => {
     const { onSelect } = draw();
     expect(screen.getByText("Burn windows")).toBeTruthy();
-    const first = screen.getByRole("button", { name: "Venomous Heart 1, 0:40.0 to 1:00.0, 1 held" });
+    const first = screen.getByRole("button", { name: "Venomous Heart 1, 0:40.0 to 1:00.0, critical, 1 held" });
     expect(first.getAttribute("data-text")).toBe("VH 1 · 1 held");
     expect(first.className).toContain("text-warn");
     const second = screen.getByRole("button", { name: /^Venomous Heart 2/ });
@@ -510,6 +511,16 @@ describe("TimelineChart availability", () => {
     expect(second.className).toContain("text-ok");
     fireEvent.click(first);
     expect(onSelect).toHaveBeenLastCalledWith(`${R}:burn:heart:1`);
+  });
+
+  it("shows holds through an optimal burn window as questions, muted and uncounted", () => {
+    draw();
+    const optimal = screen.getByRole("button", { name: "Surge 1, 1:40.0 to 1:50.0, optimal, 1 to check" });
+    expect(optimal.getAttribute("data-text")).toBe("Surge 1 · 1 to check");
+    expect(optimal.getAttribute("data-held")).toBe("0");
+    expect(optimal.getAttribute("data-stakes")).toBe("optimal");
+    expect(optimal.className).toContain("text-mut");
+    expect(optimal.className).not.toMatch(/text-warn|text-bad/);
   });
 
   it("counts a window's ready cooldowns on its button, not its questions", () => {

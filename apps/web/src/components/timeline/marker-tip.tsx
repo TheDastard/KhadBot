@@ -16,7 +16,8 @@
 // light card too: the window's time, phase and coverage (with any late raid defensive), then each list grouped by
 // spell, at most four spells a list and "and n more" (the detail window lists every item). `prompt` items go last,
 // under "To check", each asked as a question in muted text (shared/availability.tsx); they are never counted with
-// the findings. A window or death with nothing to list keeps the compact ink tooltip.
+// the findings. A burn window's card says its stakes; offensives held through an optimal window are questions too,
+// muted under "To check". A window or death with nothing to list keeps the compact ink tooltip.
 //
 // Player names take their class colour only on the light card (cooldowns, described mechanics, availability). The
 // compact ink tooltip (deaths, windows, mechanics without a description) inverts the theme, and the class colours,
@@ -30,8 +31,11 @@ import {
   AskMark,
   KNOWN_BY_TEXT,
   ReadyMark,
+  STAKES_TEXT,
+  STAKES_WHY,
   bySpell,
   exactSpent,
+  heldIsFinding,
   promptSpent,
   secondsBefore,
 } from "@/components/shared/availability";
@@ -341,13 +345,21 @@ function BurnCard({ m, code, context }: { m: BurnMark; code?: string; context?: 
           {formatClockTenths(m.tMs)} – {formatClockTenths(m.endMs)} · {((m.endMs - m.tMs) / 1000).toFixed(1)} s
           {context?.phase ? ` · ${context.phase}` : ""}
         </span>
+        <span data-tip-stakes={m.stakes}>
+          {STAKES_TEXT[m.stakes]} window: <span className="text-mut">{STAKES_WHY[m.stakes]}</span>
+        </span>
         <span>
           {m.used.length} offensive cooldown{m.used.length === 1 ? "" : "s"} used in it
         </span>
       </span>
-      {m.held.length ? (
+      {m.held.length && heldIsFinding(m.stakes) ? (
         <span className="flex flex-col gap-0.5 border-t border-line pt-1.5 text-xs" data-tip-section="held">
           <TipHeading mark={<ReadyMark />}>Held, ready the whole window · {m.held.length}</TipHeading>
+          <ReadyLines items={m.held} code={code} />
+        </span>
+      ) : m.held.length ? (
+        <span className="flex flex-col gap-0.5 border-t border-line pt-1.5 text-xs text-mut" data-tip-section="held-to-check">
+          <TipHeading mark={<AskMark />}>To check: held, ready the whole window · {m.held.length}</TipHeading>
           <ReadyLines items={m.held} code={code} />
         </span>
       ) : (

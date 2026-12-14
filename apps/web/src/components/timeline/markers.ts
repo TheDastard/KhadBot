@@ -13,7 +13,8 @@
 // them.
 //
 // Windows, deaths and burn windows carry the availability lists from the payload (ready and not used, held, spent
-// before): `readyCount` and `heldCount` count only the findings, never the `prompt` items, which are questions.
+// before): `readyCount` and `heldCount` count only the findings, never the `prompt` items, which are questions. A burn
+// window's label says its stakes and its held count, as questions ("2 to check") through an optimal window.
 //
 // Rows, labels, stacked deaths and the density strip are laid out for the narrowest track; `zoomModel` lays them out
 // again for a track zoomed in (the chart's mouse-wheel zoom), on copies of the markers it changes.
@@ -21,6 +22,7 @@
 // Each cast in the payload is one use: the API drops the second row WarcraftLogs logs for some casts on another player
 // (Power Infusion, on the target and then on the caster), so nothing here merges casts.
 
+import { heldText, STAKES_TEXT } from "@/components/shared/availability";
 import { formatClockTenths } from "@/lib/format";
 import { parseRef } from "@/lib/refs";
 
@@ -110,6 +112,8 @@ export interface BurnMark extends MarkerBase {
   name: string;
   short: string;
   occurrence: number;
+  /** What missing the window costs: through a critical one a held offensive is a finding, an optimal one a question. */
+  stakes: BurnIn["stakes"];
   /** Offensive casts whose effect covered part of the occurrence. */
   used: Used[];
   /** Offensives ready for the whole occurrence and not cast in it. */
@@ -480,7 +484,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
     .sort((a, b) => a.start_ms - b.start_ms || a.ref.localeCompare(b.ref))
     .map((b) => {
       const name = b.name ?? humanize(b.burn_id);
-      const held = b.held.length ? `${b.held.length} held` : "none held";
+      const held = `${STAKES_TEXT[b.stakes].toLowerCase()}, ${heldText(b.stakes, b.held.length)}`;
       return {
         id: b.ref,
         lane: "burn",
@@ -490,6 +494,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
         name,
         short: abbreviate(name),
         occurrence: b.occurrence,
+        stakes: b.stakes,
         used: b.offensives_used,
         held: b.held,
         spentBefore: b.spent_before,

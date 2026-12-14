@@ -15,7 +15,8 @@
 //
 // Burn windows (an encounter file's stretches to spend offensives in) get a row of their own right above the offensive
 // lane, as damage windows sit above raid defensives: one labelled button per occurrence ("VH 2 · 2 held"), warn-toned
-// when an offensive was held through it, and the occurrence shaded over that row and the offensive lane. A damage
+// when an offensive was held through a critical window, muted ("· 2 to check") through an optimal one, and the
+// occurrence shaded over that row and the offensive lane. A damage
 // window's button adds a muted "· n ready" (raid and external defensives ready and not used), and a death whose player
 // had a personal ready gets a warn cap above its bar. Questions (`prompt` items) never count in these numbers.
 //
@@ -80,6 +81,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { IconFallback } from "@/components/shared/ability-name";
+import { heldIsFinding, heldText } from "@/components/shared/availability";
 import { useImageFailed, useSpellIconUrls } from "@/components/shared/boss-art";
 import { MechanicIcon, MechanicTooltip, hasMechanicTip, type MechanicFacts } from "@/components/shared/mechanic-tip";
 import { PlayerName } from "@/components/shared/player-name";
@@ -1177,9 +1179,10 @@ const Legend = memo(function Legend({ burns }: { burns: boolean }) {
       {burns ? (
         <span className={item}>
           <span className="rounded-sm bg-warnt px-1.5 font-semibold text-warn shadow-[inset_0_0_0_1px_var(--warn)]">n held</span>
+          <span className="rounded-sm bg-s2 px-1.5 font-semibold text-mut">n to check</span>
           <span className="rounded-sm bg-okt px-1.5 font-semibold text-ok">none held</span>
           <span className="inline-block h-3.5 w-5 border-x border-warn bg-warn/10" />
-          Burn window: offensives ready the whole window and not cast are held
+          Burn window: offensives ready the whole window and not cast are held; through an optimal window, a question
         </span>
       ) : null}
       <span className={item}>
@@ -1586,20 +1589,25 @@ const WindowButton = memo(function WindowButton({ m, top, scale, actions }: Mark
   );
 });
 
-/** A burn window's button in its row: "VH 2 · 2 held" over the occurrence's span, warn-toned when something was held. */
+/**
+ * A burn window's button in its row over the occurrence's span: "VH 2 · 2 held", warn-toned, when an offensive was held
+ * through a critical window; "VH 2 · 2 to check", muted, through an optimal one, where a hold is a question.
+ */
 const BurnButton = memo(function BurnButton({ m, top, scale, actions }: MarkerProps<BurnMark>) {
   const { selected, button } = useMarkerButton(m, actions, "burn");
-  const held = m.held.length;
+  const count = m.held.length;
+  const held = heldIsFinding(m.stakes) ? count : 0;
   const spanPct = +(scale.toPct(Math.min(m.endMs, scale.durationMs)) - scale.toPct(m.tMs)).toFixed(3);
   return (
     <button
       {...button}
       data-held={held}
-      data-text={`${m.short} ${m.occurrence} · ${held ? `${held} held` : "none held"}`}
+      data-stakes={m.stakes}
+      data-text={`${m.short} ${m.occurrence} · ${heldText(m.stakes, count)}`}
       className={cn(
         "pointer-events-auto absolute flex h-4 items-center overflow-visible whitespace-nowrap rounded-sm border-0 px-1.5 py-0",
         "text-[11px] font-semibold after:content-[attr(data-text)]",
-        held ? "bg-warnt text-warn" : "bg-okt text-ok",
+        held ? "bg-warnt text-warn" : count ? "bg-s2 text-mut" : "bg-okt text-ok",
         FOCUS_RING,
         selected ? (held ? RING_ON_WARN : RING) : held && "shadow-[inset_0_0_0_1px_var(--warn)]",
       )}

@@ -34,12 +34,20 @@ anomaly, who a failure is charged to, how aggro and positions feed that, and whe
   `encfile_hash` only when set. `GET /v1/encounters/{id}/names` serves the resolved ID in `mechanic_info`, beside
   the abilities, kind, severity and `failure_summary`, the failure rule in plain words (one template per rule in
   `api/names.py`, after `failure-rules.md`).
-- **Burn windows.** `burn_windows` (optional) lists stretches of the fight to spend offensive cooldowns in. Two
-  kinds qualify: (A) a prolonged stretch where the boss takes increased damage, and (B) a damage check, where a
-  set amount of damage must land in time or the boss heals, wipes the raid or casts a devastating mechanic
-  (Ula'tek's Venomous Heart). Fields: `id`, `name`, `difficulties`, `ability_ids` and `aura_ids` (at least one of
-  the two), `npc_game_id` (optional, only with `aura_ids`), `cluster_window_ms` (required, above 0) and `phases`
-  (optional). Its markers are hits on players and casts by enemies of `ability_ids`. Its aura spans run from each
+- **Burn windows.** `burn_windows` (optional) lists stretches of the fight to spend offensive cooldowns in. Three
+  kinds qualify: (A) a prolonged stretch where the boss takes increased damage (Forgewatcher Eccutus's Protocol:
+  Forge Order); (B) a damage check, where a set amount of damage must land in time, on the boss or on adds, or the
+  boss heals, wipes the raid or casts a devastating mechanic (Ula'tek's Venomous Heart); (C) a stretch where the
+  raid deals increased damage. An execute that exists only on kills is not one. Mark a window by its aura when the
+  aura's apply and remove rows are stored, else by hits or casts already in the file, since a new ability ID
+  refetches enemy casts. `stakes` (required) says what missing it costs, and the entry's comment names the ground.
+  `critical` on either of two: missing it wipes the raid directly (a final mechanic that kills everyone, a
+  berserk, a lethal raid-wide mechanic: Kith'ix's last Eightfold Eclipse), or it is the fight's dedicated burn,
+  light on mechanics, with an enrage tight enough that missing it ends in an enrage wipe (Ula'tek's Venomous
+  Heart). `optimal`: using it eases or shortens the fight, but the enrage leaves room to miss it. One value covers
+  every difficulty the entry lists; stakes that differ by difficulty take two entries. Fields: `id`, `name`,
+  `stakes`, `difficulties`, `ability_ids` and `aura_ids` (at least one of the two), `npc_game_id` (optional, only
+  with `aura_ids`), `cluster_window_ms` (required, above 0) and `phases` (optional). Its markers are hits on players and casts by enemies of `ability_ids`. Its aura spans run from each
   apply of an `aura_ids` buff or debuff to its remove on the same actor (and instance), on any actor or only those
   with game ID `npc_game_id`: another apply, stack or refresh extends a span, one still up at the pull's end ends
   there, and a remove that is the first row of that aura on that actor starts at 0 (later removes with nothing open
@@ -47,9 +55,9 @@ anomaly, who a failure is charged to, how aggro and positions feed that, and whe
   at most `cluster_window_ms` form one occurrence, from its first marker or span start to its last marker or span
   end (`burn:` ref; `annotate/burns.py`). Which aura rows exist: enemy Buffs (every buff on an NPC), player Debuffs
   (unfiltered) and player Buffs of the cooldown files only; debuffs on NPCs are not fetched (`pipeline.md`,
-  "Fetch: raw page cache"). An ability may be in a damage window and a burn window at once, but in one burn window per difficulty,
-  and an aura in one burn window per difficulty. Aura IDs are not ability IDs: they don't filter enemy casts or
-  count as registered damage. An empty list, empty `aura_ids` and unset `npc_game_id` and `phases` are left out of
+  "Fetch: raw page cache"). An ability may be in a damage window and a burn window at once, but in one burn
+  window per difficulty, and an aura in one burn window per difficulty. Aura IDs are not ability IDs: they don't
+  filter enemy casts or count as registered damage. An empty list, empty `aura_ids` and unset `npc_game_id` and `phases` are left out of
   `encfile_hash`. Cooldown availability reads them (below).
 - **Unknown keys are errors** (`extra="forbid"`), so typos fail at load.
 - **Phase triggers** are `pull`, `boss_cast`, `boss_aura_applied`, `npc_aura_applied`, `boss_hp_below`, `time`
@@ -113,11 +121,14 @@ cooldown state, so every claim is a bound that holds for every value the player'
 - **Burn windows** (`BurnWindowUse`, the `burn:` ref): `offensives_used` (casts whose effect covers part of the
   window), `held` (personal and external offensives ready at the start, not used, their player alive throughout)
   and `spent_before` (offensives of any target on cooldown at the start). Raid offensives are never `held`:
-  Bloodlust and its kin are gated by a raid-wide debuff the cooldown data doesn't show.
+  Bloodlust and its kin are gated by a raid-wide debuff the cooldown data doesn't show. The record carries the
+  window's `stakes`: through a `critical` window a held offensive is a missed use, a finding in its own right;
+  through an `optimal` one it is a question for the reviewer, like a `prompt`.
 - **Dead players** are never ready and never listed as having spent a cooldown, since they couldn't have used it.
 - The digest's `COOLDOWN AVAILABILITY` section shows a few names per line (`AVAILABILITY_*` caps in `digest.py`),
-  marks prompts with `?`, and puts uncovered windows and deaths before the cutoff first; `cooldown_timeline` and
-  `query_deaths` return every item.
+  marks prompts with `?`, and puts uncovered windows, deaths before the cutoff and critical burn windows first. A
+  burn line names its stakes and lists holds as `held, missed:` (critical) or `held?:` (optimal).
+  `cooldown_timeline` and `query_deaths` return every item.
 
 ## Phases and anomalies
 

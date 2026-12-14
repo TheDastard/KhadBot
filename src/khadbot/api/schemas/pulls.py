@@ -21,6 +21,7 @@ from khadbot.encounter.models import (
     PullFindings,
     ReadyCooldown,
     SpentCooldown,
+    Stakes,
     UsedCooldown,
     WindowCoverage,
 )
@@ -117,12 +118,17 @@ class BurnMarker(BaseModel):
     occurrence: int = Field(description="1-based")
     start_ms: int = Field(description="ms from fight start of the occurrence's first marker event")
     end_ms: int = Field(description="ms from fight start of the occurrence's last marker event")
+    stakes: Stakes = Field(
+        description="What missing the window costs, from the encounter file. critical: the raid wipes, directly or "
+        "through an enrage that leaves no room to miss it, so a held offensive is a missed use; optimal: using it "
+        "eases or shortens the fight, so a held offensive is a question for the reviewer"
+    )
     offensives_used: list[UsedCooldown] = Field(
         description="Offensive cooldown casts whose effect covered part of the occurrence, in cast order"
     )
     held: list[PlayerReadyCooldown] = Field(
         description="Personal and external offensives ready for the whole occurrence, their player alive throughout, "
-        "not cast in it"
+        "not cast in it; a missed use when stakes is critical, a question when it is optimal"
     )
     spent_before: list[SpentCooldown] = Field(description=_SPENT_BEFORE)
     ref: str

@@ -304,6 +304,7 @@
       ],
       "ref": "ev:trMgApZCVYkv3jdq:18:burn:venomous_heart:1",
       "spent_before": [],
+      "stakes": "critical",
       "start_ms": 135531
     },
     {
@@ -505,6 +506,7 @@
           "spell_name": "Bloodlust"
         }
       ],
+      "stakes": "critical",
       "start_ms": 284540
     }
   ],
@@ -2069,13 +2071,13 @@
     "cooldown_builds_hash": "ad189890d30f",
     "cutoff_fraction": "0.5",
     "defensive_cooldowns_hash": "14555dc29384",
-    "encfile_hash": "db62a98b5028",
+    "encfile_hash": "86bb3f4f933a",
     "events_hash": "beb4f5529aa7922491e4c218169c939ebbf10470efe0918cd0bb1015edfe9216",
     "friendly_damage_hash": "9937b022415a",
     "offensive_cooldowns_hash": "e255ab1ed57c",
     "positions_hash": "e2ba87617afb16bd6b2426fd15ea0cdd018c015847a2ea15d2b70273a8cc75d9",
     "pull_hash": "d536447964cc6027",
-    "records_version": "5",
+    "records_version": "6",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "trMgApZCVYkv3jdq:18",

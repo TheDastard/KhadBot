@@ -944,7 +944,7 @@ export interface components {
             end_ms: number;
             /**
              * Held
-             * @description Personal and external offensives ready for the whole occurrence, their player alive throughout, not cast in it
+             * @description Personal and external offensives ready for the whole occurrence, their player alive throughout, not cast in it; a missed use when stakes is critical, a question when it is optimal
              */
             held: components["schemas"]["PlayerReadyCooldown"][];
             /**
@@ -970,6 +970,12 @@ export interface components {
              */
             spent_before: components["schemas"]["SpentCooldown"][];
             /**
+             * Stakes
+             * @description What missing the window costs, from the encounter file. critical: the raid wipes, directly or through an enrage that leaves no room to miss it, so a held offensive is a missed use; optimal: using it eases or shortens the fight, so a held offensive is a question for the reviewer
+             * @enum {string}
+             */
+            stakes: "critical" | "optimal";
+            /**
              * Start Ms
              * @description ms from fight start of the occurrence's first marker event
              */
@@ -979,8 +985,9 @@ export interface components {
          * BurnWindowUse
          * @description What a ``burn`` ref resolves to: one burn-window occurrence and the offensive cooldowns around it
          *     (``analysis/availability.py``). ``held``: personal and external offensives ready for the whole window, their
-         *     player alive throughout, not used in it. ``spent_before``: offensives on cooldown at ``start_ms`` because of a
-         *     cast before it.
+         *     player alive throughout, not used in it; a missed use when ``stakes`` is ``critical``, a question for the
+         *     reviewer when it is ``optimal``. ``spent_before``: offensives on cooldown at ``start_ms`` because of a cast
+         *     before it.
          */
         BurnWindowUse: {
             /** Burn Id */
@@ -997,6 +1004,11 @@ export interface components {
             ref: string;
             /** Spent Before */
             spent_before?: components["schemas"]["SpentCooldown"][];
+            /**
+             * Stakes
+             * @enum {string}
+             */
+            stakes: "critical" | "optimal";
             /** Start Ms */
             start_ms: number;
         };

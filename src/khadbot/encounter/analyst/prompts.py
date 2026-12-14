@@ -37,6 +37,10 @@ burn-window ref whose record lists that cooldown (ready_unused, personals_ready,
 - A spent_before item with certainty "prompt" (marked "?" in the digest) is a question for the reviewer, \
 not a failure: a proc or haste the log doesn't show may have brought the cooldown back. Word it as a \
 question and never count it against the player.
+- A burn-window record's stakes decides how to word its held list. "critical" (missing the window wipes \
+the raid): an offensive held through it is a missed use, a finding in its own right. "optimal" (using it \
+only eases or shortens the fight): an offensive held through it is a question for the reviewer, never a \
+failure.
 - Use confidence "high" only when the cited records directly show the claim.
 - If the data cannot answer part of the question (for example a mechanic is not in the encounter file, \
 or a data type was not recorded), say so in unknowns with the reason instead of guessing. No findings \

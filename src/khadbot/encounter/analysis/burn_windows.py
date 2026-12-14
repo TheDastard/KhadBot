@@ -4,7 +4,7 @@ encounter/analysis/burn_windows.py
 Burn-window occurrences. A window marked by ``ability_ids`` alone spans each ``burn_occurrence`` annotate tagged, from
 its first marker to its last. A window with ``aura_ids`` spans what ``annotate.burns.span_occurrences`` builds, which
 annotate tagged by the same call: from the first marker or aura start to the last marker or aura end, so an aura up
-at the pull's end runs to it and one up before the pull starts at 0.
+at the pull's end runs to it and one up before the pull starts at 0. Each span carries its window's ``stakes``.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ def burn_spans(a: Annotated, enc: EncounterFile | None, actors: Sequence[Actor])
     view ``a`` was annotated with; ``actors`` are the report's, for a window's ``npc_game_id``.
     """
     by_aura = [b for b in enc.burn_windows if b.aura_ids] if enc else []
+    stakes = {b.id: b.stakes for b in enc.burn_windows} if enc else {}
     rows = (
         a.frame.filter(
             pl.col("burn_occurrence").is_not_null() & pl.col("burn_id").is_in([b.id for b in by_aura]).not_()
@@ -47,6 +48,7 @@ def burn_spans(a: Annotated, enc: EncounterFile | None, actors: Sequence[Actor])
             occurrence=n,
             start_ms=start,
             end_ms=end,
+            stakes=stakes[burn_id],
         )
         for burn_id, n, start, end in sorted(rows, key=lambda r: (r[2], r[0], r[1]))
     ]

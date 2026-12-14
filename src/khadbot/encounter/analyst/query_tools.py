@@ -460,7 +460,8 @@ def cooldown_timeline(pull: str, phase: str | None = None, *, config: RunnableCo
     ready_unused lists raid and external defensives a player had ready at the first hit and did not use on
     the window, and spent_before those on cooldown then because of a cast before_ms earlier. Burn-window rows
     (start_ms to end_ms, a stretch to spend offensive cooldowns in) list the offensives used in it, held
-    (ready the whole window and not used) and spent_before. known_by says how the player is known to have
+    (ready the whole window and not used) and spent_before; their stakes is "critical" when missing the
+    window wipes the raid, so a held offensive is a missed use, or "optimal", where it is a question. known_by says how the player is known to have
     the cooldown (cast, talent or baseline). A spent_before item with certainty "prompt" may have been ready
     again through a proc or haste the log doesn't show: word it as a question, never as a mistake.
 

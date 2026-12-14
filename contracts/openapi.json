@@ -411,7 +411,7 @@
             "type": "integer"
           },
           "held": {
-            "description": "Personal and external offensives ready for the whole occurrence, their player alive throughout, not cast in it",
+            "description": "Personal and external offensives ready for the whole occurrence, their player alive throughout, not cast in it; a missed use when stakes is critical, a question when it is optimal",
             "items": {
               "$ref": "#/components/schemas/PlayerReadyCooldown"
             },
@@ -455,6 +455,15 @@
             "title": "Spent Before",
             "type": "array"
           },
+          "stakes": {
+            "description": "What missing the window costs, from the encounter file. critical: the raid wipes, directly or through an enrage that leaves no room to miss it, so a held offensive is a missed use; optimal: using it eases or shortens the fight, so a held offensive is a question for the reviewer",
+            "enum": [
+              "critical",
+              "optimal"
+            ],
+            "title": "Stakes",
+            "type": "string"
+          },
           "start_ms": {
             "description": "ms from fight start of the occurrence's first marker event",
             "title": "Start Ms",
@@ -467,6 +476,7 @@
           "occurrence",
           "start_ms",
           "end_ms",
+          "stakes",
           "offensives_used",
           "held",
           "spent_before",
@@ -476,7 +486,7 @@
         "type": "object"
       },
       "BurnWindowUse": {
-        "description": "What a ``burn`` ref resolves to: one burn-window occurrence and the offensive cooldowns around it\n(``analysis/availability.py``). ``held``: personal and external offensives ready for the whole window, their\nplayer alive throughout, not used in it. ``spent_before``: offensives on cooldown at ``start_ms`` because of a\ncast before it.",
+        "description": "What a ``burn`` ref resolves to: one burn-window occurrence and the offensive cooldowns around it\n(``analysis/availability.py``). ``held``: personal and external offensives ready for the whole window, their\nplayer alive throughout, not used in it; a missed use when ``stakes`` is ``critical``, a question for the\nreviewer when it is ``optimal``. ``spent_before``: offensives on cooldown at ``start_ms`` because of a cast\nbefore it.",
         "properties": {
           "burn_id": {
             "title": "Burn Id",
@@ -515,6 +525,14 @@
             "title": "Spent Before",
             "type": "array"
           },
+          "stakes": {
+            "enum": [
+              "critical",
+              "optimal"
+            ],
+            "title": "Stakes",
+            "type": "string"
+          },
           "start_ms": {
             "title": "Start Ms",
             "type": "integer"
@@ -525,7 +543,8 @@
           "burn_id",
           "occurrence",
           "start_ms",
-          "end_ms"
+          "end_ms",
+          "stakes"
         ],
         "title": "BurnWindowUse",
         "type": "object"

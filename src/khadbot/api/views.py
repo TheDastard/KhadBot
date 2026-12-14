@@ -306,6 +306,7 @@ def burn_markers(burns: Sequence[BurnWindowUse], names: dict[str, str]) -> list[
             occurrence=b.occurrence,
             start_ms=b.start_ms,
             end_ms=b.end_ms,
+            stakes=b.stakes,
             offensives_used=b.offensives_used,
             held=b.held,
             spent_before=b.spent_before,

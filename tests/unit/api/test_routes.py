@@ -221,13 +221,16 @@ def test_timeline_names_burn_windows_in_time_order():
         player="Bo", spell_id=2, spell_name="Rage", cast_ref="ev:T:1:cd:2:1", before_ms=9_000, certainty="prompt"
     )
     used = UsedCooldown(player="Cy", spell_id=3, spell_name="Fury", cast_ref="ev:T:1:cd:3:1", t_ms=59_000)
-    late = BurnWindowUse(ref="ev:T:1:burn:heart:2", burn_id="heart", occurrence=2, start_ms=90_000, end_ms=95_000)
+    late = BurnWindowUse(
+        ref="ev:T:1:burn:heart:2", burn_id="heart", occurrence=2, start_ms=90_000, end_ms=95_000, stakes="optimal"
+    )
     early = BurnWindowUse(
         ref="ev:T:1:burn:heart:1",
         burn_id="heart",
         occurrence=1,
         start_ms=60_000,
         end_ms=80_000,
+        stakes="critical",
         offensives_used=[used],
         held=[held],
         spent_before=[spent],
@@ -235,6 +238,7 @@ def test_timeline_names_burn_windows_in_time_order():
     first, second = burn_markers([late, early], {"heart": "Venomous Heart"})
     assert (first.ref, first.name, first.start_ms, first.end_ms) == (early.ref, "Venomous Heart", 60_000, 80_000)
     assert (first.offensives_used, first.held, first.spent_before) == ([used], [held], [spent])
+    assert (first.stakes, second.stakes) == ("critical", "optimal")
     assert second.ref == late.ref and second.offensives_used == [] and second.held == []
     assert burn_markers([early], {})[0].name is None
 
@@ -251,6 +255,7 @@ def test_timeline_burn_refs_resolve(real_dataset):
             b["held"],
             b["spent_before"],
         )
+        assert record["stakes"] == b["stakes"] == "critical"  # Ula'tek's file marks the heart phase critical
 
 
 def test_timeline_refs_resolve(dataset, client):

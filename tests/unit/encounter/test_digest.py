@@ -537,7 +537,13 @@ def test_render_availability_caps_and_prompts(digest_of, monkeypatch):
     covered = d.coverage_windows[0].model_copy(update={"covered": True, "ready_unused": ready})
     uncovered = d.coverage_windows[1].model_copy(update={"spent_before": [spent]})
     burn = BurnWindowUse(
-        ref="ev:SYNTH01:1:burn:b:1", burn_id="b", occurrence=1, start_ms=1_000, end_ms=3_000, held=ready[:1]
+        ref="ev:SYNTH01:1:burn:b:1",
+        burn_id="b",
+        occurrence=1,
+        start_ms=1_000,
+        end_ms=3_000,
+        stakes="optimal",
+        held=ready[:1],
     )
     death = d.deaths[0].model_copy(
         update={"personals_ready": [ReadyCooldown(spell_id=1, spell_name="Wall", known_by="talent")]}
@@ -549,9 +555,36 @@ def test_render_availability_caps_and_prompts(digest_of, monkeypatch):
     assert "cataclysm #2 at 40.0s: ready, unused: Alphadps Synth Guardian; spent: Q T 1.5s before?" in text
     assert "cataclysm #1" not in text.split("COOLDOWN AVAILABILITY")[1]
     assert "- [ev:SYNTH01:1:death:1] 8.0s Alphadps died, personals ready: Wall" in text
-    assert "- [ev:SYNTH01:1:burn:b:1] b #1 1.0s-3.0s: 0 offensives used; held: P0 S0" in text
+    assert "- [ev:SYNTH01:1:burn:b:1] b #1 (optimal) 1.0s-3.0s: 0 offensives used; held?: P0 S0" in text
     window = render_digest(d.model_copy(update={"coverage_windows": [covered]}))
     assert "ready, unused: P0 S0, P1 S1 +2 more" in window
+
+
+def test_render_burn_windows_by_stakes(digest_of, monkeypatch):
+    from khadbot.encounter.models import BurnWindowUse, PlayerReadyCooldown
+
+    monkeypatch.setattr(digest_mod, "AVAILABILITY_BURN_CAP", 2)
+    held = [PlayerReadyCooldown(player="P", spell_id=1, spell_name="S", known_by="cast")]
+
+    def burn(n: int, start_s: int, stakes: str) -> BurnWindowUse:
+        ref = f"ev:SYNTH01:1:burn:b:{n}"
+        return BurnWindowUse.model_validate(
+            {"ref": ref, "burn_id": "b", "occurrence": n, "start_ms": start_s * 1000, "end_ms": start_s * 1000 + 500}
+            | {"stakes": stakes, "held": held}
+        )
+
+    burns = [burn(1, 1, "optimal"), burn(2, 2, "critical"), burn(3, 3, "optimal"), burn(4, 4, "critical")]
+    text = render_digest(digest_of(1).model_copy(update={"burn_windows": burns}))
+    section = text.split("COOLDOWN AVAILABILITY")[1]
+    # Critical windows take the capped lines first, then the lines run in time order; a held offensive is a miss
+    # through a critical window and a prompt through an optimal one.
+    assert "b #2 (critical) 2.0s-2.5s: 0 offensives used; held, missed: P S" in section
+    assert "b #4 (critical) 4.0s-4.5s: 0 offensives used; held, missed: P S" in section
+    assert section.index("b #2") < section.index("b #4")
+    assert "b #1" not in section and "b #3" not in section
+    monkeypatch.setattr(digest_mod, "AVAILABILITY_BURN_CAP", 4)
+    text = render_digest(digest_of(1).model_copy(update={"burn_windows": burns}))
+    assert "b #1 (optimal) 1.0s-1.5s: 0 offensives used; held?: P S" in text
 
 
 def test_render_without_availability(digest_of):

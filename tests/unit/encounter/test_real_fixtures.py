@@ -338,7 +338,14 @@ def test_aura_burn_windows_on_a_recorded_pull(real_store):
     view = load_encounter_view(pull.encounter_id, pull.difficulty)
     assert view is not None
     burns = [
-        BurnWindow(id=bid, name=bid, difficulties=view.phases[0].difficulties, aura_ids=ids, cluster_window_ms=5000)
+        BurnWindow(
+            id=bid,
+            name=bid,
+            stakes="optimal",
+            difficulties=view.phases[0].difficulties,
+            aura_ids=ids,
+            cluster_window_ms=5000,
+        )
         for bid, ids in AURA_BURNS.items()
     ]
     enc = view.model_copy(update={"burn_windows": [*view.burn_windows, *burns]})

@@ -1065,6 +1065,7 @@ class TestBurnWindows:
     BURN = {
         "id": "onslaught",
         "name": "Onslaught",
+        "stakes": "optimal",
         "difficulties": ["mythic"],
         "ability_ids": [900201],
         "cluster_window_ms": 5000,
@@ -1077,7 +1078,7 @@ class TestBurnWindows:
     def test_parses_and_joins_ability_ids_and_views(self, enc_data):
         enc = parse_encounter(self.with_burns(enc_data, {**self.BURN, "ability_ids": [900777], "phases": ["p2"]}))
         burn = enc.burn_windows[0]
-        assert (burn.id, burn.cluster_window_ms, burn.phases) == ("onslaught", 5000, ["p2"])
+        assert (burn.id, burn.stakes, burn.cluster_window_ms, burn.phases) == ("onslaught", "optimal", 5000, ["p2"])
         assert 900777 in enc.ability_ids()
         assert enc.for_difficulty("mythic").burn_windows == [burn]
 
@@ -1106,6 +1107,8 @@ class TestBurnWindows:
             ({"phases": ["p2", "p2"]}, "duplicate phase"),
             ({"phases": ["p9"]}, "burn window 'onslaught' limits its markers to phase"),
             ({"window_ms": 5000}, "window_ms"),
+            ({"stakes": None}, "stakes"),
+            ({"stakes": "nice_to_have"}, "stakes"),
         ],
     )
     def test_entry_validation(self, enc_data, change, match):

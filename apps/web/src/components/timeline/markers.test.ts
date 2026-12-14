@@ -431,6 +431,7 @@ function availability(): PullTimelineData {
       occurrence: 1,
       start_ms: 15_000,
       end_ms: 35_000,
+      stakes: "critical",
       ref: `${R}:burn:heart:1`,
       offensives_used: [{ player: "War", spell_id: 1719, spell_name: "Recklessness", cast_ref: `${R}:cd:1719:1`, t_ms: 10_000 }],
       held: [{ player: "Mage", spell_id: 365350, spell_name: "Arcane Surge", known_by: "cast" }],
@@ -461,8 +462,9 @@ describe("buildTimeline availability", () => {
 
   it("makes a burn mark per occurrence, in the arrow keys' order", () => {
     expect(burn).toMatchObject({ lane: "burn", name: "Venomous Heart", short: "VH", tMs: 15_000, endMs: 35_000 });
-    expect(burn.label).toBe("Venomous Heart 1, 0:15.0 to 0:35.0, 1 held");
-    expect(burn.listText).toBe("Venomous Heart 1, 1 held");
+    expect(burn.stakes).toBe("critical");
+    expect(burn.label).toBe("Venomous Heart 1, 0:15.0 to 0:35.0, critical, 1 held");
+    expect(burn.listText).toBe("Venomous Heart 1, critical, 1 held");
     expect(model.ordered.map((m) => m.id)).toContain(burn.id);
     expect(visibleMarkers(model, { offensiveByCaster: false, personalPlayers: [] })).toContain(burn);
   });
@@ -472,7 +474,14 @@ describe("buildTimeline availability", () => {
     data.burns[0] = { ...data.burns[0]!, name: null, held: [] };
     const b = buildTimeline(data).burns[0]!;
     expect(b.name).toBe("Heart");
-    expect(b.label).toBe("Heart 1, 0:15.0 to 0:35.0, none held");
+    expect(b.label).toBe("Heart 1, 0:15.0 to 0:35.0, critical, none held");
+  });
+
+  it("counts holds through an optimal window as questions", () => {
+    const data = availability();
+    data.burns[0] = { ...data.burns[0]!, stakes: "optimal" };
+    const b = buildTimeline(data).burns[0]!;
+    expect(b.label).toBe("Venomous Heart 1, 0:15.0 to 0:35.0, optimal, 1 to check");
   });
 
   it("links a window to the casts that left a cooldown down at it", () => {

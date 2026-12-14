@@ -17,7 +17,7 @@
 encounter_id: 3429
 name: The Coiled Altar
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 4
+file_version: 5
 
 # WarcraftLogs reports phase transitions for this encounter (phase IDs 1-4). Stage Two starts when Zul'jan
 # (NPC 257911) falls, the intermission when Hex Lord Malacrass (NPC 259854) does.
@@ -786,7 +786,10 @@ burn_windows:
     # cRCyqxhkWQvfLF1a:13), and there is one intermission per pull, 37 to 39 s long, so a 40 s gap keeps it as one
     # occurrence. Which aura carries the damage-taken increase is unsettled (follow-ups): 1304498 lasts 23 s,
     # 1304033 the whole intermission; if it is 1304498, this window runs about 12 s past the real one.
+    # Critical: the intermission is the fight's dedicated burn, light on mechanics, and the enrage timer is too
+    # tight to let Zul'jan's healing go unanswered (the maintainer's account).
     difficulties: [heroic, normal, mythic]
+    stakes: critical
     ability_ids: [1287722, 1304028, 1304032, 1304033, 1304498]
     cluster_window_ms: 40000
     phases: [intermission]

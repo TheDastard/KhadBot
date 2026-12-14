@@ -21,7 +21,7 @@
 encounter_id: 3513
 name: Kith'ix
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 4
+file_version: 5
 
 # WarcraftLogs reports two phases for this encounter (phase IDs 1-2). Stage One alternates between the add
 # sets and the Suffocating Darkness intermission, which WarcraftLogs does not report as a phase. The
@@ -593,8 +593,10 @@ burn_windows:
     # Howl and Luminous Grace show only as debuffs on players, so the eclipse hits (1305876) are the markers and
     # an occurrence runs from the first eclipse to the last, after the Howl's stun. Eclipses come 8.6 to 8.7 s
     # apart and there is one Stage Two per pull, so a 10 s gap keeps it as one occurrence. Each kill gives one,
-    # Heroic 247.3 to 290.5 s and Mythic 254.7 to 297.9 s; no wipe reached Stage Two.
+    # Heroic 247.3 to 290.5 s and Mythic 254.7 to 297.9 s; no wipe reached Stage Two. Critical: missing the
+    # window wipes the raid directly, since the last Eightfold Eclipse kills everyone.
     difficulties: [heroic, mythic]
+    stakes: critical
     ability_ids: [1305876]
     cluster_window_ms: 10000
 

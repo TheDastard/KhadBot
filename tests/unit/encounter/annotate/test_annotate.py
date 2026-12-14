@@ -906,7 +906,7 @@ def test_damage_window_occurrences_on_hits_only():
 
 
 def _burn(**kw):
-    return {"id": "b", "name": "B", "ability_ids": [300], "cluster_window_ms": 5000, **kw}
+    return {"id": "b", "name": "B", "stakes": "optimal", "ability_ids": [300], "cluster_window_ms": 5000, **kw}
 
 
 def test_burn_window_markers_are_player_hits_and_enemy_casts():
@@ -952,7 +952,7 @@ def aura(t, typ, target, ability=700, inst=None):
 
 
 def _aura_burn(**kw):
-    return {"id": "a", "name": "A", "aura_ids": [700], "cluster_window_ms": 2000, **kw}
+    return {"id": "a", "name": "A", "stakes": "critical", "aura_ids": [700], "cluster_window_ms": 2000, **kw}
 
 
 def _spans(a, enc):

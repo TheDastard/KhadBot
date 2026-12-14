@@ -46,6 +46,7 @@ from pydantic import (
     model_validator,
 )
 
+from khadbot.encounter.models import Stakes
 from khadbot.errors import ConfigurationError
 
 _CONFIG_ROOT = Path(__file__).resolve().parents[3] / "config"
@@ -746,11 +747,14 @@ class BurnWindow(_Entry):
     casts by enemies) and by spans of ``aura_ids`` (from each apply to its remove, on any actor, or only on actors
     with game ID ``npc_game_id``). It needs at least one of the two. Markers and spans whose gap is at most
     ``cluster_window_ms`` form one occurrence, which runs from its first marker or span start to its last marker or
-    span end. ``phases`` keeps only the markers, and the spans starting, in one of those phases.
+    span end. ``phases`` keeps only the markers, and the spans starting, in one of those phases. ``stakes`` says what
+    missing the window costs: ``critical`` when it wipes the raid, directly or through an enrage that leaves no room
+    to miss it; ``optimal`` when using it only eases or shortens the fight.
     """
 
     id: str
     name: str
+    stakes: Stakes
     ability_ids: list[int] = []
     aura_ids: list[int] = []
     npc_game_id: int | None = None
