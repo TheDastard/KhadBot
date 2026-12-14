@@ -24,6 +24,9 @@ Upload 1, Darkened Cosmos 0, Eclipsed Verdict 0.
 - **Never logged.** Deploy Constructs (1321060) and the carried Mainframe Component (1324619) appear nowhere in the
   logs, so no rule checks who returned components. Runaway Meltdown's pulses (159 hits) carry no sign of how many
   Custodians were channelling.
+- **Meltdown burn window.** `meltdown` rests on one full intermission (pull 41, 213.3 to 277.3 s) and one cut
+  short (pull 39). Whether its markers bound the intermission on other pulls, and whether a slow intermission
+  becomes lethal (which would make it critical), needs more pulls.
 - **Void Convulsions blame.** Each burst counts as a failure charged to no one: 559 bursts, 10 to 57 a pull. Of the
   390 groups 1 s apart, 282 land within 25 ms of a player's Eclipse aura (1322483) applying or dropping, mostly 1
   to 25 ms before the aura row, so `cast_target` blame on the aura's cast misses them. Charging the crossing player

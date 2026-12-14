@@ -35,7 +35,7 @@ encounter_id: 53546
 # WCL's PTR encounter ID; the journal gives 3546, likely the live ID (follow-ups, raid-wide).
 name: Echo of Archaedas
 zone: {id: 60, name: "The Worldcore (PTR)"}
-file_version: 1
+file_version: 2
 
 # Stage One runs one loop from the pull: Lockdown at 12 s and every 63 s, Forging Strike at 27.7 s and about every
 # 31.7 s, The Dark Eclipse from 19.8 s, the first constructs at 40 to 46 s (Projected Plating cast at 42.3 s),
@@ -634,6 +634,20 @@ damage_windows:
     ability_ids: [1329903]
     cluster_window_ms: 3000
     expected_defensive_cooldowns: 1
+
+burn_windows:
+  - id: meltdown
+    name: "Intermission: Meltdown"
+    # Runaway Meltdown hits harder for each Corrupted Custodian channelling Overwrite (journal), and killing them and
+    # returning their Mainframe Components ends it with Core Discharge: a damage check on the adds, though also a
+    # carry. The markers are the Custodians' Overwrite casts (1326117), Runaway Meltdown's pulses on players
+    # (1325520) and Core Discharge's hit (1321042). Inside the one full intermission (pull 41) the markers are at
+    # most 7.9 s apart, so a 10 s gap keeps it as one occurrence. Only pull 41 completed an intermission and pull 39
+    # wiped in it (follow-ups). Optimal: the meltdown escalates rather than wiping the raid at a set point.
+    difficulties: [heroic]
+    stakes: optimal
+    ability_ids: [1326117, 1325520, 1321042]
+    cluster_window_ms: 10000
 
 ignored_abilities:
   - {ability_id: 1, name: Melee, difficulties: [heroic, mythic]}   # the Echo and the Warders on their tanks
