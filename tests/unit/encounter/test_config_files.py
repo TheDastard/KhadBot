@@ -1126,6 +1126,38 @@ class TestBurnWindows:
         with pytest.raises(ConfigurationError, match="ability 900201 is in burn windows 'onslaught' and 'other'"):
             parse_encounter(self.with_burns(enc_data, self.BURN, {**self.BURN, "id": "other"}))
 
+    def test_aura_window_parses_without_ability_ids(self, enc_data):
+        aura = {**self.BURN, "ability_ids": None, "aura_ids": [900711], "npc_game_id": 900900}
+        enc = parse_encounter(self.with_burns(enc_data, {k: v for k, v in aura.items() if v is not None}))
+        burn = enc.burn_windows[0]
+        assert (burn.ability_ids, burn.aura_ids, burn.npc_game_id) == ([], [900711], 900900)
+        # Aura IDs are no enemy casts to fetch and no damage to register.
+        assert 900711 not in enc.ability_ids()
+
+    def test_unset_aura_fields_stay_out_of_the_dump(self, enc_data):
+        dumped = parse_encounter(self.with_burns(enc_data, self.BURN)).burn_windows[0].model_dump()
+        assert "aura_ids" not in dumped
+        assert "npc_game_id" not in dumped
+
+    @pytest.mark.parametrize(
+        ("change", "match"),
+        [
+            ({"ability_ids": [], "aura_ids": []}, "needs 'ability_ids' or 'aura_ids'"),
+            ({"npc_game_id": 900900}, "'npc_game_id' limits aura holders and needs 'aura_ids'"),
+            ({"aura_ids": [900711, 900711]}, "duplicate ID in 'aura_ids'"),
+            ({"ability_ids": [900201, 900201]}, "duplicate ID in 'ability_ids'"),
+        ],
+    )
+    def test_aura_field_validation(self, enc_data, change, match):
+        with pytest.raises(ConfigurationError, match=match):
+            parse_encounter(self.with_burns(enc_data, {**self.BURN, **change}))
+
+    def test_aura_in_two_burn_windows_raises(self, enc_data):
+        one = {**self.BURN, "aura_ids": [900711]}
+        two = {**self.BURN, "id": "other", "ability_ids": [900202], "aura_ids": [900711]}
+        with pytest.raises(ConfigurationError, match="aura 900711 is in burn windows 'onslaught' and 'other'"):
+            parse_encounter(self.with_burns(enc_data, one, two))
+
     def test_ability_may_also_be_in_a_damage_window(self, enc_data):
         # 900201 is the synthetic file's damage window too: the two kinds tag it apart.
         assert parse_encounter(self.with_burns(enc_data, self.BURN)).damage_windows[0].ability_ids == [900201]

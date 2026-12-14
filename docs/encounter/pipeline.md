@@ -155,7 +155,8 @@ files and the friendly-damage registry are not used here.
   trigger that never fires. Phases marked `repeat: true` form one run, walked again after its last phase fires (one
   span per repeat under one ID) until the phase listed after it fires first or in the same millisecond.
 - **Mechanics, damage and burn windows:** `ability_id` maps to `mechanic_id`, `window_id` and `burn_id`; consecutive
-  hits (burn markers) within `cluster_window_ms` form a cluster or occurrence (per source NPC: `cluster_per_source`).
+  hits (burn markers, or a window's aura spans: `annotate/burns.py`) within `cluster_window_ms` form a cluster or
+  occurrence (per source NPC: `cluster_per_source`).
 - **Failures and blame:** each mechanic's failure rule marks failure rows and the player charged (`blamed_id`,
   null when no one is, as for `per_cluster` with `by: nobody`). Other `per_cluster` blame also records where that
   player was (in or beyond reach, dead, distance, no position), and a rule's `range` places its hits (`range_state`).
@@ -206,10 +207,9 @@ write is logged and the read still succeeds. Without a records store (tests, `bu
 | Unregistered damage | `digest` | damage from abilities the encounter file doesn't name, with each one's share |
 
 A `pull` ref resolves to the pull summary: outcome, progress, death counts, coverage, anomalies, aggro, friendly and
-unregistered damage. An `event:<seq>` ref resolves to one annotated event, a `burn:<id>:<n>` ref to a burn-window
-occurrence's first and last marker times (`analysis/burn_windows.py`) with the offensives used, held and spent
-before it (`analysis/availability.py`). Each kind's resolved dict has a model in
-`evidence.RECORD_MODELS`, which `GET /v1/evidence/{ref}` publishes as a union on `kind`.
+unregistered damage; an `event:<seq>` ref to one annotated event; a `burn:<id>:<n>` ref to a burn-window occurrence's
+span (`analysis/burn_windows.py`) with the offensives used, held and spent before it (`analysis/availability.py`). Each
+kind's dict has a model in `evidence.RECORD_MODELS`, which `GET /v1/evidence/{ref}` publishes as a union on `kind`.
 
 ## 6. Digest
 

@@ -742,28 +742,43 @@ class DamageWindow(_Entry):
 
 class BurnWindow(_Entry):
     """
-    A stretch of the fight to spend offensive cooldowns in, marked by events of ``ability_ids``: hits on players and
-    casts by enemies. Markers whose gap is at most ``cluster_window_ms`` form one occurrence, which runs from its first
-    marker to its last. ``phases`` keeps only the markers that fall in one of those phases.
+    A stretch of the fight to spend offensive cooldowns in, marked by events of ``ability_ids`` (hits on players and
+    casts by enemies) and by spans of ``aura_ids`` (from each apply to its remove, on any actor, or only on actors
+    with game ID ``npc_game_id``). It needs at least one of the two. Markers and spans whose gap is at most
+    ``cluster_window_ms`` form one occurrence, which runs from its first marker or span start to its last marker or
+    span end. ``phases`` keeps only the markers, and the spans starting, in one of those phases.
     """
 
     id: str
     name: str
-    ability_ids: list[int] = Field(min_length=1)
+    ability_ids: list[int] = []
+    aura_ids: list[int] = []
+    npc_game_id: int | None = None
     cluster_window_ms: int = Field(gt=0)
     phases: list[str] | None = Field(None, min_length=1)
 
     @model_validator(mode="after")
-    def _unique_phases(self) -> BurnWindow:
+    def _checks(self) -> BurnWindow:
+        if not self.ability_ids and not self.aura_ids:
+            raise ValueError(f"burn window '{self.id}' needs 'ability_ids' or 'aura_ids'")
+        if self.npc_game_id is not None and not self.aura_ids:
+            raise ValueError(f"burn window '{self.id}': 'npc_game_id' limits aura holders and needs 'aura_ids'")
+        for key, ids in (("ability_ids", self.ability_ids), ("aura_ids", self.aura_ids)):
+            if len(set(ids)) != len(ids):
+                raise ValueError(f"burn window '{self.id}': duplicate ID in '{key}' {ids}")
         if self.phases is not None and len(set(self.phases)) != len(self.phases):
             raise ValueError(f"burn window '{self.id}': duplicate phase in 'phases' {self.phases}")
         return self
 
     @model_serializer(mode="wrap")
-    def _drop_unset_phases(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+    def _drop_unset(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # Leaving unset phases, aura_ids and npc_game_id out keeps the content hash of windows without them.
         data: dict[str, Any] = handler(self)
-        if data.get("phases") is None:
-            data.pop("phases", None)
+        for key in ("phases", "npc_game_id"):
+            if data.get(key) is None:
+                data.pop(key, None)
+        if not data.get("aura_ids"):
+            data.pop("aura_ids", None)
         return data
 
 
@@ -890,6 +905,7 @@ def _check_view(enc: EncounterFile, difficulty: Difficulty) -> None:
     burns = on(enc.burn_windows)
     _unique("burn window", [b.id for b in burns], difficulty)
     burn_owner: dict[int, str] = {}
+    aura_owner: dict[int, str] = {}
     for burn in burns:
         unknown = [p for p in (burn.phases or []) if p not in phase_ids]
         if unknown:
@@ -903,6 +919,12 @@ def _check_view(enc: EncounterFile, difficulty: Difficulty) -> None:
                     f"{difficulty}: ability {ability_id} is in burn windows '{burn_owner[ability_id]}' and '{burn.id}'"
                 )
             burn_owner[ability_id] = burn.id
+        for aura_id in burn.aura_ids:
+            if aura_id in aura_owner:
+                raise ValueError(
+                    f"{difficulty}: aura {aura_id} is in burn windows '{aura_owner[aura_id]}' and '{burn.id}'"
+                )
+            aura_owner[aura_id] = burn.id
 
 
 def _check_repeat(phases: list[Phase], difficulty: Difficulty) -> None:

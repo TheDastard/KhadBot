@@ -23,7 +23,8 @@ from helpers.encounter.real_fixtures import REAL_PULLS, REAL_REPORTS, WCL_FIXTUR
 from helpers.encounter.synth import GOLDEN
 
 from khadbot.encounter.analysis.burn_windows import burn_spans
-from khadbot.encounter.config_files import load_cooldowns
+from khadbot.encounter.annotate import annotate
+from khadbot.encounter.config_files import BurnWindow, load_cooldowns, load_encounter_view
 from khadbot.encounter.digest import build_digest, build_pull_records, estimate_tokens, render_digest
 from khadbot.encounter.store import ParquetEventStore
 
@@ -174,10 +175,12 @@ HEART_SPANS = {
 
 
 @pytest.mark.parametrize("pull_key", list(HEART_SPANS))
-def test_ulatek_heart_burn_window_spans_each_channel(real_data, pull_key):
+def test_ulatek_heart_burn_window_spans_each_channel(real_store, real_data, pull_key):
     if pull_key not in REAL_PULLS:
         pytest.skip(f"{pull_key} is not recorded")
-    spans = burn_spans(real_data.records(pull_key).annotated)
+    a = real_data.records(pull_key).annotated
+    enc = load_encounter_view(a.pull.encounter_id, a.pull.difficulty)
+    spans = burn_spans(a, enc, real_store.actors(a.pull.report_code))
     assert [(b.burn_id, b.occurrence) for b in spans] == [("venomous_heart", n + 1) for n in range(len(spans))]
     assert [(b.start_ms, b.end_ms) for b in spans] == HEART_SPANS[pull_key]
     for b in spans:
@@ -313,3 +316,44 @@ def test_verify_checks_a_blamed_players_distance(real_data):
     detail.pop("blame_dist_yd")
     [n31] = claim_numbers(claim)
     assert not number_supported(n31, numeric_values(detail))
+
+
+# ===========================================================================
+# Aura-span burn windows on a recorded pull
+# ===========================================================================
+
+# Player debuffs on H7z1fqDXjRTFnbtg:15 (the Debuffs data is unfiltered): Blight Vein (1311609) on 22 players with
+# applies, stacks, refreshes and removes, 194.7 to 209.3 s; Sated (57724) applied to the raid at 122.6 s and never
+# removed, so it runs to the pull's end.
+AURA_BURNS = {"blight_vein": [1311609], "sated": [57724]}
+
+
+def test_aura_burn_windows_on_a_recorded_pull(real_store):
+    pull_key = "H7z1fqDXjRTFnbtg:15"
+    if pull_key not in REAL_PULLS:
+        pytest.skip(f"{pull_key} is not recorded")
+    stored = real_store.stored_pull(pull_key)
+    assert stored is not None
+    pull = stored.pull
+    view = load_encounter_view(pull.encounter_id, pull.difficulty)
+    assert view is not None
+    burns = [
+        BurnWindow(id=bid, name=bid, difficulties=view.phases[0].difficulties, aura_ids=ids, cluster_window_ms=5000)
+        for bid, ids in AURA_BURNS.items()
+    ]
+    enc = view.model_copy(update={"burn_windows": [*view.burn_windows, *burns]})
+    actors = real_store.actors(pull.report_code)
+    a = annotate(pull, real_store.events(pull_key), enc, actors)
+    spans = [(b.burn_id, b.occurrence, b.start_ms, b.end_ms) for b in burn_spans(a, enc, actors)]
+    # The heart window, marked by abilities, keeps its spans beside the aura windows.
+    heart = [(s, e) for bid, _, s, e in spans if bid == "venomous_heart"]
+    assert heart == HEART_SPANS[pull_key]
+    assert [x for x in spans if x[0] != "venomous_heart"] == [
+        ("sated", 1, 122_595, pull.duration_ms),
+        ("blight_vein", 1, 194_692, 209_304),
+    ]
+    # Every aura row of Blight Vein is tagged with its one occurrence.
+    rows = real_store.events(pull_key).filter(pl.col("ability_id") == 1311609)
+    tagged = a.frame.filter(pl.col("burn_id") == "blight_vein")
+    assert tagged.height == rows.height == 220
+    assert tagged["burn_occurrence"].unique().to_list() == [1]

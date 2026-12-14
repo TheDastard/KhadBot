@@ -37,12 +37,20 @@ anomaly, who a failure is charged to, how aggro and positions feed that, and whe
 - **Burn windows.** `burn_windows` (optional) lists stretches of the fight to spend offensive cooldowns in. Two
   kinds qualify: (A) a prolonged stretch where the boss takes increased damage, and (B) a damage check, where a
   set amount of damage must land in time or the boss heals, wipes the raid or casts a devastating mechanic
-  (Ula'tek's Venomous Heart). Fields: `id`, `name`, `difficulties`, `ability_ids`, `cluster_window_ms` (required,
-  above 0) and `phases` (optional). Its markers are hits on players and casts by enemies of `ability_ids`, kept
-  only inside `phases` when set; markers whose gap is at most `cluster_window_ms` form one occurrence, from its
-  first marker to its last (`burn:` ref). An ability may be in a damage window and a burn window at once, but in
-  one burn window per difficulty. An empty list is left out of `encfile_hash`, as unset `phases` are. Cooldown
-  availability reads them (below).
+  (Ula'tek's Venomous Heart). Fields: `id`, `name`, `difficulties`, `ability_ids` and `aura_ids` (at least one of
+  the two), `npc_game_id` (optional, only with `aura_ids`), `cluster_window_ms` (required, above 0) and `phases`
+  (optional). Its markers are hits on players and casts by enemies of `ability_ids`. Its aura spans run from each
+  apply of an `aura_ids` buff or debuff to its remove on the same actor (and instance), on any actor or only those
+  with game ID `npc_game_id`: another apply, stack or refresh extends a span, one still up at the pull's end ends
+  there, and a remove that is the first row of that aura on that actor starts at 0 (later removes with nothing open
+  add nothing). `phases` keeps the markers and the spans that start in one of them. Markers and spans whose gap is
+  at most `cluster_window_ms` form one occurrence, from its first marker or span start to its last marker or span
+  end (`burn:` ref; `annotate/burns.py`). Which aura rows exist: enemy Buffs (every buff on an NPC), player Debuffs
+  (unfiltered) and player Buffs of the cooldown files only; debuffs on NPCs are not fetched (`pipeline.md`,
+  "Fetch: raw page cache"). An ability may be in a damage window and a burn window at once, but in one burn window per difficulty,
+  and an aura in one burn window per difficulty. Aura IDs are not ability IDs: they don't filter enemy casts or
+  count as registered damage. An empty list, empty `aura_ids` and unset `npc_game_id` and `phases` are left out of
+  `encfile_hash`. Cooldown availability reads them (below).
 - **Unknown keys are errors** (`extra="forbid"`), so typos fail at load.
 - **Phase triggers** are `pull`, `boss_cast`, `boss_aura_applied`, `npc_aura_applied`, `boss_hp_below`, `time`
   and `wcl_phase`. `boss_hp_below` matches nothing yet: it needs damage on the boss (no DamageDone spec).

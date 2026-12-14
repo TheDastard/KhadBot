@@ -308,7 +308,7 @@ def build_pull_records(
     av = Availability(a, actors, store.builds(pull_key), cooldown_builds, defensive, offensive)
     windows = window_availability(av, windows)
     deaths = death_availability(av, deaths)
-    burns = burn_availability(av, burn_spans(a))
+    burns = burn_availability(av, burn_spans(a, enc, actors))
     unregistered, unregistered_pct = unregistered_damage(a, enc, abilities, friendly)
     friendly_dmg = friendly_damage(a, enc, friendly, actors, abilities, unclassified_cap=unregistered_cap)
 

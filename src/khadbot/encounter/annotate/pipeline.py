@@ -7,7 +7,8 @@ are listed in frame.py).
 Clusters are consecutive hits of one mechanic (or window) whose gap is at most its ``cluster_window_ms``; a
 mechanic with ``cluster_per_source`` clusters each source NPC (actor and instance) apart. A burn window's
 occurrences cluster its markers the same way: hits on players and casts by enemies, in its ``phases`` when it has
-them.
+them. A burn window with ``aura_ids`` also counts its aura spans, and its markers and the rows of its spans are
+tagged with the occurrence they fall in (``burns.span_occurrences``).
 ``per_cluster`` failures also get their blame context from the pull's position table, and the hits of a rule with a
 ``range`` their placement (``range_state``, ``range_dist_yd``). The wipe cutoff is the time cumulative player deaths reach ``ceil(cutoff_fraction * raid_size)``; kills
 have no cutoff.
@@ -19,6 +20,7 @@ import math
 
 import polars as pl
 
+from khadbot.encounter.annotate.burns import is_burn_marker, span_occurrences
 from khadbot.encounter.annotate.failures import BlameContext, blame_context, mechanic_carriers, mechanic_failures
 from khadbot.encounter.annotate.frame import ANNOTATION_COLUMNS, Annotated, aggro_events, is_hit, type_is
 from khadbot.encounter.annotate.phases import boss_ids_of, detect_phases, unmatched_phase
@@ -88,7 +90,7 @@ def _clusters(
 
 def _burn_markers(burns: list[BurnWindow]) -> pl.Expr:
     """Rows that mark a burn window: hits on players and casts by enemies, inside the window's phases if it has any."""
-    marker = is_hit() | (type_is("cast") & pl.col("source_friendly").not_())
+    marker = is_burn_marker()
     limited = [b for b in burns if b.phases is not None]
     if not limited:
         return marker
@@ -96,6 +98,22 @@ def _burn_markers(burns: list[BurnWindow]) -> pl.Expr:
     for b in limited:
         in_phase = pl.when(pl.col("burn_id") == b.id).then(pl.col("phase_id").is_in(b.phases or [])).otherwise(in_phase)
     return marker & in_phase.fill_null(False)
+
+
+def _span_tags(
+    frame: pl.DataFrame, burns: list[BurnWindow], phases: list[PhaseSpan], end_ms: int, game_ids: dict[int, int | None]
+) -> pl.DataFrame:
+    """``seq`` -> ``burn_id`` and ``burn_occurrence`` for the rows of the occurrences of windows with ``aura_ids``."""
+    tags = [
+        (seq, b.id, n)
+        for b in burns
+        for n, occ in enumerate(span_occurrences(frame, b, phases, end_ms, game_ids), start=1)
+        for seq in occ.seqs
+    ]
+    return pl.DataFrame(
+        {"seq": [t[0] for t in tags], "_span_id": [t[1] for t in tags], "_span_occ": [t[2] for t in tags]},
+        schema={"seq": frame.schema["seq"], "_span_id": pl.Utf8(), "_span_occ": pl.Int32()},
+    )
 
 
 def wipe_cutoff(pull: Pull, frame: pl.DataFrame, cutoff_fraction: float) -> int | None:
@@ -133,7 +151,8 @@ def annotate(
     phases = detect_phases(pull, frame, enc, boss_ids_of(actors), game_ids) if enc else []
     mechanics = enc.mechanics if enc else []
     windows = enc.damage_windows if enc else []
-    burns = enc.burn_windows if enc else []
+    burns = [b for b in enc.burn_windows if not b.aura_ids] if enc else []
+    span_burns = [b for b in enc.burn_windows if b.aura_ids] if enc else []
 
     frame = frame.with_columns(
         _phase_expr(phases),
@@ -156,13 +175,19 @@ def annotate(
         frame.join(mech_clusters, on="seq", how="left")
         .join(win_clusters, on="seq", how="left")
         .join(burn_clusters, on="seq", how="left")
+        .join(_span_tags(frame, span_burns, phases, pull.duration_ms, game_ids), on="seq", how="left")
         .sort("seq")
         .with_columns(
             # window_id stays only on window hits; casts of the ability are not occurrences.
             pl.when(pl.col("window_occurrence").is_not_null()).then(pl.col("window_id")).alias("window_id"),
-            # burn_id stays only on burn markers.
-            pl.when(pl.col("burn_occurrence").is_not_null()).then(pl.col("burn_id")).alias("burn_id"),
+            # burn_id stays only on burn markers and the rows of aura spans.
+            pl.when(pl.col("burn_occurrence").is_not_null())
+            .then(pl.col("burn_id"))
+            .otherwise(pl.col("_span_id"))
+            .alias("burn_id"),
+            pl.coalesce("burn_occurrence", "_span_occ").alias("burn_occurrence"),
         )
+        .drop("_span_id", "_span_occ")
     )
 
     failures: dict[int, int | None] = {}

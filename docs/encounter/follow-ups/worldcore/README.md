@@ -32,6 +32,9 @@ as for `docs/follow-ups.md` (`.claude/rules/docs.md`).
   `boss_cast`, `boss_aura_applied` and `boss_hp_below` triggers never fire and digests have no aggro section.
   `mzYRfPraFW94Xh2N`, `AycmtXxBFHk8V1Gz` and `1Pagt467ZL9Hjh8w` flag every boss; the first four files' phase
   triggers fire as intended on the Mythic pulls.
+- **No enemy Buffs on the first report.** `26GPx4n7ChL9K8Tp` was fetched before the enemy Buffs request existed,
+  so its Heroic pulls hold no buff on any NPC (no Protocol: Forge Order 1321646 on Eccutus, for one). Burn windows
+  marked by `aura_ids` on an NPC's buff find nothing there until the report is refetched.
 - **PTR data.** Every file is drafted from PTR logs of build 12.2.0: Heroic from `26GPx4n7ChL9K8Tp` and
   `mzYRfPraFW94Xh2N` with the 12.2.0.71269 Dungeon Journal, Mythic from `AycmtXxBFHk8V1Gz` and `1Pagt467ZL9Hjh8w` with
   the 12.2.0.71371 journal. Recheck every entry against live logs: tuning, timings and spell IDs may change before release.

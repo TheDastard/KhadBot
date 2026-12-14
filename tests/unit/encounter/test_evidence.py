@@ -22,7 +22,6 @@ from helpers.encounter.synth import (
     install_synth_encounter,
 )
 
-from khadbot.encounter.analysis.burn_windows import burn_spans
 from khadbot.encounter.config_files import parse_friendly_damage
 from khadbot.encounter.digest import render_digest
 from khadbot.encounter.evidence import (
@@ -159,7 +158,7 @@ def _install_burn(root, **extra) -> None:
 def test_burn_refs_resolve_to_occurrence_spans(synth_data, synth_enc_root):
     _install_burn(synth_enc_root)
     # The cast a millisecond before the hits starts each occurrence; the begincasts 2 s earlier don't mark it.
-    assert [(b.occurrence, b.start_ms, b.end_ms) for b in burn_spans(synth_data.records("SYNTH01:1").annotated)] == [
+    assert [(b.occurrence, b.start_ms, b.end_ms) for b in synth_data.records("SYNTH01:1").burns] == [
         (1, 19_999, 20_000),
         (2, 39_999, 40_000),
     ]
@@ -196,9 +195,31 @@ def test_burn_refs_resolve_to_occurrence_spans(synth_data, synth_enc_root):
             synth_data.resolve(ref)
 
 
+def test_aura_burn_window_spans_enemy_buffs(synth_data, synth_enc_root):
+    # Synth Enrage (900711) on the boss from 50 s with a second stack and no remove: up until the wipe ends.
+    # Synth Shield (900712) on the add, 25 s to 28 s, counts only with the add's game ID.
+    _install_burn(synth_enc_root, ability_ids=[], aura_ids=[900711, 900712], npc_game_id=900900)
+    a = synth_data.records("SYNTH01:1").annotated
+    assert [(b.ref, b.start_ms, b.end_ms) for b in synth_data.records("SYNTH01:1").burns] == [
+        ("ev:SYNTH01:1:burn:onslaught:1", 50_000, a.pull.duration_ms)
+    ]
+    resolved = synth_data.resolve("ev:SYNTH01:1:burn:onslaught:1")
+    assert (resolved["start_ms"], resolved["end_ms"]) == (50_000, a.pull.duration_ms)
+    tagged = a.frame.filter(pl.col("burn_id") == "onslaught")
+    assert tagged["type"].cast(pl.Utf8).to_list() == ["applybuff", "applybuffstack"]
+    assert set(tagged["burn_occurrence"].to_list()) == {1}
+
+
+def test_aura_burn_window_on_any_holder(synth_data, synth_enc_root):
+    _install_burn(synth_enc_root, ability_ids=[], aura_ids=[900712], cluster_window_ms=1000)
+    assert [(b.occurrence, b.start_ms, b.end_ms) for b in synth_data.records("SYNTH01:2").burns] == [
+        (1, 25_000, 29_000)
+    ]
+
+
 def test_burn_window_phases_limit_its_occurrences(synth_data, synth_enc_root):
     _install_burn(synth_enc_root, phases=["p2"])
-    spans = burn_spans(synth_data.records("SYNTH01:1").annotated)
+    spans = synth_data.records("SYNTH01:1").burns
     assert [(b.ref, b.start_ms, b.end_ms) for b in spans] == [("ev:SYNTH01:1:burn:onslaught:1", 39_999, 40_000)]
 
 
@@ -207,7 +228,7 @@ def test_every_resolved_record_dumps_back_through_its_model(synth_data, synth_en
     _install_burn(synth_enc_root)
     r = synth_data.records(f"SYNTH01:{fight}")
     refs = [f"ev:SYNTH01:{fight}:pull", *(d.ref for d in r.deaths), *(m.ref for m in r.mechanics)]
-    refs += [c.ref for c in r.cooldowns] + [w.ref for w in r.windows] + [b.ref for b in burn_spans(r.annotated)]
+    refs += [c.ref for c in r.cooldowns] + [w.ref for w in r.windows] + [b.ref for b in r.burns]
     refs += [f"ev:SYNTH01:{fight}:event:{seq}" for seq in r.annotated.frame["seq"].to_list()]
     kinds = set()
     for ref in refs:

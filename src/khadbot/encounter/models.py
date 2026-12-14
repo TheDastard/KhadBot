@@ -352,7 +352,10 @@ class WindowCoverage(BaseModel):
 
 
 class BurnWindowSpan(BaseModel):
-    """One occurrence of an encounter file's burn window: from its first marker to its last."""
+    """
+    One occurrence of an encounter file's burn window: from its first marker or aura start to its last marker or aura
+    end (``analysis/burn_windows.py``).
+    """
 
     ref: Ref
     burn_id: str

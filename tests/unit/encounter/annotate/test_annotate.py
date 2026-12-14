@@ -11,6 +11,7 @@ import polars as pl
 import pytest
 from helpers.encounter.events import BOSS, make_actors, make_events, make_positions, make_pull
 
+from khadbot.encounter.analysis.burn_windows import burn_spans
 from khadbot.encounter.annotate import ANNOTATION_COLUMNS, AnnotationCache, annotate, annotate_pull
 from khadbot.encounter.annotate import cache as annotate_mod
 from khadbot.encounter.config_files import encfile_hash, parse_encounter
@@ -937,6 +938,133 @@ def test_burn_window_phases_keep_only_markers_in_them():
     a = run(rows, enc_with(phases=phases, burns=[_burn(phases=["p2"])]))
     assert col(a, "burn_id") == [None, "b", "b"]
     assert col(a, "burn_occurrence") == [None, 1, 1]
+
+
+def aura(t, typ, target, ability=700, inst=None):
+    return {
+        "t_ms": t,
+        "type": typ,
+        "source_id": target,
+        "target_id": target,
+        "ability_id": ability,
+        "target_instance": inst,
+    }
+
+
+def _aura_burn(**kw):
+    return {"id": "a", "name": "A", "aura_ids": [700], "cluster_window_ms": 2000, **kw}
+
+
+def _spans(a, enc):
+    return [(b.burn_id, b.occurrence, b.start_ms, b.end_ms) for b in burn_spans(a, enc, ACTORS)]
+
+
+def test_aura_burn_window_spans_apply_to_remove():
+    rows = [
+        aura(5000, "applybuff", BOSS),
+        hit(6000, 1, 300),  # not an aura row: untagged
+        aura(7000, "refreshbuff", BOSS),
+        aura(9000, "removebuff", BOSS),
+        aura(20_000, "applybuff", BOSS),
+        aura(25_000, "removebuff", BOSS),
+    ]
+    enc = enc_with(burns=[_aura_burn()])
+    a = run(rows, enc)
+    assert col(a, "burn_id") == ["a", None, "a", "a", "a", "a"]
+    assert col(a, "burn_occurrence") == [1, None, 1, 1, 2, 2]
+    assert _spans(a, enc) == [("a", 1, 5000, 9000), ("a", 2, 20_000, 25_000)]
+
+
+def test_aura_burn_window_open_ends_reach_the_pull_edges():
+    # A remove with no apply before it: up before the pull. An apply never removed: up until the pull ends.
+    rows = [aura(3000, "removebuff", BOSS), aura(40_000, "applybuff", BOSS), aura(45_000, "applybuffstack", BOSS)]
+    enc = enc_with(burns=[_aura_burn()])
+    a = run(rows, enc)
+    assert col(a, "burn_occurrence") == [1, 2, 2]
+    assert _spans(a, enc) == [("a", 1, 0, 3000), ("a", 2, 40_000, 60_000)]
+
+
+def test_aura_burn_window_repeated_remove_adds_nothing():
+    rows = [aura(1000, "applybuff", BOSS), aura(2000, "removebuff", BOSS), aura(9000, "removebuff", BOSS)]
+    enc = enc_with(burns=[_aura_burn()])
+    a = run(rows, enc)
+    assert col(a, "burn_occurrence") == [1, 1, None]
+    assert _spans(a, enc) == [("a", 1, 1000, 2000)]
+
+
+def test_aura_spans_merge_across_holders_within_the_cluster_window():
+    # Debuffs on players count too; spans 2 s apart or closer merge, whoever holds them.
+    rows = [
+        aura(1000, "applydebuff", 1),
+        aura(2000, "applydebuff", 2),
+        aura(4000, "removedebuff", 1),
+        aura(6000, "removedebuff", 2),
+        aura(8000, "applydebuff", 3),  # 2 s after the last end: same occurrence
+        aura(9000, "removedebuff", 3),
+        aura(11_001, "applydebuff", 1),  # 2,001 ms: a new one
+        aura(12_000, "removedebuffstack", 1),  # a stack removed: still up
+        aura(13_000, "removedebuff", 1),
+    ]
+    enc = enc_with(burns=[_aura_burn()])
+    a = run(rows, enc)
+    assert col(a, "burn_occurrence") == [1, 1, 1, 1, 1, 1, 2, 2, 2]
+    assert _spans(a, enc) == [("a", 1, 1000, 9000), ("a", 2, 11_001, 13_000)]
+
+
+def test_aura_spans_pair_by_instance():
+    rows = [
+        aura(1000, "applybuff", 11, inst=1),
+        aura(2000, "applybuff", 11, inst=2),
+        aura(3000, "removebuff", 11, inst=1),  # instance 2 stays up
+    ]
+    enc = enc_with(burns=[_aura_burn()])
+    assert _spans(run(rows, enc), enc) == [("a", 1, 1000, 60_000)]
+
+
+def test_aura_burn_window_npc_game_id_limits_holders():
+    rows = [aura(1000, "applybuff", 11), aura(2000, "removebuff", 11), aura(10_000, "applybuff", BOSS)]
+    enc = enc_with(burns=[_aura_burn(npc_game_id=1)])  # the boss's game ID, not the add's
+    a = run(rows, enc)
+    assert col(a, "burn_occurrence") == [None, None, 1]
+    assert _spans(a, enc) == [("a", 1, 10_000, 60_000)]
+
+
+def test_aura_burn_window_phases_keep_spans_starting_in_them():
+    phases = [{"id": "p2", "name": "P2", "start": {"trigger": "time", "t_ms": 10_000}}]
+    rows = [
+        aura(5000, "applybuff", BOSS),  # starts in p1: dropped, though it ends in p2
+        aura(12_000, "removebuff", BOSS),
+        aura(20_000, "applybuff", BOSS),
+        aura(22_000, "removebuff", BOSS),
+    ]
+    enc = enc_with(phases=phases, burns=[_aura_burn(phases=["p2"])])
+    a = run(rows, enc)
+    assert col(a, "burn_occurrence") == [None, None, 1, 1]
+    assert _spans(a, enc) == [("a", 1, 20_000, 22_000)]
+
+
+def test_burn_window_with_abilities_and_auras_merges_both():
+    rows = [
+        {"t_ms": 1000, "type": "cast", "source_id": BOSS, "ability_id": 300},
+        aura(2000, "applybuff", BOSS),
+        aura(8000, "removebuff", BOSS),
+        hit(9500, 1, 300),  # 1.5 s after the aura ends: same occurrence
+        hit(30_000, 1, 300),
+    ]
+    enc = enc_with(burns=[_aura_burn(ability_ids=[300])])
+    a = run(rows, enc)
+    assert col(a, "burn_id") == ["a"] * 5
+    assert col(a, "burn_occurrence") == [1, 1, 1, 1, 2]
+    assert _spans(a, enc) == [("a", 1, 1000, 9500), ("a", 2, 30_000, 30_000)]
+
+
+def test_aura_and_ability_burn_windows_tag_side_by_side():
+    rows = [aura(1000, "applybuff", BOSS), hit(1500, 1, 300), aura(3000, "removebuff", BOSS)]
+    enc = enc_with(burns=[_burn(), _aura_burn()])
+    a = run(rows, enc)
+    assert col(a, "burn_id") == ["a", "b", "a"]
+    assert col(a, "burn_occurrence") == [1, 1, 1]
+    assert _spans(a, enc) == [("a", 1, 1000, 3000), ("b", 1, 1500, 1500)]
 
 
 # ===========================================================================
