@@ -23,7 +23,7 @@ encounter_id: 53549
 # WCL's PTR encounter ID; the journal gives 3549, likely the live ID (follow-ups, raid-wide).
 name: Noctinaxx
 zone: {id: 60, name: "The Worldcore (PTR)"}
-file_version: 1
+file_version: 2
 
 # One stage: WarcraftLogs lists none and the journal names none. Noctinaxx runs a 120 s loop from the pull,
 # identical on both pulls to within 0.1 s: Shatterfall cast at 8 s, Sonic Blast 25 s, Divebomb 39 s, Echo Assault
@@ -188,6 +188,21 @@ damage_windows:
     ability_ids: [1294410]
     cluster_window_ms: 8000
     expected_defensive_cooldowns: 1
+
+burn_windows:
+  - id: azerite_surge
+    name: Azerite Surge
+    # Each destroyed Azerite Crystal gives players stacking Azerite Surge, raising their damage and healing done
+    # (journal), so the raid deals more damage while the stacks last. The window is the aura itself: 1323836 is
+    # logged as a debuff on players (Debuffs, fetched unfiltered; applies, stacks, refreshes and removes, up to 10
+    # stacks), and a stretch runs from the first player's apply to the last player's remove. Inside a stretch the
+    # players' spans overlap with no gap; stretches are 9.0 to 46.5 s apart (kill, fight 44), so a 5 s gap keeps one
+    # stretch as one occurrence and the next separate. A stretch still up at the kill runs to the pull's end. No
+    # phases. Optimal: the stacks speed the kill, but no enrage is known to make a missed stretch lethal.
+    difficulties: [heroic]
+    stakes: optimal
+    aura_ids: [1323836]
+    cluster_window_ms: 5000
 
 ignored_abilities:
   - {ability_id: 1, name: Melee, difficulties: [heroic]}   # Noctinaxx on the tanks

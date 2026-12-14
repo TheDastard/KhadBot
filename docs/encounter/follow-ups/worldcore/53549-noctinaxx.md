@@ -27,8 +27,11 @@ Shards 1, 2; Shatterfall 1, 3; Sonic Blast 0, 0. Two pulls are too few to judge 
   Assault's two waves (6 s apart) form one occurrence; it was uncovered on the wipe and covered three times on the
   kill.
 - **Unseen in the logs**: Malignant Echo (1323668, Heroic; its explosion 1302891) never hit anyone, though the report
-  lists a Malignant Echo NPC (268245). Azerite Surge (1323836), the stacking buff from destroyed crystals, is logged
-  as a debuff on players (up to 10 stacks) and has no entry, as it is not a mechanic to fail.
+  lists a Malignant Echo NPC (268245).
+- **Azerite Surge burn window.** `azerite_surge` follows the stacking buff from destroyed crystals (1323836, a
+  debuff on players, up to 10 stacks): five stretches on the kill, two on the wipe. Whether the plan spends
+  offensives on the crystals (for stacks, and to stop the Shards) or on Noctinaxx while the stacks last needs a
+  guide, as does the enrage that would decide its `optimal` stakes. Two pulls only.
 - **Mythic-only, no entry**: Living Crystal, its Purified Resonance (1312129) and Fixate (1325410).
 - **ID mismatches** with the journal: Shatterfall cast 1300047 and impact 1295052 (journal 1294387), Divebomb cast
   1297078 and impact 1297084 (journal 1297079), Echo Assault cast 1302849 and hits 1294410 (journal 1302850), Sonic
