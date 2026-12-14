@@ -21,7 +21,7 @@
 encounter_id: 3513
 name: Kith'ix
 zone: {id: 53, name: The Venomous Abyss}
-file_version: 5
+file_version: 6
 
 # WarcraftLogs reports two phases for this encounter (phase IDs 1-2). Stage One alternates between the add
 # sets and the Suffocating Darkness intermission, which WarcraftLogs does not report as a phase. The
@@ -599,6 +599,22 @@ burn_windows:
     stakes: critical
     ability_ids: [1305876]
     cluster_window_ms: 10000
+
+  - id: aqir_sets
+    name: Aqir sets
+    # Each set of aqir that Voidswarm summons has to die before Suffocating Darkness (1302951), or the survivors are
+    # empowered; on Mythic each gains Dark Frenzy and hits the raid (dark_frenzy above). The markers are the Voidswarm
+    # hits that bring a set (1301668), the adds' casts (Venom Roar 1302884, Voidweave 1302333, Nightfall 1302705) and
+    # the Suffocating Darkness cast. Both ends are fixed times (Voidswarm at 7, 116 and 225 s; Suffocating Darkness at
+    # 57 and 166 s), so an occurrence marks the deadline, not when the adds died: the first two run 50 s whenever the
+    # pull reaches the deadline, and the third ends at the last add cast before Stage Two. Gaps inside a set reach
+    # 21.3 s and sets are 59 s apart, so a 30 s gap keeps each set as one occurrence. No phase limit, since the
+    # Suffocating Darkness cast opens the intermission phase. Optimal (the maintainer's call): killing a set in time
+    # eases the fight; a set left alive adds raid damage.
+    difficulties: [heroic, mythic]
+    stakes: optimal
+    ability_ids: [1301668, 1302333, 1302705, 1302884, 1302951]
+    cluster_window_ms: 30000
 
 ignored_abilities:
   - {ability_id: 1, name: Melee, difficulties: [heroic, mythic]}         # boss on the tanks, and adds
