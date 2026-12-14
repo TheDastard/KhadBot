@@ -43,6 +43,9 @@ Light 3, Annihilation Pulse 1, Spirit Convergence 1, Mindshatter Assault 1.
   hit the two tanks, as the mark sits on the Mind Crush tank.
 - **Damage windows.** `expected_defensive_cooldowns: 1` on Calamity Foretold and Cosmic Release is a guess.
   Phantasmal Burst, the largest damage source (569M), has no window: its timing depends on the interrupts.
+- **Simulacrum burn windows.** `turalyon_simulacrum` and `arator_simulacrum` mark the time to kill each simulacrum
+  before Future Materialized. Whether the plan spends offensives on the simulacrum or on The Oracle while it lives
+  needs a guide. Turalyon's pulses can stop about 10 s before he dies (pull 18), so his window can end early.
 - **Never seen** on Heroic: Rift Corrosion, Rift-Charged, Fire of Resentment, Unchecked Resentment, Touch of
   Emptiness and the Lightforged Construct (Mythic in the journal), and Fixate. Mind Crush (1326343) and Cosmic
   Release are not in the journal.

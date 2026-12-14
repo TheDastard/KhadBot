@@ -32,7 +32,7 @@ encounter_id: 53544
 # WCL's PTR encounter ID; the journal gives 3544, likely the live ID (follow-ups, raid-wide).
 name: The Oracle
 zone: {id: 60, name: "The Worldcore (PTR)"}
-file_version: 1
+file_version: 2
 
 # Stage One runs one loop from the pull: Riftshred at 6 s and every 30 s, Dark Discharge at 12 s and every 30 s,
 # Cosmic Threads at 16 s and every 60 s, Phantasmal Invocation at 24 s and every 60 s, Shade Invocation at 46 s and
@@ -563,6 +563,31 @@ damage_windows:
     ability_ids: [1331537]
     cluster_window_ms: 2000
     expected_defensive_cooldowns: 1
+
+burn_windows:
+  - id: turalyon_simulacrum
+    name: "Future Sight: Turalyon"
+    # Turalyon's simulacrum has to die before it fills its energy and fully manifests (journal: Future Materialized,
+    # a lethal raid-wide drain, 1322779 in the logs); it wiped pulls 14, 16 and 20 at 191 to 192 s. The markers are
+    # Calamity Foretold's completed cast (1322333, 126 s on 7 pulls) and Commander's Inspiration's pulses on players
+    # (1317570), which come in bursts of 5 to 13 s with 11.1 to 12.8 s between them, so a 15 s gap keeps one
+    # simulacrum as one occurrence. The pulses can stop about 10 s before Turalyon dies (pull 18). The target is the
+    # simulacrum, not The Oracle (follow-ups). Critical: a missed check is a lethal raid-wide mechanic.
+    difficulties: [heroic]
+    stakes: critical
+    ability_ids: [1322333, 1317570]
+    cluster_window_ms: 15000
+
+  - id: arator_simulacrum
+    name: "Future Sight: Arator"
+    # Arator's simulacrum follows Turalyon's, with the same Future Materialized at full energy (pull 18 at 238 s).
+    # The markers are Hymn of the Forgotten's cast (1321215, about 4 s after he appears) and its pulses on players
+    # (1321220), 1.8 to 2.2 s apart, so a 5 s gap keeps one simulacrum as one occurrence. The pulses stop at most
+    # 1.6 s before he dies (pulls 19 and 21). Critical, on the same ground as Turalyon's.
+    difficulties: [heroic]
+    stakes: critical
+    ability_ids: [1321215, 1321220]
+    cluster_window_ms: 5000
 
 ignored_abilities:
   # The Oracle, Turalyon and Arator on the tanks, the Fervid Warriors on their targets.
