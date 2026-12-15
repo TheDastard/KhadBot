@@ -1,0 +1,208 @@
+// apps/web/src/components/timeline/channel-layout.ts
+//
+// Where the chart's rows go: the reader's channels (channels.ts, `visibleChannels`) top to bottom under the phases,
+// each as tall as what it draws on this pull at the current zoom, then the personal rows and the time axis. A channel
+// the pull has no data for (no burn windows, no dispels...) is not drawn and the Channels menu says "Not in this pull"
+// (`channelNotes`); its place in the settings is kept. Pure functions; the chart and its tests read them.
+//
+// Heights by channel kind (`ChannelKind`): mechanics, one row per mechanic; deaths, one tall row or a short row per
+// stacked row; windows and burns, a row per packed row of spans; casts, a row per packed row (at most
+// `MAX_CAST_ROWS`); strip, the density strip or one row per caster. `series` and `dispels` draw nothing yet (0), and
+// `pending` (damage done) is locked: a later channel gives its kind a height here and a component in channel-rows.tsx.
+
+import { CHANNEL_BY_ID, type ChannelId, type ChannelKind } from "./channels";
+import type { ChannelNotes } from "./channels-menu";
+import { countText, type CastChannel, type TimelineModel } from "./markers";
+
+// ---------------------------------------------------------------------------
+// Heights, px
+// ---------------------------------------------------------------------------
+
+export const H_PHASE = 30;
+export const H_MECH = 24;
+export const H_DEATH = 40;
+/** A stacked death lane's row, and the padding above and below its rows. */
+export const H_DEATH_ROW = 14;
+export const DEATH_PAD = 4;
+/** A window or burn window row (an 18 px block), and the padding above and below its rows. */
+export const H_SPAN_ROW = 22;
+export const SPAN_PAD = 3;
+/** A packed cast lane's row, and the padding above and below its rows. */
+export const H_CAST_ROW = 22;
+export const CAST_PAD = 3;
+/** The offensive density strip, and its bars' tallest height. */
+export const H_STRIP = 40;
+export const STRIP_BAR = 32;
+/** A per-caster offensive row and a player's personal row. */
+export const H_PLAYER_ROW = 24;
+export const H_TICKS = 18;
+
+const packedHeight = (rows: number, row: number, pad: number) => Math.max(1, rows) * row + 2 * pad;
+
+export function deathHeight(rows: number): number {
+  return rows > 1 ? Math.max(H_DEATH, rows * H_DEATH_ROW + 2 * DEATH_PAD) : H_DEATH;
+}
+
+/** What a view draws besides the channels: offensives per caster, and how many personal rows. */
+export interface LayoutView {
+  offensiveByCaster: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Presence and height per channel
+// ---------------------------------------------------------------------------
+
+/** The cast lane a `casts` channel draws. */
+export function castChannel(id: ChannelId): CastChannel | null {
+  return id === "raid-defensives" || id === "externals" || id === "raid-buffs" || id === "utility" ? id : null;
+}
+
+/** Whether the pull has anything for a channel to draw or count. */
+export function channelPresent(id: ChannelId, model: TimelineModel): boolean {
+  const kind = CHANNEL_BY_ID[id].kind;
+  switch (kind) {
+    case "mechanics":
+      return model.rows.length > 0;
+    case "deaths":
+      return model.deaths.length > 0;
+    case "series":
+      return model.series.takenPerS.length > 0 || model.series.healingPerS.length > 0;
+    case "dispels":
+      return model.dispels.length > 0;
+    case "windows":
+      return model.windows.length > 0;
+    case "burns":
+      return model.burns.length > 0;
+    case "casts": {
+      const lane = castChannel(id);
+      return !!lane && model.lanes[lane].marks.length > 0;
+    }
+    case "strip":
+      return model.offensive.length > 0;
+    case "pending":
+      return false;
+  }
+}
+
+/** A channel's height on this pull, px; 0 when it draws nothing (absent, locked, or not built yet). */
+export function channelHeight(id: ChannelId, model: TimelineModel, view: LayoutView): number {
+  if (!channelPresent(id, model)) return 0;
+  const kind: ChannelKind = CHANNEL_BY_ID[id].kind;
+  switch (kind) {
+    case "mechanics":
+      return model.rows.length * H_MECH;
+    case "deaths":
+      return deathHeight(model.deathRows);
+    case "windows":
+      return packedHeight(model.windowRows, H_SPAN_ROW, SPAN_PAD);
+    case "burns":
+      return packedHeight(model.burnRows, H_SPAN_ROW, SPAN_PAD);
+    case "casts":
+      return packedHeight(model.lanes[castChannel(id)!].rows, H_CAST_ROW, CAST_PAD);
+    case "strip":
+      return view.offensiveByCaster ? model.offensiveCasters.length * H_PLAYER_ROW : H_STRIP;
+    // Seams: damage taken vs healing and dispels are built later; damage done is locked.
+    case "series":
+    case "dispels":
+    case "pending":
+      return 0;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The layout
+// ---------------------------------------------------------------------------
+
+export interface ChannelRow {
+  id: ChannelId;
+  kind: ChannelKind;
+  /** From the chart's top, px. */
+  top: number;
+  height: number;
+}
+
+export interface ChartLayout {
+  /** The drawn channels, top to bottom. */
+  rows: ChannelRow[];
+  /** The top of the personal rows (below every channel). */
+  personal: number;
+  personalRows: number;
+  /** The time axis's top. */
+  ticks: number;
+  total: number;
+}
+
+/** The drawn rows for the given channels (in order), with `personalRows` personal rows under them. */
+export function layoutChannels(
+  channels: readonly ChannelId[],
+  model: TimelineModel,
+  view: LayoutView,
+  personalRows = 0,
+): ChartLayout {
+  const rows: ChannelRow[] = [];
+  let top = H_PHASE;
+  for (const id of channels) {
+    const height = channelHeight(id, model, view);
+    if (!height) continue;
+    rows.push({ id, kind: CHANNEL_BY_ID[id].kind, top, height });
+    top += height;
+  }
+  const ticks = top + personalRows * H_PLAYER_ROW;
+  return { rows, personal: top, personalRows, ticks, total: ticks + H_TICKS };
+}
+
+/** The chart's height before it has data: the phases, eight mechanic rows, the deaths and the axis. */
+export const PLACEHOLDER_HEIGHT = H_PHASE + 8 * H_MECH + H_DEATH + H_TICKS;
+
+// ---------------------------------------------------------------------------
+// The menu's notes
+// ---------------------------------------------------------------------------
+
+export const NOT_IN_PULL = "Not in this pull";
+
+/** The Channels menu's one-line note per channel for this pull: counts, or "Not in this pull". */
+export function channelNotes(model: TimelineModel): ChannelNotes {
+  const notes: ChannelNotes = {};
+  const casts = (n: number) => countText(n, "cast");
+  for (const channel of Object.values(CHANNEL_BY_ID)) {
+    const id = channel.id as ChannelId;
+    if (channel.locked) continue;
+    if (!channelPresent(id, model)) {
+      notes[id] = NOT_IN_PULL;
+      continue;
+    }
+    switch (channel.kind) {
+      case "mechanics": {
+        const failures = model.rows.reduce((sum, r) => sum + r.failures, 0);
+        notes[id] = `${countText(failures, "failure")} · ${countText(model.rows.length, "mechanic")}`;
+        break;
+      }
+      case "deaths":
+        notes[id] = countText(model.deaths.length, "death");
+        break;
+      case "dispels":
+        notes[id] = countText(model.dispels.length, "dispel");
+        break;
+      case "windows": {
+        const missed = model.windows.filter((w) => !w.covered).length;
+        notes[id] = `${countText(model.windows.length, "window")} · ${missed} missed`;
+        break;
+      }
+      case "burns": {
+        const held = model.burns.filter((b) => b.held.length > 0).length;
+        notes[id] = `${countText(model.burns.length, "window")} · ${held} with holds`;
+        break;
+      }
+      case "casts":
+        notes[id] = casts(model.lanes[castChannel(id)!].marks.length);
+        break;
+      case "strip":
+        notes[id] = `${casts(model.offensive.length)} by ${countText(model.offensiveCasters.length, "player")}`;
+        break;
+      case "series":
+      case "pending":
+        break;
+    }
+  }
+  return notes;
+}

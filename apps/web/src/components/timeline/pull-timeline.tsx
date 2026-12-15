@@ -4,10 +4,11 @@
 // chart in the browser only (next/dynamic, ssr: false, behind a placeholder of the chart's height), and ties the
 // chart to the URL through useFocus: the selected marker is `?ref=` (and a mechanic marker's cluster `?c=`, set in
 // the same replace, so the panel opens the mechanic at that cluster), a brushed or keyed window is `?t=`. What the
-// chart draws (offensives per player, every player's personals) is the chart's own state, not the URL's.
+// chart draws is not the URL's either: the channels are saved in this browser (channels.ts), and the view toggles
+// (offensives per player, every player's personals) are the chart's own state.
 //
 // Mechanic facts (descriptions, rules, icons) come from the pull page's names lookup (usePullContext, cached), for
-// the lane labels' and mechanic markers' tooltips and for the mechanic chips beside the zoomed events' abilities.
+// the row labels' and mechanic markers' tooltips and for the mechanic chips beside the zoomed events' abilities.
 //
 // The panel (components/panel/) reads `?ref=` and `?c=` and may set `t`; this component only reads and writes the
 // same parameters, so the two never talk directly.
@@ -30,9 +31,9 @@ import { buildTimeline } from "./markers";
 import { usePullTimeline } from "./queries";
 import { fitWindow, zoomWindowAround } from "./scale";
 
-// 406 px: the chart with eight mechanic rows and one row in each cast lane (PLACEHOLDER_HEIGHT in timeline-chart.tsx),
-// so the section doesn't jump when the chart arrives.
-const CHART_HEIGHT = 406;
+// 320 px: the channel controls and the chart on the default Mechanics preset with eight mechanic rows
+// (PLACEHOLDER_HEIGHT in channel-layout.ts, 280 px), so the section doesn't jump when the chart arrives.
+const CHART_HEIGHT = 320;
 
 // The chart's code is fetched as soon as this module runs in the browser, in parallel with the timeline's data,
 // rather than once the data has arrived and the chart first renders.

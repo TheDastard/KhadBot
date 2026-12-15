@@ -36,6 +36,19 @@ async function open(page: import("@playwright/test").Page) {
   await expect(page.locator("[data-marker]").first()).toBeVisible({ timeout: 30_000 });
 }
 
+/** Opens the pull with every channel drawn (the Everything preset); the default, Mechanics, draws no casts. */
+async function openEverything(page: import("@playwright/test").Page) {
+  await open(page);
+  await page.getByRole("group", { name: "Channel preset" }).getByRole("button", { name: "Everything" }).click();
+  await expect(page.locator("[data-label-channel='raid-defensives']")).toBeVisible();
+}
+
+/** How many casts a cast channel's rows can't hold at this zoom ("+N more · zoom in"), 0 when none. */
+const moreIn = async (page: import("@playwright/test").Page, channel: string) => {
+  const more = page.locator(`[data-label-channel='${channel}'] [data-more]`);
+  return (await more.count()) ? Number(await more.getAttribute("data-more")) : 0;
+};
+
 test("clicking a death marker selects it in the URL", async ({ page }) => {
   await open(page);
   // The last death stands alone; crowded earlier ones stack into rows, and past five rows they can still overlap.
@@ -145,6 +158,7 @@ type TimelineCast = {
   caster: string;
   category: string;
   target: string;
+  role: string | null;
   recipient: string | null;
 };
 type TimelineBody = {
@@ -174,17 +188,29 @@ test("the cooldown lanes draw each group, the toggles add rows, and nothing runs
 }) => {
   const body = await timelineBody(page);
   const is = (category: string, target: string) => (c: TimelineCast) => c.category === category && c.target === target;
-  await open(page);
-  await expect(page.locator("[data-group='raid']")).toHaveCount(body.cooldowns.filter(is("defensive", "raid")).length);
-  await expect(page.locator("[data-group='external']")).toHaveCount(
-    body.cooldowns.filter(is("defensive", "external")).length,
+  await openEverything(page);
+  // Each lane draws at most four rows; what they can't hold is counted in "+N more".
+  const raid = await page.locator("[data-group='raid']").count();
+  expect(raid + (await moreIn(page, "raid-defensives"))).toBe(body.cooldowns.filter(is("defensive", "raid")).length);
+  const raidRows = await page
+    .locator("[data-group='raid']")
+    .evaluateAll((els) => new Set(els.map((e) => (e as HTMLElement).dataset.row)).size);
+  expect(raidRows).toBeLessThanOrEqual(4);
+  // Externals share their channel with battle rezzes.
+  const externals = await page.locator("[data-group='external'], [data-group='rez']").count();
+  expect(externals + (await moreIn(page, "externals"))).toBe(
+    body.cooldowns.filter((c) => is("defensive", "external")(c) || c.role === "resurrect").length,
   );
   await expect(page.getByTestId("offensive-strip")).toBeVisible();
   expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(1);
 
   await page.getByRole("button", { name: "Offensive per player" }).click();
   await expect(page.locator("[data-offensive-row]")).toHaveCount(
-    new Set(body.cooldowns.filter((c) => c.category === "offensive" && c.target !== "raid").map((c) => c.caster)).size,
+    new Set(
+      body.cooldowns
+        .filter((c) => c.category === "offensive" && c.target !== "raid" && c.target !== "external")
+        .map((c) => c.caster),
+    ).size,
   );
   await page.getByRole("button", { name: "Every player's personals" }).click();
   await expect(page.locator("[data-personal-label]")).toHaveCount(
@@ -194,7 +220,7 @@ test("the cooldown lanes draw each group, the toggles add rows, and nothing runs
 });
 
 test("the wheel zooms the time axis around the pointer, and the cast lanes re-pack for it", async ({ page }) => {
-  await open(page);
+  await openEverything(page);
   const viewport = page.getByTestId("timeline-viewport");
   const box = (await viewport.boundingBox())!;
   const atPx = box.width * 0.75;
@@ -249,7 +275,7 @@ test("a selected death dims what it doesn't link to and shows the player's perso
 
 test("burn windows, ready counts and death caps match the timeline's availability lists", async ({ page }) => {
   const body = await timelineBody(page);
-  await open(page);
+  await openEverything(page);
   await expect(page.locator("[data-lane=burn]")).toHaveCount(body.burns.length);
   for (const b of body.burns) {
     // Only a critical window counts its holds; through an optimal one they are questions.
@@ -269,6 +295,62 @@ test("burn windows, ready counts and death caps match the timeline's availabilit
     await page.locator(`[data-marker="${burn.ref}"]`).click();
     await expect(page.getByTestId("context-panel")).toContainText("Burn window");
   }
+});
+
+test("windows are spans from their first hit to their last, shaded across every row", async ({ page }) => {
+  const res = await page.request.get(`${HOSTED_API}/v1/reports/${CODE}/pulls/${FIGHT}/timeline`);
+  const { windows, duration_ms } = (await res.json()) as {
+    windows: Array<{ ref: string; t_ms: number; end_ms: number }>;
+    duration_ms: number;
+  };
+  test.skip(!windows.length, "this pull has no damage windows");
+  await openEverything(page);
+  const viewport = page.getByTestId("timeline-viewport");
+  const trackWidth = await viewport.evaluate((v) => v.scrollWidth);
+  for (const w of windows.slice(0, 5)) {
+    const block = page.locator(`[data-marker="${w.ref}"]`);
+    const width = await block.evaluate((el) => el.getBoundingClientRect().width);
+    // At least the 2 px hairline, otherwise the span's share of the track.
+    expect(width).toBeCloseTo(Math.max(2, ((w.end_ms - w.t_ms) / duration_ms) * trackWidth), 0);
+  }
+  // The shading spans every drawn row, from under the phases to the axis.
+  const band = page.locator(`[data-window-band="${windows[0]!.ref}"]`);
+  await expect(band).toHaveAttribute("y", "30");
+});
+
+test("presets pick the rows, the menu says what the pull lacks, and the choice survives a reload", async ({ page }) => {
+  const body = await timelineBody(page);
+  await open(page);
+  const labels = () =>
+    page.locator("[data-label-channel]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.labelChannel));
+  // The default, Mechanics: mechanics open, then deaths; the series and dispels channels draw nothing yet.
+  expect(await labels()).toEqual(["mechanics", "deaths"]);
+  const presets = page.getByRole("group", { name: "Channel preset" });
+  await presets.getByRole("button", { name: "Damage" }).click();
+  // Damage: burn windows, raid buffs & Power Infusion, offensives, deaths; each only when the pull has it.
+  const onOthers = (c: TimelineCast) => c.category === "offensive" && (c.target === "raid" || c.target === "external");
+  const damage = [
+    ...(body.burns.length ? ["burn-windows"] : []),
+    ...(body.cooldowns.some(onOthers) ? ["raid-buffs"] : []),
+    ...(body.cooldowns.some((c) => c.category === "offensive" && !onOthers(c)) ? ["offensives"] : []),
+    ...(body.deaths.length ? ["deaths"] : []),
+  ];
+  await expect.poll(labels).toEqual(damage);
+  // The marker group stays one tab stop across the new rows.
+  await expect(page.locator("[role='group'][aria-label='Timeline markers'] [data-marker][tabindex='0']")).toHaveCount(1);
+
+  await page.getByRole("button", { name: /^Channels/ }).click();
+  const menu = page.getByRole("dialog", { name: "Channels" });
+  if (!body.burns.length) await expect(menu.locator("li[data-channel='burn-windows']")).toContainText("Not in this pull");
+  await expect(menu.locator("li[data-channel='deaths']")).toContainText(
+    `${body.deaths.length} death${body.deaths.length === 1 ? "" : "s"}`,
+  );
+  await page.keyboard.press("Escape");
+
+  await page.reload();
+  await expect(page.locator("[data-marker]").first()).toBeVisible({ timeout: 30_000 });
+  await expect(presets.getByRole("button", { name: "Damage" })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(labels).toEqual(damage);
 });
 
 test("the timeline passes axe in both themes, with the events table open", async ({ page }) => {

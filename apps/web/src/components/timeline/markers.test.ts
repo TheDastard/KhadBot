@@ -6,6 +6,16 @@ import {
   assignDeathRows,
   buildTimeline,
   castExtentEnd,
+  castText,
+  channelOf,
+  HAIRLINE_PX,
+  LABEL_GAP_PX,
+  labelPx,
+  MAX_CAST_ROWS,
+  packByStart,
+  spanExtent,
+  spanText,
+  type Marker,
   castGroup,
   castsForWindow,
   DEATH_GAP_FRACTION,
@@ -24,6 +34,7 @@ import {
   windowOfDeath,
   type CooldownMark,
 } from "./markers";
+import { DEFAULT_ORDER, type ChannelId } from "./channels";
 import type { PullTimelineData } from "./queries";
 
 const R = "ev:TEST:15";
@@ -146,10 +157,10 @@ describe("fitLabels", () => {
   });
 
   it("drops the text that would run past the pull's end", () => {
-    const { raid } = model([
+    const raid = model([
       cast({ t_ms: 100_000, spell_id: 1, caster: "Mekerakesh" }),
       cast({ t_ms: 595_000, spell_id: 2, caster: "Mekerakesh" }),
-    ]);
+    ]).lanes["raid-defensives"].marks;
     expect(raid.map((m) => m.showText)).toEqual([true, false]);
   });
 
@@ -157,7 +168,7 @@ describe("fitLabels", () => {
     const marks = model([
       cast({ t_ms: 100_000, spell_id: 1, caster: "Novic" }),
       cast({ t_ms: 101_000, spell_id: 2, caster: "Verrydis" }),
-    ]).raid;
+    ]).lanes["raid-defensives"].marks;
     expect(marks.map((m) => m.row)).toEqual([0, 1]);
     fitLabels(marks, 600_000);
     expect(marks.map((m) => m.showText)).toEqual([true, true]);
@@ -245,7 +256,7 @@ describe("castGroup", () => {
   it("sorts casts into lanes by category, target and role", () => {
     expect(castGroup({ category: "offensive", target: "raid", role: null })).toBe("band");
     expect(castGroup({ category: "offensive", target: "personal", role: null })).toBe("offensive");
-    expect(castGroup({ category: "offensive", target: "external", role: null })).toBe("offensive");
+    expect(castGroup({ category: "offensive", target: "external", role: null })).toBe("buff");
     expect(castGroup({ category: "defensive", target: "raid", role: null })).toBe("raid");
     expect(castGroup({ category: "defensive", target: "external", role: null })).toBe("external");
     expect(castGroup({ category: "defensive", target: "personal", role: null })).toBe("personal");
@@ -304,31 +315,48 @@ describe("buildTimeline cast lanes", () => {
 
   it("puts each cast in its lane", () => {
     expect(spells(model.bands)).toEqual(["Bloodlust"]);
-    expect(spells(model.raid)).toEqual(["Rallying Cry", "Power Word: Barrier"]);
-    expect(spells(model.externals)).toEqual(["Ironbark"]);
-    expect(spells(model.rez)).toEqual(["Rebirth"]);
+    expect(spells(model.lanes["raid-defensives"].marks)).toEqual(["Rallying Cry", "Power Word: Barrier"]);
+    // Battle rezzes share the externals' lane: both are cast on another player.
+    expect(spells(model.lanes.externals.marks)).toEqual(["Ironbark", "Rebirth"]);
+    expect(spells(model.lanes["raid-buffs"].marks)).toEqual(["Bloodlust"]);
+    expect(spells(model.lanes.utility.marks)).toEqual(["Innervate"]);
     expect(spells(model.offensive)).toEqual(["Recklessness"]);
     expect([...model.personals.keys()]).toEqual(["Mage", "Tank"]);
     expect(model.cooldowns.find((c) => c.spell === "Innervate")?.group).toBe("utility");
   });
 
+  it("puts an offensive cast on another player (Power Infusion) with the raid buffs, not the offensives", () => {
+    const data = lanes();
+    data.cooldowns = [
+      ...data.cooldowns,
+      cast({ t_ms: 20_000, spell_id: 10060, spell: "Power Infusion", caster: "Pri", category: "offensive", target: "external", recipient: "War", end_ms: 35_000 }),
+    ];
+    const m = buildTimeline(data);
+    expect(spells(m.lanes["raid-buffs"].marks)).toEqual(["Bloodlust", "Power Infusion"]);
+    expect(spells(m.offensive)).toEqual(["Recklessness"]);
+    expect(channelOf(m.lanes["raid-buffs"].marks[1]!)).toBe("raid-buffs");
+    expect(castText(m.lanes["raid-buffs"].marks[1]!)).toBe("Pri → War");
+  });
+
   it("gives a cast with an end a tail, and one without none", () => {
-    const [rally, barrier] = model.raid;
+    const [rally, barrier] = model.lanes["raid-defensives"].marks;
     expect([rally!.hasEnd, rally!.endMs]).toEqual([true, 55_000]);
     expect([barrier!.hasEnd, barrier!.endMs]).toEqual([false, 48_000]);
-    expect(model.externals[0]!.label).toBe("Ironbark, Dru on Tank, 0:52.0 to 1:04.0");
-    expect(model.externals[0]!.listText).toBe("Ironbark, Dru → Tank");
+    expect(model.lanes.externals.marks[0]!.label).toBe("Ironbark, Dru on Tank, 0:52.0 to 1:04.0");
+    expect(model.lanes.externals.marks[0]!.listText).toBe("Ironbark, Dru → Tank");
   });
 
   it("packs overlapping raid defensives into rows", () => {
-    expect(model.raid.map((c) => c.row)).toEqual([0, 1]);
-    expect(model.raidRows).toBe(2);
-    expect(castExtentEnd(model.raid[0]!, 100_000)).toBeGreaterThan(55_000);
+    expect(model.lanes["raid-defensives"].marks.map((c) => c.row)).toEqual([0, 1]);
+    expect(model.lanes["raid-defensives"].rows).toBe(2);
+    expect(castExtentEnd(model.lanes["raid-defensives"].marks[0]!, 100_000)).toBeGreaterThan(55_000);
   });
 
+  const casts = (ms: Marker[]) => ms.filter((m) => m.lane === "cooldown").map((m) => (m as CooldownMark).spell);
+  const noUtility = DEFAULT_ORDER.filter((id) => id !== "utility");
+
   it("draws offensives and personals only when the view asks", () => {
-    const folded = visibleMarkers(model, { offensiveByCaster: false, personalPlayers: [] });
-    const casts = (ms: typeof folded) => ms.filter((m) => m.lane === "cooldown").map((m) => (m as CooldownMark).spell);
+    const folded = visibleMarkers(model, { channels: noUtility, offensiveByCaster: false, personalPlayers: [] });
     expect(casts(folded)).toEqual(["Bloodlust", "Rallying Cry", "Power Word: Barrier", "Ironbark", "Rebirth"]);
     expect(hiddenMarkers(model, folded).map((m) => m.spell)).toEqual([
       "Recklessness",
@@ -336,11 +364,29 @@ describe("buildTimeline cast lanes", () => {
       "Shield Wall",
       "Ice Block",
     ]);
-    const open = visibleMarkers(model, { offensiveByCaster: true, personalPlayers: ["Tank"] });
+    const open = visibleMarkers(model, { channels: noUtility, offensiveByCaster: true, personalPlayers: ["Tank"] });
     expect(casts(open)).toContain("Recklessness");
     expect(casts(open)).toContain("Shield Wall");
     expect(casts(open)).not.toContain("Ice Block");
     expect(hiddenMarkers(model, open).map((m) => m.spell)).toEqual(["Innervate", "Ice Block"]);
+  });
+
+  it("draws only the markers of the channels turned on; personals follow the view, not the channels", () => {
+    const view = visibleMarkers(model, { channels: ["deaths", "utility"], offensiveByCaster: true, personalPlayers: ["Mage"] });
+    expect(view.map((m) => m.lane === "cooldown" ? m.spell : m.lane)).toEqual(["Innervate", "death", "Ice Block", "death"]);
+    expect(hiddenMarkers(model, view).map((m) => m.spell)).toContain("Recklessness");
+  });
+
+  it("breaks time ties by the rows' order, top to bottom", () => {
+    const data = sample();
+    data.deaths = [{ t_ms: 20_000, name: "Aaa", after_cutoff: false, ref: `${R}:death:1`, personals_ready: [] }];
+    const m = buildTimeline(data);
+    const at20 = (channels: ChannelId[]) =>
+      visibleMarkers(m, { channels, offensiveByCaster: false, personalPlayers: [] })
+        .filter((x) => x.tMs === 20_000)
+        .map((x) => x.lane);
+    expect(at20(["mechanics", "deaths"])).toEqual(["mechanic", "mechanic", "death"]);
+    expect(at20(["deaths", "mechanics"])).toEqual(["death", "mechanic", "mechanic"]);
   });
 });
 
@@ -365,12 +411,12 @@ describe("selection links", () => {
   const [w1, w2] = model.windows;
 
   it("knows when a cast was active", () => {
-    const rally = model.raid[0]!;
+    const rally = model.lanes["raid-defensives"].marks[0]!;
     expect(activeAt(rally, 45_000)).toBe(true);
     expect(activeAt(rally, 55_000)).toBe(true);
     expect(activeAt(rally, 55_001)).toBe(false);
-    expect(activeAt(model.raid[1]!, 48_000)).toBe(true);
-    expect(activeAt(model.raid[1]!, 48_001)).toBe(false);
+    expect(activeAt(model.lanes["raid-defensives"].marks[1]!, 48_000)).toBe(true);
+    expect(activeAt(model.lanes["raid-defensives"].marks[1]!, 48_001)).toBe(false);
   });
 
   it("links a window to the casts active at its first hit and the raid defensives the payload lists", () => {
@@ -470,7 +516,7 @@ describe("buildTimeline availability", () => {
     expect(burn.label).toBe("Venomous Heart 1, 0:15.0 to 0:35.0, critical, 1 held");
     expect(burn.listText).toBe("Venomous Heart 1, critical, 1 held");
     expect(model.ordered.map((m) => m.id)).toContain(burn.id);
-    expect(visibleMarkers(model, { offensiveByCaster: false, personalPlayers: [] })).toContain(burn);
+    expect(visibleMarkers(model, { channels: DEFAULT_ORDER, offensiveByCaster: false, personalPlayers: [] })).toContain(burn);
   });
 
   it("names a burn window without a name by its ID, and says none were held", () => {
@@ -558,28 +604,156 @@ describe("zoomModel", () => {
 
   it("packs casts, labels and deaths again for the zoom, on copies", () => {
     const model = buildTimeline(crowded());
-    expect(model.raid.map((c) => [c.row, c.showText])).toEqual([
+    expect(model.lanes["raid-defensives"].marks.map((c) => [c.row, c.showText])).toEqual([
       [0, true],
       [1, true],
     ]);
     expect(model.deathRows).toBe(2);
 
     const zoomed = zoomModel(model, 600_000, 20);
-    expect(zoomed.raid.map((c) => [c.row, c.showText])).toEqual([
+    expect(zoomed.lanes["raid-defensives"].marks.map((c) => [c.row, c.showText])).toEqual([
       [0, true],
       [0, true],
     ]);
-    expect(zoomed.raidRows).toBe(1);
+    expect(zoomed.lanes["raid-defensives"].rows).toBe(1);
     expect(zoomed.deathRows).toBe(1);
     // The model given is unchanged, and the zoomed one's lists point at the same copies.
-    expect(model.raid.map((c) => c.row)).toEqual([0, 1]);
-    expect(zoomed.ordered.find((m) => m.id === zoomed.raid[1]!.id)).toBe(zoomed.raid[1]);
-    expect(zoomed.cooldowns.find((m) => m.id === zoomed.raid[1]!.id)).toBe(zoomed.raid[1]);
+    expect(model.lanes["raid-defensives"].marks.map((c) => c.row)).toEqual([0, 1]);
+    expect(zoomed.ordered.find((m) => m.id === zoomed.lanes["raid-defensives"].marks[1]!.id)).toBe(zoomed.lanes["raid-defensives"].marks[1]);
+    expect(zoomed.cooldowns.find((m) => m.id === zoomed.lanes["raid-defensives"].marks[1]!.id)).toBe(zoomed.lanes["raid-defensives"].marks[1]);
   });
 
   it("slices the density strip finer when zoomed", () => {
     const model = buildTimeline(crowded());
     expect(model.density.counts).toHaveLength(120);
     expect(zoomModel(model, 600_000, 4).density.counts).toHaveLength(480);
+  });
+});
+
+describe("packing on what a row draws", () => {
+  it("hides what doesn't fit past the last row, instead of sharing a row", () => {
+    const items = [
+      { start: 0, end: 100 },
+      { start: 1, end: 50 },
+      { start: 2, end: 60 },
+    ];
+    expect(packRows(items, 2, "hide")).toEqual([0, 1, -1]);
+    expect(packByStart([items[2]!, items[0]!, items[1]!], 2, "hide")).toEqual([-1, 0, 1]);
+  });
+
+  it("measures a span on its block or its label, whichever reaches further", () => {
+    // A 600 s pull at 600 px: a pixel is a second.
+    const inside = spanExtent(100_000, 200_000, "✓ 2", 600_000);
+    expect(inside).toEqual({ side: "inside", start: 100_000, end: 200_000 });
+    const after = spanExtent(100_000, 100_000, "✗ Pulse 1", 600_000);
+    expect(after.side).toBe("after");
+    // The hairline, the gap, then the label.
+    expect(after.end).toBe(100_000 + (HAIRLINE_PX + LABEL_GAP_PX + labelPx("✗ Pulse 1")) * 1_000);
+    // At the pull's end the label goes before the block.
+    const before = spanExtent(590_000, 590_000, "✗ 3", 600_000);
+    expect(before.side).toBe("before");
+    expect(before.end).toBe(590_000 + HAIRLINE_PX * 1_000);
+    expect(before.start).toBeLessThan(590_000);
+    // Zoomed in, the same label fits inside.
+    expect(spanExtent(100_000, 200_000, "✗ Pulse 1", 600_000, 4).side).toBe("inside");
+  });
+});
+
+describe("window and burn spans", () => {
+  type Win = PullTimelineData["windows"][number];
+  const win = (over: Partial<Win> & Pick<Win, "t_ms" | "end_ms" | "occurrence">): Win => ({
+    window_id: "pulse",
+    name: "Pulse",
+    covered: false,
+    defensive_cooldowns_active: [],
+    defensive_cooldowns_late: [],
+    ready_unused: [],
+    spent_before: [],
+    ref: `${R}:win:pulse:${over.occurrence}`,
+    ...over,
+  });
+  function spans(): PullTimelineData {
+    return {
+      ...sample(),
+      duration_ms: 600_000,
+      windows: [
+        win({ t_ms: 100_000, end_ms: 100_000, occurrence: 1 }),
+        win({ t_ms: 150_000, end_ms: 200_000, occurrence: 2, covered: true }),
+        win({ t_ms: 590_000, end_ms: 590_000, occurrence: 3 }),
+      ],
+      burns: [
+        { burn_id: "heart", name: "Venomous Heart", occurrence: 1, start_ms: 100_000, end_ms: 300_000, stakes: "critical", ref: `${R}:burn:heart:1`, offensives_used: [], held: [], spent_before: [] },
+        { burn_id: "heart", name: "Venomous Heart", occurrence: 2, start_ms: 400_000, end_ms: 410_000, stakes: "critical", ref: `${R}:burn:heart:2`, offensives_used: [], held: [], spent_before: [] },
+      ],
+    };
+  }
+
+  it("spans each window exactly from its first hit to its last", () => {
+    const model = buildTimeline(spans());
+    expect(model.windows.map((w) => [w.tMs, w.endMs])).toEqual([
+      [100_000, 100_000],
+      [150_000, 200_000],
+      [590_000, 590_000],
+    ]);
+    expect(model.windows[1]!.label).toBe("Pulse 2, 2:30.0 to 3:20.0, covered");
+  });
+
+  it("names a window on its first occurrence and numbers the rest", () => {
+    const model = buildTimeline(spans());
+    expect(model.windows.map((w) => w.text)).toEqual(["✗ Pulse 1", "✓ 2", "✗ 3"]);
+    expect(model.burns.map((b) => spanText(b))).toEqual(["Venomous Heart 1 · none held", "2 · none held"]);
+  });
+
+  it("puts a label inside when it fits, after when it doesn't, and packs rows on the label", () => {
+    const model = buildTimeline(spans());
+    expect(model.windows.map((w) => w.labelSide)).toEqual(["after", "inside", "before"]);
+    // The one-hit window's label runs past the second window's start, so the second takes another row.
+    expect(model.windows.map((w) => w.row)).toEqual([0, 1, 0]);
+    expect(model.windowRows).toBe(2);
+    // Zoomed in, the label no longer reaches it: one row.
+    const zoomed = zoomModel(model, 600_000, 10);
+    expect(zoomed.windows.map((w) => w.row)).toEqual([0, 0, 0]);
+    expect(zoomed.windowRows).toBe(1);
+    expect(model.windows.map((w) => w.row)).toEqual([0, 1, 0]);
+  });
+
+  it("packs burn windows the same way", () => {
+    const model = buildTimeline(spans());
+    expect(model.burns.map((b) => [b.labelSide, b.row])).toEqual([
+      ["inside", 0],
+      ["after", 0],
+    ]);
+    expect(model.burnRows).toBe(1);
+  });
+});
+
+describe("cast lane cap", () => {
+  // Six raid defensives 3 s apart on a 10-minute pull: at the whole pull each one's icon and name cover about 40 s.
+  function crowdedLane(): PullTimelineData {
+    return {
+      ...sample(),
+      duration_ms: 600_000,
+      cooldowns: Array.from({ length: 6 }, (_, i) => cast({ t_ms: 100_000 + i * 3_000, spell_id: 100 + i, caster: "A" })),
+    };
+  }
+
+  it(`grows to ${MAX_CAST_ROWS} rows and hides the rest`, () => {
+    const lane = buildTimeline(crowdedLane()).lanes["raid-defensives"];
+    expect(lane.marks.map((m) => m.row)).toEqual([0, 1, 2, 3, -1, -1]);
+    expect(lane.rows).toBe(MAX_CAST_ROWS);
+    expect(lane.hidden).toBe(2);
+  });
+
+  it("leaves hidden casts out of the arrow keys' order and names them in the list", () => {
+    const model = buildTimeline(crowdedLane());
+    const view = visibleMarkers(model, { channels: ["raid-defensives"], offensiveByCaster: false, personalPlayers: [] });
+    expect(view).toHaveLength(4);
+    expect(hiddenMarkers(model, view).map((m) => m.spellId)).toEqual([104, 105]);
+  });
+
+  it("draws every cast again once zoomed in far enough", () => {
+    const lane = zoomModel(buildTimeline(crowdedLane()), 600_000, 20).lanes["raid-defensives"];
+    expect(lane.hidden).toBe(0);
+    expect(lane.rows).toBe(1);
   });
 });

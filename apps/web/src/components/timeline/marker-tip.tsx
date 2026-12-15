@@ -13,8 +13,9 @@
 // arrives, or if it fails, those two lines are left out. The deaths are the timeline's own death markers.
 //
 // A damage window, a death or a burn window with availability lines (ready and not used, held, spent before) gets the
-// light card too: the window's time, phase and coverage (with any late raid defensive), then each list grouped by
-// spell, at most four spells a list and "and n more" (the detail window lists every item). `prompt` items go last,
+// light card too: the window's span (first hit to last), phase and coverage (with any late raid defensive), then each
+// list grouped by spell, at most four spells a list and "and n more" (the detail window lists every item). `prompt`
+// items go last,
 // under "To check", each asked as a question in muted text (shared/availability.tsx); they are never counted with
 // the findings. A burn window's card says its stakes; offensives held through an optimal window are questions too,
 // muted under "To check". A window or death with nothing to list keeps the compact ink tooltip.
@@ -282,6 +283,7 @@ function WindowCard({ m, code, context }: { m: WindowMark; code?: string; contex
       <span className="flex flex-col gap-0.5 text-xs">
         <span className="font-mono">
           {formatClockTenths(m.tMs)}
+          {m.endMs > m.tMs ? ` – ${formatClockTenths(m.endMs)}` : ""}
           {context?.phase ? ` · ${context.phase}` : ""}
         </span>
         <span className="flex flex-wrap items-center gap-1.5">
@@ -393,6 +395,7 @@ export function castSpan(m: CooldownMark): string {
 
 const GROUP_TEXT: Record<CooldownMark["group"], string> = {
   band: "Raid-wide offensive cooldown",
+  buff: "Offensive cooldown on another player",
   raid: "Raid defensive",
   external: "External defensive",
   rez: "Battle resurrection",
@@ -456,7 +459,8 @@ export function MarkerTip({ marker: m, code, context }: { marker: Marker; code?:
             {m.name} {m.occurrence}
           </b>
           <span>
-            {formatClockTenths(m.tMs)} · {m.covered ? "Covered" : "Missed"}
+            {formatClockTenths(m.tMs)}
+            {m.endMs > m.tMs ? ` – ${formatClockTenths(m.endMs)}` : ""} · {m.covered ? "Covered" : "Missed"}
           </span>
         </div>
       );

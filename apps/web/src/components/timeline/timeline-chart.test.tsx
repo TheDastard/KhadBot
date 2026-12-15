@@ -1,12 +1,19 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MechanicFacts } from "@/components/shared/mechanic-tip";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { buildTimeline } from "./markers";
 import type { PullTimelineData } from "./queries";
-import TimelineChart, { layoutLanes } from "./timeline-chart";
+import {
+  CHANNELS_STORAGE_KEY,
+  presetSettings,
+  resetChannelStoreForTests,
+  serializeSettings,
+  type ChannelSettings,
+} from "./channels";
+import TimelineChart from "./timeline-chart";
 
 const spellIcons = vi.hoisted(() => ({ data: undefined as { icons: Record<string, string> } | undefined }));
 vi.mock("@/lib/queries", () => ({ usePlayers: () => ({ data: undefined }), useSpellIcons: () => spellIcons }));
@@ -15,6 +22,13 @@ vi.mock("@/lib/api", () => ({ apiBase: () => "http://localhost:8000" }));
 vi.mock("@/components/pull/queries", () => ({ useEvidence: () => ({ data: undefined }) }));
 
 afterEach(cleanup);
+
+/** The channels a test draws, saved as the reader's settings; most tests draw every channel. */
+function saveChannels(settings: ChannelSettings) {
+  window.localStorage.setItem(CHANNELS_STORAGE_KEY, serializeSettings(settings));
+  resetChannelStoreForTests();
+}
+beforeEach(() => saveChannels(presetSettings("everything")));
 
 const R = "ev:T:1";
 const data: PullTimelineData = {
@@ -388,7 +402,7 @@ describe("TimelineChart cooldown lanes", () => {
     const lust = cast(/^Bloodlust, Sham/)!;
     expect(lust.dataset.group).toBe("band");
     expect(lust.dataset.text).toBe("Bloodlust");
-    expect(screen.getByText("Raid buffs")).toBeTruthy();
+    expect(screen.getByText("Raid buffs & Power Infusion")).toBeTruthy();
     // The SVG's shading waits for a measured width, which jsdom doesn't give.
     expect(container.querySelectorAll("[data-band]").length).toBeLessThanOrEqual(1);
   });
@@ -439,9 +453,11 @@ describe("TimelineChart cooldown lanes", () => {
       details.dispatchEvent(new Event("toggle"));
     });
     const hidden = Array.from(screen.getByTestId("hidden-casts").querySelectorAll("li")).map((li) => li.textContent);
-    expect(hidden).toHaveLength(3);
+    expect(hidden).toHaveLength(2);
     expect(hidden.join(" ")).toContain("Recklessness, War");
-    expect(hidden.join(" ")).toContain("Innervate, Dru → Pri");
+    // Utility casts have a channel of their own now: drawn, not listed.
+    expect(hidden.join(" ")).not.toContain("Innervate");
+    expect(screen.getByRole("button", { name: /^Innervate, Dru on Pri/ }).dataset.group).toBe("utility");
     expect(hidden.join(" ")).toContain("Shield Wall, Tank");
   });
 });
@@ -496,23 +512,14 @@ describe("TimelineChart availability", () => {
     return { ...view, onSelect };
   }
 
-  it("adds a burn windows row above the offensive lane only when the pull has one", () => {
-    const without = layoutLanes({ mechanicRows: 1 });
-    const withBurn = layoutLanes({ mechanicRows: 1, burns: true });
-    expect(without.burn).toBeNull();
-    expect(withBurn.burn).toBe(without.offensive);
-    expect(withBurn.offensive).toBe(without.offensive + 22);
-    expect(withBurn.total).toBe(without.total + 22);
-  });
-
   it("draws a labelled button per burn occurrence, saying how many were held", () => {
     const { onSelect } = draw();
     expect(screen.getByText("Burn windows")).toBeTruthy();
     const first = screen.getByRole("button", { name: "Venomous Heart 1, 0:40.0 to 1:00.0, critical, 1 held" });
-    expect(first.getAttribute("data-text")).toBe("VH 1 · 1 held");
+    expect(first.getAttribute("data-label-text")).toBe("Venomous Heart 1 · 1 held");
     expect(first.className).toContain("text-warn");
     const second = screen.getByRole("button", { name: /^Venomous Heart 2/ });
-    expect(second.getAttribute("data-text")).toBe("VH 2 · none held");
+    expect(second.getAttribute("data-label-text")).toBe("2 · none held");
     expect(second.className).toContain("text-ok");
     fireEvent.click(first);
     expect(onSelect).toHaveBeenLastCalledWith(`${R}:burn:heart:1`);
@@ -521,7 +528,7 @@ describe("TimelineChart availability", () => {
   it("shows holds through an optimal burn window as questions, muted and uncounted", () => {
     draw();
     const optimal = screen.getByRole("button", { name: "Surge 1, 1:40.0 to 1:50.0, optimal, 1 to check" });
-    expect(optimal.getAttribute("data-text")).toBe("Surge 1 · 1 to check");
+    expect(optimal.getAttribute("data-label-text")).toBe("Surge 1 · 1 to check");
     expect(optimal.getAttribute("data-held")).toBe("0");
     expect(optimal.getAttribute("data-stakes")).toBe("optimal");
     expect(optimal.className).toContain("text-mut");
@@ -654,5 +661,140 @@ describe("TimelineChart axis zoom", () => {
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     fireEvent.click(screen.getByRole("button", { name: "Whole pull" }));
     expect(zoomOf()).toBe(1);
+  });
+});
+
+describe("TimelineChart channels", () => {
+  type Cast = PullTimelineData["cooldowns"][number];
+  const raidCast = (i: number): Cast => ({
+    t_ms: 40_000 + i * 10,
+    spell_id: 100 + i,
+    spell: `Wall ${i}`,
+    caster: "C",
+    category: "defensive",
+    target: "raid",
+    role: null,
+    end_ms: null,
+    recipient: null,
+    ref: `${R}:cd:${100 + i}:1`,
+  });
+  const spans: PullTimelineData = {
+    ...data,
+    windows: [
+      { t_ms: 10_000, end_ms: 10_000, window_id: "w", name: "Pulse", occurrence: 1, covered: false, defensive_cooldowns_active: [], defensive_cooldowns_late: [], ready_unused: [], spent_before: [], ref: `${R}:win:w:1` },
+      { t_ms: 60_000, end_ms: 90_000, window_id: "w", name: "Pulse", occurrence: 2, covered: true, defensive_cooldowns_active: [], defensive_cooldowns_late: [], ready_unused: [], spent_before: [], ref: `${R}:win:w:2` },
+    ],
+    cooldowns: Array.from({ length: 6 }, (_, i) => raidCast(i)),
+  };
+
+  function draw(pull: PullTimelineData = spans) {
+    return render(
+      <TooltipProvider>
+        <TimelineChart
+          code="T"
+          model={buildTimeline(pull)}
+          durationMs={pull.duration_ms}
+          cutoffMs={null}
+          phases={[]}
+          selectedRef={null}
+          zoom={null}
+          onSelect={vi.fn()}
+          onZoom={vi.fn()}
+          onZoomAround={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+  }
+  const labelOrder = () =>
+    Array.from(document.querySelectorAll<HTMLElement>("[data-label-channel]")).map((el) => el.dataset.labelChannel);
+  const rowOrder = () =>
+    Array.from(document.querySelectorAll<HTMLElement>("[data-row-channel]")).map((el) => el.dataset.rowChannel);
+
+  it("opens on the Mechanics preset: mechanics and deaths, no casts", () => {
+    saveChannels(presetSettings("mechanics"));
+    draw();
+    expect(screen.getByRole("button", { name: "Mechanics" }).getAttribute("aria-pressed")).toBe("true");
+    expect(labelOrder()).toEqual(["mechanics", "deaths"]);
+    expect(document.querySelector("[data-lane=cooldown]")).toBeNull();
+    // Picking a preset draws its rows.
+    fireEvent.click(screen.getByRole("button", { name: "Survival" }));
+    expect(labelOrder()).toEqual(["damage-windows", "raid-defensives", "deaths", "mechanics"]);
+    expect(rowOrder()).toEqual(labelOrder());
+    // Rows animate their height and place, and only when the reader allows motion.
+    const row = document.querySelector<HTMLElement>("[data-row-channel=deaths]")!;
+    expect(row.className).toContain("motion-safe:transition-[top,height]");
+    expect(row.className).not.toMatch(/(^|\s)transition/);
+  });
+
+  it("draws the rows in the settings' order, and steps through markers in time order across them", () => {
+    saveChannels({ ...presetSettings("everything"), preset: "custom", enabled: ["deaths", "mechanics"], order: ["deaths", "mechanics", ...presetSettings("everything").order.filter((id) => id !== "deaths" && id !== "mechanics")] });
+    draw(data);
+    expect(labelOrder()).toEqual(["deaths", "mechanics"]);
+    const first = screen.getAllByRole("button").find((b) => b.dataset.marker && b.tabIndex === 0)!;
+    act(() => first.focus());
+    const seen = [first.getAttribute("aria-label")!.split(",")[0]];
+    for (let i = 0; i < 2; i++) {
+      fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+      seen.push(document.activeElement!.getAttribute("aria-label")!.split(",")[0]);
+    }
+    expect(seen).toEqual(["Death 1", "Mech", "Death 2"]);
+  });
+
+  it("leaves out a channel the pull has nothing for, and the menu says so without turning it off", () => {
+    draw(data);
+    expect(labelOrder()).not.toContain("burn-windows");
+    expect(labelOrder()).not.toContain("dispels");
+    fireEvent.click(screen.getByRole("button", { name: /^Channels/ }));
+    const item = document.querySelector("li[data-channel='burn-windows']")!;
+    expect(item.textContent).toContain("Not in this pull");
+    expect(document.querySelector("li[data-channel='mechanics']")!.textContent).toContain("1 failure · 1 mechanic");
+    expect((item.querySelector("input[type=checkbox]") as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("draws a window as a span from its first hit to its last, a one-hit window as a hairline", () => {
+    draw();
+    const one = screen.getByRole("button", { name: /^Pulse 1,/ });
+    expect(one.style.width).toBe("max(2px, 0%)");
+    expect(one.dataset.labelSide).toBe("after");
+    expect(one.dataset.labelText).toBe("✗ Pulse 1");
+    const two = screen.getByRole("button", { name: /^Pulse 2,/ });
+    expect(two.style.width).toBe("max(2px, 30%)");
+    expect(two.dataset.labelSide).toBe("inside");
+    expect(two.dataset.labelText).toBe("✓ 2");
+  });
+
+  it("caps a cast lane at four rows and says how many more there are", () => {
+    draw();
+    const drawn = Array.from(document.querySelectorAll<HTMLElement>("[data-group=raid]"));
+    expect(drawn).toHaveLength(4);
+    expect(new Set(drawn.map((b) => b.dataset.row))).toEqual(new Set(["0", "1", "2", "3"]));
+    const label = document.querySelector("[data-label-channel=raid-defensives]")!;
+    expect(label.textContent).toContain("+2 more · zoom in");
+    const details = screen.getByText(/^Markers as a list/).closest("details")!;
+    act(() => {
+      details.open = true;
+      details.dispatchEvent(new Event("toggle"));
+    });
+    const hidden = Array.from(screen.getByTestId("hidden-casts").querySelectorAll("li")).map((li) => li.textContent);
+    expect(hidden.join(" ")).toContain("Wall 4");
+    expect(hidden.join(" ")).toContain("Wall 5");
+  });
+
+  it("shades a window over its exact span, across every drawn row", () => {
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ width: 1000, height: 0, top: 0, left: 0, right: 1000, bottom: 0, x: 0, y: 0, toJSON: () => ({}) });
+    try {
+      draw();
+      const band = document.querySelector<SVGRectElement>(`[data-window-band="${R}:win:w:2"]`)!;
+      expect(band.getAttribute("x")).toBe("600");
+      expect(band.getAttribute("width")).toBe("300");
+      // From under the phases to the axis: every row.
+      expect(band.getAttribute("y")).toBe("30");
+      const hairline = document.querySelector<SVGRectElement>(`[data-window-band="${R}:win:w:1"]`)!;
+      expect(hairline.getAttribute("width")).toBe("1");
+    } finally {
+      rect.mockRestore();
+    }
   });
 });
