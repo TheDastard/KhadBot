@@ -35,6 +35,7 @@
         900301
       ],
       "defensive_cooldowns_late": [],
+      "end_ms": 20000,
       "expected_defensive_cooldowns": 1,
       "occurrence": 1,
       "ready_unused": [
@@ -60,6 +61,7 @@
       "covered": false,
       "defensive_cooldowns_active": [],
       "defensive_cooldowns_late": [],
+      "end_ms": 40000,
       "expected_defensive_cooldowns": 1,
       "occurrence": 2,
       "ready_unused": [
@@ -395,7 +397,7 @@
     "offensive_cooldowns_hash": "bee16b79e5c1",
     "positions_hash": "e1b812c9b12f9762eb905fbb733affa95c7e1396f142b7de9b0ddb28c873a8b8",
     "pull_hash": "943507b64b20820d",
-    "records_version": "6",
+    "records_version": "7",
     "utility_cooldowns_hash": "ee9c7763e587"
   },
   "pull_key": "SYNTH01:1",

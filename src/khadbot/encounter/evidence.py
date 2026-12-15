@@ -409,11 +409,15 @@ class EncounterData:
             self._utility or load_cooldowns("utility"),
         )
 
+    def friendly_registry(self) -> FriendlyDamageRegistry:
+        """The friendly-damage registry records are built with (the given one, else ``config/``)."""
+        return self._friendly or load_friendly_damage()
+
     def _inputs(self, stored: StoredPull) -> _Inputs:
         """What the pull's records are built from now: its encounter file, the registries and ``records_inputs``."""
         pull = stored.pull
         defensive, offensive, utility = self.cooldown_registries()
-        friendly = self._friendly or load_friendly_damage()
+        friendly = self.friendly_registry()
         builds = self._cooldown_builds or load_cooldown_builds()
         enc = load_encounter_view(pull.encounter_id, pull.difficulty, self.enc_root)
         fraction = EncounterConfig().cutoff_fraction if self.cutoff_fraction is None else self.cutoff_fraction

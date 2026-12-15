@@ -638,6 +638,7 @@
       "covered": false,
       "defensive_cooldowns_active": [],
       "defensive_cooldowns_late": [],
+      "end_ms": 155560,
       "expected_defensive_cooldowns": 1,
       "occurrence": 1,
       "ready_unused": [
@@ -778,6 +779,7 @@
       "covered": false,
       "defensive_cooldowns_active": [],
       "defensive_cooldowns_late": [],
+      "end_ms": 304574,
       "expected_defensive_cooldowns": 1,
       "occurrence": 2,
       "ready_unused": [
@@ -926,6 +928,7 @@
       "covered": false,
       "defensive_cooldowns_active": [],
       "defensive_cooldowns_late": [],
+      "end_ms": 593747,
       "expected_defensive_cooldowns": 1,
       "occurrence": 3,
       "ready_unused": [
@@ -2281,7 +2284,7 @@
     "offensive_cooldowns_hash": "e255ab1ed57c",
     "positions_hash": "1921deb4f0e8f222e5360e825427dbd3fc0c82aa38b524856b5e737c66720131",
     "pull_hash": "21ecef411be93cb9",
-    "records_version": "6",
+    "records_version": "7",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "H7z1fqDXjRTFnbtg:15",

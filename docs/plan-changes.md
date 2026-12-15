@@ -348,3 +348,29 @@ of the cast: the caster's for a personal, the recipient's for an external, the l
 cast plus the file's `duration_s` capped at the pull's end, else null; `recipient` is the cast's target player for
 externals and battle resurrections, else null. These are computed per request and are not part of `CooldownUse`. A
 window marker's `defensive_cooldowns_active` is its `WindowCoverage` field (spell IDs active at the first hit)."
+
+## encounter/timeline-data
+
+### Refactor plan 6: `WindowCoverage`
+
+Add after `t_ms`: "`end_ms: int` — the occurrence's last hit (`t_ms` for a one-hit occurrence); `t_ms` is its first
+hit." Records built before it are rebuilt (`RECORDS_VERSION` 7).
+
+### Web portal plan 4.2: API surface, timeline route
+
+Replace the `GET /v1/reports/{code}/pulls/{fight}/timeline` row's Returns cell with: "`PullTimeline {pull_key,
+duration_ms, cutoff_ms, ref, phases: {id, name, start_ms, end_ms}[], deaths: {t_ms, name, after_cutoff, ref,
+personals_ready}[], mechanics: {mechanic_id, name, cluster, t_ms, end_ms, hits, failures, failed_players, ref}[],
+cooldowns: {t_ms, spell_id, spell, category, caster, ref, target, role, end_ms, recipient}[], windows: {t_ms,
+end_ms, window_id, name, occurrence, covered, defensive_cooldowns_active, defensive_cooldowns_late, ready_unused,
+spent_before, ref}[], burns: BurnMarker[], failures: {t_ms, mechanic_id, player, target, ref}[], dispels: {t_ms,
+aura_id, aura, applied_ms, player, dispeller, spell_id, spell}[], damage_taken_per_s: int[], healing_per_s:
+int[]}`. A mechanic marker is one cluster, carries its mechanic's `mech` ref and names the players charged with
+its failures (`failed_players`). A window marker runs from its first hit (`t_ms`) to its last (`end_ms`).
+`failures` are the failures that are not hits (cast, aura and stack rules), so belong to no cluster: `player` is
+the player charged (null when the rule charges no one), `target` the friendly actor the row landed on. `dispels`
+are dispels of auras on friendly actors; `applied_ms` is the aura's latest application on that player before the
+dispel (null if none), and a pet's dispel names its owner. `damage_taken_per_s` and `healing_per_s` hold one value
+per whole second of the pull: damage players took (amount plus absorbed, without the friendly-damage registry's
+abilities) and healing they received (heals plus shield absorbs, no overheal). Cooldown spans, failures outside
+clusters, dispels and the per-second series are computed per request and are not part of any record."

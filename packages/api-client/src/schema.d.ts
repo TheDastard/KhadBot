@@ -606,7 +606,8 @@ export interface paths {
         };
         /**
          * Get Timeline
-         * @description Phase spans and markers for deaths, mechanic clusters, cooldown uses and damage windows, each with its ref.
+         * @description Phase spans and markers for deaths, mechanic clusters and failures, cooldown uses, damage and burn windows, each
+         *     with its ref; the pull's dispels; and raid damage taken and healing per second.
          */
         get: operations["get_timeline_v1_reports__code__pulls__fight__timeline_get"];
         put?: never;
@@ -1242,6 +1243,49 @@ export interface components {
             window_self_damage: number;
         };
         /**
+         * DispelMarker
+         * @description One dispel of an aura on a friendly actor.
+         */
+        DispelMarker: {
+            /**
+             * Applied Ms
+             * @description ms from fight start of the aura's latest application on the player before the dispel; null when the log has none
+             */
+            applied_ms: number | null;
+            /**
+             * Aura
+             * @description The dispelled aura's name; null when the report names no such ability
+             */
+            aura: string | null;
+            /**
+             * Aura Id
+             * @description Spell ID of the dispelled aura
+             */
+            aura_id: number;
+            /**
+             * Dispeller
+             * @description Who dispelled it (a pet's owner); null when the log names no one
+             */
+            dispeller: string | null;
+            /**
+             * Player
+             * @description Who the aura was dispelled from
+             */
+            player: string;
+            /**
+             * Spell
+             * @description The dispel's name; null when the report names no such ability
+             */
+            spell: string | null;
+            /**
+             * Spell Id
+             * @description Spell ID of the dispel
+             */
+            spell_id: number;
+            /** T Ms */
+            t_ms: number;
+        };
+        /**
          * EncounterArt
          * @description One raid boss's art. Either image is null when it is not available; the web app then draws its fallback.
          */
@@ -1445,6 +1489,31 @@ export interface components {
          *     member: the route answers them 501 ``plan_refs_unavailable`` until raid plans exist.
          */
         Evidence: components["schemas"]["DeathEvidence"] | components["schemas"]["MechanicEvidence"] | components["schemas"]["CooldownEvidence"] | components["schemas"]["WindowEvidence"] | components["schemas"]["BurnEvidence"] | components["schemas"]["EventEvidence"] | components["schemas"]["PullEvidence"];
+        /**
+         * FailureMarker
+         * @description A mechanic failure that is not a hit (cast, aura, aura-removal or stack failure), so belongs to no cluster.
+         */
+        FailureMarker: {
+            /** Mechanic Id */
+            mechanic_id: string;
+            /**
+             * Player
+             * @description The player charged with the failure, as the mechanic's stats count it; null when the rule charges no one (a debuff stacking too high, an uninterrupted cast)
+             */
+            player: string | null;
+            /**
+             * Ref
+             * @description The mechanic's mech ref
+             */
+            ref: string;
+            /** T Ms */
+            t_ms: number;
+            /**
+             * Target
+             * @description The friendly actor the failure row lands on, such as the carrier of a debuff that stacked too high, whoever is charged; null when it lands on no friendly actor
+             */
+            target: string | null;
+        };
         /**
          * Features
          * @description The optional areas of the API and whether this server offers each. A flag is true only when the area's routes are
@@ -1996,6 +2065,11 @@ export interface components {
             cluster: number;
             /** End Ms */
             end_ms: number;
+            /**
+             * Failed Players
+             * @description The players charged with the cluster's failures, sorted; empty when it has none or they are charged to no one
+             */
+            failed_players: string[];
             /** Failures */
             failures: number;
             /** Hits */
@@ -2424,10 +2498,30 @@ export interface components {
             cooldowns: components["schemas"]["CooldownMarker"][];
             /** Cutoff Ms */
             cutoff_ms: number | null;
+            /**
+             * Damage Taken Per S
+             * @description Damage players took in each whole second of the pull (index i covers ms [i*1000, (i+1)*1000)), amount plus absorbed, without the friendly damage the friendly-damage registry lists
+             */
+            damage_taken_per_s: number[];
             /** Deaths */
             deaths: components["schemas"]["DeathMarker"][];
+            /**
+             * Dispels
+             * @description Dispels of auras on friendly actors, in time order
+             */
+            dispels: components["schemas"]["DispelMarker"][];
             /** Duration Ms */
             duration_ms: number;
+            /**
+             * Failures
+             * @description Mechanic failures that are not hits, in time order; hit failures are on their cluster
+             */
+            failures: components["schemas"]["FailureMarker"][];
+            /**
+             * Healing Per S
+             * @description Healing players received in each whole second of the pull, heals plus absorbs (shields soaking damage), overheal left out; same length as damage_taken_per_s
+             */
+            healing_per_s: number[];
             /** Mechanics */
             mechanics: components["schemas"]["MechanicMarker"][];
             /** Phases */
@@ -3043,6 +3137,8 @@ export interface components {
             defensive_cooldowns_active: number[];
             /** Defensive Cooldowns Late */
             defensive_cooldowns_late?: components["schemas"]["LateCooldown"][];
+            /** End Ms */
+            end_ms: number;
             /** Expected Defensive Cooldowns */
             expected_defensive_cooldowns: number;
             /** Occurrence */
@@ -3086,6 +3182,11 @@ export interface components {
              * @description Defensive raid cooldowns not active at the first hit whose aura started during the occurrence; late_ms is ms after the first hit
              */
             defensive_cooldowns_late: components["schemas"]["LateCooldown"][];
+            /**
+             * End Ms
+             * @description ms from fight start of the occurrence's last hit; t_ms for a one-hit occurrence
+             */
+            end_ms: number;
             /** Name */
             name: string | null;
             /** Occurrence */
@@ -3102,7 +3203,10 @@ export interface components {
              * @description Cooldowns still on cooldown at the moment that mattered because of a cast before it; before_ms is the moment minus the cast's time. certainty exact: the build's shortest cooldown says so; prompt: something in the build could have brought it back, a question for the reviewer, never a failure
              */
             spent_before: components["schemas"]["SpentCooldown"][];
-            /** T Ms */
+            /**
+             * T Ms
+             * @description ms from fight start of the occurrence's first hit
+             */
             t_ms: number;
             /** Window Id */
             window_id: string;

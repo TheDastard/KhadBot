@@ -343,7 +343,8 @@ class WindowCoverage(BaseModel):
     ref: Ref
     window_id: str
     occurrence: int  # 1-based
-    t_ms: int
+    t_ms: int  # first hit
+    end_ms: int  # last hit (t_ms for a one-hit occurrence)
     defensive_cooldowns_active: list[int]  # defensive raid cooldown spell IDs whose aura was active at t_ms
     covered: bool  # len(defensive_cooldowns_active) >= expected_defensive_cooldowns
     expected_defensive_cooldowns: int  # the encounter file's count for this window, which ``covered`` is judged by

@@ -38,12 +38,16 @@ const data: PullTimelineData = {
     { t_ms: 31_100, name: "Late", after_cutoff: false, ref: `${R}:death:4`, personals_ready: [] },
   ],
   mechanics: [
-    { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 10_000, end_ms: 11_000, hits: 3, failures: 0, ref: MECH },
-    { mechanic_id: "m", name: "Mech", cluster: 2, t_ms: 30_000, end_ms: 31_000, hits: 5, failures: 2, ref: MECH },
+    { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 10_000, end_ms: 11_000, hits: 3, failures: 0, failed_players: [], ref: MECH },
+    { mechanic_id: "m", name: "Mech", cluster: 2, t_ms: 30_000, end_ms: 31_000, hits: 5, failures: 2, failed_players: [], ref: MECH },
   ],
   cooldowns: [],
   windows: [],
   burns: [],
+  failures: [],
+  dispels: [],
+  damage_taken_per_s: [],
+  healing_per_s: [],
 };
 
 const model = buildTimeline(data);
@@ -226,6 +230,7 @@ describe("MarkerTip availability cards", () => {
     windows: [
       {
         t_ms: 40_000,
+        end_ms: 40_000,
         window_id: "rots",
         name: "Rage of the Shackled",
         occurrence: 2,
@@ -243,7 +248,7 @@ describe("MarkerTip availability cards", () => {
         ],
         ref: `${R}:win:rots:2`,
       },
-      { t_ms: 60_000, window_id: "rots", name: "Rage of the Shackled", occurrence: 3, covered: true, defensive_cooldowns_active: [], defensive_cooldowns_late: [], ready_unused: [], spent_before: [], ref: `${R}:win:rots:3` },
+      { t_ms: 60_000, end_ms: 60_000, window_id: "rots", name: "Rage of the Shackled", occurrence: 3, covered: true, defensive_cooldowns_active: [], defensive_cooldowns_late: [], ready_unused: [], spent_before: [], ref: `${R}:win:rots:3` },
     ],
     burns: [
       {

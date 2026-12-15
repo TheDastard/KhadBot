@@ -5,12 +5,14 @@ Per-mechanic statistics over an annotated pull: clusters, hits, failures (with t
 with them, ``blamed_id``), damage taken, and how many deaths the mechanic contributed to; plus a
 per-cluster breakdown. For ``per_cluster`` mechanics both carry the blame context from annotation: failures
 per ``blame_state``, and per cluster who was charged, where they were and the NPC's reach. ``unplaced_mechanics``
-names the mechanics whose hit ``range`` couldn't place some hits.
+names the mechanics whose hit ``range`` couldn't place some hits. ``unclustered_failures`` lists the failures that
+are not hits (the pull timeline draws them beside the clusters).
 """
 
 from __future__ import annotations
 
 from collections import Counter
+from typing import NamedTuple
 
 import polars as pl
 
@@ -122,4 +124,37 @@ def mechanic_clusters(
             blame_reach_yd=reach_yd if r["blame_state"] is not None else None,
         )
         for r in grouped.iter_rows(named=True)
+    ]
+
+
+class UnclusteredFailure(NamedTuple):
+    """A failure row that is not a hit, so belongs to no cluster (``unclustered_failures``)."""
+
+    t_ms: int
+    mechanic_id: str
+    player: str | None  # the player charged (``blamed_id``), as ``mechanic_stats`` counts them; None if no one
+    target: str | None  # the friendly actor the row lands on (an aura's or stack's carrier), None for none
+
+
+def unclustered_failures(a: Annotated, actors: list[Actor]) -> list[UnclusteredFailure]:
+    """
+    Every failure row that is not a hit (cast, aura, aura-removal and stack failures), in ``seq`` order.
+
+    ``player`` is who the failure is charged to, exactly as ``mechanic_stats`` charges it, so a rule that charges
+    no one (``debuff_stacks_gt``, ``not_interrupted``) leaves it None. ``target`` names the friendly actor the row
+    lands on whatever the rule charges, such as the carrier of a debuff that stacked too high.
+    """
+    names = {x.actor_id: x.name for x in actors}
+    rows = (
+        a.frame.filter(pl.col("is_failure") & ~is_hit().fill_null(False) & pl.col("mechanic_id").is_not_null())
+        .sort("seq")
+        .select("t_ms", "mechanic_id", "blamed_id", "target_id", "target_friendly")
+    )
+
+    def name(actor_id: int | None) -> str | None:
+        return names.get(actor_id, f"actor-{actor_id}") if actor_id is not None and actor_id >= 0 else None
+
+    return [
+        UnclusteredFailure(t, mech, name(blamed), name(target) if friendly is True else None)
+        for t, mech, blamed, target, friendly in rows.rows()
     ]

@@ -292,6 +292,7 @@ describe("WindowView availability", () => {
     window_id: "rots",
     occurrence: 2,
     t_ms: 284_542,
+    end_ms: 304_574,
     defensive_cooldowns_active: [],
     covered: false,
     expected_defensive_cooldowns: 1,

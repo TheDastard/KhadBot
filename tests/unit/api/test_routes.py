@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
+import polars as pl
 import pytest
 from helpers.api.datasets import MULTI_GROUP_REPORT
 
@@ -184,6 +185,22 @@ def test_timeline_markers_come_from_the_records(dataset, client):
         assert len(got["mechanics"]) == clusters
         assert [m["t_ms"] for m in got["mechanics"]] == sorted(m["t_ms"] for m in got["mechanics"])
         assert sum(m["failures"] for m in got["mechanics"]) <= sum(m.failures for m in r.mechanics)
+        players = {
+            (m.mechanic_id, c.cluster): c.failed_players
+            for m in r.mechanics
+            for c in mechanic_clusters(r.annotated, m.mechanic_id, r.actors)
+        }
+        assert all(m["failed_players"] == players[(m["mechanic_id"], m["cluster"])] for m in got["mechanics"])
+        # Every failure is on its cluster or in the failures list.
+        assert sum(m["failures"] for m in got["mechanics"]) + len(got["failures"]) == sum(
+            m.failures for m in r.mechanics
+        )
+        refs = {m.mechanic_id: m.ref for m in r.mechanics}
+        assert all(f["ref"] == refs[f["mechanic_id"]] for f in got["failures"])
+        assert [f["t_ms"] for f in got["failures"]] == sorted(f["t_ms"] for f in got["failures"])
+        assert len(got["damage_taken_per_s"]) == len(got["healing_per_s"]) == -(-r.pull.duration_ms // 1000)
+        assert [d["t_ms"] for d in got["dispels"]] == sorted(d["t_ms"] for d in got["dispels"])
+        assert all(d["applied_ms"] is None or d["applied_ms"] <= d["t_ms"] for d in got["dispels"])
         assert [(c["ref"], c["category"]) for c in got["cooldowns"]] == [(c.ref, c.category) for c in r.cooldowns]
         spans = cast_spans(r.annotated, dataset.ctx.data.cooldown_registries(), r.actors)
         assert [(c["target"], c["role"], c["end_ms"], c["recipient"]) for c in got["cooldowns"]] == [
@@ -192,6 +209,18 @@ def test_timeline_markers_come_from_the_records(dataset, client):
         assert all(c["end_ms"] is None or c["end_ms"] >= c["t_ms"] for c in got["cooldowns"])
         assert sorted(w["ref"] for w in got["windows"]) == sorted(w.ref for w in r.windows)
         windows = {w.ref: w.model_dump(mode="json") for w in r.windows}
+        hits = r.annotated.frame.filter(
+            (pl.col("type").cast(pl.Utf8) == "damage") & pl.col("target_friendly") & pl.col("window_id").is_not_null()
+        )
+        window_spans = {
+            (w, n): (lo, hi)
+            for w, n, lo, hi in hits.group_by("window_id", "window_occurrence")
+            .agg(pl.col("t_ms").min(), pl.col("t_ms").alias("hi").max())
+            .rows()
+        }
+        assert [(w["t_ms"], w["end_ms"]) for w in got["windows"]] == [
+            window_spans[(w["window_id"], w["occurrence"])] for w in got["windows"]
+        ]
         for w in got["windows"]:
             for field in ("defensive_cooldowns_active", "defensive_cooldowns_late", "ready_unused", "spent_before"):
                 assert w[field] == windows[w["ref"]][field], (w["ref"], field)

@@ -66,7 +66,43 @@ class MechanicMarker(BaseModel):
     end_ms: int
     hits: int
     failures: int
+    failed_players: list[str] = Field(
+        description="The players charged with the cluster's failures, sorted; empty when it has none or they are "
+        "charged to no one"
+    )
     ref: str
+
+
+class FailureMarker(BaseModel):
+    """A mechanic failure that is not a hit (cast, aura, aura-removal or stack failure), so belongs to no cluster."""
+
+    t_ms: int
+    mechanic_id: str
+    player: str | None = Field(
+        description="The player charged with the failure, as the mechanic's stats count it; null when the rule "
+        "charges no one (a debuff stacking too high, an uninterrupted cast)"
+    )
+    target: str | None = Field(
+        description="The friendly actor the failure row lands on, such as the carrier of a debuff that stacked too "
+        "high, whoever is charged; null when it lands on no friendly actor"
+    )
+    ref: str = Field(description="The mechanic's mech ref")
+
+
+class DispelMarker(BaseModel):
+    """One dispel of an aura on a friendly actor."""
+
+    t_ms: int
+    aura_id: int = Field(description="Spell ID of the dispelled aura")
+    aura: str | None = Field(description="The dispelled aura's name; null when the report names no such ability")
+    applied_ms: int | None = Field(
+        description="ms from fight start of the aura's latest application on the player before the dispel; null "
+        "when the log has none"
+    )
+    player: str = Field(description="Who the aura was dispelled from")
+    dispeller: str | None = Field(description="Who dispelled it (a pet's owner); null when the log names no one")
+    spell_id: int = Field(description="Spell ID of the dispel")
+    spell: str | None = Field(description="The dispel's name; null when the report names no such ability")
 
 
 class CooldownMarker(BaseModel):
@@ -93,7 +129,8 @@ class CooldownMarker(BaseModel):
 
 
 class WindowMarker(BaseModel):
-    t_ms: int
+    t_ms: int = Field(description="ms from fight start of the occurrence's first hit")
+    end_ms: int = Field(description="ms from fight start of the occurrence's last hit; t_ms for a one-hit occurrence")
     window_id: str
     name: str | None
     occurrence: int
@@ -147,6 +184,18 @@ class PullTimeline(BaseModel):
     cooldowns: list[CooldownMarker]
     windows: list[WindowMarker]
     burns: list[BurnMarker] = Field(description="Burn-window occurrences in time order; empty without burn windows")
+    failures: list[FailureMarker] = Field(
+        description="Mechanic failures that are not hits, in time order; hit failures are on their cluster"
+    )
+    dispels: list[DispelMarker] = Field(description="Dispels of auras on friendly actors, in time order")
+    damage_taken_per_s: list[int] = Field(
+        description="Damage players took in each whole second of the pull (index i covers ms [i*1000, (i+1)*1000)), "
+        "amount plus absorbed, without the friendly damage the friendly-damage registry lists"
+    )
+    healing_per_s: list[int] = Field(
+        description="Healing players received in each whole second of the pull, heals plus absorbs (shields "
+        "soaking damage), overheal left out; same length as damage_taken_per_s"
+    )
 
 
 class EventsPage(BaseModel):

@@ -1117,6 +1117,90 @@
         "title": "DeathRecord",
         "type": "object"
       },
+      "DispelMarker": {
+        "description": "One dispel of an aura on a friendly actor.",
+        "properties": {
+          "applied_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ms from fight start of the aura's latest application on the player before the dispel; null when the log has none",
+            "title": "Applied Ms"
+          },
+          "aura": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The dispelled aura's name; null when the report names no such ability",
+            "title": "Aura"
+          },
+          "aura_id": {
+            "description": "Spell ID of the dispelled aura",
+            "title": "Aura Id",
+            "type": "integer"
+          },
+          "dispeller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who dispelled it (a pet's owner); null when the log names no one",
+            "title": "Dispeller"
+          },
+          "player": {
+            "description": "Who the aura was dispelled from",
+            "title": "Player",
+            "type": "string"
+          },
+          "spell": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The dispel's name; null when the report names no such ability",
+            "title": "Spell"
+          },
+          "spell_id": {
+            "description": "Spell ID of the dispel",
+            "title": "Spell Id",
+            "type": "integer"
+          },
+          "t_ms": {
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t_ms",
+          "aura_id",
+          "aura",
+          "applied_ms",
+          "player",
+          "dispeller",
+          "spell_id",
+          "spell"
+        ],
+        "title": "DispelMarker",
+        "type": "object"
+      },
       "EncounterArt": {
         "description": "One raid boss's art. Either image is null when it is not available; the web app then draws its fallback.",
         "properties": {
@@ -1651,6 +1735,57 @@
           }
         ],
         "title": "Evidence"
+      },
+      "FailureMarker": {
+        "description": "A mechanic failure that is not a hit (cast, aura, aura-removal or stack failure), so belongs to no cluster.",
+        "properties": {
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The player charged with the failure, as the mechanic's stats count it; null when the rule charges no one (a debuff stacking too high, an uninterrupted cast)",
+            "title": "Player"
+          },
+          "ref": {
+            "description": "The mechanic's mech ref",
+            "title": "Ref",
+            "type": "string"
+          },
+          "t_ms": {
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The friendly actor the failure row lands on, such as the carrier of a debuff that stacked too high, whoever is charged; null when it lands on no friendly actor",
+            "title": "Target"
+          }
+        },
+        "required": [
+          "t_ms",
+          "mechanic_id",
+          "player",
+          "target",
+          "ref"
+        ],
+        "title": "FailureMarker",
+        "type": "object"
       },
       "Features": {
         "description": "The optional areas of the API and whether this server offers each. A flag is true only when the area's routes are\nmounted, so a client that hides what is off never links to a route that answers 404.",
@@ -2847,6 +2982,14 @@
             "title": "End Ms",
             "type": "integer"
           },
+          "failed_players": {
+            "description": "The players charged with the cluster's failures, sorted; empty when it has none or they are charged to no one",
+            "items": {
+              "type": "string"
+            },
+            "title": "Failed Players",
+            "type": "array"
+          },
           "failures": {
             "title": "Failures",
             "type": "integer"
@@ -2887,6 +3030,7 @@
           "end_ms",
           "hits",
           "failures",
+          "failed_players",
           "ref"
         ],
         "title": "MechanicMarker",
@@ -4090,6 +4234,14 @@
             ],
             "title": "Cutoff Ms"
           },
+          "damage_taken_per_s": {
+            "description": "Damage players took in each whole second of the pull (index i covers ms [i*1000, (i+1)*1000)), amount plus absorbed, without the friendly damage the friendly-damage registry lists",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Damage Taken Per S",
+            "type": "array"
+          },
           "deaths": {
             "items": {
               "$ref": "#/components/schemas/DeathMarker"
@@ -4097,9 +4249,33 @@
             "title": "Deaths",
             "type": "array"
           },
+          "dispels": {
+            "description": "Dispels of auras on friendly actors, in time order",
+            "items": {
+              "$ref": "#/components/schemas/DispelMarker"
+            },
+            "title": "Dispels",
+            "type": "array"
+          },
           "duration_ms": {
             "title": "Duration Ms",
             "type": "integer"
+          },
+          "failures": {
+            "description": "Mechanic failures that are not hits, in time order; hit failures are on their cluster",
+            "items": {
+              "$ref": "#/components/schemas/FailureMarker"
+            },
+            "title": "Failures",
+            "type": "array"
+          },
+          "healing_per_s": {
+            "description": "Healing players received in each whole second of the pull, heals plus absorbs (shields soaking damage), overheal left out; same length as damage_taken_per_s",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Healing Per S",
+            "type": "array"
           },
           "mechanics": {
             "items": {
@@ -4141,7 +4317,11 @@
           "mechanics",
           "cooldowns",
           "windows",
-          "burns"
+          "burns",
+          "failures",
+          "dispels",
+          "damage_taken_per_s",
+          "healing_per_s"
         ],
         "title": "PullTimeline",
         "type": "object"
@@ -5382,6 +5562,10 @@
             "title": "Defensive Cooldowns Late",
             "type": "array"
           },
+          "end_ms": {
+            "title": "End Ms",
+            "type": "integer"
+          },
           "expected_defensive_cooldowns": {
             "title": "Expected Defensive Cooldowns",
             "type": "integer"
@@ -5422,6 +5606,7 @@
           "window_id",
           "occurrence",
           "t_ms",
+          "end_ms",
           "defensive_cooldowns_active",
           "covered",
           "expected_defensive_cooldowns"
@@ -5475,6 +5660,11 @@
             "title": "Defensive Cooldowns Late",
             "type": "array"
           },
+          "end_ms": {
+            "description": "ms from fight start of the occurrence's last hit; t_ms for a one-hit occurrence",
+            "title": "End Ms",
+            "type": "integer"
+          },
           "name": {
             "anyOf": [
               {
@@ -5511,6 +5701,7 @@
             "type": "array"
           },
           "t_ms": {
+            "description": "ms from fight start of the occurrence's first hit",
             "title": "T Ms",
             "type": "integer"
           },
@@ -5521,6 +5712,7 @@
         },
         "required": [
           "t_ms",
+          "end_ms",
           "window_id",
           "name",
           "occurrence",
@@ -7567,7 +7759,7 @@
     },
     "/v1/reports/{code}/pulls/{fight}/timeline": {
       "get": {
-        "description": "Phase spans and markers for deaths, mechanic clusters, cooldown uses and damage windows, each with its ref.",
+        "description": "Phase spans and markers for deaths, mechanic clusters and failures, cooldown uses, damage and burn windows, each\nwith its ref; the pull's dispels; and raid damage taken and healing per second.",
         "operationId": "get_timeline_v1_reports__code__pulls__fight__timeline_get",
         "parameters": [
           {

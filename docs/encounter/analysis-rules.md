@@ -74,7 +74,7 @@ anomaly, who a failure is charged to, how aggro and positions feed that, and whe
 - A **hit** is a `damage` event on a friendly target. Clusters, `window_occurrence`, `MechanicStat.hits` and
   `damage_taken`, and the death window all use hits. Damage figures use WCL `amount` (after absorbs and overkill).
 - **Window coverage counts `target: raid` cooldowns only.** A damage window is raid-wide damage; an external on one
-  player does not cover it.
+  player does not cover it. A `WindowCoverage` spans its occurrence's first hit (`t_ms`) to its last (`end_ms`).
 - **`time_to_die_ms`** is None when the actor had no reading at 90% HP or more in that life. A second death's
   window and time-to-die are clipped to after the previous death (battle res).
 - **Death rows take the killing blow.** WCL Deaths rows carry `abilityGameID: 0` and `sourceID: -1`, so normalize
@@ -82,6 +82,24 @@ anomaly, who a failure is charged to, how aggro and positions feed that, and whe
   `killerInstance`, which WCL sends only when several NPCs share the killer's actor; the killer's name then carries
   it (`Gore Rattle #2`), as top hits do. `death_records` treats an ability of 0 as unknown and falls back to the last
   hit.
+
+## Timeline-only data
+
+The pull timeline (`api/views.py` `timeline`) adds what no record holds, computed per request from the annotated
+frame; none of it reaches the digest or the analyst.
+
+- **Failures outside clusters** (`analysis/mechanics.py` `unclustered_failures`): every failure row that is not a
+  hit (cast, aura, aura-removal and stack rules). `player` is the `blamed_id` player, as `MechanicStat` charges it,
+  so a rule that charges no one (`debuff_stacks_gt`, `not_interrupted`) leaves it null; `target` is the friendly
+  actor the row lands on, such as the carrier of a debuff that stacked too high.
+- **Dispels** (`analysis/dispels.py`): `dispel` rows on friendly targets. WCL puts the dispeller in `source_id`, the
+  dispel spell in `ability_id` and the removed aura in `extra_ability_id` (recorded fixture `H7z1fqDXjRTFnbtg`
+  fight 15). The application is the latest `applydebuff` or `applybuff` of that aura on that actor before the
+  dispel, null when there is none; a pet's dispel (Poison Cleansing Totem) is credited to its owner.
+- **Damage taken and healing per second** (`analysis/per_second.py`): one integer per whole second of the pull.
+  Damage taken is `amount` plus `absorbed` of every hit except the friendly-damage registry's abilities; healing is
+  `amount` plus `absorbed` of `heal` rows (overheal is never in `amount`) plus the `amount` of `absorbed` rows, the
+  damage a shield soaked, so the shielded damage counted as taken is matched on the healing side.
 
 ## Cooldown availability
 

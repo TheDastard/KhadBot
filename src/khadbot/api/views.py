@@ -24,15 +24,25 @@ from khadbot.api.schemas import (
     CooldownMarker,
     DeathMarker,
     DifficultyName,
+    DispelMarker,
     EventsPage,
+    FailureMarker,
     MechanicMarker,
     PhaseMarker,
     PullTimeline,
     WindowMarker,
 )
 from khadbot.encounter.analysis.cooldowns import cast_spans
-from khadbot.encounter.analysis.mechanics import mechanic_clusters
-from khadbot.encounter.config_files import WCL_DIFFICULTY, CooldownRegistry, encfile_hash, load_encounter_view
+from khadbot.encounter.analysis.dispels import dispels
+from khadbot.encounter.analysis.mechanics import mechanic_clusters, unclustered_failures
+from khadbot.encounter.analysis.per_second import per_second
+from khadbot.encounter.config_files import (
+    WCL_DIFFICULTY,
+    CooldownRegistry,
+    FriendlyDamageRegistry,
+    encfile_hash,
+    load_encounter_view,
+)
 from khadbot.encounter.digest import PullRecords
 from khadbot.encounter.evidence import EncounterData, event_row
 from khadbot.encounter.findings import FindingsStore
@@ -217,10 +227,12 @@ def full_digest(r: PullRecords) -> PullDigest:
     )
 
 
-def timeline(r: PullRecords, registries: Sequence[CooldownRegistry]) -> PullTimeline:
+def timeline(r: PullRecords, registries: Sequence[CooldownRegistry], friendly: FriendlyDamageRegistry) -> PullTimeline:
     """
     The pull's markers. Cooldown markers add each cast's target, role, effect end and recipient (``cast_spans``),
-    computed here from the annotated frame and the cooldown files the records were built with.
+    computed here from the annotated frame and the cooldown files the records were built with; so are the
+    failures outside clusters, the dispels and the per-second damage taken and healing (``friendly``, the registry
+    the records were built with, says which damage is left out).
     """
     key = r.pull.pull_key
     enc = r.enc
@@ -241,11 +253,14 @@ def timeline(r: PullRecords, registries: Sequence[CooldownRegistry]) -> PullTime
                     end_ms=c.end_ms,
                     hits=c.hits,
                     failures=c.failures,
+                    failed_players=c.failed_players,
                     ref=stat.ref,
                 )
             )
     mechanics.sort(key=lambda m: (m.t_ms, m.mechanic_id))
     spans = cast_spans(r.annotated, registries, r.actors)
+    refs = {m.mechanic_id: m.ref for m in r.mechanics}
+    series = per_second(r.annotated, friendly)
 
     return PullTimeline(
         pull_key=key,
@@ -281,6 +296,7 @@ def timeline(r: PullRecords, registries: Sequence[CooldownRegistry]) -> PullTime
         windows=[
             WindowMarker(
                 t_ms=w.t_ms,
+                end_ms=w.end_ms,
                 window_id=w.window_id,
                 name=window_names.get(w.window_id),
                 occurrence=w.occurrence,
@@ -294,6 +310,16 @@ def timeline(r: PullRecords, registries: Sequence[CooldownRegistry]) -> PullTime
             for w in sorted(r.windows, key=lambda w: (w.t_ms, w.window_id))
         ],
         burns=burn_markers(r.burns, burn_names),
+        failures=[
+            FailureMarker(
+                t_ms=f.t_ms, mechanic_id=f.mechanic_id, player=f.player, target=f.target, ref=refs[f.mechanic_id]
+            )
+            for f in unclustered_failures(r.annotated, r.actors)
+            if f.mechanic_id in refs
+        ],
+        dispels=[DispelMarker(**d._asdict()) for d in dispels(r.annotated, r.actors, r.abilities)],
+        damage_taken_per_s=series.damage_taken,
+        healing_per_s=series.healing,
     )
 
 

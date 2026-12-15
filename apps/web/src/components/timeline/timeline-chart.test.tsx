@@ -28,11 +28,15 @@ const data: PullTimelineData = {
     { t_ms: 50_000, name: "Bbb", after_cutoff: false, ref: `${R}:death:2`, personals_ready: [] },
   ],
   mechanics: [
-    { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 30_000, end_ms: 31_000, hits: 1, failures: 1, ref: `${R}:mech:m` },
+    { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 30_000, end_ms: 31_000, hits: 1, failures: 1, failed_players: [], ref: `${R}:mech:m` },
   ],
   cooldowns: [{ t_ms: 40_000, spell_id: 1, spell: "Spell", caster: "C", category: "defensive", target: "raid", role: null, end_ms: null, recipient: null, ref: `${R}:cd:1:1` }],
   windows: [],
   burns: [],
+  failures: [],
+  dispels: [],
+  damage_taken_per_s: [],
+  healing_per_s: [],
 };
 
 function setup(selectedRef: string | null = null) {
@@ -124,7 +128,7 @@ describe("TimelineChart keyboard", () => {
       ...data,
       mechanics: [
         ...data.mechanics,
-        { mechanic_id: "m", name: "Mech", cluster: 2, t_ms: 60_000, end_ms: 61_000, hits: 1, failures: 0, ref: `${R}:mech:m` },
+        { mechanic_id: "m", name: "Mech", cluster: 2, t_ms: 60_000, end_ms: 61_000, hits: 1, failures: 0, failed_players: [], ref: `${R}:mech:m` },
       ],
     };
     const onSelect = vi.fn();
@@ -324,7 +328,7 @@ describe("TimelineChart cooldown lanes", () => {
     ...data,
     deaths: [{ t_ms: 54_000, name: "Tank", after_cutoff: false, ref: `${R}:death:1`, personals_ready: [] }],
     windows: [
-      { t_ms: 50_000, window_id: "w", name: "Pulse", occurrence: 1, covered: true, defensive_cooldowns_active: [97462], defensive_cooldowns_late: [], ready_unused: [], spent_before: [], ref: `${R}:win:w:1` },
+      { t_ms: 50_000, end_ms: 50_000, window_id: "w", name: "Pulse", occurrence: 1, covered: true, defensive_cooldowns_active: [97462], defensive_cooldowns_late: [], ready_unused: [], spent_before: [], ref: `${R}:win:w:1` },
     ],
     cooldowns: [
       c({ t_ms: 2_000, spell_id: 2825, spell: "Bloodlust", caster: "Sham", category: "offensive", end_ms: 42_000, ref: `${R}:cd:2825:1` }),
@@ -452,6 +456,7 @@ describe("TimelineChart availability", () => {
     windows: [
       {
         t_ms: 40_000,
+        end_ms: 40_000,
         window_id: "rots",
         name: "Rage of the Shackled",
         occurrence: 1,

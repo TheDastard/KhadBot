@@ -323,6 +323,7 @@ def window(t, last=None) -> WindowCoverage:
         window_id="w",
         occurrence=1,
         t_ms=t,
+        end_ms=t if last is None else last,
         defensive_cooldowns_active=[],
         covered=False,
         expected_defensive_cooldowns=1,

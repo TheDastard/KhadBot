@@ -253,7 +253,8 @@ def cast_spans(a: Annotated, registries: Sequence[CooldownRegistry], actors: lis
 
 def window_coverage(a: Annotated, enc: EncounterFile | None, defensive: CooldownRegistry) -> list[WindowCoverage]:
     """
-    One row per damage-window occurrence: which defensive raid cooldowns were active at its first hit.
+    One row per damage-window occurrence, from its first hit (``t_ms``) to its last (``end_ms``): which defensive
+    raid cooldowns were active at its first hit.
 
     Only ``target: raid`` defensive cooldowns count. A damage window is raid-wide damage, and an external on
     one player does not cover it; offensive cooldowns never do. ``covered`` judges the first hit only against
@@ -290,6 +291,7 @@ def window_coverage(a: Annotated, enc: EncounterFile | None, defensive: Cooldown
                     window_id=window.id,
                     occurrence=n,
                     t_ms=t,
+                    end_ms=last,
                     defensive_cooldowns_active=active,
                     covered=len(active) >= window.expected_defensive_cooldowns,
                     expected_defensive_cooldowns=window.expected_defensive_cooldowns,
