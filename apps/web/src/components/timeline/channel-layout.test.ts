@@ -4,7 +4,6 @@ import {
   CAST_PAD,
   H_CAST_ROW,
   H_DEATH,
-  H_MECH,
   H_PHASE,
   H_SERIES,
   H_SPAN_ROW,
@@ -19,6 +18,7 @@ import {
 } from "./channel-layout";
 import { DEFAULT_ORDER, presetSettings, visibleChannels } from "./channels";
 import { buildTimeline, MAX_CAST_ROWS } from "./markers";
+import { H_MECH_STRIP, layoutMechanics } from "./mechanics-channel";
 import type { PullTimelineData } from "./queries";
 
 const R = "ev:T:1";
@@ -61,8 +61,8 @@ describe("layoutChannels", () => {
     const layout = layoutChannels(["deaths", "mechanics", "damage-windows"], model, view);
     expect(layout.rows.map((r) => [r.id, r.top, r.height])).toEqual([
       ["deaths", H_PHASE, H_DEATH],
-      ["mechanics", H_PHASE + H_DEATH, 2 * H_MECH],
-      ["damage-windows", H_PHASE + H_DEATH + 2 * H_MECH, H_SPAN_ROW + 2 * SPAN_PAD],
+      ["mechanics", H_PHASE + H_DEATH, H_MECH_STRIP],
+      ["damage-windows", H_PHASE + H_DEATH + H_MECH_STRIP, H_SPAN_ROW + 2 * SPAN_PAD],
     ]);
     const reordered = layoutChannels(["damage-windows", "deaths", "mechanics"], model, view);
     expect(reordered.rows.map((r) => r.id)).toEqual(["damage-windows", "deaths", "mechanics"]);
@@ -109,6 +109,15 @@ describe("layoutChannels", () => {
     const m = buildTimeline(crowded);
     expect(channelHeight("dispels", m, view)).toBe(MAX_CAST_ROWS * H_CAST_ROW + 2 * CAST_PAD);
     expect(m.dispelHidden).toBe(7 - MAX_CAST_ROWS);
+  });
+
+  it("sizes the Mechanics channel by its layout: the strip folded, every row open", () => {
+    const options = { open: false, sourcesOpen: false, durationMs: 100_000, bins: 120 };
+    const folded = layoutMechanics(model, undefined, options);
+    expect(channelHeight("mechanics", model, { ...view, mechanics: folded })).toBe(H_MECH_STRIP);
+    const open = layoutMechanics(model, undefined, { ...options, open: true });
+    expect(open.height).toBeGreaterThan(H_MECH_STRIP);
+    expect(channelHeight("mechanics", model, { ...view, mechanics: open })).toBe(open.height);
   });
 
   it("sizes the offensive channel as a strip or one row per caster, and adds personal rows at the bottom", () => {

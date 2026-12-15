@@ -5,7 +5,8 @@
 // the pull has no data for (no burn windows, no dispels...) is not drawn and the Channels menu says "Not in this pull"
 // (`channelNotes`); its place in the settings is kept. Pure functions; the chart and its tests read them.
 //
-// Heights by channel kind (`ChannelKind`): mechanics, one row per mechanic; deaths, one tall row or a short row per
+// Heights by channel kind (`ChannelKind`): mechanics, its layout's (mechanics-channel.ts: the strip, and open, a row
+// per failing and dispel mechanic, the clean line and the damage sources); deaths, one tall row or a short row per
 // stacked row; windows and burns, a row per packed row of spans; casts, a row per packed row (at most
 // `MAX_CAST_ROWS`); strip, the density strip or one row per caster; series, one row with a `SERIES_PLOT` px plot
 // (shown only when some second has damage taken or healing); dispels, a row per packed row like a cast lane. `pending`
@@ -14,6 +15,7 @@
 import { CHANNEL_BY_ID, type ChannelId, type ChannelKind } from "./channels";
 import type { ChannelNotes } from "./channels-menu";
 import { countText, type CastChannel, type TimelineModel } from "./markers";
+import { H_MECH_STRIP, type MechanicsLayout } from "./mechanics-channel";
 import { seriesHasData } from "./series";
 
 // ---------------------------------------------------------------------------
@@ -51,6 +53,8 @@ export function deathHeight(rows: number): number {
 /** What a view draws besides the channels: offensives per caster, and how many personal rows. */
 export interface LayoutView {
   offensiveByCaster: boolean;
+  /** The Mechanics channel's layout (`layoutMechanics`); without it the channel is its folded strip. */
+  mechanics?: MechanicsLayout;
 }
 
 // ---------------------------------------------------------------------------
@@ -95,7 +99,7 @@ export function channelHeight(id: ChannelId, model: TimelineModel, view: LayoutV
   const kind: ChannelKind = CHANNEL_BY_ID[id].kind;
   switch (kind) {
     case "mechanics":
-      return model.rows.length * H_MECH;
+      return view.mechanics?.height ?? H_MECH_STRIP;
     case "deaths":
       return deathHeight(model.deathRows);
     case "windows":

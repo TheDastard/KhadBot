@@ -21,12 +21,25 @@ export const Legend = memo(function Legend({ drawn }: { drawn: ReadonlySet<Chann
       {drawn.has("mechanics") && (
         <>
           <span className={item}>
-            <span className="inline-block h-3.5 w-2.5 rounded-sm bg-bad" />
-            Cluster with failures
+            <span className="inline-flex items-end gap-px">
+              <span className="inline-block h-1.5 w-[3px] bg-bad" />
+              <span className="inline-block h-3.5 w-[3px] bg-bad" />
+            </span>
+            Failing cluster, taller the more players failed
           </span>
           <span className={item}>
-            <span className="inline-block h-3.5 w-2.5 rounded-sm bg-line" />
-            Cluster, no failures
+            <span className="inline-block h-3.5 min-w-3.5 rounded-sm bg-bad px-[3px] text-center font-mono text-[10px] leading-3.5 font-semibold text-s1">
+              3
+            </span>
+            Failures in a cluster (outlined: a failure outside clusters)
+          </span>
+          <span className={item}>
+            <span className="inline-block h-2 w-3.5 bg-mut opacity-50" />
+            Mechanic activity, no failures
+          </span>
+          <span className={item}>
+            <span className="inline-block h-[3px] w-5 rounded-[1px] bg-info opacity-75" />
+            Debuff, landed to dispelled
           </span>
         </>
       )}

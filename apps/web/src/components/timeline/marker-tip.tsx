@@ -8,9 +8,11 @@
 // KhadBot's card for the mechanic (icon, name, kind and severity, its description) above this occurrence; without a
 // description it is the compact ink tooltip with the occurrence only. The occurrence is the time and phase, hits and
 // failures, "Cluster n of m", the damage taken in the cluster and who failed in it, who died inside the cluster's
-// window, and "Click to open". Damage and who failed come from the mechanic's evidence record (useEvidence on the
-// mechanic's ref): only the one shown tooltip asks, once per mechanic, cached, which also warms the click; until it
-// arrives, or if it fails, those two lines are left out. The deaths are the timeline's own death markers.
+// window, and "Click to open"; a failure outside clusters says who it is charged to ("by <player>", or "on <target>"
+// when the rule charges no one) instead. Who failed comes from the timeline payload; the damage from the mechanic's
+// evidence record (useEvidence on the mechanic's ref): only the one shown tooltip asks, once per mechanic, cached,
+// which also warms the click; until it arrives, or if it fails, that line is left out (and who failed, when the
+// payload has nobody). The deaths are the timeline's own death markers.
 //
 // A dispel's tooltip is the compact ink one: the dispel spell, then "Aura on Player for n.n s, removed by Dispeller
 // (Spell) · m:ss" (no "for" without an application).
@@ -52,6 +54,7 @@ import { formatClockTenths, formatNumber } from "@/lib/format";
 
 import {
   dispelText,
+  looseText,
   type BurnMark,
   type CooldownMark,
   type DeathMark,
@@ -118,10 +121,16 @@ function Occurrence({ m, phase }: { m: MechanicMark; phase?: string | null }) {
         {m.endMs > m.tMs ? ` – ${formatClockTenths(m.endMs)}` : ""}
         {phase ? ` · ${phase}` : ""}
       </span>
-      <span>
-        {m.hits} hit{m.hits === 1 ? "" : "s"} ·{" "}
-        {m.failures === 0 ? "no failures" : `${m.failures} failure${m.failures === 1 ? "" : "s"}`}
-      </span>
+      {m.loose ? (
+        <span data-loose-line>
+          Failure {looseText(m.loose) || "charged to no one"} · outside its clusters
+        </span>
+      ) : (
+        <span>
+          {m.hits} hit{m.hits === 1 ? "" : "s"} ·{" "}
+          {m.failures === 0 ? "no failures" : `${m.failures} failure${m.failures === 1 ? "" : "s"}`}
+        </span>
+      )}
     </>
   );
 }
@@ -144,19 +153,24 @@ function ClusterDetail({
 }) {
   const evidence = useEvidence(m.ref);
   const record = evidence.data?.kind === "mech" ? evidence.data.record : undefined;
-  const row =
-    record?.cluster_rows.find((c) => c.t_ms === m.tMs) ?? record?.cluster_rows.find((c) => c.cluster === m.clusterN);
-  const died = deathsInCluster(m, deaths);
+  const row = m.loose
+    ? undefined
+    : (record?.cluster_rows.find((c) => c.t_ms === m.tMs) ?? record?.cluster_rows.find((c) => c.cluster === m.clusterN));
+  const died = m.loose ? [] : deathsInCluster(m, deaths);
+  // Who failed: the payload's names, at once; the evidence's while a payload has none.
+  const failed = m.loose ? [] : m.failedPlayers.length ? m.failedPlayers : (row?.failed_players ?? []);
   return (
     <>
-      <span data-cluster-line>
-        Cluster {m.clusterN} of {m.clusterOf}
-        {row ? ` · ${formatNumber(row.damage)} damage taken` : ""}
-      </span>
-      {row && row.failed_players.length ? (
+      {m.loose ? null : (
+        <span data-cluster-line>
+          Cluster {m.clusterN} of {m.clusterOf}
+          {row ? ` · ${formatNumber(row.damage)} damage taken` : ""}
+        </span>
+      )}
+      {failed.length ? (
         <span data-failed-line>
           Failed:{" "}
-          {row.failed_players.map((p, i) => (
+          {failed.map((p, i) => (
             <span key={p}>
               {i > 0 ? ", " : ""}
               {code ? <PlayerName name={p} code={code} /> : p}

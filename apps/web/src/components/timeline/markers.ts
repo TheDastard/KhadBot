@@ -4,7 +4,8 @@
 // rows, the cast lanes by channel, which markers a view draws (the order the arrow keys and the "Markers as a list"
 // disclosure follow, across rows), and which markers a selection links to. Pure functions; nothing here draws.
 //
-// Every marker belongs to one channel (channels.ts; `channelOf`): mechanics (one row per mechanic), deaths (stacked
+// Every marker belongs to one channel (channels.ts; `channelOf`): mechanics (a marker per cluster and per failure
+// outside clusters, `loose`; the channel draws the failing ones, mechanics-channel.ts lays it out), deaths (stacked
 // into rows where they crowd), damage windows and burn windows (spans, packed into rows), raid defensives (defensive,
 // `target: raid`), externals (defensive, `target: external`, and battle rezzes), raid buffs & Power Infusion
 // (offensive casts with `target: raid`, also shaded across every row, and those with `target: external`), offensives
@@ -70,9 +71,19 @@ export interface MechanicMark extends MarkerBase {
   name: string;
   failures: number;
   hits: number;
-  /** This cluster's place among its mechanic's clusters on the pull (1-based), and how many there are. */
+  /**
+   * This cluster's place among its mechanic's clusters on the pull (1-based), and how many there are; 0 for a failure
+   * outside every cluster (`loose`), which selects the mechanic without a cluster.
+   */
   clusterN: number;
   clusterOf: number;
+  /** The players charged with the cluster's failures, sorted, each once (the payload's `failed_players`). */
+  failedPlayers: string[];
+  /**
+   * A failure that is no hit (an aura, stack or cast failure) and belongs to no cluster: who it is charged to (null
+   * when the rule charges no one) and the debuff's carrier. Null for a cluster.
+   */
+  loose: { player: string | null; target: string | null } | null;
 }
 export interface DeathMark extends MarkerBase {
   lane: "death";
@@ -182,8 +193,12 @@ export type DispelIn = PullTimelineData["dispels"][number];
 export interface MechanicRow {
   mechanicId: string;
   name: string;
+  /** Its clusters' failures plus its failures outside clusters. */
   failures: number;
+  /** Its clusters, in time order. */
   marks: MechanicMark[];
+  /** Its failures outside clusters (`loose`), in time order. */
+  loose: MechanicMark[];
 }
 
 export interface OffensiveDensity {
@@ -238,6 +253,11 @@ export interface TimelineModel {
   dispelHidden: number;
   /** Raid damage taken and healing per second, and their 5 s means (the damage taken vs healing channel). */
   series: SeriesModel;
+}
+
+/** Who a failure outside clusters is charged to: "by <player>", "on <target>" when it charges no one, or "". */
+export function looseText(f: { player?: string | null; target?: string | null }): string {
+  return f.player ? `by ${f.player}` : f.target ? `on ${f.target}` : "";
 }
 
 /** "1 personal", "2 personals". */
@@ -644,7 +664,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
   const rowsById = new Map<string, MechanicRow>();
   for (const m of timeline.mechanics) {
     const name = m.name ?? humanize(m.mechanic_id);
-    const row = rowsById.get(m.mechanic_id) ?? { mechanicId: m.mechanic_id, name, failures: 0, marks: [] };
+    const row = rowsById.get(m.mechanic_id) ?? { mechanicId: m.mechanic_id, name, failures: 0, marks: [], loose: [] };
     row.failures += m.failures;
     const failures = m.failures === 0 ? "no failures" : `${m.failures} failure${m.failures === 1 ? "" : "s"}`;
     row.marks.push({
@@ -659,11 +679,42 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
       hits: m.hits,
       clusterN: 0,
       clusterOf: 0,
+      failedPlayers: m.failed_players,
+      loose: null,
       label: `${name}, ${formatClockTenths(m.t_ms)}, ${failures}`,
       listText: `${name} cluster, ${failures}`,
     });
     rowsById.set(m.mechanic_id, row);
   }
+  timeline.failures.forEach((f, i) => {
+    const row = rowsById.get(f.mechanic_id) ?? {
+      mechanicId: f.mechanic_id,
+      name: humanize(f.mechanic_id),
+      failures: 0,
+      marks: [],
+      loose: [],
+    };
+    row.failures += 1;
+    const who = looseText(f);
+    row.loose.push({
+      id: `${f.ref}!${f.t_ms}!${i}`,
+      lane: "mechanic",
+      tMs: f.t_ms,
+      endMs: f.t_ms,
+      ref: f.ref,
+      mechanicId: f.mechanic_id,
+      name: row.name,
+      failures: 1,
+      hits: 0,
+      clusterN: 0,
+      clusterOf: 0,
+      failedPlayers: f.player ? [f.player] : [],
+      loose: { player: f.player ?? null, target: f.target ?? null },
+      label: `${row.name}, ${formatClockTenths(f.t_ms)}, failure${who ? ` ${who}` : ""}`,
+      listText: `${row.name} failure${who ? ` ${who}` : ""}`,
+    });
+    rowsById.set(f.mechanic_id, row);
+  });
   const hitsOf = (row: MechanicRow) => row.marks.reduce((sum, x) => sum + x.hits, 0);
   const rows = [...rowsById.values()].sort(
     (a, b) => b.failures - a.failures || hitsOf(b) - hitsOf(a) || a.name.localeCompare(b.name),
@@ -674,6 +725,8 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
       mark.clusterN = i + 1;
       mark.clusterOf = row.marks.length;
     });
+    row.loose = orderMarkers(row.loose);
+    for (const mark of row.loose) mark.clusterOf = row.marks.length;
   }
 
   const deathsInTime = [...timeline.deaths].sort((a, b) => a.t_ms - b.t_ms || a.ref.localeCompare(b.ref));
@@ -809,7 +862,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
   const dispelPack = packDispels(dispels, durationMs);
 
   const ordered = orderMarkers<Marker>([
-    ...rows.flatMap((r) => r.marks),
+    ...rows.flatMap((r) => [...r.marks, ...r.loose]),
     ...deaths,
     ...cooldowns,
     ...windows,
@@ -913,6 +966,9 @@ function drawnIn(m: Marker, on: ReadonlySet<MarkerChannel>, view: TimelineView, 
   if (channel === "personals") return m.lane === "cooldown" && shown.has(m.caster);
   if (!on.has(channel)) return false;
   if (m.lane === "dispel") return m.row >= 0;
+  // The Mechanics channel draws a marker for each failing cluster and each failure outside clusters; its other
+  // clusters are muted activity, not markers.
+  if (m.lane === "mechanic") return m.failures > 0;
   if (m.lane !== "cooldown") return true;
   if (m.group === "offensive") return view.offensiveByCaster;
   return m.row >= 0;
@@ -996,7 +1052,9 @@ export function linkedIds(model: TimelineModel, ref: string | null): Set<string>
   if (!ref) return null;
   const ids = new Set<string>();
   const clustersIn = (start: number, end: number) => {
-    for (const row of model.rows) for (const m of row.marks) if (m.tMs <= end && m.endMs >= start) ids.add(m.id);
+    for (const row of model.rows) {
+      for (const m of [...row.marks, ...row.loose]) if (m.tMs <= end && m.endMs >= start) ids.add(m.id);
+    }
   };
 
   const w = model.windows.find((x) => x.ref === ref);

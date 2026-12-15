@@ -10,8 +10,8 @@
 //
 // The damage taken vs healing channel (`series`, channel-series.tsx) draws a plot rather than markers; its label reads
 // out both lines at one second (`SeriesLabel`'s `readoutMs`, the peak until the chart passes a crosshair time). The
-// Dispels channel (channel-dispels.tsx) is a packed cast lane. The Mechanics channel (channel-mechanics.tsx) draws
-// today's one row per mechanic until its redesign.
+// Dispels channel (channel-dispels.tsx) is a packed cast lane. The Mechanics channel (channel-mechanics.tsx) gets its
+// layout and folds (`mechanicsView`, built by the chart from mechanics-channel.ts).
 
 "use client";
 
@@ -23,7 +23,7 @@ import { castChannel, type ChannelRow } from "./channel-layout";
 import { CastLaneMarkers, OffensiveLabel, OffensiveMarkers, moreText } from "./channel-casts";
 import { DeathsMarkers } from "./channel-deaths";
 import { DispelsLabel, DispelsMarkers } from "./channel-dispels";
-import { MechanicsLabel, MechanicsMarkers } from "./channel-mechanics";
+import { MechanicsLabel, MechanicsMarkers, type MechanicsView } from "./channel-mechanics";
 import { SeriesLabel, SeriesMarkers } from "./channel-series";
 import { BurnsMarkers, WindowsMarkers } from "./channel-spans";
 import type { MarkerActions } from "./marker-store";
@@ -40,13 +40,16 @@ export interface ChannelMarkersProps {
   actions: MarkerActions;
   icons: Record<string, string> | undefined;
   offensiveByCaster: boolean;
+  /** The Mechanics channel's layout and folds; it draws nothing without them. */
+  mechanicsView?: MechanicsView;
 }
 
 /** A drawn channel's markers, from the top of its row. */
-export function ChannelMarkers({ row, model, scale, actions, icons, offensiveByCaster }: ChannelMarkersProps) {
+export function ChannelMarkers(props: ChannelMarkersProps) {
+  const { row, model, scale, actions, icons, offensiveByCaster } = props;
   switch (row.kind) {
     case "mechanics":
-      return <MechanicsMarkers model={model} scale={scale} actions={actions} />;
+      return props.mechanicsView ? <MechanicsMarkers view={props.mechanicsView} scale={scale} actions={actions} /> : null;
     case "deaths":
       return <DeathsMarkers model={model} scale={scale} actions={actions} />;
     case "windows":
@@ -81,14 +84,16 @@ export function ChannelLabel({
   code,
   mechanics,
   offensiveByCaster,
+  mechanicsView,
 }: {
   row: ChannelRow;
   model: TimelineModel;
   code: string;
   mechanics?: (id: string) => MechanicFacts;
   offensiveByCaster: boolean;
+  mechanicsView?: MechanicsView;
 }) {
-  if (row.kind === "mechanics") return <MechanicsLabel model={model} mechanics={mechanics} />;
+  if (row.kind === "mechanics") return mechanicsView ? <MechanicsLabel view={mechanicsView} mechanics={mechanics} /> : null;
   if (row.kind === "strip") return <OffensiveLabel model={model} code={code} byCaster={offensiveByCaster} />;
   if (row.kind === "series") return <SeriesLabel model={model} />;
   if (row.kind === "dispels") return <DispelsLabel model={model} />;

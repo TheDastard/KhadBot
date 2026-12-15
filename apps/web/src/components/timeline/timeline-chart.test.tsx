@@ -142,7 +142,7 @@ describe("TimelineChart keyboard", () => {
       ...data,
       mechanics: [
         ...data.mechanics,
-        { mechanic_id: "m", name: "Mech", cluster: 2, t_ms: 60_000, end_ms: 61_000, hits: 1, failures: 0, failed_players: [], ref: `${R}:mech:m` },
+        { mechanic_id: "m", name: "Mech", cluster: 2, t_ms: 60_000, end_ms: 61_000, hits: 1, failures: 1, failed_players: [], ref: `${R}:mech:m` },
       ],
     };
     const onSelect = vi.fn();
@@ -225,6 +225,7 @@ describe("TimelineChart mechanic tooltips", () => {
   }
 
   it("gives the lane label KhadBot's compact tooltip on focus", () => {
+    saveChannels({ ...presetSettings("everything"), mechanicsOpen: true });
     setupWith();
     const label = document.querySelector("[data-lane-label=m]")!;
     const name = label.querySelector<HTMLElement>("[tabindex='0']")!;
@@ -887,5 +888,103 @@ describe("TimelineChart damage taken vs healing, and dispels", () => {
     act(() => death1.focus());
     fireEvent.keyDown(death1, { key: "ArrowRight" });
     expect(document.activeElement).toBe(d);
+  });
+});
+
+describe("TimelineChart Mechanics channel", () => {
+  const pull: PullTimelineData = {
+    ...data,
+    mechanics: [
+      { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 30_000, end_ms: 31_000, hits: 3, failures: 2, failed_players: ["Aaa", "Bbb"], ref: `${R}:mech:m` },
+      { mechanic_id: "m", name: "Mech", cluster: 2, t_ms: 45_000, end_ms: 46_000, hits: 2, failures: 0, failed_players: [], ref: `${R}:mech:m` },
+      { mechanic_id: "q", name: "Quiet", cluster: 1, t_ms: 35_000, end_ms: 36_000, hits: 2, failures: 0, failed_players: [], ref: `${R}:mech:q` },
+      { mechanic_id: "s", name: "Pulse", cluster: 1, t_ms: 10_000, end_ms: 12_000, hits: 9, failures: 0, failed_players: [], ref: `${R}:mech:s` },
+    ],
+    failures: [{ t_ms: 60_000, mechanic_id: "m", player: null, target: "Ccc", ref: `${R}:mech:m` }],
+  };
+  const facts = (id: string): MechanicFacts => ({
+    id,
+    name: { m: "Mech", q: "Quiet", s: "Pulse" }[id] ?? id,
+    description: null,
+    failureSummary: null,
+    abilityIds: [],
+    iconAbilityId: null,
+    kind: id === "s" ? "unavoidable" : "avoidable",
+    severity: null,
+  });
+  function draw(onSelect = vi.fn()) {
+    render(
+      <TooltipProvider>
+        <TimelineChart
+          code="T"
+          model={buildTimeline(pull)}
+          durationMs={pull.duration_ms}
+          cutoffMs={null}
+          phases={[]}
+          selectedRef={null}
+          zoom={null}
+          onSelect={onSelect}
+          onZoom={vi.fn()}
+          onZoomAround={vi.fn()}
+          mechanics={facts}
+        />
+      </TooltipProvider>,
+    );
+    return onSelect;
+  }
+  const mechButtons = () => Array.from(document.querySelectorAll<HTMLElement>("[data-lane=mechanic]"));
+  const row = () => document.querySelector<HTMLElement>("[data-row-channel=mechanics]")!;
+
+  it("folds to one strip: a tick per failure, the total, and a toggle that opens each mechanic", () => {
+    const onSelect = draw();
+    const label = document.querySelector("[data-label-channel=mechanics]")!;
+    expect(label.textContent).toContain("Mechanics");
+    expect(label.textContent).toContain("3 failures");
+    expect(row().style.height).toBe("34px");
+    // The failing cluster and the failure outside clusters; the clean clusters are activity, not markers.
+    expect(mechButtons().map((b) => b.dataset.tickHeight)).toEqual(["5", "5"]);
+    fireEvent.click(mechButtons()[0]!);
+    expect(onSelect).toHaveBeenLastCalledWith(`${R}:mech:m`, 1);
+    const toggle = screen.getByTestId("mechanics-toggle");
+    expect(toggle.textContent).toBe("Show each mechanic");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(screen.getByTestId("mechanics-toggle").getAttribute("aria-expanded")).toBe("true");
+    expect(JSON.parse(window.localStorage.getItem(CHANNELS_STORAGE_KEY)!).mechanicsOpen).toBe(true);
+  });
+
+  it("opens to a row per failing mechanic with badges, the clean line and folded damage sources", () => {
+    saveChannels({ ...presetSettings("everything"), mechanicsOpen: true });
+    const onSelect = draw();
+    // Each failure is still one marker: the badges now, the strip's ticks only drawn.
+    const badges = mechButtons();
+    expect(badges.map((b) => b.dataset.badge)).toEqual(["2", "1"]);
+    expect(document.querySelectorAll("[data-strip-tick]")).toHaveLength(2);
+    expect(badges[1]!.getAttribute("aria-label")).toBe("Mech, 1:00.0, failure on Ccc");
+    // A failure outside clusters selects its mechanic alone.
+    fireEvent.click(badges[1]!);
+    expect(onSelect).toHaveBeenLastCalledWith(`${R}:mech:m`);
+    const label = document.querySelector("[data-label-channel=mechanics]")!;
+    const mech = label.querySelector("[data-lane-label=m]")!;
+    expect(mech.textContent).toContain("3 failures");
+    expect(mech.textContent).toContain("Most: Aaa 1, Bbb 1");
+    expect(label.querySelector("[data-clean-count]")!.textContent).toBe("1 with no failures");
+    expect(document.querySelector("[data-clean-line]")!.textContent).toBe("Quiet");
+    const sources = screen.getByTestId("damage-sources-toggle");
+    expect(sources.textContent).toBe("Show 1 damage source");
+    expect(document.querySelector("[data-source-row]")).toBeNull();
+    fireEvent.click(sources);
+    expect(document.querySelector("[data-source-row=s]")).not.toBeNull();
+    expect(screen.getByTestId("damage-sources-toggle").textContent).toBe("Hide damage sources");
+  });
+
+  it("names the failed players in a badge's tooltip", () => {
+    saveChannels({ ...presetSettings("everything"), mechanicsOpen: true });
+    draw();
+    act(() => mechButtons()[0]!.focus());
+    const tip = document.getElementById("timeline-marker-tip")!;
+    expect(tip.textContent).toContain("Failed: Aaa, Bbb");
+    act(() => mechButtons()[1]!.focus());
+    expect(document.getElementById("timeline-marker-tip")!.textContent).toContain("Failure on Ccc");
   });
 });

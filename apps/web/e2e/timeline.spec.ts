@@ -152,6 +152,42 @@ test("a mechanic marker's tooltip names who failed in its cluster", async ({ pag
   await expect(tip.locator("a, button")).toHaveCount(0);
 });
 
+test("the Mechanics channel folds to its strip and opens to a row per failing mechanic", async ({ page }) => {
+  const res = await page.request.get(`${HOSTED_API}/v1/reports/${CODE}/pulls/${FIGHT}/timeline`);
+  expect(res.status()).toBe(200);
+  const { mechanics, failures } = (await res.json()) as {
+    mechanics: Array<{ mechanic_id: string; failures: number }>;
+    failures: Array<{ mechanic_id: string }>;
+  };
+  const failing = mechanics.filter((m) => m.failures > 0);
+  const markers = failing.length + failures.length;
+  const mechs = new Set([...failing.map((m) => m.mechanic_id), ...failures.map((f) => f.mechanic_id)]);
+  test.skip(markers === 0, "no mechanic failed on this pull");
+
+  await open(page);
+  const row = page.locator("[data-row-channel='mechanics']");
+  const label = page.locator("[data-label-channel='mechanics']");
+  const toggle = page.getByTestId("mechanics-toggle");
+  // The Mechanics preset opens it: a row per failing mechanic, a badge per failing cluster or failure outside them.
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(label.locator("[data-lane-label]:not([data-label-kind])")).toHaveCount(mechs.size);
+  await expect(row.locator("[data-badge]")).toHaveCount(markers);
+  await expect(row.locator("[data-tick-height]")).toHaveCount(0);
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toHaveText("Show each mechanic");
+  await expect(label.locator("[data-lane-label]")).toHaveCount(0);
+  await expect(row.locator("[data-badge]")).toHaveCount(0);
+  await expect(row.locator("[data-tick-height]")).toHaveCount(markers);
+  // The fold is saved in this browser.
+  await page.reload();
+  await expect(page.getByTestId("mechanics-toggle")).toHaveAttribute("aria-expanded", "false", { timeout: 30_000 });
+
+  await page.getByTestId("mechanics-toggle").click();
+  await expect(row.locator("[data-badge]")).toHaveCount(markers);
+});
+
 type TimelineCast = {
   t_ms: number;
   ref: string;

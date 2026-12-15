@@ -329,15 +329,17 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
   });
 
   test("a mechanic marker opens the mechanic at its cluster, and a reload of its URL does too", async ({ page }) => {
-    const timeline = await getJson<{ mechanics: Array<{ ref: string; cluster: number; t_ms: number }> }>(
-      page.request,
-      `${base}/timeline`,
-    );
-    // The second cluster in time of the first mechanic that has two, so `c` is not just the default first row.
-    const byRef = new Map<string, Array<{ cluster: number; t_ms: number }>>();
+    const timeline = await getJson<{
+      mechanics: Array<{ ref: string; cluster: number; t_ms: number; failures: number }>;
+    }>(page.request, `${base}/timeline`);
+    // The second cluster in time of the first mechanic whose second cluster failed (only failing clusters are
+    // markers), so `c` is not just the default first row.
+    const byRef = new Map<string, Array<{ cluster: number; t_ms: number; failures: number }>>();
     for (const m of timeline.mechanics) byRef.set(m.ref, [...(byRef.get(m.ref) ?? []), m]);
-    const [ref, clusters] = [...byRef].find(([, cs]) => cs.length >= 2)!;
-    const second = [...clusters].sort((a, b) => a.t_ms - b.t_ms)[1]!;
+    const secondOf = (cs: Array<{ cluster: number; t_ms: number; failures: number }>) =>
+      [...cs].sort((a, b) => a.t_ms - b.t_ms)[1];
+    const [ref, clusters] = [...byRef].find(([, cs]) => (secondOf(cs)?.failures ?? 0) > 0)!;
+    const second = secondOf(clusters)!;
     await page.goto(pullUrl(LONG.code, LONG.fight));
     await waitForPage(page);
     const marker = page.locator(`[data-marker="${ref}#${second.cluster}"]`);

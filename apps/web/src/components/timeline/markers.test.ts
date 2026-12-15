@@ -385,8 +385,9 @@ describe("buildTimeline cast lanes", () => {
       visibleMarkers(m, { channels, offensiveByCaster: false, personalPlayers: [] })
         .filter((x) => x.tMs === 20_000)
         .map((x) => x.lane);
-    expect(at20(["mechanics", "deaths"])).toEqual(["mechanic", "mechanic", "death"]);
-    expect(at20(["deaths", "mechanics"])).toEqual(["death", "mechanic", "mechanic"]);
+    // The cluster without failures at 0:20 is muted activity, not a marker: only the failing one is drawn.
+    expect(at20(["mechanics", "deaths"])).toEqual(["mechanic", "death"]);
+    expect(at20(["deaths", "mechanics"])).toEqual(["death", "mechanic"]);
   });
 });
 

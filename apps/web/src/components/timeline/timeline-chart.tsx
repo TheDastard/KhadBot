@@ -6,8 +6,10 @@
 // Above the chart, the channel controls (channels-menu.tsx): the presets and the Channels menu, with this pull's
 // counts per channel and "Not in this pull" for a channel it has nothing for. The settings are saved in this browser
 // (channels.ts); the rows are `visibleChannels(settings)` top to bottom, each laid out by channel-layout.ts and drawn by
-// its channel component (channel-rows.tsx picks it: channel-mechanics, -deaths, -spans, -casts, -series, -dispels). A channel with
-// nothing on this pull keeps its place in the settings and isn't drawn.
+// its channel component (channel-rows.tsx picks it: channel-mechanics, -deaths, -spans, -casts, -series, -dispels). A
+// channel with nothing on this pull keeps its place in the settings and isn't drawn. The Mechanics channel's layout
+// (mechanics-channel.ts) is worked out here, from the model, the mechanics' facts and the two folds in the settings
+// (`mechanicsOpen`, `damageSourcesOpen`), and passed to its row, its label and the row heights.
 //
 // This file owns what the rows share:
 //   1. the row backgrounds (divs whose top and height animate, off under reduced motion) and the SVG (chart-svg.tsx:
@@ -64,6 +66,7 @@ import { cn } from "@/lib/utils";
 
 import { PersonalLabels, PersonalLayer } from "./channel-casts";
 import { H_PHASE, H_PLAYER_ROW, H_TICKS, channelNotes, layoutChannels, type ChartLayout, type ChannelRow } from "./channel-layout";
+import type { MechanicsView } from "./channel-mechanics";
 import { ChannelLabel, ChannelMarkers, ROW_MOTION } from "./channel-rows";
 import { useChannelSettings, visibleChannels, type ChannelId } from "./channels";
 import { ChannelControls } from "./channels-menu";
@@ -73,6 +76,7 @@ import { MarkerList } from "./marker-list";
 import { DIM_UNLINKED, MarkerUiStore, type MarkerActions } from "./marker-store";
 import { MarkerTooltip } from "./marker-tooltip";
 import {
+  densityBins,
   indexOfRef,
   isStepKey,
   linkedIds,
@@ -82,6 +86,7 @@ import {
   zoomModel,
   type TimelineModel,
 } from "./markers";
+import { layoutMechanics } from "./mechanics-channel";
 import { anchoredScroll, makeTimeScale, maxZoom, stepZoom, tickStepMs, PINCH_STEP_PX, WHEEL_STEP_PX, type TimeScale } from "./scale";
 
 function useElementWidth(ref: React.RefObject<HTMLElement | null>): number {
@@ -142,6 +147,25 @@ export default function TimelineChart(props: TimelineChartProps) {
   const [axisZoom, setAxisZoom] = useState(1);
   const layoutZoom = useDeferredValue(axisZoom);
   const model = useMemo(() => zoomModel(baseModel, durationMs, layoutZoom), [baseModel, durationMs, layoutZoom]);
+  const { mechanicsOpen, damageSourcesOpen } = settings;
+  const mechLayout = useMemo(
+    () =>
+      layoutMechanics(model, mechanics, {
+        open: mechanicsOpen,
+        sourcesOpen: damageSourcesOpen,
+        durationMs,
+        bins: densityBins(layoutZoom),
+      }),
+    [model, mechanics, mechanicsOpen, damageSourcesOpen, durationMs, layoutZoom],
+  );
+  const mechanicsView = useMemo<MechanicsView>(
+    () => ({
+      layout: mechLayout,
+      setOpen: channelActions.setMechanicsOpen,
+      setSourcesOpen: channelActions.setDamageSourcesOpen,
+    }),
+    [mechLayout, channelActions],
+  );
   // A click or Escape shows at once; the URL catches up and then wins.
   const [local, setLocal] = useState<{ from: string | null; value: string | null } | null>(null);
   // Once the URL moves off the value it had at the click (caught up, or changed elsewhere, as closing the detail
@@ -159,8 +183,8 @@ export default function TimelineChart(props: TimelineChartProps) {
   const linked = useMemo(() => linkedIds(model, selectedRef), [model, selectedRef]);
   // The channel rows don't move when the personal rows change, so the main marker layer keeps its layout.
   const baseLayout = useMemo(
-    () => layoutChannels(channels, model, { offensiveByCaster }),
-    [channels, model, offensiveByCaster],
+    () => layoutChannels(channels, model, { offensiveByCaster, mechanics: mechLayout }),
+    [channels, model, offensiveByCaster, mechLayout],
   );
   const layout = useMemo<ChartLayout>(() => {
     const ticks = baseLayout.personal + personalPlayers.length * H_PLAYER_ROW;
@@ -298,9 +322,10 @@ export default function TimelineChart(props: TimelineChartProps) {
       store,
       select: (m) => {
         store.set({ activeId: m.id });
-        // A dispel has no evidence record (no ref): it takes focus and keeps its tooltip, and selects nothing.
+        // A dispel has no evidence record (no ref): it takes focus and keeps its tooltip, and selects nothing. A failure
+        // outside clusters (cluster 0) selects its mechanic alone.
         if (!m.ref) return;
-        chooseRef(m.ref, m.lane === "mechanic" ? m.clusterN : undefined);
+        chooseRef(m.ref, m.lane === "mechanic" && m.clusterN > 0 ? m.clusterN : undefined);
       },
       focus: (m, el) => store.set({ activeId: m.id, tip: { id: m.id, anchor: el } }),
       blur: (m) => {
@@ -364,6 +389,7 @@ export default function TimelineChart(props: TimelineChartProps) {
             offensiveByCaster={offensiveByCaster}
             personalPlayers={personalPlayers}
             mechanics={mechanics}
+            mechanicsView={mechanicsView}
           />
           <div
             ref={viewportRef}
@@ -411,6 +437,7 @@ export default function TimelineChart(props: TimelineChartProps) {
                   actions={actions}
                   icons={icons}
                   offensiveByCaster={offensiveByCaster}
+                  mechanicsView={mechanicsView}
                 />
                 <PersonalLayer
                   model={model}
@@ -467,6 +494,7 @@ const MarkerLayer = memo(function MarkerLayer({
   actions,
   icons,
   offensiveByCaster,
+  mechanicsView,
 }: {
   rows: readonly ChannelRow[];
   model: TimelineModel;
@@ -475,6 +503,7 @@ const MarkerLayer = memo(function MarkerLayer({
   /** Cooldown spell icon URLs by spell ID (`GET /v1/art/spells`); undefined until read. */
   icons: Record<string, string> | undefined;
   offensiveByCaster: boolean;
+  mechanicsView: MechanicsView;
 }) {
   return (
     <>
@@ -492,6 +521,7 @@ const MarkerLayer = memo(function MarkerLayer({
             actions={actions}
             icons={icons}
             offensiveByCaster={offensiveByCaster}
+            mechanicsView={mechanicsView}
           />
         </div>
       ))}
@@ -528,6 +558,7 @@ const RowLabels = memo(function RowLabels({
   offensiveByCaster,
   personalPlayers,
   mechanics,
+  mechanicsView,
 }: {
   layout: ChartLayout;
   model: TimelineModel;
@@ -535,6 +566,7 @@ const RowLabels = memo(function RowLabels({
   offensiveByCaster: boolean;
   personalPlayers: readonly string[];
   mechanics?: (id: string) => MechanicFacts;
+  mechanicsView: MechanicsView;
 }) {
   return (
     <div className={cn("flex flex-col", ROW_MOTION)} style={{ height: layout.total }}>
@@ -548,7 +580,14 @@ const RowLabels = memo(function RowLabels({
           className={cn("flex shrink-0 flex-col overflow-hidden", ROW_MOTION)}
           style={{ height: row.height }}
         >
-          <ChannelLabel row={row} model={model} code={code} mechanics={mechanics} offensiveByCaster={offensiveByCaster} />
+          <ChannelLabel
+            row={row}
+            model={model}
+            code={code}
+            mechanics={mechanics}
+            offensiveByCaster={offensiveByCaster}
+            mechanicsView={mechanicsView}
+          />
         </div>
       ))}
       <PersonalLabels players={personalPlayers} code={code} />
