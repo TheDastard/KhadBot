@@ -5,6 +5,7 @@ import type { MechanicFacts } from "@/components/shared/mechanic-tip";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { buildTimeline } from "./markers";
+import { ENTER_FADE, MARKER_MOTION, ROW_MOTION, STRIP_MOTION, yOf } from "./motion";
 import type { PullTimelineData } from "./queries";
 import {
   CHANNELS_STORAGE_KEY,
@@ -192,6 +193,78 @@ describe("TimelineChart keyboard", () => {
   });
 });
 
+describe("TimelineChart motion", () => {
+  /** The transition properties a motion-safe class list names. */
+  const transitioned = (className: string) =>
+    className
+      .split(/\s+/)
+      .filter((c) => c.startsWith("motion-safe:transition"))
+      .join(" ");
+
+  it("sets the shared timing on the chart's root, from the reader's first press, key or wheel in it", () => {
+    setup();
+    const root = screen.getByTestId("timeline-chart");
+    // The first render (and what lands right after it) doesn't move.
+    expect(root.style.getPropertyValue("--tl-motion-duration")).toBe("0ms");
+    expect(root.style.getPropertyValue("--tl-motion-easing")).toBe("cubic-bezier(0.2, 0, 0, 1)");
+    expect(root.hasAttribute("data-settled")).toBe(false);
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Mechanics" }));
+    expect(root.style.getPropertyValue("--tl-motion-duration")).toBe("200ms");
+    expect(root.hasAttribute("data-settled")).toBe(true);
+    // A render after it keeps the timing.
+    fireEvent.click(screen.getByRole("button", { name: "Survival" }));
+    expect(root.style.getPropertyValue("--tl-motion-duration")).toBe("200ms");
+  });
+
+  it("starts the motion on a key or a wheel too", () => {
+    setup();
+    const root = screen.getByTestId("timeline-chart");
+    fireEvent.wheel(screen.getByTestId("timeline-viewport"), { deltaY: 10 });
+    expect(root.hasAttribute("data-settled")).toBe(true);
+    cleanup();
+    const { group } = setup();
+    fireEvent.keyDown(group, { key: "ArrowRight" });
+    expect(screen.getByTestId("timeline-chart").hasAttribute("data-settled")).toBe(true);
+  });
+
+  it("moves markers by transform only, so the zoom's x stays instant", () => {
+    const { group } = setup();
+    const ms = Array.from(group.querySelectorAll<HTMLElement>("[data-marker]"));
+    expect(ms.length).toBeGreaterThan(0);
+    for (const m of ms) {
+      // A mechanic tick or badge sits on its (inner) row, which moves for it; it never moves by itself.
+      if (m.dataset.lane === "mechanic") {
+        expect(transitioned(m.className)).toBe("");
+        continue;
+      }
+      expect(m.className).toContain(MARKER_MOTION);
+      expect(transitioned(m.className)).toBe("motion-safe:transition-transform");
+      expect(m.style.transform).toMatch(/^translateY\(/);
+    }
+  });
+
+  it("grows the track's height with the rows, never its width, and the axis rides its foot", () => {
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ left: 0, top: 0, width: 1000, height: 300, right: 1000, bottom: 300 } as DOMRect);
+    try {
+      setup();
+      const track = screen.getByTestId("timeline-viewport").firstElementChild as HTMLElement;
+      expect(transitioned(track.className)).toBe("motion-safe:transition-[height]");
+      fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+      expect(track.style.width).toBe("125%");
+      expect(transitioned(track.className)).not.toMatch(/width|all/);
+      const axis = document.querySelector<HTMLElement>("[data-chart-axis]")!;
+      const body = document.querySelector<HTMLElement>("[data-chart-body]")!;
+      expect(axis.getAttribute("style")).toContain(`translateY(${parseFloat(body.style.height)}px)`);
+      expect(transitioned(axis.className)).toBe("motion-safe:transition-[transform,height]");
+      expect(transitioned(body.className)).toBe("motion-safe:transition-[height]");
+    } finally {
+      rect.mockRestore();
+    }
+  });
+});
+
 describe("TimelineChart mechanic tooltips", () => {
   const facts = (id: string): MechanicFacts => ({
     id,
@@ -314,7 +387,7 @@ describe("TimelineChart death lane", () => {
     );
     const deaths = screen.getAllByRole("button", { name: /^Death \d/ });
     expect(deaths.map((b) => b.dataset.row)).toEqual(["0", "1", "2"]);
-    const tops = deaths.map((b) => parseFloat(b.style.top));
+    const tops = deaths.map((b) => yOf(b));
     expect(new Set(tops).size).toBe(3);
     // Rows don't overlap: each is at least the previous one's height further down.
     expect(tops[1]! - tops[0]!).toBeGreaterThanOrEqual(parseFloat(deaths[0]!.style.height));
@@ -721,10 +794,45 @@ describe("TimelineChart channels", () => {
     fireEvent.click(screen.getByRole("button", { name: "Survival" }));
     expect(labelOrder()).toEqual(["damage-windows", "raid-defensives", "deaths", "mechanics"]);
     expect(rowOrder()).toEqual(labelOrder());
-    // Rows animate their height and place, and only when the reader allows motion.
+    // Rows animate their height and place (a translateY), and only when the reader allows motion.
     const row = document.querySelector<HTMLElement>("[data-row-channel=deaths]")!;
-    expect(row.className).toContain("motion-safe:transition-[top,height]");
-    expect(row.className).not.toMatch(/(^|\s)transition/);
+    expect(row.className).toContain(ROW_MOTION);
+    expect(row.style.transform).toMatch(/^translateY\(\d+px\)$/);
+  });
+
+  it("keeps a row that was turned off a moment while it collapses, hidden and inert, then drops it", () => {
+    vi.useFakeTimers();
+    try {
+      saveChannels(presetSettings("survival"));
+      draw();
+      fireEvent.click(screen.getByRole("button", { name: "Mechanics" }));
+      expect(labelOrder()).toEqual(["mechanics", "deaths"]);
+      const leaving = document.querySelectorAll<HTMLElement>("[data-leaving-channel]");
+      expect(leaving.length).toBeGreaterThan(0);
+      for (const el of leaving) {
+        expect(el.getAttribute("aria-hidden")).toBe("true");
+        expect(el.hasAttribute("inert")).toBe(true);
+        expect(el.style.height).toBe("0px");
+        expect(el.className).toContain("opacity-0");
+      }
+      act(() => vi.advanceTimersByTime(250));
+      expect(document.querySelectorAll("[data-leaving-channel]")).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops a row at once under reduced motion", () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes("reduce"), media: query })) as typeof window.matchMedia;
+    try {
+      saveChannels(presetSettings("survival"));
+      draw();
+      fireEvent.click(screen.getByRole("button", { name: "Mechanics" }));
+      expect(document.querySelectorAll("[data-leaving-channel]")).toHaveLength(0);
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   it("draws the rows in the settings' order, and steps through markers in time order across them", () => {
@@ -978,6 +1086,32 @@ describe("TimelineChart Mechanics channel", () => {
     expect(screen.getByTestId("damage-sources-toggle").textContent).toBe("Hide damage sources");
   });
 
+  it("opens and closes with the shared motion: the row grows, its inner rows slide and fade in", () => {
+    saveChannels(presetSettings("survival"));
+    draw();
+    const row = () => document.querySelector<HTMLElement>("[data-row-channel=mechanics]")!;
+    const label = () => document.querySelector<HTMLElement>("[data-label-channel=mechanics]")!;
+    const folded = row().style.height;
+    expect(row().className).toContain(ROW_MOTION);
+    expect(label().className).toContain(ROW_MOTION);
+    fireEvent.click(screen.getByTestId("mechanics-toggle"));
+    expect(row().style.height).not.toBe(folded);
+    expect(label().style.height).toBe(row().style.height);
+    fireEvent.click(screen.getByTestId("damage-sources-toggle"));
+    const inner = [
+      document.querySelector<HTMLElement>("[data-source-row=s]")!,
+      document.querySelector<HTMLElement>("[data-clean-line]")!,
+      mechButtons()[0]!.parentElement!,
+    ];
+    for (const el of inner) {
+      expect(el.className).toContain(ROW_MOTION);
+      expect(el.className).toContain(ENTER_FADE);
+      expect(el.style.transform).toMatch(/^translateY\(/);
+    }
+    fireEvent.click(screen.getByTestId("mechanics-toggle"));
+    expect(row().style.height).toBe(folded);
+  });
+
   it("names the failed players in a badge's tooltip", () => {
     saveChannels({ ...presetSettings("everything"), mechanicsOpen: true });
     draw();
@@ -1125,7 +1259,7 @@ describe("TimelineChart pointer: crosshair, pan, brush and the whole-pull strip"
     const strip = screen.getByTestId("whole-pull-strip");
     expect(strip.hasAttribute("data-shown")).toBe(false);
     expect(strip.hasAttribute("inert")).toBe(true);
-    expect(strip.className).toContain("motion-safe:transition-");
+    expect(strip.className).toContain(STRIP_MOTION);
     zoomIn(4); // around the middle
     act(() => {
       vp.scrollLeft = 0;

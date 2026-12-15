@@ -288,7 +288,7 @@ test("the wheel zooms the time axis around the pointer, and the cast lanes re-pa
   const before = await under();
   const labelsBefore = await labels();
   const raidRows = () =>
-    page.locator("[data-group='raid']").evaluateAll((els) => new Set(els.map((e) => (e as HTMLElement).style.top)).size);
+    page.locator("[data-group='raid']").evaluateAll((els) => new Set(els.map((e) => (e as HTMLElement).style.transform)).size);
   const rowsBefore = await raidRows();
 
   await page.mouse.move(box.x + atPx, box.y + 80);
@@ -440,6 +440,38 @@ test("Survival draws damage taken vs healing and the dispels, each with its tail
   await expect(page.getByRole("tooltip")).toContainText("removed");
   // Nothing runs past the right edge.
   expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(1);
+});
+
+test("rows move with the shared motion, not on the first render, and not at all under reduced motion", async ({ page }) => {
+  await open(page);
+  const row = page.locator("[data-row-channel='mechanics']");
+  const animations = () => page.getByTestId("timeline-chart").evaluate((el) => el.getAnimations({ subtree: true }).length);
+  const timing = () =>
+    row.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return `${s.transitionDuration} ${s.transitionTimingFunction}`;
+    });
+  // The first render, and what lands just after it (the mechanics' facts reshape the channel), animate nothing:
+  // motion starts with the reader's first press, key or wheel.
+  for (let i = 0; i < 5; i++) {
+    expect(await animations()).toBe(0);
+    await page.waitForTimeout(100);
+  }
+  expect(await timing()).toBe("0s cubic-bezier(0.2, 0, 0, 1)");
+  // Folding the channel shrinks its row over the shared motion.
+  await page.getByTestId("mechanics-toggle").click();
+  await expect
+    .poll(() => row.evaluate((el) => el.getAnimations().map((a) => (a as CSSTransition).transitionProperty)))
+    .toContain("height");
+  expect(await timing()).toBe("0.2s cubic-bezier(0.2, 0, 0, 1)");
+  await page.getByTestId("mechanics-toggle").click();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(animations).toBe(0);
+  expect(await timing()).toMatch(/^0s /);
+  await page.getByTestId("mechanics-toggle").click();
+  expect(await animations()).toBe(0);
+  await page.getByTestId("mechanics-toggle").click();
 });
 
 test("the timeline passes axe in both themes, with the events table open", async ({ page }) => {

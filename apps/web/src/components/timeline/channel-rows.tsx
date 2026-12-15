@@ -3,7 +3,9 @@
 // Which component draws each channel: the seam between the chart (timeline-chart.tsx, which lays the rows out with
 // channel-layout.ts and owns the scale, the marker store, the keyboard, the tooltip and the zoom) and the channels.
 // Each drawn row gets a label in the label column (`ChannelLabel`) and its markers in the marker layer
-// (`ChannelMarkers`), placed inside a row box of the row's height, so a channel draws from its own top.
+// (`ChannelMarkers`), placed inside a row box of the row's height, so a channel draws from its own top. The chart moves
+// and sizes the row boxes (motion.ts); a channel places its markers' rows with `atY` and `MARKER_MOTION`, so a repack
+// slides them.
 //
 // Every channel component gets the model (`TimelineModel`, already laid out for the zoom), the percentage scale, the
 // shared marker actions and the spell icons; labels get the model, the report code and the mechanics' facts.
@@ -30,9 +32,6 @@ import { BurnsMarkers, WindowsMarkers } from "./channel-spans";
 import type { MarkerActions } from "./marker-store";
 import type { TimelineModel } from "./markers";
 import type { TimeScale } from "./scale";
-
-/** Rows grow and shrink, and slide to their new place, over 200 ms; not under `prefers-reduced-motion`. */
-export const ROW_MOTION = "motion-safe:transition-[top,height] motion-safe:duration-200 motion-safe:ease-out";
 
 export interface ChannelMarkersProps {
   row: ChannelRow;

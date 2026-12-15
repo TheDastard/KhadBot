@@ -4,6 +4,8 @@
 // cluster (and per failure outside clusters); open, under the strip, a row per failing mechanic with a red badge per
 // failing cluster, a row per dispel mechanic with a line per debuff from landing to dispel, the clean line and the
 // damage sources behind their own toggle. The chart mounts it through channel-rows.tsx; its height is the layout's.
+// Opening or closing either fold grows or shrinks the row (the chart's row motion); the inner rows sit at a translateY
+// that slides when a repack moves them, and fade in when they appear (motion.ts).
 //
 // Each failing cluster and each failure outside clusters is one marker button, wherever it is drawn: the strip's tick
 // while the channel is folded, the mechanic row's badge while it is open (the strip's ticks are then only drawn).
@@ -38,6 +40,7 @@ import {
   tickHeight,
   type MechanicsLayout,
 } from "./mechanics-channel";
+import { ENTER_FADE, MARKER_MOTION, ROW_MOTION, atY } from "./motion";
 import type { TimeScale } from "./scale";
 
 /** The Mechanics channel's layout and its two folds, as the chart passes them down. */
@@ -80,7 +83,11 @@ export const MechanicsMarkers = memo(function MechanicsMarkers({
       {layout.open && (
         <>
           {layout.failing.map((r) => (
-            <div key={r.row.mechanicId} className="absolute inset-x-0" style={{ top: r.top, height: H_MECH_ROW }}>
+            <div
+              key={r.row.mechanicId}
+              className={cn("absolute inset-x-0", ROW_MOTION, ENTER_FADE)}
+              style={{ ...atY(r.top), height: H_MECH_ROW }}
+            >
               <Clusters row={r.row} scale={scale} top={4} height={6} />
               {r.badges.map((m) => (
                 <BadgeButton key={m.id} m={m} scale={scale} actions={actions} />
@@ -91,8 +98,8 @@ export const MechanicsMarkers = memo(function MechanicsMarkers({
             <div
               key={r.row.mechanicId}
               data-dispel-row={r.row.mechanicId}
-              className="absolute inset-x-0"
-              style={{ top: r.top, height: r.height }}
+              className={cn("absolute inset-x-0", ROW_MOTION, ENTER_FADE)}
+              style={{ ...atY(r.top), height: r.height }}
             >
               {r.lines.map((l, i) => (
                 <span
@@ -100,11 +107,11 @@ export const MechanicsMarkers = memo(function MechanicsMarkers({
                   title={l.text}
                   data-dispel-line=""
                   data-sub-row={l.row}
-                  className="pointer-events-auto absolute h-[3px] min-w-[2px] rounded-[1px] bg-info opacity-75"
+                  className={cn("pointer-events-auto absolute h-[3px] min-w-[2px] rounded-[1px] bg-info opacity-75", MARKER_MOTION)}
                   style={{
                     left: pct(scale, l.startMs),
                     width: `${spanPct(scale, l.startMs, l.endMs)}%`,
-                    top: DISPEL_PAD + l.row * DISPEL_PITCH,
+                    ...atY(DISPEL_PAD + l.row * DISPEL_PITCH),
                   }}
                 />
               ))}
@@ -113,8 +120,8 @@ export const MechanicsMarkers = memo(function MechanicsMarkers({
           {layout.clean && (
             <span
               data-clean-line=""
-              className="absolute left-2 truncate text-xs leading-6 text-mut"
-              style={{ top: layout.clean.top, height: H_MECH_LINE, maxWidth: "calc(100% - 16px)" }}
+              className={cn("absolute left-2 truncate text-xs leading-6 text-mut", ROW_MOTION, ENTER_FADE)}
+              style={{ ...atY(layout.clean.top), height: H_MECH_LINE, maxWidth: "calc(100% - 16px)" }}
             >
               {layout.clean.names.join(", ")}
             </span>
@@ -122,8 +129,8 @@ export const MechanicsMarkers = memo(function MechanicsMarkers({
           {layout.sources && (
             <>
               <span
-                className="absolute left-2 truncate text-xs leading-6 text-mut"
-                style={{ top: layout.sources.top, height: H_MECH_LINE }}
+                className={cn("absolute left-2 truncate text-xs leading-6 text-mut", ROW_MOTION, ENTER_FADE)}
+                style={{ ...atY(layout.sources.top), height: H_MECH_LINE }}
               >
                 Unavoidable damage: no failures, but they explain spikes in damage taken
               </span>
@@ -132,8 +139,8 @@ export const MechanicsMarkers = memo(function MechanicsMarkers({
                   <div
                     key={s.row.mechanicId}
                     data-source-row={s.row.mechanicId}
-                    className="absolute inset-x-0"
-                    style={{ top: s.top, height: H_MECH_SOURCE }}
+                    className={cn("absolute inset-x-0", ROW_MOTION, ENTER_FADE)}
+                    style={{ ...atY(s.top), height: H_MECH_SOURCE }}
                   >
                     <Clusters row={s.row} scale={scale} top={6} height={8} />
                   </div>

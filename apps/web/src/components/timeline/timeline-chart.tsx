@@ -12,7 +12,7 @@
 // (`mechanicsOpen`, `damageSourcesOpen`), and passed to its row, its label and the row heights.
 //
 // This file owns what the rows share:
-//   1. the row backgrounds (divs whose top and height animate, off under reduced motion) and the SVG (chart-svg.tsx:
+//   1. the row backgrounds and the SVG (chart-svg.tsx:
 //      phases, each drawn span's shading across every row, ticks, cutoff, the zoomed window);
 //   2. one marker group over every row: real <button>s placed by percentage, inside a box per row. The group is one
 //      tab stop: arrow keys move focus between the drawn markers in time order across rows (ties by row order, top to
@@ -51,6 +51,12 @@
 //
 // Focus (the 2 px info ring) and selection (the accent ring with its halo) are separate and may sit on different
 // markers. The component takes its state and callbacks as props; the URL lives in pull-timeline.tsx.
+//
+// Motion (motion.ts, one duration and easing for all of it, off under reduced motion): rows slide to their place
+// (translateY), grow and shrink, fade in when they appear and collapse out when they leave (row-presence.ts keeps a
+// leaving row one motion, inert); markers slide to their new row on a repack; the axis and the crosshair follow the
+// track's foot. The zoom itself (the track's width, every x) never animates. Motion starts with the reader's first
+// press, key or wheel in the chart, so the first render and the data landing right after it stay still.
 
 "use client";
 
@@ -73,9 +79,9 @@ import type { TimeWindow } from "@/lib/focus";
 import { cn } from "@/lib/utils";
 
 import { PersonalLabels, PersonalLayer } from "./channel-casts";
-import { H_PHASE, H_PLAYER_ROW, H_TICKS, channelNotes, layoutChannels, type ChartLayout, type ChannelRow } from "./channel-layout";
+import { H_PHASE, H_PLAYER_ROW, H_TICKS, channelNotes, layoutChannels, type ChartLayout } from "./channel-layout";
 import type { MechanicsView } from "./channel-mechanics";
-import { ChannelLabel, ChannelMarkers, ROW_MOTION } from "./channel-rows";
+import { ChannelLabel, ChannelMarkers } from "./channel-rows";
 import { useChannelSettings, visibleChannels, type ChannelId } from "./channels";
 import { ChannelControls } from "./channels-menu";
 import { Legend, ViewToggle } from "./chart-legend";
@@ -97,7 +103,9 @@ import {
   type TimelineModel,
 } from "./markers";
 import { layoutMechanics } from "./mechanics-channel";
+import { ENTER_FADE, HEIGHT_MOTION, MOTION_OFF, ROW_MOTION, atY, settleMotion } from "./motion";
 import { scrollForStart, visibleWindow } from "./pan";
+import { useLeavingRows, type DrawnRow } from "./row-presence";
 import { anchoredScroll, makeTimeScale, maxZoom, stepZoom, tickStepMs, PINCH_STEP_PX, WHEEL_STEP_PX, type TimeScale } from "./scale";
 import { useTrackGestures } from "./track-gestures";
 import { WholePullStrip } from "./whole-pull-strip";
@@ -204,6 +212,12 @@ export default function TimelineChart(props: TimelineChartProps) {
     return { ...baseLayout, personalRows: personalPlayers.length, ticks, total: ticks + H_TICKS };
   }, [baseLayout, personalPlayers.length]);
   const drawn = useMemo(() => new Set<ChannelId>(baseLayout.rows.map((r) => r.id)), [baseLayout]);
+  // The rows drawn: the layout's, plus any that just left, collapsing (row-presence.ts).
+  const drawnRows = useLeavingRows(baseLayout.rows, baseLayout.personal);
+  // Motion starts with the reader's first press, key or wheel in the chart (`settleMotion`): until then the timing is
+  // 0 ms, so the first render and what lands right after it (the mechanics' facts, the icons) never animate.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const settle = useCallback(() => settleMotion(rootRef.current), []);
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
@@ -433,7 +447,16 @@ export default function TimelineChart(props: TimelineChartProps) {
   const shade = <T,>(id: ChannelId, list: readonly T[]): readonly T[] => (drawn.has(id) ? list : EMPTY);
 
   return (
-    <div className="flex flex-col gap-2">
+    <div
+      ref={rootRef}
+      data-testid="timeline-chart"
+      className="flex flex-col gap-2"
+      style={MOTION_OFF}
+      // Capture, so the menu's portalled popover and the track's own handlers count too.
+      onPointerDownCapture={settle}
+      onKeyDownCapture={settle}
+      onWheelCapture={settle}
+    >
       <ChannelControls settings={settings} actions={channelActions} notes={notes} />
       {baseLayout.rows.length === 0 && (
         <p className="m-0 text-xs text-mut" data-testid="no-channels">
@@ -453,6 +476,7 @@ export default function TimelineChart(props: TimelineChartProps) {
           <RowLabels
             crosshair={crosshair}
             layout={layout}
+            rows={drawnRows}
             model={model}
             code={code}
             offensiveByCaster={offensiveByCaster}
@@ -474,10 +498,11 @@ export default function TimelineChart(props: TimelineChartProps) {
           >
             <div
               ref={trackRef}
-              className={cn("relative", ROW_MOTION)}
+              // The height follows the rows; the width is the zoom, so it never transitions.
+              className={cn("relative", HEIGHT_MOTION)}
               style={{ height: layout.total, width: `${axisZoom * 100}%` }}
             >
-              <RowBackgrounds layout={layout} />
+              <RowBackgrounds layout={layout} rows={drawnRows} />
               {width > 0 && (
                 <ChartSvg
                   width={width}
@@ -505,7 +530,7 @@ export default function TimelineChart(props: TimelineChartProps) {
                 className={cn("pointer-events-none absolute inset-0 overflow-x-clip", DIM_UNLINKED)}
               >
                 <MarkerLayer
-                  rows={baseLayout.rows}
+                  rows={drawnRows}
                   model={model}
                   scale={pctScale}
                   actions={actions}
@@ -571,7 +596,7 @@ const MarkerLayer = memo(function MarkerLayer({
   offensiveByCaster,
   mechanicsView,
 }: {
-  rows: readonly ChannelRow[];
+  rows: readonly DrawnRow[];
   model: TimelineModel;
   scale: TimeScale;
   actions: MarkerActions;
@@ -585,9 +610,9 @@ const MarkerLayer = memo(function MarkerLayer({
       {rows.map((row) => (
         <div
           key={row.id}
-          data-row-channel={row.id}
-          className={cn("absolute inset-x-0", ROW_MOTION)}
-          style={{ top: row.top, height: row.height }}
+          {...rowAttrs(row, "data-row-channel")}
+          className={cn("absolute inset-x-0", ROW_MOTION, ENTER_FADE, row.leaving && "opacity-0")}
+          style={{ ...atY(row.top), height: row.height }}
         >
           <ChannelMarkers
             row={row}
@@ -604,22 +629,39 @@ const MarkerLayer = memo(function MarkerLayer({
   );
 });
 
+/**
+ * A row's channel attribute (`data-row-channel`, `data-label-channel`), or `data-leaving-channel` while it collapses on
+ * its way out; a leaving row is inert and hidden from assistive tech.
+ */
+function rowAttrs(row: DrawnRow, name: "data-row-channel" | "data-label-channel") {
+  return row.leaving
+    ? { "data-leaving-channel": row.id, inert: true, "aria-hidden": true as const }
+    : { [name]: row.id };
+}
+
 /** Each row's background under the SVG, alternating, the personal rows warn-tinted. */
-const RowBackgrounds = memo(function RowBackgrounds({ layout }: { layout: ChartLayout }) {
+const RowBackgrounds = memo(function RowBackgrounds({ layout, rows }: { layout: ChartLayout; rows: readonly DrawnRow[] }) {
+  let shade = 0;
   return (
     <div aria-hidden className="absolute inset-0">
-      {layout.rows.map((row, i) => (
+      {rows.map((row) => (
         <div
           key={row.id}
-          className={cn("absolute inset-x-0 border-b border-line", i % 2 ? "bg-s2" : "bg-s1", ROW_MOTION)}
-          style={{ top: row.top, height: row.height }}
+          className={cn(
+            "absolute inset-x-0 border-b border-line",
+            (row.leaving ? 0 : shade++) % 2 ? "bg-s2" : "bg-s1",
+            ROW_MOTION,
+            ENTER_FADE,
+            row.leaving && "opacity-0",
+          )}
+          style={{ ...atY(row.top), height: row.height }}
         />
       ))}
       {Array.from({ length: layout.personalRows }, (_, i) => (
         <div
           key={`personal-${i}`}
-          className="absolute inset-x-0 border-b border-line bg-warnt"
-          style={{ top: layout.personal + i * H_PLAYER_ROW, height: H_PLAYER_ROW }}
+          className={cn("absolute inset-x-0 border-b border-line bg-warnt", ROW_MOTION, ENTER_FADE)}
+          style={{ ...atY(layout.personal + i * H_PLAYER_ROW), height: H_PLAYER_ROW }}
         />
       ))}
     </div>
@@ -628,6 +670,7 @@ const RowBackgrounds = memo(function RowBackgrounds({ layout }: { layout: ChartL
 
 const RowLabels = memo(function RowLabels({
   layout,
+  rows,
   model,
   code,
   offensiveByCaster,
@@ -637,6 +680,7 @@ const RowLabels = memo(function RowLabels({
   crosshair,
 }: {
   layout: ChartLayout;
+  rows: readonly DrawnRow[];
   model: TimelineModel;
   code: string;
   offensiveByCaster: boolean;
@@ -646,15 +690,15 @@ const RowLabels = memo(function RowLabels({
   crosshair: CrosshairStore;
 }) {
   return (
-    <div className={cn("flex flex-col", ROW_MOTION)} style={{ height: layout.total }}>
+    <div className={cn("flex flex-col", HEIGHT_MOTION)} style={{ height: layout.total }}>
       <span className="flex shrink-0 items-center text-xs text-mut" style={{ height: H_PHASE }}>
         Phases
       </span>
-      {layout.rows.map((row) => (
+      {rows.map((row) => (
         <div
           key={row.id}
-          data-label-channel={row.id}
-          className={cn("flex shrink-0 flex-col overflow-hidden", ROW_MOTION)}
+          {...rowAttrs(row, "data-label-channel")}
+          className={cn("flex shrink-0 flex-col overflow-hidden", ROW_MOTION, ENTER_FADE, row.leaving && "opacity-0")}
           style={{ height: row.height }}
         >
           <ChannelLabel

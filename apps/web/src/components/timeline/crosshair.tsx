@@ -4,14 +4,18 @@
 // axis, with a time chip on the axis) and the brush's box while a window is being picked. Both are placed by writing
 // their style from a subscription, never by rendering, so a pointer move costs no React render at all. The crosshair
 // follows the chart's crosshair store (crosshair-store.ts) and hides while it is null.
+// Its height (and the chip, which hangs from its foot) follows the axis with the rows' motion (motion.ts); its x never
+// transitions.
 
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
 
 import { formatClock } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 import type { CrosshairStore } from "./crosshair-store";
+import { AXIS_MOTION } from "./motion";
 
 /** The chip's anchor near the track's ends, so it is never cut off: left-aligned, centred or right-aligned. */
 export function chipShift(pct: number): string {
@@ -54,13 +58,13 @@ export function Crosshair({
       ref={line}
       aria-hidden
       data-testid="crosshair"
-      className="pointer-events-none absolute w-px bg-info"
+      className={cn("pointer-events-none absolute w-px bg-info", AXIS_MOTION)}
       style={{ top, height: Math.max(0, axis - top) }}
     >
       <span
         ref={chip}
         className="absolute left-0 rounded-sm bg-info px-1.5 font-mono text-[11px] leading-4 font-semibold text-bg"
-        style={{ top: Math.max(0, axis - top) + 1 }}
+        style={{ top: "calc(100% + 1px)" }}
       />
     </div>
   );

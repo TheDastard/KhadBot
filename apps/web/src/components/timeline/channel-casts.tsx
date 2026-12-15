@@ -5,11 +5,13 @@
 // - Cast lanes (raid defensives, externals and battle rez, raid buffs & Power Infusion, utility): each cast its spell's
 //   icon with a tail as long as the effect lasted and the caster (`→ recipient` on another player), packed into at
 //   most four rows (markers.ts); a raid-wide buff (Bloodlust and its kin) is a labelled band over its span. Casts the
-//   rows can't hold are not drawn: the label says "+N more · zoom in" and the marker list names them.
+//   rows can't hold are not drawn: the label says "+N more · zoom in" and the marker list names them. A cast's row is a
+//   translateY (motion.ts), so a repack slides it to its new row.
 // - Offensives: a density strip (how many are active in each slice), or with the "Offensive per player" toggle one
 //   row per caster.
 // - Personals: one row per player shown (the selected death's player, or everyone with the toggle), below the
-//   channels, in a layer of their own so showing them moves nothing above.
+//   channels, in a layer of their own so showing them moves nothing above; each row is a box that slides when the
+//   channels above grow or shrink and fades in when shown.
 
 "use client";
 
@@ -23,6 +25,7 @@ import { CAST_PAD, H_CAST_ROW, H_PLAYER_ROW, H_STRIP, STRIP_BAR } from "./channe
 import { CastButton, FOCUS_RING, RING, packedText, pct, spanPct, useMarkerButton, type MarkerProps } from "./marker-button";
 import type { MarkerActions } from "./marker-store";
 import type { CastLane, CooldownMark, OffensiveDensity, TimelineModel } from "./markers";
+import { ENTER_FADE, MARKER_MOTION, ROW_MOTION, atY } from "./motion";
 import type { TimeScale } from "./scale";
 
 type Icons = Record<string, string> | undefined;
@@ -78,11 +81,12 @@ const BandButton = memo(function BandButton({ m, top, scale, actions }: MarkerPr
       data-text={m.spell}
       className={cn(
         "pointer-events-auto absolute flex h-4 items-center overflow-visible whitespace-nowrap rounded-sm border-0 bg-acc/15 px-1.5 py-0",
+        MARKER_MOTION,
         "text-[11px] font-semibold text-acc after:content-[attr(data-text)]",
         FOCUS_RING,
         selected && RING,
       )}
-      style={{ top, left: pct(scale, m.tMs), minWidth: `max(8px, ${spanPct(scale, m.tMs, m.endMs)}%)` }}
+      style={{ ...atY(top), left: pct(scale, m.tMs), minWidth: `max(8px, ${spanPct(scale, m.tMs, m.endMs)}%)` }}
     />
   );
 });
@@ -198,29 +202,33 @@ export const PersonalLayer = memo(function PersonalLayer({
     <>
       {players.map((player, i) => {
         const marks = model.personals.get(player) ?? [];
-        const rowTop = top + i * H_PLAYER_ROW;
-        if (!marks.length)
-          return (
-            <span
-              key={player}
-              data-personal-row={player}
-              className="absolute left-1 text-[11px] text-mut"
-              style={{ top: rowTop + 5 }}
-            >
-              No personal cooldowns used
-            </span>
-          );
-        return marks.map((m) => (
-          <CastButton
-            key={m.id}
-            m={m}
-            top={rowTop + 2}
-            scale={scale}
-            actions={actions}
-            icon={icons?.[String(m.spellId)]}
-            text={packedText(m)}
-          />
-        ));
+        // One box per player's row: it slides when the rows above grow or shrink, and fades in when shown.
+        return (
+          <div
+            key={player}
+            data-personal-box={player}
+            className={cn("absolute inset-x-0", ROW_MOTION, ENTER_FADE)}
+            style={{ ...atY(top + i * H_PLAYER_ROW), height: H_PLAYER_ROW }}
+          >
+            {marks.length ? (
+              marks.map((m) => (
+                <CastButton
+                  key={m.id}
+                  m={m}
+                  top={2}
+                  scale={scale}
+                  actions={actions}
+                  icon={icons?.[String(m.spellId)]}
+                  text={packedText(m)}
+                />
+              ))
+            ) : (
+              <span data-personal-row={player} className="absolute top-[5px] left-1 text-[11px] text-mut">
+                No personal cooldowns used
+              </span>
+            )}
+          </div>
+        );
       })}
     </>
   );

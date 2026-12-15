@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 
 import { castText, type CastGroup, type CooldownMark, type Marker } from "./markers";
 import { SELECTED, TABBABLE, LINKED, useMarkerFlags, type MarkerActions } from "./marker-store";
+import { MARKER_MOTION, atY } from "./motion";
 import type { TimeScale } from "./scale";
 
 export interface MarkerProps<M extends Marker> {
@@ -105,8 +106,8 @@ export const CastButton = memo(function CastButton({
       data-row={m.row}
       data-initials={drawn ? undefined : initials(m.spell)}
       data-art={drawn ? "image" : "fallback"}
-      className={cn("group pointer-events-auto absolute flex h-5 items-center border-0 bg-transparent p-0 outline-none")}
-      style={{ top, left: pct(scale, m.tMs), width: m.hasEnd ? `max(${CAST_ICON}px, ${tailPct}%)` : CAST_ICON }}
+      className={cn("group pointer-events-auto absolute flex h-5 items-center border-0 bg-transparent p-0 outline-none", MARKER_MOTION)}
+      style={{ ...atY(top), left: pct(scale, m.tMs), width: m.hasEnd ? `max(${CAST_ICON}px, ${tailPct}%)` : CAST_ICON }}
     >
       {m.hasEnd && <span aria-hidden data-tail="" className={cn("absolute inset-x-0 inset-y-[3px] rounded-sm", tone.tail)} />}
       <span

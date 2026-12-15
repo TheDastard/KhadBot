@@ -19,6 +19,7 @@ import { moreText } from "./channel-casts";
 import { CAST_ICON, RING, initials, pct, spanPct, useMarkerButton, type MarkerProps } from "./marker-button";
 import type { MarkerActions } from "./marker-store";
 import type { DispelMark, TimelineModel } from "./markers";
+import { MARKER_MOTION, atY } from "./motion";
 import type { TimeScale } from "./scale";
 
 type Icons = Record<string, string> | undefined;
@@ -73,8 +74,8 @@ const DispelButton = memo(function DispelButton({
       data-row={m.row}
       data-art={drawn ? "image" : "fallback"}
       data-tail-pct={tail}
-      className="group pointer-events-auto absolute flex h-5 items-center border-0 bg-transparent p-0 outline-none"
-      style={{ top, left: pct(scale, start), width: `calc(${tail}% + ${CAST_ICON}px)` }}
+      className={cn("group pointer-events-auto absolute flex h-5 items-center border-0 bg-transparent p-0 outline-none", MARKER_MOTION)}
+      style={{ ...atY(top), left: pct(scale, start), width: `calc(${tail}% + ${CAST_ICON}px)` }}
     >
       {m.appliedMs !== null && (
         <span

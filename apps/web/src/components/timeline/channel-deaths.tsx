@@ -14,6 +14,7 @@ import { DEATH_PAD, H_DEATH, H_DEATH_ROW } from "./channel-layout";
 import { RING, pct, useMarkerButton, type MarkerProps } from "./marker-button";
 import type { MarkerActions } from "./marker-store";
 import type { DeathMark, TimelineModel } from "./markers";
+import { MARKER_MOTION, atY } from "./motion";
 import type { TimeScale } from "./scale";
 
 export const DeathsMarkers = memo(function DeathsMarkers({
@@ -45,14 +46,17 @@ const DeathButton = memo(function DeathButton({
 }: MarkerProps<DeathMark> & { stacked: boolean }) {
   const { selected, button } = useMarkerButton(m, actions, "death");
   const place = stacked
-    ? { top: top + DEATH_PAD + m.row * H_DEATH_ROW, height: H_DEATH_ROW }
-    : { top: top + 2, height: H_DEATH - 6 };
+    ? { ...atY(top + DEATH_PAD + m.row * H_DEATH_ROW), height: H_DEATH_ROW }
+    : { ...atY(top + 2), height: H_DEATH - 6 };
   return (
     <button
       {...button}
       data-row={m.row}
       data-personals-ready={m.personalsReady.length || undefined}
-      className="group pointer-events-auto absolute flex w-2 -translate-x-1/2 flex-col items-center justify-end border-0 bg-transparent p-0 outline-none"
+      className={cn(
+        "group pointer-events-auto absolute flex w-2 -translate-x-1/2 flex-col items-center justify-end border-0 bg-transparent p-0 outline-none",
+        MARKER_MOTION,
+      )}
       style={{ ...place, left: pct(scale, m.tMs) }}
     >
       {m.personalsReady.length ? (

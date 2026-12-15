@@ -10,7 +10,8 @@
 //
 // The box is one focusable slider named for the view ("Visible: 1:40 to 2:40 of 7:57"): arrow keys move it a tenth
 // of the view, Page Up and Page Down a whole view, Home and End to the pull's ends (pan.ts, `stepView`). At the whole
-// pull the strip folds away (height and fade over 200 ms, not under reduced motion) and is inert.
+// pull the strip folds away (height and fade, with the chart's shared motion, motion.ts; not under reduced motion) and
+// is inert.
 
 "use client";
 
@@ -22,6 +23,7 @@ import type { Phase } from "./chart-svg";
 import { useView, type ViewStore } from "./crosshair-store";
 import { densityBins, type TimelineModel } from "./markers";
 import { activityBins, failureTicks } from "./mechanics-channel";
+import { STRIP_MOTION } from "./motion";
 import { startCentredOn, stepView, visibleText } from "./pan";
 
 /** The strip's height and the funnel's under it, px. */
@@ -48,7 +50,8 @@ export function WholePullStrip({ model, durationMs, phases, view, zoomed, onMove
       inert={!zoomed}
       aria-hidden={!zoomed}
       className={cn(
-        "grid min-w-[760px] motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-200 motion-safe:ease-out",
+        "grid min-w-[760px]",
+        STRIP_MOTION,
         zoomed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
       )}
     >

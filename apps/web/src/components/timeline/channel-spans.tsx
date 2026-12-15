@@ -24,6 +24,7 @@ import { HAIRLINE_PX, spanText } from "./markers";
 import { pct, spanPct, useMarkerButton, type MarkerProps } from "./marker-button";
 import type { MarkerActions } from "./marker-store";
 import type { BurnMark, LabelSide, TimelineModel, WindowMark } from "./markers";
+import { MARKER_MOTION, atY } from "./motion";
 import type { TimeScale } from "./scale";
 
 type Tone = "ok" | "bad" | "warn" | "mut";
@@ -123,10 +124,11 @@ function Span({
       data-label-text={spanText(m)}
       className={cn(
         "group pointer-events-auto absolute h-[18px] border-0 bg-transparent p-0 outline-none",
+        MARKER_MOTION,
         "text-[11px] font-semibold",
         t.text,
       )}
-      style={{ top, left: pct(scale, m.tMs), width: `max(${HAIRLINE_PX}px, ${spanPct(scale, m.tMs, m.endMs)}%)` }}
+      style={{ ...atY(top), left: pct(scale, m.tMs), width: `max(${HAIRLINE_PX}px, ${spanPct(scale, m.tMs, m.endMs)}%)` }}
     >
       <span
         aria-hidden
