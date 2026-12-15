@@ -798,3 +798,94 @@ describe("TimelineChart channels", () => {
     }
   });
 });
+
+describe("TimelineChart damage taken vs healing, and dispels", () => {
+  const taken = Array.from({ length: 100 }, (_, i) => (i >= 40 && i < 50 ? 2_000_000 : 100_000));
+  const healing = Array.from({ length: 100 }, () => 500_000);
+  const pull: PullTimelineData = {
+    ...data,
+    damage_taken_per_s: taken,
+    healing_per_s: healing,
+    dispels: [
+      { t_ms: 25_000, applied_ms: 22_000, aura_id: 9, aura: "Venom", player: "Aaa", dispeller: "Bbb", spell_id: 4987, spell: "Cleanse" },
+      { t_ms: 60_000, applied_ms: null, aura_id: 9, aura: "Venom", player: "Ccc", dispeller: "Bbb", spell_id: 4987, spell: "Cleanse" },
+    ],
+  };
+
+  function draw() {
+    const onSelect = vi.fn();
+    render(
+      <TooltipProvider>
+        <TimelineChart
+          code="T"
+          model={buildTimeline(pull)}
+          durationMs={pull.duration_ms}
+          cutoffMs={null}
+          phases={[]}
+          selectedRef={null}
+          zoom={null}
+          onSelect={onSelect}
+          onZoom={vi.fn()}
+          onZoomAround={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+    return { onSelect };
+  }
+
+  it("draws both rows under the Survival preset", () => {
+    saveChannels(presetSettings("survival"));
+    draw();
+    const labels = Array.from(document.querySelectorAll<HTMLElement>("[data-label-channel]")).map(
+      (el) => el.dataset.labelChannel,
+    );
+    expect(labels).toEqual(["raid-defensives", "deaths", "taken-vs-healing", "dispels", "mechanics"]);
+  });
+
+  it("draws the two lines and the deficit, sums the row up and reads out the peak", () => {
+    draw();
+    const plot = screen.getByRole("img", { name: /^Damage taken vs healing/ });
+    expect(plot.getAttribute("aria-label")).toBe(
+      "Damage taken vs healing per second, 5 s average: damage taken peaks at 2M/s at 0:42; above healing for 12 seconds",
+    );
+    const svg = plot.querySelector("svg")!;
+    expect(svg.getAttribute("aria-hidden")).toBe("true");
+    expect(svg.getAttribute("preserveAspectRatio")).toBe("none");
+    expect(svg.getAttribute("viewBox")).toBe("0 0 100 64");
+    expect(plot.querySelectorAll("polyline")).toHaveLength(2);
+    expect(plot.querySelector("polyline")!.getAttribute("vector-effect")).toBe("non-scaling-stroke");
+    expect(plot.querySelectorAll("[data-deficit]")).toHaveLength(1);
+    expect(plot.querySelector("[data-series-top]")!.textContent).toBe("2M/s");
+    const label = document.querySelector<HTMLElement>("[data-label-channel=taken-vs-healing]")!;
+    const readout = label.querySelector<HTMLElement>("[data-readout]")!;
+    expect(readout.dataset.readout).toBe("42");
+    expect(readout.className).toContain("text-bad");
+    expect(readout.textContent).toContain("Peak, 0:42: 2M/s taken, 500k/s healed");
+    expect(readout.textContent).toContain("▼2M ▲500k");
+  });
+
+  it("draws each dispel's icon with a tail back to the application, none without one", () => {
+    draw();
+    const [first, second] = Array.from(document.querySelectorAll<HTMLElement>("[data-lane=dispel]"));
+    expect(first!.style.left).toBe("22%");
+    expect(first!.style.width).toBe("calc(3% + 20px)");
+    expect(first!.querySelector("[data-tail]")).not.toBeNull();
+    expect(first!.dataset.art).toBe("fallback");
+    expect(second!.style.left).toBe("60%");
+    expect(second!.querySelector("[data-tail]")).toBeNull();
+    expect(second!.hasAttribute("aria-pressed")).toBe(false);
+  });
+
+  it("names a dispel in its tooltip, reaches it with the keys, and selects nothing on click", () => {
+    const { onSelect } = draw();
+    const d = screen.getByRole("button", { name: /^Dispel, Venom on Aaa/ });
+    fireEvent.pointerEnter(d);
+    expect(screen.getByRole("tooltip").textContent).toContain("Venom on Aaa for 3.0 s, removed by Bbb (Cleanse) · 0:25");
+    fireEvent.click(d);
+    expect(onSelect).not.toHaveBeenCalled();
+    const death1 = screen.getByRole("button", { name: /^Death 1/ });
+    act(() => death1.focus());
+    fireEvent.keyDown(death1, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(d);
+  });
+});

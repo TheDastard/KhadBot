@@ -6,7 +6,7 @@
 // Above the chart, the channel controls (channels-menu.tsx): the presets and the Channels menu, with this pull's
 // counts per channel and "Not in this pull" for a channel it has nothing for. The settings are saved in this browser
 // (channels.ts); the rows are `visibleChannels(settings)` top to bottom, each laid out by channel-layout.ts and drawn by
-// its channel component (channel-rows.tsx picks it: channel-mechanics, -deaths, -spans, -casts). A channel with
+// its channel component (channel-rows.tsx picks it: channel-mechanics, -deaths, -spans, -casts, -series, -dispels). A channel with
 // nothing on this pull keeps its place in the settings and isn't drawn.
 //
 // This file owns what the rows share:
@@ -298,6 +298,8 @@ export default function TimelineChart(props: TimelineChartProps) {
       store,
       select: (m) => {
         store.set({ activeId: m.id });
+        // A dispel has no evidence record (no ref): it takes focus and keeps its tooltip, and selects nothing.
+        if (!m.ref) return;
         chooseRef(m.ref, m.lane === "mechanic" ? m.clusterN : undefined);
       },
       focus: (m, el) => store.set({ activeId: m.id, tip: { id: m.id, anchor: el } }),

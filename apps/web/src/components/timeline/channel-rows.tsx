@@ -8,9 +8,10 @@
 // Every channel component gets the model (`TimelineModel`, already laid out for the zoom), the percentage scale, the
 // shared marker actions and the spell icons; labels get the model, the report code and the mechanics' facts.
 //
-// Seams for channels built later: `series` (damage taken vs healing; the model's `series`) and `dispels` (the
-// model's `dispels`) draw nothing yet; give the kind a height in `channelHeight` (channel-layout.ts) and a case
-// below. The Mechanics channel (channel-mechanics.tsx) draws today's one row per mechanic until its redesign.
+// The damage taken vs healing channel (`series`, channel-series.tsx) draws a plot rather than markers; its label reads
+// out both lines at one second (`SeriesLabel`'s `readoutMs`, the peak until the chart passes a crosshair time). The
+// Dispels channel (channel-dispels.tsx) is a packed cast lane. The Mechanics channel (channel-mechanics.tsx) draws
+// today's one row per mechanic until its redesign.
 
 "use client";
 
@@ -21,7 +22,9 @@ import { CHANNEL_BY_ID } from "./channels";
 import { castChannel, type ChannelRow } from "./channel-layout";
 import { CastLaneMarkers, OffensiveLabel, OffensiveMarkers, moreText } from "./channel-casts";
 import { DeathsMarkers } from "./channel-deaths";
+import { DispelsLabel, DispelsMarkers } from "./channel-dispels";
 import { MechanicsLabel, MechanicsMarkers } from "./channel-mechanics";
+import { SeriesLabel, SeriesMarkers } from "./channel-series";
 import { BurnsMarkers, WindowsMarkers } from "./channel-spans";
 import type { MarkerActions } from "./marker-store";
 import type { TimelineModel } from "./markers";
@@ -58,9 +61,11 @@ export function ChannelMarkers({ row, model, scale, actions, icons, offensiveByC
       return (
         <OffensiveMarkers model={model} scale={scale} actions={actions} icons={icons} byCaster={offensiveByCaster} />
       );
-    // Not built yet: no height, so never drawn (channel-layout.ts).
     case "series":
+      return <SeriesMarkers model={model} scale={scale} />;
     case "dispels":
+      return <DispelsMarkers model={model} scale={scale} actions={actions} icons={icons} />;
+    // Locked: no height, so never drawn (channel-layout.ts).
     case "pending":
       return null;
   }
@@ -85,6 +90,8 @@ export function ChannelLabel({
 }) {
   if (row.kind === "mechanics") return <MechanicsLabel model={model} mechanics={mechanics} />;
   if (row.kind === "strip") return <OffensiveLabel model={model} code={code} byCaster={offensiveByCaster} />;
+  if (row.kind === "series") return <SeriesLabel model={model} />;
+  if (row.kind === "dispels") return <DispelsLabel model={model} />;
   const lane = castChannel(row.id);
   const more = lane ? moreText(model.lanes[lane].hidden) : null;
   return (

@@ -61,7 +61,7 @@ export function useMarkerButton(m: Marker, actions: MarkerActions, lane: Marker[
   };
 }
 
-function initials(spell: string): string {
+export function initials(spell: string): string {
   const words = spell.split(/[\s'-]+/).filter(Boolean);
   return (words.length > 1 ? words[0]!.charAt(0) + words[1]!.charAt(0) : spell.slice(0, 2)).toUpperCase();
 }

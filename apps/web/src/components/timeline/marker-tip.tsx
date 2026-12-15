@@ -12,6 +12,9 @@
 // mechanic's ref): only the one shown tooltip asks, once per mechanic, cached, which also warms the click; until it
 // arrives, or if it fails, those two lines are left out. The deaths are the timeline's own death markers.
 //
+// A dispel's tooltip is the compact ink one: the dispel spell, then "Aura on Player for n.n s, removed by Dispeller
+// (Spell) · m:ss" (no "for" without an application).
+//
 // A damage window, a death or a burn window with availability lines (ready and not used, held, spent before) gets the
 // light card too: the window's span (first hit to last), phase and coverage (with any late raid defensive), then each
 // list grouped by spell, at most four spells a list and "and n more" (the detail window lists every item). `prompt`
@@ -47,7 +50,17 @@ import { useWowheadReady } from "@/components/shared/wowhead";
 import { useEvidence } from "@/components/pull/queries";
 import { formatClockTenths, formatNumber } from "@/lib/format";
 
-import type { BurnMark, CooldownMark, DeathMark, Marker, MechanicMark, PlayerReady, Spent, WindowMark } from "./markers";
+import {
+  dispelText,
+  type BurnMark,
+  type CooldownMark,
+  type DeathMark,
+  type Marker,
+  type MechanicMark,
+  type PlayerReady,
+  type Spent,
+  type WindowMark,
+} from "./markers";
 
 /**
  * What a marker's tooltip may add from outside the marker: the mechanic's facts, the marker's phase and the
@@ -73,6 +86,8 @@ export function tipIsCard(m: Marker, mechanic?: MechanicFacts): boolean {
       return m.readyUnused.length > 0 || m.spentBefore.length > 0;
     case "death":
       return m.personalsReady.length > 0;
+    case "dispel":
+      return false;
   }
 }
 
@@ -451,6 +466,13 @@ export function MarkerTip({ marker: m, code, context }: { marker: Marker; code?:
     }
     case "burn":
       return <BurnCard m={m} code={code} context={context} />;
+    case "dispel":
+      return (
+        <div className="flex flex-col gap-0.5">
+          <b className="font-semibold">Dispel · {m.spell}</b>
+          <span>{dispelText(m)}</span>
+        </div>
+      );
     case "window":
       if (tipIsCard(m)) return <WindowCard m={m} code={code} context={context} />;
       return (

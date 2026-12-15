@@ -8,13 +8,16 @@
 // into rows where they crowd), damage windows and burn windows (spans, packed into rows), raid defensives (defensive,
 // `target: raid`), externals (defensive, `target: external`, and battle rezzes), raid buffs & Power Infusion
 // (offensive casts with `target: raid`, also shaded across every row, and those with `target: external`), offensives
-// (every other offensive cast: a density strip, or one row per caster) and utility (every other utility or defensive
-// cast). Personals (defensive, `target: personal`) are no channel: one row per player, shown on demand.
+// (every other offensive cast: a density strip, or one row per caster), utility (every other utility or defensive
+// cast) and dispels (each dispel, packed like a cast lane). Personals (defensive, `target: personal`) are no channel:
+// one row per player, shown on demand. The damage taken vs healing channel draws no markers: its numbers are the
+// model's `series` (series.ts).
 //
 // Packing: every packed row (the cast lanes, the window rows) packs on what it draws, the block or its label,
 // whichever reaches further, plus a small gap (`PACK_GAP_PX`), measured at the narrowest track (`TRACK_MIN_PX`) for
 // the current zoom. A cast lane grows to `MAX_CAST_ROWS`; a cast that would need another row is not drawn (row -1):
-// the lane counts it in `hidden` ("+N more · zoom in") and the marker list names it. Windows and burn windows are
+// the lane counts it in `hidden` ("+N more · zoom in") and the marker list names it. Dispels pack the same way, each
+// on its tail back to when the debuff landed and its icon at the dispel. Windows and burn windows are
 // spans from their first hit to their last (`tMs` to `endMs`; a one-hit window is a hairline); a label sits inside its
 // block when it fits, after it otherwise (before it where it would run past the pull's end), and names the window on
 // its first occurrence, numbering the rest. `zoomModel` packs everything again for a track zoomed in (the chart's
@@ -28,13 +31,14 @@
 // (Power Infusion, on the target and then on the caster), so nothing here merges casts.
 
 import { heldText, STAKES_TEXT } from "@/components/shared/availability";
-import { formatClockTenths } from "@/lib/format";
+import { formatClock, formatClockTenths } from "@/lib/format";
 import { parseRef } from "@/lib/refs";
 
 import { DEFAULT_ORDER, type ChannelId } from "./channels";
 import type { PullTimelineData } from "./queries";
+import { buildSeries, type SeriesModel } from "./series";
 
-export type Lane = "mechanic" | "death" | "window" | "cooldown" | "burn";
+export type Lane = "mechanic" | "death" | "window" | "cooldown" | "burn" | "dispel";
 
 /**
  * Which kind of cast a cast is, from its file's category and target: `band` (raid-wide offensive, Bloodlust and its
@@ -147,7 +151,25 @@ export interface BurnMark extends MarkerBase, SpanLabel {
   spentBefore: Spent[];
 }
 
-export type Marker = MechanicMark | DeathMark | CooldownMark | WindowMark | BurnMark;
+/**
+ * A dispel: its spell's icon at the dispel, a tail back to when the debuff was applied (none when the log has no
+ * application). Dispels are no evidence record: `ref` is "", so selecting one opens nothing.
+ */
+export interface DispelMark extends MarkerBase {
+  lane: "dispel";
+  /** When the debuff was applied to the player, or null when the log has no application; `endMs` is the dispel. */
+  appliedMs: number | null;
+  auraId: number;
+  aura: string;
+  player: string;
+  dispeller: string | null;
+  spellId: number;
+  spell: string;
+  /** The row within the Dispels channel (-1: past `MAX_CAST_ROWS`, not drawn). */
+  row: number;
+}
+
+export type Marker = MechanicMark | DeathMark | CooldownMark | WindowMark | BurnMark | DispelMark;
 
 type WindowIn = PullTimelineData["windows"][number];
 type BurnIn = PullTimelineData["burns"][number];
@@ -210,10 +232,12 @@ export interface TimelineModel {
   density: OffensiveDensity;
   /** Each player's personal casts, by player name (sorted). */
   personals: Map<string, CooldownMark[]>;
-  /** The pull's dispels, as the payload gives them (the Dispels channel draws them). */
-  dispels: DispelIn[];
-  /** Raid damage taken and healing done per second of the pull (the damage taken vs healing channel draws them). */
-  series: { takenPerS: readonly number[]; healingPerS: readonly number[] };
+  /** The pull's dispels in time order, packed into rows like a cast lane; how many rows, and how many hidden. */
+  dispels: DispelMark[];
+  dispelRows: number;
+  dispelHidden: number;
+  /** Raid damage taken and healing per second, and their 5 s means (the damage taken vs healing channel). */
+  series: SeriesModel;
 }
 
 /** "1 personal", "2 personals". */
@@ -267,6 +291,8 @@ export function channelOf(m: Marker): MarkerChannel {
       return "damage-windows";
     case "burn":
       return "burn-windows";
+    case "dispel":
+      return "dispels";
     case "cooldown":
       return CHANNEL_OF_GROUP[m.group];
   }
@@ -554,6 +580,62 @@ export function densityBins(zoom = 1): number {
 const MAX_DENSITY_BINS = 4_800;
 
 // ---------------------------------------------------------------------------
+// Dispels
+// ---------------------------------------------------------------------------
+
+/** How long a debuff was on before its dispel, s; null without an application. */
+export function dispelWaitS(d: Pick<DispelMark, "appliedMs" | "tMs">): number | null {
+  return d.appliedMs === null ? null : (d.tMs - d.appliedMs) / 1000;
+}
+
+/** "Venom on Aaa for 2.0 s, removed by Bbb (Cleanse) · 1:00": the tooltip's line, and the marker's name. */
+export function dispelText(d: Pick<DispelMark, "aura" | "player" | "dispeller" | "spell" | "appliedMs" | "tMs">): string {
+  const wait = dispelWaitS(d);
+  const by = d.dispeller ? `removed by ${d.dispeller} (${d.spell})` : `removed (${d.spell})`;
+  return `${d.aura} on ${d.player}${wait === null ? "" : ` for ${wait.toFixed(1)} s`}, ${by} · ${formatClock(d.tMs)}`;
+}
+
+function dispelMark(d: DispelIn, i: number): DispelMark {
+  // A debuff applied after its dispel can't be: the tail is dropped rather than drawn backwards.
+  const appliedMs = d.applied_ms !== null && d.applied_ms <= d.t_ms ? d.applied_ms : null;
+  const aura = d.aura ?? `Spell ${d.aura_id}`;
+  const spell = d.spell ?? `Spell ${d.spell_id}`;
+  const base = { aura, player: d.player, dispeller: d.dispeller, spell, appliedMs, tMs: d.t_ms };
+  return {
+    ...base,
+    id: `dispel:${d.t_ms}:${d.aura_id}:${d.player}:${i}`,
+    lane: "dispel",
+    endMs: d.t_ms,
+    ref: "",
+    auraId: d.aura_id,
+    spellId: d.spell_id,
+    row: 0,
+    label: `Dispel, ${dispelText(base)}`,
+    listText: `${spell}: ${aura} removed from ${d.player}${d.dispeller ? ` by ${d.dispeller}` : ""}`,
+  };
+}
+
+/** Where a dispel's drawing starts and ends, ms: from its tail's start (the application) to the end of its icon. */
+export function dispelExtent(d: DispelMark, durationMs: number, zoom = 1): { start: number; end: number } {
+  return { start: d.appliedMs ?? d.tMs, end: d.tMs + CAST_ICON_PX * msPerPx(durationMs, zoom) };
+}
+
+/** Packs the dispels (in time order) on tail and icon, up to `MAX_CAST_ROWS`; the rest get row -1, not drawn. */
+export function packDispels(marks: DispelMark[], durationMs: number, zoom = 1): { rows: number; hidden: number } {
+  const gap = PACK_GAP_PX * msPerPx(durationMs, zoom);
+  const rows = packByStart(
+    marks.map((m) => {
+      const e = dispelExtent(m, durationMs, zoom);
+      return { start: e.start, end: e.end + gap };
+    }),
+    MAX_CAST_ROWS,
+    "hide",
+  );
+  marks.forEach((m, i) => (m.row = rows[i]!));
+  return { rows: rowCount(rows), hidden: rows.filter((r) => r < 0).length };
+}
+
+// ---------------------------------------------------------------------------
 // The model
 // ---------------------------------------------------------------------------
 
@@ -721,12 +803,18 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
     });
   const burnRows = packSpans(burns, durationMs);
 
+  const dispels = [...timeline.dispels]
+    .sort((a, b) => a.t_ms - b.t_ms || a.player.localeCompare(b.player) || a.aura_id - b.aura_id)
+    .map(dispelMark);
+  const dispelPack = packDispels(dispels, durationMs);
+
   const ordered = orderMarkers<Marker>([
     ...rows.flatMap((r) => r.marks),
     ...deaths,
     ...cooldowns,
     ...windows,
     ...burns,
+    ...dispels,
   ]);
   return {
     ordered,
@@ -744,8 +832,10 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
     offensiveCasters,
     density: offensiveDensity(offensive, durationMs),
     personals,
-    dispels: timeline.dispels,
-    series: { takenPerS: timeline.damage_taken_per_s, healingPerS: timeline.healing_per_s },
+    dispels,
+    dispelRows: dispelPack.rows,
+    dispelHidden: dispelPack.hidden,
+    series: buildSeries(timeline.damage_taken_per_s, timeline.healing_per_s),
   };
 }
 
@@ -775,6 +865,8 @@ export function zoomModel(model: TimelineModel, durationMs: number, zoom: number
   const windowRows = packSpans(windows, durationMs, zoom);
   const burns = model.burns.map(copy);
   const burnRows = packSpans(burns, durationMs, zoom);
+  const dispels = model.dispels.map(copy);
+  const dispelPack = packDispels(dispels, durationMs, zoom);
   const personals = new Map<string, CooldownMark[]>();
   for (const [player, list] of model.personals) {
     const marks = list.map(copy);
@@ -791,6 +883,9 @@ export function zoomModel(model: TimelineModel, durationMs: number, zoom: number
     windowRows,
     burns,
     burnRows,
+    dispels,
+    dispelRows: dispelPack.rows,
+    dispelHidden: dispelPack.hidden,
     cooldowns: model.cooldowns.map(swap),
     bands: model.bands.map(swap),
     lanes,
@@ -817,6 +912,7 @@ function drawnIn(m: Marker, on: ReadonlySet<MarkerChannel>, view: TimelineView, 
   const channel = channelOf(m);
   if (channel === "personals") return m.lane === "cooldown" && shown.has(m.caster);
   if (!on.has(channel)) return false;
+  if (m.lane === "dispel") return m.row >= 0;
   if (m.lane !== "cooldown") return true;
   if (m.group === "offensive") return view.offensiveByCaster;
   return m.row >= 0;
@@ -830,10 +926,13 @@ export function visibleMarkers(model: TimelineModel, view: TimelineView): Marker
   return model.ordered.filter((m) => drawnIn(m, on, view, shown)).sort((a, b) => compareMarkers(a, b, rank));
 }
 
-/** The casts a view does not draw, in time order, for the marker list. */
-export function hiddenMarkers(model: TimelineModel, visible: readonly Marker[]): CooldownMark[] {
+/** The casts and dispels a view does not draw, in time order, for the marker list. */
+export function hiddenMarkers(model: TimelineModel, visible: readonly Marker[]): Array<CooldownMark | DispelMark> {
   const drawn = new Set(visible.map((m) => m.id));
-  return model.cooldowns.filter((c) => !drawn.has(c.id));
+  return orderMarkers<CooldownMark | DispelMark>([
+    ...model.cooldowns.filter((c) => !drawn.has(c.id)),
+    ...model.dispels.filter((d) => !drawn.has(d.id)),
+  ]);
 }
 
 /**
@@ -889,7 +988,7 @@ export function castsForWindow(model: TimelineModel, w: WindowMark): CooldownMar
  *   (`spentBefore`), the deaths up to `WINDOW_DEATH_MS` after it and the mechanic clusters in that span.
  * - A burn window links the offensive casts used in it and those that left an offensive down at its start.
  * - A death links the casts on that player (an external's or a rez's recipient), the player's personals, the window
- *   it falls in and the mechanic clusters in the `WINDOW_DEATH_MS` before it.
+ *   it falls in, and the mechanic clusters and the dispels from that player in the `WINDOW_DEATH_MS` before it.
  * - A cast links the windows whose first hit falls inside its effect, the windows and burn windows it was spent
  *   before or used in, and the mechanic clusters in it.
  */
@@ -925,6 +1024,9 @@ export function linkedIds(model: TimelineModel, ref: string | null): Set<string>
     const win = windowOfDeath(model.windows, d);
     if (win) ids.add(win.id);
     clustersIn(d.tMs - WINDOW_DEATH_MS, d.tMs);
+    for (const x of model.dispels) {
+      if (x.player === d.player && x.tMs <= d.tMs && x.tMs >= d.tMs - WINDOW_DEATH_MS) ids.add(x.id);
+    }
     return ids;
   }
   const c = model.cooldowns.find((x) => x.ref === ref);

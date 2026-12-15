@@ -166,7 +166,14 @@ type TimelineBody = {
   deaths: Array<{ ref: string; name: string; after_cutoff: boolean; personals_ready: unknown[] }>;
   windows: Array<{ ref: string; ready_unused: unknown[] }>;
   burns: Array<{ ref: string; stakes: string; held: unknown[] }>;
+  dispels: Array<{ t_ms: number; applied_ms: number | null }>;
+  damage_taken_per_s: number[];
+  healing_per_s: number[];
 };
+
+/** Whether the pull has damage taken or healing to plot (the damage taken vs healing channel). */
+const hasSeries = (body: TimelineBody) =>
+  body.damage_taken_per_s.some((v) => v > 0) || body.healing_per_s.some((v) => v > 0);
 
 async function timelineBody(page: import("@playwright/test").Page): Promise<TimelineBody> {
   const res = await page.request.get(`${HOSTED_API}/v1/reports/${CODE}/pulls/${FIGHT}/timeline`);
@@ -323,8 +330,13 @@ test("presets pick the rows, the menu says what the pull lacks, and the choice s
   await open(page);
   const labels = () =>
     page.locator("[data-label-channel]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.labelChannel));
-  // The default, Mechanics: mechanics open, then deaths; the series and dispels channels draw nothing yet.
-  expect(await labels()).toEqual(["mechanics", "deaths"]);
+  // The default, Mechanics: mechanics open, deaths, damage taken vs healing and dispels; each only when the pull has it.
+  expect(await labels()).toEqual([
+    "mechanics",
+    ...(body.deaths.length ? ["deaths"] : []),
+    ...(hasSeries(body) ? ["taken-vs-healing"] : []),
+    ...(body.dispels.length ? ["dispels"] : []),
+  ]);
   const presets = page.getByRole("group", { name: "Channel preset" });
   await presets.getByRole("button", { name: "Damage" }).click();
   // Damage: burn windows, raid buffs & Power Infusion, offensives, deaths; each only when the pull has it.
@@ -351,6 +363,32 @@ test("presets pick the rows, the menu says what the pull lacks, and the choice s
   await expect(page.locator("[data-marker]").first()).toBeVisible({ timeout: 30_000 });
   await expect(presets.getByRole("button", { name: "Damage" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(labels).toEqual(damage);
+});
+
+test("Survival draws damage taken vs healing and the dispels, each with its tail back to the debuff", async ({
+  page,
+}) => {
+  const body = await timelineBody(page);
+  test.skip(!hasSeries(body) || !body.dispels.length, "this pull has no damage taken or no dispels");
+  await open(page);
+  await page.getByRole("group", { name: "Channel preset" }).getByRole("button", { name: "Survival" }).click();
+  const series = page.locator("[data-row-channel='taken-vs-healing']");
+  await expect(series).toBeVisible();
+  const plot = series.getByRole("img", { name: /^Damage taken vs healing per second/ });
+  await expect(plot).toBeVisible();
+  await expect(plot.locator("polyline")).toHaveCount(2);
+  await expect(page.locator("[data-label-channel='taken-vs-healing'] [data-readout]")).toBeVisible();
+  // Every dispel is drawn or counted in "+N more"; one with an application has a tail.
+  const drawn = page.locator("[data-row-channel='dispels'] [data-lane='dispel']");
+  await expect(drawn.first()).toBeVisible();
+  expect((await drawn.count()) + (await moreIn(page, "dispels"))).toBe(body.dispels.length);
+  if (body.dispels.some((d) => d.applied_ms !== null && d.applied_ms < d.t_ms))
+    expect(await page.locator("[data-row-channel='dispels'] [data-tail]").count()).toBeGreaterThan(0);
+  // A dispel's tooltip says what was removed from whom.
+  await drawn.first().hover();
+  await expect(page.getByRole("tooltip")).toContainText("removed");
+  // Nothing runs past the right edge.
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(1);
 });
 
 test("the timeline passes axe in both themes, with the events table open", async ({ page }) => {

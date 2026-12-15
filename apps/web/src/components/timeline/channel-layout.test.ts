@@ -6,6 +6,7 @@ import {
   H_DEATH,
   H_MECH,
   H_PHASE,
+  H_SERIES,
   H_SPAN_ROW,
   H_STRIP,
   H_TICKS,
@@ -71,21 +72,43 @@ describe("layoutChannels", () => {
   it("follows the preset's channels", () => {
     const survival = layoutChannels(visibleChannels(presetSettings("survival")), model, view);
     // Survival: damage windows, raid defensives, externals, deaths, damage taken vs healing, dispels, mechanics; the
-    // pull has no externals, and the series and dispels channels draw nothing yet.
-    expect(survival.rows.map((r) => r.id)).toEqual(["damage-windows", "raid-defensives", "deaths", "mechanics"]);
+    // pull has no externals and no damage taken or healing.
+    expect(survival.rows.map((r) => r.id)).toEqual(["damage-windows", "raid-defensives", "deaths", "dispels", "mechanics"]);
   });
 
-  it("leaves out a channel the pull has nothing for, and those not built yet", () => {
+  it("leaves out a channel the pull has nothing for, and the locked one", () => {
     const layout = layoutChannels(DEFAULT_ORDER, model, view);
     const ids = layout.rows.map((r) => r.id);
     expect(ids).not.toContain("burn-windows");
     expect(ids).not.toContain("externals");
-    expect(ids).not.toContain("dispels");
     expect(ids).not.toContain("taken-vs-healing");
     expect(ids).not.toContain("damage-done");
     expect(channelHeight("burn-windows", model, view)).toBe(0);
-    expect(channelPresent("dispels", model)).toBe(true);
-    expect(channelHeight("dispels", model, view)).toBe(0);
+    expect(channelHeight("dispels", model, view)).toBe(H_CAST_ROW + 2 * CAST_PAD);
+  });
+
+  it("draws damage taken vs healing only when some second has either", () => {
+    const zeros = data();
+    zeros.damage_taken_per_s = new Array(100).fill(0);
+    zeros.healing_per_s = new Array(100).fill(0);
+    expect(channelPresent("taken-vs-healing", buildTimeline(zeros))).toBe(false);
+    expect(channelNotes(buildTimeline(zeros))["taken-vs-healing"]).toBe(NOT_IN_PULL);
+    const some = data();
+    some.damage_taken_per_s = [0, 5, 0];
+    some.healing_per_s = [0, 0, 0];
+    const m = buildTimeline(some);
+    expect(channelPresent("taken-vs-healing", m)).toBe(true);
+    expect(channelHeight("taken-vs-healing", m, view)).toBe(H_SERIES);
+    // No count: the menu shows the channel's own note ("Per second, 5 s average").
+    expect(channelNotes(m)["taken-vs-healing"]).toBeUndefined();
+  });
+
+  it("grows the dispels channel to the cast cap and no further", () => {
+    const crowded = data();
+    crowded.dispels = Array.from({ length: 7 }, (_, i) => ({ ...crowded.dispels[0]!, t_ms: 60_000 + i * 10 }));
+    const m = buildTimeline(crowded);
+    expect(channelHeight("dispels", m, view)).toBe(MAX_CAST_ROWS * H_CAST_ROW + 2 * CAST_PAD);
+    expect(m.dispelHidden).toBe(7 - MAX_CAST_ROWS);
   });
 
   it("sizes the offensive channel as a strip or one row per caster, and adds personal rows at the bottom", () => {

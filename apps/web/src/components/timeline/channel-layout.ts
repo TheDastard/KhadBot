@@ -7,12 +7,14 @@
 //
 // Heights by channel kind (`ChannelKind`): mechanics, one row per mechanic; deaths, one tall row or a short row per
 // stacked row; windows and burns, a row per packed row of spans; casts, a row per packed row (at most
-// `MAX_CAST_ROWS`); strip, the density strip or one row per caster. `series` and `dispels` draw nothing yet (0), and
-// `pending` (damage done) is locked: a later channel gives its kind a height here and a component in channel-rows.tsx.
+// `MAX_CAST_ROWS`); strip, the density strip or one row per caster; series, one row with a `SERIES_PLOT` px plot
+// (shown only when some second has damage taken or healing); dispels, a row per packed row like a cast lane. `pending`
+// (damage done) is locked: a later channel gives its kind a height here and a component in channel-rows.tsx.
 
 import { CHANNEL_BY_ID, type ChannelId, type ChannelKind } from "./channels";
 import type { ChannelNotes } from "./channels-menu";
 import { countText, type CastChannel, type TimelineModel } from "./markers";
+import { seriesHasData } from "./series";
 
 // ---------------------------------------------------------------------------
 // Heights, px
@@ -35,6 +37,9 @@ export const H_STRIP = 40;
 export const STRIP_BAR = 32;
 /** A per-caster offensive row and a player's personal row. */
 export const H_PLAYER_ROW = 24;
+/** The damage taken vs healing row, and its plot's height inside it. */
+export const H_SERIES = 72;
+export const SERIES_PLOT = 64;
 export const H_TICKS = 18;
 
 const packedHeight = (rows: number, row: number, pad: number) => Math.max(1, rows) * row + 2 * pad;
@@ -66,7 +71,7 @@ export function channelPresent(id: ChannelId, model: TimelineModel): boolean {
     case "deaths":
       return model.deaths.length > 0;
     case "series":
-      return model.series.takenPerS.length > 0 || model.series.healingPerS.length > 0;
+      return seriesHasData(model.series);
     case "dispels":
       return model.dispels.length > 0;
     case "windows":
@@ -101,9 +106,11 @@ export function channelHeight(id: ChannelId, model: TimelineModel, view: LayoutV
       return packedHeight(model.lanes[castChannel(id)!].rows, H_CAST_ROW, CAST_PAD);
     case "strip":
       return view.offensiveByCaster ? model.offensiveCasters.length * H_PLAYER_ROW : H_STRIP;
-    // Seams: damage taken vs healing and dispels are built later; damage done is locked.
     case "series":
+      return H_SERIES;
     case "dispels":
+      return packedHeight(model.dispelRows, H_CAST_ROW, CAST_PAD);
+    // Damage done is locked.
     case "pending":
       return 0;
   }
