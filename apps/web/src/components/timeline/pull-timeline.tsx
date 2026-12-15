@@ -88,7 +88,7 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
             Timeline
           </h2>
           <span id="timeline-keys" className="text-xs text-mut">
-            ← → step through markers · Enter selects · Esc clears · Z zooms to 10 s · drag to zoom (30 s max) · scroll or + − to zoom the time axis, 0 for the whole pull
+            ← → step through markers · Enter selects · Esc clears · Z zooms to 10 s · scroll or + − to zoom the time axis, 0 for the whole pull · drag the track to pan · drag the phases or the time axis, or Shift+drag, to pick a window (30 s max)
           </span>
         </div>
         {timeline.isError ? (

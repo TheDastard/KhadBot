@@ -8,7 +8,8 @@
 //
 // Screen readers skip the lines: the row is one image whose name is the summary (peak damage taken and when, seconds
 // above healing; `seriesSummary`). The row label (`SeriesLabel`) reads out both means at one second: `readoutMs`, the
-// time under the chart's crosshair, or with none the second damage taken peaks.
+// time under the chart's crosshair, or with none the second damage taken peaks. `CrosshairSeriesLabel` feeds it from the
+// chart's crosshair store, re-rendering only when the crosshair crosses into another second.
 
 "use client";
 
@@ -18,6 +19,7 @@ import { formatClock, formatCompact } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { CHANNEL_BY_ID } from "./channels";
+import { useCrosshairSecond, type CrosshairStore } from "./crosshair-store";
 import { H_SERIES, SERIES_PLOT } from "./channel-layout";
 import type { TimelineModel } from "./markers";
 import type { TimeScale } from "./scale";
@@ -127,4 +129,10 @@ export function SeriesLabel({ model, readoutMs }: { model: TimelineModel; readou
       ) : null}
     </span>
   );
+}
+
+/** The label, its readout following the chart's crosshair (at the peak while it is hidden); re-renders once a second. */
+export function CrosshairSeriesLabel({ model, crosshair }: { model: TimelineModel; crosshair: CrosshairStore }) {
+  const second = useCrosshairSecond(crosshair);
+  return <SeriesLabel model={model} readoutMs={second === null ? null : second * 1000} />;
 }

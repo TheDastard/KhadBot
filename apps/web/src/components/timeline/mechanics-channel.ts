@@ -163,6 +163,18 @@ export function activityBins(model: TimelineModel, durationMs: number, bins: num
   return { binMs, counts, peak: Math.max(0, ...counts) };
 }
 
+const byTime = (marks: MechanicMark[]) => marks.sort((a, b) => a.tMs - b.tMs || (a.id < b.id ? -1 : 1));
+
+/** A mechanic's failing clusters and failures outside clusters, in time order. */
+function failingMarks(row: MechanicRow): MechanicMark[] {
+  return byTime([...row.marks.filter((m) => m.failures > 0), ...row.loose]);
+}
+
+/** Every failing cluster and failure outside clusters on the pull, in time order: the strips' ticks. */
+export function failureTicks(model: TimelineModel): MechanicMark[] {
+  return byTime(model.rows.flatMap(failingMarks));
+}
+
 export interface MechanicsOptions {
   open: boolean;
   sourcesOpen: boolean;
@@ -179,8 +191,6 @@ export function layoutMechanics(
 ): MechanicsLayout {
   const factsOf = (row: MechanicRow) => facts?.(row.mechanicId);
   const nameOf = (row: MechanicRow) => factsOf(row)?.name ?? row.name;
-  const failingMarks = (row: MechanicRow) =>
-    [...row.marks.filter((m) => m.failures > 0), ...row.loose].sort((a, b) => a.tMs - b.tMs || (a.id < b.id ? -1 : 1));
 
   let top = H_MECH_STRIP;
   const failing: FailingRow[] = [];
@@ -249,7 +259,7 @@ export function layoutMechanics(
     }
   }
 
-  const ticks = model.rows.flatMap(failingMarks).sort((a, b) => a.tMs - b.tMs || (a.id < b.id ? -1 : 1));
+  const ticks = failureTicks(model);
   return {
     open: options.open,
     sourcesOpen: options.sourcesOpen,

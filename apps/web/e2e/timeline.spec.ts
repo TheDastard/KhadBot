@@ -100,11 +100,11 @@ test("Z zooms to 10 s and the events table matches the events response", async (
   await expect(region).toHaveCount(0);
 });
 
-test("brushing a window zooms to it, 30 s at most", async ({ page }) => {
+test("brushing a window on the phases band zooms to it, 30 s at most", async ({ page }) => {
   await open(page);
   const group = page.getByRole("group", { name: "Timeline markers" });
   const box = (await group.boundingBox())!;
-  const y = box.y + 15; // the phases lane has no markers
+  const y = box.y + 15; // the phases band: a drag there is the brush, not a pan
   await page.mouse.move(box.x + box.width * 0.3, y);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.5, y, { steps: 8 });
@@ -113,6 +113,21 @@ test("brushing a window zooms to it, 30 s at most", async ({ page }) => {
   const [, from, to] = /t=(\d+)-(\d+)/.exec(page.url())!;
   expect(Number(to) - Number(from)).toBeLessThanOrEqual(30_000);
   await expect(page.getByTestId("zoomed-events")).toBeVisible();
+});
+
+test("Shift + drag over the rows brushes a window too", async ({ page }) => {
+  await open(page);
+  const viewport = page.getByTestId("timeline-viewport");
+  const box = (await viewport.boundingBox())!;
+  const y = box.y + 80;
+  await page.mouse.move(box.x + box.width * 0.4, y);
+  await page.keyboard.down("Shift");
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.45, y, { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  await expect(page).toHaveURL(/t=\d+-\d+/);
+  await expect(page).not.toHaveURL(/ref=/);
 });
 
 test("a window in the URL shows its events on load", async ({ page }) => {
@@ -501,4 +516,85 @@ test("budgets: first render, hover, click and step", { tag: "@budget" }, async (
   expect(hover).toBeLessThan(100);
   expect(click).toBeLessThan(100);
   expect(step).toBeLessThan(100);
+});
+
+/**
+ * Zooms the axis in `steps` steps with the button (below the chart, so the page scrolls to it), then scrolls the
+ * timeline back to its top once the whole-pull strip has opened above it.
+ */
+async function zoomIn(page: import("@playwright/test").Page, steps: number) {
+  const button = page.getByRole("button", { name: "Zoom in" });
+  for (let i = 0; i < steps; i++) await button.click();
+  await expect(page.getByTestId("timeline-viewport")).toHaveAttribute("data-zoom", String(1.25 ** steps));
+  await expect(page.getByRole("slider", { name: /^Visible: / })).toBeVisible();
+  await page.getByTestId("whole-pull-strip").evaluate(async (el) => {
+    await Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished));
+    el.scrollIntoView({ block: "start" });
+  });
+}
+
+test("the crosshair follows the pointer and the series readout follows it", async ({ page }) => {
+  await open(page);
+  const viewport = page.getByTestId("timeline-viewport");
+  const box = (await viewport.boundingBox())!;
+  const crosshair = page.getByTestId("crosshair");
+  const readout = page.locator("[data-label-channel='taken-vs-healing'] [data-readout]");
+  await expect(crosshair).toBeHidden();
+  await page.mouse.move(box.x + box.width * 0.2, box.y + 60);
+  await expect(crosshair).toBeVisible();
+  const first = await readout.getAttribute("data-readout");
+  await page.mouse.move(box.x + box.width * 0.7, box.y + 60, { steps: 4 });
+  await expect(readout).not.toHaveAttribute("data-readout", first!);
+  await expect(readout).not.toContainText("Peak");
+  await page.mouse.move(box.x + box.width / 2, box.y - 200);
+  await expect(crosshair).toBeHidden();
+});
+
+test("dragging the zoomed track pans it and selects nothing", async ({ page }) => {
+  await open(page);
+  await zoomIn(page, 6);
+  const viewport = page.getByTestId("timeline-viewport");
+  const box = (await viewport.boundingBox())!;
+  const scroll = () => viewport.evaluate((v) => v.scrollLeft);
+  const before = await scroll();
+  const y = box.y + 80; // over the rows, under the phases band
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 200, y, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(scroll).toBeCloseTo(before + 200, -1);
+  await expect(page).not.toHaveURL(/ref=/);
+});
+
+test("the whole-pull strip shows while zoomed, and dragging its box moves the track", async ({ page }) => {
+  await open(page);
+  const strip = page.getByTestId("whole-pull-strip");
+  await expect(strip).not.toHaveAttribute("data-shown");
+  await zoomIn(page, 6);
+  await expect(strip).toHaveAttribute("data-shown", "");
+  const viewBox = page.getByRole("slider", { name: /^Visible: / });
+  await expect(viewBox).toBeVisible();
+  const viewport = page.getByTestId("timeline-viewport");
+  const scroll = () => viewport.evaluate((v) => v.scrollLeft);
+  const name = await viewBox.getAttribute("aria-label");
+  const before = await scroll();
+  const b = (await viewBox.boundingBox())!;
+  const x = b.x + b.width / 2;
+  const y = b.y + b.height / 2;
+  const dx = b.x > 300 ? -150 : 150;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y, { steps: 6 });
+  await page.mouse.up();
+  await expect(viewBox).not.toHaveAttribute("aria-label", name!);
+  expect(Math.sign((await scroll()) - before)).toBe(Math.sign(dx));
+  // The keys move it too.
+  const named = await viewBox.getAttribute("aria-label");
+  await viewBox.focus();
+  await page.keyboard.press("Home");
+  await expect(viewBox).not.toHaveAttribute("aria-label", named!);
+  expect(await scroll()).toBe(0);
+  await page.getByRole("button", { name: "Whole pull" }).click();
+  await expect(strip).not.toHaveAttribute("data-shown");
 });

@@ -13,7 +13,7 @@
 //
 // This file owns what the rows share:
 //   1. the row backgrounds (divs whose top and height animate, off under reduced motion) and the SVG (chart-svg.tsx:
-//      phases, each drawn span's shading across every row, ticks, cutoff, the zoomed window, the brush, 30 s at most);
+//      phases, each drawn span's shading across every row, ticks, cutoff, the zoomed window);
 //   2. one marker group over every row: real <button>s placed by percentage, inside a box per row. The group is one
 //      tab stop: arrow keys move focus between the drawn markers in time order across rows (ties by row order, top to
 //      bottom; `visibleMarkers` in markers.ts), Enter or a click selects (`onSelect`, with a mechanic's cluster
@@ -40,6 +40,14 @@
 // rows and labels, stacked deaths, the strip's slices, the ticks) is laid out again for the new zoom (`zoomModel` in
 // markers.ts) a moment later, off the wheel's path, and the rows grow or shrink to fit. Wheeling down at the whole
 // pull scrolls the page.
+//
+// The pointer (track-gestures.ts, geometry in pan.ts): a crosshair line across every row follows it, with its time on
+// the axis, and the series label reads out at it (crosshair-store.ts; a marker given keyboard focus moves it there
+// while the pointer is elsewhere). Dragging the track pans it sideways; dragging on the phases band or the time axis,
+// or with Shift held anywhere, is the brush, which picks a window for `?t` (30 s at most). A drag never selects a
+// marker. While zoomed in, the whole-pull strip (whole-pull-strip.tsx) shows above the chart with a box for the part
+// in view; the track's scroll and zoom move the box (the view store, updated on every scroll and zoom) and moving the
+// box scrolls the track.
 //
 // Focus (the 2 px info ring) and selection (the accent ring with its halo) are separate and may sit on different
 // markers. The component takes its state and callbacks as props; the URL lives in pull-timeline.tsx.
@@ -72,6 +80,8 @@ import { useChannelSettings, visibleChannels, type ChannelId } from "./channels"
 import { ChannelControls } from "./channels-menu";
 import { Legend, ViewToggle } from "./chart-legend";
 import { ChartSvg, type Phase } from "./chart-svg";
+import { BrushBox, Crosshair } from "./crosshair";
+import { CrosshairStore, ViewStore } from "./crosshair-store";
 import { MarkerList } from "./marker-list";
 import { DIM_UNLINKED, MarkerUiStore, type MarkerActions } from "./marker-store";
 import { MarkerTooltip } from "./marker-tooltip";
@@ -87,7 +97,10 @@ import {
   type TimelineModel,
 } from "./markers";
 import { layoutMechanics } from "./mechanics-channel";
+import { scrollForStart, visibleWindow } from "./pan";
 import { anchoredScroll, makeTimeScale, maxZoom, stepZoom, tickStepMs, PINCH_STEP_PX, WHEEL_STEP_PX, type TimeScale } from "./scale";
+import { useTrackGestures } from "./track-gestures";
+import { WholePullStrip } from "./whole-pull-strip";
 
 function useElementWidth(ref: React.RefObject<HTMLElement | null>): number {
   const [width, setWidth] = useState(0);
@@ -200,6 +213,42 @@ export default function TimelineChart(props: TimelineChartProps) {
   const pctScale = useMemo(() => makeTimeScale(durationMs, 100), [durationMs]);
 
   const [store] = useState(() => new MarkerUiStore());
+  const [crosshair] = useState(() => new CrosshairStore());
+  const [view] = useState(() => new ViewStore(durationMs));
+  const brushRef = useRef<HTMLDivElement>(null);
+  // The zoom the track is drawn at (`zoomNow` runs ahead of it until the next commit), and the rulers' edges.
+  const drawnZoom = useRef(1);
+  const rulers = useRef({ top: H_PHASE, bottom: layout.ticks });
+  useLayoutEffect(() => {
+    rulers.current = { top: H_PHASE, bottom: layout.ticks };
+  }, [layout.ticks]);
+  const gestures = useTrackGestures({
+    viewportRef,
+    trackRef,
+    brushRef,
+    zoomRef: drawnZoom,
+    rulersRef: rulers,
+    durationMs,
+    crosshair,
+    onBrush: onZoom,
+  });
+  const { refreshCrosshair, pointerOver } = gestures;
+  /** The view store from the track's scroll and zoom: the strip's box follows it. */
+  const syncView = useCallback(() => {
+    const vp = viewportRef.current;
+    if (vp) view.set(visibleWindow(vp.scrollLeft, vp.clientWidth, drawnZoom.current, durationMs));
+  }, [view, durationMs]);
+  /** Scroll the track so the view starts at `startMs` (the strip's box moved). */
+  const moveView = useCallback(
+    (startMs: number) => {
+      const vp = viewportRef.current;
+      if (!vp) return;
+      vp.scrollLeft = scrollForStart(startMs, vp.clientWidth, drawnZoom.current, durationMs);
+      syncView();
+    },
+    [syncView, durationMs],
+  );
+  useLayoutEffect(syncView, [syncView, width]);
   const selectedIndex = indexOfRef(ordered, selectedRef);
   const defaultTabId = ordered[Math.max(0, selectedIndex)]?.id ?? null;
 
@@ -237,8 +286,11 @@ export default function TimelineChart(props: TimelineChartProps) {
     const a = anchor.current;
     const vp = viewportRef.current;
     anchor.current = null;
+    drawnZoom.current = axisZoom;
     if (a && vp) vp.scrollLeft = anchoredScroll(a.scrollLeft, a.atPx, vp.clientWidth, a.from, axisZoom);
-  }, [axisZoom]);
+    syncView();
+    refreshCrosshair();
+  }, [axisZoom, syncView, refreshCrosshair]);
   const zoomBy = useCallback(
     (steps: number) => zoomTo(stepZoom(zoomNow.current, steps, durationMs)),
     [zoomTo, durationMs],
@@ -288,10 +340,13 @@ export default function TimelineChart(props: TimelineChartProps) {
     };
   }, [zoomTo, durationMs]);
 
-  // Scrolling the track moves the markers out from under their tooltip.
+  // Scrolling the track moves the markers out from under their tooltip, the strip's box with it, and another time
+  // under the crosshair.
   const onScroll = useCallback(() => {
     if (store.get().tip) store.set({ tip: null });
-  }, [store]);
+    syncView();
+    refreshCrosshair();
+  }, [store, syncView, refreshCrosshair]);
 
   // A selection made elsewhere (a chip, the panel, Back) moves the tab stop to it, unless focus is in the timeline,
   // and scrolls a zoomed track to show it.
@@ -327,9 +382,14 @@ export default function TimelineChart(props: TimelineChartProps) {
         if (!m.ref) return;
         chooseRef(m.ref, m.lane === "mechanic" && m.clusterN > 0 ? m.clusterN : undefined);
       },
-      focus: (m, el) => store.set({ activeId: m.id, tip: { id: m.id, anchor: el } }),
+      focus: (m, el) => {
+        store.set({ activeId: m.id, tip: { id: m.id, anchor: el } });
+        // Keyboard focus moves the crosshair to the marker; a pointer over the track keeps it.
+        if (!pointerOver()) crosshair.set(m.tMs);
+      },
       blur: (m) => {
         if (store.get().tip?.id === m.id) store.set({ tip: null });
+        if (!pointerOver()) crosshair.set(null);
       },
       hover: (m, el) => store.set({ tip: { id: m.id, anchor: el } }),
       leave: (m) => {
@@ -338,7 +398,7 @@ export default function TimelineChart(props: TimelineChartProps) {
         if (tip?.id === m.id && document.activeElement !== tip.anchor) store.set({ tip: null });
       },
     }),
-    [store, chooseRef],
+    [store, chooseRef, crosshair, pointerOver],
   );
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -381,8 +441,17 @@ export default function TimelineChart(props: TimelineChartProps) {
         </p>
       )}
       <div className="overflow-x-auto">
+        <WholePullStrip
+          model={baseModel}
+          durationMs={durationMs}
+          phases={phases}
+          view={view}
+          zoomed={axisZoom > 1}
+          onMove={moveView}
+        />
         <div className="grid min-w-[760px] grid-cols-[150px_minmax(0,1fr)] gap-x-2.5">
           <RowLabels
+            crosshair={crosshair}
             layout={layout}
             model={model}
             code={code}
@@ -396,7 +465,12 @@ export default function TimelineChart(props: TimelineChartProps) {
             data-testid="timeline-viewport"
             data-zoom={axisZoom}
             onScroll={onScroll}
-            className="relative min-w-0 overflow-x-auto overflow-y-hidden"
+            {...gestures.handlers}
+            className={cn(
+              "relative min-w-0 overflow-x-auto overflow-y-hidden select-none",
+              axisZoom > 1 ? "cursor-grab" : "cursor-crosshair",
+              "data-[gesture=pan]:cursor-grabbing data-[gesture=brush]:cursor-col-resize",
+            )}
           >
             <div
               ref={trackRef}
@@ -417,9 +491,9 @@ export default function TimelineChart(props: TimelineChartProps) {
                   windows={shade("damage-windows", model.windows)}
                   burns={shade("burn-windows", model.burns)}
                   zoom={zoom}
-                  onZoom={onZoom}
                 />
               )}
+              <BrushBox boxRef={brushRef} height={layout.ticks} />
               <div
                 ref={groupRef}
                 role="group"
@@ -448,6 +522,7 @@ export default function TimelineChart(props: TimelineChartProps) {
                   icons={icons}
                 />
               </div>
+              <Crosshair store={crosshair} durationMs={durationMs} top={H_PHASE} axis={layout.ticks} />
             </div>
           </div>
         </div>
@@ -559,6 +634,7 @@ const RowLabels = memo(function RowLabels({
   personalPlayers,
   mechanics,
   mechanicsView,
+  crosshair,
 }: {
   layout: ChartLayout;
   model: TimelineModel;
@@ -567,6 +643,7 @@ const RowLabels = memo(function RowLabels({
   personalPlayers: readonly string[];
   mechanics?: (id: string) => MechanicFacts;
   mechanicsView: MechanicsView;
+  crosshair: CrosshairStore;
 }) {
   return (
     <div className={cn("flex flex-col", ROW_MOTION)} style={{ height: layout.total }}>
@@ -587,6 +664,7 @@ const RowLabels = memo(function RowLabels({
             mechanics={mechanics}
             offensiveByCaster={offensiveByCaster}
             mechanicsView={mechanicsView}
+            crosshair={crosshair}
           />
         </div>
       ))}

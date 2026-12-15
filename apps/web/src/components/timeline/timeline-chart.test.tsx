@@ -988,3 +988,185 @@ describe("TimelineChart Mechanics channel", () => {
     expect(document.getElementById("timeline-marker-tip")!.textContent).toContain("Failure on Ccc");
   });
 });
+
+describe("TimelineChart pointer: crosshair, pan, brush and the whole-pull strip", () => {
+  // A 100 s pull with a series; the viewport is 1000 px wide at the page's left edge, so 100 ms a pixel at zoom 1.
+  const pull: PullTimelineData = {
+    ...data,
+    phases: [{ id: "p1", name: "Stage One", start_ms: 0, end_ms: 100_000 }],
+    damage_taken_per_s: Array.from({ length: 100 }, (_, i) => (i >= 40 && i < 50 ? 2_000_000 : 100_000)),
+    healing_per_s: Array.from({ length: 100 }, () => 500_000),
+  };
+
+  function draw() {
+    const onSelect = vi.fn();
+    const onZoom = vi.fn();
+    render(
+      <TooltipProvider>
+        <TimelineChart
+          code="T"
+          model={buildTimeline(pull)}
+          durationMs={pull.duration_ms}
+          cutoffMs={null}
+          phases={pull.phases}
+          selectedRef={null}
+          zoom={null}
+          onSelect={onSelect}
+          onZoom={onZoom}
+          onZoomAround={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+    const vp = screen.getByTestId("timeline-viewport");
+    let scroll = 0;
+    Object.defineProperty(vp, "clientWidth", { configurable: true, value: 1000 });
+    Object.defineProperty(vp, "scrollLeft", {
+      configurable: true,
+      get: () => scroll,
+      // A real track can't scroll past its ends.
+      set: (v: number) => {
+        scroll = Math.max(0, Math.min(1000 * Number(vp.dataset.zoom) - 1000, v));
+      },
+    });
+    return { onSelect, onZoom, vp };
+  }
+
+  const crosshair = () => screen.getByTestId("crosshair");
+  const readout = () =>
+    document.querySelector<HTMLElement>("[data-label-channel=taken-vs-healing] [data-readout]")!;
+  /** A press, a move and a release at (x, y), in client px. */
+  const drag = (el: Element, from: [number, number], to: [number, number], init: PointerEventInit = {}) => {
+    const base = { pointerId: 1, button: 0, pointerType: "mouse", ...init };
+    fireEvent.pointerDown(el, { ...base, clientX: from[0], clientY: from[1] });
+    fireEvent.pointerMove(el, { ...base, clientX: to[0], clientY: to[1] });
+    fireEvent.pointerUp(el, { ...base, clientX: to[0], clientY: to[1] });
+  };
+  const zoomIn = (steps: number) => {
+    for (let i = 0; i < steps; i++) fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+  };
+
+  it("follows the pointer with the crosshair and the series readout, and hides when it leaves", () => {
+    const { vp } = draw();
+    expect(crosshair().hidden).toBe(true);
+    expect(readout().textContent).toContain("Peak");
+    fireEvent.pointerMove(vp, { pointerType: "mouse", clientX: 125, clientY: 100 });
+    expect(crosshair().hidden).toBe(false);
+    expect(crosshair().dataset.ms).toBe("12500");
+    expect(crosshair().style.left).toBe("12.5%");
+    expect(crosshair().textContent).toBe("0:12");
+    expect(readout().dataset.readout).toBe("12");
+    expect(readout().textContent).not.toContain("Peak");
+    fireEvent.pointerLeave(vp, { pointerType: "mouse" });
+    expect(crosshair().hidden).toBe(true);
+    expect(readout().dataset.readout).toBe("42");
+  });
+
+  it("reads the time under the pointer at the zoom and scroll", () => {
+    const { vp } = draw();
+    zoomIn(4); // 1.25^4 = 2.44140625
+    act(() => {
+      vp.scrollLeft = 500;
+      fireEvent.scroll(vp);
+    });
+    fireEvent.pointerMove(vp, { pointerType: "mouse", clientX: 250, clientY: 100 });
+    expect(Number(crosshair().dataset.ms)).toBe(Math.round((750 / (1000 * 2.44140625)) * 100_000));
+  });
+
+  it("moves the crosshair to a marker given keyboard focus", () => {
+    draw();
+    act(() => screen.getByRole("button", { name: /^Death 2/ }).focus());
+    expect(crosshair().hidden).toBe(false);
+    expect(crosshair().dataset.ms).toBe("50000");
+    expect(readout().dataset.readout).toBe("50");
+  });
+
+  it("pans the zoomed track by dragging it, and the drag selects nothing", () => {
+    const { vp, onSelect, onZoom } = draw();
+    zoomIn(4);
+    act(() => {
+      vp.scrollLeft = 400;
+    });
+    const death = screen.getByRole("button", { name: /^Death 2/ });
+    drag(death, [500, 100], [300, 104]);
+    fireEvent.click(death);
+    expect(vp.scrollLeft).toBe(600);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onZoom).not.toHaveBeenCalled();
+    expect(document.getSelection()?.toString() ?? "").toBe("");
+    // A click without movement still selects.
+    drag(death, [500, 100], [501, 100]);
+    fireEvent.click(death);
+    expect(onSelect).toHaveBeenCalledWith(`${R}:death:2`);
+  });
+
+  it("does nothing on a drag at the whole pull", () => {
+    const { vp, onSelect } = draw();
+    const death = screen.getByRole("button", { name: /^Death 2/ });
+    drag(death, [500, 100], [300, 100]);
+    fireEvent.click(death);
+    expect(vp.scrollLeft).toBe(0);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("brushes a window with Shift held, or on the phases band, never on a plain drag over the rows", () => {
+    const { vp, onZoom } = draw();
+    drag(vp, [100, 100], [300, 100]);
+    expect(onZoom).not.toHaveBeenCalled();
+    drag(vp, [100, 100], [300, 100], { shiftKey: true });
+    expect(onZoom).toHaveBeenLastCalledWith({ startMs: 10_000, endMs: 30_000 });
+    // On the phases band (the top 30 px), 30 s at most from the earlier edge, dragged either way.
+    drag(vp, [900, 10], [200, 10]);
+    expect(onZoom).toHaveBeenLastCalledWith({ startMs: 20_000, endMs: 50_000 });
+    expect(screen.getByTestId("brush-box").hidden).toBe(true);
+  });
+
+  it("shows the whole-pull strip only while zoomed, its box following the scroll and moving it", () => {
+    const { vp } = draw();
+    const strip = screen.getByTestId("whole-pull-strip");
+    expect(strip.hasAttribute("data-shown")).toBe(false);
+    expect(strip.hasAttribute("inert")).toBe(true);
+    expect(strip.className).toContain("motion-safe:transition-");
+    zoomIn(4); // around the middle
+    act(() => {
+      vp.scrollLeft = 0;
+      fireEvent.scroll(vp);
+    });
+    expect(strip.hasAttribute("data-shown")).toBe(true);
+    expect(strip.hasAttribute("inert")).toBe(false);
+    expect(strip.querySelector("[data-strip-phase=p1]")!.textContent).toBe("Stage One");
+    expect(strip.querySelectorAll("[data-strip-failure]")).toHaveLength(1);
+    const box = screen.getByRole("slider", { name: /^Visible:/ });
+    expect(box.getAttribute("aria-label")).toBe("Visible: 0:00 to 0:40 of 1:40");
+    expect(box.style.left).toBe("0%");
+
+    // The track scrolls: the box follows.
+    act(() => {
+      vp.scrollLeft = 1000;
+      fireEvent.scroll(vp);
+    });
+    expect(box.getAttribute("aria-label")).toBe("Visible: 0:40 to 1:21 of 1:40");
+
+    // The keys move the view, and the track with it.
+    fireEvent.keyDown(box, { key: "Home" });
+    expect(vp.scrollLeft).toBe(0);
+    expect(box.getAttribute("aria-label")).toBe("Visible: 0:00 to 0:40 of 1:40");
+    fireEvent.keyDown(box, { key: "End" });
+    expect(vp.scrollLeft).toBeCloseTo(1441.40625, 4);
+
+    // A press outside the box jumps there, centred; dragging the box carries the view.
+    const track = strip.querySelector<HTMLElement>("[data-strip-track]")!;
+    track.getBoundingClientRect = () => ({ left: 0, width: 1000, top: 0, height: 34 }) as DOMRect;
+    fireEvent.pointerDown(track, { pointerId: 2, button: 0, clientX: 300 });
+    fireEvent.pointerUp(track, { pointerId: 2, button: 0, clientX: 300 });
+    const span = 100_000 / 2.44140625;
+    expect(vp.scrollLeft).toBeCloseTo(((30_000 - span / 2) / 100_000) * 2441.40625, 4);
+    const before = vp.scrollLeft;
+    fireEvent.pointerDown(track, { pointerId: 3, button: 0, clientX: 300 });
+    fireEvent.pointerMove(track, { pointerId: 3, button: 0, clientX: 400 });
+    fireEvent.pointerUp(track, { pointerId: 3, button: 0, clientX: 400 });
+    expect(vp.scrollLeft).toBeCloseTo(before + 0.1 * 2441.40625, 4);
+
+    fireEvent.click(screen.getByRole("button", { name: "Whole pull" }));
+    expect(strip.hasAttribute("data-shown")).toBe(false);
+  });
+});

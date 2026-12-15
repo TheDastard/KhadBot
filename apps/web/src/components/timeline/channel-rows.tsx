@@ -9,9 +9,9 @@
 // shared marker actions and the spell icons; labels get the model, the report code and the mechanics' facts.
 //
 // The damage taken vs healing channel (`series`, channel-series.tsx) draws a plot rather than markers; its label reads
-// out both lines at one second (`SeriesLabel`'s `readoutMs`, the peak until the chart passes a crosshair time). The
-// Dispels channel (channel-dispels.tsx) is a packed cast lane. The Mechanics channel (channel-mechanics.tsx) gets its
-// layout and folds (`mechanicsView`, built by the chart from mechanics-channel.ts).
+// out both lines at the crosshair's second (`CrosshairSeriesLabel`, given the chart's crosshair store; the peak while
+// it is hidden). The Dispels channel (channel-dispels.tsx) is a packed cast lane. The Mechanics channel
+// (channel-mechanics.tsx) gets its layout and folds (`mechanicsView`, built by the chart from mechanics-channel.ts).
 
 "use client";
 
@@ -19,12 +19,13 @@ import type { MechanicFacts } from "@/components/shared/mechanic-tip";
 import { cn } from "@/lib/utils";
 
 import { CHANNEL_BY_ID } from "./channels";
+import type { CrosshairStore } from "./crosshair-store";
 import { castChannel, type ChannelRow } from "./channel-layout";
 import { CastLaneMarkers, OffensiveLabel, OffensiveMarkers, moreText } from "./channel-casts";
 import { DeathsMarkers } from "./channel-deaths";
 import { DispelsLabel, DispelsMarkers } from "./channel-dispels";
 import { MechanicsLabel, MechanicsMarkers, type MechanicsView } from "./channel-mechanics";
-import { SeriesLabel, SeriesMarkers } from "./channel-series";
+import { CrosshairSeriesLabel, SeriesLabel, SeriesMarkers } from "./channel-series";
 import { BurnsMarkers, WindowsMarkers } from "./channel-spans";
 import type { MarkerActions } from "./marker-store";
 import type { TimelineModel } from "./markers";
@@ -85,6 +86,7 @@ export function ChannelLabel({
   mechanics,
   offensiveByCaster,
   mechanicsView,
+  crosshair,
 }: {
   row: ChannelRow;
   model: TimelineModel;
@@ -92,10 +94,13 @@ export function ChannelLabel({
   mechanics?: (id: string) => MechanicFacts;
   offensiveByCaster: boolean;
   mechanicsView?: MechanicsView;
+  /** The chart's crosshair, which the series label reads out at. */
+  crosshair?: CrosshairStore;
 }) {
   if (row.kind === "mechanics") return mechanicsView ? <MechanicsLabel view={mechanicsView} mechanics={mechanics} /> : null;
   if (row.kind === "strip") return <OffensiveLabel model={model} code={code} byCaster={offensiveByCaster} />;
-  if (row.kind === "series") return <SeriesLabel model={model} />;
+  if (row.kind === "series")
+    return crosshair ? <CrosshairSeriesLabel model={model} crosshair={crosshair} /> : <SeriesLabel model={model} />;
   if (row.kind === "dispels") return <DispelsLabel model={model} />;
   const lane = castChannel(row.id);
   const more = lane ? moreText(model.lanes[lane].hidden) : null;

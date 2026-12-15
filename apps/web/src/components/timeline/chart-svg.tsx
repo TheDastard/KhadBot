@@ -1,15 +1,13 @@
 // apps/web/src/components/timeline/chart-svg.tsx
 //
-// The chart's SVG layer (visx Group, scaleLinear, Brush), over the row backgrounds and under the markers: the phase
-// bands, the shading of each drawn span across every drawn row (raid buffs, damage windows, burn windows, each only
-// while its channel is drawn, each over its exact span), tick lines and labels, the cutoff line and its label, the
-// zoomed window, and the brush that picks a window (30 s at most).
+// The chart's SVG layer (visx Group), over the row backgrounds and under the markers: the phase bands, the shading of
+// each drawn span across every drawn row (raid buffs, damage windows, burn windows, each only while its channel is
+// drawn, each over its exact span), tick lines and labels, the cutoff line and its label, the zoomed window. It takes no
+// pointer events: the brush that picks a window is the track's (track-gestures.ts).
 
 "use client";
 
-import { Brush } from "@visx/brush";
 import { Group } from "@visx/group";
-import { scaleLinear } from "@visx/scale";
 import { memo, useMemo } from "react";
 
 import type { TimeWindow } from "@/lib/focus";
@@ -18,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 import { H_PHASE, type ChartLayout } from "./channel-layout";
 import type { BurnMark, CooldownMark, WindowMark } from "./markers";
-import { clampWindow, formatTick, tickTimes, type TimeScale } from "./scale";
+import { formatTick, tickTimes, type TimeScale } from "./scale";
 
 export type Phase = { id: string; name: string | null; start_ms: number; end_ms: number };
 
@@ -34,7 +32,6 @@ export const ChartSvg = memo(function ChartSvg({
   windows,
   burns,
   zoom,
-  onZoom,
 }: {
   width: number;
   layout: ChartLayout;
@@ -51,10 +48,7 @@ export const ChartSvg = memo(function ChartSvg({
   /** Burn windows, each shaded over its span; empty while their channel isn't drawn. */
   burns: readonly BurnMark[];
   zoom: TimeWindow | null;
-  onZoom: (window: TimeWindow | null) => void;
 }) {
-  const xScale = useMemo(() => scaleLinear<number>({ domain: [0, durationMs], range: [0, width] }), [durationMs, width]);
-  const yScale = useMemo(() => scaleLinear<number>({ domain: [0, layout.ticks], range: [0, layout.ticks] }), [layout.ticks]);
   const ticks = useMemo(() => tickTimes(durationMs, tickStep), [durationMs, tickStep]);
   const top = H_PHASE;
   const bottom = layout.ticks;
@@ -69,7 +63,13 @@ export const ChartSvg = memo(function ChartSvg({
   };
 
   return (
-    <svg width={width} height={layout.total} className="absolute inset-0 block" aria-hidden="true" focusable="false">
+    <svg
+      width={width}
+      height={layout.total}
+      className="pointer-events-none absolute inset-0 block"
+      aria-hidden="true"
+      focusable="false"
+    >
       <Group>
         <rect x={0} y={0} width={width} height={H_PHASE} className="fill-s2 stroke-line" />
         {phases.map((p, i) => {
@@ -170,24 +170,6 @@ export const ChartSvg = memo(function ChartSvg({
             </text>
           </g>
         )}
-        <Brush
-          xScale={xScale}
-          yScale={yScale}
-          width={width}
-          height={bottom}
-          margin={{ top: 0, left: 0, right: 0, bottom: 0 }}
-          handleSize={8}
-          brushDirection="horizontal"
-          resizeTriggerAreas={[]}
-          disableDraggingSelection
-          resetOnEnd
-          selectedBoxStyle={{ fill: "var(--acct)", fillOpacity: 0.5, stroke: "var(--acc)", strokeWidth: 1 }}
-          onBrushEnd={(bounds) => {
-            if (!bounds) return;
-            const next = clampWindow(bounds.x0, bounds.x1, durationMs);
-            if (next) onZoom(next);
-          }}
-        />
       </Group>
     </svg>
   );
