@@ -2838,6 +2838,11 @@
             "title": "End Ms",
             "type": "integer"
           },
+          "event_ref": {
+            "description": "The event ref of the log row this cluster points at: its first hit (the lowest seq)",
+            "title": "Event Ref",
+            "type": "string"
+          },
           "failed_players": {
             "items": {
               "type": "string"
@@ -2875,6 +2880,7 @@
         },
         "required": [
           "cluster",
+          "event_ref",
           "t_ms",
           "end_ms",
           "phase_id",

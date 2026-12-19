@@ -663,10 +663,20 @@ def test_blame_fields_are_left_out_when_empty_and_old_records_load():
     assert "blame_states" not in plain.model_dump() and "blame_dist_yd" not in orjson.loads(plain.model_dump_json())
     assert _stat(**orjson.loads(plain.model_dump_json())) == plain  # a record stored before the fields existed
     cluster = MechanicCluster(
-        cluster=1, t_ms=0, end_ms=10, phase_id=None, hits=2, players=2, damage=5, failures=1, failed_players=[]
+        cluster=1,
+        event_ref="ev:X:1:event:3",
+        t_ms=0,
+        end_ms=10,
+        phase_id=None,
+        hits=2,
+        players=2,
+        damage=5,
+        failures=1,
+        failed_players=[],
     )
     assert set(cluster.model_dump()) == {
-        "cluster", "t_ms", "end_ms", "phase_id", "hits", "players", "damage", "failures", "failed_players"
+        "cluster", "event_ref", "t_ms", "end_ms", "phase_id", "hits", "players", "damage", "failures",
+        "failed_players",
     }  # fmt: skip
     judged = cluster.model_copy(update={"blamed": "Tankyboi", "blame_state": "dead"}).model_dump()
     assert (judged["blamed"], judged["blame_state"]) == ("Tankyboi", "dead") and "blame_dist_yd" not in judged

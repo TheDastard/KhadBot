@@ -98,6 +98,13 @@ def test_unresolvable_refs_rejected(synth_data, ref, reason):
     assert check_finding(finding("Something happened.", D1, ref), synth_data) == reason
 
 
+def test_cluster_event_refs_pass_as_evidence(synth_data):
+    [first, second, *_] = synth_data.resolve("ev:SYNTH01:1:mech:swirl")["cluster_rows"]
+    claim = "Alphadps took a 100,000 Synth Swirl hit at 8.0s."
+    assert check_finding(finding(claim, second["event_ref"]), synth_data) is None
+    assert check_finding(finding(claim, first["event_ref"]), synth_data) is not None
+
+
 def test_ref_outside_request_rejected(synth_data):
     f = finding("Gammadps died.", "ev:SYNTH01:2:death:1")
     assert check_finding(f, synth_data) is None

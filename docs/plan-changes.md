@@ -374,3 +374,15 @@ dispel (null if none), and a pet's dispel names its owner. `damage_taken_per_s` 
 per whole second of the pull: damage players took (amount plus absorbed, without the friendly-damage registry's
 abilities) and healing they received (heals plus shield absorbs, no overheal). Cooldown spans, failures outside
 clusters, dispels and the per-second series are computed per request and are not part of any record."
+
+## encounter/mechanic-cluster-refs
+
+### Refactor plan 6.5: the `mech` ref record
+
+Replace the `mech:<id>` row's text with: "The `MechanicStat` (with `blame_states` and `blame_dist_yd` for
+`per_cluster` mechanics), the encounter file's `description` of the mechanic when it has one, plus
+`cluster_rows: list[MechanicCluster]`. Each row carries `event_ref`, the `event:<seq>` ref of the log row it
+points at, its first hit (lowest `seq`); rows on `per_cluster` mechanics also carry `blamed`, `blame_state`, `blame_dist_yd`
+and `blame_reach_yd`, so every number the MECHANICS line prints resolves". In "Resolved record models", `mech` →
+`MechanicRecord` (`MechanicStat` plus `description?` (absent when the file gives none) and
+`cluster_rows: list[MechanicCluster]`).

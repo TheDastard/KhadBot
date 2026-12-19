@@ -1998,6 +1998,11 @@ export interface components {
             damage: number;
             /** End Ms */
             end_ms: number;
+            /**
+             * Event Ref
+             * @description The event ref of the log row this cluster points at: its first hit (the lowest seq)
+             */
+            event_ref: string;
             /** Failed Players */
             failed_players: string[];
             /** Failures */

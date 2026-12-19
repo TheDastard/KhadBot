@@ -308,6 +308,9 @@ class MechanicCluster(BaseModel):
     """One cluster of a mechanic's hits; resolved as part of the mechanic's ``mech:<id>`` ref."""
 
     cluster: int  # 1-based cluster_id
+    event_ref: Ref = Field(
+        description="The event ref of the log row this cluster points at: its first hit (the lowest seq)"
+    )
     t_ms: int  # first hit
     end_ms: int  # last hit
     phase_id: str | None

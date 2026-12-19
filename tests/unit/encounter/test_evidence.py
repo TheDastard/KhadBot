@@ -103,6 +103,7 @@ def test_resolve_every_kind(synth_data):
     assert (mech["failures"], mech["clusters"], len(mech["cluster_rows"])) == (8, 8, 8)
     assert mech["cluster_rows"][1] == {
         "cluster": 2,
+        "event_ref": "ev:SYNTH01:1:event:44",
         "t_ms": 8000,
         "end_ms": 8000,
         "phase_id": "p1",
@@ -279,6 +280,17 @@ def test_cluster_rows_count_only_hit_failures(synth_data):
     assert (bolt["failures"], bolt["hits"]) == (1, 1)
     assert bolt["failures_by_player"] == {}  # an enemy cast row is charged to no player
     assert [(c["hits"], c["failures"]) for c in bolt["cluster_rows"]] == [(1, 0)]
+
+
+@pytest.mark.parametrize("fight", [1, 2])
+def test_cluster_event_refs_resolve_to_the_clusters_first_hit(synth_data, fight):
+    r = synth_data.records(f"SYNTH01:{fight}")
+    rows = [(m.mechanic_id, c) for m in r.mechanics for c in synth_data.resolve(m.ref)["cluster_rows"]]
+    assert rows
+    for mechanic_id, c in rows:
+        event = synth_data.resolve(c["event_ref"])
+        assert (event["mechanic_id"], event["t_ms"], event["phase_id"]) == (mechanic_id, c["t_ms"], c["phase_id"])
+        assert event["type"] == "damage"
 
 
 def test_event_rows_mark_failures_and_round_hp(synth_data):

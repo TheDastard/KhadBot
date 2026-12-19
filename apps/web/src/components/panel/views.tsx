@@ -5,9 +5,9 @@
 // stakes and offensives (used, held, spent before), an event row and the pull summary, plus the plan, error
 // and loading views. The mechanic card is the mechanic's drill-down: what it is (description, abilities as Wowhead
 // links), how it is judged (the failure rule in plain words), how it went (tiles, failures by player, each cluster
-// with its blame context) and what it cost (the deaths in its window). Opened at a cluster (`?c=`, which a timeline
-// marker sets), it highlights that cluster's row and scrolls to it, outlines the deaths inside the cluster's window
-// and offers to zoom the timeline to it. At 720 px of its own width (a container query, whatever the frame) it lays
+// with its blame context, its start time a chip that opens the cluster's first hit) and what it cost (the deaths in
+// its window). Opened at a cluster (`?c=`, which a timeline marker sets), it highlights that cluster's row and scrolls
+// to it, outlines the deaths inside the cluster's window and offers to zoom the timeline to it. At 720 px of its own width (a container query, whatever the frame) it lays
 // out in two columns: what it is and who failed on the left, clusters and deaths on the right. A spell that belongs to
 // a mechanic stays an AbilityName with the mechanic's chip beside it. A renderer takes the record and a ViewContext (the pull's names) and draws a PanelLayout; none of
 // them knows the panel's frame (see parts.tsx). A zoom action goes through `useZoomTimeline` (frame.ts), which lets
@@ -371,7 +371,12 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names }: Vie
                               {c.cluster}
                             </td>
                             <td className="px-1.5 py-1 font-mono whitespace-nowrap">
-                              {formatClockTenths(c.t_ms)}–{formatClockTenths(c.end_ms)}
+                              <EvidenceChip
+                                evidenceRef={c.event_ref}
+                                label={formatClockTenths(c.t_ms)}
+                                className="min-h-0 px-1.5 py-0 font-mono"
+                              />
+                              –{formatClockTenths(c.end_ms)}
                             </td>
                             <td className="px-1.5 py-1 text-right">{c.hits}</td>
                             <td className={cn("px-1.5 py-1 text-right font-semibold", c.failures > 0 ? "text-bad" : "text-mut")}>

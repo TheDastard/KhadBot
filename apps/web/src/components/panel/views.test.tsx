@@ -78,6 +78,7 @@ const MECH: RecordOf<"mech"> = {
   cluster_rows: [
     {
       cluster: 1,
+      event_ref: "ev:A:1:event:812",
       t_ms: 72_400,
       end_ms: 72_900,
       hits: 20,
@@ -91,7 +92,20 @@ const MECH: RecordOf<"mech"> = {
       blame_dist_yd: 26.8,
       blame_reach_yd: 21,
     },
-    { cluster: 2, t_ms: 242_100, end_ms: 242_400, hits: 20, failures: 1, damage: 1, players: 20, phase_id: "p1", failed_players: [], blamed: "Bob", blame_state: "dead" },
+    {
+      cluster: 2,
+      event_ref: "ev:A:1:event:2930",
+      t_ms: 242_100,
+      end_ms: 242_400,
+      hits: 20,
+      failures: 1,
+      damage: 1,
+      players: 20,
+      phase_id: "p1",
+      failed_players: [],
+      blamed: "Bob",
+      blame_state: "dead",
+    },
   ],
 };
 
@@ -126,6 +140,16 @@ describe("MechanicView", () => {
     expect(within(clusters).getByText("26.8 yd of 21")).toBeTruthy();
     expect(within(clusters).getByText("Dead")).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Failures by player" })).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("chips each cluster's start time to its first hit", () => {
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    const rows = within(screen.getByRole("region", { name: "Clusters" })).getAllByRole("row").slice(1);
+    const chips = rows.map((r) => within(r).getByRole("link", { name: /open evidence ev:A:1:event:/ }));
+    expect(chips.map((c) => c.textContent)).toEqual(["1:12.4", "4:02.1"]);
+    expect(chips.map((c) => c.getAttribute("data-ref"))).toEqual(["ev:A:1:event:812", "ev:A:1:event:2930"]);
+    expect(new URL(chips[0]!.getAttribute("href")!, "http://x").searchParams.get("ref")).toBe("ev:A:1:event:812");
+    expect(rows[0]!.textContent).toContain("1:12.4–1:12.9");
   });
 
   it("chips the deaths in its window, from the digest", () => {

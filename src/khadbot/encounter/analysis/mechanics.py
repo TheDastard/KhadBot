@@ -79,7 +79,8 @@ def mechanic_clusters(
     a: Annotated, mechanic_id: str, actors: list[Actor], *, reach_yd: float | None = None
 ) -> list[MechanicCluster]:
     """
-    Per-cluster breakdown of one mechanic's hits, in cluster order.
+    Per-cluster breakdown of one mechanic's hits, in cluster order. Each row's ``event_ref`` is the event row of its
+    first hit (the lowest ``seq``), so a reader can open the occurrence itself rather than the whole mechanic.
 
     Failures that are not hits (casts, aura, aura-removal and stack rows) belong to no cluster and are not
     counted here. A cluster whose failure has blame context (``per_cluster``) also names the player charged, their
@@ -92,6 +93,7 @@ def mechanic_clusters(
     grouped = (
         hits.group_by("cluster_id")
         .agg(
+            pl.col("seq").min().alias("first_seq"),
             pl.col("t_ms").min().alias("t_ms"),
             pl.col("t_ms").max().alias("end_ms"),
             pl.col("phase_id").sort_by("seq").first().alias("phase_id"),
@@ -109,6 +111,7 @@ def mechanic_clusters(
     return [
         MechanicCluster(
             cluster=r["cluster_id"],
+            event_ref=make_ref(a.pull.pull_key, "event", r["first_seq"]),
             t_ms=r["t_ms"],
             end_ms=r["end_ms"],
             phase_id=r["phase_id"],
