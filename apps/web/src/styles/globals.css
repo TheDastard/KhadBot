@@ -5,11 +5,13 @@
  * defined once. Components use these tokens through Tailwind (bg-s1, text-mut, text-q-epic, text-cls-druid, ...) and
  * never write a literal colour. Light is :root; dark is the `.dark` class on <html> (lib/theme.ts sets it).
  *
- * Three groups:
+ * Four groups:
  * - The 17 canvas tokens (--bg ... --badt), then shadcn/ui's variable names mapped onto them (the spec's last column).
  * - The fight % quality scale (--q-*), bar colours exactly as the canvas draws them, plus --q-*-text for text where
  *   a bar colour falls under 4.5:1 on the card surfaces (Rare and Epic in dark; Poor, Uncommon, Rare, Epic,
  *   Legendary and Artifact in light). Where the bar colour already passes, the text token is the same value.
+ * - Text on game art (--art-*, --on-art*, and the bg-art-scrim utility): white text over a scrim, the canvas's
+ *   values in both themes; the art's fallback square is dark in both, so the text reads with the art missing.
  * - The class colours (--cls-<class>), the values on the canvas's "Pull investigation" artboard: darkened in light
  *   for 4.5:1, the game colours in dark with Death Knight and Shaman lightened.
  */
@@ -42,6 +44,14 @@
   --badt: #fbe4e2;
   /* Dims the page behind a modal dialog */
   --scrim: rgba(27, 34, 48, 0.45);
+  /* Text set straight on game art (the opening-a-pull tile): the scrim's stops darken the art at the top and the
+     foot, the bar track sits on it, and the art's fallback square is dark enough for white text with no art */
+  --art-scrim-top: rgba(0, 0, 0, 0.45);
+  --art-scrim-bottom: rgba(0, 0, 0, 0.8);
+  --art-track: rgba(0, 0, 0, 0.65);
+  --art-fallback: #3d4554;
+  --on-art: #ffffff;
+  --on-art-shadow: #000000;
 
   /* Fight % quality scale (light darkens the pale ones), bars */
   --q-poor: #8a8a8a;
@@ -101,6 +111,12 @@
   --bad: #f27d74;
   --badt: #311b1a;
   --scrim: rgba(0, 0, 0, 0.6);
+  --art-scrim-top: rgba(0, 0, 0, 0.45);
+  --art-scrim-bottom: rgba(0, 0, 0, 0.8);
+  --art-track: rgba(0, 0, 0, 0.65);
+  --art-fallback: #1b1b1d;
+  --on-art: #ffffff;
+  --on-art-shadow: #000000;
 
   /* In-game quality colours */
   --q-poor: #9d9d9d;
@@ -180,6 +196,12 @@
   --color-bad: var(--bad);
   --color-badt: var(--badt);
   --color-scrim: var(--scrim);
+  --color-art-scrim-top: var(--art-scrim-top);
+  --color-art-scrim-bottom: var(--art-scrim-bottom);
+  --color-art-track: var(--art-track);
+  --color-art-fallback: var(--art-fallback);
+  --color-on-art: var(--on-art);
+  --color-on-art-shadow: var(--on-art-shadow);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -248,6 +270,17 @@
   --font-mono:
     var(--font-plex-mono-cyrillic), var(--font-plex-mono-ext), var(--font-plex-mono), ui-monospace, Consolas, Menlo,
     monospace;
+}
+
+/* The art scrim: dark at the top (under a label), clear through the middle, darkest at the foot (under a figure) */
+@utility bg-art-scrim {
+  background-image: linear-gradient(
+    to bottom,
+    var(--art-scrim-top) 0,
+    transparent 38%,
+    transparent 48%,
+    var(--art-scrim-bottom) 100%
+  );
 }
 
 @layer base {
