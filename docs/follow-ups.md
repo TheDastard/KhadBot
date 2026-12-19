@@ -169,9 +169,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Web dashboard
 
-- **Opening-a-pull tile over art.** The canvas darkens the thumbnail with a gradient and sets the label and fight %
-  in white; the build puts them on translucent surface chips in the quality colour. Matching it needs scrim and
-  on-art text tokens in both themes.
 - **Phone layouts.** The 390-wide artboards: rail selector, panel as bottom sheet, account sheet, phone sizes,
   phone-width Playwright and axe runs.
 - **Not deployed.** Add the web app as its own service with the deploy pipeline (`NEXT_PUBLIC_API_BASE` per

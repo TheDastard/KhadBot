@@ -151,4 +151,26 @@ describe("boss art on the tile", () => {
     expect(within(tile).getByText("P3")).toBeTruthy();
     expect(screen.queryByTestId("art-attribution")).toBeNull();
   });
+
+  it("sets the label and fight % in on-art white over the scrim, with art and without", () => {
+    for (const thumbnailSrc of [SRC, undefined]) {
+      const { unmount } = show({ kind: "loading" }, { thumbnailSrc });
+      const tile = screen.getByTestId("pull-tile");
+      expect(within(tile).getByTestId("art-scrim").className).toContain("bg-art-scrim");
+      expect(within(tile).getByTestId("boss-thumbnail").className).toContain("bg-art-fallback");
+      expect(within(tile).getByTestId("boss-thumbnail").className).not.toContain("bg-s2");
+      expect(within(tile).getByText("P3").className).toContain("text-on-art");
+      const pct = within(tile).getByLabelText("Wipe with 24.1% of the fight left");
+      expect(pct.textContent).toBe("24.1%");
+      expect(pct.className).toContain("text-on-art");
+      expect(pct.className).not.toContain("text-q-");
+      expect(pct.className).not.toContain("bg-s1");
+      unmount();
+    }
+  });
+
+  it("says Kill in words on the tile", () => {
+    show({ kind: "loading" }, { tile: { ...TILE, kill: true, pct: 0 } });
+    expect(within(screen.getByTestId("pull-tile")).getByText("Kill").className).toContain("text-on-art");
+  });
 });

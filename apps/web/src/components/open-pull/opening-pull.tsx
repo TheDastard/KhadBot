@@ -167,16 +167,25 @@ export function OpeningPull(props: OpeningPullProps) {
 // The tile
 // ----------------------------------------------------------------------------------------------------------------
 
-/** The 72 px tile: the boss thumbnail filling it (a plain surface without one), with the ordinal, fight % and bar over it. */
+/** White text with the canvas's shadow, for the ordinal and fight % set on the art. */
+const ON_ART = "text-on-art text-shadow-[0_1px_2px_var(--color-on-art-shadow)]";
+
+/**
+ * The 72 px tile: the boss thumbnail filling it, darkened by the art scrim, with the ordinal, fight % and bar over it
+ * in white. Without art the square is the dark art fallback in both themes, so the white text reads either way. The
+ * fight % is a word ("24.1%", "Kill") with its full description as the accessible name, and the bar keeps the quality
+ * colour, so colour never carries the meaning alone.
+ */
 function Tile({ tile, thumbnailSrc }: { tile: PullTileInfo | null; thumbnailSrc?: string | undefined }) {
   return (
     <span
       data-testid="pull-tile"
-      className="relative block size-[72px] flex-none overflow-hidden rounded-sm border border-line bg-s2"
+      className="relative block size-[72px] flex-none overflow-hidden rounded-sm border border-line bg-art-fallback"
     >
-      <BossThumbnail src={thumbnailSrc} size="fill" className="absolute inset-0 rounded-none" />
+      <BossThumbnail src={thumbnailSrc} size="fill" className="absolute inset-0 rounded-none bg-art-fallback" />
+      <span aria-hidden data-testid="art-scrim" className="absolute inset-0 bg-art-scrim" />
       {tile?.label ? (
-        <span className="absolute top-1 left-[5px] rounded-[1px] bg-s1/80 px-0.5 font-mono text-[11px] leading-none font-semibold text-ink">
+        <span className={cn("absolute top-1 left-[5px] font-mono text-[11px] leading-none font-semibold", ON_ART)}>
           {tile.label}
         </span>
       ) : null}
@@ -185,14 +194,14 @@ function Tile({ tile, thumbnailSrc }: { tile: PullTileInfo | null; thumbnailSrc?
           <FightPct
             pct={tile.pct ?? 0}
             kill={tile.kill}
-            className="absolute right-[5px] bottom-[9px] rounded-[1px] bg-s1/80 px-0.5 text-[13px] leading-none"
+            className={cn("absolute right-[5px] bottom-[7px] text-[13px] leading-none font-semibold", ON_ART)}
           />
           <FightPctBar
             pct={tile.pct ?? 0}
             kill={tile.kill}
             height={4}
             decorative
-            className="absolute inset-x-0 bottom-0 rounded-none"
+            className="absolute inset-x-0 bottom-0 rounded-none bg-art-track"
           />
         </>
       ) : null}
