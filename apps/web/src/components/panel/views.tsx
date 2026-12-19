@@ -30,7 +30,7 @@ import {
   secondsBefore,
 } from "@/components/shared/availability";
 import { EvidenceChip } from "@/components/shared/evidence-chip";
-import { MechanicIcon } from "@/components/shared/mechanic-tip";
+import { BLAME_STATE, MechanicIcon } from "@/components/shared/mechanic-tip";
 import { PlayerName } from "@/components/shared/player-name";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { UnverifiedTag } from "@/components/pull/unverified-tag";
@@ -187,15 +187,6 @@ export function DeathView({ record: d, evidenceRef, code, fight, names }: ViewPr
 // ---------------------------------------------------------------------------
 // Mechanic card
 // ---------------------------------------------------------------------------
-
-const BLAME_STATE: Record<string, { label: string; tone: "plain" | "bad" }> = {
-  beyond_reach: { label: "Beyond reach", tone: "bad" },
-  in_reach: { label: "In reach", tone: "plain" },
-  dead: { label: "Dead", tone: "plain" },
-  alive: { label: "Alive", tone: "plain" },
-  no_position: { label: "No position", tone: "plain" },
-  no_holder: { label: "No holder", tone: "plain" },
-};
 
 const KIND_LABEL: Record<string, string> = {
   avoidable: "Avoidable",

@@ -9,11 +9,14 @@
 // - MechanicName: a mechanic's name as a hover and focus target (dotted underline: not a link), with its icon.
 // - MechanicIcon: the mechanic's icon, a plain image of its icon ability served by the KhadBot API (`SpellIcon`), the
 //   neutral square without one; every mechanic icon (names, chips, lane labels, the panel) is this component.
+// - BLAME_STATE: the words for where the player charged with a `per_cluster` failure was at the cluster's first hit,
+//   shared by the mechanic card's clusters and the timeline's mechanic markers.
 //
 //   <MechanicTooltip facts={facts}><a ...>mech</a></MechanicTooltip>
 
 "use client";
 
+import type { Schema } from "@khadbot/api-client";
 import type { ReactElement } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -36,6 +39,19 @@ export interface MechanicFacts {
   kind: string | null;
   severity: "low" | "medium" | "high" | null;
 }
+
+/** A cluster's blame state (`MechanicCluster.blame_state`, `MechanicMarker.blame_state`). */
+export type BlameState = NonNullable<Schema<"MechanicCluster">["blame_state"]>;
+
+/** Each blame state's label; `bad` marks the one that is the charged player's own failure. */
+export const BLAME_STATE: Record<BlameState, { label: string; tone: "plain" | "bad" }> = {
+  beyond_reach: { label: "Beyond reach", tone: "bad" },
+  in_reach: { label: "In reach", tone: "plain" },
+  dead: { label: "Dead", tone: "plain" },
+  alive: { label: "Alive", tone: "plain" },
+  no_position: { label: "No position", tone: "plain" },
+  no_holder: { label: "No holder", tone: "plain" },
+};
 
 /** True when the tooltip would say more than the name. */
 export function hasMechanicTip(facts: MechanicFacts): boolean {
