@@ -27,9 +27,11 @@
 // from a small store (marker-store.ts). The marker layer renders once per model, rows and view; the personal rows,
 // which follow the selected death, are a layer of their own below the channels, so showing them moves nothing above.
 //
-// View toggles beyond the channels: "Offensive per player" (the Offensives channel as one row per caster instead of
-// the density strip) and "Every player's personals" (personals otherwise show for the selected death's player). They
-// are component state, like the zoom: a shared link doesn't carry them.
+// The zoom buttons sit above the chart, beside the channel controls. Under the chart, view toggles beyond the
+// channels: "Offensives per player" (shown while the Offensives channel is drawn: it as one row per caster instead of
+// the density strip) and "Every player's personals" (personals belong to no channel; otherwise they show for the
+// selected death's player). They are component state, like the zoom: a shared link doesn't carry them. Row
+// backgrounds are one shade with a separator under each row, so nothing changes shade while rows slide.
 //
 // Axis zoom: the mouse wheel, or a trackpad's two-finger scroll or pinch, over the track zooms the time axis around the
 // pointer, from the whole pull out to 10 s across the track in (scale.ts); + and - (keys and buttons) zoom around the
@@ -108,7 +110,7 @@ import { scrollForStart, visibleWindow } from "./pan";
 import { useLeavingRows, type DrawnRow } from "./row-presence";
 import { anchoredScroll, makeTimeScale, maxZoom, stepZoom, tickStepMs, PINCH_STEP_PX, WHEEL_STEP_PX, type TimeScale } from "./scale";
 import { useTrackGestures } from "./track-gestures";
-import { WholePullStrip } from "./whole-pull-strip";
+import { WholePullStrip, revealStrip } from "./whole-pull-strip";
 
 function useElementWidth(ref: React.RefObject<HTMLElement | null>): number {
   const [width, setWidth] = useState(0);
@@ -309,6 +311,18 @@ export default function TimelineChart(props: TimelineChartProps) {
     (steps: number) => zoomTo(stepZoom(zoomNow.current, steps, durationMs)),
     [zoomTo, durationMs],
   );
+  // The Zoom in button from the whole pull opens the whole-pull strip: once it has opened, it is scrolled into view if
+  // it isn't (`revealStrip`). The wheel, a pinch and the keys don't scroll the page: the pointer or focus is on the
+  // track, which would move under it.
+  const stripRef = useRef<HTMLDivElement>(null);
+  const zoomByButton = useCallback(
+    (steps: number) => {
+      const opening = zoomNow.current <= 1;
+      zoomBy(steps);
+      if (opening && zoomNow.current > 1) revealStrip(stripRef.current);
+    },
+    [zoomBy],
+  );
 
   // The wheel zooms around the pointer. It needs a listener that isn't passive (React's wheel handler is), so it can
   // keep the page from scrolling; sideways and shift + wheel are left to scroll the track. A trackpad pinch arrives as
@@ -457,7 +471,21 @@ export default function TimelineChart(props: TimelineChartProps) {
       onKeyDownCapture={settle}
       onWheelCapture={settle}
     >
-      <ChannelControls settings={settings} actions={channelActions} notes={notes} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <ChannelControls settings={settings} actions={channelActions} notes={notes} />
+        {/* Above the chart, so the whole-pull strip a zoom opens appears just below the button pressed. */}
+        <div role="group" aria-label="Time axis zoom" className="flex items-center gap-1">
+          <Button type="button" variant="secondary" size="sm" onClick={() => zoomBy(-1)} disabled={axisZoom <= 1}>
+            Zoom out
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => zoomByButton(1)} disabled={axisZoom >= top}>
+            Zoom in
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={() => zoomTo(1)} disabled={axisZoom <= 1}>
+            Whole pull
+          </Button>
+        </div>
+      </div>
       {baseLayout.rows.length === 0 && (
         <p className="m-0 text-xs text-mut" data-testid="no-channels">
           None of the channels turned on has anything on this pull. Pick a preset or turn more on in Channels.
@@ -465,6 +493,7 @@ export default function TimelineChart(props: TimelineChartProps) {
       )}
       <div className="overflow-x-auto">
         <WholePullStrip
+          ref={stripRef}
           model={baseModel}
           durationMs={durationMs}
           phases={phases}
@@ -553,20 +582,11 @@ export default function TimelineChart(props: TimelineChartProps) {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Time axis zoom" className="flex items-center gap-1">
-          <Button type="button" variant="secondary" size="sm" onClick={() => zoomBy(-1)} disabled={axisZoom <= 1}>
-            Zoom out
-          </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={() => zoomBy(1)} disabled={axisZoom >= top}>
-            Zoom in
-          </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={() => zoomTo(1)} disabled={axisZoom <= 1}>
-            Whole pull
-          </Button>
-        </div>
-        <ViewToggle pressed={offensiveByCaster} onChange={setOffensiveByCaster}>
-          Offensive per player
-        </ViewToggle>
+        {drawn.has("offensives") && (
+          <ViewToggle pressed={offensiveByCaster} onChange={setOffensiveByCaster}>
+            Offensives per player
+          </ViewToggle>
+        )}
         <ViewToggle pressed={allPersonals} onChange={setAllPersonals}>
           Every player&apos;s personals
         </ViewToggle>
@@ -639,17 +659,19 @@ function rowAttrs(row: DrawnRow, name: "data-row-channel" | "data-label-channel"
     : { [name]: row.id };
 }
 
-/** Each row's background under the SVG, alternating, the personal rows warn-tinted. */
+/**
+ * Each row's background under the SVG: one shade for every channel, a separator under each, the personal rows
+ * warn-tinted. Not alternating: an alternation by place would swap shades the moment a row above leaves, while the
+ * rows are still sliding, and the window blocks (`bg-s2`) would vanish on every other row.
+ */
 const RowBackgrounds = memo(function RowBackgrounds({ layout, rows }: { layout: ChartLayout; rows: readonly DrawnRow[] }) {
-  let shade = 0;
   return (
     <div aria-hidden className="absolute inset-0">
       {rows.map((row) => (
         <div
           key={row.id}
           className={cn(
-            "absolute inset-x-0 border-b border-line",
-            (row.leaving ? 0 : shade++) % 2 ? "bg-s2" : "bg-s1",
+            "absolute inset-x-0 border-b border-line bg-s1",
             ROW_MOTION,
             ENTER_FADE,
             row.leaving && "opacity-0",

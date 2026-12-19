@@ -262,7 +262,7 @@ test("the cooldown lanes draw each group, the toggles add rows, and nothing runs
   await expect(page.getByTestId("offensive-strip")).toBeVisible();
   expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(1);
 
-  await page.getByRole("button", { name: "Offensive per player" }).click();
+  await page.getByRole("button", { name: "Offensives per player" }).click();
   await expect(page.locator("[data-offensive-row]")).toHaveCount(
     new Set(
       body.cooldowns
@@ -551,8 +551,8 @@ test("budgets: first render, hover, click and step", { tag: "@budget" }, async (
 });
 
 /**
- * Zooms the axis in `steps` steps with the button (below the chart, so the page scrolls to it), then scrolls the
- * timeline back to its top once the whole-pull strip has opened above it.
+ * Zooms the axis in `steps` steps with the button (above the chart), then scrolls the strip to the window's top once it
+ * has opened, so the chart under it is in view.
  */
 async function zoomIn(page: import("@playwright/test").Page, steps: number) {
   const button = page.getByRole("button", { name: "Zoom in" });
@@ -629,4 +629,16 @@ test("the whole-pull strip shows while zoomed, and dragging its box moves the tr
   expect(await scroll()).toBe(0);
   await page.getByRole("button", { name: "Whole pull" }).click();
   await expect(strip).not.toHaveAttribute("data-shown");
+});
+
+test("Zoom in brings the whole-pull strip it opens into view", async ({ page }) => {
+  await open(page);
+  const button = page.getByRole("button", { name: "Zoom in" });
+  // The zoom buttons at the window's bottom edge: the strip opens below them, outside the window.
+  await button.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom - window.innerHeight + 2));
+  await button.click();
+  const strip = page.getByTestId("whole-pull-strip");
+  await expect(strip).toHaveAttribute("data-shown", "");
+  await expect(page.getByRole("slider", { name: /^Visible: / })).toBeInViewport({ ratio: 1 });
+  await expect(button).toBeInViewport();
 });

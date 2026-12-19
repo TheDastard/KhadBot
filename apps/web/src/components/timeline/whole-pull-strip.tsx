@@ -12,10 +12,14 @@
 // of the view, Page Up and Page Down a whole view, Home and End to the pull's ends (pan.ts, `stepView`). At the whole
 // pull the strip folds away (height and fade, with the chart's shared motion, motion.ts; not under reduced motion) and
 // is inert.
+//
+// The zoom buttons sit above the chart, so the strip opens just below the one pressed. When Zoom in opens it and it
+// still ends up outside the window (the buttons at the window's bottom edge), `revealStrip` scrolls it into view once
+// it has opened, by the least distance, smoothly unless the reader prefers reduced motion.
 
 "use client";
 
-import { memo, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { memo, useMemo, useRef, type KeyboardEvent, type PointerEvent, type Ref } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -23,7 +27,7 @@ import type { Phase } from "./chart-svg";
 import { useView, type ViewStore } from "./crosshair-store";
 import { densityBins, type TimelineModel } from "./markers";
 import { activityBins, failureTicks } from "./mechanics-channel";
-import { STRIP_MOTION } from "./motion";
+import { MOTION_MS, STRIP_MOTION, prefersReducedMotion } from "./motion";
 import { startCentredOn, stepView, visibleText } from "./pan";
 
 /** The strip's height and the funnel's under it, px. */
@@ -40,11 +44,32 @@ export interface WholePullStripProps {
   zoomed: boolean;
   /** Move the view to start at this time (the chart scrolls the track). */
   onMove: (startMs: number) => void;
+  ref?: Ref<HTMLDivElement>;
 }
 
-export function WholePullStrip({ model, durationMs, phases, view, zoomed, onMove }: WholePullStripProps) {
+/**
+ * Once the strip has opened (one motion, or at once under reduced motion), scrolls it into view if any of it is outside
+ * the window: by the least distance (`block: "nearest"`), smoothly unless the reader prefers reduced motion.
+ */
+export function revealStrip(el: HTMLElement | null): void {
+  if (!el || typeof window === "undefined") return;
+  const reduced = prefersReducedMotion();
+  window.setTimeout(
+    () => {
+      // The chart may be gone by then (a navigation, a test's teardown).
+      if (typeof window === "undefined" || !el.isConnected) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.top >= 0 && rect.bottom <= window.innerHeight) return;
+      el.scrollIntoView?.({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+    },
+    reduced ? 0 : MOTION_MS,
+  );
+}
+
+export function WholePullStrip({ model, durationMs, phases, view, zoomed, onMove, ref }: WholePullStripProps) {
   return (
     <div
+      ref={ref}
       data-testid="whole-pull-strip"
       data-shown={zoomed ? "" : undefined}
       inert={!zoomed}
@@ -68,7 +93,7 @@ export function WholePullStrip({ model, durationMs, phases, view, zoomed, onMove
   );
 }
 
-function StripTrack({ model, durationMs, phases, view, onMove }: Omit<WholePullStripProps, "zoomed">) {
+function StripTrack({ model, durationMs, phases, view, onMove }: Omit<WholePullStripProps, "zoomed" | "ref">) {
   const ref = useRef<HTMLDivElement>(null);
   // While a press is held: how far into the view the pointer grabbed it, ms.
   const grab = useRef<number | null>(null);

@@ -23,7 +23,6 @@ import { seriesHasData } from "./series";
 // ---------------------------------------------------------------------------
 
 export const H_PHASE = 30;
-export const H_MECH = 24;
 export const H_DEATH = 40;
 /** A stacked death lane's row, and the padding above and below its rows. */
 export const H_DEATH_ROW = 14;
@@ -161,9 +160,6 @@ export function layoutChannels(
   const ticks = top + personalRows * H_PLAYER_ROW;
   return { rows, personal: top, personalRows, ticks, total: ticks + H_TICKS };
 }
-
-/** The chart's height before it has data: the phases, eight mechanic rows, the deaths and the axis. */
-export const PLACEHOLDER_HEIGHT = H_PHASE + 8 * H_MECH + H_DEATH + H_TICKS;
 
 // ---------------------------------------------------------------------------
 // The menu's notes

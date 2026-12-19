@@ -5,7 +5,7 @@ import type { MechanicFacts } from "@/components/shared/mechanic-tip";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { buildTimeline } from "./markers";
-import { ENTER_FADE, MARKER_MOTION, ROW_MOTION, STRIP_MOTION, yOf } from "./motion";
+import { ENTER_FADE, MARKER_MOTION, MOTION_MS, ROW_MOTION, STRIP_MOTION, yOf } from "./motion";
 import type { PullTimelineData } from "./queries";
 import {
   CHANNELS_STORAGE_KEY,
@@ -481,11 +481,25 @@ describe("TimelineChart cooldown lanes", () => {
     expect(container.querySelectorAll("[data-band]").length).toBeLessThanOrEqual(1);
   });
 
+  it("offers the offensives toggle only while the Offensives channel is drawn", () => {
+    saveChannels(presetSettings("survival"));
+    draw();
+    expect(screen.queryByRole("button", { name: "Offensives per player" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Every player's personals" })).toBeTruthy();
+  });
+
+  it("shades every row alike, so a row leaving changes no other row's shade", () => {
+    const { container } = draw();
+    const backgrounds = [...container.querySelectorAll<HTMLElement>("[aria-hidden] > .border-b")];
+    expect(backgrounds.length).toBeGreaterThan(3);
+    expect(backgrounds.every((b) => b.classList.contains("bg-s1") && !b.classList.contains("bg-s2"))).toBe(true);
+  });
+
   it("folds offensives into the density strip until the toggle shows one row per caster", () => {
     draw();
     expect(cast(/^Recklessness/)).toBeNull();
     expect(screen.getByRole("img", { name: /^Offensive cooldowns active at once: at most 1/ })).toBeTruthy();
-    const toggle = screen.getByRole("button", { name: "Offensive per player" });
+    const toggle = screen.getByRole("button", { name: "Offensives per player" });
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
@@ -1302,5 +1316,61 @@ describe("TimelineChart pointer: crosshair, pan, brush and the whole-pull strip"
 
     fireEvent.click(screen.getByRole("button", { name: "Whole pull" }));
     expect(strip.hasAttribute("data-shown")).toBe(false);
+  });
+
+  describe("bringing the opened strip into view", () => {
+    const scrolled = vi.fn();
+    let originalMatch: typeof window.matchMedia;
+    beforeEach(() => {
+      vi.useFakeTimers();
+      scrolled.mockReset();
+      originalMatch = window.matchMedia;
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      window.matchMedia = originalMatch;
+    });
+    /** The strip, placed at `top` in the window (client px), with its scrollIntoView recorded. */
+    const place = (top: number) => {
+      const strip = screen.getByTestId("whole-pull-strip");
+      strip.getBoundingClientRect = () => ({ top, bottom: top + 46, left: 0, width: 1000, height: 46 }) as DOMRect;
+      strip.scrollIntoView = scrolled;
+      return strip;
+    };
+
+    it("scrolls by the least distance, once the strip has opened, when Zoom in opens it off-screen", () => {
+      draw();
+      place(window.innerHeight - 10);
+      zoomIn(1);
+      expect(scrolled).not.toHaveBeenCalled(); // still opening
+      act(() => vi.advanceTimersByTime(MOTION_MS));
+      expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: "nearest", behavior: "smooth" });
+      // Already open: a further zoom scrolls nothing.
+      zoomIn(1);
+      act(() => vi.advanceTimersByTime(MOTION_MS));
+      expect(scrolled).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves the page alone when the strip opens in view, or when a key opens it", () => {
+      const { vp } = draw();
+      place(100);
+      zoomIn(1);
+      act(() => vi.advanceTimersByTime(MOTION_MS));
+      fireEvent.click(screen.getByRole("button", { name: "Whole pull" }));
+      place(-200);
+      fireEvent.keyDown(screen.getByRole("group", { name: "Timeline markers" }), { key: "+" });
+      act(() => vi.advanceTimersByTime(MOTION_MS));
+      expect(vp.dataset.zoom).not.toBe("1");
+      expect(scrolled).not.toHaveBeenCalled();
+    });
+
+    it("jumps at once under reduced motion", () => {
+      window.matchMedia = ((query: string) => ({ matches: query.includes("reduce"), media: query })) as typeof window.matchMedia;
+      draw();
+      place(-200);
+      zoomIn(1);
+      act(() => vi.advanceTimersByTime(0));
+      expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: "nearest", behavior: "auto" });
+    });
   });
 });

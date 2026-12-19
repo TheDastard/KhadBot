@@ -31,8 +31,8 @@ import { buildTimeline } from "./markers";
 import { usePullTimeline } from "./queries";
 import { fitWindow, zoomWindowAround } from "./scale";
 
-// 320 px: the channel controls and the chart on the default Mechanics preset with eight mechanic rows
-// (PLACEHOLDER_HEIGHT in channel-layout.ts, 280 px), so the section doesn't jump when the chart arrives.
+// 320 px: about the channel controls and the chart on the default Mechanics preset for a pull with a failing mechanic
+// or two (channel-layout.ts gives each row's height), so the section jumps little when the chart arrives.
 const CHART_HEIGHT = 320;
 
 // The chart's code is fetched as soon as this module runs in the browser, in parallel with the timeline's data,

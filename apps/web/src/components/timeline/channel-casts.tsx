@@ -7,7 +7,7 @@
 //   most four rows (markers.ts); a raid-wide buff (Bloodlust and its kin) is a labelled band over its span. Casts the
 //   rows can't hold are not drawn: the label says "+N more · zoom in" and the marker list names them. A cast's row is a
 //   translateY (motion.ts), so a repack slides it to its new row.
-// - Offensives: a density strip (how many are active in each slice), or with the "Offensive per player" toggle one
+// - Offensives: a density strip (how many are active in each slice), or with the "Offensives per player" toggle one
 //   row per caster.
 // - Personals: one row per player shown (the selected death's player, or everyone with the toggle), below the
 //   channels, in a layer of their own so showing them moves nothing above; each row is a box that slides when the

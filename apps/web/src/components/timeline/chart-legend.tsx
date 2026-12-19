@@ -1,7 +1,7 @@
 // apps/web/src/components/timeline/chart-legend.tsx
 //
 // The chart's legend, one item per drawn channel's marks (and the selection's dimming), and the two-state buttons for
-// what the chart draws beyond the channels ("Offensive per player", "Every player's personals").
+// what the chart draws beyond the channels ("Offensives per player", "Every player's personals").
 
 "use client";
 
