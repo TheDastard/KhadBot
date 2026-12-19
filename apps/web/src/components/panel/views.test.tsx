@@ -21,6 +21,20 @@ vi.mock("@/components/pull/queries", () => ({
         { ref: "ev:A:1:death:4", name: "Gus", phase_id: null, mechanic_ids: ["waves"], t_ms: 90_000 },
         { ref: "ev:A:1:death:5", name: "Hal", phase_id: null, mechanic_ids: ["rage"], t_ms: 242_300 },
       ],
+      coverage_windows: [
+        { ref: "ev:A:1:win:rots:1", window_id: "rots", occurrence: 1, t_ms: 135_500, covered: true, defensive_cooldowns_active: [357170, 196718], ready_unused: [] },
+        { ref: "ev:A:1:win:rots:2", window_id: "rots", occurrence: 2, t_ms: 284_542, covered: false, defensive_cooldowns_active: [], ready_unused: [] },
+        {
+          ref: "ev:A:1:win:rots:3",
+          window_id: "rots",
+          occurrence: 3,
+          t_ms: 573_700,
+          covered: false,
+          defensive_cooldowns_active: [],
+          ready_unused: [{ player: "Novic", spell_id: 47788, spell_name: "Guardian Spirit", known_by: "cast" }],
+        },
+        { ref: "ev:A:1:win:other:1", window_id: "other", occurrence: 1, t_ms: 60_000, covered: true, defensive_cooldowns_active: [64843], ready_unused: [] },
+      ],
     },
   }),
   useReportAbilities: () => ({ data: { code: "A", abilities: [{ id: 1301007, name: "Unchecked Rage", icon: null }] } }),
@@ -335,6 +349,23 @@ describe("WindowView availability", () => {
     for (const name of ["Ready and not used", "On cooldown from a cast before", "To check"]) {
       expect(screen.queryByRole("region", { name })).toBeNull();
     }
+  });
+
+  it("lists the window's other occurrences with their active raid cooldowns", () => {
+    const spellNames = buildNames(ENCOUNTER, undefined, { 357170: "Time Dilation", 196718: "Darkness" });
+    renderIn(<WindowView record={WINDOW} evidenceRef={WINDOW.ref} code="A" fight={1} names={spellNames} />);
+    const others = screen.getByRole("region", { name: "Other occurrences" });
+    const rows = Array.from(others.querySelectorAll(".grid"), (r) => r.textContent ?? "");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain("1 · 2:15.5");
+    expect(rows[0]).toContain("Time Dilation, Darkness");
+    expect(rows[0]).toContain("Covered");
+    expect(rows[1]).toContain("3 · 9:33.7");
+    expect(rows[1]).toContain("None");
+    expect(rows[1]).toContain("1 ready");
+    expect(rows[1]).toContain("Missed");
+    expect(others.textContent).not.toContain("4:44.5");
+    expect(others.textContent).not.toContain("Spell 64843");
   });
 });
 

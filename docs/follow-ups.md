@@ -148,8 +148,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **No hosting platform chosen** for the API, the worker and the web app. Every hosted item in "Logs and
   observability" and the web app's "Not deployed" wait on it;
   `docs/hosting/observability.md` ("Open questions") lists the decisions due with it.
-- **Damage-window panel's other occurrences** don't show their active cooldowns yet; the timeline's `WindowMarker`
-  carries them as `defensive_cooldowns_active`.
 - **Unused Blizzard client.** Game art no longer uses Blizzard's Game Data API (`docs/game-art.md`). Review
   removing the `blizzard` package and its tests, `BlizzardConfig` and the `BLIZZARD_*` settings (`.env.example`,
   `docs/hosting/configuration.md`), its import-linter layer and `CLAUDE.md` mention, and the `blizzard` commit tag;

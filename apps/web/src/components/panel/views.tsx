@@ -671,17 +671,32 @@ export function WindowView({ record: w, evidenceRef, code, fight, names }: ViewP
         what="for it"
         code={code}
       />
-      {others.length ? (
-        <Muted>
-          Other occurrences:{" "}
-          {others
-            .map((o) => {
-              const ready = o.ready_unused?.length ?? 0;
-              return `${o.occurrence} (${formatClockTenths(o.t_ms)}) ${o.covered ? "covered" : "missed"}${ready ? `, ${ready} ready` : ""}`;
-            })
-            .join(" · ")}
-        </Muted>
-      ) : null}
+      <ListSection
+        title="Other occurrences"
+        count={others.length}
+        why="Raid cooldowns active on each, to compare with this one."
+        name="other-occurrences"
+      >
+        {others.map((o) => {
+          const ready = o.ready_unused?.length ?? 0;
+          return (
+            <ListRow key={o.ref} columns="auto minmax(0,1fr) auto">
+              <span className="text-mut whitespace-nowrap tabular-nums">
+                {o.occurrence} · {formatClockTenths(o.t_ms)}
+              </span>
+              <span className="min-w-0">
+                {o.defensive_cooldowns_active.length
+                  ? o.defensive_cooldowns_active.map((id) => names.spell(id)).join(", ")
+                  : "None"}
+              </span>
+              <span className="flex items-center justify-end gap-2 text-xs whitespace-nowrap text-mut">
+                {ready ? `${ready} ready` : null}
+                <Tag tone={o.covered ? "plain" : "bad"}>{o.covered ? "Covered" : "Missed"}</Tag>
+              </span>
+            </ListRow>
+          );
+        })}
+      </ListSection>
     </PanelLayout>
   );
 }
