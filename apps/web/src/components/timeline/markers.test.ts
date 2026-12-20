@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   abbreviate,
+  bandText,
   activeAt,
   assignDeathRows,
   buildTimeline,
@@ -330,6 +331,20 @@ describe("buildTimeline cast lanes", () => {
     expect(spells(model.offensive)).toEqual(["Recklessness"]);
     expect([...model.personals.keys()]).toEqual(["Mage", "Tank"]);
     expect(model.cooldowns.find((c) => c.spell === "Innervate")?.group).toBe("utility");
+  });
+
+  it("keeps every lust as its own band, and names how many a partial one reached", () => {
+    const data = lanes();
+    data.cooldowns.push(
+      cast({ t_ms: 400_000, spell_id: 264667, spell: "Primal Rage", caster: "Hunt", category: "offensive", target: "raid", end_ms: 440_000, reached: 1, ref: `${R}:cd:264667:1` }),
+    );
+    data.duration_ms = 600_000;
+    const bands = buildTimeline(data).bands;
+    expect(bands.map((b) => [b.spell, b.reached, bandText(b)])).toEqual([
+      ["Bloodlust", null, "Bloodlust"],
+      ["Primal Rage", 1, "Primal Rage · 1 player"],
+    ]);
+    expect(bands[1]!.label).toBe("Primal Rage · 1 player, Hunt, 6:40.0 to 7:20.0");
   });
 
   it("puts an offensive cast on another player (Power Infusion) with the raid buffs, not the offensives", () => {

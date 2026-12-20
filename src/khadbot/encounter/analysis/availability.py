@@ -234,7 +234,7 @@ class Availability:
             for entry in r.cooldowns:
                 if (cb := cooldown_builds.get(entry.spell_id)) is not None:
                     self.spells[entry.spell_id] = _Spell(entry, cb)
-        casts = [c for c in _casts(a, registries) if c.entry.spell_id in self.spells]
+        casts = [c for c in _casts(a, registries, actors) if c.entry.spell_id in self.spells]
         spans: dict[str, CastSpan] = cast_spans(a, registries, actors)
         self.uses: dict[tuple[int, int], list[_Use]] = {}
         for c in casts:

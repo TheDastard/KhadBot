@@ -189,8 +189,9 @@ class TestOffensiveRegistry:
 
     def test_default_values_come_from_game_data(self):
         reg = load_cooldowns("offensive")
-        assert len(reg.cooldowns) == 40
-        lust = {2825, 32182, 80353, 390386, 466904}  # Bloodlust, Heroism, Time Warp, Fury of the Aspects, Harrier's Cry
+        assert len(reg.cooldowns) == 41
+        # Bloodlust, Heroism, Time Warp, Fury of the Aspects, and the hunter's two: Harrier's Cry and the pet's Primal Rage
+        lust = {2825, 32182, 80353, 390386, 466904, 264667}
         assert set(reg.spell_ids(["raid"])) == lust
         assert reg.spell_ids(["external"]) == [10060]  # Power Infusion
         assert all(c.cooldown_s is not None for c in reg.cooldowns)

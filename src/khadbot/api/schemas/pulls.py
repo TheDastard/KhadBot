@@ -134,6 +134,12 @@ class CooldownMarker(BaseModel):
         description="The player an external or a battle resurrection was cast on, from the cast's target; null for "
         "other cooldowns or a cast with no target"
     )
+    reached: int | None = Field(
+        default=None,
+        description="For a raid-wide offensive (Bloodlust and its kin) whose buff reached fewer than half the pull's "
+        "players, how many it reached (most of the raid was Sated: a second lust for a battle-rezzed player); null "
+        "otherwise. A cast whose buff reached no one is not listed",
+    )
 
 
 class WindowMarker(BaseModel):

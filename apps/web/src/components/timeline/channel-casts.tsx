@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { CAST_PAD, H_CAST_ROW, H_PLAYER_ROW, H_STRIP, STRIP_BAR } from "./channel-layout";
 import { CastButton, FOCUS_RING, RING, packedText, pct, spanPct, useMarkerButton, type MarkerProps } from "./marker-button";
 import type { MarkerActions } from "./marker-store";
-import type { CastLane, CooldownMark, OffensiveDensity, TimelineModel } from "./markers";
+import { bandText, type CastLane, type CooldownMark, type OffensiveDensity, type TimelineModel } from "./markers";
 import { ENTER_FADE, MARKER_MOTION, ROW_MOTION, atY } from "./motion";
 import type { TimeScale } from "./scale";
 
@@ -70,7 +70,7 @@ export function moreText(hidden: number): string | null {
   return hidden > 0 ? `+${hidden} more · zoom in` : null;
 }
 
-/** A raid buff's button: the spell's name over the band's span. */
+/** A raid buff's button: the spell's name over the band's span (and, for a partial lust, how many it reached). */
 const BandButton = memo(function BandButton({ m, top, scale, actions }: MarkerProps<CooldownMark>) {
   const { selected, button } = useMarkerButton(m, actions, "cooldown");
   return (
@@ -78,7 +78,7 @@ const BandButton = memo(function BandButton({ m, top, scale, actions }: MarkerPr
       {...button}
       data-group="band"
       data-row={m.row}
-      data-text={m.spell}
+      data-text={bandText(m)}
       className={cn(
         "pointer-events-auto absolute flex h-4 items-center overflow-visible whitespace-nowrap rounded-sm border-0 bg-acc/15 px-1.5 py-0",
         MARKER_MOTION,

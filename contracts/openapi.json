@@ -718,6 +718,18 @@
             "description": "ms from fight start when the cast's effect ended: its aura's removal (on the caster for a personal, the recipient for an external, the last one for a raid cooldown), else the cast plus the cooldown file's duration, else null",
             "title": "End Ms"
           },
+          "reached": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a raid-wide offensive (Bloodlust and its kin) whose buff reached fewer than half the pull's players, how many it reached (most of the raid was Sated: a second lust for a battle-rezzed player); null otherwise. A cast whose buff reached no one is not listed",
+            "title": "Reached"
+          },
           "recipient": {
             "anyOf": [
               {

@@ -111,6 +111,8 @@ export interface CooldownMark extends MarkerBase {
   hasEnd: boolean;
   /** The player an external, a buff or a battle rez landed on. */
   recipient: string | null;
+  /** A partial lust's players: a raid-wide buff that reached under half the raid (the payload's `reached`). */
+  reached: number | null;
   /**
    * The row within its lane: packed for the cast lanes (-1: past `MAX_CAST_ROWS`, not drawn); the caster's for
    * offensive casts; 0 in a player's personal row.
@@ -493,13 +495,18 @@ export function castText(c: Pick<CooldownMark, "group" | "caster" | "recipient" 
   return onOther && c.recipient && c.recipient !== c.caster ? `${c.caster} → ${c.recipient}` : c.caster;
 }
 
+/** A raid-wide buff's name on its band, with how many players it reached when that was only a few. */
+export function bandText(c: Pick<CooldownMark, "spell" | "reached">): string {
+  return c.reached ? `${c.spell} · ${countText(c.reached, "player")}` : c.spell;
+}
+
 /**
  * Where a packed cast's drawing ends, ms: the icon, tail and label after them; for a raid-wide buff, its band or its
  * name drawn on it, whichever is longer.
  */
 export function castExtentEnd(c: CooldownMark, durationMs: number, zoom = 1): number {
   const perPx = msPerPx(durationMs, zoom);
-  if (c.group === "band") return c.tMs + Math.max(c.endMs - c.tMs, labelPx(c.spell) * perPx);
+  if (c.group === "band") return c.tMs + Math.max(c.endMs - c.tMs, labelPx(bandText(c)) * perPx);
   const tail = Math.max(c.endMs, c.tMs + CAST_ICON_PX * perPx);
   return tail + labelPx(castText(c)) * perPx;
 }
@@ -541,6 +548,8 @@ function castMark(c: CastIn, group: CastGroup, useN: number, useOf: number): Coo
   const on = !!c.recipient && c.recipient !== c.caster;
   const who = on ? `${c.caster} on ${c.recipient}` : c.caster;
   const until = hasEnd ? ` to ${formatClockTenths(endMs)}` : "";
+  const reached = c.reached ?? null;
+  const spell = bandText({ spell: c.spell, reached });
   return {
     id: c.ref,
     lane: "cooldown",
@@ -554,12 +563,13 @@ function castMark(c: CastIn, group: CastGroup, useN: number, useOf: number): Coo
     caster: c.caster,
     category: c.category,
     recipient: c.recipient,
+    reached,
     row: 0,
     showText: true,
     useN,
     useOf,
-    label: `${c.spell}, ${who}, ${formatClockTenths(c.t_ms)}${until}`,
-    listText: `${c.spell}, ${on ? `${c.caster} → ${c.recipient}` : c.caster}`,
+    label: `${spell}, ${who}, ${formatClockTenths(c.t_ms)}${until}`,
+    listText: `${spell}, ${on ? `${c.caster} → ${c.recipient}` : c.caster}`,
   };
 }
 

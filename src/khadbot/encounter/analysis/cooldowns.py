@@ -12,6 +12,13 @@ A cooldown whose aura has its own spell ID (registry ``aura_spell_ids``) gets in
 
 WarcraftLogs logs some casts on another player twice: once on the target and, a few milliseconds later, once on the
 caster (Power Infusion). ``_casts`` drops that echo, so each use counts once and keeps the row that names its target.
+A pet's cast (Primal Rage) is its owner's.
+
+A raid-wide offensive (Bloodlust and its kin) cast while the raid is Sated gives its buff to no one: the game logs the
+cast and nothing else. ``_casts`` drops such a cast, so it is no use anywhere (digest, availability, timeline). A
+second lust that reaches only players who missed the first (a battle-rezzed player) reached someone and stays. The
+rule needs the offensive Buffs data: a pull with no offensive aura row at all was fetched without it (the recorded
+fixtures' pinned filters), and keeps every cast.
 
 ``cast_spans`` gives the pull timeline what ``CooldownUse`` leaves out (who a cast landed on and when its effect
 ended). It is computed at request time and never feeds the digest or the analyst.
@@ -46,6 +53,9 @@ AURA_MATCH_MS = 1_000
 # cast's echo, not a use. Power Infusion's echo lands 0 to 60 ms after its target row in the recordings; a second is
 # well under any cooldown's recast time. A self-cast logs one row, so it is never taken for an echo.
 ECHO_MS = 1_000
+# A raid-wide offensive whose buff reached fewer than this share of the pull's players is a partial lust: most of the
+# raid was Sated, and the timeline says how many it reached.
+PARTIAL_REACH = 0.5
 # A logged aura end lands within a few tens of milliseconds of its last apply, stack or refresh plus its duration
 # (Divine Hymn's 15 s buff in the recordings: 15.00 to 15.04 s). A second keeps a late remove from reading as an
 # unlogged end, and stays well under any aura's duration.
@@ -151,13 +161,45 @@ class _Cast(NamedTuple):
     phase_id: str | None
 
 
-def _casts(a: Annotated, registries: Sequence[CooldownRegistry]) -> list[_Cast]:
+def _raid_offensive_reach(a: Annotated, registries: Sequence[CooldownRegistry]) -> dict[int, list[AuraInterval]] | None:
+    """
+    The aura intervals of each raid-wide offensive, by spell ID; None when the pull has no offensive aura row at all,
+    so its offensive Buffs data was never fetched and no cast can be judged.
+    """
+    offensive = [r for r in registries if r.category == "offensive"]
+    if not offensive:
+        return None
+    every = {aura: spell for r in offensive for aura, spell in r.aura_ids().items()}
+    rows = a.frame.filter(
+        type_is("applybuff", "applybuffstack", "refreshbuff", "removebuff")
+        & pl.col("target_friendly")
+        & pl.col("ability_id").is_in(list(every))
+    )
+    if rows.is_empty():
+        return None
+    raid = {aura: spell for r in offensive for aura, spell in r.aura_ids(["raid"]).items()}
+    durations = {aura: ms for r in offensive for aura, ms in r.aura_durations_ms(["raid"]).items()}
+    out: dict[int, list[AuraInterval]] = {}
+    for i in aura_intervals(rows, raid, a.pull.duration_ms, durations):
+        out.setdefault(i.spell_id, []).append(i)
+    return out
+
+
+def _reached(intervals: Sequence[AuraInterval], t_ms: int) -> set[int]:
+    """The players whose interval of a cast's aura starts at the cast or up to ``AURA_MATCH_MS`` after it."""
+    return {i.target_id for i in intervals if t_ms <= i.start_ms <= t_ms + AURA_MATCH_MS}
+
+
+def _casts(a: Annotated, registries: Sequence[CooldownRegistry], actors: Sequence[Actor]) -> list[_Cast]:
     """
     Friendly cast rows of the registries' entries in ``seq`` order, each with its ref (numbered per spell), without
-    echoes: a row whose target is its caster, up to ``ECHO_MS`` after a kept row of the same spell by the same
-    caster on another target.
+    echoes (a row whose target is its caster, up to ``ECHO_MS`` after a kept row of the same spell by the same
+    caster on another target) and without raid-wide offensives whose buff reached no one (``_raid_offensive_reach``).
+    A pet's row is its owner's cast.
     """
     entries = {cast: (c, r.category) for r in registries for cast, c in r.cast_ids().items()}
+    owners = {x.actor_id: x.owner_id for x in actors if x.kind == "pet" and x.owner_id is not None}
+    reach = _raid_offensive_reach(a, registries)
     rows = (
         a.frame.filter(type_is("cast") & pl.col("source_friendly") & pl.col("ability_id").is_in(list(entries)))
         .sort("seq")
@@ -169,6 +211,14 @@ def _casts(a: Annotated, registries: Sequence[CooldownRegistry]) -> list[_Cast]:
     out = []
     for t, logged, source, target, phase in rows:
         entry, category = entries[logged]
+        source = owners.get(source, source)
+        if (
+            reach is not None
+            and category == "offensive"
+            and entry.target == "raid"
+            and not _reached(reach.get(entry.spell_id, []), t)
+        ):
+            continue  # cast while the raid was Sated: its buff reached no one
         key = (entry.spell_id, source)
         if target == source and key in on_other and t - on_other[key] <= ECHO_MS:
             continue
@@ -197,7 +247,7 @@ def cooldown_uses(a: Annotated, registries: Sequence[CooldownRegistry], actors: 
             t_ms=c.t_ms,
             phase_id=c.phase_id,
         )
-        for c in _casts(a, registries)
+        for c in _casts(a, registries, actors)
     ]
 
 
@@ -208,6 +258,7 @@ class CastSpan(NamedTuple):
     role: UtilityRole | None  # the utility entry's, else None
     end_ms: int | None  # when the effect ended; None when neither an aura nor the registry says
     recipient: str | None  # the player an external (or a resurrect) was cast on
+    reached: int | None = None  # a partial lust's players (``PARTIAL_REACH``), else None
 
 
 def cast_spans(a: Annotated, registries: Sequence[CooldownRegistry], actors: list[Actor]) -> dict[str, CastSpan]:
@@ -218,7 +269,9 @@ def cast_spans(a: Annotated, registries: Sequence[CooldownRegistry], actors: lis
     up to ``AURA_MATCH_MS`` after it, on the caster for ``personal`` cooldowns, on the cast's target for ``external``
     ones and the latest end among every such interval otherwise. With no aura it is the cast plus the registry's
     ``duration_s`` (capped at the pull's end), else None. ``recipient`` is the cast row's target player for
-    ``external`` cooldowns and ``resurrect`` utilities, None when the row names no target.
+    ``external`` cooldowns and ``resurrect`` utilities, None when the row names no target. ``reached`` is how many
+    players a raid-wide offensive's buff reached, given only when that is under ``PARTIAL_REACH`` of the pull's
+    players (a lust that reached only those who missed the first, such as a battle-rezzed player).
     """
     names = {x.actor_id: x.name for x in actors}
     auras = {aura: spell for r in registries for aura, spell in r.aura_ids().items()}
@@ -228,7 +281,8 @@ def cast_spans(a: Annotated, registries: Sequence[CooldownRegistry], actors: lis
         by_spell.setdefault(i.spell_id, []).append(i)
 
     out = {}
-    for c in _casts(a, registries):
+    raid_size = len(a.pull.friendly_player_ids)
+    for c in _casts(a, registries, actors):
         entry = c.entry
         target = c.target_id if c.target_id is not None and c.target_id >= 0 else None
         on = {"personal": c.source_id, "external": target}.get(entry.target)
@@ -247,7 +301,11 @@ def cast_spans(a: Annotated, registries: Sequence[CooldownRegistry], actors: lis
             end_ms = None
         named = entry.target == "external" or entry.role == "resurrect"
         recipient = names.get(target, f"actor-{target}") if named and target is not None else None
-        out[c.ref] = CastSpan(entry.target, entry.role, end_ms, recipient)
+        reached = None
+        if c.category == "offensive" and entry.target == "raid" and started:
+            n = len({i.target_id for i in started})
+            reached = n if n < raid_size * PARTIAL_REACH else None
+        out[c.ref] = CastSpan(entry.target, entry.role, end_ms, recipient, reached)
     return out
 
 

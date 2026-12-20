@@ -289,6 +289,7 @@ def timeline(r: PullRecords, registries: Sequence[CooldownRegistry], friendly: F
                 role=spans[c.ref].role,
                 end_ms=spans[c.ref].end_ms,
                 recipient=spans[c.ref].recipient,
+                reached=spans[c.ref].reached,
             )
             for c in r.cooldowns
         ],

@@ -200,7 +200,7 @@ write is logged and the read still succeeds. Without a records store (tests, `bu
 |---|---|---|
 | `DeathRecord` per player death (`death:<n>`) | `deaths` | killing blow and its killer (the death row's `killerID`, none when WCL gives -1), overkill, time to die, damage taken, healing and self-damage in the last 10 s, top 5 hits, mechanics involved, defensives active |
 | `MechanicStat` per mechanic (`mech:<id>`) | `mechanics` | hits, clusters, failures, failures by player, damage, deaths whose window it was in, blame states; the ref also resolves to the encounter file's description and per-cluster rows |
-| `CooldownUse` per cast (`cd:<spell>:<n>`) | `cooldowns` | category (defensive, offensive, utility), caster, time, phase |
+| `CooldownUse` per cast (`cd:<spell>:<n>`) | `cooldowns` | category (defensive, offensive, utility), caster (a pet's cast is its owner's), time, phase. A raid-wide offensive (Bloodlust and its kin) whose buff reached no one, cast while the raid was Sated, is no use and has no record; a pull with no offensive aura row (fetched without offensive Buffs) keeps every cast |
 | `WindowCoverage` per window occurrence (`win:<id>:<n>`) | `cooldowns` | defensive raid cooldowns active at the first hit, the encounter file's expected count, covered or not, late ones; defensive file only |
 | `FriendlyDamage` | `friendly_damage` | damage from the raid's own abilities by class, self-inflicted damage per player, unclassified abilities |
 | `AggroSummary` per boss NPC | `aggro` | melee swings by target (top 3), taunts landed |

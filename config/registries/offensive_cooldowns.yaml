@@ -19,6 +19,8 @@
 # checks it in game; analysis lists used, unverified cooldowns as digest anomalies.
 #
 # target: personal (only the caster), external (one chosen ally), raid (an area or the whole raid).
+# Primal Rage (264667) is the hunter pet's Bloodlust: the logs name the pet as its caster, and analysis credits the
+# cast to its owner.
 #
 # `cast_spell_ids` lists the spells the logs show a cooldown's cast under when they differ from its
 # player spell `spell_id`; the Buffs filter then uses them in place of `spell_id`. `aura_spell_ids`
@@ -132,6 +134,13 @@ cooldowns:
     verified: false
   - spell_id: 466904
     name: Harrier's Cry
+    class: Hunter
+    target: raid
+    cooldown_s: 360.0
+    duration_s: 40.0
+    verified: false
+  - spell_id: 264667
+    name: Primal Rage
     class: Hunter
     target: raid
     cooldown_s: 360.0

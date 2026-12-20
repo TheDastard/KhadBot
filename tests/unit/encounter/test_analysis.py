@@ -26,7 +26,7 @@ from khadbot.encounter.analysis.friendly_damage import friendly_damage
 from khadbot.encounter.analysis.mechanics import mechanic_clusters, mechanic_stats, unplaced_mechanics
 from khadbot.encounter.annotate import annotate, annotate_pull
 from khadbot.encounter.config_files import parse_cooldowns, parse_encounter, parse_friendly_damage
-from khadbot.encounter.models import FriendlyDamage
+from khadbot.encounter.models import Actor, FriendlyDamage
 
 ACTORS = make_actors()
 
@@ -711,6 +711,77 @@ class TestCastSpans:
         totem, guardian = spans["ev:SYNTH01:1:cd:900301:1"], spans["ev:SYNTH01:1:cd:900302:1"]
         assert (totem.target, totem.end_ms, totem.recipient) == ("raid", 26_050, None)
         assert (guardian.target, guardian.end_ms, guardian.recipient) == ("external", 44_050, "Tankyboi")
+
+
+class TestRaidOffensives:
+    """Bloodlust and its kin: a cast on a Sated raid reached no one and is no use; a pet's cast is its owner's."""
+
+    OFFENSIVE = {
+        "category": "offensive",
+        "cooldowns": [
+            {"spell_id": 80, "name": "Lust", "class": "Shaman", "target": "raid", "duration_s": 40},
+            {"spell_id": 81, "name": "Rage", "class": "Hunter", "target": "raid", "duration_s": 40},
+            {"spell_id": 90, "name": "Wrath", "class": "Paladin", "target": "personal", "duration_s": 20},
+        ],
+    }
+    PET = 50
+    ACTORS = [
+        *ACTORS,
+        Actor(actor_id=50, name="Spot", kind="pet", wcl_type="Pet", sub_type=None, owner_id=4, game_id=None),
+    ]
+
+    @staticmethod
+    def _cast(t, source, spell):
+        return {
+            "t_ms": t,
+            "type": "cast",
+            "source_id": source,
+            "target_id": -1,
+            "ability_id": spell,
+            "source_friendly": True,
+        }
+
+    @staticmethod
+    def _buff(t, target, spell, typ="applybuff"):
+        return {"t_ms": t, "type": typ, "source_id": 1, "target_id": target, "ability_id": spell}
+
+    def _uses(self, rows):
+        a = annotate(make_pull(), make_events(sorted(rows, key=lambda r: r["t_ms"])), None, self.ACTORS)
+        registries = [parse_cooldowns(self.OFFENSIVE, "offensive")]
+        uses = cooldown_uses(a, registries, self.ACTORS)
+        spans = cast_spans(a, registries, self.ACTORS)
+        assert list(spans) == [u.ref for u in uses]
+        return uses, spans
+
+    def test_a_cast_on_a_sated_raid_is_no_use(self):
+        rows = [self._cast(1_000, 2, 80), *(self._buff(1_010, p, 80) for p in (1, 2, 3, 4, 5))]
+        rows += [self._cast(1_400, 3, 81)]  # pressed after the first: everyone is Sated, no buff
+        uses, spans = self._uses(rows)
+        assert [(u.spell_name, u.caster, u.t_ms) for u in uses] == [("Lust", "Healer", 1_000)]
+        assert spans[uses[0].ref].reached is None  # the whole raid: nothing to say
+
+    def test_a_second_cast_for_a_rezzed_player_stays_and_says_how_many(self):
+        rows = [self._cast(1_000, 2, 80), *(self._buff(1_010, p, 80) for p in (1, 2, 3, 5))]
+        rows += [self._cast(30_000, 3, 81), self._buff(30_005, 4, 81)]  # only the player who missed the first
+        uses, spans = self._uses(rows)
+        assert [u.spell_name for u in uses] == ["Lust", "Rage"]
+        assert [spans[u.ref].reached for u in uses] == [None, 1]
+
+    def test_a_pull_without_offensive_buffs_keeps_every_cast(self):
+        # The recorded fixtures' pinned filters fetched no offensive Buffs: no cast can be judged.
+        uses, spans = self._uses([self._cast(1_000, 2, 80), self._cast(1_400, 3, 81)])
+        assert [u.spell_name for u in uses] == ["Lust", "Rage"]
+        assert [spans[u.ref].end_ms for u in uses] == [41_000, 41_400]
+
+    def test_any_offensive_aura_shows_the_data_was_fetched(self):
+        rows = [self._cast(1_000, 2, 80), self._buff(500, 3, 90), self._buff(9_000, 3, 90, "removebuff")]
+        uses, _ = self._uses(rows)
+        assert uses == []
+
+    def test_a_pets_cast_is_its_owners(self):
+        rows = [self._cast(2_000, self.PET, 81), *(self._buff(2_010, p, 81) for p in (1, 2, 3, 4, 5))]
+        (use,), _ = self._uses(rows)
+        assert (use.caster, use.spell_name) == ("Beta", "Rage")
 
 
 class TestAuraIntervals:

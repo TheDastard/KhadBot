@@ -222,7 +222,7 @@ def test_timeline_markers_come_from_the_records(dataset, client):
         assert all(d["applied_ms"] is None or d["applied_ms"] <= d["t_ms"] for d in got["dispels"])
         assert [(c["ref"], c["category"]) for c in got["cooldowns"]] == [(c.ref, c.category) for c in r.cooldowns]
         spans = cast_spans(r.annotated, dataset.ctx.data.cooldown_registries(), r.actors)
-        assert [(c["target"], c["role"], c["end_ms"], c["recipient"]) for c in got["cooldowns"]] == [
+        assert [(c["target"], c["role"], c["end_ms"], c["recipient"], c["reached"]) for c in got["cooldowns"]] == [
             tuple(spans[c.ref]) for c in r.cooldowns
         ]
         assert all(c["end_ms"] is None or c["end_ms"] >= c["t_ms"] for c in got["cooldowns"])

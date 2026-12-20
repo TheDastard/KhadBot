@@ -6298,6 +6298,24 @@ spells:
   replaced_by: []
   baseline_spec_ids: null
   modifiers: []
+- spell_id: 264667
+  name: Primal Rage
+  category: offensive
+  class: Hunter
+  cooldown_ms: 360000
+  charge_cooldown_ms: 0
+  charges: 1
+  hasted: false
+  talents: []
+  replaced_by: []
+  baseline_spec_ids: null
+  modifiers:
+  - spell_id: 272651
+    name: Command Pet
+    source: baseline
+    via: description
+    kind: other
+    proc: true
 - spell_id: 264735
   name: Survival of the Fittest
   category: defensive
