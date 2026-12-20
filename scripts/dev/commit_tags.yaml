@@ -249,6 +249,9 @@ tags:
           - config/registries/art_files.yaml
           - config/registries/boss_art.yaml
           - scripts/data/build_art_manifest.py
+          - src/khadbot/api/floors.py
+          - tests/unit/api/test_floors.py
+          - config/registries/floors.yaml
           - tests/unit/scripts/data/test_build_art_manifest.py
           - scripts/data/upload_art.py
           - tests/unit/scripts/data/test_upload_art.py

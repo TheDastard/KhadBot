@@ -290,6 +290,14 @@ an ID no build has a file for. It holds IDs only; the images never go in git. `k
 loads it and fails at load on a malformed file; the same module defines the blob keys converted files go under
 (`art/files/<fdid>.png`) and the index of uploaded files (`art/index.json`).
 
+The same script writes the floor registry, `config/registries/floors.yaml`: for each floor (`UiMap`) of the raids with
+encounter files, its world bounds, the 12 file IDs of its world map art and the file IDs of the minimap textures under
+the bounds ([wcl/positions.md](wcl/positions.md), "Map coordinates and floor art"). `khadbot.api.floors.load_floors`
+loads it, the API app loads it at startup, and a floor without bounds or a minimap tile outside them fails the load.
+Floors are found by the raid's name; Nymrissa Wavecaller's floor, "The Tidebound Grotto" (`UiMap` 2632), has another
+name and is listed by ID in the script. The converted images are uploaded like the rest (`upload_art.py`) once the
+replay needs them.
+
 ### Source
 
 wago.tools publishes the client's tables and files and documents its API at https://wago.tools/apis:

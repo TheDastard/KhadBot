@@ -169,6 +169,12 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Web dashboard
 
+- **Floors without recorded positions.** `config/registries/floors.yaml` has every floor of the Venomous Abyss and the
+  Worldcore, but the recordings hold position samples on `UiMap` 2610 and 2632 only, so the other floors' bounds are
+  untested against samples (`tests/unit/api/test_floors.py`). Record a pull on each floor, and check whether a
+  Worldcore boss is fought on a floor named differently from the raid (the Venomous Abyss's first boss is:
+  `EXTRA_FLOORS` in `scripts/data/build_art_manifest.py`).
+
 - **Phone layouts.** The 390-wide artboards: rail selector, panel as bottom sheet, account sheet, phone sizes,
   phone-width Playwright and axe runs.
 - **Not deployed.** Add the web app as its own service with the deploy pipeline (`NEXT_PUBLIC_API_BASE` per

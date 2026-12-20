@@ -52,6 +52,7 @@ from khadbot.api.art import router as art_router
 from khadbot.api.art_files import ArtFiles, load_art_files
 from khadbot.api.boss_art import BossArt, load_boss_art
 from khadbot.api.deps import ReportDirectory
+from khadbot.api.floors import Floors, load_floors
 from khadbot.api.names import router as names_router
 from khadbot.api.night import SqlSource
 from khadbot.api.raids.encounters import router as encounters_router
@@ -86,6 +87,7 @@ def create_app(
     budget: BudgetManager | None = None,
     boss_art: Mapping[int, BossArt] | None = None,
     art_files: ArtFiles | None = None,
+    floors: Floors | None = None,
 ) -> FastAPI:
     """
     The dashboard API over ``data`` and ``findings``.
@@ -111,7 +113,8 @@ def create_app(
     The game art routes (``api/art.py``) are always mounted. ``boss_art`` is the registry (default
     ``config/registries/boss_art.yaml``) and ``art_files`` the art manifest (default
     ``config/registries/art_files.yaml``), both loaded here so a malformed file stops the app; the images themselves
-    are read from ``blobs``.
+    are read from ``blobs``. ``floors`` is the floor registry (default ``config/registries/floors.yaml``), loaded
+    here too so a malformed file stops the app.
 
     Raises:
         ValueError: ``jobs``, ``reports`` or ``budget`` without ``auth``: only the hosted API has users to own them.
@@ -158,6 +161,7 @@ def create_app(
     )
     app.state.directory = reports
     app.state.art = art
+    app.state.floors = floors if floors is not None else load_floors()
     if budget is not None:
         app.state.budget = budget
     if auth is None:
