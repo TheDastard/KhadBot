@@ -53,6 +53,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   cooldowns used away from their assignment need raid-plan assignments; offensives cast in intermissions, when
   nothing can be hit, need the encounter files to say which phases have no target; cooldown reductions from other
   players' spells show in no build of the caster.
+- **Coverage of long damage windows** (`analysis/cooldowns.py` `window_coverage`): `covered` is judged at the first
+  hit only, and a raid cooldown started before the last hit counts as late. Kith'ix's Eightfold Eclipse spans six
+  hits over 43 s, so the later eclipses go ungraded and cooldowns aimed at them read as late (Mythic kill: two
+  at +8.5 and +10.4 s, at the second eclipse). Judge coverage tick by tick for such windows.
 - **Utility auras aren't fetched.** Ally auras need a third Buffs filter, enemy ones an Enemies Debuffs request
   whose cost no fixture has measured. Add when an analysis needs durations or who was stunned.
 - **The analyst can't reach most cooldown casts.** A 10-minute pull casts about 320 cooldowns; the digest shows 46

@@ -578,12 +578,15 @@ mechanics:
 damage_windows:
   - id: eightfold_eclipse
     name: Eightfold Eclipse
-    # Stage Two raid-wide hit as each eclipse forms, about 8.6 s apart; the eighth wipes the raid. The kill
-    # saw six. expected_defensive_cooldowns is a guess (see its follow-ups). Mythic kill: six as well,
-    # 8.6 to 8.7 s apart from 254.8 s.
+    # Stage Two raid-wide hit as each eclipse forms, 8.6 to 8.7 s apart; the eighth wipes the raid. One
+    # occurrence runs from the first eclipse to the last, like last_light: a 10 s gap keeps the eclipses
+    # together, and there is one Stage Two per pull. Each kill gives one, six eclipses, Heroic 247.3 to
+    # 290.5 s and Mythic 254.7 to 297.9 s; no wipe reached Stage Two. Coverage is judged at the first
+    # eclipse only, so expected_defensive_cooldowns says how many raid cooldowns the first hit needs; the
+    # value is a guess (see its follow-ups), and the later eclipses go ungraded.
     difficulties: [heroic, mythic]
     ability_ids: [1305876]
-    cluster_window_ms: 2000
+    cluster_window_ms: 10000
     expected_defensive_cooldowns: 1
 
 burn_windows:

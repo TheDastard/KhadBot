@@ -90,7 +90,7 @@ kill) and eleven Mythic pulls of one raid (one kill).
 - **Suffocation double counts** an unhealed Abyssal Grasp (9 of 21). Heroic Stage Two rests on one pull: Null Gate
   rules and Nullify's lethal stack (4 to 6 by guide) are unconfirmed; Hatch, Mindsting and Dark Frenzy never appear.
 - **Need a source**: Blood of the Old Ones (1308670, 6 killing blows), Nightfall's stack limit, and Eightfold
-  Eclipse's `expected_defensive_cooldowns: 1`; Eclipse Fragment soaks need a raid plan.
+  Eclipse's `expected_defensive_cooldowns: 1` at the first eclipse; Eclipse Fragment soaks need a raid plan.
 
 ## Nek'zali the Soulcoiler (3470), Heroic, Normal, Mythic
 
