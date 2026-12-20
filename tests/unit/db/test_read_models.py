@@ -208,6 +208,27 @@ def test_report_row_keeps_only_well_typed_values(meta, title, start, fetched_wit
     assert (row.title, row.start_time_ms, row.fetched_with, row.fetched_at) == (title, start, fetched_with, at)
 
 
+@pytest.mark.parametrize(
+    ("meta", "guild_id", "guild_name", "visibility"),
+    [
+        (
+            {"guild": {"id": 4242, "name": "Example Guild"}, "visibility": "public"},
+            4242,
+            "Example Guild",
+            "public",
+        ),
+        ({"guild": None, "visibility": "unlisted"}, None, None, "unlisted"),  # a personal log has no guild
+        ({}, None, None, None),  # cached before the report query asked for them
+        ({"guild": {"id": "4242", "name": 7}, "visibility": 1}, None, None, None),
+        ({"guild": {"id": True}, "visibility": None}, None, None, None),
+        ({"guild": [4242]}, None, None, None),
+    ],
+)
+def test_report_row_takes_the_guild_and_visibility(meta, guild_id, guild_name, visibility):
+    row = report_row("ABC", meta)
+    assert (row.guild_id, row.guild_name, row.visibility) == (guild_id, guild_name, visibility)
+
+
 # ===========================================================================
 # Row types and the migration
 # ===========================================================================

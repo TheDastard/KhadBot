@@ -129,7 +129,7 @@ The `usage` table (migrations `0008_usage.sql` and `0012_usage_wcl_runs.sql`) re
 
 | Column | Meaning |
 |---|---|
-| `at`, `user_id`, `guild_id`, `report_code`, `job_id` | When, and who it was for. The guild is `reports.guild_id`, read at insert time; it is null until something fills that column. |
+| `at`, `user_id`, `guild_id`, `report_code`, `job_id` | When, and who it was for. The guild is `reports.guild_id` (from the report's metadata), read at insert time; it is null for a personal log and for a report whose metadata was cached before the report query asked for the guild. |
 | `kind` | `wcl` or `llm`. |
 | `run` | `wcl` rows with a job: which run of the job spent the points (the job's `attempts` after that run began). |
 | `wcl_points` | `wcl` rows: the points the ingest job measured. |

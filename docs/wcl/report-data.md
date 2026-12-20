@@ -3,16 +3,18 @@
 ## Report metadata (`report.fights`, `report.masterData`)
 
 `GET_REPORT_META` (`encounter/ingest/wcl_queries.py`, operation `GetReportMeta`) reads a report's fights, actors,
-abilities (with each ability's `icon`, `docs/game-art.md`) and phase names. It uses no `[Database Points]` field;
-on the new limits it is user-eligible report data.
+abilities (with each ability's `icon`, `docs/game-art.md`) and phase names, and its `visibility` and
+`guild { id name }` (schema in `search.md`; `guild` is null for a personal log). The process job copies those two
+into the `reports` read model, where the per-guild budget allowance and the usage ledger read the guild. It uses no
+`[Database Points]` field; on the new limits it is user-eligible report data.
 
 - **Who sends it.** Ingest, once per report; the report lookup (`GET /v1/lookup/report`, `api/raids/lookup.py`),
   on the signed-in user's token when they have one, else the app's; and a live watch poll (`costs.md`, "Live watch
   polls").
-- **Cost: 2.01 points** for a raid night's metadata: `H7z1fqDXjRTFnbtg` on the app token, with
-  `rateLimitData.currentRequest` asked in the same request (`application` 0, `user` 2.01, `total` 2.01, no database
-  points; `access-and-points.md`, "Reading the counter"). The lookup reserves `KHADBOT_LOOKUP_POINTS` (2) from the
-  budget and settles that estimate.
+- **Cost: 2.01 points** for a raid night's metadata (measured before the query asked for `visibility` and `guild`):
+  `H7z1fqDXjRTFnbtg` on the app token, with `rateLimitData.currentRequest` asked in the same request (`application`
+  0, `user` 2.01, `total` 2.01, no database points; `access-and-points.md`, "Reading the counter"). The lookup
+  reserves `KHADBOT_LOOKUP_POINTS` (2) from the budget and settles that estimate.
 - **Caching.** The answer is cached as `raw/<code>/report.json` in the raw page cache (`docs/encounter/pipeline.md`,
   stage 1), with two keys of KhadBot's own: `khadbotFetchedWith` (`"user"` or `"app"`: which kind of token fetched
   it) and `khadbotFetchedAt` (when). Ingest never rewrites a cached copy. The lookup serves it while it stands: for

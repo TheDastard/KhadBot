@@ -101,8 +101,8 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Sign-in details unconfirmed.** Whether a refresh rotates the refresh token, and WCL's error text for a private
   or missing report, are unrecorded. A retried ingest re-reads the stored token rather than forcing a refresh.
 - **WCL ability icons unconfirmed.** `masterData.abilities.icon` is in the query but no recording has it.
-- **Report guild and visibility are not fetched.** `reports.guild_id`, `guild_name` and `visibility` stay empty, so
-  the per-guild budget allowance and the usage ledger's guild column fall back. Add them to the report query.
+- **Report guild and visibility unrecorded.** `GET_REPORT_META` asks for them, but no recorded `report.json` has
+  them (replay answers from those), so the fields and the query's cost with them are unconfirmed until a live fetch.
 - **Character matching by name.** Metadata gives no server per actor, so a same-named player from another server
   matches; ask for the actor's `server` if the schema has it.
 

@@ -13,6 +13,11 @@ query GetReportMeta($code: String!) {
     report(code: $code) {
       title
       startTime
+      visibility
+      guild {
+        id
+        name
+      }
       zone {
         id
         name

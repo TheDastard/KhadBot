@@ -12,7 +12,8 @@ The usage ledger: one row per WCL spend or LLM call, with the user, WCL guild, r
   call's token counts. The cost is estimated from the price table (``model_prices``); a model without a price is
   recorded with its tokens and a null cost.
 
-The guild is null for now: nothing fills ``reports.guild_id`` yet. A row never holds a token or any secret.
+The guild is the report's (``reports.guild_id``, from its metadata): null for a personal log and for a report whose
+metadata was cached before the report query asked for the guild. A row never holds a token or any secret.
 ``PostgresUsageLedger`` (migrations 0008 and 0012) is the store.
 """
 

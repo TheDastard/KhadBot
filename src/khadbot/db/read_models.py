@@ -191,24 +191,32 @@ def columns(row_type: type) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+def _int_or_none(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
 def report_row(code: str, meta: dict[str, Any] | None, *, fetched_at: datetime | None = None) -> ReportRow:
     """
     The ``reports`` row for ``code`` from its cached ``report.json`` (``meta``; None when there is none).
 
-    The title is kept only when it is a string, as the API reads it. The report query fetches no guild or
-    visibility yet, so those columns stay empty.
+    Each value is kept only when it has the type WCL gives it (the title as the API reads it), so a malformed copy
+    leaves its column empty. The guild is null for a personal log, and in metadata cached before the report query
+    asked for the guild and visibility.
     """
     meta = meta or {}
     title = meta.get("title")
     start = meta.get("startTime")
+    guild = meta.get("guild")
+    guild = guild if isinstance(guild, dict) else {}
+    visibility = meta.get("visibility")
     fetched_with = meta.get(FETCHED_WITH_KEY)
     return ReportRow(
         code=code,
         title=title if isinstance(title, str) else None,
-        start_time_ms=start if isinstance(start, int) and not isinstance(start, bool) else None,
-        guild_id=None,
-        guild_name=None,
-        visibility=None,
+        start_time_ms=_int_or_none(start),
+        guild_id=_int_or_none(guild.get("id")),
+        guild_name=guild["name"] if isinstance(guild.get("name"), str) else None,
+        visibility=visibility if isinstance(visibility, str) else None,
         fetched_with=fetched_with if fetched_with in ("user", "app") else None,
         fetched_at=fetched_at,
     )
