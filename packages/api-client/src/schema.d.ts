@@ -1274,6 +1274,11 @@ export interface components {
              */
             dispeller: string | null;
             /**
+             * Event Ref
+             * @description The event ref of the dispel's own log row; it resolves like any event ref, so a dispel opens and is shared through it
+             */
+            event_ref: string;
+            /**
              * Player
              * @description Who the aura was dispelled from
              */

@@ -191,8 +191,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   spell list (a registry proposed from client data by `scripts/data/build_registries.py`, or the dispel IDs of the
   recorded reports), `wanted()` reading it, the manifest regenerated (the cached `SpellMisc` tables answer offline)
   and the art upload run per environment (it fetches the files from wago.tools).
-- **Dispels have no evidence ref**: a click or Enter focuses the marker and selects nothing, so no detail window
-  opens for a dispel and a dispel can't be shared as `?ref`. Needs a dispel record and ref shape in the API.
 - **Damage done row** (the Damage done channel, locked in the Channels menu as "Needs a new WCL fetch"): needs the
   DamageDone fetch (`docs/plan-changes.md`, "DamageDone fetch"), then per-second damage done in the timeline payload
   and a row of its own beside damage taken vs healing.

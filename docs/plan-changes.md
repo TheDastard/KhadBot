@@ -395,3 +395,6 @@ failed_players, ref, blame_state}[]`", and after "names the players charged with
 add: "On a `per_cluster` mechanic it also carries `blame_state`, where the player charged was at the cluster's first
 hit (`no_holder` when the blame spec found no one), the same value as the cluster's row in the `mech` record; null
 on every other mechanic. The marker's tooltip names it in the mechanic card's words."
+
+## encounter/dispel-refs
+Web portal plan 4.2, timeline route: in the `GET /v1/reports/{code}/pulls/{fight}/timeline` row's Returns cell (as encounter/timeline-data above gives it), the `dispels` entry becomes "`dispels: {event_ref, t_ms, aura_id, aura, applied_ms, player, dispeller, spell_id, spell}[]`", and after "a pet's dispel names its owner." add: "`event_ref` is the `event:<seq>` ref of the dispel's own log row; the dashboard selects it to open the dispel and shares it as `?ref`."

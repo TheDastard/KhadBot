@@ -1173,6 +1173,11 @@
             "description": "Who dispelled it (a pet's owner); null when the log names no one",
             "title": "Dispeller"
           },
+          "event_ref": {
+            "description": "The event ref of the dispel's own log row; it resolves like any event ref, so a dispel opens and is shared through it",
+            "title": "Event Ref",
+            "type": "string"
+          },
           "player": {
             "description": "Who the aura was dispelled from",
             "title": "Player",
@@ -1201,6 +1206,7 @@
           }
         },
         "required": [
+          "event_ref",
           "t_ms",
           "aura_id",
           "aura",

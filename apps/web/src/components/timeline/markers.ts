@@ -171,7 +171,7 @@ export interface BurnMark extends MarkerBase, SpanLabel {
 
 /**
  * A dispel: its spell's icon at the dispel, a tail back to when the debuff was applied (none when the log has no
- * application). Dispels are no evidence record: `ref` is "", so selecting one opens nothing.
+ * application). `ref` is the event ref of the dispel's own log row, so selecting one opens that event.
  */
 export interface DispelMark extends MarkerBase {
   lane: "dispel";
@@ -641,7 +641,7 @@ function dispelMark(d: DispelIn, i: number): DispelMark {
     id: `dispel:${d.t_ms}:${d.aura_id}:${d.player}:${i}`,
     lane: "dispel",
     endMs: d.t_ms,
-    ref: "",
+    ref: d.event_ref,
     auraId: d.aura_id,
     spellId: d.spell_id,
     row: 0,

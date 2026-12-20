@@ -6,7 +6,7 @@ import type { EncounterNamesData } from "@/components/pull/queries";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { FrameContext } from "./frame";
-import { BurnView, DeathView, MechanicView, WindowView, burnWindow, clusterWindow, fromStart, type RecordOf } from "./views";
+import { BurnView, DeathView, EventView, MechanicView, WindowView, burnWindow, clusterWindow, fromStart, type RecordOf } from "./views";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/r/A/p/1",
@@ -37,7 +37,15 @@ vi.mock("@/components/pull/queries", () => ({
       ],
     },
   }),
-  useReportAbilities: () => ({ data: { code: "A", abilities: [{ id: 1301007, name: "Unchecked Rage", icon: null }] } }),
+  useReportAbilities: () => ({
+    data: {
+      code: "A",
+      abilities: [
+        { id: 1301007, name: "Unchecked Rage", icon: null },
+        { id: 1302000, name: "Venom", icon: null },
+      ],
+    },
+  }),
 }));
 
 afterEach(cleanup);
@@ -473,5 +481,37 @@ describe("burnWindow and fromStart", () => {
   it("times a cast from the window's start", () => {
     expect(fromStart(272_547, 284_542)).toBe("−12.0 s");
     expect(fromStart(285_402, 284_542)).toBe("+0.9 s");
+  });
+});
+
+describe("EventView", () => {
+  const DISPEL: RecordOf<"event"> = {
+    ref: "ev:A:1:event:512",
+    seq: 512,
+    t_ms: 61_250,
+    type: "dispel",
+    source: "Hal",
+    target: "Ann",
+    ability: "Purify",
+    ability_id: 527,
+    extra_ability_id: 1302000,
+  };
+
+  it("names the aura a dispel removed from the report's abilities, with its ID", () => {
+    renderIn(<EventView record={DISPEL} evidenceRef={DISPEL.ref} code="A" fight={1} names={names} />);
+    const row = screen.getByText("Dispelled").nextElementSibling as HTMLElement;
+    const link = within(row).getByRole("link");
+    expect(link.getAttribute("href")).toBe("https://www.wowhead.com/spell=1302000");
+    expect(link.textContent).toBe("Venom");
+    expect(row.textContent).toContain("1302000");
+  });
+
+  it("names an interrupted cast by ID when the report has no name, and draws no row without an extra ability", () => {
+    const interrupt = { ...DISPEL, type: "interrupt", extra_ability_id: 1309999 };
+    renderIn(<EventView record={interrupt} evidenceRef={interrupt.ref} code="A" fight={1} names={names} />);
+    expect(within(screen.getByText("Interrupted").nextElementSibling as HTMLElement).getByRole("link").textContent).toBe("Spell 1309999");
+    cleanup();
+    renderIn(<EventView record={{ ...DISPEL, extra_ability_id: undefined }} evidenceRef={DISPEL.ref} code="A" fight={1} names={names} />);
+    expect(screen.queryByText("Dispelled")).toBeNull();
   });
 });

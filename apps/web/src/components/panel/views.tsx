@@ -815,6 +815,7 @@ export function EventView({ record: e, evidenceRef, code, fight, names }: ViewPr
             {e.ability_id ? <span className="font-mono text-[11px] text-mut">{e.ability_id}</span> : null}
           </Row>
         ) : null}
+        <ExtraAbilityRow event={e} code={code} names={names} />
         {e.mechanic_id ? (
           <Row label="Mechanic">
             <MechChip code={code} fight={fight} id={e.mechanic_id} names={names} />
@@ -836,6 +837,26 @@ export function EventView({ record: e, evidenceRef, code, fight, names }: ViewPr
         </Tag>
       ) : null}
     </PanelLayout>
+  );
+}
+
+/** What a WCL event's second ability is, by its type; another type's extra ability is labelled plainly. */
+const EXTRA_ABILITY_LABEL: Record<string, string> = { dispel: "Dispelled", interrupt: "Interrupted" };
+
+/**
+ * An event's `extra_ability_id` (the aura a dispel removed, the cast an interrupt stopped) as a Wowhead link named
+ * from the report's abilities, with its ID; nothing when the event has none.
+ */
+function ExtraAbilityRow({ event: e, code, names }: { event: RecordOf<"event">; code: string; names: Names }) {
+  const id = e.extra_ability_id;
+  const abilities = useReportAbilities(code, typeof id === "number");
+  if (typeof id !== "number") return null;
+  const name = abilities.data?.abilities.find((a) => a.id === id)?.name ?? names.spell(id);
+  return (
+    <Row label={EXTRA_ABILITY_LABEL[e.type] ?? "Extra ability"}>
+      <AbilityName spellId={spellIdOf(id)} name={name} />{" "}
+      <span className="font-mono text-[11px] text-mut">{id}</span>
+    </Row>
   );
 }
 

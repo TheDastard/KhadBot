@@ -930,8 +930,8 @@ describe("TimelineChart damage taken vs healing, and dispels", () => {
     damage_taken_per_s: taken,
     healing_per_s: healing,
     dispels: [
-      { t_ms: 25_000, applied_ms: 22_000, aura_id: 9, aura: "Venom", player: "Aaa", dispeller: "Bbb", spell_id: 4987, spell: "Cleanse" },
-      { t_ms: 60_000, applied_ms: null, aura_id: 9, aura: "Venom", player: "Ccc", dispeller: "Bbb", spell_id: 4987, spell: "Cleanse" },
+      { event_ref: `${R}:event:101`, t_ms: 25_000, applied_ms: 22_000, aura_id: 9, aura: "Venom", player: "Aaa", dispeller: "Bbb", spell_id: 4987, spell: "Cleanse" },
+      { event_ref: `${R}:event:102`, t_ms: 60_000, applied_ms: null, aura_id: 9, aura: "Venom", player: "Ccc", dispeller: "Bbb", spell_id: 4987, spell: "Cleanse" },
     ],
   };
 
@@ -996,16 +996,17 @@ describe("TimelineChart damage taken vs healing, and dispels", () => {
     expect(first!.dataset.art).toBe("fallback");
     expect(second!.style.left).toBe("60%");
     expect(second!.querySelector("[data-tail]")).toBeNull();
-    expect(second!.hasAttribute("aria-pressed")).toBe(false);
+    expect(second!.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("names a dispel in its tooltip, reaches it with the keys, and selects nothing on click", () => {
+  it("names a dispel in its tooltip, reaches it with the keys, and selects its event ref on click", () => {
     const { onSelect } = draw();
     const d = screen.getByRole("button", { name: /^Dispel, Venom on Aaa/ });
     fireEvent.pointerEnter(d);
     expect(screen.getByRole("tooltip").textContent).toContain("Venom on Aaa for 3.0 s, removed by Bbb (Cleanse) · 0:25");
     fireEvent.click(d);
-    expect(onSelect).not.toHaveBeenCalled();
+    expect(onSelect).toHaveBeenCalledWith(`${R}:event:101`);
+    expect(d.getAttribute("aria-pressed")).toBe("true");
     const death1 = screen.getByRole("button", { name: /^Death 1/ });
     act(() => death1.focus());
     fireEvent.keyDown(death1, { key: "ArrowRight" });

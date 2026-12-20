@@ -4,7 +4,8 @@ encounter/analysis/dispels.py
 Dispels of auras on friendly actors, each paired with the aura's application. The annotated frame's Dispels rows
 (type ``dispel``) carry the dispeller in ``source_id``, the dispel spell in ``ability_id``, the dispelled aura in
 ``extra_ability_id`` and its carrier in ``target_id`` (recorded fixture ``H7z1fqDXjRTFnbtg`` fight 15). A pet
-dispeller (Poison Cleansing Totem) is named by its owner. Computed at request time for the pull timeline; never
+dispeller (Poison Cleansing Totem) is named by its owner. Each dispel's ``event_ref`` is the event ref of its own
+Dispels row, so a dispel resolves and can be shared like any event. Computed at request time for the pull timeline; never
 feeds the digest or the analyst.
 """
 
@@ -15,13 +16,14 @@ from typing import NamedTuple
 import polars as pl
 
 from khadbot.encounter.annotate import Annotated, type_is
-from khadbot.encounter.models import Actor
+from khadbot.encounter.models import Actor, Ref, make_ref
 
 # Rows that put the aura on its carrier anew; stacks and refreshes leave its application where it was.
 _APPLY = ("applydebuff", "applybuff")
 
 
 class Dispel(NamedTuple):
+    event_ref: Ref  # the event ref of the dispel's own row
     t_ms: int
     aura_id: int
     aura: str | None  # the ability table's name, None when it has none
@@ -78,6 +80,7 @@ def dispels(a: Annotated, actors: list[Actor], abilities: dict[int, str]) -> lis
         before = [at for s, at in applies.get((target, aura), []) if s < seq]
         out.append(
             Dispel(
+                event_ref=make_ref(a.pull.pull_key, "event", seq),
                 t_ms=t,
                 aura_id=aura,
                 aura=abilities.get(aura),

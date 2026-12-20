@@ -24,6 +24,7 @@ type DispelIn = PullTimelineData["dispels"][number];
 
 function dispel(over: Partial<DispelIn> & Pick<DispelIn, "t_ms">): DispelIn {
   return {
+    event_ref: `${R}:event:${over.t_ms}`,
     applied_ms: over.t_ms - 2_000,
     aura_id: 9,
     aura: "Venom",
@@ -64,7 +65,7 @@ describe("dispel markers", () => {
     expect(first!.appliedMs).toBeNull();
     expect(second!.appliedMs).toBe(38_000);
     expect(channelOf(second!)).toBe("dispels");
-    expect(second!.ref).toBe("");
+    expect(second!.ref).toBe(`${R}:event:40000`);
     expect(dispelText(second!)).toBe("Venom on Aaa for 2.0 s, removed by Bbb (Cleanse) · 0:40");
     expect(dispelText(first!)).toBe("Venom on Aaa, removed by Bbb (Cleanse) · 0:30");
     expect(second!.label).toBe("Dispel, Venom on Aaa for 2.0 s, removed by Bbb (Cleanse) · 0:40");

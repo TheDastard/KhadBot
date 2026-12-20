@@ -422,9 +422,7 @@ export default function TimelineChart(props: TimelineChartProps) {
       store,
       select: (m) => {
         store.set({ activeId: m.id });
-        // A dispel has no evidence record (no ref): it takes focus and keeps its tooltip, and selects nothing. A failure
-        // outside clusters (cluster 0) selects its mechanic alone.
-        if (!m.ref) return;
+        // A failure outside clusters (cluster 0) selects its mechanic alone.
         chooseRef(m.ref, m.lane === "mechanic" && m.clusterN > 0 ? m.clusterN : undefined);
       },
       focus: (m, el) => {

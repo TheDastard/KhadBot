@@ -2,7 +2,8 @@
 tests/unit/encounter/analysis/test_dispels.py
 
 Dispels paired with the aura's application: on small hand-written frames (the latest apply, no apply found, a pet
-dispeller, dispels on enemies left out) and on a recorded pull, checked against its own Debuffs rows.
+dispeller, dispels on enemies left out, each dispel's event ref) and on a recorded pull, checked against its own Debuffs rows,
+whose dispels resolve through their event refs to their own Dispels rows.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from helpers.encounter.events import BOSS, make_actors, make_events, make_pull
 from khadbot.encounter.analysis.dispels import dispels
 from khadbot.encounter.annotate import annotate
 from khadbot.encounter.evidence import EncounterData
-from khadbot.encounter.models import Actor
+from khadbot.encounter.models import Actor, make_ref
 from khadbot.encounter.store import ParquetEventStore
 
 AURA, DISPEL, TOTEM_DISPEL = 900_601, 900_701, 900_702
@@ -64,6 +65,14 @@ def test_a_dispel_pairs_with_the_latest_apply_before_it():
     assert (d.player, d.dispeller) == ("Tank", "Healer")
 
 
+def test_a_dispels_event_ref_names_its_own_row():
+    rows = [_aura(1_000, "applydebuff", 1), _dispel(2_000, 2, 1), _aura(3_000, "applydebuff", 3), _dispel(4_000, 2, 3)]
+    a = annotate(make_pull(), make_events(rows, friendly=[1, 2, 3, 4, 5, TOTEM]), None, ACTORS)
+    seqs = a.frame.filter(pl.col("type").cast(pl.Utf8) == "dispel").sort("seq")["seq"].to_list()
+    got = dispels(a, ACTORS, ABILITIES)
+    assert [d.event_ref for d in got] == [make_ref(a.pull.pull_key, "event", s) for s in seqs]
+
+
 def test_a_dispel_with_no_application_keeps_a_null_time():
     [d] = _dispels([_aura(1_000, "applydebuff", 3), _aura(2_000, "applydebuffstack", 1), _dispel(3_000, 2, 1)])
     assert d.applied_ms is None and d.player == "Tank"
@@ -91,10 +100,11 @@ def test_dispels_on_enemies_are_left_out():
 @pytest.fixture(scope="module")
 def recorded(real_events):
     data = EncounterData(ParquetEventStore(real_events / "events"))
-    return data.records("H7z1fqDXjRTFnbtg:15")
+    return data, data.records("H7z1fqDXjRTFnbtg:15")
 
 
 def test_recorded_dispels_pair_with_their_debuff_rows(recorded):
+    _, recorded = recorded
     frame = recorded.annotated.frame
     rows = frame.filter(pl.col("type").cast(pl.Utf8) == "dispel").sort("seq")
     got = dispels(recorded.annotated, recorded.actors, recorded.abilities)
@@ -110,3 +120,16 @@ def test_recorded_dispels_pair_with_their_debuff_rows(recorded):
         assert d.applied_ms is not None and d.applied_ms <= d.t_ms
     # Poison Cleansing Totem's dispels are its Shaman's.
     assert {d.dispeller for d in got if d.spell == "Poison Cleansing"} == {"Verrydis"}
+
+
+def test_recorded_dispels_resolve_to_their_dispels_rows(recorded):
+    data, r = recorded
+    for d in dispels(r.annotated, r.actors, r.abilities):
+        row = data.resolve(d.event_ref)
+        assert row["ref"] == d.event_ref
+        assert (row["type"], row["t_ms"], row["ability_id"], row["extra_ability_id"]) == (
+            "dispel",
+            d.t_ms,
+            d.spell_id,
+            d.aura_id,
+        )

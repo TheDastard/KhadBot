@@ -45,7 +45,7 @@ function data(): PullTimelineData {
     burns: [],
     failures: [],
     dispels: [
-      { t_ms: 60_000, applied_ms: 58_000, aura_id: 9, aura: "Venom", player: "Aaa", dispeller: "C", spell_id: 3, spell: "Dispel" },
+      { event_ref: `${R}:event:101`, t_ms: 60_000, applied_ms: 58_000, aura_id: 9, aura: "Venom", player: "Aaa", dispeller: "C", spell_id: 3, spell: "Dispel" },
     ],
     damage_taken_per_s: [],
     healing_per_s: [],

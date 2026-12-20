@@ -100,6 +100,10 @@ class FailureMarker(BaseModel):
 class DispelMarker(BaseModel):
     """One dispel of an aura on a friendly actor."""
 
+    event_ref: str = Field(
+        description="The event ref of the dispel's own log row; it resolves like any event ref, so a dispel opens "
+        "and is shared through it"
+    )
     t_ms: int
     aura_id: int = Field(description="Spell ID of the dispelled aura")
     aura: str | None = Field(description="The dispelled aura's name; null when the report names no such ability")
