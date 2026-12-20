@@ -219,8 +219,23 @@ class RawPageCache:
         return join_key(self.prefix, code, str(fight), spec.dir_name, filter_hash(spec.filter_expression))
 
     def report_meta(self, code: str) -> dict | None:
-        data = self.blobs.get(join_key(self.prefix, code, "report.json"))
-        return orjson.loads(data) if data is not None else None
+        """
+        The cached ``report.json`` of ``code``, or None when nothing is cached. A copy that is not readable JSON or not
+        a JSON object counts as missing, logged, so ingest and the report lookup fetch it again and overwrite it.
+        """
+        key = join_key(self.prefix, code, "report.json")
+        data = self.blobs.get(key)
+        if data is None:
+            return None
+        try:
+            meta = orjson.loads(data)
+        except orjson.JSONDecodeError as exc:
+            logger.warning("cached report metadata %s is unreadable, fetching it again: %s", key, exc)
+            return None
+        if not isinstance(meta, dict):
+            logger.warning("cached report metadata %s is not a JSON object, fetching it again", key)
+            return None
+        return meta
 
     def write_report_meta(self, code: str, data: dict) -> None:
         self.blobs.put(join_key(self.prefix, code, "report.json"), orjson.dumps(data))

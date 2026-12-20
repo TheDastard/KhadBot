@@ -247,6 +247,16 @@ def test_a_log_that_may_still_be_live_is_fetched_again_after_the_age(env):
     assert env.transport.count("GetReportMeta") == 2
 
 
+def test_an_unreadable_cached_copy_is_fetched_again(env):
+    """A corrupt ``report.json`` (a cut-off write, say) is no answer and no 500: the lookup fetches and overwrites it."""
+    env.cache.blobs.put(f"raw/{SYNTH}/report.json", b'{"title": "cut o')
+    response = lookup(env.browser(), SYNTH)
+    assert response.status_code == 200, response.text
+    assert (response.json()["code"], response.json()["title"]) == (SYNTH, recorded(SYNTH).get("title"))
+    assert env.transport.count("GetReportMeta") == 1
+    assert env.cache.report_meta(SYNTH)[FETCHED_WITH_KEY] == "app"
+
+
 def test_is_fresh_rules():
     cfg = LookupConfig(meta_max_age_s=120, settled_after_s=21600, points=1)
     now = datetime(2026, 10, 31, 12, 0, tzinfo=UTC)

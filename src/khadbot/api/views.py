@@ -15,7 +15,6 @@ from dataclasses import dataclass, field
 from threading import RLock
 from typing import TYPE_CHECKING, Any, Protocol
 
-import orjson
 import polars as pl
 
 from khadbot.api.schemas import (
@@ -100,10 +99,9 @@ class ApiContext:
         if self.raw is None:
             return None
         try:
-            meta = self.raw.report_meta(code)
-        except (InvalidKeyError, orjson.JSONDecodeError):
+            return self.raw.report_meta(code)  # an unreadable copy is None there
+        except InvalidKeyError:
             return None
-        return meta if isinstance(meta, dict) else None
 
     def report_meta_or_404(self, code: str) -> dict[str, Any]:
         """The cached report metadata (``report_meta``). Raises ``report_not_found`` when there is none."""

@@ -158,10 +158,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Icons cover only cooldowns and mechanics.** The art manifest takes cooldown spells and mechanic icon abilities;
   other report abilities draw no stored icon (Wowhead's links show theirs). More would need lookups driven by
   report data.
-- **A corrupt cached `report.json` answers 500.** `ApiContext.report_meta` treats unreadable JSON as missing, but
-  `raids/lookup.report_metadata` reads the same blob without that guard, so a visitor opening one pull (and a
-  lookup) of such a report gets a 500 instead of a fresh fetch. Reading it through `report_meta` there would
-  refetch it on the next lookup's points.
 - **`night.py` copies its read-model rows.** `facts_from_rows` copies each `PullRow` into `PullFacts` (with
   `FirstDeathFact` and `MechanicFact`), a shape left from when two sources fed the builders, so a new pull field
   takes three edits. Fold it in when `night.py` next changes how it reads pulls; the derived first death, sorted

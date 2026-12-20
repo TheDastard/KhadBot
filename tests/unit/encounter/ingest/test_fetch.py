@@ -171,6 +171,17 @@ class TestRawPageCache:
         cache.write_report_meta(CODE, {"title": "x"})
         assert cache.report_meta(CODE) == {"title": "x"}
 
+    @pytest.mark.parametrize("stored", [b'{"title": "x"', b"not json", b"[1, 2]", b"null"])
+    def test_unreadable_report_meta_counts_as_missing(self, tmp_path, caplog, stored):
+        """A cut-off, garbled or non-object copy is None, so callers fetch it again instead of failing."""
+        blobs = LocalBlobStore(tmp_path)
+        cache = RawPageCache(blobs)
+        blobs.put(f"raw/{CODE}/report.json", stored)
+        with caplog.at_level("WARNING", logger="khadbot.encounter.ingest.fetch"):
+            assert cache.report_meta(CODE) is None
+        assert f"raw/{CODE}/report.json" in caplog.text
+        assert cache.fetched_with(CODE) is None
+
     def test_filter_change_uses_a_different_directory(self, tmp_path):
         cache = RawPageCache(tmp_path)
         a = FetchSpec(data_type="Buffs", filter_expression="ability.id IN (1)")
