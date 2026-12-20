@@ -5,7 +5,7 @@
 // the character's pulls (no night overview slot). The search lives in the URL
 // (`?tab=character&region=us&server=skullcrusher&name=Dastard&encounter=3492`).
 //
-// The Encounter select (`encounter-select.tsx`) offers every raid's encounters from GET /v1/encounters, and the
+// The Encounter list (`encounter-select.tsx`) offers every season's raids and bosses from GET /v1/encounters, and the
 // encounters seen in this visit's searches (and the one in the URL) that the list lacks or while it is unread.
 
 "use client";

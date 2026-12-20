@@ -144,9 +144,10 @@ test.describe("character search", () => {
     await expect(cards.first()).toContainText(`with ${search.character.name}`);
     await expect(page.getByRole("button", { name: /Night overview/ })).toHaveCount(0);
 
-    // The encounter select now knows the encounters seen; choosing one limits the pulls.
+    // The encounter list now knows the encounters seen; choosing one limits the pulls.
     const group = search.nights[0]!.groups[0]!;
-    await page.getByLabel("Encounter").selectOption({ label: group.encounter_name });
+    await page.getByRole("combobox", { name: /Encounter/ }).click();
+    await page.getByRole("listbox", { name: "Encounters" }).getByRole("option", { name: group.encounter_name, exact: true }).first().click();
     await page.getByRole("button", { name: "Find pulls" }).click();
     await expect(page).toHaveURL(new RegExp(`encounter=${group.encounter_id}`));
     const filtered = (await (

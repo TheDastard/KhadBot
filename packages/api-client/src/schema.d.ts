@@ -207,10 +207,11 @@ export interface paths {
         };
         /**
          * List Encounters
-         * @description Every raid KhadBot has encounter files for, by WCL zone ID, each with its encounters by name: the encounter ID
-         *     (the character search's `encounter` parameter), its name and the difficulties its file covers. Public: the files
-         *     are the same for everyone. Encounters without a file are not listed; a search may still name one. Cacheable for an
-         *     hour; revalidate with its ETag.
+         * @description Every season KhadBot has encounter files for (its expansion and name), with the raids the game splits it into and their bosses in Dungeon
+         *     Journal order: for each boss the encounter ID (the character search's `encounter` parameter), its name and the
+         *     difficulties its file covers. Each season names the WCL zone that files all its bosses. Public: the files are the
+         *     same for everyone. Encounters without a file are not listed; a search may still name one. Cacheable for an hour;
+         *     revalidate with its ETag.
          */
         get: operations["list_encounters_v1_encounters_get"];
         put?: never;
@@ -1326,11 +1327,13 @@ export interface components {
         };
         /**
          * EncounterList
-         * @description Every raid with encounter files, by zone ID, each with its encounters by name.
+         * @description Every season with encounter files, in the seasons registry's order, then zones no season claims by ID. Each season
+         *     lists its raids in order and each raid its bosses in Dungeon Journal order; a boss with a file that no raid lists
+         *     comes last, in a raid named after the zone.
          */
         EncounterList: {
-            /** Zones */
-            zones: components["schemas"]["RaidZone"][];
+            /** Seasons */
+            seasons: components["schemas"]["EncounterSeason"][];
         };
         /**
          * EncounterNames
@@ -1387,6 +1390,50 @@ export interface components {
             phases: {
                 [key: string]: components["schemas"]["PhaseName"];
             };
+        };
+        /**
+         * EncounterRaid
+         * @description One raid as the game lists it, with its bosses that have a file in Dungeon Journal order.
+         */
+        EncounterRaid: {
+            /** Encounters */
+            encounters: components["schemas"]["RaidEncounter"][];
+            /**
+             * Kind
+             * @description `lair` for the season's one-boss lair raid
+             * @enum {string}
+             */
+            kind: "raid" | "lair";
+            /** Name */
+            name: string;
+        };
+        /**
+         * EncounterSeason
+         * @description One season: the WCL zone its bosses are filed under and the raids the game splits them into.
+         */
+        EncounterSeason: {
+            /**
+             * Expansion
+             * @description "Midnight"; None for a zone no season claims
+             */
+            expansion: string | null;
+            /**
+             * Name
+             * @description "Season 2"; the WCL zone's name for a zone no season claims
+             */
+            name: string;
+            /** Raids */
+            raids: components["schemas"]["EncounterRaid"][];
+            /**
+             * Zone Id
+             * @description WCL's zone ID, which files every boss of the season
+             */
+            zone_id: number;
+            /**
+             * Zone Name
+             * @description WCL's name for the zone
+             */
+            zone_name: string;
         };
         /**
          * ErrorBody
@@ -2581,21 +2628,6 @@ export interface components {
              * @description WCL's encounter ID; the character search's `encounter` parameter
              */
             encounter_id: number;
-            /** Name */
-            name: string;
-        };
-        /**
-         * RaidZone
-         * @description One raid zone and its encounters that have a file, by name.
-         */
-        RaidZone: {
-            /** Encounters */
-            encounters: components["schemas"]["RaidEncounter"][];
-            /**
-             * Id
-             * @description WCL's zone ID
-             */
-            id: number;
             /** Name */
             name: string;
         };

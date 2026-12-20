@@ -1394,3 +1394,58 @@ class TestCooldownBuilds:
             _builds(cooldown_ms=None, charge_cooldown_ms=None, charges=None, hasted=None), registries
         )
         assert missing.spells[0].base_recovery_ms is None
+
+
+# ---------------------------------------------------------------------------
+# Seasons registry
+# ---------------------------------------------------------------------------
+
+_SEASON = {
+    "expansion": "Testland",
+    "name": "Season 9",
+    "zone_id": 12,
+    "raids": [{"name": "The Lair", "kind": "lair", "encounters": [31]}],
+}
+
+
+def test_the_committed_seasons_registry_loads_and_the_encounter_loader_skips_it():
+    seasons = config_files.load_seasons()
+    assert seasons.seasons and all(s.raids for s in seasons.seasons)
+    assert config_files.load_all_encounters()  # seasons.yaml sits at the root, where no encounter file may
+
+
+def test_a_root_without_a_seasons_file_has_no_seasons(tmp_path):
+    assert config_files.load_seasons(tmp_path).seasons == []
+
+
+def test_seasons_of_different_expansions_may_share_a_name():
+    other = {**_SEASON, "expansion": "Nextland", "zone_id": 13, "raids": [{"name": "Main", "encounters": [41]}]}
+    seasons = config_files.parse_seasons({"seasons": [_SEASON, other]}).seasons
+    assert [(s.expansion, s.name) for s in seasons] == [("Testland", "Season 9"), ("Nextland", "Season 9")]
+
+
+def test_a_raid_kind_defaults_to_raid():
+    raid = {"name": "Main", "encounters": [1]}
+    season = config_files.parse_seasons({"seasons": [{**_SEASON, "raids": [raid]}]}).seasons[0]
+    assert season.raids[0].kind == "raid"
+
+
+@pytest.mark.parametrize(
+    ("seasons", "problem"),
+    [
+        ([_SEASON, {**_SEASON, "name": "Season 10"}], "zone_id listed more than once: 12"),
+        ([_SEASON, {**_SEASON, "zone_id": 13}], "season listed more than once: Testland: Season 9"),
+        (
+            [{**_SEASON, "raids": [*_SEASON["raids"], {"name": "Main", "encounters": [31]}]}],
+            "encounter listed more than once: 31",
+        ),
+        ([{**_SEASON, "raids": [{"name": "Main", "encounters": []}]}], "at least 1 item"),
+        ([{**_SEASON, "raids": [{"name": "Main", "kind": "dungeon", "encounters": [1]}]}], "'raid' or 'lair'"),
+        ([{**_SEASON, "extra": 1}], "Extra inputs are not permitted"),
+        ([{k: v for k, v in _SEASON.items() if k != "expansion"}], "expansion"),
+    ],
+)
+def test_a_bad_seasons_registry_fails_at_load(tmp_path, seasons, problem):
+    (tmp_path / "seasons.yaml").write_text(yaml.safe_dump({"seasons": seasons}), encoding="utf-8")
+    with pytest.raises(ConfigurationError, match=problem):
+        config_files.load_seasons(tmp_path)

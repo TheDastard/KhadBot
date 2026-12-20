@@ -9,6 +9,7 @@ says how long until the WCL budget has points.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -109,18 +110,32 @@ class RaidEncounter(BaseModel):
     difficulties: list[DifficultyName] = Field(description="The difficulties its file covers, easiest first")
 
 
-class RaidZone(BaseModel):
-    """One raid zone and its encounters that have a file, by name."""
+class EncounterRaid(BaseModel):
+    """One raid as the game lists it, with its bosses that have a file in Dungeon Journal order."""
 
-    id: int = Field(description="WCL's zone ID")
     name: str
+    kind: Literal["raid", "lair"] = Field(description="`lair` for the season's one-boss lair raid")
     encounters: list[RaidEncounter]
 
 
-class EncounterList(BaseModel):
-    """Every raid with encounter files, by zone ID, each with its encounters by name."""
+class EncounterSeason(BaseModel):
+    """One season: the WCL zone its bosses are filed under and the raids the game splits them into."""
 
-    zones: list[RaidZone]
+    expansion: str | None = Field(description='"Midnight"; None for a zone no season claims')
+    name: str = Field(description='"Season 2"; the WCL zone\'s name for a zone no season claims')
+    zone_id: int = Field(description="WCL's zone ID, which files every boss of the season")
+    zone_name: str = Field(description="WCL's name for the zone")
+    raids: list[EncounterRaid]
+
+
+class EncounterList(BaseModel):
+    """
+    Every season with encounter files, in the seasons registry's order, then zones no season claims by ID. Each season
+    lists its raids in order and each raid its bosses in Dungeon Journal order; a boss with a file that no raid lists
+    comes last, in a raid named after the zone.
+    """
+
+    seasons: list[EncounterSeason]
 
 
 class SearchGuild(BaseModel):

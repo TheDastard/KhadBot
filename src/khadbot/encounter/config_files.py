@@ -56,6 +56,7 @@ DEFAULT_UTILITY_COOLDOWNS_PATH = _CONFIG_ROOT / "registries" / "utility_cooldown
 DEFAULT_COOLDOWN_BUILDS_PATH = _CONFIG_ROOT / "registries" / "cooldown_builds.yaml"
 DEFAULT_FRIENDLY_DAMAGE_PATH = _CONFIG_ROOT / "registries" / "friendly_damage.yaml"
 DEFAULT_ENCOUNTER_ROOT = _CONFIG_ROOT / "encounters"
+SEASONS_FILENAME = "seasons.yaml"  # at the encounter root, beside the zone folders
 
 
 class _Strict(BaseModel):
@@ -982,6 +983,54 @@ _CONFIG_CACHE: dict[tuple[Any, ...], tuple[tuple[int, int], BaseModel]] = {}
 _DERIVED: dict[tuple[int, str], tuple[weakref.ref[BaseModel], Any]] = {}
 
 
+# ---------------------------------------------------------------------------
+# Seasons
+# ---------------------------------------------------------------------------
+
+RaidKind = Literal["raid", "lair"]
+
+
+class SeasonRaid(_Strict):
+    """One raid as the game lists it: its name, whether it is the season's lair, and its bosses in journal order."""
+
+    name: str = Field(min_length=1)
+    kind: RaidKind = "raid"
+    encounters: list[int] = Field(min_length=1)
+
+
+class Season(_Strict):
+    """
+    One season of an expansion ("Midnight", "Season 2"): the WCL zone its bosses are filed under and the raids the game
+    splits them into, in order.
+    """
+
+    expansion: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    zone_id: int
+    raids: list[SeasonRaid] = Field(min_length=1)
+
+
+class SeasonRegistry(_Strict):
+    """
+    ``config/encounters/seasons.yaml``: every season in display order. A season (expansion and name), a zone and a boss
+    appear once at most.
+    """
+
+    seasons: list[Season] = []
+
+    @model_validator(mode="after")
+    def _unique(self) -> SeasonRegistry:
+        for label, values in (
+            ("season", [f"{s.expansion}: {s.name}" for s in self.seasons]),
+            ("zone_id", [str(s.zone_id) for s in self.seasons]),
+            ("encounter", [str(e) for s in self.seasons for r in s.raids for e in r.encounters]),
+        ):
+            repeated = sorted({v for v in values if values.count(v) > 1})
+            if repeated:
+                raise ValueError(f"{label} listed more than once: {', '.join(repeated)}")
+        return self
+
+
 def clear_config_cache() -> None:
     """
     Forget every cached config file.
@@ -1170,11 +1219,31 @@ def load_all_encounters(root: Path | None = None) -> dict[int, EncounterFile]:
         return {}
     found: dict[int, EncounterFile] = {}
     for path in sorted(root.rglob("*.yaml")):
+        if path.parent == root and path.name == SEASONS_FILENAME:
+            continue
         enc = _load_at(path, root)
         if enc.encounter_id in found:
             raise ConfigurationError(f"encounter {enc.encounter_id} has several files under {root}")
         found[enc.encounter_id] = enc
     return found
+
+
+_NO_SEASONS = SeasonRegistry()  # one object, so a root without the file keeps the API's memo
+
+
+def parse_seasons(data: object, label: str = "seasons registry") -> SeasonRegistry:
+    try:
+        return SeasonRegistry.model_validate(data)
+    except ValidationError as e:
+        raise ConfigurationError(f"Schema validation failed for {label}:\n{e}") from e
+
+
+def load_seasons(root: Path | None = None) -> SeasonRegistry:
+    """The seasons registry at ``<root>/seasons.yaml``; an empty one when the root has none."""
+    path = Path(root or DEFAULT_ENCOUNTER_ROOT) / SEASONS_FILENAME
+    if not path.is_file():
+        return _NO_SEASONS
+    return _cached_load(("seasons", path.resolve()), path, lambda: parse_seasons(_read_yaml(path), str(path)))
 
 
 def _content_hash(model: BaseModel, exclude: dict[str, Any] | None = None) -> str:

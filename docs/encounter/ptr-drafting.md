@@ -91,6 +91,9 @@ two Mythic nights (`AycmtXxBFHk8V1Gz` and `1Pagt467ZL9Hjh8w`), build 12.2.0.
   with the raid-wide section and one file per boss (`docs/encounter/follow-ups/worldcore/`).
 - `file_version` stays 1 until the raid is released: nothing reads it, and cached findings go stale on the file's
   content hash (`encfile_hash`) anyway.
+- Add the boss to `config/encounters/seasons.yaml` in its raid, at its Dungeon Journal place (the `order` column of
+  `index.tsv`); a new raid's first boss also adds its season. A unit test fails while a committed file is missing
+  there.
 - An ability ID new to the repo needs its icon: rerun `uv run python scripts/data/build_art_manifest.py` (it reads
   wago.tools) in the commit that adds the ID, or the art manifest test fails.
 - A new raid gets a `raid` commit sub-tag (`.claude/rules/git-commits.md`) whose path is the PTR folder.
@@ -98,7 +101,7 @@ two Mythic nights (`AycmtXxBFHk8V1Gz` and `1Pagt467ZL9Hjh8w`), build 12.2.0.
 ## When the raid goes live
 
 1. Move each file to the live zone's folder and its `DungeonEncounterID` (from `index.tsv`), and update the raid
-   sub-tag's path.
+   sub-tag's path. In `config/encounters/seasons.yaml`, change the season's `zone_id` and its bosses' IDs to match.
 2. Ingest a live kill per boss and recheck every phase trigger once WCL flags the boss, then each rule's counts.
 3. Mark entries `verified: true` only as the user reviews them.
 

@@ -1,0 +1,37 @@
+# The raids of each season, as the game lists them, for the character search's Encounter list
+# (GET /v1/encounters). WarcraftLogs files every boss of a season under one zone, so a season names its
+# zone_id; the game splits them into raids: the season's lair (one boss), its main raid and any single-boss
+# raid. Each raid lists its bosses by WCL encounter ID in Dungeon Journal order (the `order` column of
+# the journal dump's index.tsv; docs/encounter/ptr-drafting.md).
+#
+# An encounter file whose boss is missing here is listed after the season's raids, under the WCL zone's
+# name; tests/unit/api/raids/test_encounters.py fails while a committed file is missing. A boss listed here
+# without a file is left out of the list until its file exists.
+#
+# Expansion names and season numbers are the user's; raid names are the journal's (Venomous Abyss, instance 1320; Worldcore,
+# 1327; Gearhold, 1328) or the encounter files' own comments (Tidebound Grotto, Unbinding of Kith'ix).
+seasons:
+  - expansion: Midnight
+    name: Season 2
+    zone_id: 53
+    raids:
+      - name: The Tidebound Grotto
+        kind: lair
+        encounters: [3379]  # Nymrissa Wavecaller
+      - name: The Venomous Abyss
+        # Nek'zali, Entombed Sentinels, The Lost Explorers, Vashnik, Sszorak, The Twin Fangs, The Coiled
+        # Altar, Ula'tek
+        encounters: [3470, 3445, 3497, 3455, 3420, 3421, 3429, 3492]
+      - name: The Unbinding of Kith'ix
+        encounters: [3513]  # Kith'ix
+  - expansion: Midnight
+    name: Season 3
+    zone_id: 60
+    raids:
+      - name: The Gearhold
+        kind: lair
+        encounters: [53549]  # Noctinaxx
+      - name: The Worldcore
+        # Azhemoth, Keth'rezar, Forgewatcher Eccutus, Vixilath, Gemellus Prime, The Oracle, Echo of
+        # Archaedas. Xal'atath, last in the journal, has no file yet.
+        encounters: [53540, 53541, 53542, 53543, 53545, 53544, 53546]

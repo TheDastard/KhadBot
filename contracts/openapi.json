@@ -1270,18 +1270,18 @@
         "type": "object"
       },
       "EncounterList": {
-        "description": "Every raid with encounter files, by zone ID, each with its encounters by name.",
+        "description": "Every season with encounter files, in the seasons registry's order, then zones no season claims by ID. Each season\nlists its raids in order and each raid its bosses in Dungeon Journal order; a boss with a file that no raid lists\ncomes last, in a raid named after the zone.",
         "properties": {
-          "zones": {
+          "seasons": {
             "items": {
-              "$ref": "#/components/schemas/RaidZone"
+              "$ref": "#/components/schemas/EncounterSeason"
             },
-            "title": "Zones",
+            "title": "Seasons",
             "type": "array"
           }
         },
         "required": [
-          "zones"
+          "seasons"
         ],
         "title": "EncounterList",
         "type": "object"
@@ -1393,6 +1393,86 @@
           "burn_windows"
         ],
         "title": "EncounterNames",
+        "type": "object"
+      },
+      "EncounterRaid": {
+        "description": "One raid as the game lists it, with its bosses that have a file in Dungeon Journal order.",
+        "properties": {
+          "encounters": {
+            "items": {
+              "$ref": "#/components/schemas/RaidEncounter"
+            },
+            "title": "Encounters",
+            "type": "array"
+          },
+          "kind": {
+            "description": "`lair` for the season's one-boss lair raid",
+            "enum": [
+              "raid",
+              "lair"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "encounters"
+        ],
+        "title": "EncounterRaid",
+        "type": "object"
+      },
+      "EncounterSeason": {
+        "description": "One season: the WCL zone its bosses are filed under and the raids the game splits them into.",
+        "properties": {
+          "expansion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "\"Midnight\"; None for a zone no season claims",
+            "title": "Expansion"
+          },
+          "name": {
+            "description": "\"Season 2\"; the WCL zone's name for a zone no season claims",
+            "title": "Name",
+            "type": "string"
+          },
+          "raids": {
+            "items": {
+              "$ref": "#/components/schemas/EncounterRaid"
+            },
+            "title": "Raids",
+            "type": "array"
+          },
+          "zone_id": {
+            "description": "WCL's zone ID, which files every boss of the season",
+            "title": "Zone Id",
+            "type": "integer"
+          },
+          "zone_name": {
+            "description": "WCL's name for the zone",
+            "title": "Zone Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expansion",
+          "name",
+          "zone_id",
+          "zone_name",
+          "raids"
+        ],
+        "title": "EncounterSeason",
         "type": "object"
       },
       "ErrorBody": {
@@ -4429,34 +4509,6 @@
         "title": "RaidEncounter",
         "type": "object"
       },
-      "RaidZone": {
-        "description": "One raid zone and its encounters that have a file, by name.",
-        "properties": {
-          "encounters": {
-            "items": {
-              "$ref": "#/components/schemas/RaidEncounter"
-            },
-            "title": "Encounters",
-            "type": "array"
-          },
-          "id": {
-            "description": "WCL's zone ID",
-            "title": "Id",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "encounters"
-        ],
-        "title": "RaidZone",
-        "type": "object"
-      },
       "RateLimitedBody": {
         "description": "The answer when one address sends too many requests (429 `rate_limited`); any route but health may give it.",
         "properties": {
@@ -6202,7 +6254,7 @@
     },
     "/v1/encounters": {
       "get": {
-        "description": "Every raid KhadBot has encounter files for, by WCL zone ID, each with its encounters by name: the encounter ID\n(the character search's `encounter` parameter), its name and the difficulties its file covers. Public: the files\nare the same for everyone. Encounters without a file are not listed; a search may still name one. Cacheable for an\nhour; revalidate with its ETag.",
+        "description": "Every season KhadBot has encounter files for (its expansion and name), with the raids the game splits it into and their bosses in Dungeon\nJournal order: for each boss the encounter ID (the character search's `encounter` parameter), its name and the\ndifficulties its file covers. Each season names the WCL zone that files all its bosses. Public: the files are the\nsame for everyone. Encounters without a file are not listed; a search may still name one. Cacheable for an hour;\nrevalidate with its ETag.",
         "operationId": "list_encounters_v1_encounters_get",
         "responses": {
           "200": {
