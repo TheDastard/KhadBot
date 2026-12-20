@@ -14,8 +14,9 @@
 // failures, the dispel lines and the damage sources are drawn, not markers: the dispel lines' text is a native title.
 //
 // The labels: the channel's name, its failure count and the "Show each mechanic" toggle; each failing mechanic's
-// icon, name (KhadBot's compact tooltip when the encounter file describes it), "n failures" and who failed most; each
-// dispel mechanic's count and median wait; how many have no failures; the "Show N damage sources" toggle.
+// icon and name (KhadBot's compact tooltip when the encounter file describes it) on one line, and its failures on the
+// next: the markers' red badge with the count ("n failures" to a screen reader) and who failed most; each dispel
+// mechanic's count and median wait; how many have no failures; the "Show N damage sources" toggle.
 
 "use client";
 
@@ -297,7 +298,7 @@ export function MechanicsLabel({
               row={r.row}
               facts={r.facts ?? mechanics?.(r.row.mechanicId)}
               height={H_MECH_ROW}
-              count={<span className="font-mono text-[11px] text-bad">{countText(r.row.failures, "failure")}</span>}
+              failures={r.row.failures}
               sub={r.most}
             />
           ))}
@@ -354,12 +355,17 @@ export function MechanicsLabel({
   );
 }
 
-/** A mechanic's row label: its icon, its name (KhadBot's compact tooltip when there is more to say), a count, a line. */
+/**
+ * A mechanic's row label: its icon and its name (KhadBot's compact tooltip when there is more to say) on the first
+ * line, and the second line for its numbers. A failing mechanic's second line is its failures: the markers' badge with
+ * the count, then who failed most. A one-line row (a damage source) puts its count beside the name.
+ */
 function MechanicLabel({
   row,
   facts,
   height,
   count,
+  failures,
   sub,
   muted,
   indent,
@@ -369,6 +375,8 @@ function MechanicLabel({
   facts: MechanicFacts | undefined;
   height: number;
   count?: React.ReactNode;
+  /** The failure count, as a badge leading the second line. */
+  failures?: number;
   sub?: string;
   muted?: boolean;
   indent?: boolean;
@@ -412,12 +420,37 @@ function MechanicLabel({
           )}
           {count ? <span className="shrink-0">{count}</span> : null}
         </span>
-        {sub ? (
+        {failures ? (
+          <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-mut">
+            <FailureBadge count={failures} />
+            {sub ? (
+              <span className="truncate" title={sub} data-sub={sub}>
+                {sub}
+              </span>
+            ) : null}
+          </span>
+        ) : sub ? (
           <span className="truncate text-[11px] text-mut" title={sub} data-sub={sub}>
             {sub}
           </span>
         ) : null}
       </span>
+    </span>
+  );
+}
+
+/** A label's failure count, drawn as the markers' badge (MechanicButton) and named "n failures" for screen readers. */
+function FailureBadge({ count }: { count: number }) {
+  const text = countText(count, "failure");
+  return (
+    <span
+      role="img"
+      aria-label={text}
+      title={text}
+      data-failure-count={count}
+      className="h-3.5 min-w-3.5 shrink-0 rounded-sm bg-bad px-[3px] text-center font-mono text-[10px] leading-3.5 font-semibold text-s1"
+    >
+      {count}
     </span>
   );
 }

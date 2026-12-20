@@ -241,6 +241,43 @@ const sidewaysOverflow = (page: import("@playwright/test").Page) =>
       return box.scrollWidth - box.clientWidth;
     });
 
+test("dragging the label column's edge widens the labels for every row, and the width survives a reload", async ({ page }) => {
+  await open(page);
+  const handle = page.getByRole("separator", { name: "Label column width" });
+  const label = page.locator("[data-label-channel='mechanics']");
+  const viewport = page.getByTestId("timeline-viewport");
+  // A label text cut off at the narrowest width, if this pull has one.
+  const cut = () =>
+    label.locator(".truncate").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 0.5).length);
+  await expect(handle).toHaveAttribute("aria-valuenow", "150");
+  const trackBefore = (await viewport.boundingBox())!.width;
+  const cutBefore = await cut();
+
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 90, box.y + 20, { steps: 5 });
+  await page.mouse.up();
+  await expect(handle).toHaveAttribute("aria-valuenow", "240");
+  // The track gives way, and nothing is more cut off than before.
+  expect((await viewport.boundingBox())!.width).toBeLessThan(trackBefore - 80);
+  expect(await cut()).toBeLessThanOrEqual(cutBefore);
+  // Each failing mechanic's second line leads with its count, named for screen readers.
+  const count = label.locator("[data-failure-count]").first();
+  if (await count.count()) await expect(count).toHaveAttribute("aria-label", /^\d+ failures?$/);
+
+  await page.reload();
+  await expect(page.getByRole("separator", { name: "Label column width" })).toHaveAttribute("aria-valuenow", "240", {
+    timeout: 30_000,
+  });
+  // Double-clicking fits the widest label, and Home goes back to the narrowest.
+  await page.getByRole("separator", { name: "Label column width" }).dblclick();
+  const fitted = Number(await page.getByRole("separator", { name: "Label column width" }).getAttribute("aria-valuenow"));
+  if (fitted < 320) expect(await cut()).toBe(0); // at the widest a long list of names may still be cut off
+  await page.getByRole("separator", { name: "Label column width" }).press("Home");
+  await expect(page.getByRole("separator", { name: "Label column width" })).toHaveAttribute("aria-valuenow", "150");
+});
+
 test("the cooldown lanes draw each group, the toggles add rows, and nothing runs past the right edge", async ({
   page,
 }) => {

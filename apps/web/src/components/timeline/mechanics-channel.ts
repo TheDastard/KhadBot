@@ -8,7 +8,7 @@
 // and above it a red tick per failing cluster and per failure outside clusters, taller the more players failed
 // (`tickHeight`). Open, the strip stays and under it come, top to bottom:
 //   - one row per mechanic with failures, most failures first (then name), its clusters muted and a badge per
-//     failing cluster and per failure outside clusters; its label says "n failures" and who failed most ("Most: A 13,
+//     failing cluster and per failure outside clusters; its label gives the failure count and who failed most ("A 13,
 //     B 11, C 9": the clusters each player failed in, plus their failures outside clusters);
 //   - one row per dispel mechanic (`kind: dispel`) without failures whose debuffs were dispelled: each debuff a line
 //     from when it landed to its dispel (the payload's dispels matched by aura to the mechanic's abilities), packed
@@ -114,7 +114,7 @@ export interface MechanicsLayout {
   sources: { top: number; rows: SourceRow[] } | null;
 }
 
-/** "Most: A 13, B 11, C 9": the players with most failures on a mechanic, at most three; "" when none is charged. */
+/** "A 13, B 11, C 9": the players with most failures on a mechanic, at most three; "" when none is charged. */
 export function mostLine(row: MechanicRow, top = 3): string {
   const counts = new Map<string, number>();
   for (const m of [...row.marks, ...row.loose]) {
@@ -122,7 +122,7 @@ export function mostLine(row: MechanicRow, top = 3): string {
     for (const p of m.failedPlayers) counts.set(p, (counts.get(p) ?? 0) + 1);
   }
   const most = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, top);
-  return most.length ? `Most: ${most.map(([p, n]) => `${p} ${n}`).join(", ")}` : "";
+  return most.map(([p, n]) => `${p} ${n}`).join(", ");
 }
 
 export function median(values: readonly number[]): number | null {

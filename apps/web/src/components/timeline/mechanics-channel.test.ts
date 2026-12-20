@@ -151,8 +151,8 @@ describe("layoutMechanics, open", () => {
 
   it("names who failed most on each", () => {
     const [froth, wave, fangs] = layout.failing;
-    expect(froth!.most).toBe("Most: Eve 2, Ann 1, Bob 1");
-    expect(wave!.most).toBe("Most: Ann 2, Bob 2, Cid 1");
+    expect(froth!.most).toBe("Eve 2, Ann 1, Bob 1");
+    expect(wave!.most).toBe("Ann 2, Bob 2, Cid 1");
     // Charged to no one: no "Most" line.
     expect(fangs!.most).toBe("");
   });
@@ -225,7 +225,7 @@ describe("helpers", () => {
   it("counts a player once per cluster in the Most line, at most three", () => {
     const model = buildTimeline(pull());
     const wave = model.rows.find((r) => r.mechanicId === "wave")!;
-    expect(mostLine(wave, 1)).toBe("Most: Ann 2");
+    expect(mostLine(wave, 1)).toBe("Ann 2");
   });
 
   it("gives a dispel row at least a mechanic row's height, and room for its sub-rows", () => {

@@ -4,7 +4,8 @@
 // (Mechanics, the default, then Survival, Damage and Everything, plus Custom for any other mix), pure functions that
 // change the settings, and useChannelSettings(), which remembers them per browser in localStorage under one
 // versioned key, like the theme (lib/theme.ts). Saved: the preset, the enabled channels, their order, the mechanics
-// fold and the damage-sources fold. Never zoom, scroll or the selection; a shared link carries only `?ref` and `?t`.
+// fold, the damage-sources fold and the label column's width. Never zoom, scroll or the selection; a shared link
+// carries only `?ref` and `?t`.
 
 "use client";
 
@@ -152,7 +153,19 @@ export type ChannelSettings = {
   order: readonly ChannelId[];
   mechanicsOpen: boolean;
   damageSourcesOpen: boolean;
+  /** The row labels' column, px (LABEL_COL_MIN to LABEL_COL_MAX). A layout choice: presets and Reset keep it. */
+  labelWidth: number;
 };
+
+/** The label column's default and narrowest width, and its widest, px. */
+export const LABEL_COL_MIN = 150;
+export const LABEL_COL_MAX = 320;
+
+/** A label column width made whole and kept within [LABEL_COL_MIN, LABEL_COL_MAX]; anything not a number gives the default. */
+export function clampLabelWidth(width: unknown): number {
+  if (typeof width !== "number" || !Number.isFinite(width)) return LABEL_COL_MIN;
+  return Math.round(Math.min(LABEL_COL_MAX, Math.max(LABEL_COL_MIN, width)));
+}
 
 /** The given channels first, then every other channel in the default order. */
 export function orderFor(first: readonly ChannelId[]): ChannelId[] {
@@ -160,7 +173,7 @@ export function orderFor(first: readonly ChannelId[]): ChannelId[] {
 }
 
 /** A named preset's settings; the damage-sources fold is the reader's own and stays as given. */
-export function presetSettings(id: NamedPresetId, damageSourcesOpen = false): ChannelSettings {
+export function presetSettings(id: NamedPresetId, damageSourcesOpen = false, labelWidth = LABEL_COL_MIN): ChannelSettings {
   const preset = PRESET_BY_ID[id];
   return {
     preset: id,
@@ -168,6 +181,7 @@ export function presetSettings(id: NamedPresetId, damageSourcesOpen = false): Ch
     order: orderFor(preset.enabled),
     mechanicsOpen: preset.mechanicsOpen,
     damageSourcesOpen,
+    labelWidth,
   };
 }
 
@@ -176,7 +190,7 @@ export const DEFAULT_SETTINGS: ChannelSettings = presetSettings(DEFAULT_PRESET);
 /** Pick a preset: a named one puts back its rows, order and mechanics fold; Custom keeps the current mix. */
 export function pickPreset(settings: ChannelSettings, id: PresetId): ChannelSettings {
   if (id === "custom") return settings.preset === "custom" ? settings : { ...settings, preset: "custom" };
-  return presetSettings(id, settings.damageSourcesOpen);
+  return presetSettings(id, settings.damageSourcesOpen, settings.labelWidth);
 }
 
 /** Turn a channel on or off (a locked one stays off); switches to Custom. */
@@ -217,9 +231,15 @@ export function setDamageSourcesOpen(settings: ChannelSettings, open: boolean): 
   return settings.damageSourcesOpen === open ? settings : { ...settings, damageSourcesOpen: open };
 }
 
-/** "Reset to Mechanics": the default preset with both folds as it sets them. */
-export function resetChannels(): ChannelSettings {
-  return DEFAULT_SETTINGS;
+/** Set the label column's width (clamped). A layout choice, so the preset stays. */
+export function setLabelWidth(settings: ChannelSettings, width: number): ChannelSettings {
+  const labelWidth = clampLabelWidth(width);
+  return settings.labelWidth === labelWidth ? settings : { ...settings, labelWidth };
+}
+
+/** "Reset to Mechanics": the default preset with both folds as it sets them; the label column keeps its width. */
+export function resetChannels(labelWidth = LABEL_COL_MIN): ChannelSettings {
+  return labelWidth === DEFAULT_SETTINGS.labelWidth ? DEFAULT_SETTINGS : { ...DEFAULT_SETTINGS, labelWidth };
 }
 
 /** The rows the chart draws, top to bottom: the enabled channels in the reader's order. */
@@ -241,6 +261,7 @@ type Stored = {
   order: ChannelId[];
   mechanicsOpen: boolean;
   damageSourcesOpen: boolean;
+  labelWidth: number;
 };
 
 export function serializeSettings(settings: ChannelSettings): string {
@@ -251,6 +272,7 @@ export function serializeSettings(settings: ChannelSettings): string {
     order: [...settings.order],
     mechanicsOpen: settings.mechanicsOpen,
     damageSourcesOpen: settings.damageSourcesOpen,
+    labelWidth: settings.labelWidth,
   };
   return JSON.stringify(stored);
 }
@@ -292,8 +314,10 @@ export function parseSettings(raw: string | null): ChannelSettings {
   if (stored.v !== CHANNELS_STORAGE_VERSION || !isPresetId(stored.preset)) return DEFAULT_SETTINGS;
 
   const damageSourcesOpen = stored.damageSourcesOpen === true;
+  // Settings saved before the column could be resized have no width: the default.
+  const labelWidth = clampLabelWidth(stored.labelWidth);
   if (stored.preset !== "custom") {
-    const settings = presetSettings(stored.preset, damageSourcesOpen);
+    const settings = presetSettings(stored.preset, damageSourcesOpen, labelWidth);
     return typeof stored.mechanicsOpen === "boolean" ? { ...settings, mechanicsOpen: stored.mechanicsOpen } : settings;
   }
   return {
@@ -302,6 +326,7 @@ export function parseSettings(raw: string | null): ChannelSettings {
     order: completeOrder(knownIds(stored.order)),
     mechanicsOpen: typeof stored.mechanicsOpen === "boolean" ? stored.mechanicsOpen : DEFAULT_SETTINGS.mechanicsOpen,
     damageSourcesOpen,
+    labelWidth,
   };
 }
 
@@ -381,6 +406,7 @@ export type ChannelActions = {
   reset: () => void;
   setMechanicsOpen: (open: boolean) => void;
   setDamageSourcesOpen: (open: boolean) => void;
+  setLabelWidth: (width: number) => void;
 };
 
 /**
@@ -400,9 +426,10 @@ export function useChannelSettings(): { settings: ChannelSettings; actions: Chan
       toggle: (id) => update((s) => toggleChannel(s, id)),
       move: (id, delta) => update((s) => moveChannel(s, id, delta)),
       moveTo: (id, index) => update((s) => moveChannelTo(s, id, index)),
-      reset: () => update(() => resetChannels()),
+      reset: () => update((s) => resetChannels(s.labelWidth)),
       setMechanicsOpen: (open) => update((s) => setMechanicsOpen(s, open)),
       setDamageSourcesOpen: (open) => update((s) => setDamageSourcesOpen(s, open)),
+      setLabelWidth: (width) => update((s) => setLabelWidth(s, width)),
     }),
     [update],
   );

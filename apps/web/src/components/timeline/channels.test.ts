@@ -5,6 +5,8 @@ import {
   CHANNELS_STORAGE_KEY,
   DEFAULT_ORDER,
   DEFAULT_SETTINGS,
+  LABEL_COL_MAX,
+  LABEL_COL_MIN,
   SELECTABLE_CHANNELS,
   moveChannel,
   moveChannelTo,
@@ -15,6 +17,7 @@ import {
   resetChannelStoreForTests,
   serializeSettings,
   setDamageSourcesOpen,
+  setLabelWidth,
   setMechanicsOpen,
   toggleChannel,
   useChannelSettings,
@@ -110,6 +113,33 @@ describe("changes", () => {
   });
 });
 
+describe("label column width", () => {
+  it("starts at the narrowest and stays within the limits, whole", () => {
+    expect(DEFAULT_SETTINGS.labelWidth).toBe(LABEL_COL_MIN);
+    expect(setLabelWidth(DEFAULT_SETTINGS, 212.6).labelWidth).toBe(213);
+    expect(setLabelWidth(DEFAULT_SETTINGS, 40).labelWidth).toBe(LABEL_COL_MIN);
+    expect(setLabelWidth(DEFAULT_SETTINGS, 9_999).labelWidth).toBe(LABEL_COL_MAX);
+    expect(setLabelWidth(DEFAULT_SETTINGS, LABEL_COL_MIN)).toBe(DEFAULT_SETTINGS);
+  });
+
+  it("is a layout choice: the preset stays, and picking a preset or resetting keeps it", () => {
+    const wide = setLabelWidth(DEFAULT_SETTINGS, 240);
+    expect(wide.preset).toBe("mechanics");
+    expect(pickPreset(wide, "survival").labelWidth).toBe(240);
+    expect(resetChannels(240)).toEqual({ ...DEFAULT_SETTINGS, labelWidth: 240 });
+  });
+
+  it("is saved, and settings saved before it existed read as the narrowest", () => {
+    const wide = setLabelWidth(toggleChannel(DEFAULT_SETTINGS, "utility"), 260);
+    expect(parseSettings(serializeSettings(wide)).labelWidth).toBe(260);
+    const before = JSON.parse(serializeSettings(DEFAULT_SETTINGS));
+    delete before.labelWidth;
+    expect(parseSettings(JSON.stringify(before))).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings(JSON.stringify({ ...before, labelWidth: "wide" })).labelWidth).toBe(LABEL_COL_MIN);
+    expect(parseSettings(JSON.stringify({ ...before, labelWidth: 5_000 })).labelWidth).toBe(LABEL_COL_MAX);
+  });
+});
+
 describe("storage format", () => {
   const custom: ChannelSettings = {
     ...moveChannel(toggleChannel(DEFAULT_SETTINGS, "utility"), "utility", -1),
@@ -191,7 +221,15 @@ describe("useChannelSettings", () => {
     const saved = JSON.parse(window.localStorage.getItem(CHANNELS_STORAGE_KEY) ?? "{}");
     expect(saved).toMatchObject({ v: 1, preset: "custom", mechanicsOpen: true, damageSourcesOpen: false });
     expect(saved.enabled).toContain("utility");
-    expect(Object.keys(saved).sort()).toEqual(["damageSourcesOpen", "enabled", "mechanicsOpen", "order", "preset", "v"]);
+    expect(Object.keys(saved).sort()).toEqual([
+      "damageSourcesOpen",
+      "enabled",
+      "labelWidth",
+      "mechanicsOpen",
+      "order",
+      "preset",
+      "v",
+    ]);
   });
 
   it("reads what an earlier page saved, and every caller shares it", () => {

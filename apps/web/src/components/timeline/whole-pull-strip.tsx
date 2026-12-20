@@ -75,13 +75,14 @@ export function WholePullStrip({ model, durationMs, phases, view, zoomed, onMove
       inert={!zoomed}
       aria-hidden={!zoomed}
       className={cn(
-        "grid min-w-[760px]",
+        "grid min-w-[calc(var(--label-col)_+_610px)]",
         STRIP_MOTION,
         zoomed ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
       )}
     >
       <div className="min-h-0 overflow-hidden">
-        <div className="grid grid-cols-[150px_minmax(0,1fr)] gap-x-2.5 pt-0.5">
+        {/* The chart's label column (its width is the --label-col variable the chart sets), so the box lines up. */}
+        <div className="grid grid-cols-[var(--label-col)_minmax(0,1fr)] gap-x-2.5 pt-0.5">
           <div className="flex flex-col justify-center text-[11px] text-mut" style={{ height: H_STRIP_BOX }}>
             <span className="font-mono text-[10.5px] font-medium tracking-[.08em] uppercase">Whole pull</span>
             <span>Drag the box or click to jump</span>

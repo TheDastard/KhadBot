@@ -1088,8 +1088,10 @@ describe("TimelineChart Mechanics channel", () => {
     expect(onSelect).toHaveBeenLastCalledWith(`${R}:mech:m`);
     const label = document.querySelector("[data-label-channel=mechanics]")!;
     const mech = label.querySelector("[data-lane-label=m]")!;
-    expect(mech.textContent).toContain("3 failures");
-    expect(mech.textContent).toContain("Most: Aaa 1, Bbb 1");
+    // The name has its line; the second is its failures: the badge (named for screen readers), then who failed most.
+    const count = mech.querySelector<HTMLElement>("[data-failure-count]")!;
+    expect([count.textContent, count.getAttribute("role"), count.getAttribute("aria-label")]).toEqual(["3", "img", "3 failures"]);
+    expect(mech.querySelector("[data-sub]")!.textContent).toBe("Aaa 1, Bbb 1");
     expect(label.querySelector("[data-clean-count]")!.textContent).toBe("1 with no failures");
     expect(document.querySelector("[data-clean-line]")!.textContent).toBe("Quiet");
     const sources = screen.getByTestId("damage-sources-toggle");
@@ -1372,5 +1374,33 @@ describe("TimelineChart pointer: crosshair, pan, brush and the whole-pull strip"
       act(() => vi.advanceTimersByTime(0));
       expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: "nearest", behavior: "auto" });
     });
+  });
+});
+
+describe("TimelineChart label column", () => {
+  const handle = () => screen.getByRole("separator", { name: "Label column width" });
+  const columnVar = () =>
+    screen.getByTestId("timeline-chart").querySelector<HTMLElement>(".overflow-x-auto")!.style.getPropertyValue("--label-col");
+  const saved = () => JSON.parse(window.localStorage.getItem(CHANNELS_STORAGE_KEY)!).labelWidth;
+
+  it("starts at the saved width, which the chart and the whole-pull strip both read", () => {
+    saveChannels({ ...presetSettings("everything"), labelWidth: 220 });
+    setup();
+    expect(columnVar()).toBe("220px");
+    expect(handle().getAttribute("aria-valuenow")).toBe("220");
+  });
+
+  it("follows a drag at once and saves the width on release", () => {
+    setup();
+    expect(columnVar()).toBe("150px");
+    fireEvent.pointerDown(handle(), { button: 0, clientX: 300, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientX: 360, pointerId: 1 });
+    expect(columnVar()).toBe("210px");
+    expect(saved()).toBe(150);
+    fireEvent.pointerUp(handle(), { clientX: 370, pointerId: 1 });
+    expect(columnVar()).toBe("220px");
+    expect(saved()).toBe(220);
+    fireEvent.keyDown(handle(), { key: "Home" });
+    expect([columnVar(), saved()]).toEqual(["150px", 150]);
   });
 });

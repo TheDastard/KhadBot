@@ -11,6 +11,10 @@
 // (mechanics-channel.ts) is worked out here, from the model, the mechanics' facts and the two folds in the settings
 // (`mechanicsOpen`, `damageSourcesOpen`), and passed to its row, its label and the row heights.
 //
+// The row labels sit in a column whose width is the reader's (`labelWidth` in the settings, 150 to 320 px), set as one
+// CSS variable the chart and the whole-pull strip both read. Its handle (label-column.tsx) fills the gap between the
+// labels and the track; a drag widens the column at once and saves the width on release.
+//
 // This file owns what the rows share:
 //   1. the row backgrounds and the SVG (chart-svg.tsx:
 //      phases, each drawn span's shading across every row, ticks, cutoff, the zoomed window);
@@ -90,6 +94,7 @@ import { Legend, ViewToggle } from "./chart-legend";
 import { ChartSvg, type Phase } from "./chart-svg";
 import { BrushBox, Crosshair } from "./crosshair";
 import { CrosshairStore, ViewStore } from "./crosshair-store";
+import { fitLabelWidth, LABEL_COL_VAR, LabelColumnHandle } from "./label-column";
 import { MarkerList } from "./marker-list";
 import { DIM_UNLINKED, MarkerUiStore, type MarkerActions } from "./marker-store";
 import { MarkerTooltip } from "./marker-tooltip";
@@ -164,6 +169,18 @@ export default function TimelineChart(props: TimelineChartProps) {
   const icons = useSpellIconUrls();
   const { code, model: baseModel, durationMs, cutoffMs, phases, selectedRef: urlRef, zoom, onZoom, mechanics } = props;
   const { settings, actions: channelActions } = useChannelSettings();
+  // The row labels' column: saved in the settings, and while its handle is dragged the drag's width.
+  const [dragLabelWidth, setDragLabelWidth] = useState<number | null>(null);
+  const labelWidth = dragLabelWidth ?? settings.labelWidth;
+  const labelGridRef = useRef<HTMLDivElement>(null);
+  const commitLabelWidth = useCallback(
+    (width: number) => {
+      setDragLabelWidth(null);
+      channelActions.setLabelWidth(width);
+    },
+    [channelActions],
+  );
+  const fitLabels = useCallback(() => fitLabelWidth(labelGridRef.current, labelWidth), [labelWidth]);
   const channels = useMemo(() => visibleChannels(settings), [settings]);
   const notes = useMemo(() => channelNotes(baseModel), [baseModel]);
   // The axis zoom: the track is `axisZoom` times its box. The markers' layout follows a moment later (`layoutZoom`).
@@ -491,7 +508,9 @@ export default function TimelineChart(props: TimelineChartProps) {
           None of the channels turned on has anything on this pull. Pick a preset or turn more on in Channels.
         </p>
       )}
-      <div className="overflow-x-auto">
+      {/* The label column's width is one variable both grids read; the chart's least width keeps the track at least
+          TRACK_MIN_PX (markers.ts), the width every label and row is packed for, however wide the labels are. */}
+      <div className="overflow-x-auto" style={{ [LABEL_COL_VAR]: `${labelWidth}px` } as React.CSSProperties}>
         <WholePullStrip
           ref={stripRef}
           model={baseModel}
@@ -501,7 +520,11 @@ export default function TimelineChart(props: TimelineChartProps) {
           zoomed={axisZoom > 1}
           onMove={moveView}
         />
-        <div className="grid min-w-[760px] grid-cols-[150px_minmax(0,1fr)] gap-x-2.5">
+        <div
+          ref={labelGridRef}
+          className="relative grid min-w-[calc(var(--label-col)_+_610px)] grid-cols-[var(--label-col)_minmax(0,1fr)] gap-x-2.5"
+        >
+          <LabelColumnHandle width={labelWidth} onChange={setDragLabelWidth} onCommit={commitLabelWidth} fit={fitLabels} />
           <RowLabels
             crosshair={crosshair}
             layout={layout}
