@@ -73,10 +73,12 @@ export interface MechanicMark extends MarkerBase {
   hits: number;
   /**
    * This cluster's place among its mechanic's clusters on the pull (1-based), and how many there are; 0 for a failure
-   * outside every cluster (`loose`), which selects the mechanic without a cluster.
+   * outside every cluster (`loose`), which selects the mechanic at its `failureN` instead.
    */
   clusterN: number;
   clusterOf: number;
+  /** A failure outside clusters' number among its mechanic's (1-based, its `failure_rows` row); 0 for a cluster. */
+  failureN: number;
   /** The players charged with the cluster's failures, sorted, each once (the payload's `failed_players`). */
   failedPlayers: string[];
   /**
@@ -739,6 +741,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
       hits: m.hits,
       clusterN: 0,
       clusterOf: 0,
+      failureN: 0,
       failedPlayers: m.failed_players,
       loose: null,
       blameState: m.blame_state,
@@ -769,6 +772,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
       hits: 0,
       clusterN: 0,
       clusterOf: 0,
+      failureN: f.failure,
       failedPlayers: f.player ? [f.player] : [],
       loose: { player: f.player ?? null, target: f.target ?? null },
       blameState: null,
@@ -1176,6 +1180,15 @@ export function linkedIds(model: TimelineModel, ref: string | null): Set<string>
 // ---------------------------------------------------------------------------
 
 /** The index of the first marker whose ref is `ref`, or -1. */
+/** Where a mechanic marker opens its mechanic: at its cluster, or at its failure outside clusters. */
+export type MechanicPlace = { c: number } | { f: number };
+
+export function mechanicPlace(m: MechanicMark): MechanicPlace | undefined {
+  if (m.clusterN > 0) return { c: m.clusterN };
+  if (m.failureN > 0) return { f: m.failureN };
+  return undefined;
+}
+
 export function indexOfRef(ordered: readonly Marker[], ref: string | null): number {
   return ref ? ordered.findIndex((m) => m.ref === ref) : -1;
 }

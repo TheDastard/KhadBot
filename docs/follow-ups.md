@@ -181,9 +181,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   row and overlap; an offensive selected by URL while the strip shows has no marker to focus; battle rezzes (in the
   Externals channel) stay absent until the rezzes are in the utility file (above); axe runs only on the default view,
   not with the toggles on or a selection.
-- **Mechanic panel gaps**: no strip of the pull; aura and cast rules' failures are in no cluster (needs
-  `failure_rows`), so the mechanic card counts them but lists no row for them; the timeline draws each as a
-  `FailureMarker`, which carries the mechanic's ref, not one of its own.
 - **Damage done row** (the Damage done channel, locked in the Channels menu as "Needs a new WCL fetch"): needs the
   DamageDone fetch (`docs/plan-changes.md`, "DamageDone fetch"), then per-second damage done in the timeline payload
   and a row of its own beside damage taken vs healing.

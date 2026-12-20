@@ -12,7 +12,19 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/r/A/p/1",
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/lib/queries", () => ({ usePlayers: () => ({ data: undefined }), useSpellIcons: () => ({ data: undefined }) }));
+vi.mock("@/lib/queries", () => ({
+  usePlayers: () => ({ data: undefined }),
+  useSpellIcons: () => ({ data: undefined }),
+  usePullTimeline: () => ({
+    data: {
+      duration_ms: 300_000,
+      phases: [
+        { id: "p1", name: "One", start_ms: 0, end_ms: 150_000 },
+        { id: "p2", name: "Two", start_ms: 150_000, end_ms: 300_000 },
+      ],
+    },
+  }),
+}));
 vi.mock("@/components/pull/queries", () => ({
   useLazyDigest: () => ({
     data: {
@@ -115,7 +127,10 @@ const MECH: RecordOf<"mech"> = {
       blame_state: "dead",
     },
   ],
-  failure_rows: [],
+  failure_rows: [
+    { failure: 1, event_ref: "ev:A:1:event:1500", t_ms: 120_300, player: "Cy", target: "Cy" },
+    { failure: 2, event_ref: "ev:A:1:event:2100", t_ms: 180_000, player: null, target: "Dee" },
+  ],
 };
 
 function renderIn(node: React.ReactNode) {
@@ -187,6 +202,76 @@ describe("MechanicView", () => {
     renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
     expect(document.querySelector("tr[aria-current]")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Zoom to cluster/ })).toBeNull();
+  });
+});
+
+describe("MechanicView failures outside clusters", () => {
+  afterEach(() => window.history.replaceState(null, "", "/r/A/p/1"));
+
+  it("lists each with its time opening its own log row, who it is charged to and whom it landed on", () => {
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    const table = screen.getByRole("region", { name: "Failures outside clusters" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((r) => r.getAttribute("data-failure"))).toEqual(["1", "2"]);
+    const chip = within(rows[1]!).getByRole("link", { name: "3:00.0: open evidence ev:A:1:event:2100" });
+    expect(decodeURIComponent(chip.getAttribute("href")!)).toContain("ref=ev:A:1:event:2100");
+    expect(rows[1]!.textContent).toContain("—");
+    expect(rows[0]!.textContent).toContain("Cy");
+  });
+
+  it("is left out when every failure is a hit", () => {
+    renderIn(<MechanicView record={{ ...MECH, failure_rows: [] }} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    expect(screen.queryByTestId("mechanic-failures")).toBeNull();
+  });
+
+  it("opened at a failure, highlights its row and zooms to it", () => {
+    window.history.replaceState(null, "", `/r/A/p/1?ref=${encodeURIComponent(MECH.ref)}&f=2`);
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    const row = document.querySelector('tr[data-failure="2"]')!;
+    expect(row.getAttribute("aria-current")).toBe("true");
+    expect(document.querySelector('tr[data-cluster][aria-current]')).toBeNull();
+    expect(screen.getByText("Failures outside clusters · opened at failure 2")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom to failure 2" }));
+    const params = new URLSearchParams(window.location.search);
+    expect([params.get("t"), params.get("ref"), params.get("f")]).toEqual(["175000-185000", MECH.ref, "2"]);
+  });
+});
+
+describe("MechanicView strip", () => {
+  afterEach(() => window.history.replaceState(null, "", "/r/A/p/1"));
+
+  it("draws the phases, a tick per cluster and a diamond per failure outside clusters, each named", () => {
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    const strip = screen.getByRole("group", { name: "Where on the pull" });
+    expect(Array.from(strip.querySelectorAll("[data-strip-phase]")).map((p) => p.getAttribute("data-strip-phase"))).toEqual([
+      "p1",
+      "p2",
+    ]);
+    const ticks = within(strip).getAllByRole("button");
+    expect(ticks.map((t) => t.getAttribute("aria-label"))).toEqual([
+      "Cluster 1, 1:12.4, 1 failure",
+      "Cluster 2, 4:02.1, 1 failure",
+      "Failure 1 outside clusters, 2:00.3, charged to Cy",
+      "Failure 2 outside clusters, 3:00.0, on Dee",
+    ]);
+    expect(ticks[3]!.style.left).toBe("60%");
+    expect(ticks.every((t) => t.getAttribute("aria-pressed") === "false")).toBe(true);
+  });
+
+  it("focuses a tick's row when pressed, and outlines the focused one", () => {
+    window.history.replaceState(null, "", `/r/A/p/1?ref=${encodeURIComponent(MECH.ref)}`);
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Failure 2 outside clusters/ }));
+    let params = new URLSearchParams(window.location.search);
+    expect([params.get("ref"), params.get("c"), params.get("f")]).toEqual([MECH.ref, null, "2"]);
+    const diamond = screen.getByRole("button", { name: /^Failure 2 outside clusters/ });
+    expect(diamond.getAttribute("aria-pressed")).toBe("true");
+    expect(diamond.className).toContain("outline-acc");
+    expect(document.querySelector('tr[data-failure="2"]')!.getAttribute("aria-current")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /^Cluster 1,/ }));
+    params = new URLSearchParams(window.location.search);
+    expect([params.get("c"), params.get("f")]).toEqual(["1", null]);
+    expect(document.querySelector('tr[data-cluster="1"]')!.getAttribute("aria-current")).toBe("true");
   });
 });
 

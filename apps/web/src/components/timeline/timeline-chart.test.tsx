@@ -164,10 +164,10 @@ describe("TimelineChart keyboard", () => {
       </TooltipProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: /^Mech, 1:00\.0/ }));
-    expect(onSelect).toHaveBeenLastCalledWith(`${R}:mech:m`, 2);
+    expect(onSelect).toHaveBeenLastCalledWith(`${R}:mech:m`, { c: 2 });
     const first = screen.getByRole("button", { name: /^Mech, 0:30\.0/ });
     fireEvent.click(first);
-    expect(onSelect).toHaveBeenLastCalledWith(`${R}:mech:m`, 1);
+    expect(onSelect).toHaveBeenLastCalledWith(`${R}:mech:m`, { c: 1 });
     fireEvent.click(screen.getByRole("button", { name: /^Death 1/ }));
     expect(onSelect).toHaveBeenLastCalledWith(`${R}:death:1`);
     expect(onSelect.mock.lastCall).toHaveLength(1);
@@ -1129,7 +1129,7 @@ describe("TimelineChart Mechanics channel", () => {
     // The failing cluster and the failure outside clusters; the clean clusters are activity, not markers.
     expect(mechButtons().map((b) => b.dataset.tickHeight)).toEqual(["5", "5"]);
     fireEvent.click(mechButtons()[0]!);
-    expect(onSelect).toHaveBeenLastCalledWith(`${R}:mech:m`, 1);
+    expect(onSelect).toHaveBeenLastCalledWith(`${R}:mech:m`, { c: 1 });
     const toggle = screen.getByTestId("mechanics-toggle");
     expect(toggle.textContent).toBe("Show each mechanic");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -1146,9 +1146,9 @@ describe("TimelineChart Mechanics channel", () => {
     expect(badges.map((b) => b.dataset.badge)).toEqual(["2", "1"]);
     expect(document.querySelectorAll("[data-strip-tick]")).toHaveLength(2);
     expect(badges[1]!.getAttribute("aria-label")).toBe("Mech, 1:00.0, failure on Ccc");
-    // A failure outside clusters selects its mechanic alone.
+    // A failure outside clusters selects its mechanic at that failure.
     fireEvent.click(badges[1]!);
-    expect(onSelect).toHaveBeenLastCalledWith(`${R}:mech:m`);
+    expect(onSelect).toHaveBeenLastCalledWith(`${R}:mech:m`, { f: 1 });
     const label = document.querySelector("[data-label-channel=mechanics]")!;
     const mech = label.querySelector("[data-lane-label=m]")!;
     // The name has its line; the second is its failures: the badge (named for screen readers), then who failed most.

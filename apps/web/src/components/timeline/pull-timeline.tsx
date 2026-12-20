@@ -27,7 +27,7 @@ import { SkeletonBlock } from "@/components/shared/skeletons";
 import { useFocus } from "@/lib/focus";
 import type { PullDigestData } from "@/lib/queries";
 
-import { buildTimeline } from "./markers";
+import { buildTimeline, type MechanicPlace } from "./markers";
 import { usePullTimeline } from "./queries";
 import { fitWindow, zoomWindowAround } from "./scale";
 
@@ -59,13 +59,14 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
   const model = useMemo(() => (data ? buildTimeline(data) : null), [data]);
   const zoom = useMemo(() => (data && focus.t ? fitWindow(focus.t, data.duration_ms) : null), [data, focus.t]);
   const durationMs = data?.duration_ms ?? 0;
-  const { setWindow, setRef, setRefAtCluster } = focus;
+  const { setWindow, setRef, setRefAtCluster, setRefAtFailure } = focus;
   const select = useCallback(
-    (ref: string | null, cluster?: number) => {
-      if (ref && cluster) setRefAtCluster(ref, cluster);
-      else setRef(ref);
+    (ref: string | null, place?: MechanicPlace) => {
+      if (!ref || !place) setRef(ref);
+      else if ("c" in place) setRefAtCluster(ref, place.c);
+      else setRefAtFailure(ref, place.f);
     },
-    [setRef, setRefAtCluster],
+    [setRef, setRefAtCluster, setRefAtFailure],
   );
   const zoomAround = useCallback((at: number) => setWindow(zoomWindowAround(at, durationMs)), [setWindow, durationMs]);
   const clearZoom = useCallback(() => setWindow(null), [setWindow]);

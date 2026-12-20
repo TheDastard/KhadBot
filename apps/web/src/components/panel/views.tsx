@@ -6,8 +6,10 @@
 // and loading views. The mechanic card is the mechanic's drill-down: what it is (description, abilities as Wowhead
 // links), how it is judged (the failure rule in plain words), how it went (tiles, failures by player, each cluster
 // with its blame context, its start time a chip that opens the cluster's first hit) and what it cost (the deaths in
-// its window). Opened at a cluster (`?c=`, which a timeline marker sets), it highlights that cluster's row and scrolls
-// to it, outlines the deaths inside the cluster's window and offers to zoom the timeline to it. At 720 px of its own width (a container query, whatever the frame) it lays
+// its window). A strip of the pull (mechanic-strip.tsx) marks each cluster and each failure outside clusters (aura,
+// cast and stack failures, listed in their own table); pressing one focuses its row. Opened at a cluster (`?c=`) or a
+// failure outside clusters (`?f=`), both of which a timeline marker sets, it highlights that row and scrolls to it; at
+// a cluster it also outlines the deaths inside the cluster's window. Either way it offers to zoom the timeline there. At 720 px of its own width (a container query, whatever the frame) it lays
 // out in two columns: what it is and who failed on the left, clusters and deaths on the right. A spell that belongs to
 // a mechanic stays an AbilityName with the mechanic's chip beside it. A renderer takes the record and a ViewContext (the pull's names) and draws a PanelLayout; none of
 // them knows the panel's frame (see parts.tsx). A zoom action goes through `useZoomTimeline` (frame.ts), which lets
@@ -39,7 +41,8 @@ import { spellIdOf, type Names } from "@/components/pull/names";
 import { deathNumber } from "@/components/pull/logic";
 import { useLazyDigest, useReportAbilities, type EvidenceData } from "@/components/pull/queries";
 import { MechanicChip } from "@/components/pull/ref-chip";
-import { useFocusCluster, windowAround, type TimeWindow } from "@/lib/focus";
+import { useFocusActions, useFocusCluster, useFocusFailure, windowAround, type TimeWindow } from "@/lib/focus";
+import { usePullTimeline } from "@/lib/queries";
 import { formatClockTenths, formatNumber, formatPct } from "@/lib/format";
 import { parseRef } from "@/lib/refs";
 import { cn } from "@/lib/utils";
@@ -48,6 +51,7 @@ import { AlertTriangleIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { useZoomTimeline } from "./frame";
+import { MechanicStrip } from "./mechanic-strip";
 import { ListRow, ListSection, Muted, PanelLayout, Row, Rows, Tag } from "./parts";
 
 export type EvidenceKindName = EvidenceData["kind"];
@@ -237,12 +241,18 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names }: Vie
   const zoom = useZoomTimeline();
   const focusedN = useFocusCluster();
   const focused = focusedN === null ? undefined : m.cluster_rows.find((c) => c.cluster === focusedN);
+  const focusedFN = useFocusFailure();
+  const focusedFailure = focusedFN === null ? undefined : m.failure_rows.find((f) => f.failure === focusedFN);
   const inFocused = (tMs: number) => !!focused && tMs >= focused.t_ms && tMs <= Math.max(focused.end_ms, focused.t_ms);
   const focusedRow = useRef<HTMLTableRowElement>(null);
-  // Opened at a cluster (or moved to another), bring its row into view; `nearest` leaves a visible row where it is.
+  // Opened at a cluster or a failure (or moved to another), bring its row into view; `nearest` leaves a visible row
+  // where it is.
   useEffect(() => {
-    if (focused) focusedRow.current?.scrollIntoView?.({ block: "nearest" });
-  }, [evidenceRef, focused]);
+    if (focused || focusedFailure) focusedRow.current?.scrollIntoView?.({ block: "nearest" });
+  }, [evidenceRef, focused, focusedFailure]);
+  const { setRefAtCluster, setRefAtFailure } = useFocusActions();
+  const timeline = usePullTimeline(code, fight);
+  const phases = (timeline.data?.phases ?? []).map((p) => ({ ...p, label: names.phaseShort(p.id) }));
   const charged = Object.entries(m.failures_by_player)
     .filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
@@ -322,6 +332,15 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names }: Vie
             </div>
           </div>
           <div className="flex min-w-0 flex-col gap-3" data-testid="mechanic-right">
+            <MechanicStrip
+              durationMs={timeline.data?.duration_ms ?? 0}
+              phases={phases}
+              clusters={m.cluster_rows}
+              failures={m.failure_rows}
+              focus={focused ? { c: focused.cluster } : focusedFailure ? { f: focusedFailure.failure } : null}
+              onCluster={(n) => setRefAtCluster(evidenceRef, n)}
+              onFailure={(n) => setRefAtFailure(evidenceRef, n)}
+            />
             {m.cluster_rows.length ? (
               <div className="flex flex-col gap-1.5">
                 <span className={SUB_HEAD}>
@@ -416,6 +435,66 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names }: Vie
                     onClick={() => zoom(clusterWindow(focused))}
                   >
                     Zoom to cluster {focused.cluster}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            {m.failure_rows.length ? (
+              <div className="flex flex-col gap-1.5" data-testid="mechanic-failures">
+                <span className={SUB_HEAD}>
+                  <span>
+                    {focusedFailure
+                      ? `Failures outside clusters · opened at failure ${focusedFailure.failure}`
+                      : "Failures outside clusters"}
+                  </span>
+                </span>
+                <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Failures outside clusters">
+                  <table className="w-full min-w-[300px] border-collapse text-xs">
+                    <thead>
+                      <tr className="text-left text-mut">
+                        <th scope="col" className="px-1.5 py-1 font-semibold">#</th>
+                        <th scope="col" className="px-1.5 py-1 font-semibold">Time</th>
+                        <th scope="col" className="px-1.5 py-1 font-semibold">Charged to</th>
+                        <th scope="col" className="px-1.5 py-1 font-semibold">On</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {m.failure_rows.map((f) => {
+                        const isFocused = f === focusedFailure;
+                        return (
+                          <tr
+                            key={f.failure}
+                            ref={isFocused ? focusedRow : undefined}
+                            aria-current={isFocused ? "true" : undefined}
+                            data-failure={f.failure}
+                            className={cn("border-t border-line align-top", isFocused && "bg-acct")}
+                          >
+                            <td className={cn("px-1.5 py-1", isFocused && "font-semibold shadow-[inset_3px_0_0_var(--acc)]")}>
+                              {f.failure}
+                            </td>
+                            <td className="px-1.5 py-1 font-mono whitespace-nowrap">
+                              <EvidenceChip
+                                evidenceRef={f.event_ref}
+                                label={formatClockTenths(f.t_ms)}
+                                className="min-h-0 px-1.5 py-0 font-mono"
+                              />
+                            </td>
+                            <td className="px-1.5 py-1">{f.player ? <PlayerName name={f.player} code={code} /> : "—"}</td>
+                            <td className="px-1.5 py-1">{f.target ? <PlayerName name={f.target} code={code} /> : "—"}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                {focusedFailure ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="self-start"
+                    onClick={() => zoom(windowAround(focusedFailure.t_ms))}
+                  >
+                    Zoom to failure {focusedFailure.failure}
                   </Button>
                 ) : null}
               </div>

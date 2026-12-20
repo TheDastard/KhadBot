@@ -110,6 +110,8 @@ import {
   visibleMarkers,
   zoomModel,
   type TimelineModel,
+  mechanicPlace,
+  type MechanicPlace,
 } from "./markers";
 import { layoutMechanics } from "./mechanics-channel";
 import { ENTER_FADE, HEIGHT_MOTION, MOTION_OFF, ROW_MOTION, atY, settleMotion } from "./motion";
@@ -158,8 +160,8 @@ export interface TimelineChartProps {
   selectedRef: string | null;
   /** The zoomed window (`?t=`), already fitted to the fight. */
   zoom: TimeWindow | null;
-  /** A marker's ref, and for a mechanic marker its cluster's place among the mechanic's (1-based); null clears. */
-  onSelect: (ref: string | null, cluster?: number) => void;
+  /** A marker's ref, and for a mechanic marker its cluster's or failure's place among the mechanic's; null clears. */
+  onSelect: (ref: string | null, place?: MechanicPlace) => void;
   onZoom: (window: TimeWindow | null) => void;
   /** Z: zoom to 10 s around a marker's time. */
   onZoomAround: (atMs: number) => void;
@@ -420,12 +422,12 @@ export default function TimelineChart(props: TimelineChartProps) {
   }, [store, selectedRef, selectedIndex, ordered, durationMs]);
 
   const chooseRef = useCallback(
-    (value: string | null, cluster?: number) => {
+    (value: string | null, place?: MechanicPlace) => {
       const { props: p } = latest.current;
       setLocal({ from: p.selectedRef, value });
       store.set({ selectedRef: value });
-      if (cluster === undefined) p.onSelect(value);
-      else p.onSelect(value, cluster);
+      if (place === undefined) p.onSelect(value);
+      else p.onSelect(value, place);
     },
     [store],
   );
@@ -435,8 +437,8 @@ export default function TimelineChart(props: TimelineChartProps) {
       store,
       select: (m) => {
         store.set({ activeId: m.id });
-        // A failure outside clusters (cluster 0) selects its mechanic alone.
-        chooseRef(m.ref, m.lane === "mechanic" && m.clusterN > 0 ? m.clusterN : undefined);
+        // A mechanic marker selects its mechanic at its cluster, or at its failure outside clusters.
+        chooseRef(m.ref, m.lane === "mechanic" ? mechanicPlace(m) : undefined);
       },
       focus: (m, el) => {
         store.set({ activeId: m.id, tip: { id: m.id, anchor: el } });
