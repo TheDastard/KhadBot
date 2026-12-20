@@ -85,3 +85,33 @@ data gets the anomaly `missing_data_type:DamageDone` and no section.
 
 6.5: new ref kind `kill:<kill_target_id>`, which resolves to the `KillTargetStat` plus
 `span_rows: list[{n, t_ms, end_ms, on_target_pct, failed_players}]`, so every number in the line verifies.
+
+## web/mechanic-panel-gaps
+
+### Refactor plan 6.5: the `mech` ref record
+
+In the `mech:<id>` row's text, after the `cluster_rows` sentence add: "Then `failure_rows: list[MechanicFailure]`:
+each failure that is no hit (cast, aura, aura-removal and stack rules), numbered from 1 in log order, with
+`event_ref` (the `event:<seq>` ref of its own row), `t_ms`, `player` (the player charged, null when the rule charges
+no one) and `target` (the friendly actor the row lands on). `query_mechanic` leaves them out." In "Resolved record
+models", `MechanicRecord` gains `failure_rows: list[MechanicFailure]`.
+
+### Web portal plan 4.2: API surface, timeline route
+
+In the `GET /v1/reports/{code}/pulls/{fight}/timeline` row's Returns cell, replace the `failures` entry with
+"`failures: {t_ms, mechanic_id, player, target, ref, failure, event_ref}[]`", and add: "`failure` is its number
+among its mechanic's failures outside clusters, the same as its row in the `mech` record's `failure_rows`;
+`event_ref` is its own log row's `event:` ref."
+
+### Web portal plan 3.3 Interaction model
+
+Replace the "Two-way linking" bullet's first sentence with: "Clicking a timeline marker selects its ref; a mechanic
+marker also sets its cluster (`?c=`) or its failure outside clusters (`?f=`), and the mechanic card highlights that
+row (outlining, for a cluster, the deaths inside its window) and offers to zoom the timeline to it. The card's
+strip of the pull marks every cluster and failure outside clusters; pressing one focuses its row."
+
+### Web portal plan 3.1: Views, pull investigation
+
+In the timeline's death lane, add: "The deaths after the wipe cutoff (two or more) fold into one marker, a band over
+their span and a "Wipe · N deaths" button that unfolds them into a bar each; selecting one of them opens it. Deaths
+before the cutoff stay one bar each."
