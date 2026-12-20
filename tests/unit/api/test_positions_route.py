@@ -1,0 +1,256 @@
+"""
+tests/unit/api/test_positions.py
+
+``GET /v1/reports/{code}/pulls/{fight}/positions`` on the synthetic report (its positions are generated, see
+``tests/fixtures/encounter/wcl/README.md``) and on the recorded reports, and the builders behind it.
+"""
+
+from __future__ import annotations
+
+import polars as pl
+from helpers.api.datasets import MULTI_GROUP_REPORT, build_synth
+
+from khadbot.api.positions import TRACK_THIN_MS, _debuffs, _tracks, thin_track
+from khadbot.api.schemas import PullPositions
+from khadbot.encounter.analysis.positions import to_world
+from khadbot.encounter.config_files import load_encounter_view
+from khadbot.encounter.store import EVENT_SCHEMA, POSITION_SCHEMA
+
+SYNTH_MAP = 900001
+LONGEST_RECORDED = (MULTI_GROUP_REPORT, 15)  # Heroic Ula'tek, 618 s
+
+
+def get(client, code: str, fight: int, **headers):
+    return client.get(f"/v1/reports/{code}/pulls/{fight}/positions", headers=headers)
+
+
+def parsed(client, code: str, fight: int) -> PullPositions:
+    resp = get(client, code, fight)
+    assert resp.status_code == 200, resp.text
+    return PullPositions.model_validate(resp.json())
+
+
+def events_frame(rows: list[dict]) -> pl.DataFrame:
+    full = [{**{c: None for c in EVENT_SCHEMA}, "seq": i, **r} for i, r in enumerate(rows)]
+    return pl.DataFrame(full, schema=EVENT_SCHEMA)
+
+
+def positions_frame(rows: list[tuple]) -> pl.DataFrame:
+    cols = list(POSITION_SCHEMA)
+    return pl.DataFrame([dict(zip(cols, r, strict=True)) for r in rows], schema=POSITION_SCHEMA)
+
+
+# ===========================================================================
+# Builders
+# ===========================================================================
+
+
+def test_to_world_swaps_the_axes_and_scales_to_yards():
+    assert to_world(-52_000, 102_000) == (1020.0, 520.0)
+    assert to_world(150, -250) == (-2.5, -1.5)
+
+
+def test_thinning_keeps_the_first_sample_each_interval_and_every_map_change():
+    t = [0, 50, 199, 200, 390, 410, 420, 430]
+    maps = [1, 1, 1, 1, 1, 1, 2, 2]
+    keep = thin_track(t, maps, 200)
+    assert [t[i] for i in keep] == [0, 200, 410, 420]  # 420 is the first on map 2; 430 follows it too closely
+
+
+def test_tracks_drop_map_zero_thin_players_and_keep_npcs_whole():
+    rows = [(t, 1, None, 100 * t, 200 * t, 7) for t in range(0, 1000, 50)]  # a player every 50 ms
+    rows += [(500, 1, None, 5, 5, 0), (5, 2, 3, 0, 0, 7), (60, 2, 3, 0, 0, 7), (70, 2, 3, 0, 0, 7)]  # map 0; an NPC
+    rows += [(10, 9, None, 1, 1, 7)]  # an actor the report doesn't list
+    tracks, floors = _tracks(positions_frame(rows), {1: "player", 2: "npc"})
+    player, npc = tracks
+    assert player.t_ms == [0, 200, 400, 600, 800]
+    assert (player.x[1], player.y[1]) == (400.0, -200.0)  # at 200 ms: x = 20000, y = 40000 WCL units
+    assert (player.x[0], str(player.y[0])) == (0.0, "0.0")  # never a negative zero
+    assert (npc.actor_id, npc.instance, npc.t_ms) == (2, 3, [5, 60, 70])
+    assert floors == [7]
+
+
+def _debuff_events(rows: list[tuple]) -> pl.DataFrame:
+    return events_frame(
+        [
+            {"t_ms": t, "data_type": "Debuffs", "type": kind, "target_id": tgt, "ability_id": ab, "stack": st}
+            for t, kind, tgt, ab, st in rows
+        ]
+    )
+
+
+def test_debuff_intervals_with_stacks_open_ends_and_removals_before_the_pull():
+    ev = _debuff_events(
+        [
+            (1000, "applydebuff", 1, 10, None),
+            (2000, "applydebuffstack", 1, 10, 2),
+            (3000, "applydebuffstack", 1, 10, 3),
+            (4000, "removedebuff", 1, 10, None),
+            (5000, "applydebuff", 1, 10, None),  # a second application
+            (6000, "removedebuff", 2, 10, None),  # up before the pull
+            (7000, "applydebuff", 2, 11, None),  # never removed
+            (800, "applydebuff", 1, 99, None),  # an ability no mechanic lists
+            (900, "applydebuff", 50, 10, None),  # not a player
+        ]
+    )
+    out = _debuffs(ev, {1, 2}, {10: "mech_a", 11: "mech_b"}, end_ms=9000)
+    assert sorted(out) == [1, 2]
+    first, second = out[1]
+    assert (first.ability_id, first.mechanic_id, first.start_ms, first.end_ms) == (10, "mech_a", 1000, 4000)
+    assert [(s.t_ms, s.n) for s in first.stacks] == [(1000, 1), (2000, 2), (3000, 3)]
+    assert (second.start_ms, second.end_ms) == (5000, 9000)
+    before, open_ = out[2]
+    assert (before.start_ms, before.end_ms) == (0, 6000)
+    assert (open_.ability_id, open_.start_ms, open_.end_ms) == (11, 7000, 9000)
+
+
+def test_no_encounter_file_means_no_debuffs():
+    ev = _debuff_events([(1000, "applydebuff", 1, 10, None)])
+    assert _debuffs(ev, {1}, {}, end_ms=5000) == {}
+
+
+# ===========================================================================
+# The route on the synthetic report
+# ===========================================================================
+
+
+def test_synth_positions_are_world_yards_on_the_synthetic_floor(synth_dataset):
+    body = parsed(synth_dataset.client, "SYNTH01", 1)
+    assert body.pull_key == "SYNTH01:1"
+    assert body.positions_hash == synth_dataset.store.positions_hash("SYNTH01:1")
+    assert body.uimap_ids == [SYNTH_MAP]
+    by_name = {a.name: a for a in body.actors}
+    assert {"Tankyboi", "Healz", "Alphadps", "Betadps", "Gammadps", "Synthetic Boss"} <= set(by_name)
+    assert by_name["Tankyboi"].kind == "player" and by_name["Tankyboi"].class_name == "Warrior"
+    assert by_name["Synthetic Boss"].kind == "npc" and by_name["Synthetic Boss"].class_name is None
+    assert "Fido" not in by_name  # pets are left out
+    tracks = {t.actor_id: t for t in body.tracks}
+    for t in tracks.values():
+        n = len(t.t_ms)
+        assert n == len(t.x) == len(t.y) == len(t.uimap_id) > 0
+        assert t.t_ms == sorted(t.t_ms)
+        assert all(990 < v < 1_050 for v in t.x) and all(490 < v < 550 for v in t.y)  # world yards, not WCL units
+        assert set(t.uimap_id) == {SYNTH_MAP}
+    tank = tracks[by_name["Tankyboi"].id]
+    assert all(b - a >= TRACK_THIN_MS for a, b in zip(tank.t_ms, tank.t_ms[1:], strict=False))
+    boss = tracks[by_name["Synthetic Boss"].id]
+    assert 0 < len(boss.t_ms) < len(tank.t_ms) / 4  # sampled sparsely
+
+
+def test_a_player_has_no_samples_after_dying(synth_dataset):
+    body = parsed(synth_dataset.client, "SYNTH01", 1)
+    alpha = next(a for a in body.actors if a.name == "Alphadps")
+    track = next(t for t in body.tracks if t.actor_id == alpha.id)
+    assert max(track.t_ms) <= 8_000  # Alphadps dies at 8 s in fight 1
+
+
+def test_synth_health_is_at_most_once_a_second(synth_dataset):
+    body = parsed(synth_dataset.client, "SYNTH01", 1)
+    assert body.health
+    for h in body.health:
+        assert len(h.t_ms) == len(h.pct)
+        assert all(0 <= p <= 100 for p in h.pct)
+        assert len({t // 1000 for t in h.t_ms}) == len(h.t_ms)
+
+
+def test_synth_debuffs_are_the_encounter_files_curse_only(synth_dataset):
+    body = parsed(synth_dataset.client, "SYNTH01", 1)
+    tank = next(a for a in body.actors if a.name == "Tankyboi")
+    [player] = body.debuffs
+    assert player.actor_id == tank.id
+    [curse] = player.intervals
+    assert (curse.ability_id, curse.mechanic_id, curse.start_ms, curse.end_ms) == (900601, "curse", 14_000, 30_000)
+    assert [s.n for s in curse.stacks] == [1]
+    # The flask every player has up, Battle Cry and the add's shield are auras outside the file.
+
+
+def test_responses_are_gzipped_when_accepted_and_revalidate_by_etag(synth_dataset):
+    client = synth_dataset.client
+    plain = get(client, "SYNTH01", 1, **{"accept-encoding": "identity"})
+    assert "content-encoding" not in plain.headers
+    zipped = get(client, "SYNTH01", 1, **{"accept-encoding": "gzip"})
+    assert zipped.headers["content-encoding"] == "gzip"
+    assert zipped.json() == plain.json()
+    assert zipped.headers["vary"] == "Accept-Encoding"
+    etag = zipped.headers["etag"]
+    assert etag.startswith(f'"{synth_dataset.store.positions_hash("SYNTH01:1")}')
+    assert zipped.headers["cache-control"] == "private, no-cache"
+    again = get(client, "SYNTH01", 1, **{"if-none-match": etag})
+    assert (again.status_code, again.content) == (304, b"")
+    assert get(client, "SYNTH01", 1, **{"if-none-match": '"other"'}).status_code == 200
+
+
+def test_a_pull_stored_before_positions_answers_positions_unavailable(tmp_path):
+    ds = build_synth(tmp_path)
+    store = ds.store
+    pull = next(p for p in store.pulls("SYNTH01") if p.fight_id == 2)
+    store.write_pull(pull, store.events(pull.pull_key), store.events_hash(pull.pull_key), [], None)
+    assert store.positions_hash(pull.pull_key) is None
+    resp = get(ds.client, "SYNTH01", 2)
+    assert resp.status_code == 404
+    assert resp.json()["code"] == "positions_unavailable"
+    assert get(ds.client, "SYNTH01", 1).status_code == 200  # the other pull is unaffected
+
+
+def test_unknown_pull_and_report(synth_dataset):
+    resp = get(synth_dataset.client, "SYNTH01", 99)
+    assert (resp.status_code, resp.json()["code"]) == (404, "pull_not_found")
+    resp = get(synth_dataset.client, "NOSUCHREPORT", 1)
+    assert (resp.status_code, resp.json()["code"]) == (404, "report_not_found")
+
+
+# ===========================================================================
+# The route on a recorded report
+# ===========================================================================
+
+
+def test_recorded_pull_debuffs_are_only_the_encounter_files(real_dataset):
+    code, fight = LONGEST_RECORDED
+    store = real_dataset.store
+    pull = next(p for p in store.pulls(code) if p.fight_id == fight)
+    enc = load_encounter_view(pull.encounter_id, pull.difficulty)
+    assert enc is not None
+    mechanic_of = {a: m.id for m in enc.mechanics for a in m.ability_ids}
+
+    body = parsed(real_dataset.client, code, fight)
+    intervals = [(p.actor_id, i) for p in body.debuffs for i in p.intervals]
+    assert intervals
+    players = {a.id for a in body.actors if a.kind == "player"}
+    for actor_id, i in intervals:
+        assert actor_id in players
+        assert mechanic_of[i.ability_id] == i.mechanic_id
+        assert 0 <= i.start_ms <= i.end_ms <= pull.duration_ms
+        assert i.stacks
+    # Teeth: the pull has other debuffs on players, and none of them appears.
+    on_players = store.events(pull.pull_key, types=["applydebuff"]).filter(pl.col("target_id").is_in(list(players)))
+    outside = set(on_players["ability_id"].to_list()) - set(mechanic_of)
+    assert outside
+    assert not outside & {i.ability_id for _, i in intervals}
+    pairs = {(t, a) for t, a in on_players.select("target_id", "ability_id").iter_rows() if a in mechanic_of}
+    assert pairs <= {(actor, i.ability_id) for actor, i in intervals}  # every encounter debuff applied is there
+
+
+def test_recorded_pull_tracks_health_and_floors(real_dataset):
+    code, fight = LONGEST_RECORDED
+    body = parsed(real_dataset.client, code, fight)
+    positions = real_dataset.store.positions(f"{code}:{fight}")
+    assert set(body.uimap_ids) <= set(positions["map_id"].drop_nulls().unique().to_list()) - {0}
+    kinds = {a.id: a.kind for a in body.actors}
+    for t in body.tracks:
+        assert 0 not in t.uimap_id
+        if kinds[t.actor_id] == "player":
+            assert all(
+                b - a >= TRACK_THIN_MS or m1 != m2
+                for a, b, m1, m2 in zip(t.t_ms, t.t_ms[1:], t.uimap_id, t.uimap_id[1:], strict=False)
+            )
+    # NPCs are kept whole: every raw sample of the table's NPC units is there.
+    npc_ids = {i for i, k in kinds.items() if k == "npc"}
+    raw_npc = positions.filter(pl.col("actor_id").is_in(list(npc_ids)) & (pl.col("map_id").fill_null(0) > 0))
+    assert sum(len(t.t_ms) for t in body.tracks if t.actor_id in npc_ids) == raw_npc.height
+
+
+def test_the_longest_recorded_pull_is_under_a_megabyte_compressed(real_dataset):
+    code, fight = LONGEST_RECORDED
+    resp = get(real_dataset.client, code, fight, **{"accept-encoding": "gzip"})
+    assert resp.status_code == 200
+    assert int(resp.headers["content-length"]) < 1_000_000

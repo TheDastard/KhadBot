@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import shutil
 from pathlib import Path
 
@@ -106,6 +107,45 @@ FIGHTS = [
     # Kill: 80 s.
     {"id": 2, "kill": True, "start": 300_000, "end": 380_000, "pct": 0.0, "hp_pct": 0.0, "last_phase": 2},
 ]
+
+# --- positions (synthetic) -------------------------------------------------------
+# SYNTH01 has no recorded positions: these are generated, so the dev loop and the end-to-end tests have something
+# on the map. They sit on an invented floor (UiMap 900001), and players circle the boss on a fixed script. They
+# are never measurements of anything.
+SYNTH_MAP_ID = 900001
+CENTER_X, CENTER_Y = 1020.0, 520.0  # world yards: X north, Y west (docs/wcl/positions.md)
+PING_MS = 250  # a player's position sample interval
+# actor: (radius in yards, start angle, radians per second)
+ORBITS = {
+    TANK: (4.0, 0.0, 0.05),
+    HEALER: (22.0, 1.0, 0.04),
+    DPS1: (6.0, 2.0, 0.12),
+    DPS2: (7.0, 3.5, -0.1),
+    DPS3: (18.0, 5.0, 0.07),
+}
+BOSS_SPOTS = [(0.0, 0.0), (6.0, -4.0)]  # offsets from the centre: stage one, then stage two (from 35 s)
+
+
+def wcl_xy(world_x: float, world_y: float) -> tuple[int, int]:
+    """World yards to WCL's units: x = -worldY * 100, y = worldX * 100."""
+    return round(-world_y * 100), round(world_x * 100)
+
+
+def player_xy(actor: int, t_ms: int) -> tuple[int, int]:
+    radius, angle0, speed = ORBITS[actor]
+    angle = angle0 + speed * t_ms / 1000
+    return wcl_xy(CENTER_X + radius * math.cos(angle), CENTER_Y + radius * math.sin(angle))
+
+
+def boss_xy(t_ms: int) -> tuple[int, int]:
+    dx, dy = BOSS_SPOTS[1 if t_ms >= 35_000 else 0]
+    return wcl_xy(CENTER_X + dx, CENTER_Y + dy)
+
+
+def with_position(event: dict, xy: tuple[int, int]) -> dict:
+    """``event`` carrying its source's position, as rows fetched with ``includeResources`` do."""
+    return {**event, "resourceActor": 1, "x": xy[0], "y": xy[1], "mapID": SYNTH_MAP_ID}
+
 
 MAX_HP = {TANK: 200_000, HEALER: 100_000, DPS1: 100_000, DPS2: 100_000, DPS3: 100_000}
 
@@ -389,6 +429,21 @@ def build_fight(fight: dict) -> dict[str, list[dict]]:
                 "auras": [{"source": actor, "ability": FLASK, "stacks": 1, "name": "Synth Flask"}],
             }
         )
+
+    # Player positions. Threat pages hold players' casts that repeat the Casts data and normalize drops, so a cast
+    # row there adds a position sample and nothing else. A player stops being sampled at their death.
+    died = {d["targetID"]: d["timestamp"] - s for d in sim.deaths}
+    for t in range(0, dur, PING_MS):
+        for p in PLAYERS:
+            if t < died.get(p, dur + 1):
+                threat.append(with_position(ev(t, "cast", p, None, FILLERS[0]), player_xy(p, t)))
+    # The boss and the add are sampled on their own casts, so a few seconds apart.
+    for e in enemy_casts:
+        if e["sourceID"] in (BOSS, ADD):
+            e.update(resourceActor=1, mapID=SYNTH_MAP_ID)
+            e["x"], e["y"] = (
+                boss_xy(e["timestamp"] - s) if e["sourceID"] == BOSS else wcl_xy(CENTER_X + 5, CENTER_Y + 5)
+            )
 
     # Friendly filler casts so the Casts type has volume.
     for i, t in enumerate(range(1500, dur, 3000)):

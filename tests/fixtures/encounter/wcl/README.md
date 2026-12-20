@@ -64,6 +64,13 @@ is `none`. Fixture ingest replays SYNTH01 per pull with these filters (`SYNTH_FI
 - **Debuff duration / dispel**: Curse (900601) on the tank lasts 16 s in fight 1 (dispelled
   late) and 5 s in fight 2.
 - **Pets**: actor 6 is owned by actor 3 and casts once, to test the friendly flag for pets.
+- **Positions (generated, never recorded)**: so the dev loop and the end-to-end tests have something on the map,
+  `build_synth.py` makes up where units stood. It is a script, not a measurement of any game. Every sample is on
+  an invented floor (UiMap 900001) around world (1020, 520) yards. Each living player circles the boss on a fixed
+  orbit and is sampled every 250 ms, on a Threat row that is a player's cast (normalize drops those rows from the
+  events but keeps their position, as it does for real reports), and stops at their death. The boss and the add
+  take a position from each of their own enemy casts, so one every few seconds; the boss moves to a second spot
+  at 35 s.
 - **Builds** (`CombatantInfo`): one `combatantinfo` event per player at each pull's start, with fake spec IDs
   (9001+), talent node entries (910001+), set ID 9100 and a self-cast Synth Flask aura (900020). Node entries 910301,
   910302, 912001 and 912002 stand for the talents granting Link Totem, Guardian, Battle Cry and Fury: the healer has

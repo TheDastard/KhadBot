@@ -131,6 +131,25 @@ A per-pull table reads in about 7 ms. An as-of lookup of 1,000 (actor, time) pro
 first call. Normalize already parses every page, so the extra work is about the 2 s per night the columns
 spike measured.
 
+## Thinning for the replay
+
+`GET /v1/reports/{code}/pulls/{fight}/positions` keeps a player's sample only when it is at least 200 ms after the
+last one kept (or on a new map), and every NPC sample (`api/positions.py`). To check that, each dropped sample of
+every player on the longest recorded pull (`H7z1fqDXjRTFnbtg:15`, 618 s, 95,743 samples) was compared with the
+position interpolated linearly between its two neighbours in the thinned track, where those are at most 1.5 s apart
+(the replay does not draw across a longer gap). Measured with a scratch script outside the codebase:
+
+| Interval | Samples kept | Compared | Error p50 | p95 | p99 |
+|---|---|---|---|---|---|
+| 100 ms | 50,785 | 44,944 | 0.00 yd | 0.24 yd | 0.48 yd |
+| **200 ms** | 35,754 | 59,946 | 0.00 yd | **0.46 yd** | 0.89 yd |
+| 300 ms | 27,636 | 68,070 | 0.01 yd | 0.68 yd | 1.25 yd |
+| 500 ms | 18,927 | 76,731 | 0.05 yd | 1.08 yd | 2.04 yd |
+
+The 123 s Mythic pull `H7z1fqDXjRTFnbtg:23` gives 0.55 yd at p95 for 200 ms. Under half a yard at p95 is well below
+a player's width on the map, and 200 ms keeps 37% of the samples, so 200 ms stays. The largest errors (10 to 16 yards)
+are teleports and knockbacks, which no interpolation follows.
+
 ## Map coordinates and floor art
 
 Source: the game client's tables and files for builds 12.1.7.71586 and 12.2.0.71569, checked against the position
@@ -144,6 +163,8 @@ samples of every recorded pull.
 |---|---|
 | World X (north) | `y / 100` |
 | World Y (west) | `-x / 100` |
+
+`to_world` (`encounter/analysis/positions.py`) is the one conversion, and the API serves only world yards.
 
 `mapID` is a `UiMap` ID. Each floor's `UiMapAssignment` rows give its world bounds (`Region_0`, `Region_1` = min X,
 min Y; `Region_3`, `Region_4` = max X, max Y) and its `MapID`. Several floors hold more than one boss (Venomous

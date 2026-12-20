@@ -1129,6 +1129,47 @@
         "title": "DeathRecord",
         "type": "object"
       },
+      "DebuffInterval": {
+        "description": "One application of an encounter debuff on a player, from its apply to its removal.",
+        "properties": {
+          "ability_id": {
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "end_ms": {
+            "description": "ms from fight start; the pull's end when it was never removed",
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "mechanic_id": {
+            "description": "The encounter file's mechanic that lists the ability",
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "stacks": {
+            "description": "The stack count at the apply and at each stack change",
+            "items": {
+              "$ref": "#/components/schemas/StackPoint"
+            },
+            "title": "Stacks",
+            "type": "array"
+          },
+          "start_ms": {
+            "description": "ms from fight start; 0 when the debuff was already up at the pull",
+            "title": "Start Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ability_id",
+          "mechanic_id",
+          "start_ms",
+          "end_ms",
+          "stacks"
+        ],
+        "title": "DebuffInterval",
+        "type": "object"
+      },
       "DispelMarker": {
         "description": "One dispel of an aura on a friendly actor.",
         "properties": {
@@ -2244,6 +2285,50 @@
           }
         },
         "title": "Health",
+        "type": "object"
+      },
+      "HealthSeries": {
+        "description": "One unit's health, oldest first, at most one point a second.",
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance"
+          },
+          "pct": {
+            "description": "Health after the event, percent, 0 to 100, one decimal",
+            "items": {
+              "type": "number"
+            },
+            "title": "Pct",
+            "type": "array"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "items": {
+              "type": "integer"
+            },
+            "title": "T Ms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "actor_id",
+          "instance",
+          "t_ms",
+          "pct"
+        ],
+        "title": "HealthSeries",
         "type": "object"
       },
       "Hit": {
@@ -3829,6 +3914,28 @@
         "title": "Player",
         "type": "object"
       },
+      "PlayerDebuffs": {
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "intervals": {
+            "description": "Start order",
+            "items": {
+              "$ref": "#/components/schemas/DebuffInterval"
+            },
+            "title": "Intervals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "actor_id",
+          "intervals"
+        ],
+        "title": "PlayerDebuffs",
+        "type": "object"
+      },
       "PlayerList": {
         "properties": {
           "code": {
@@ -3908,6 +4015,123 @@
           "abilities"
         ],
         "title": "PlayerSelfDamage",
+        "type": "object"
+      },
+      "PositionActor": {
+        "description": "A unit that has a track or, for a player, an encounter debuff.",
+        "properties": {
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A player's class as WCL names it (Warrior, DeathKnight); null for NPCs",
+            "title": "Class Name"
+          },
+          "id": {
+            "description": "WCL actor ID",
+            "title": "Id",
+            "type": "integer"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Instance number of an NPC that shares its actor ID; null otherwise",
+            "title": "Instance"
+          },
+          "kind": {
+            "enum": [
+              "player",
+              "npc"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "instance",
+          "name",
+          "kind",
+          "class_name"
+        ],
+        "title": "PositionActor",
+        "type": "object"
+      },
+      "PositionTrack": {
+        "description": "One unit's samples, oldest first, in parallel arrays.",
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instance"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "items": {
+              "type": "integer"
+            },
+            "title": "T Ms",
+            "type": "array"
+          },
+          "uimap_id": {
+            "description": "The UI map (floor) each sample is on; a sample on map 0 is never listed",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Uimap Id",
+            "type": "array"
+          },
+          "x": {
+            "description": "World X, yards (north), one decimal",
+            "items": {
+              "type": "number"
+            },
+            "title": "X",
+            "type": "array"
+          },
+          "y": {
+            "description": "World Y, yards (west), one decimal",
+            "items": {
+              "type": "number"
+            },
+            "title": "Y",
+            "type": "array"
+          }
+        },
+        "required": [
+          "actor_id",
+          "instance",
+          "t_ms",
+          "x",
+          "y",
+          "uimap_id"
+        ],
+        "title": "PositionTrack",
         "type": "object"
       },
       "ProducedBy": {
@@ -4155,6 +4379,69 @@
           "record"
         ],
         "title": "PullEvidence",
+        "type": "object"
+      },
+      "PullPositions": {
+        "description": "Positions, health and encounter debuffs for one pull, in world yards.",
+        "properties": {
+          "actors": {
+            "items": {
+              "$ref": "#/components/schemas/PositionActor"
+            },
+            "title": "Actors",
+            "type": "array"
+          },
+          "debuffs": {
+            "description": "Only debuffs on players whose ability a mechanic of the pull's encounter file lists",
+            "items": {
+              "$ref": "#/components/schemas/PlayerDebuffs"
+            },
+            "title": "Debuffs",
+            "type": "array"
+          },
+          "health": {
+            "items": {
+              "$ref": "#/components/schemas/HealthSeries"
+            },
+            "title": "Health",
+            "type": "array"
+          },
+          "positions_hash": {
+            "description": "Hash of the pull's stored position table; the ETag carries it",
+            "title": "Positions Hash",
+            "type": "string"
+          },
+          "pull_key": {
+            "title": "Pull Key",
+            "type": "string"
+          },
+          "tracks": {
+            "description": "One per actor with samples. Players are thinned to one sample per 200 ms; NPCs are whole",
+            "items": {
+              "$ref": "#/components/schemas/PositionTrack"
+            },
+            "title": "Tracks",
+            "type": "array"
+          },
+          "uimap_ids": {
+            "description": "The floors the pull's samples are on, ascending",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Uimap Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pull_key",
+          "positions_hash",
+          "uimap_ids",
+          "actors",
+          "tracks",
+          "health",
+          "debuffs"
+        ],
+        "title": "PullPositions",
         "type": "object"
       },
       "PullRecord": {
@@ -5325,6 +5612,26 @@
           "certainty"
         ],
         "title": "SpentCooldown",
+        "type": "object"
+      },
+      "StackPoint": {
+        "properties": {
+          "n": {
+            "description": "Stacks from this moment",
+            "title": "N",
+            "type": "integer"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t_ms",
+          "n"
+        ],
+        "title": "StackPoint",
         "type": "object"
       },
       "StepName": {
@@ -7701,6 +8008,88 @@
           }
         },
         "summary": "Get Findings",
+        "tags": [
+          "pulls"
+        ]
+      }
+    },
+    "/v1/reports/{code}/pulls/{fight}/positions": {
+      "get": {
+        "description": "The pull's unit tracks (players at one sample per 200 ms, NPCs whole), health at most once a second and the\nencounter file's debuffs on players, all in world yards. Gzipped when accepted; the ETag changes with the stored\npositions, events or encounter file. Answers 404 ``positions_unavailable`` for a pull ingested before positions\nwere stored.",
+        "operationId": "get_positions_v1_reports__code__pulls__fight__positions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fight",
+            "required": true,
+            "schema": {
+              "title": "Fight",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullPositions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Report or pull not ingested, a report the caller cannot read, or a pull ingested before positions were stored (positions_unavailable)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path or query parameter (bad_request)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetWaitBody"
+                }
+              }
+            },
+            "description": "No WCL points free to check access to the report now (budget_exhausted); see wait_s"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"
+          }
+        },
+        "summary": "Get Positions",
         "tags": [
           "pulls"
         ]

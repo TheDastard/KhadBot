@@ -18,10 +18,11 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from khadbot.api.deps import Caller, Ctx, Directory, readable_ref, readable_report
 from khadbot.api.night import build_night, build_report_detail
+from khadbot.api.positions import positions_response
 from khadbot.api.responses import bad_request, behind_access_check
 from khadbot.api.schemas import (
     ErrorBody,
@@ -30,6 +31,7 @@ from khadbot.api.schemas import (
     FindingsList,
     Health,
     NightSummary,
+    PullPositions,
     PullTimeline,
     ReportDetail,
     ReportList,
@@ -117,6 +119,26 @@ def get_timeline(code: str, fight: int, ctx: Ctx) -> PullTimeline:
     """
     with ctx.lock:
         return timeline(ctx.records(code, fight), ctx.data.cooldown_registries(), ctx.data.friendly_registry())
+
+
+@router.get(
+    "/reports/{code}/pulls/{fight}/positions",
+    response_model=PullPositions,
+    responses=behind_access_check(
+        "Report or pull not ingested, a report the caller cannot read, or a pull ingested before positions were "
+        "stored (positions_unavailable)"
+    ),
+    tags=["pulls"],
+    dependencies=_GATE,
+)
+def get_positions(code: str, fight: int, ctx: Ctx, request: Request) -> Response:
+    """
+    The pull's unit tracks (players at one sample per 200 ms, NPCs whole), health at most once a second and the
+    encounter file's debuffs on players, all in world yards. Gzipped when accepted; the ETag changes with the stored
+    positions, events or encounter file. Answers 404 ``positions_unavailable`` for a pull ingested before positions
+    were stored.
+    """
+    return positions_response(ctx, request, code, fight)
 
 
 @router.get(

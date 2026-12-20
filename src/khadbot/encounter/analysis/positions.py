@@ -5,7 +5,8 @@ Lookups over a pull's position table (``store.POSITION_SCHEMA``): where an actor
 apart two samples are.
 
 Positions are in WCL's map units, 1/100 yard (players run 700 to 750 units/s at a base speed of 7 yards/s).
-The table stores raw units; ``distance_yd`` converts for what people and the analyst read. A unit is only
+The table stores raw units; ``distance_yd`` converts for what people and the analyst read, and ``to_world`` converts
+to the game's world yards, the one place the axes are swapped (the API speaks only world yards). A unit is only
 sampled on rows where it is the resource actor, so every lookup returns the sample's age and the caller
 decides how old is too old.
 
@@ -102,6 +103,14 @@ def latest_per_unit(
     return [_sample(r, t_ms) for r in latest.iter_rows(named=True)]
 
 
+def to_world(x: float, y: float) -> tuple[float, float]:
+    """
+    WCL map units to the game's world coordinates in yards, as ``(world X, world Y)``: world X (north) is ``y / 100``
+    and world Y (west) is ``-x / 100`` (``docs/wcl/positions.md``).
+    """
+    return y / UNITS_PER_YARD, -x / UNITS_PER_YARD
+
+
 def distance_yd(a: Sample, b: Sample) -> float | None:
     """Straight-line distance in yards; None if the samples are on different maps."""
     if a.map_id != b.map_id:
@@ -109,4 +118,4 @@ def distance_yd(a: Sample, b: Sample) -> float | None:
     return math.hypot(a.x - b.x, a.y - b.y) / UNITS_PER_YARD
 
 
-__all__ = ["UNITS_PER_YARD", "Sample", "distance_yd", "latest_per_unit", "position_at"]
+__all__ = ["UNITS_PER_YARD", "Sample", "distance_yd", "latest_per_unit", "position_at", "to_world"]

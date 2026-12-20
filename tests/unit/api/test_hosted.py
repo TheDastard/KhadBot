@@ -34,6 +34,7 @@ REPORT_ROUTES = [
     f"/v1/reports/{CODE}/night",
     f"/v1/reports/{CODE}/pulls/1/digest",
     f"/v1/reports/{CODE}/pulls/1/timeline",
+    f"/v1/reports/{CODE}/pulls/1/positions",
     f"/v1/reports/{CODE}/pulls/1/events?t_from_ms=0&t_to_ms=1000",
     f"/v1/reports/{CODE}/pulls/1/findings",
     f"/v1/reports/{CODE}/players",

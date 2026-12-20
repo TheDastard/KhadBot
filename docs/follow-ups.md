@@ -70,7 +70,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   Heart entry.
 - **Other uses of positions.** Only per_cluster blame uses them. Not built: who stood in Volatile Purge or a soak,
   formation checks (stacking, splits, subgroups from a raid plan), an analyst position tool, positions in the
-  dashboard.
+  dashboard (the API serves them; no page draws them yet). The positions route leaves pets out.
 - **Positions on encounters that change maps.** No recorded pull has several maps. When one is recorded, check
   `mapID` changes at the move; anything over time must split samples at a map change, and blame assumes an NPC
   stays where it was last sampled.

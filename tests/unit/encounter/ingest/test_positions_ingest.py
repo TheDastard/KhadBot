@@ -89,7 +89,8 @@ def test_events_frame_and_hash_unchanged_on_synth(synth_cache):
         plain = normalize_pull(pull, actors, pages)
         assert df.equals(plain)
         assert events_hash(df) == events_hash(plain)
-        assert pos.is_empty()  # SYNTH01's pages carry no positions
+        assert not pos.is_empty()  # SYNTH01's pages carry generated positions (its README)
+        assert set(pos["map_id"].to_list()) == {900001}
 
 
 # ===========================================================================
@@ -145,10 +146,11 @@ class TestStore:
 # ===========================================================================
 
 
-async def test_synth_ingest_stores_an_empty_table(synth_ingested):
+async def test_synth_ingest_stores_its_generated_table(synth_ingested):
     for key in ("SYNTH01:1", "SYNTH01:2"):
-        assert synth_ingested.positions(key).is_empty()
-        assert synth_ingested.positions_hash(key) == positions_hash(empty_positions())
+        table = synth_ingested.positions(key)
+        assert not table.is_empty()
+        assert synth_ingested.positions_hash(key) == positions_hash(table)
 
 
 async def test_record_without_positions_hash_loads_and_reingest_adds_the_table(synth_ingest_kwargs):
@@ -170,7 +172,8 @@ async def test_record_without_positions_hash_loads_and_reingest_adds_the_table(s
 
     again = await ingest_report(CODE, **synth_ingest_kwargs)
     assert again.pulls == ["SYNTH01:1", "SYNTH01:2"] and again.skipped == []
-    assert store.positions_hash("SYNTH01:1") == positions_hash(empty_positions())
+    assert store.positions_hash("SYNTH01:1") == positions_hash(store.positions("SYNTH01:1"))
+    assert not store.positions("SYNTH01:1").is_empty()
     assert (store.blobs.root / CODE / "positions" / "1.parquet").exists()
     assert store.events_hash("SYNTH01:1") == ev_hash
 

@@ -568,6 +568,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/{code}/pulls/{fight}/positions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Positions
+         * @description The pull's unit tracks (players at one sample per 200 ms, NPCs whole), health at most once a second and the
+         *     encounter file's debuffs on players, all in world yards. Gzipped when accepted; the ETag changes with the stored
+         *     positions, events or encounter file. Answers 404 ``positions_unavailable`` for a pull ingested before positions
+         *     were stored.
+         */
+        get: operations["get_positions_v1_reports__code__pulls__fight__positions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/{code}/pulls/{fight}/review": {
         parameters: {
             query?: never;
@@ -1249,6 +1272,34 @@ export interface components {
             window_self_damage: number;
         };
         /**
+         * DebuffInterval
+         * @description One application of an encounter debuff on a player, from its apply to its removal.
+         */
+        DebuffInterval: {
+            /** Ability Id */
+            ability_id: number;
+            /**
+             * End Ms
+             * @description ms from fight start; the pull's end when it was never removed
+             */
+            end_ms: number;
+            /**
+             * Mechanic Id
+             * @description The encounter file's mechanic that lists the ability
+             */
+            mechanic_id: string;
+            /**
+             * Stacks
+             * @description The stack count at the apply and at each stack change
+             */
+            stacks: components["schemas"]["StackPoint"][];
+            /**
+             * Start Ms
+             * @description ms from fight start; 0 when the debuff was already up at the pull
+             */
+            start_ms: number;
+        };
+        /**
          * DispelMarker
          * @description One dispel of an aura on a friendly actor.
          */
@@ -1782,6 +1833,26 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /**
+         * HealthSeries
+         * @description One unit's health, oldest first, at most one point a second.
+         */
+        HealthSeries: {
+            /** Actor Id */
+            actor_id: number;
+            /** Instance */
+            instance: number | null;
+            /**
+             * Pct
+             * @description Health after the event, percent, 0 to 100, one decimal
+             */
+            pct: number[];
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number[];
         };
         /** Hit */
         Hit: {
@@ -2377,6 +2448,16 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** PlayerDebuffs */
+        PlayerDebuffs: {
+            /** Actor Id */
+            actor_id: number;
+            /**
+             * Intervals
+             * @description Start order
+             */
+            intervals: components["schemas"]["DebuffInterval"][];
+        };
         /** PlayerList */
         PlayerList: {
             /** Code */
@@ -2409,6 +2490,64 @@ export interface components {
             damage: number;
             /** Name */
             name: string;
+        };
+        /**
+         * PositionActor
+         * @description A unit that has a track or, for a player, an encounter debuff.
+         */
+        PositionActor: {
+            /**
+             * Class Name
+             * @description A player's class as WCL names it (Warrior, DeathKnight); null for NPCs
+             */
+            class_name: string | null;
+            /**
+             * Id
+             * @description WCL actor ID
+             */
+            id: number;
+            /**
+             * Instance
+             * @description Instance number of an NPC that shares its actor ID; null otherwise
+             */
+            instance: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "player" | "npc";
+            /** Name */
+            name: string;
+        };
+        /**
+         * PositionTrack
+         * @description One unit's samples, oldest first, in parallel arrays.
+         */
+        PositionTrack: {
+            /** Actor Id */
+            actor_id: number;
+            /** Instance */
+            instance: number | null;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number[];
+            /**
+             * Uimap Id
+             * @description The UI map (floor) each sample is on; a sample on map 0 is never listed
+             */
+            uimap_id: number[];
+            /**
+             * X
+             * @description World X, yards (north), one decimal
+             */
+            x: number[];
+            /**
+             * Y
+             * @description World Y, yards (west), one decimal
+             */
+            y: number[];
         };
         /** ProducedBy */
         ProducedBy: {
@@ -2502,6 +2641,38 @@ export interface components {
             record: components["schemas"]["PullRecord"];
             /** Ref */
             ref: string;
+        };
+        /**
+         * PullPositions
+         * @description Positions, health and encounter debuffs for one pull, in world yards.
+         */
+        PullPositions: {
+            /** Actors */
+            actors: components["schemas"]["PositionActor"][];
+            /**
+             * Debuffs
+             * @description Only debuffs on players whose ability a mechanic of the pull's encounter file lists
+             */
+            debuffs: components["schemas"]["PlayerDebuffs"][];
+            /** Health */
+            health: components["schemas"]["HealthSeries"][];
+            /**
+             * Positions Hash
+             * @description Hash of the pull's stored position table; the ETag carries it
+             */
+            positions_hash: string;
+            /** Pull Key */
+            pull_key: string;
+            /**
+             * Tracks
+             * @description One per actor with samples. Players are thinned to one sample per 200 ms; NPCs are whole
+             */
+            tracks: components["schemas"]["PositionTrack"][];
+            /**
+             * Uimap Ids
+             * @description The floors the pull's samples are on, ascending
+             */
+            uimap_ids: number[];
         };
         /**
          * PullRecord
@@ -3037,6 +3208,19 @@ export interface components {
             spell_id: number;
             /** Spell Name */
             spell_name: string;
+        };
+        /** StackPoint */
+        StackPoint: {
+            /**
+             * N
+             * @description Stacks from this moment
+             */
+            n: number;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
         };
         /**
          * StepName
@@ -4654,6 +4838,65 @@ export interface operations {
                 };
             };
             /** @description Report or pull not ingested, or a report the caller cannot read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path or query parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No WCL points free to check access to the report now (budget_exhausted); see wait_s */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetWaitBody"];
+                };
+            };
+            /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_positions_v1_reports__code__pulls__fight__positions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                fight: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullPositions"];
+                };
+            };
+            /** @description Report or pull not ingested, a report the caller cannot read, or a pull ingested before positions were stored (positions_unavailable) */
             404: {
                 headers: {
                     [name: string]: unknown;

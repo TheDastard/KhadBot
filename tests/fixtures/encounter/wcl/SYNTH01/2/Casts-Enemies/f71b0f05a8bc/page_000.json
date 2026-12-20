@@ -5,161 +5,253 @@
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -52000,
+   "y": 102000
   },
   {
    "timestamp": 308500,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -52000,
+   "y": 102000
   },
   {
    "timestamp": 310000,
    "type": "begincast",
    "sourceID": 11,
    "abilityGameID": 900401,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -52500,
+   "y": 102500
   },
   {
    "timestamp": 313500,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -52000,
+   "y": 102000
   },
   {
    "timestamp": 318000,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900201,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -52000,
+   "y": 102000
   },
   {
    "timestamp": 318500,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -52000,
+   "y": 102000
   },
   {
    "timestamp": 319999,
    "type": "cast",
    "sourceID": 10,
    "abilityGameID": 900201,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -52000,
+   "y": 102000
   },
   {
    "timestamp": 323500,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -52000,
+   "y": 102000
   },
   {
    "timestamp": 328500,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -52000,
+   "y": 102000
   },
   {
    "timestamp": 330000,
    "type": "cast",
    "sourceID": 10,
    "abilityGameID": 900501,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -52000,
+   "y": 102000
   },
   {
    "timestamp": 333500,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -52000,
+   "y": 102000
   },
   {
    "timestamp": 334000,
    "type": "begincast",
    "sourceID": 11,
    "abilityGameID": 900401,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -52500,
+   "y": 102500
   },
   {
    "timestamp": 338500,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -51600,
+   "y": 102600
   },
   {
    "timestamp": 343000,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900201,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -51600,
+   "y": 102600
   },
   {
    "timestamp": 343500,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -51600,
+   "y": 102600
   },
   {
    "timestamp": 344999,
    "type": "cast",
    "sourceID": 10,
    "abilityGameID": 900201,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -51600,
+   "y": 102600
   },
   {
    "timestamp": 348500,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -51600,
+   "y": 102600
   },
   {
    "timestamp": 353500,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -51600,
+   "y": 102600
   },
   {
    "timestamp": 358000,
    "type": "begincast",
    "sourceID": 11,
    "abilityGameID": 900401,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -52500,
+   "y": 102500
   },
   {
    "timestamp": 358500,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -51600,
+   "y": 102600
   },
   {
    "timestamp": 363500,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -51600,
+   "y": 102600
   },
   {
    "timestamp": 368500,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -51600,
+   "y": 102600
   },
   {
    "timestamp": 373500,
    "type": "begincast",
    "sourceID": 10,
    "abilityGameID": 900101,
-   "fight": 0
+   "fight": 0,
+   "resourceActor": 1,
+   "mapID": 900001,
+   "x": -51600,
+   "y": 102600
   }
  ],
  "nextPageTimestamp": null
