@@ -131,6 +131,44 @@ A per-pull table reads in about 7 ms. An as-of lookup of 1,000 (actor, time) pro
 first call. Normalize already parses every page, so the extra work is about the 2 s per night the columns
 spike measured.
 
+## Map coordinates and floor art
+
+Source: the game client's tables and files for builds 12.1.7.71586 and 12.2.0.71569, checked against the position
+samples of every recorded pull.
+
+### World coordinates
+
+`x` and `y` are the game's world coordinates in hundredths of a yard, with the axes swapped:
+
+| Game | From WCL |
+|---|---|
+| World X (north) | `y / 100` |
+| World Y (west) | `-x / 100` |
+
+`mapID` is a `UiMap` ID. Each floor's `UiMapAssignment` rows give its world bounds (`Region_0`, `Region_1` = min X,
+min Y; `Region_3`, `Region_4` = max X, max Y) and its `MapID`. Several floors hold more than one boss (Venomous
+Abyss UiMaps 2608 and 2609, Worldcore 2709), so a view of one boss crops to that boss's own samples, not the floor.
+A few samples carry `mapID` 0.
+
+### World map art
+
+The floor's painted map: `UiMapXMapArt` → `UiMapArt` → `UiMapArtTile`, 12 tiles of 256 px in 3 rows of 4, each a
+client file fetched as for boss art (`docs/game-art.md`). The bounds cover the top-left 1002 × 668 px of the
+1024 × 768 grid, so on that area:
+
+- `u = (maxY − worldY) / (maxY − minY)`, left to right
+- `v = (maxX − worldX) / (maxX − minX)`, top to bottom
+
+It is hand-painted, at about 1.3 px per yard on the Venomous Abyss floors.
+
+### Minimap tiles
+
+The top-down render of the real geometry, the better backdrop where it exists. There is no db2 table for it: the
+map's WDT (the client file `Map.WdtFileDataID` names) has a `MAID` chunk with eight file IDs per
+64 × 64 terrain tile, the eighth being the minimap texture. Each is a 512 px BLP covering 533⅓ yards (0.96 px per
+yard). Tile (row, col) spans world X from (32 − row) × 533⅓ down and world Y from (32 − col) × 533⅓ down; right is
+−Y and down is −X, as on the world map.
+
 ## Open questions
 
 - **Boss size.** Distances are measured from a boss's centre, and Ula'tek's size is not known, so a radius measured

@@ -16,7 +16,7 @@ points). How to update these files is in `.claude/rules/docs.md`; each ends with
 |---|---|
 | [access-and-points.md](access-and-points.md) | Tokens, user sign-in, the readability check; rate limits, point types, charging rules and reading the counter |
 | [report-data.md](report-data.md) | The report metadata query (who sends it, cost, caching, fields, phase IDs); events (arguments, paging, what rows hold); threat data |
-| [positions.md](positions.md) | NPC instances and position samples: what carries a position, scale, freshness, what positions answer |
+| [positions.md](positions.md) | NPC instances and position samples: what carries a position, scale, freshness, what positions answer; world coordinates and floor art (world map, minimap tiles) |
 | [search.md](search.md) | Guild, character and server search: schema fields, queries and measured costs, caching, the server list |
 | [costs.md](costs.md) | Measured ingest cost, raw page compression, live watch poll cost |
 | [probes.md](probes.md) | The budget, merged-filter and combatant info probe scripts and their results |
