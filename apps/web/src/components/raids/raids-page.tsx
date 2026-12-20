@@ -78,7 +78,7 @@ function Search() {
   return (
     <>
       <section aria-labelledby="raids-h" className="flex flex-col rounded-sm border border-line bg-s1">
-        <div role="tablist" aria-label="Search by" className="flex gap-1 overflow-x-auto border-b border-line px-3.5 pt-1.5">
+        <div role="tablist" aria-label="Search by" className="flex gap-1 border-b border-line px-3.5 pt-1.5">
           {tabs.map((t) => (
             <button
               key={t}
