@@ -36,6 +36,8 @@ export interface Focus {
   ref: string | null;
   /** The focused mechanic's cluster (1-based); null without a ref. */
   c: number | null;
+  /** The focused mechanic's failure outside clusters (1-based, its `failure_rows` number); null without a ref or with `c`. */
+  f: number | null;
   t: TimeWindow | null;
   full: boolean;
 }
@@ -72,7 +74,7 @@ export function windowAround(atMs: number, spanMs = 10_000): TimeWindow {
 
 /**
  * The focus a query string holds. A malformed `t` reads as no window and a malformed `c` as no cluster, as does a
- * `c` without a ref; `ref` is kept as given.
+ * `c` without a ref (and likewise `f`, which a `c` overrides); `ref` is kept as given.
  */
 export function parseFocus(params: URLSearchParams): Focus {
   const raw = params.get("ref");
@@ -80,6 +82,7 @@ export function parseFocus(params: URLSearchParams): Focus {
   return {
     ref,
     c: ref ? parseCluster(params.get("c")) : null,
+    f: ref && !parseCluster(params.get("c")) ? parseCluster(params.get("f")) : null,
     t: parseWindow(params.get("t")),
     full: params.get("full") === "1",
   };
@@ -87,7 +90,8 @@ export function parseFocus(params: URLSearchParams): Focus {
 
 /**
  * The query string (without "?") after applying `change` to `current`; a null or false value removes its key. A
- * change that sets `ref` without `c` drops `c`, which belongs to the ref it was set with.
+ * change that sets `ref` without `c` drops `c`, which belongs to the ref it was set with, and likewise `f`; `c`
+ * and `f` exclude each other.
  */
 export function focusSearch(current: URLSearchParams, change: FocusChange): string {
   const next = new URLSearchParams(current);
@@ -95,10 +99,14 @@ export function focusSearch(current: URLSearchParams, change: FocusChange): stri
     if (change.ref) next.set("ref", change.ref);
     else next.delete("ref");
   }
-  if ("c" in change || "ref" in change) {
-    const c = change.c;
-    if (c && Number.isSafeInteger(c) && c > 0 && next.has("ref")) next.set("c", String(c));
-    else next.delete("c");
+  const place = (key: "c" | "f") => {
+    const n = change[key];
+    if (n && Number.isSafeInteger(n) && n > 0 && next.has("ref")) next.set(key, String(n));
+    else next.delete(key);
+  };
+  if ("c" in change || "f" in change || "ref" in change) {
+    place("c");
+    place("f");
   }
   if ("t" in change) {
     if (change.t) next.set("t", formatWindow(change.t));
@@ -187,6 +195,11 @@ export function useFocusCluster(): number | null {
   return useSlice((p) => parseFocus(p).c);
 }
 
+/** The focused mechanic's failure outside clusters (`?f=`, 1-based), or null. */
+export function useFocusFailure(): number | null {
+  return useSlice((p) => parseFocus(p).f);
+}
+
 /** Whether `evidenceRef` is the selected ref; re-renders only when that answer changes. */
 export function useIsFocusedRef(evidenceRef: string): boolean {
   return useSlice((p) => parseFocus(p).ref === evidenceRef);
@@ -206,11 +219,12 @@ export function useFocusWindow(): TimeWindow | null {
   return useMemo(() => parseWindow(text), [text]);
 }
 
-/** The query string without `ref`, `c` and `t`, which an evidence chip's href keeps. */
+/** The query string without `ref`, `c`, `f` and `t`, which an evidence chip's href keeps. */
 export function useFocusBaseSearch(): string {
   return useSlice((p) => {
     p.delete("ref");
     p.delete("c");
+    p.delete("f");
     p.delete("t");
     return p.toString();
   });
@@ -222,6 +236,8 @@ export interface FocusActions {
   setRef: (ref: string | null) => void;
   /** Select a mechanic's ref at one of its clusters (1-based), in one replace. */
   setRefAtCluster: (ref: string, c: number) => void;
+  /** Select a mechanic's ref at one of its failures outside clusters (1-based), in one replace. */
+  setRefAtFailure: (ref: string, f: number) => void;
   setWindow: (t: TimeWindow | null) => void;
   setFull: (full: boolean) => void;
 }
@@ -230,6 +246,7 @@ const ACTIONS: FocusActions = {
   setFocus: replaceFocus,
   setRef: (ref) => replaceFocus({ ref }),
   setRefAtCluster: (ref, c) => replaceFocus({ ref, c }),
+  setRefAtFailure: (ref, f) => replaceFocus({ ref, f }),
   setWindow: (t) => replaceFocus({ t }),
   setFull: (full) => replaceFocus({ full }),
 };
@@ -250,6 +267,7 @@ export interface UseFocus extends Focus, FocusActions {
 export function useFocus(): UseFocus {
   const ref = useFocusRef();
   const c = useFocusCluster();
+  const f = useFocusFailure();
   const t = useFocusWindow();
   const full = useFocusFull();
   const parsedRef = useMemo(() => (ref ? parseRef(ref) : null), [ref]);
@@ -258,5 +276,5 @@ export function useFocus(): UseFocus {
       focusHref(path ?? window.location.pathname, new URLSearchParams(currentSearch()), change),
     [],
   );
-  return { ref, c, t, full, parsedRef, hrefFor, ...ACTIONS };
+  return { ref, c, f, t, full, parsedRef, hrefFor, ...ACTIONS };
 }

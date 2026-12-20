@@ -55,12 +55,14 @@ describe("parseFocus and focusSearch", () => {
     expect(parseFocus(new URLSearchParams(`ref=${REF}&c=3&t=1-2&full=1&x=y`))).toEqual({
       ref: REF,
       c: 3,
+      f: null,
       t: { startMs: 1, endMs: 2 },
       full: true,
     });
     expect(parseFocus(new URLSearchParams("full=true&t=bad&ref=&c=2"))).toEqual({
       ref: null,
       c: null,
+      f: null,
       t: null,
       full: false,
     });
@@ -78,6 +80,19 @@ describe("parseFocus and focusSearch", () => {
     expect(focusSearch(withC, { ref: null })).toBe("full=1");
     expect(focusSearch(new URLSearchParams(), { c: 2 })).toBe("");
     expect(new URLSearchParams(focusSearch(withC, { ref: MECH, c: 0 })).has("c")).toBe(false);
+  });
+
+  it("sets f like c, and the two exclude each other", () => {
+    const MECH = "ev:A:1:mech:shell";
+    const withF = new URLSearchParams(focusSearch(new URLSearchParams(), { ref: MECH, f: 3 }));
+    expect([withF.get("ref"), withF.get("c"), withF.get("f")]).toEqual([MECH, null, "3"]);
+    expect(parseFocus(withF)).toMatchObject({ c: null, f: 3 });
+    expect(new URLSearchParams(focusSearch(withF, { ref: MECH })).has("f")).toBe(false);
+    const toC = new URLSearchParams(focusSearch(withF, { ref: MECH, c: 1 }));
+    expect([toC.get("c"), toC.has("f")]).toEqual(["1", false]);
+    // A hand-written URL with both reads as the cluster.
+    expect(parseFocus(new URLSearchParams(`ref=${MECH}&c=2&f=3`))).toMatchObject({ c: 2, f: null });
+    expect(parseFocus(new URLSearchParams("f=3")).f).toBeNull();
   });
 
   it("changes only what it is given and keeps other parameters", () => {

@@ -48,6 +48,11 @@ export function pullTimelineQuery(code: string, fight: number) {
   });
 }
 
+/** The pull timeline's markers, duration and phases (the timeline draws them; the mechanic panel's strip reads them). */
+export function usePullTimeline(code: string, fight: number) {
+  return useQuery(pullTimelineQuery(code, fight));
+}
+
 /**
  * `GET /v1/reports/{code}/pulls/{fight}/digest`: the pull page's main payload. A 404 (`pull_not_found`, or
  * `report_not_found` for a report this server holds nothing of) means the pull isn't loaded here; the pull route
