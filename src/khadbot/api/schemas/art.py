@@ -2,8 +2,8 @@
 api/schemas/art.py
 
 ``GET /v1/art/encounters``: each raid boss's art, as the web app draws it (a journal portrait and a kill-achievement
-thumbnail) and the attribution line that goes with it. ``GET /v1/art/spells``: the icon paths of the cooldown spells
-and the mechanic icon abilities. Every image is a PNG served by ``GET /v1/art/files/{filename}``.
+thumbnail) and the attribution line that goes with it. ``GET /v1/art/spells``: the icon paths of the cooldown spells,
+the dispel spells and the mechanic icon abilities. Every image is a PNG served by ``GET /v1/art/files/{filename}``.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ class EncounterArtList(BaseModel):
 
 
 class SpellIconList(BaseModel):
-    """Icon paths of the spells KhadBot draws icons for (cooldowns and mechanic icon abilities) that are uploaded now."""
+    """Icon paths of the spells KhadBot draws icons for (cooldowns, dispels and mechanic icon abilities) that are uploaded now."""
 
     attribution: str = Field(description="The line to show wherever this art is drawn, naming Blizzard as its source")
     icons: dict[int, str] = Field(

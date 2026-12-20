@@ -999,6 +999,21 @@ describe("TimelineChart damage taken vs healing, and dispels", () => {
     expect(second!.getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("draws the dispel spell's icon from the listing, and its initials again when it fails to load", () => {
+    spellIcons.data = { icons: { "4987": "/v1/art/files/135949.png?v=cd" } };
+    draw();
+    const first = document.querySelector<HTMLElement>("[data-lane=dispel]")!;
+    const img = first.querySelector("img")!;
+    expect(img.getAttribute("src")).toBe("http://localhost:8000/v1/art/files/135949.png?v=cd");
+    expect(first.dataset.art).toBe("image");
+    act(() => {
+      fireEvent.error(img);
+    });
+    expect(first.dataset.art).toBe("fallback");
+    expect(first.querySelector("img")).toBeNull();
+    spellIcons.data = undefined;
+  });
+
   it("names a dispel in its tooltip, reaches it with the keys, and selects its event ref on click", () => {
     const { onSelect } = draw();
     const d = screen.getByRole("button", { name: /^Dispel, Venom on Aaa/ });

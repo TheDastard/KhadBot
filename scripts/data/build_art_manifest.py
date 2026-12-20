@@ -10,8 +10,8 @@ The IDs looked up are a fixed set, so no visitor can drive a lookup:
 - ``portraits``: every ``journal_encounter_id`` in ``config/registries/boss_art.yaml``, from
   ``JournalEncounterCreature`` (the encounter's one row with a non-zero ``FileDataID``);
 - ``achievements``: every ``kill_achievement_id`` there, from ``Achievement.IconFileID``;
-- ``spells``: every cooldown file's ``spell_id`` and every encounter file mechanic's icon ability (``icon_id``), from
-  ``SpellMisc.SpellIconFileDataID`` (the row with ``DifficultyID`` 0, else the lowest ``DifficultyID``).
+- ``spells``: every cooldown file's ``spell_id``, every dispel spell (``config/registries/dispel_spells.yaml``) and
+  every encounter file mechanic's icon ability (``icon_id``), from ``SpellMisc.SpellIconFileDataID`` (the row with ``DifficultyID`` 0, else the lowest ``DifficultyID``).
 
 Each ID is looked up in the live build (``wow``) first and, when live has no file for it, in the PTR (``wowxptr``). An
 ID neither has stays in the manifest as null. The tables are downloaded once per build into
@@ -52,10 +52,11 @@ Manifest = dict[str, dict[int, int | None]]
 def wanted() -> dict[str, set[int]]:
     """The IDs KhadBot draws art for, by section, read from the repo's registries and encounter files."""
     from khadbot.api.boss_art import load_boss_art
-    from khadbot.encounter.config_files import load_all_encounters, load_cooldowns
+    from khadbot.encounter.config_files import load_all_encounters, load_cooldowns, load_dispel_spells
 
     bosses = load_boss_art().values()
     spells = {c.spell_id for cat in ("defensive", "offensive", "utility") for c in load_cooldowns(cat).cooldowns}
+    spells |= set(load_dispel_spells().spell_ids())
     spells |= {m.icon_id for enc in load_all_encounters().values() for m in enc.mechanics}
     return {
         "portraits": {b.journal_encounter_id for b in bosses if b.journal_encounter_id is not None},
@@ -156,7 +157,7 @@ def missing(manifest: Manifest) -> dict[str, list[int]]:
 _SECTION_COMMENTS = {
     "portraits": "Journal encounter ID: journal portrait file ID (boss_art.yaml's journal_encounter_id)",
     "achievements": "Achievement ID: icon file ID (boss_art.yaml's kill_achievement_id, the boss thumbnail)",
-    "spells": "Spell ID: icon file ID (cooldown files' spell_id, encounter files' mechanic icon abilities)",
+    "spells": "Spell ID: icon file ID (cooldown files' spell_id, dispel_spells.yaml, encounter files' mechanic icon abilities)",
 }
 
 

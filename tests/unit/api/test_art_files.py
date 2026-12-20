@@ -18,7 +18,7 @@ from khadbot.api.art_files import (
     load_art_files,
 )
 from khadbot.api.boss_art import load_boss_art
-from khadbot.encounter.config_files import load_all_encounters, load_cooldowns
+from khadbot.encounter.config_files import load_all_encounters, load_cooldowns, load_dispel_spells
 from khadbot.errors import ConfigurationError
 
 REGENERATE = "uv run python scripts/data/build_art_manifest.py"
@@ -82,6 +82,7 @@ def test_the_manifest_covers_every_art_id_in_the_repo():
         "achievements": ({b.kill_achievement_id for b in bosses} - {None}, files.achievements),
         "spells": (
             {c.spell_id for cat in ("defensive", "offensive", "utility") for c in load_cooldowns(cat).cooldowns}
+            | set(load_dispel_spells().spell_ids())
             | {m.icon_id for enc in load_all_encounters().values() for m in enc.mechanics},
             files.spells,
         ),

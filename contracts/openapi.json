@@ -5192,7 +5192,7 @@
         "type": "object"
       },
       "SpellIconList": {
-        "description": "Icon paths of the spells KhadBot draws icons for (cooldowns and mechanic icon abilities) that are uploaded now.",
+        "description": "Icon paths of the spells KhadBot draws icons for (cooldowns, dispels and mechanic icon abilities) that are uploaded now.",
         "properties": {
           "attribution": {
             "description": "The line to show wherever this art is drawn, naming Blizzard as its source",
@@ -5915,7 +5915,7 @@
     },
     "/v1/art/spells": {
       "get": {
-        "description": "Icon paths, by spell ID, of the spells KhadBot draws icons for: the cooldown files' spells (`GET /v1/cooldowns`)\nand the abilities whose icons stand for encounter mechanics (`icon_ability_id` in `GET /v1/encounters/{id}/names`),\nboss spells included, with the attribution line to show beside them. Public. Each value is a path on this API's\norigin (`GET /v1/art/files/{filename}`); a spell is left out until its icon is uploaded, and the web app draws its\nfallback for a missing spell. Cacheable for an hour.",
+        "description": "Icon paths, by spell ID, of the spells KhadBot draws icons for: the cooldown files' spells (`GET /v1/cooldowns`),\nthe spells logs name as dispels (`spell_id` of the timeline's dispels) and the abilities whose icons stand for\nencounter mechanics (`icon_ability_id` in `GET /v1/encounters/{id}/names`), boss spells included, with the attribution line to show beside them. Public. Each value is a path on this API's\norigin (`GET /v1/art/files/{filename}`); a spell is left out until its icon is uploaded, and the web app draws its\nfallback for a missing spell. Cacheable for an hour.",
         "operationId": "list_spell_icons_v1_art_spells_get",
         "responses": {
           "200": {

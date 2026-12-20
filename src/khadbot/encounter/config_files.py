@@ -5,6 +5,7 @@ Authored configuration for encounter review:
 
     config/registries/defensive_cooldowns.yaml                                → CooldownRegistry
     config/registries/friendly_damage.yaml                                    → FriendlyDamageRegistry
+    config/registries/dispel_spells.yaml                                      → DispelSpells
     config/registries/cooldown_builds.yaml (generated from SimC)              → CooldownBuilds
     config/encounters/<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml → EncounterFile
 
@@ -55,6 +56,7 @@ DEFAULT_OFFENSIVE_COOLDOWNS_PATH = _CONFIG_ROOT / "registries" / "offensive_cool
 DEFAULT_UTILITY_COOLDOWNS_PATH = _CONFIG_ROOT / "registries" / "utility_cooldowns.yaml"
 DEFAULT_COOLDOWN_BUILDS_PATH = _CONFIG_ROOT / "registries" / "cooldown_builds.yaml"
 DEFAULT_FRIENDLY_DAMAGE_PATH = _CONFIG_ROOT / "registries" / "friendly_damage.yaml"
+DEFAULT_DISPEL_SPELLS_PATH = _CONFIG_ROOT / "registries" / "dispel_spells.yaml"
 DEFAULT_ENCOUNTER_ROOT = _CONFIG_ROOT / "encounters"
 SEASONS_FILENAME = "seasons.yaml"  # at the encounter root, beside the zone folders
 
@@ -359,6 +361,35 @@ class FriendlyDamageRegistry(_Strict):
 
     def ability_ids(self, classes: Sequence[FriendlyDamageClass] | None = None) -> list[int]:
         return [e.ability_id for e in self.abilities if classes is None or e.class_name in classes]
+
+
+# ---------------------------------------------------------------------------
+# Dispel spells
+# ---------------------------------------------------------------------------
+
+
+class DispelSpell(_Strict):
+    """A spell a log names as a dispel (a Dispels row's ability), so the dashboard can draw its icon."""
+
+    spell_id: int
+    name: str
+    verified: bool = False
+
+
+class DispelSpells(_Strict):
+    spells: list[DispelSpell]
+
+    @model_validator(mode="after")
+    def _unique_spell_ids(self) -> DispelSpells:
+        seen: set[int] = set()
+        for entry in self.spells:
+            if entry.spell_id in seen:
+                raise ValueError(f"duplicate spell_id {entry.spell_id} in dispel spell list")
+            seen.add(entry.spell_id)
+        return self
+
+    def spell_ids(self) -> list[int]:
+        return [e.spell_id for e in self.spells]
 
 
 # ---------------------------------------------------------------------------
@@ -1094,6 +1125,13 @@ def parse_friendly_damage(data: object, label: str = "friendly-damage registry")
         raise ConfigurationError(f"Schema validation failed for {label}:\n{e}") from e
 
 
+def parse_dispel_spells(data: object, label: str = "dispel spell list") -> DispelSpells:
+    try:
+        return DispelSpells.model_validate(data)
+    except ValidationError as e:
+        raise ConfigurationError(f"Schema validation failed for {label}:\n{e}") from e
+
+
 def parse_encounter(data: object, label: str = "encounter file") -> EncounterFile:
     try:
         return EncounterFile.model_validate(data)
@@ -1167,6 +1205,11 @@ def load_cooldown_builds(
 def load_friendly_damage(path: Path | None = None) -> FriendlyDamageRegistry:
     path = Path(path) if path else DEFAULT_FRIENDLY_DAMAGE_PATH
     return _cached_load(("friendly", path.resolve()), path, lambda: parse_friendly_damage(_read_yaml(path), str(path)))
+
+
+def load_dispel_spells(path: Path | None = None) -> DispelSpells:
+    path = Path(path) if path else DEFAULT_DISPEL_SPELLS_PATH
+    return _cached_load(("dispels", path.resolve()), path, lambda: parse_dispel_spells(_read_yaml(path), str(path)))
 
 
 def load_encounter_file(path: Path) -> EncounterFile:

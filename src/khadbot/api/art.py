@@ -8,8 +8,8 @@ blob store as ``art/files/<fdid>.png`` by the upload script:
 - ``GET /v1/art/encounters``: every boss in ``config/registries/boss_art.yaml`` with its portrait URL (the manifest's
   file for its journal encounter) and its thumbnail URL (the file for its kill achievement), each null until that file
   is uploaded, plus the attribution line. Cacheable for an hour.
-- ``GET /v1/art/spells``: the icon URL of every manifest spell (the cooldown files' spells and the encounter files'
-  mechanic icon abilities) whose file is uploaded, plus the attribution line. Cacheable for an hour.
+- ``GET /v1/art/spells``: the icon URL of every manifest spell (the cooldown files' spells, the dispel spells and the
+  encounter files' mechanic icon abilities) whose file is uploaded, plus the attribution line. Cacheable for an hour.
 - ``GET /v1/art/files/{fdid}.png``: one stored PNG with a year-long immutable cache. Only manifest file IDs are served,
   so no visitor can read an arbitrary blob.
 
@@ -223,9 +223,9 @@ async def list_encounter_art(request: Request, response: Response) -> EncounterA
 @router.get("/spells", response_model=SpellIconList)
 async def list_spell_icons(request: Request, response: Response) -> SpellIconList:
     """
-    Icon paths, by spell ID, of the spells KhadBot draws icons for: the cooldown files' spells (`GET /v1/cooldowns`)
-    and the abilities whose icons stand for encounter mechanics (`icon_ability_id` in `GET /v1/encounters/{id}/names`),
-    boss spells included, with the attribution line to show beside them. Public. Each value is a path on this API's
+    Icon paths, by spell ID, of the spells KhadBot draws icons for: the cooldown files' spells (`GET /v1/cooldowns`),
+    the spells logs name as dispels (`spell_id` of the timeline's dispels) and the abilities whose icons stand for
+    encounter mechanics (`icon_ability_id` in `GET /v1/encounters/{id}/names`), boss spells included, with the attribution line to show beside them. Public. Each value is a path on this API's
     origin (`GET /v1/art/files/{filename}`); a spell is left out until its icon is uploaded, and the web app draws its
     fallback for a missing spell. Cacheable for an hour.
     """

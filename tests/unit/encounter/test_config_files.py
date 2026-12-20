@@ -26,6 +26,7 @@ from helpers.encounter.synth import (
 from khadbot.encounter import config_files
 from khadbot.encounter.config_files import (
     DEFAULT_DEFENSIVE_COOLDOWNS_PATH,
+    DEFAULT_DISPEL_SPELLS_PATH,
     DEFAULT_FRIENDLY_DAMAGE_PATH,
     EncounterFile,
     check_cooldown_ids,
@@ -39,12 +40,14 @@ from khadbot.encounter.config_files import (
     load_all_encounters,
     load_cooldown_builds,
     load_cooldowns,
+    load_dispel_spells,
     load_encounter,
     load_encounter_file,
     load_encounter_view,
     load_friendly_damage,
     parse_cooldown_builds,
     parse_cooldowns,
+    parse_dispel_spells,
     parse_encounter,
     parse_friendly_damage,
     slugify,
@@ -325,6 +328,50 @@ class TestRegistry:
         )
         assert cooldowns_hash(a) != cooldowns_hash(b)
         assert len(cooldowns_hash(a)) == 12
+
+
+# ===========================================================================
+# Dispel spells
+# ===========================================================================
+
+
+class TestDispelSpells:
+    def test_default_list_loads(self):
+        spells = load_dispel_spells()
+        assert DEFAULT_DISPEL_SPELLS_PATH.exists()
+        # The spells the recorded nights' Dispels rows name are verified; client-data proposals are not yet.
+        assert {s.spell_id for s in spells.spells if s.verified} == {2782, 5487, 213644, 360823, 383015}
+        assert {527, 4987, 77130} <= set(spells.spell_ids())  # Purify, Cleanse, Purify Spirit
+        assert {768, 783, 5487, 24858, 197625} <= set(spells.spell_ids())  # the druid forms
+
+    def test_verified_defaults_to_false(self):
+        spells = parse_dispel_spells({"spells": [{"spell_id": 1, "name": "X"}]})
+        assert spells.spells[0].verified is False
+        assert spells.spell_ids() == [1]
+
+    def test_duplicate_spell_id(self):
+        data = {"spells": [{"spell_id": 1, "name": "X"}, {"spell_id": 1, "name": "Y"}]}
+        with pytest.raises(ConfigurationError, match="duplicate spell_id 1"):
+            parse_dispel_spells(data)
+
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            {"spell_id": "x", "name": "X"},
+            {"name": "X"},
+            {"spell_id": 1},
+            {"spell_id": 1, "name": "X", "class": "Priest"},  # unknown key
+        ],
+    )
+    def test_invalid_entry(self, entry):
+        with pytest.raises(ConfigurationError, match="dispel spell list"):
+            parse_dispel_spells({"spells": [entry]})
+
+    def test_yaml_error(self, tmp_path):
+        bad = tmp_path / "dispel_spells.yaml"
+        bad.write_text("spells: [\n", encoding="utf-8")
+        with pytest.raises(ConfigurationError, match="YAML parse error"):
+            load_dispel_spells(bad)
 
 
 # ===========================================================================

@@ -159,9 +159,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Game art uploads are manual.** Each environment's bucket is filled by running `scripts/data/upload_art.py`
   by hand (`docs/game-art.md`). A deploy step could run it, since it skips unchanged files, but it would need
   Pillow outside the `dev` group and would make a deploy reach wago.tools, so a wago outage must only warn.
-- **Icons cover only cooldowns and mechanics.** The art manifest takes cooldown spells and mechanic icon abilities;
-  other report abilities draw no stored icon (Wowhead's links show theirs). More would need lookups driven by
-  report data.
+- **Icons cover only cooldowns, dispels and mechanics.** The art manifest takes cooldown spells, dispel spells and
+  mechanic icon abilities; other report abilities draw no stored icon (Wowhead's links show theirs). More would need
+  lookups driven by report data.
 
 ## Web dashboard
 
@@ -184,13 +184,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Mechanic panel gaps**: no strip of the pull; aura and cast rules' failures are in no cluster (needs
   `failure_rows`), so the mechanic card counts them but lists no row for them; the timeline draws each as a
   `FailureMarker`, which carries the mechanic's ref, not one of its own.
-- **Dispel icons**: the Dispels channel draws initials, because the art manifest
-  (`scripts/data/build_art_manifest.py`, `wanted()`) takes only cooldown files and mechanic icons, and no file lists
-  dispel spells. The IDs a log names include more than the class dispels: `H7z1fqDXjRTFnbtg` fight 15 has Poison
-  Cleansing (383015, the totem's), Naturalize (360823), Remove Corruption (2782) and Bear Form (5487). Needs a dispel
-  spell list (a registry proposed from client data by `scripts/data/build_registries.py`, or the dispel IDs of the
-  recorded reports), `wanted()` reading it, the manifest regenerated (the cached `SpellMisc` tables answer offline)
-  and the art upload run per environment (it fetches the files from wago.tools).
 - **Damage done row** (the Damage done channel, locked in the Channels menu as "Needs a new WCL fetch"): needs the
   DamageDone fetch (`docs/plan-changes.md`, "DamageDone fetch"), then per-second damage done in the timeline payload
   and a row of its own beside damage taken vs healing.

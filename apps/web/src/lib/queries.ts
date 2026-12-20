@@ -102,7 +102,7 @@ export function useEncounterArt() {
 }
 
 /**
- * `GET /v1/art/spells`: icon paths by spell ID (cooldown spells and mechanic icon abilities), fetched once and kept
+ * `GET /v1/art/spells`: icon paths by spell ID (cooldown spells, dispel spells and mechanic icon abilities), fetched once and kept
  * for the session like the boss art listing; `useSpellIconUrls` (components/shared/boss-art.tsx) makes them absolute.
  * A spell missing from it (or a failed read) keeps its fallback, so it is not retried. `enabled` false skips the
  * request, for a screen that draws no spell icon.

@@ -1,8 +1,8 @@
 """
 encounter/registry_candidates.py
 
-Propose cooldown-registry and friendly-damage-registry entries from SimC client data (``khadbot.simc``),
-and check the registries' entries against that data.
+Propose cooldown-registry, friendly-damage-registry and dispel-spell entries from SimC client data
+(``khadbot.simc``), and check the registries' entries against that data.
 
 A cooldown candidate is a player spell with a cooldown of at least ``min_cooldown_s`` whose own effects, or
 the effects of a spell it triggers, do one of these things:
@@ -38,10 +38,17 @@ Stagger, Burning Rush, Shadow Word: Death's backlash. The data can't tell shared
 delayed boss damage or a chosen cost, and it misses damage done in server scripts (Blessing of
 Sacrifice, Time Dilation), spells SimC leaves out of its tables (Spirit Link's damage) and item or
 borrowed-power effects (class mask 0), so recorded logs stay the main way to find these.
+
+A dispel candidate (for ``config/registries/dispel_spells.yaml``) is any spell with a class mask and a dispel
+effect that lands on the caster or allies: class dispels (Cleanse, Remove Corruption), raid ones (Mass Dispel,
+Revival), self-dispels (Stoneform) and a totem's pulse (Poison Cleansing). Purges of enemies are left out. A
+druid form frees its caster from movement impairing effects with no dispel effect in the data, and a log names the
+form as the dispel (Bear Form removing a snare), so a player spell whose description says so is a candidate too.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -693,6 +700,58 @@ def friendly_damage_candidates(data: ClientData) -> list[FriendlyDamageCandidate
                     evidence=evidence,
                 )
             )
+    return sorted(out, key=lambda x: (x.player_classes, x.name, x.spell_id))
+
+
+# ---------------------------------------------------------------------------
+# Dispel spells
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class DispelCandidate:
+    spell_id: int
+    name: str
+    #: Class names from the spell's class mask; more than one when the mask covers several classes.
+    player_classes: list[str]
+    #: Dispel effects that land on the caster or allies, or the description line that frees the caster.
+    evidence: list[str] = field(default_factory=list)
+
+
+_ENEMY_TARGETS = frozenset({*c.SINGLE_ENEMY_TARGETS, *c.AREA_ENEMY_TARGETS})
+
+
+def _friendly_dispel(effect: Effect) -> str | None:
+    """
+    ``<spell>#<index> E_DISPEL <targets>`` for a dispel on the caster or allies and on no enemy, else None. A
+    raid dispel may name a destination beside its ally area (Revival), so other targets don't rule one out.
+    """
+    targets = {effect.target_1, effect.target_2} - {0}
+    if effect.type != c.E_DISPEL or not targets & _FRIENDLY_TARGETS or targets & _ENEMY_TARGETS:
+        return None
+    return f"{effect.spell_id}#{effect.index} E_DISPEL {'+'.join(c.TARGETS[t] for t in sorted(targets & _FRIENDLY_TARGETS))}"
+
+
+# The line a shapeshift's description carries when taking the form removes roots and snares from the caster.
+_FREES_CASTER = re.compile(r"frees (?:you|the caster) (?:from|of) movement impairing effects", re.IGNORECASE)
+
+
+def dispel_candidates(data: ClientData) -> list[DispelCandidate]:
+    """
+    Every spell with a class mask that dispels the caster or allies, and every player spell whose description says
+    it frees the caster from movement impairing effects (the druid forms), by class then name.
+    """
+    out = []
+    for spell in data.spells.values():
+        if not spell.class_mask:
+            continue
+        evidence = [e for e in map(_friendly_dispel, data.effects.get(spell.spell_id, [])) if e]
+        if spell.spell_id in data.player_spells and (
+            match := _FREES_CASTER.search(data.descriptions.get(spell.spell_id, ""))
+        ):
+            evidence.append(f"{spell.spell_id} description: {match.group(0)}")
+        if evidence:
+            out.append(DispelCandidate(spell.spell_id, spell.name, class_names(spell.class_mask), evidence))
     return sorted(out, key=lambda x: (x.player_classes, x.name, x.spell_id))
 
 

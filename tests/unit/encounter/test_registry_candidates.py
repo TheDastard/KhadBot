@@ -16,6 +16,7 @@ from khadbot.encounter.registry_candidates import (
     classify_offensive,
     classify_utility,
     defensive_candidates,
+    dispel_candidates,
     dropped_effect_spells,
     dropped_effects,
     friendly_damage_candidates,
@@ -584,3 +585,81 @@ def test_dropped_effect_spells_leave_out_candidates(utility_data: ClientData) ->
 def test_scripted_list_leaves_out_utility_candidates(utility_data: ClientData) -> None:
     """Static Totem and Grasp work through a summon and a dummy, but the utility rules explain them."""
     assert scripted_spells(utility_data) == [(DROPPED, "Lost Rez", "Warrior")]
+
+
+# ---------------------------------------------------------------------------
+# Dispel spells
+# ---------------------------------------------------------------------------
+
+ALLY_DISPEL, SELF_DISPEL, RAID_DISPEL, PURGE, AREA_PURGE, ITEM_DISPEL, NO_DISPEL, FORM, OTHER_FORM, LEARNT_FORM = range(
+    900061, 900071
+)
+DEST_CASTER = 22  # a destination target, beside a raid dispel's ally area (Revival)
+ENEMY_AREA = 15
+
+
+@pytest.fixture
+def dispel_data() -> ClientData:
+    priest = "0x00000010"
+    spells = [
+        spell_row("Purify", ALLY_DISPEL, class_mask=priest),
+        spell_row("Self Cleanse", SELF_DISPEL, class_mask="0x00000003"),  # Warrior and Paladin
+        spell_row("Raid Cleanse", RAID_DISPEL, class_mask="0x00000200"),  # Monk
+        spell_row("Purge", PURGE, class_mask="0x00000040"),  # Shaman
+        spell_row("Torrent", AREA_PURGE, class_mask=priest),
+        spell_row("Potion", ITEM_DISPEL, class_mask="0x00000000"),
+        spell_row("Heal", NO_DISPEL, class_mask=priest),
+        spell_row("Bear Shape", FORM, class_mask="0x00000400"),  # Druid
+        spell_row("Tree Shape", OTHER_FORM, class_mask="0x00000400"),
+        spell_row("Bird Shape", LEARNT_FORM, class_mask="0x00000400"),
+    ]
+    effects = [
+        effect_row(1, ALLY_DISPEL, 0, c.E_DISPEL, 0, misc=1, target_1=ALLY),
+        effect_row(2, ALLY_DISPEL, 1, c.E_DISPEL, 0, misc=3, target_1=ALLY),
+        effect_row(3, SELF_DISPEL, 0, c.E_DISPEL, 0, misc=4, target_1=CASTER),
+        effect_row(4, RAID_DISPEL, 0, c.E_DISPEL, 0, misc=3, target_1=DEST_CASTER, target_2=AREA_RAID),
+        effect_row(5, PURGE, 0, c.E_DISPEL, 0, misc=1, target_1=ENEMY),
+        effect_row(6, AREA_PURGE, 0, c.E_DISPEL, 0, misc=1, target_1=DEST_CASTER, target_2=ENEMY_AREA),
+        effect_row(7, ITEM_DISPEL, 0, c.E_DISPEL, 0, misc=4, target_1=CASTER),
+        effect_row(8, NO_DISPEL, 0, c.E_HEAL, 0, target_1=ALLY),
+    ]
+    spells_by_id, effects_by_spell = parse_spells(spell_data(spells, effects))
+    frees = "Shapeshift.\r\n\r\nThe act of shapeshifting frees you from movement impairing effects."
+    return ClientData(
+        build="12.0.0.1",
+        spells=spells_by_id,
+        effects=effects_by_spell,
+        # A description only counts on a player spell: LEARNT_FORM says it but is no class or spec ability.
+        player_spells={FORM: (11, set()), OTHER_FORM: (11, set())},
+        descriptions={FORM: frees, OTHER_FORM: "Shapeshift into Tree Shape.", LEARNT_FORM: frees},
+    )
+
+
+def test_a_form_that_frees_its_caster_is_a_candidate(dispel_data: ClientData) -> None:
+    got = {x.spell_id: x for x in dispel_candidates(dispel_data)}
+    assert got[FORM].player_classes == ["Druid"]
+    assert got[FORM].evidence == [f"{FORM} description: frees you from movement impairing effects"]
+    assert OTHER_FORM not in got and LEARNT_FORM not in got
+
+
+def test_dispels_on_the_caster_or_allies_are_candidates(dispel_data: ClientData) -> None:
+    got = {x.spell_id: x for x in dispel_candidates(dispel_data)}
+    assert set(got) == {ALLY_DISPEL, SELF_DISPEL, RAID_DISPEL, FORM}
+    assert got[ALLY_DISPEL].player_classes == ["Priest"]
+    assert got[ALLY_DISPEL].evidence == [
+        f"{ALLY_DISPEL}#0 E_DISPEL T_UNIT_TARGET_ALLY",
+        f"{ALLY_DISPEL}#1 E_DISPEL T_UNIT_TARGET_ALLY",
+    ]
+    assert got[SELF_DISPEL].player_classes == ["Warrior", "Paladin"]
+    # A raid dispel's destination target doesn't rule it out; its evidence names the ally area.
+    assert got[RAID_DISPEL].evidence == [f"{RAID_DISPEL}#0 E_DISPEL T_UNIT_CASTER_AREA_RAID"]
+
+
+@pytest.mark.parametrize("spell_id", [PURGE, AREA_PURGE, ITEM_DISPEL, NO_DISPEL])
+def test_purges_items_and_other_effects_are_not_dispel_candidates(dispel_data: ClientData, spell_id: int) -> None:
+    assert spell_id not in {x.spell_id for x in dispel_candidates(dispel_data)}
+
+
+def test_dispel_candidates_sorted_by_class_then_name(dispel_data: ClientData) -> None:
+    keys = [(x.player_classes, x.name) for x in dispel_candidates(dispel_data)]
+    assert keys == sorted(keys)

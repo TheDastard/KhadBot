@@ -1,0 +1,56 @@
+# Dispel spells.
+#
+# Spells a log names as a dispel: the ability of a Dispels row, which removes an aura from the caster or an
+# ally. The art manifest (scripts/data/build_art_manifest.py) takes their icons, which the pull timeline's
+# Dispels channel draws.
+#
+# Entries come from game client data (the dispel-spell review file of scripts/data/build_registries.py, SimC
+# client data of build 12.1.7.71401: every spell with a class mask whose dispel effect lands on the caster or
+# allies, and every player spell whose description says it frees the caster from movement impairing effects) and
+# from the Dispels rows of the recorded Heroic nights (H7z1fqDXjRTFnbtg, QkVa6GHRK8yfrTbw,
+# trMgApZCVYkv3jdq). verified: true marks a spell those rows show; false, one only the client data proposes.
+# The druid forms are the second kind: no dispel effect, but a log names the form as the dispel when taking it
+# frees the druid from a snare (the recorded rows show Bear Form removing Hobbled). Treant Form's description
+# makes no such claim, so it is left out.
+# The comment after each entry names the class.
+spells:
+  - {spell_id: 1266618, name: Burn It Out, verified: false}  # Demon Hunter
+  - {spell_id: 1266617, name: Soul Cleanse, verified: false}  # Demon Hunter
+  - {spell_id: 5487, name: Bear Form, verified: true}  # Druid
+  - {spell_id: 768, name: Cat Form, verified: false}  # Druid
+  - {spell_id: 24858, name: Moonkin Form, verified: false}  # Druid
+  - {spell_id: 197625, name: Moonkin Form, verified: false}  # Druid
+  - {spell_id: 88423, name: Nature's Cure, verified: false}  # Druid
+  - {spell_id: 2782, name: Remove Corruption, verified: true}  # Druid
+  - {spell_id: 783, name: Travel Form, verified: false}  # Druid
+  - {spell_id: 374251, name: Cauterizing Flame, verified: false}  # Evoker
+  - {spell_id: 365585, name: Expunge, verified: false}  # Evoker
+  - {spell_id: 360823, name: Naturalize, verified: true}  # Evoker
+  - {spell_id: 459521, name: Emergency Salve, verified: false}  # Hunter
+  - {spell_id: 344352, name: Nature's Grace, verified: false}  # Hunter
+  - {spell_id: 344349, name: Nether Energy, verified: false}  # Hunter
+  - {spell_id: 344350, name: Oiled Feathers, verified: false}  # Hunter
+  - {spell_id: 344353, name: Serenity Dust, verified: false}  # Hunter
+  - {spell_id: 344348, name: Sonic Screech, verified: false}  # Hunter
+  - {spell_id: 344346, name: Soothing Waters, verified: false}  # Hunter
+  - {spell_id: 344351, name: Spirit Pulse, verified: false}  # Hunter
+  - {spell_id: 344347, name: Spore Cloud, verified: false}  # Hunter
+  - {spell_id: 475, name: Remove Curse, verified: false}  # Mage
+  - {spell_id: 115450, name: Detox, verified: false}  # Monk
+  - {spell_id: 218164, name: Detox, verified: false}  # Monk
+  - {spell_id: 388615, name: Restoral, verified: false}  # Monk
+  - {spell_id: 115310, name: Revival, verified: false}  # Monk
+  - {spell_id: 6940, name: Blessing of Sacrifice, verified: false}  # Paladin
+  - {spell_id: 4987, name: Cleanse, verified: false}  # Paladin
+  - {spell_id: 213644, name: Cleanse Toxins, verified: true}  # Paladin
+  - {spell_id: 442179, name: Exorcise, verified: false}  # Paladin
+  - {spell_id: 32375, name: Mass Dispel, verified: false}  # Priest
+  - {spell_id: 527, name: Purify, verified: false}  # Priest
+  - {spell_id: 213634, name: Purify Disease, verified: false}  # Priest
+  - {spell_id: 51886, name: Cleanse Spirit, verified: false}  # Shaman
+  - {spell_id: 383015, name: Poison Cleansing, verified: true}  # Shaman
+  - {spell_id: 77130, name: Purify Spirit, verified: false}  # Shaman
+  - {spell_id: 115276, name: Sear Magic, verified: false}  # Warlock
+  - {spell_id: 89808, name: Singe Magic, verified: false}  # Warlock
+  - {spell_id: 265221, name: Fireblood, verified: false}  # Racial
+  - {spell_id: 20594, name: Stoneform, verified: false}  # Racial

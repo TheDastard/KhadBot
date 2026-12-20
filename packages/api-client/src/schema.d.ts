@@ -58,9 +58,9 @@ export interface paths {
         };
         /**
          * List Spell Icons
-         * @description Icon paths, by spell ID, of the spells KhadBot draws icons for: the cooldown files' spells (`GET /v1/cooldowns`)
-         *     and the abilities whose icons stand for encounter mechanics (`icon_ability_id` in `GET /v1/encounters/{id}/names`),
-         *     boss spells included, with the attribution line to show beside them. Public. Each value is a path on this API's
+         * @description Icon paths, by spell ID, of the spells KhadBot draws icons for: the cooldown files' spells (`GET /v1/cooldowns`),
+         *     the spells logs name as dispels (`spell_id` of the timeline's dispels) and the abilities whose icons stand for
+         *     encounter mechanics (`icon_ability_id` in `GET /v1/encounters/{id}/names`), boss spells included, with the attribution line to show beside them. Public. Each value is a path on this API's
          *     origin (`GET /v1/art/files/{filename}`); a spell is left out until its icon is uploaded, and the web app draws its
          *     fallback for a missing spell. Cacheable for an hour.
          */
@@ -2969,7 +2969,7 @@ export interface components {
         };
         /**
          * SpellIconList
-         * @description Icon paths of the spells KhadBot draws icons for (cooldowns and mechanic icon abilities) that are uploaded now.
+         * @description Icon paths of the spells KhadBot draws icons for (cooldowns, dispels and mechanic icon abilities) that are uploaded now.
          */
         SpellIconList: {
             /**

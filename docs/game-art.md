@@ -7,7 +7,7 @@ and doesn't do with them. The decision behind it is in `docs/decisions/game-data
 | Image | Source | Where it is drawn |
 |---|---|---|
 | Spell tooltip and icon | Wowhead's tooltip script, in the browser | Every ability link |
-| Cooldown spell icon | The spell's client icon file, served by the KhadBot API (path in `GET /v1/art/spells`); the spell's initials without one | The timeline's cast and dispel markers (20 px); dispel spells are in no manifest section yet (`docs/follow-ups.md`), so dispels draw initials |
+| Cooldown and dispel spell icon | The spell's client icon file, served by the KhadBot API (path in `GET /v1/art/spells`); the spell's initials without one | The timeline's cast and dispel markers (20 px) |
 | Mechanic icon | The client icon file of the mechanic's icon ability (`icon_ability_id` on `GET /v1/encounters/{id}/names`), served by the KhadBot API (path in `GET /v1/art/spells`); a plain image, never a Wowhead link; a neutral square without one | Mechanic names, chips, the timeline's mechanic row labels, the mechanic panel |
 | Ability icon name | WCL's `ReportAbility.icon` (`GET /v1/reports/{code}/abilities`) | Anywhere that wants an icon without the script |
 | Boss portrait | The journal portrait's client file, fetched from wago.tools and served by the KhadBot API (path in `GET /v1/art/encounters`); nothing is drawn until uploaded | Pull heading (96 by 48), search results' encounter rows (48 by 24) |
@@ -176,8 +176,8 @@ the upload index `art/index.json` (file ID to the first 16 hex digits of the PNG
 - `GET /v1/art/encounters`: one entry per boss art registry entry, in registry order, `verified` or not:
   `encounter_id`, `name`, `portrait_url` (the manifest's `portraits` file for its `journal_encounter_id`) and
   `thumbnail_url` (the `achievements` file for its `kill_achievement_id`), and one `attribution` line.
-- `GET /v1/art/spells`: every manifest spell (cooldown files' spells and encounter mechanics' icon abilities, boss
-  spells included) by spell ID, with the `attribution` line.
+- `GET /v1/art/spells`: every manifest spell (cooldown files' spells, dispel spells and encounter mechanics' icon
+  abilities, boss spells included) by spell ID, with the `attribution` line.
 - `GET /v1/art/files/<fdid>.png`: the stored PNG with `Cache-Control: public, max-age=31536000, immutable`. A name
   that is not digits and `.png`, a file ID the manifest doesn't name, or one not in the blob store is 404
   `art_not_found`, so no visitor can read another blob.
@@ -319,10 +319,11 @@ Measured on that build (`build_art_manifest.py`'s cached tables, and `/api/casc`
 
 `uv run python scripts/data/build_art_manifest.py` rewrites the manifest. It looks up a fixed set of IDs, so no
 visitor can drive a lookup: every `journal_encounter_id` and `kill_achievement_id` in the boss art registry, every
-cooldown file's `spell_id` and every encounter file mechanic's icon ability. Each is looked up in the newest live
+cooldown file's `spell_id`, every spell in `config/registries/dispel_spells.yaml` and every encounter file mechanic's
+icon ability. Each is looked up in the newest live
 build, then in the newest PTR build for what live lacks (PTR-only raids' abilities); `--live-build` and `--ptr-build`
 pin them, and the header records both. Tables are cached under `KHADBOT_DATA_DIR/wago/<build>/`. Output is sorted, so
-a rerun on the same builds changes nothing. Rerun it after adding a boss, a cooldown or a mechanic:
+a rerun on the same builds changes nothing. Rerun it after adding a boss, a cooldown, a dispel spell or a mechanic:
 `tests/unit/api/test_art_files.py` fails while the manifest lacks an ID and names the command.
 
 ### Terms
