@@ -32,8 +32,8 @@ function data(): PullTimelineData {
     phases: [],
     deaths: [{ t_ms: 20_000, name: "Aaa", after_cutoff: false, ref: `${R}:death:1`, personals_ready: [] }],
     mechanics: [
-      { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 30_000, end_ms: 31_000, hits: 2, failures: 2, failed_players: [], ref: `${R}:mech:m` },
-      { mechanic_id: "n", name: "Other", cluster: 1, t_ms: 40_000, end_ms: 41_000, hits: 1, failures: 0, failed_players: [], ref: `${R}:mech:n` },
+      { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 30_000, end_ms: 31_000, hits: 2, failures: 2, failed_players: [], blame_state: null, ref: `${R}:mech:m` },
+      { mechanic_id: "n", name: "Other", cluster: 1, t_ms: 40_000, end_ms: 41_000, hits: 1, failures: 0, failed_players: [], blame_state: null, ref: `${R}:mech:n` },
     ],
     cooldowns: [
       { t_ms: 40_000, spell_id: 1, spell: "Spell", caster: "C", category: "defensive", target: "raid", role: null, end_ms: null, recipient: null, ref: `${R}:cd:1:1` },

@@ -84,6 +84,11 @@ export interface MechanicMark extends MarkerBase {
    * when the rule charges no one) and the debuff's carrier. Null for a cluster.
    */
   loose: { player: string | null; target: string | null } | null;
+  /**
+   * On a cluster of a `per_cluster` mechanic, where the player charged (`failedPlayers`) was at its first hit; null
+   * elsewhere, and on a failure outside clusters.
+   */
+  blameState: PullTimelineData["mechanics"][number]["blame_state"];
 }
 export interface DeathMark extends MarkerBase {
   lane: "death";
@@ -681,6 +686,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
       clusterOf: 0,
       failedPlayers: m.failed_players,
       loose: null,
+      blameState: m.blame_state,
       label: `${name}, ${formatClockTenths(m.t_ms)}, ${failures}`,
       listText: `${name} cluster, ${failures}`,
     });
@@ -710,6 +716,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
       clusterOf: 0,
       failedPlayers: f.player ? [f.player] : [],
       loose: { player: f.player ?? null, target: f.target ?? null },
+      blameState: null,
       label: `${row.name}, ${formatClockTenths(f.t_ms)}, failure${who ? ` ${who}` : ""}`,
       listText: `${row.name} failure${who ? ` ${who}` : ""}`,
     });

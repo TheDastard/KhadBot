@@ -43,7 +43,7 @@ const data: PullTimelineData = {
     { t_ms: 50_000, name: "Bbb", after_cutoff: false, ref: `${R}:death:2`, personals_ready: [] },
   ],
   mechanics: [
-    { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 30_000, end_ms: 31_000, hits: 1, failures: 1, failed_players: [], ref: `${R}:mech:m` },
+    { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 30_000, end_ms: 31_000, hits: 1, failures: 1, failed_players: [], blame_state: null, ref: `${R}:mech:m` },
   ],
   cooldowns: [{ t_ms: 40_000, spell_id: 1, spell: "Spell", caster: "C", category: "defensive", target: "raid", role: null, end_ms: null, recipient: null, ref: `${R}:cd:1:1` }],
   windows: [],
@@ -143,7 +143,7 @@ describe("TimelineChart keyboard", () => {
       ...data,
       mechanics: [
         ...data.mechanics,
-        { mechanic_id: "m", name: "Mech", cluster: 2, t_ms: 60_000, end_ms: 61_000, hits: 1, failures: 1, failed_players: [], ref: `${R}:mech:m` },
+        { mechanic_id: "m", name: "Mech", cluster: 2, t_ms: 60_000, end_ms: 61_000, hits: 1, failures: 1, failed_players: [], blame_state: null, ref: `${R}:mech:m` },
       ],
     };
     const onSelect = vi.fn();
@@ -1017,10 +1017,10 @@ describe("TimelineChart Mechanics channel", () => {
   const pull: PullTimelineData = {
     ...data,
     mechanics: [
-      { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 30_000, end_ms: 31_000, hits: 3, failures: 2, failed_players: ["Aaa", "Bbb"], ref: `${R}:mech:m` },
-      { mechanic_id: "m", name: "Mech", cluster: 2, t_ms: 45_000, end_ms: 46_000, hits: 2, failures: 0, failed_players: [], ref: `${R}:mech:m` },
-      { mechanic_id: "q", name: "Quiet", cluster: 1, t_ms: 35_000, end_ms: 36_000, hits: 2, failures: 0, failed_players: [], ref: `${R}:mech:q` },
-      { mechanic_id: "s", name: "Pulse", cluster: 1, t_ms: 10_000, end_ms: 12_000, hits: 9, failures: 0, failed_players: [], ref: `${R}:mech:s` },
+      { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 30_000, end_ms: 31_000, hits: 3, failures: 2, failed_players: ["Aaa", "Bbb"], blame_state: null, ref: `${R}:mech:m` },
+      { mechanic_id: "m", name: "Mech", cluster: 2, t_ms: 45_000, end_ms: 46_000, hits: 2, failures: 0, failed_players: [], blame_state: null, ref: `${R}:mech:m` },
+      { mechanic_id: "q", name: "Quiet", cluster: 1, t_ms: 35_000, end_ms: 36_000, hits: 2, failures: 0, failed_players: [], blame_state: null, ref: `${R}:mech:q` },
+      { mechanic_id: "s", name: "Pulse", cluster: 1, t_ms: 10_000, end_ms: 12_000, hits: 9, failures: 0, failed_players: [], blame_state: null, ref: `${R}:mech:s` },
     ],
     failures: [{ t_ms: 60_000, mechanic_id: "m", player: null, target: "Ccc", ref: `${R}:mech:m` }],
   };

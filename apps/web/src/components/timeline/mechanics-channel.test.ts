@@ -36,6 +36,7 @@ function cluster(id: string, n: number, t: number, failed: string[], extra: Part
     hits: Math.max(1, failed.length),
     failures: failed.length,
     failed_players: failed,
+    blame_state: null,
     ref: ref(id),
     ...extra,
   };

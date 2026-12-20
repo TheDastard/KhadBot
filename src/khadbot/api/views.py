@@ -255,6 +255,7 @@ def timeline(r: PullRecords, registries: Sequence[CooldownRegistry], friendly: F
                     failures=c.failures,
                     failed_players=c.failed_players,
                     ref=stat.ref,
+                    blame_state=c.blame_state,
                 )
             )
     mechanics.sort(key=lambda m: (m.t_ms, m.mechanic_id))

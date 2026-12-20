@@ -165,6 +165,20 @@ def test_full_digest_has_every_record(dataset, client):
             assert got[field] == capped[field]
 
 
+def test_timeline_mechanic_markers_carry_blame(real_dataset):
+    if 10 not in real_dataset.fights:
+        pytest.skip("fight 10 is not recorded")
+    got = real_dataset.client.get(f"/v1/reports/{real_dataset.code}/pulls/10/timeline").json()["mechanics"]
+    by_mechanic: dict[str, list[tuple[bool, str | None]]] = {}
+    for m in got:
+        by_mechanic.setdefault(m["mechanic_id"], []).append((len(m["failed_players"]) == 1, m["blame_state"]))
+    # Per-cluster blame (test_real_fixtures.BLAME_CASES): a dead aggro holder is still charged; no holder charges no one.
+    assert by_mechanic["unchecked_rage"] == [(True, "dead")] * 8
+    assert by_mechanic["rattler_slam"] == [(False, "no_holder")] * 2
+    # A mechanic without a per_cluster rule carries none.
+    assert any(all(state is None for _, state in xs) for xs in by_mechanic.values())
+
+
 def test_timeline_markers_come_from_the_records(dataset, client):
     from khadbot.encounter.analysis.mechanics import mechanic_clusters
 
@@ -181,8 +195,13 @@ def test_timeline_markers_come_from_the_records(dataset, client):
         assert [(d["t_ms"], d["ref"], d["after_cutoff"]) for d in got["deaths"]] == [
             (d.t_ms, d.ref, d.after_cutoff) for d in r.deaths
         ]
-        clusters = sum(len(mechanic_clusters(r.annotated, m.mechanic_id, r.actors)) for m in r.mechanics)
-        assert len(got["mechanics"]) == clusters
+        clusters = {
+            (m.mechanic_id, c.cluster): c.blame_state
+            for m in r.mechanics
+            for c in mechanic_clusters(r.annotated, m.mechanic_id, r.actors)
+        }
+        assert len(got["mechanics"]) == len(clusters)
+        assert {(m["mechanic_id"], m["cluster"]): m["blame_state"] for m in got["mechanics"]} == clusters
         assert [m["t_ms"] for m in got["mechanics"]] == sorted(m["t_ms"] for m in got["mechanics"])
         assert sum(m["failures"] for m in got["mechanics"]) <= sum(m.failures for m in r.mechanics)
         players = {

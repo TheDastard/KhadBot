@@ -70,9 +70,9 @@ function sample(): PullTimelineData {
       { t_ms: 90_000, name: "Late", after_cutoff: true, ref: `${R}:death:3`, personals_ready: [] },
     ],
     mechanics: [
-      { mechanic_id: "quiet", name: null, cluster: 1, t_ms: 20_000, end_ms: 21_000, hits: 9, failures: 0, failed_players: [], ref: `${R}:mech:quiet` },
-      { mechanic_id: "caustic_waves", name: "Caustic Waves", cluster: 1, t_ms: 20_000, end_ms: 25_000, hits: 3, failures: 2, failed_players: [], ref: `${R}:mech:caustic_waves` },
-      { mechanic_id: "caustic_waves", name: "Caustic Waves", cluster: 2, t_ms: 60_000, end_ms: 61_000, hits: 3, failures: 1, failed_players: [], ref: `${R}:mech:caustic_waves` },
+      { mechanic_id: "quiet", name: null, cluster: 1, t_ms: 20_000, end_ms: 21_000, hits: 9, failures: 0, failed_players: [], blame_state: null, ref: `${R}:mech:quiet` },
+      { mechanic_id: "caustic_waves", name: "Caustic Waves", cluster: 1, t_ms: 20_000, end_ms: 25_000, hits: 3, failures: 2, failed_players: [], blame_state: "beyond_reach", ref: `${R}:mech:caustic_waves` },
+      { mechanic_id: "caustic_waves", name: "Caustic Waves", cluster: 2, t_ms: 60_000, end_ms: 61_000, hits: 3, failures: 1, failed_players: [], blame_state: null, ref: `${R}:mech:caustic_waves` },
     ],
     cooldowns: [
       { t_ms: 30_000, spell_id: 51052, spell: "Anti-Magic Zone", caster: "A", category: "defensive", target: "raid", role: null, end_ms: null, recipient: null, ref: `${R}:cd:51052:1` },
@@ -127,6 +127,13 @@ describe("buildTimeline", () => {
     expect(amz.map((c) => [c.useN, c.useOf])).toEqual([
       [1, 2],
       [2, 2],
+    ]);
+  });
+
+  it("carries each cluster's blame from the payload", () => {
+    expect(model.rows[0]!.marks.map((m) => [m.clusterN, m.blameState])).toEqual([
+      [1, "beyond_reach"],
+      [2, null],
     ]);
   });
 

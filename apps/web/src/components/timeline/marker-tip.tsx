@@ -9,10 +9,12 @@
 // description it is the compact ink tooltip with the occurrence only. The occurrence is the time and phase, hits and
 // failures, "Cluster n of m", the damage taken in the cluster and who failed in it, who died inside the cluster's
 // window, and "Click to open"; a failure outside clusters says who it is charged to ("by <player>", or "on <target>"
-// when the rule charges no one) instead. Who failed comes from the timeline payload; the damage from the mechanic's
-// evidence record (useEvidence on the mechanic's ref): only the one shown tooltip asks, once per mechanic, cached,
-// which also warms the click; until it arrives, or if it fails, that line is left out (and who failed, when the
-// payload has nobody). The deaths are the timeline's own death markers.
+// when the rule charges no one) instead. A cluster of a `per_cluster` mechanic adds where the charged player was at
+// its first hit ("At the first hit: Beyond reach"), the payload's `blame_state` in the mechanic card's words. Who
+// failed comes from the timeline payload; the damage from the mechanic's evidence record (useEvidence on the
+// mechanic's ref): only the one shown tooltip asks, once per mechanic, cached, which also warms the click; until it
+// arrives, or if it fails, that line is left out (and who failed, when the payload has nobody). The deaths are the
+// timeline's own death markers.
 //
 // A dispel's tooltip is the compact ink one: the dispel spell, then "Aura on Player for n.n s, removed by Dispeller
 // (Spell) · m:ss" (no "for" without an application).
@@ -45,7 +47,7 @@ import {
   promptSpent,
   secondsBefore,
 } from "@/components/shared/availability";
-import { MechanicIcon, type MechanicFacts } from "@/components/shared/mechanic-tip";
+import { BLAME_STATE, MechanicIcon, type MechanicFacts } from "@/components/shared/mechanic-tip";
 import { PlayerName } from "@/components/shared/player-name";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { useWowheadReady } from "@/components/shared/wowhead";
@@ -137,7 +139,8 @@ function Occurrence({ m, phase }: { m: MechanicMark; phase?: string | null }) {
 
 /**
  * This cluster beyond the marker's own counts: its place among the mechanic's clusters, the damage taken and who
- * failed (from the mechanic's evidence, once it has arrived), who died in its window, and how to open it.
+ * failed (from the mechanic's evidence, once it has arrived), where the charged player was at the first hit (from
+ * the marker), who died in its window, and how to open it.
  */
 function ClusterDetail({
   m,
@@ -178,6 +181,7 @@ function ClusterDetail({
           ))}
         </span>
       ) : null}
+      {m.blameState ? <span data-blame-line>At the first hit: {BLAME_STATE[m.blameState].label}</span> : null}
       {died.length ? (
         <span data-died-line>Died: {died.map((d) => `${d.player} (death ${d.n})`).join(", ")}</span>
       ) : null}

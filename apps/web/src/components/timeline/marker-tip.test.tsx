@@ -38,8 +38,8 @@ const data: PullTimelineData = {
     { t_ms: 31_100, name: "Late", after_cutoff: false, ref: `${R}:death:4`, personals_ready: [] },
   ],
   mechanics: [
-    { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 10_000, end_ms: 11_000, hits: 3, failures: 0, failed_players: [], ref: MECH },
-    { mechanic_id: "m", name: "Mech", cluster: 2, t_ms: 30_000, end_ms: 31_000, hits: 5, failures: 2, failed_players: [], ref: MECH },
+    { mechanic_id: "m", name: "Mech", cluster: 1, t_ms: 10_000, end_ms: 11_000, hits: 3, failures: 0, failed_players: [], blame_state: null, ref: MECH },
+    { mechanic_id: "m", name: "Mech", cluster: 2, t_ms: 30_000, end_ms: 31_000, hits: 5, failures: 2, failed_players: [], blame_state: null, ref: MECH },
   ],
   cooldowns: [],
   windows: [],
@@ -147,6 +147,21 @@ describe("MarkerTip for a mechanic marker", () => {
     expect(text).toContain("Cluster 2 of 2 · 1,234,567 damage taken");
     expect(text).toContain("Failed: Alpha, Bravo");
     expect(text).toContain("Died: Kouw (death 2), Mekerakesh (death 3)");
+  });
+
+  it("says who was charged and where they were at the first hit, in words", () => {
+    const tip = show({ ...second, failedPlayers: ["Kouw"], blameState: "beyond_reach" });
+    expect(tip.querySelector("[data-failed-line]")?.textContent).toBe("Failed: Kouw");
+    expect(tip.querySelector("[data-blame-line]")?.textContent).toBe("At the first hit: Beyond reach");
+  });
+
+  it("names the blame state on the compact tooltip too, with no one charged", () => {
+    const tip = show({ ...second, blameState: "no_holder" }, false);
+    expect(tip.querySelector("[data-blame-line]")?.textContent).toBe("At the first hit: No holder");
+  });
+
+  it("leaves out the blame line on a mechanic that doesn't blame per cluster", () => {
+    expect(show(second).querySelector("[data-blame-line]")).toBeNull();
   });
 
   it("holds no links or buttons", () => {

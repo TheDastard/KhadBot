@@ -386,3 +386,12 @@ points at, its first hit (lowest `seq`); rows on `per_cluster` mechanics also ca
 and `blame_reach_yd`, so every number the MECHANICS line prints resolves". In "Resolved record models", `mech` →
 `MechanicRecord` (`MechanicStat` plus `description?` (absent when the file gives none) and
 `cluster_rows: list[MechanicCluster]`).
+
+### Web portal plan 4.2: API surface, timeline route
+
+In the `GET /v1/reports/{code}/pulls/{fight}/timeline` row's Returns cell (as encounter/timeline-data above gives
+it), replace the `mechanics` entry with "`mechanics: {mechanic_id, name, cluster, t_ms, end_ms, hits, failures,
+failed_players, ref, blame_state}[]`", and after "names the players charged with its failures (`failed_players`)."
+add: "On a `per_cluster` mechanic it also carries `blame_state`, where the player charged was at the cluster's first
+hit (`no_holder` when the blame spec found no one), the same value as the cluster's row in the `mech` record; null
+on every other mechanic. The marker's tooltip names it in the mechanic card's words."

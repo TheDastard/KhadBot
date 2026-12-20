@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, RootModel
 from khadbot.encounter.config_files import CooldownTarget, UtilityRole
 from khadbot.encounter.evidence import EventRecord, MechanicRecord, PullRecord
 from khadbot.encounter.models import (
+    BlameState,
     BurnWindowUse,
     CooldownUse,
     DeathRecord,
@@ -57,7 +58,10 @@ class DeathMarker(BaseModel):
 
 
 class MechanicMarker(BaseModel):
-    """One cluster of a mechanic's hits. Its ``ref`` is the mechanic's ``mech`` ref (clusters have none)."""
+    """
+    One cluster of a mechanic's hits. Its ``ref`` is the mechanic's ``mech`` ref; the cluster's row in that record
+    (``cluster_rows``) carries ``event_ref``, the event row of its first hit.
+    """
 
     mechanic_id: str
     name: str | None
@@ -71,6 +75,10 @@ class MechanicMarker(BaseModel):
         "charged to no one"
     )
     ref: str
+    blame_state: BlameState | None = Field(
+        description="On per_cluster mechanics, where the player charged (failed_players) was at the cluster's first "
+        "hit, or no_holder when the blame spec found no one; null elsewhere"
+    )
 
 
 class FailureMarker(BaseModel):
