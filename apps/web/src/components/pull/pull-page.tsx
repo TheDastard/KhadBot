@@ -1,21 +1,25 @@
 // apps/web/src/components/pull/pull-page.tsx
 //
-// The pull page, filling the route's `pull-body` slot: the 240 px pull rail, then the main column (header, the
-// timeline node the route passes in, then the sections at the column's full width). The detail window
-// (context-panel.tsx) is a modal dialog over the dimmed page while a ref is open, so it takes no room in the layout.
-// Tables and the timeline scroll in their own boxes, so the page itself never scrolls sideways, down to about 1024 px.
+// The pull page, filling the route's `pull-body` slot: the pull rail (240 px, or a 52 px strip collapsed), then the
+// main column (header, the timeline node the route passes in, then the sections at the column's full width). The
+// detail window (context-panel.tsx) is a modal dialog over the dimmed page while a ref is open, so it takes no room in
+// the layout. Tables and the timeline scroll in their own boxes, so the page itself never scrolls sideways, down to
+// about 1024 px. Collapsing the rail (rail-state.ts) gives the main column its 188 px. The width animates only after a
+// toggle on this page, so a reader who keeps the rail collapsed never sees it slide shut as the page loads.
 
 "use client";
 
-import type { ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 
 import { ContextPanel } from "@/components/panel/context-panel";
 import { ArtFooter } from "@/components/shared/boss-art";
 import { FocusSync, useFocusFull } from "@/lib/focus";
 import type { PullDigestData } from "@/lib/queries";
+import { cn } from "@/lib/utils";
 
 import { PullHeader } from "./header";
 import { PullRail } from "./rail";
+import { useRailCollapsed, useRailShortcut } from "./rail-state";
 import { usePullFindings } from "./queries";
 import { AggroSection, AnomaliesSection, FindingsSection, UnregisteredSection } from "./sections-more";
 import { CooldownsSection, DeathsSection, MechanicsSection, WindowsSection } from "./sections";
@@ -38,11 +42,26 @@ export function PullPage({
   const findings = usePullFindings(code, fight);
   const { names, summary } = context;
   const section = { code, fight, digest, names };
+  const { collapsed, toggle } = useRailCollapsed();
+  const [animate, setAnimate] = useState(false);
+  const toggleRail = useCallback(() => {
+    setAnimate(true);
+    toggle();
+  }, [toggle]);
+  useRailShortcut(toggleRail);
 
   return (
-    <div data-slot="pull-body" className="grid min-h-[calc(100vh-57px)] grid-cols-[240px_minmax(0,1fr)] items-stretch">
+    <div
+      data-slot="pull-body"
+      className={cn(
+        "grid min-h-[calc(100vh-57px)] items-stretch",
+        collapsed ? "grid-cols-[52px_minmax(0,1fr)]" : "grid-cols-[240px_minmax(0,1fr)]",
+        animate &&
+          "transition-[grid-template-columns] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
+      )}
+    >
       <FocusSync />
-      <PullRail code={code} fight={fight} />
+      <PullRail code={code} fight={fight} collapsed={collapsed} onToggle={toggleRail} />
       <main className="flex min-w-0 flex-col gap-4 px-7 pt-6 pb-16">
         <PullHeader code={code} fight={fight} digest={digest} context={context} />
         {timeline}

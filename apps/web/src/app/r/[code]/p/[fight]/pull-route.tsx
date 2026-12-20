@@ -18,6 +18,7 @@ import type { ReactNode } from "react";
 
 import { PullNotLoaded } from "@/components/open-pull/pull-not-loaded";
 import { PullPage } from "@/components/pull/pull-page";
+import { useRailCollapsed } from "@/components/pull/rail-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { requestLimit } from "@/lib/errors";
 import { NotAvailable } from "@/components/shared/not-available";
@@ -141,13 +142,21 @@ function PullRouteFor({ code, fight }: { code: string; fight: number }) {
 
 /** The pull page's shape while its digest loads: rail, header, timeline, sections. */
 export function PullRouteSkeleton({ breadcrumb }: { breadcrumb?: ReactNode }) {
+  const { collapsed } = useRailCollapsed();
   return (
     <>
       <TopBar breadcrumb={breadcrumb} />
-      <div role="status" aria-busy="true" aria-label="Loading the pull" className="grid grid-cols-[240px_minmax(0,1fr)]">
-        <div className="flex min-h-[calc(100vh-57px)] flex-col gap-2 border-r border-line bg-s1 px-3 py-5">
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label="Loading the pull"
+        className={collapsed ? "grid grid-cols-[52px_minmax(0,1fr)]" : "grid grid-cols-[240px_minmax(0,1fr)]"}
+      >
+        <div
+          className={`flex min-h-[calc(100vh-57px)] flex-col gap-2 border-r border-line bg-s1 py-5 ${collapsed ? "items-center px-1.5" : "px-3"}`}
+        >
           {Array.from({ length: 6 }, (_, i) => (
-            <SkeletonBlock key={i} height={44} />
+            <SkeletonBlock key={i} height={collapsed ? 28 : 44} width={collapsed ? 40 : "100%"} />
           ))}
         </div>
         <div className="flex min-w-0 flex-col gap-4 px-7 pt-6">
