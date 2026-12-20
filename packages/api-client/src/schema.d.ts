@@ -631,7 +631,9 @@ export interface paths {
         /**
          * Get Timeline
          * @description Phase spans and markers for deaths, mechanic clusters and failures, cooldown uses, damage and burn windows, each
-         *     with its ref; the pull's dispels; and raid damage taken and healing per second.
+         *     with its ref; the pull's dispels; and raid damage taken and healing per second. Deaths, clusters and failures
+         *     carry where they took place when the log recorded it, and failures judged by position the distance the rule
+         *     measured.
          */
         get: operations["get_timeline_v1_reports__code__pulls__fight__timeline_get"];
         put?: never;
@@ -1217,6 +1219,8 @@ export interface components {
              * @description The player's personal defensives ready at the death (known, off cooldown) and not used in its window
              */
             personals_ready: components["schemas"]["ReadyCooldown"][];
+            /** @description Where the player was: their latest position sample at or before the death, at most 1,000 ms old (death rows carry none); null when there is no such sample */
+            place?: components["schemas"]["Place"] | null;
             /** Ref */
             ref: string;
             /** T Ms */
@@ -1598,6 +1602,38 @@ export interface components {
          */
         Evidence: components["schemas"]["DeathEvidence"] | components["schemas"]["MechanicEvidence"] | components["schemas"]["CooldownEvidence"] | components["schemas"]["WindowEvidence"] | components["schemas"]["BurnEvidence"] | components["schemas"]["EventEvidence"] | components["schemas"]["PullEvidence"];
         /**
+         * FailedHit
+         * @description One hit of a cluster that is a failure, with where it landed and, for a position rule, what it was judged by.
+         */
+        FailedHit: {
+            /** @description With distance_yd, where the rule placed the player charged: the sample it measured from, sample_age_ms as old at the hit. Null for other rules, or when the player charged is not the one the rule placed */
+            blamed_place: components["schemas"]["Place"] | null;
+            /**
+             * Distance Yd
+             * @description For a failure judged by position, the distance the rule measured, in yards (0.1) exactly as annotation recorded it: for a range rule from the hit player to the NPC or the nearest other aura carrier; for nearest_carrier blame from the occurrence's victim to the carrier charged. Null for other rules
+             */
+            distance_yd: number | null;
+            /**
+             * Event Ref
+             * @description The event ref of the hit's own log row
+             */
+            event_ref: string;
+            /** @description Where the player hit was, from the hit's own row (sample_age_ms 0); null when the row carries no position */
+            place: components["schemas"]["Place"] | null;
+            /**
+             * Player
+             * @description The player charged with the failure (the nearest carrier for nearest_carrier blame); null when the rule charges no one
+             */
+            player: string | null;
+            /** T Ms */
+            t_ms: number;
+            /**
+             * Target
+             * @description The player hit
+             */
+            target: string;
+        };
+        /**
          * FailureMarker
          * @description A mechanic failure that is not a hit (cast, aura, aura-removal or stack failure), so belongs to no cluster.
          */
@@ -1614,6 +1650,8 @@ export interface components {
             failure: number;
             /** Mechanic Id */
             mechanic_id: string;
+            /** @description For a failure on a cast row (an enemy cast not interrupted or completed), where the caster was, from that row's own position; null for aura and stack rows, which carry none, or a row without one */
+            place?: components["schemas"]["Place"] | null;
             /**
              * Player
              * @description The player charged with the failure, as the mechanic's stats count it; null when the rule charges no one (a debuff stacking too high, an uninterrupted cast)
@@ -2235,6 +2273,11 @@ export interface components {
             /** End Ms */
             end_ms: number;
             /**
+             * Failed Hits
+             * @description The cluster's hits that are failures, in log order
+             */
+            failed_hits?: components["schemas"]["FailedHit"][];
+            /**
              * Failed Players
              * @description The players charged with the cluster's failures, sorted; empty when it has none or they are charged to no one
              */
@@ -2247,6 +2290,8 @@ export interface components {
             mechanic_id: string;
             /** Name */
             name: string | null;
+            /** @description Where the cluster's first hit (its event_ref) landed: the player hit, from that row's own position; null when the row carries none */
+            place?: components["schemas"]["Place"] | null;
             /** Ref */
             ref: string;
             /** T Ms */
@@ -2435,6 +2480,33 @@ export interface components {
             name: string;
             /** Short Name */
             short_name: string;
+        };
+        /**
+         * Place
+         * @description Where a unit was, from one recorded position sample, in the game's world coordinates in yards. A place is never
+         *     interpolated or guessed: a marker whose record has no usable sample has none.
+         */
+        Place: {
+            /**
+             * Sample Age Ms
+             * @description How old the sample is at the marker's moment, in ms; 0 for a sample from the marker's own row
+             */
+            sample_age_ms: number;
+            /**
+             * Uimap Id
+             * @description The UiMap (floor) the sample was taken on, WCL's mapID
+             */
+            uimap_id: number;
+            /**
+             * X
+             * @description World X in yards (north): WCL's y / 100
+             */
+            x: number;
+            /**
+             * Y
+             * @description World Y in yards (west): WCL's x / -100
+             */
+            y: number;
         };
         /**
          * Player

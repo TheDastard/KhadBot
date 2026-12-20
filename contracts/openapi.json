@@ -937,6 +937,17 @@
             "title": "Personals Ready",
             "type": "array"
           },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the player was: their latest position sample at or before the death, at most 1,000 ms old (death rows carry none); null when there is no such sample"
+          },
           "ref": {
             "title": "Ref",
             "type": "string"
@@ -1875,6 +1886,82 @@
         ],
         "title": "Evidence"
       },
+      "FailedHit": {
+        "description": "One hit of a cluster that is a failure, with where it landed and, for a position rule, what it was judged by.",
+        "properties": {
+          "blamed_place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With distance_yd, where the rule placed the player charged: the sample it measured from, sample_age_ms as old at the hit. Null for other rules, or when the player charged is not the one the rule placed"
+          },
+          "distance_yd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a failure judged by position, the distance the rule measured, in yards (0.1) exactly as annotation recorded it: for a range rule from the hit player to the NPC or the nearest other aura carrier; for nearest_carrier blame from the occurrence's victim to the carrier charged. Null for other rules",
+            "title": "Distance Yd"
+          },
+          "event_ref": {
+            "description": "The event ref of the hit's own log row",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the player hit was, from the hit's own row (sample_age_ms 0); null when the row carries no position"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The player charged with the failure (the nearest carrier for nearest_carrier blame); null when the rule charges no one",
+            "title": "Player"
+          },
+          "t_ms": {
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "target": {
+            "description": "The player hit",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms",
+          "target",
+          "player",
+          "place",
+          "distance_yd",
+          "blamed_place"
+        ],
+        "title": "FailedHit",
+        "type": "object"
+      },
       "FailureMarker": {
         "description": "A mechanic failure that is not a hit (cast, aura, aura-removal or stack failure), so belongs to no cluster.",
         "properties": {
@@ -1891,6 +1978,17 @@
           "mechanic_id": {
             "title": "Mechanic Id",
             "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a failure on a cast row (an enemy cast not interrupted or completed), where the caster was, from that row's own position; null for aura and stack rows, which carry none, or a row without one"
           },
           "player": {
             "anyOf": [
@@ -3252,6 +3350,14 @@
             "title": "End Ms",
             "type": "integer"
           },
+          "failed_hits": {
+            "description": "The cluster's hits that are failures, in log order",
+            "items": {
+              "$ref": "#/components/schemas/FailedHit"
+            },
+            "title": "Failed Hits",
+            "type": "array"
+          },
           "failed_players": {
             "description": "The players charged with the cluster's failures, sorted; empty when it has none or they are charged to no one",
             "items": {
@@ -3282,6 +3388,17 @@
               }
             ],
             "title": "Name"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the cluster's first hit (its event_ref) landed: the player hit, from that row's own position; null when the row carries none"
           },
           "ref": {
             "title": "Ref",
@@ -3866,6 +3983,39 @@
           "short_name"
         ],
         "title": "PhaseName",
+        "type": "object"
+      },
+      "Place": {
+        "description": "Where a unit was, from one recorded position sample, in the game's world coordinates in yards. A place is never\ninterpolated or guessed: a marker whose record has no usable sample has none.",
+        "properties": {
+          "sample_age_ms": {
+            "description": "How old the sample is at the marker's moment, in ms; 0 for a sample from the marker's own row",
+            "title": "Sample Age Ms",
+            "type": "integer"
+          },
+          "uimap_id": {
+            "description": "The UiMap (floor) the sample was taken on, WCL's mapID",
+            "title": "Uimap Id",
+            "type": "integer"
+          },
+          "x": {
+            "description": "World X in yards (north): WCL's y / 100",
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "description": "World Y in yards (west): WCL's x / -100",
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "uimap_id",
+          "sample_age_ms"
+        ],
+        "title": "Place",
         "type": "object"
       },
       "Player": {
@@ -8314,7 +8464,7 @@
     },
     "/v1/reports/{code}/pulls/{fight}/timeline": {
       "get": {
-        "description": "Phase spans and markers for deaths, mechanic clusters and failures, cooldown uses, damage and burn windows, each\nwith its ref; the pull's dispels; and raid damage taken and healing per second.",
+        "description": "Phase spans and markers for deaths, mechanic clusters and failures, cooldown uses, damage and burn windows, each\nwith its ref; the pull's dispels; and raid damage taken and healing per second. Deaths, clusters and failures\ncarry where they took place when the log recorded it, and failures judged by position the distance the rule\nmeasured.",
         "operationId": "get_timeline_v1_reports__code__pulls__fight__timeline_get",
         "parameters": [
           {

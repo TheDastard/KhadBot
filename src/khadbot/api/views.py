@@ -26,9 +26,11 @@ from khadbot.api.schemas import (
     DifficultyName,
     DispelMarker,
     EventsPage,
+    FailedHit,
     FailureMarker,
     MechanicMarker,
     PhaseMarker,
+    Place,
     PullTimeline,
     WindowMarker,
 )
@@ -36,6 +38,9 @@ from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.analysis.dispels import dispels
 from khadbot.encounter.analysis.mechanics import mechanic_clusters, unclustered_failures
 from khadbot.encounter.analysis.per_second import per_second
+from khadbot.encounter.analysis.positions import Sample, to_world
+from khadbot.encounter.annotate import is_hit
+from khadbot.encounter.annotate.placement import PLAYER_POSITION_MAX_AGE_MS, PositionTracks
 from khadbot.encounter.config_files import (
     WCL_DIFFICULTY,
     CooldownRegistry,
@@ -49,6 +54,7 @@ from khadbot.encounter.findings import FindingsStore
 from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.ingest.normalize import parse_report_meta
 from khadbot.encounter.models import BurnWindowUse, Pull, PullDigest, make_ref
+from khadbot.encounter.store import empty_positions
 from khadbot.storage import InvalidKeyError
 
 if TYPE_CHECKING:
@@ -226,12 +232,18 @@ def full_digest(r: PullRecords) -> PullDigest:
     )
 
 
-def timeline(r: PullRecords, registries: Sequence[CooldownRegistry], friendly: FriendlyDamageRegistry) -> PullTimeline:
+def timeline(
+    r: PullRecords,
+    registries: Sequence[CooldownRegistry],
+    friendly: FriendlyDamageRegistry,
+    positions: pl.DataFrame | None = None,
+) -> PullTimeline:
     """
     The pull's markers. Cooldown markers add each cast's target, role, effect end and recipient (``cast_spans``),
     computed here from the annotated frame and the cooldown files the records were built with; so are the
     failures outside clusters, the dispels and the per-second damage taken and healing (``friendly``, the registry
-    the records were built with, says which damage is left out).
+    the records were built with, says which damage is left out). ``positions`` (the pull's position table) places
+    deaths, clusters and failures (``Places``); without it nothing is placed.
     """
     key = r.pull.pull_key
     enc = r.enc
@@ -239,6 +251,7 @@ def timeline(r: PullRecords, registries: Sequence[CooldownRegistry], friendly: F
     mech_names = {m.id: m.name for m in enc.mechanics} if enc else {}
     window_names = {w.id: w.name for w in enc.damage_windows} if enc else {}
     burn_names = {b.id: b.name for b in enc.burn_windows} if enc else {}
+    places = Places(r, empty_positions() if positions is None else positions)
 
     mechanics = []
     for stat in r.mechanics:
@@ -255,6 +268,8 @@ def timeline(r: PullRecords, registries: Sequence[CooldownRegistry], friendly: F
                     failed_players=c.failed_players,
                     ref=stat.ref,
                     blame_state=c.blame_state,
+                    place=places.first_hit(stat.mechanic_id, c.cluster),
+                    failed_hits=places.failed_hits(stat.mechanic_id, c.cluster),
                 )
             )
     mechanics.sort(key=lambda m: (m.t_ms, m.mechanic_id))
@@ -273,7 +288,12 @@ def timeline(r: PullRecords, registries: Sequence[CooldownRegistry], friendly: F
         ],
         deaths=[
             DeathMarker(
-                t_ms=d.t_ms, name=d.name, after_cutoff=d.after_cutoff, ref=d.ref, personals_ready=d.personals_ready
+                t_ms=d.t_ms,
+                name=d.name,
+                after_cutoff=d.after_cutoff,
+                ref=d.ref,
+                personals_ready=d.personals_ready,
+                place=places.player(d.actor_id, d.t_ms),
             )
             for d in r.deaths
         ],
@@ -311,17 +331,18 @@ def timeline(r: PullRecords, registries: Sequence[CooldownRegistry], friendly: F
             for w in sorted(r.windows, key=lambda w: (w.t_ms, w.window_id))
         ],
         burns=burn_markers(r.burns, burn_names),
-        failures=failure_markers(r, refs),
+        failures=failure_markers(r, refs, places),
         dispels=[DispelMarker(**d._asdict()) for d in dispels(r.annotated, r.actors, r.abilities)],
         damage_taken_per_s=series.damage_taken,
         healing_per_s=series.healing,
     )
 
 
-def failure_markers(r: PullRecords, refs: dict[str, str]) -> list[FailureMarker]:
+def failure_markers(r: PullRecords, refs: dict[str, str], places: Places) -> list[FailureMarker]:
     """
     The failures outside clusters of the mechanics in ``refs`` (mechanic ID to its ``mech`` ref), in log order, each
-    numbered within its mechanic as the mechanic's ``failure_rows`` number it, with the event ref of its own row.
+    numbered within its mechanic as the mechanic's ``failure_rows`` number it, with the event ref of its own row and
+    its place (``Places.row``).
     """
     numbers: Counter[str] = Counter()
     out = []
@@ -338,9 +359,131 @@ def failure_markers(r: PullRecords, refs: dict[str, str]) -> list[FailureMarker]
                 ref=refs[f.mechanic_id],
                 failure=numbers[f.mechanic_id],
                 event_ref=make_ref(r.pull.pull_key, "event", f.seq),
+                place=places.row(f.seq),
             )
         )
     return out
+
+
+# ---------------------------------------------------------------------------
+# Places
+# ---------------------------------------------------------------------------
+
+# The unit whose position a row of each data type carries (docs/wcl/positions.md): the player hit on a DamageTaken
+# row, the caster on a Casts row. Buffs, Debuffs and Deaths rows carry none, and a Healing row's sample may be the
+# target's or the healer's, which the stored row doesn't say, so rows of those types are never placed.
+_ROW_UNIT = {"DamageTaken": ("target_id", "target_instance"), "Casts": ("source_id", "source_instance")}
+
+_FAILED_HIT_COLUMNS = (
+    "seq", "t_ms", "mechanic_id", "cluster_id", "target_id", "blamed_id", "range_dist_yd", "range_pos_age_ms",
+    "range_x", "range_y", "range_map_id", "blame_dist_yd", "blame_pos_age_ms", "blame_x", "blame_y", "blame_map_id",
+)  # fmt: skip
+
+
+def place_of(s: Sample | None) -> Place | None:
+    """A sample as a ``Place`` in world yards; None without a sample or when it names no map."""
+    if s is None or s.map_id is None:
+        return None
+    return _place(s.x, s.y, s.map_id, s.age_ms)
+
+
+def _place(x: int | None, y: int | None, map_id: int | None, age_ms: int | None) -> Place | None:
+    if x is None or y is None or map_id is None or age_ms is None:
+        return None
+    world_x, world_y = to_world(x, y)
+    return Place(x=world_x, y=world_y, uimap_id=map_id, sample_age_ms=age_ms)
+
+
+class Places:
+    """
+    Where the timeline's markers took place, from the pull's position table and the annotation; nothing measured
+    again and nothing interpolated.
+
+    A row is placed by its own position: the sample of the unit its data type carries (``_ROW_UNIT``) taken in the
+    row's own millisecond, so ``sample_age_ms`` is 0. A death row carries none, so a death takes the player's latest
+    sample at or before it, at most ``PLAYER_POSITION_MAX_AGE_MS`` old (the limit the position rules use). A failed
+    hit judged by a ``range`` or by ``nearest_carrier`` blame also carries the distance and the charged player's
+    sample annotation recorded (``range_*`` and ``blame_*`` columns, frame.py).
+    """
+
+    def __init__(self, r: PullRecords, positions: pl.DataFrame) -> None:
+        frame = r.annotated.frame
+        self._names = {a.actor_id: a.name for a in r.actors}
+        self._key = r.pull.pull_key
+        mechs = r.enc.mechanics if r.enc else []
+        self._judged = {
+            m.id: "range" if m.failure.range is not None else "nearest_carrier"
+            for m in mechs
+            if m.failure is not None
+            and (
+                m.failure.range is not None or (m.failure.blame is not None and m.failure.blame.by == "nearest_carrier")
+            )
+        }
+        hits = frame.filter(is_hit() & pl.col("mechanic_id").is_not_null()).sort("seq")
+        failures = frame.filter(pl.col("is_failure") & pl.col("mechanic_id").is_not_null())
+        self._rows: dict[int, dict[str, Any]] = {
+            row["seq"]: row
+            for row in pl.concat([hits, failures.filter(~is_hit().fill_null(False))])
+            .select("seq", "t_ms", "data_type", "source_id", "source_instance", "target_id", "target_instance")
+            .with_columns(pl.col("data_type").cast(pl.Utf8))
+            .iter_rows(named=True)
+        }
+        self._first: dict[tuple[str, int], int] = {}
+        for seq, mech, cluster in hits.select("seq", "mechanic_id", "cluster_id").rows():
+            self._first.setdefault((mech, cluster), seq)
+        self._failed: dict[tuple[str, int], list[dict[str, Any]]] = {}
+        for row in hits.filter(pl.col("is_failure")).select(_FAILED_HIT_COLUMNS).iter_rows(named=True):
+            self._failed.setdefault((row["mechanic_id"], row["cluster_id"]), []).append(row)
+        units = {row[c] for row in self._rows.values() for c in ("source_id", "target_id") if row[c] is not None}
+        self._tracks = PositionTracks(positions, units | {d.actor_id for d in r.deaths})
+
+    def row(self, seq: int) -> Place | None:
+        """Where a hit or failure row took place: its own position, or None when it carries none."""
+        row = self._rows.get(seq)
+        unit = _ROW_UNIT.get(row["data_type"]) if row else None
+        if row is None or unit is None or row[unit[0]] is None:
+            return None
+        return place_of(self._tracks.at((row[unit[0]], row[unit[1]]), row["t_ms"], 0))
+
+    def player(self, actor_id: int, t_ms: int) -> Place | None:
+        """A player's latest sample at or before ``t_ms``, at most ``PLAYER_POSITION_MAX_AGE_MS`` old."""
+        return place_of(self._tracks.at((actor_id, None), t_ms, PLAYER_POSITION_MAX_AGE_MS))
+
+    def first_hit(self, mechanic_id: str, cluster: int) -> Place | None:
+        """Where a cluster's first hit landed."""
+        seq = self._first.get((mechanic_id, cluster))
+        return None if seq is None else self.row(seq)
+
+    def failed_hits(self, mechanic_id: str, cluster: int) -> list[FailedHit]:
+        """The cluster's failed hits, each placed by its own row and, under a position rule, the rule's own figures."""
+        judged = self._judged.get(mechanic_id)
+        out = []
+        for f in self._failed.get((mechanic_id, cluster), []):
+            dist: float | None = None
+            blamed_place = None
+            if judged == "range":
+                dist = f["range_dist_yd"]
+                if f["blamed_id"] is not None and f["blamed_id"] == f["target_id"]:
+                    blamed_place = _place(f["range_x"], f["range_y"], f["range_map_id"], f["range_pos_age_ms"])
+            elif judged == "nearest_carrier":
+                dist = f["blame_dist_yd"]
+                blamed_place = _place(f["blame_x"], f["blame_y"], f["blame_map_id"], f["blame_pos_age_ms"])
+            out.append(
+                FailedHit(
+                    event_ref=make_ref(self._key, "event", f["seq"]),
+                    t_ms=f["t_ms"],
+                    target=self._name(f["target_id"]) or "",
+                    player=self._name(f["blamed_id"]),
+                    place=self.row(f["seq"]),
+                    # Float32 in the frame; round so the marker holds annotation's 0.1-yard value.
+                    distance_yd=round(dist, 1) if dist is not None else None,
+                    blamed_place=blamed_place,
+                )
+            )
+        return out
+
+    def _name(self, actor_id: int | None) -> str | None:
+        return self._names.get(actor_id, f"actor-{actor_id}") if actor_id is not None and actor_id >= 0 else None
 
 
 def burn_markers(burns: Sequence[BurnWindowUse], names: dict[str, str]) -> list[BurnMarker]:

@@ -326,6 +326,74 @@ def test_timeline_refs_resolve(dataset, client):
         assert evidence(client, ref).status_code == 200, ref
 
 
+# Whose position a row of each data type carries (docs/wcl/positions.md); every other data type carries none here.
+_ROW_UNIT = {"DamageTaken": ("target_id", "target_instance"), "Casts": ("source_id", "source_instance")}
+
+
+def _expected_place(positions, actor_id, t_ms, *, instance=None, max_age_ms):
+    """The place a marker should carry, looked up independently with ``analysis.positions.position_at``."""
+    from khadbot.encounter.analysis.positions import position_at
+
+    s = position_at(positions, [actor_id], t_ms, instance=instance, max_age_ms=max_age_ms)
+    if s is None or s.map_id is None or s.instance != instance:
+        return None
+    return {"x": s.y / 100, "y": -s.x / 100, "uimap_id": s.map_id, "sample_age_ms": s.age_ms}
+
+
+def _expected_row_place(positions, row):
+    unit = _ROW_UNIT.get(row["data_type"])
+    if unit is None or row[unit[0]] is None:
+        return None
+    return _expected_place(positions, row[unit[0]], row["t_ms"], instance=row[unit[1]], max_age_ms=0)
+
+
+def test_timeline_places_markers_exactly_where_their_record_has_a_position(real_dataset):
+    # The recorded Mythic pull (Nymrissa): each death, cluster and failure is placed by the sample its record has,
+    # and has no place where it has none.
+    if 23 not in real_dataset.fights:
+        pytest.skip("fight 23 is not recorded")
+    r = records(real_dataset, 23)
+    assert r.pull.difficulty == 5  # Mythic
+    positions = real_dataset.store.positions(r.pull.pull_key)
+    got = real_dataset.client.get(f"/v1/reports/{real_dataset.code}/pulls/23/timeline").json()
+    rows = {
+        row["seq"]: row
+        for row in r.annotated.frame.with_columns(pl.col("data_type").cast(pl.Utf8)).iter_rows(named=True)
+    }
+
+    deaths = [_expected_place(positions, d.actor_id, d.t_ms, max_age_ms=1_000) for d in r.deaths]
+    assert [d["place"] for d in got["deaths"]] == deaths
+
+    def first_seq(m):  # the cluster's event_ref names its first hit
+        stat = next(s for s in r.mechanics if s.mechanic_id == m["mechanic_id"])
+        return next(
+            row["seq"]
+            for row in sorted(rows.values(), key=lambda x: x["seq"])
+            if row["mechanic_id"] == stat.mechanic_id and row["cluster_id"] == m["cluster"]
+        )
+
+    for m in got["mechanics"]:
+        assert m["place"] == _expected_row_place(positions, rows[first_seq(m)]), m
+        for f in m["failed_hits"]:
+            seq = int(f["event_ref"].rsplit(":", 1)[1])
+            assert f["place"] == _expected_row_place(positions, rows[seq])
+            assert f["distance_yd"] is None and f["blamed_place"] is None  # Nymrissa has no position rule
+
+    from khadbot.encounter.analysis.mechanics import unclustered_failures
+
+    failures = unclustered_failures(r.annotated, r.actors)
+    refs = {m.mechanic_id for m in r.mechanics}
+    expected = [_expected_row_place(positions, rows[f.seq]) for f in failures if f.mechanic_id in refs]
+    assert [f["place"] for f in got["failures"]] == expected
+
+    # Not vacuous: most deaths and clusters are placed, and every placed cluster's first hit is 0 ms old.
+    placed_deaths = [d for d in deaths if d is not None]
+    placed_clusters = [m["place"] for m in got["mechanics"] if m["place"] is not None]
+    assert len(placed_deaths) > len(deaths) / 2 and len(placed_clusters) > len(got["mechanics"]) / 2
+    assert all(p["sample_age_ms"] == 0 for p in placed_clusters)
+    assert all(0 <= p["sample_age_ms"] <= 1_000 for p in placed_deaths)
+
+
 # ===========================================================================
 # Events
 # ===========================================================================

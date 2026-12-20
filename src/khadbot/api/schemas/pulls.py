@@ -39,6 +39,46 @@ _SPENT_BEFORE = (
 )
 
 
+class Place(BaseModel):
+    """
+    Where a unit was, from one recorded position sample, in the game's world coordinates in yards. A place is never
+    interpolated or guessed: a marker whose record has no usable sample has none.
+    """
+
+    x: float = Field(description="World X in yards (north): WCL's y / 100")
+    y: float = Field(description="World Y in yards (west): WCL's x / -100")
+    uimap_id: int = Field(description="The UiMap (floor) the sample was taken on, WCL's mapID")
+    sample_age_ms: int = Field(
+        description="How old the sample is at the marker's moment, in ms; 0 for a sample from the marker's own row"
+    )
+
+
+class FailedHit(BaseModel):
+    """One hit of a cluster that is a failure, with where it landed and, for a position rule, what it was judged by."""
+
+    event_ref: str = Field(description="The event ref of the hit's own log row")
+    t_ms: int
+    target: str = Field(description="The player hit")
+    player: str | None = Field(
+        description="The player charged with the failure (the nearest carrier for nearest_carrier blame); null when "
+        "the rule charges no one"
+    )
+    place: Place | None = Field(
+        description="Where the player hit was, from the hit's own row (sample_age_ms 0); null when the row carries no "
+        "position"
+    )
+    distance_yd: float | None = Field(
+        description="For a failure judged by position, the distance the rule measured, in yards (0.1) exactly as "
+        "annotation recorded it: for a range rule from the hit player to the NPC or the nearest other aura carrier; "
+        "for nearest_carrier blame from the occurrence's victim to the carrier charged. Null for other rules"
+    )
+    blamed_place: Place | None = Field(
+        description="With distance_yd, where the rule placed the player charged: the sample it measured from, "
+        "sample_age_ms as old at the hit. Null for other rules, or when the player charged is not the one the rule "
+        "placed"
+    )
+
+
 class PhaseMarker(BaseModel):
     id: str
     name: str | None
@@ -54,6 +94,11 @@ class DeathMarker(BaseModel):
     personals_ready: list[ReadyCooldown] = Field(
         description="The player's personal defensives ready at the death (known, off cooldown) and not used in its "
         "window"
+    )
+    place: Place | None = Field(
+        default=None,
+        description="Where the player was: their latest position sample at or before the death, at most 1,000 ms "
+        "old (death rows carry none); null when there is no such sample",
     )
 
 
@@ -79,6 +124,14 @@ class MechanicMarker(BaseModel):
         description="On per_cluster mechanics, where the player charged (failed_players) was at the cluster's first "
         "hit, or no_holder when the blame spec found no one; null elsewhere"
     )
+    place: Place | None = Field(
+        default=None,
+        description="Where the cluster's first hit (its event_ref) landed: the player hit, from that row's own "
+        "position; null when the row carries none",
+    )
+    failed_hits: list[FailedHit] = Field(
+        default_factory=list, description="The cluster's hits that are failures, in log order"
+    )
 
 
 class FailureMarker(BaseModel):
@@ -100,6 +153,11 @@ class FailureMarker(BaseModel):
         "the mechanic's failure_rows"
     )
     event_ref: str = Field(description="The event ref of the failure's own log row")
+    place: Place | None = Field(
+        default=None,
+        description="For a failure on a cast row (an enemy cast not interrupted or completed), where the caster was, "
+        "from that row's own position; null for aura and stack rows, which carry none, or a row without one",
+    )
 
 
 class DispelMarker(BaseModel):

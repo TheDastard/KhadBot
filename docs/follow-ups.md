@@ -71,6 +71,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Other uses of positions.** Only per_cluster blame uses them. Not built: who stood in Volatile Purge or a soak,
   formation checks (stacking, splits, subgroups from a raid plan), an analyst position tool, positions in the
   dashboard (the API serves them; no page draws them yet). The positions route leaves pets out.
+- **Timeline markers without a place** (`api/views.py`, `Places`): cooldown casts are not placed (a pet's cast is
+  stored as its owner's, so the cast row's own unit is lost in `analysis/cooldowns.py`), dispels and aura failures
+  have none (Dispels, Buffs and Debuffs rows carry no position), and a hit from a Threat swing row carries the NPC's
+  position, not the player's. Carry the cast row's own source through `CooldownUse` to place casts.
 - **Positions on encounters that change maps.** No recorded pull has several maps. When one is recorded, check
   `mapID` changes at the move; anything over time must split samples at a map change, and blame assumes an NPC
   stays where it was last sampled.
