@@ -10,7 +10,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Owed by a person
 
-- **Cooldown durations.** Fill `duration_s` in `defensive_cooldowns.yaml` (most are null).
+- **Cooldown values unverified.** All 62 entries in `defensive_cooldowns.yaml` are `verified: false`. Five have no
+  `duration_s` (Exhilaration, Restoral, Revival, Lay on Hands, Holy Word: Sanctify): instant heals, where null is
+  likely right; confirm those and the rest.
 - **Golden questions and eval thresholds.** `tests/golden/questions.yaml` is empty; `expected_refs_any` can only
   come from digests of ingested real pulls (the fixture pulls and the full nights in `KHADBOT_DATA_DIR`).
 - **Engineering-principles doc.** The external doc still predates this design.
@@ -70,8 +72,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   stays where it was last sampled.
 - **Failures charged to no one.** Occurrences with no aggro holder and soak failures need raid-plan assignments
   (plan section 14).
-- **A stored read still loads the annotated frame.** `RecordsStore.get` reads it even for callers that want only
-  the digest; make `PullRecords.annotated` lazy if a view needs that.
 - **The CLI's `/review` doesn't use `ReviewPull`.** It needs the cross-pull synthesis `ReviewPull` leaves out; give
   the graph a way to synthesize from findings it is handed if `/review` should report per-pull progress.
 
