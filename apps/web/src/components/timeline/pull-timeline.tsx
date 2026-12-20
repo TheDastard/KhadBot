@@ -25,6 +25,7 @@ import { ErrorState } from "@/components/shared/error-state";
 import { requestLimit } from "@/lib/errors";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { useFocus } from "@/lib/focus";
+import { commitPlayhead } from "@/lib/playhead";
 import type { PullDigestData } from "@/lib/queries";
 
 import { buildTimeline, type MechanicPlace } from "./markers";
@@ -89,7 +90,7 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
             Timeline
           </h2>
           <span id="timeline-keys" className="text-xs text-mut">
-            ← → step through markers · Enter selects · Esc clears · Z zooms to 10 s · scroll or + − to zoom the time axis, 0 for the whole pull · drag the track to pan · drag the phases or the time axis, or Shift+drag, to pick a window (30 s max)
+            click the track to move the replay&apos;s playhead · ← → step through markers · Enter selects · Esc clears · Z zooms to 10 s · scroll or + − to zoom the time axis, 0 for the whole pull · drag the track to pan · drag the phases or the time axis, or Shift+drag, to pick a window (30 s max)
           </span>
         </div>
         {timeline.isError ? (
@@ -118,6 +119,7 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
             onSelect={select}
             onZoom={focus.setWindow}
             onZoomAround={zoomAround}
+            onScrub={commitPlayhead}
             mechanics={names.mechanicFacts}
           />
         )}

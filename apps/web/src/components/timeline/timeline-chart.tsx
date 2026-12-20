@@ -48,7 +48,8 @@
 // pull scrolls the page.
 //
 // The pointer (track-gestures.ts, geometry in pan.ts): a crosshair line across every row follows it, with its time on
-// the axis, and the series label reads out at it (crosshair-store.ts; a marker given keyboard focus moves it there
+// the axis, and the series label reads out at it. The replay's playhead (lib/playhead.ts) is a second, accent line;
+// a click on the track off the markers moves it (`onScrub`) (crosshair-store.ts; a marker given keyboard focus moves it there
 // while the pointer is elsewhere). Dragging the track pans it sideways; dragging on the phases band or the time axis,
 // or with Shift held anywhere, is the brush, which picks a window for `?t` (30 s at most). A drag never selects a
 // marker. While zoomed in, the whole-pull strip (whole-pull-strip.tsx) shows above the chart with a box for the part
@@ -93,7 +94,7 @@ import { useChannelSettings, visibleChannels, type ChannelId } from "./channels"
 import { ChannelControls } from "./channels-menu";
 import { Legend, ViewToggle } from "./chart-legend";
 import { ChartSvg, type Phase } from "./chart-svg";
-import { BrushBox, Crosshair } from "./crosshair";
+import { BrushBox, Crosshair, PlayheadLine } from "./crosshair";
 import { CrosshairStore, ViewStore } from "./crosshair-store";
 import { fitLabelWidth, LABEL_COL_VAR, LabelColumnHandle } from "./label-column";
 import { MarkerList } from "./marker-list";
@@ -165,6 +166,8 @@ export interface TimelineChartProps {
   onZoom: (window: TimeWindow | null) => void;
   /** Z: zoom to 10 s around a marker's time. */
   onZoomAround: (atMs: number) => void;
+  /** A click on the track off the markers: move the shared playhead there. */
+  onScrub?: (ms: number) => void;
   /** A mechanic's facts from the encounter's names lookup (description, rule, icon); names only without it. */
   mechanics?: (id: string) => MechanicFacts;
 }
@@ -279,6 +282,7 @@ export default function TimelineChart(props: TimelineChartProps) {
     durationMs,
     crosshair,
     onBrush: onZoom,
+    onScrub: props.onScrub,
   });
   const { refreshCrosshair, pointerOver } = gestures;
   /** The view store from the track's scroll and zoom: the strip's box follows it. */
@@ -613,6 +617,7 @@ export default function TimelineChart(props: TimelineChartProps) {
                   icons={icons}
                 />
               </div>
+              <PlayheadLine durationMs={durationMs} top={H_PHASE} axis={layout.ticks} />
               <Crosshair store={crosshair} durationMs={durationMs} top={H_PHASE} axis={layout.ticks} />
             </div>
           </div>

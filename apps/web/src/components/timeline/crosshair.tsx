@@ -12,6 +12,7 @@
 import { useLayoutEffect, useRef } from "react";
 
 import { formatClock } from "@/lib/format";
+import { currentPlayhead, subscribePlayhead } from "@/lib/playhead";
 import { cn } from "@/lib/utils";
 
 import type { CrosshairStore } from "./crosshair-store";
@@ -67,6 +68,37 @@ export function Crosshair({
         style={{ top: "calc(100% + 1px)" }}
       />
     </div>
+  );
+}
+
+/**
+ * The playhead the replay shares (lib/playhead.ts): a 2 px accent line across the rows, placed from a subscription
+ * like the crosshair, so playback costs no React render. Hidden while there is no playhead (no `?t`).
+ */
+export function PlayheadLine({ durationMs, top, axis }: { durationMs: number; top: number; axis: number }) {
+  const line = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const draw = () => {
+      const el = line.current;
+      if (!el) return;
+      const ms = currentPlayhead();
+      el.hidden = ms === null || durationMs <= 0;
+      if (ms === null || durationMs <= 0) return;
+      el.style.left = `${(Math.min(durationMs, Math.max(0, ms)) / durationMs) * 100}%`;
+      el.dataset.ms = String(Math.round(ms));
+    };
+    draw();
+    return subscribePlayhead(draw);
+  }, [durationMs]);
+  return (
+    <div
+      ref={line}
+      aria-hidden
+      hidden
+      data-testid="playhead"
+      className={cn("pointer-events-none absolute -ml-px w-0.5 bg-acc", AXIS_MOTION)}
+      style={{ top, height: Math.max(0, axis - top) }}
+    />
   );
 }
 

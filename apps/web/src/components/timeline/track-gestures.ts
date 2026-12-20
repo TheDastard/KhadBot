@@ -7,7 +7,8 @@
 //     the brush, which picks a window for `?t` (30 s at most) and shows it while it moves; anywhere else a pan, which
 //     scrolls the track sideways (nothing to scroll at the whole pull);
 //   - the click that ends a drag is swallowed before it reaches a marker, so a drag never selects or opens one; a
-//     press without movement is an ordinary click. The track never starts a text selection or a native drag.
+//     press without movement is an ordinary click, and one off the markers moves the shared playhead there
+//     (`onScrub`). The track never starts a text selection or a native drag.
 // Touch is left to the browser: a finger scrolls the track natively and there is no hover to follow.
 
 "use client";
@@ -42,13 +43,17 @@ export interface TrackGestureOptions {
   durationMs: number;
   crosshair: CrosshairStore;
   onBrush: (window: TimeWindow) => void;
+  /** A click on the track off the markers: the playhead goes to the time under it. */
+  onScrub?: (ms: number) => void;
 }
 
 export function useTrackGestures(options: TrackGestureOptions) {
   const { viewportRef, trackRef, brushRef, zoomRef, rulersRef, durationMs, crosshair } = options;
   const onBrushRef = useRef(options.onBrush);
+  const onScrubRef = useRef(options.onScrub);
   useLayoutEffect(() => {
     onBrushRef.current = options.onBrush;
+    onScrubRef.current = options.onScrub;
   });
   const press = useRef<Press | null>(null);
   // The pointer's last x over the track, null while it is elsewhere.
@@ -84,7 +89,11 @@ export function useTrackGestures(options: TrackGestureOptions) {
       if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
       delete e.currentTarget.dataset.gesture;
       showBrush(brushRef.current, null, durationMs);
-      if (!p.dragging) return;
+      if (!p.dragging) {
+        const onMarker = (e.target as Element | null)?.closest?.("button, a, [data-marker]");
+        if (commit && !onMarker) onScrubRef.current?.(msAt(e.clientX));
+        return;
+      }
       // The click this drag ends in (if any) must not select a marker; one that never comes must not eat the next.
       swallowClick.current = true;
       window.setTimeout(() => {
