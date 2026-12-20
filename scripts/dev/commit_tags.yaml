@@ -291,6 +291,11 @@ tags:
         description: The pull timeline
         paths:
           - apps/web/src/components/timeline/**
+      replay:
+        description: The pull page's replay of recorded positions, its tests and end-to-end specs
+        paths:
+          - apps/web/src/components/replay/**
+          - apps/web/e2e/replay*.spec.ts
       raids:
         description: The Raids page, log search and the guild and character searches
         paths:
