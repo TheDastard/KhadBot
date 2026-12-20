@@ -100,6 +100,14 @@ export interface DeathMark extends MarkerBase {
   /** The player's personal defensives ready at the death and not used in its window. */
   personalsReady: PersonalReady[];
 }
+/** The deaths after the wipe cutoff, which the death lane can fold into one marker. */
+export interface WipeFold {
+  startMs: number;
+  endMs: number;
+  count: number;
+  /** Whether this model draws them folded: their deaths are not drawn (row -1) and the lane packs the rest. */
+  folded: boolean;
+}
 export interface CooldownMark extends MarkerBase {
   lane: "cooldown";
   group: CastGroup;
@@ -236,6 +244,11 @@ export interface TimelineModel {
   deaths: DeathMark[];
   /** How many rows the death lane needs (at least 1, at most `MAX_DEATH_ROWS`). */
   deathRows: number;
+  /**
+   * The wipe: the deaths after the wipe cutoff, when there are at least `MIN_WIPE_FOLD` of them; null on a kill or
+   * a wipe with fewer. Folded (`foldWipe`), they are drawn as one marker and their deaths get row -1.
+   */
+  wipe: WipeFold | null;
   /** Damage-window occurrences in time order, and the rows their blocks and labels pack into. */
   windows: WindowMark[];
   windowRows: number;
@@ -424,6 +437,38 @@ export function msPerPx(durationMs: number, zoom = 1): number {
 export const DEATH_GAP_FRACTION = 8 / TRACK_MIN_PX;
 /** The most rows the death lane grows to; a crowd past this shares rows, still reached by the arrow keys. */
 export const MAX_DEATH_ROWS = 5;
+/** The fewest deaths after the wipe cutoff that fold into one wipe marker; a lone one stays a death. */
+export const MIN_WIPE_FOLD = 2;
+
+/** The wipe the deaths (in time order) end in, unfolded: those after the cutoff, if there are enough to fold. */
+export function wipeOf(deaths: readonly DeathMark[]): WipeFold | null {
+  const after = deaths.filter((d) => d.afterCutoff);
+  if (after.length < MIN_WIPE_FOLD) return null;
+  return { startMs: after[0]!.tMs, endMs: after[after.length - 1]!.tMs, count: after.length, folded: false };
+}
+
+/**
+ * The model with its wipe folded: the deaths after the cutoff get row -1 (not drawn; the marker list still names
+ * them) and the death lane packs the others alone, for a track zoomed `zoom` times. Unchanged without a wipe.
+ */
+export function foldWipe(model: TimelineModel, durationMs: number, zoom = 1): TimelineModel {
+  if (!model.wipe || model.wipe.folded) return model;
+  const kept = model.deaths.filter((d) => !d.afterCutoff);
+  const rowOf = assignDeathRows(
+    kept.map((d) => d.tMs),
+    (durationMs * DEATH_GAP_FRACTION) / Math.max(1, zoom),
+    MAX_DEATH_ROWS,
+  );
+  const rows = new Map(kept.map((d, i) => [d.id, rowOf[i]!]));
+  const copies = new Map<string, DeathMark>(model.deaths.map((d) => [d.id, { ...d, row: rows.get(d.id) ?? -1 }]));
+  return {
+    ...model,
+    ordered: model.ordered.map((m) => copies.get(m.id) ?? m),
+    deaths: model.deaths.map((d) => copies.get(d.id)!),
+    deathRows: rowCount(rowOf),
+    wipe: { ...model.wipe, folded: true },
+  };
+}
 /** The most rows a cast lane grows to; casts past it are not drawn ("+N more · zoom in"). */
 export const MAX_CAST_ROWS = 4;
 /** A cast's icon, px. */
@@ -773,6 +818,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
     };
   });
   const deathRows = rowCount(deathRowOf);
+  const wipe = wipeOf(deaths);
 
   const inTime = [...timeline.cooldowns].sort((a, b) => a.t_ms - b.t_ms || a.ref.localeCompare(b.ref));
   const uses = new Map<number, number>();
@@ -891,6 +937,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
     rows,
     deaths,
     deathRows,
+    wipe,
     windows,
     windowRows,
     burns,
@@ -982,7 +1029,7 @@ function drawnIn(m: Marker, on: ReadonlySet<MarkerChannel>, view: TimelineView, 
   const channel = channelOf(m);
   if (channel === "personals") return m.lane === "cooldown" && shown.has(m.caster);
   if (!on.has(channel)) return false;
-  if (m.lane === "dispel") return m.row >= 0;
+  if (m.lane === "dispel" || m.lane === "death") return m.row >= 0;
   // The Mechanics channel draws a marker for each failing cluster and each failure outside clusters; its other
   // clusters are muted activity, not markers.
   if (m.lane === "mechanic") return m.failures > 0;
@@ -1006,6 +1053,11 @@ export function hiddenMarkers(model: TimelineModel, visible: readonly Marker[]):
     ...model.cooldowns.filter((c) => !drawn.has(c.id)),
     ...model.dispels.filter((d) => !drawn.has(d.id)),
   ]);
+}
+
+/** The deaths a folded wipe doesn't draw, in time order, for the marker list. */
+export function foldedDeaths(model: TimelineModel): DeathMark[] {
+  return model.deaths.filter((d) => d.row < 0);
 }
 
 /**

@@ -33,6 +33,9 @@ import {
   visibleMarkers,
   zoomModel,
   windowOfDeath,
+  foldWipe,
+  foldedDeaths,
+  MIN_WIPE_FOLD,
   type CooldownMark,
 } from "./markers";
 import { DEFAULT_ORDER, type ChannelId } from "./channels";
@@ -778,5 +781,53 @@ describe("cast lane cap", () => {
     const lane = zoomModel(buildTimeline(crowdedLane()), 600_000, 20).lanes["raid-defensives"];
     expect(lane.hidden).toBe(0);
     expect(lane.rows).toBe(1);
+  });
+});
+
+describe("the folded wipe", () => {
+  const night = (deaths: Array<[number, boolean]>) => {
+    const data = sample();
+    data.deaths = deaths.map(([t, after], i) => ({
+      t_ms: t,
+      name: `P${i}`,
+      after_cutoff: after,
+      ref: `${R}:death:${i + 1}`,
+      personals_ready: [],
+    }));
+    return buildTimeline(data);
+  };
+  const view = { channels: DEFAULT_ORDER, offensiveByCaster: false, personalPlayers: [] as string[] };
+  // Two deaths before the cutoff, then a wipe of twelve crowded together.
+  const crowd = Array.from({ length: 12 }, (_, i): [number, boolean] => [90_000 + i * 10, true]);
+  const wiped = night([[10_000, false], [40_000, false], ...crowd]);
+
+  it("spans the deaths after the cutoff, unfolded until folded", () => {
+    expect(wiped.wipe).toEqual({ startMs: 90_000, endMs: 90_110, count: 12, folded: false });
+    expect(wiped.deathRows).toBe(MAX_DEATH_ROWS);
+  });
+
+  it("is none on a kill or with fewer than the fold's least", () => {
+    expect(night([[10_000, false], [20_000, false]]).wipe).toBeNull();
+    expect(night([[10_000, false], ...crowd.slice(0, MIN_WIPE_FOLD - 1)]).wipe).toBeNull();
+    expect(foldWipe(night([[10_000, false]]), 100_000)).toEqual(night([[10_000, false]]));
+  });
+
+  it("folded, draws only the deaths before the cutoff and packs the lane for them alone", () => {
+    const folded = foldWipe(wiped, 100_000);
+    expect(folded.wipe?.folded).toBe(true);
+    expect(folded.deathRows).toBe(1);
+    expect(folded.deaths.map((d) => d.row)).toEqual([0, 0, ...crowd.map(() => -1)]);
+    const drawn = visibleMarkers(folded, view).filter((m) => m.lane === "death");
+    expect(drawn.map((m) => m.id)).toEqual([`${R}:death:1`, `${R}:death:2`]);
+    expect(foldedDeaths(folded)).toHaveLength(12);
+    // The unfolded model is left as it was, and folding twice changes nothing.
+    expect(wiped.deaths.every((d) => d.row >= 0)).toBe(true);
+    expect(foldWipe(folded, 100_000)).toBe(folded);
+  });
+
+  it("folds the same at any zoom", () => {
+    const zoomed = foldWipe(zoomModel(wiped, 100_000, 8), 100_000, 8);
+    expect(zoomed.deaths.filter((d) => d.row < 0)).toHaveLength(12);
+    expect(zoomed.wipe?.folded).toBe(true);
   });
 });

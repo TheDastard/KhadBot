@@ -11,12 +11,15 @@ import { memo, useMemo, useState } from "react";
 import { formatClockTenths } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { hiddenMarkers, type Marker, type TimelineModel } from "./markers";
+import { foldedDeaths, hiddenMarkers, orderMarkers, type Marker, type TimelineModel } from "./markers";
 import { ACTIVE, SELECTED, useMarkerFlags, type MarkerUiStore } from "./marker-store";
 
 export function MarkerList({ ordered, model, store }: { ordered: Marker[]; model: TimelineModel; store: MarkerUiStore }) {
   const [open, setOpen] = useState(false);
-  const hidden = useMemo(() => (open ? hiddenMarkers(model, ordered) : []), [open, model, ordered]);
+  const hidden = useMemo(
+    () => (open ? orderMarkers<Marker>([...hiddenMarkers(model, ordered), ...foldedDeaths(model)]) : []),
+    [open, model, ordered],
+  );
   return (
     <details className="text-[13px]" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer font-medium text-info">Markers as a list (same order the arrow keys follow)</summary>
@@ -29,7 +32,7 @@ export function MarkerList({ ordered, model, store }: { ordered: Marker[]; model
           </ol>
           {hidden.length > 0 && (
             <>
-              <h3 className="mt-3 mb-1 text-[13px] font-medium">Casts not drawn on the chart</h3>
+              <h3 className="mt-3 mb-1 text-[13px] font-medium">{"Not drawn on the chart (casts past a lane's rows, a folded wipe's deaths)"}</h3>
               <ol className="m-0 grid list-none grid-cols-2 gap-x-6 gap-y-0.5 p-0" data-testid="hidden-casts">
                 {hidden.map((m) => (
                   <MarkerListItem key={m.id} m={m} store={store} />

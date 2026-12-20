@@ -393,6 +393,53 @@ describe("TimelineChart death lane", () => {
     expect(tops[1]! - tops[0]!).toBeGreaterThanOrEqual(parseFloat(deaths[0]!.style.height));
   });
 
+  it("folds the wipe's deaths into one marker that opens and folds again", () => {
+    const wiped: PullTimelineData = {
+      ...data,
+      deaths: [
+        { t_ms: 20_000, name: "Aaa", after_cutoff: false, ref: `${R}:death:1`, personals_ready: [] },
+        { t_ms: 50_000, name: "Bbb", after_cutoff: true, ref: `${R}:death:2`, personals_ready: [] },
+        { t_ms: 50_100, name: "Ccc", after_cutoff: true, ref: `${R}:death:3`, personals_ready: [] },
+      ],
+    };
+    const chart = (selectedRef: string | null) => (
+      <TooltipProvider>
+        <TimelineChart
+          code="T"
+          model={buildTimeline(wiped)}
+          durationMs={wiped.duration_ms}
+          cutoffMs={50_000}
+          phases={[]}
+          selectedRef={selectedRef}
+          zoom={null}
+          onSelect={vi.fn()}
+          onZoom={vi.fn()}
+          onZoomAround={vi.fn()}
+        />
+      </TooltipProvider>
+    );
+    const { rerender } = render(chart(null));
+    const deathNames = () => screen.getAllByRole("button", { name: /^Death \d/ }).map((b) => b.getAttribute("aria-label"));
+    expect(deathNames()).toHaveLength(1);
+    const wipe = screen.getByRole("button", { name: /^Wipe: 2 deaths after the cutoff, 0:50\.0 to 0:50\.1/ });
+    expect(wipe.getAttribute("aria-expanded")).toBe("false");
+    expect(wipe.textContent).toBe("Wipe · 2 deaths");
+
+    fireEvent.click(wipe);
+    expect(deathNames()).toHaveLength(3);
+    const fold = screen.getByRole("button", { name: /Fold them into one marker$/ });
+    expect(fold.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(fold);
+    expect(deathNames()).toHaveLength(1);
+
+    // Selecting one of its deaths opens it, with no fold button until that death is let go.
+    rerender(chart(`${R}:death:3`));
+    expect(deathNames()).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /^Wipe:/ })).toBeNull();
+    rerender(chart(null));
+    expect(deathNames()).toHaveLength(1);
+  });
+
   it("keeps the single tall bar when no deaths crowd", () => {
     setup();
     const deaths = screen.getAllByRole("button", { name: /^Death \d/ });

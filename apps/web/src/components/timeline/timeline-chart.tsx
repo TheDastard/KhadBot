@@ -87,6 +87,7 @@ import { cn } from "@/lib/utils";
 import { PersonalLabels, PersonalLayer } from "./channel-casts";
 import { H_PHASE, H_PLAYER_ROW, H_TICKS, channelNotes, layoutChannels, type ChartLayout } from "./channel-layout";
 import type { MechanicsView } from "./channel-mechanics";
+import { type WipeToggle } from "./channel-deaths";
 import { ChannelLabel, ChannelMarkers } from "./channel-rows";
 import { useChannelSettings, visibleChannels, type ChannelId } from "./channels";
 import { ChannelControls } from "./channels-menu";
@@ -103,6 +104,7 @@ import {
   indexOfRef,
   isStepKey,
   linkedIds,
+  foldWipe,
   personalPlayersFor,
   stepIndex,
   visibleMarkers,
@@ -186,17 +188,17 @@ export default function TimelineChart(props: TimelineChartProps) {
   // The axis zoom: the track is `axisZoom` times its box. The markers' layout follows a moment later (`layoutZoom`).
   const [axisZoom, setAxisZoom] = useState(1);
   const layoutZoom = useDeferredValue(axisZoom);
-  const model = useMemo(() => zoomModel(baseModel, durationMs, layoutZoom), [baseModel, durationMs, layoutZoom]);
+  const zoomed = useMemo(() => zoomModel(baseModel, durationMs, layoutZoom), [baseModel, durationMs, layoutZoom]);
   const { mechanicsOpen, damageSourcesOpen } = settings;
   const mechLayout = useMemo(
     () =>
-      layoutMechanics(model, mechanics, {
+      layoutMechanics(zoomed, mechanics, {
         open: mechanicsOpen,
         sourcesOpen: damageSourcesOpen,
         durationMs,
         bins: densityBins(layoutZoom),
       }),
-    [model, mechanics, mechanicsOpen, damageSourcesOpen, durationMs, layoutZoom],
+    [zoomed, mechanics, mechanicsOpen, damageSourcesOpen, durationMs, layoutZoom],
   );
   const mechanicsView = useMemo<MechanicsView>(
     () => ({
@@ -212,6 +214,17 @@ export default function TimelineChart(props: TimelineChartProps) {
   // window does), the URL wins for good: kept, the click would come back when the URL returned to that value.
   if (local && local.from !== urlRef) setLocal(null);
   const selectedRef = local && local.from === urlRef ? local.value : urlRef;
+  // The wipe's deaths fold into one marker until it is opened, or one of them is selected (by the URL, or the list).
+  const [wipeOpened, setWipeOpened] = useState(false);
+  const wipeOpen = wipeOpened || zoomed.deaths.some((d) => d.afterCutoff && d.ref === selectedRef);
+  const model = useMemo(
+    () => (wipeOpen ? zoomed : foldWipe(zoomed, durationMs, layoutZoom)),
+    [wipeOpen, zoomed, durationMs, layoutZoom],
+  );
+  const wipe = useMemo<WipeToggle>(
+    () => ({ open: wipeOpen, setOpen: setWipeOpened, locked: wipeOpen && !wipeOpened }),
+    [wipeOpen, wipeOpened],
+  );
   const [offensiveByCaster, setOffensiveByCaster] = useState(false);
   const [allPersonals, setAllPersonals] = useState(false);
   const personalKey = personalPlayersFor(model, selectedRef, allPersonals).join("\n");
@@ -587,6 +600,7 @@ export default function TimelineChart(props: TimelineChartProps) {
                   icons={icons}
                   offensiveByCaster={offensiveByCaster}
                   mechanicsView={mechanicsView}
+                  wipe={wipe}
                 />
                 <PersonalLayer
                   model={model}
@@ -636,6 +650,7 @@ const MarkerLayer = memo(function MarkerLayer({
   icons,
   offensiveByCaster,
   mechanicsView,
+  wipe,
 }: {
   rows: readonly DrawnRow[];
   model: TimelineModel;
@@ -645,6 +660,7 @@ const MarkerLayer = memo(function MarkerLayer({
   icons: Record<string, string> | undefined;
   offensiveByCaster: boolean;
   mechanicsView: MechanicsView;
+  wipe: WipeToggle;
 }) {
   return (
     <>
@@ -663,6 +679,7 @@ const MarkerLayer = memo(function MarkerLayer({
             icons={icons}
             offensiveByCaster={offensiveByCaster}
             mechanicsView={mechanicsView}
+            wipe={wipe}
           />
         </div>
       ))}

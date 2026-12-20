@@ -24,7 +24,7 @@ import { CHANNEL_BY_ID } from "./channels";
 import type { CrosshairStore } from "./crosshair-store";
 import { castChannel, type ChannelRow } from "./channel-layout";
 import { CastLaneMarkers, OffensiveLabel, OffensiveMarkers, moreText } from "./channel-casts";
-import { DeathsMarkers } from "./channel-deaths";
+import { DeathsMarkers, type WipeToggle } from "./channel-deaths";
 import { DispelsLabel, DispelsMarkers } from "./channel-dispels";
 import { MechanicsLabel, MechanicsMarkers, type MechanicsView } from "./channel-mechanics";
 import { CrosshairSeriesLabel, SeriesLabel, SeriesMarkers } from "./channel-series";
@@ -42,6 +42,8 @@ export interface ChannelMarkersProps {
   offensiveByCaster: boolean;
   /** The Mechanics channel's layout and folds; it draws nothing without them. */
   mechanicsView?: MechanicsView;
+  /** Whether the death lane's wipe is open, and how to open or fold it. */
+  wipe?: WipeToggle;
 }
 
 /** A drawn channel's markers, from the top of its row. */
@@ -51,7 +53,7 @@ export function ChannelMarkers(props: ChannelMarkersProps) {
     case "mechanics":
       return props.mechanicsView ? <MechanicsMarkers view={props.mechanicsView} scale={scale} actions={actions} /> : null;
     case "deaths":
-      return <DeathsMarkers model={model} scale={scale} actions={actions} />;
+      return <DeathsMarkers model={model} scale={scale} actions={actions} wipe={props.wipe} />;
     case "windows":
       return <WindowsMarkers model={model} scale={scale} actions={actions} />;
     case "burns":
