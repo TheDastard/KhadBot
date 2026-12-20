@@ -1,13 +1,16 @@
 // apps/web/src/lib/focus.ts
 //
 // What the pull page is focused on lives in the URL, which is the source of truth: reload restores it and a copied
-// link opens it. Four parameters:
+// link opens it. Five parameters:
 //
-//   ref   the selected evidence ref (the context panel shows it), e.g. ?ref=ev:H7z1fqDXjRTFnbtg:15:death:2
-//   c     with a mechanic's ref, the 1-based cluster it opens at (a timeline marker sets it), e.g. &c=2; any change
-//         of `ref` that doesn't give `c` drops it
-//   t     the zoomed time window, fight-relative milliseconds "start-end", e.g. ?t=420341-430341
-//   full  "1" shows everything after the death cutoff ("Show everything")
+//   ref     the selected evidence ref (the context panel shows it), e.g. ?ref=ev:H7z1fqDXjRTFnbtg:15:death:2
+//   c       with a mechanic's ref, the 1-based cluster it opens at (a timeline marker sets it), e.g. &c=2; any change
+//           of `ref` that doesn't give `c` drops it
+//   t       the time: a zoomed window, fight-relative milliseconds "start-end", e.g. ?t=420341-430341, or one moment,
+//           "ms", e.g. ?t=420341. Either is the playhead the replay and the timeline share (a window's is its start);
+//           setting the playhead writes the moment, which replaces a window
+//   full    "1" shows everything after the death cutoff ("Show everything")
+//   follow  the replay's followed player, a WCL actor ID, e.g. &follow=12
 //
 // Every change replaces the current history entry, so Back and Forward move between pages, never between selections
 // on one page. Other query parameters are kept as they are.
@@ -39,7 +42,11 @@ export interface Focus {
   /** The focused mechanic's failure outside clusters (1-based, its `failure_rows` number); null without a ref or with `c`. */
   f: number | null;
   t: TimeWindow | null;
+  /** The playhead, fight ms: `t` as one moment, or a window's start; null without `t`. */
+  playhead: number | null;
   full: boolean;
+  /** The replay's followed player (actor ID), or null. */
+  follow: number | null;
 }
 
 export type FocusChange = Partial<Focus>;
@@ -60,6 +67,22 @@ export function parseCluster(text: string | null): number | null {
   if (!text || !/^[1-9]\d*$/.test(text)) return null;
   const n = Number(text);
   return Number.isSafeInteger(n) ? n : null;
+}
+
+/** The playhead a `t` holds: one moment ("420341"), or a window's start; null otherwise. */
+export function parsePlayhead(text: string | null): number | null {
+  if (!text) return null;
+  const trimmed = text.trim();
+  if (/^\d+$/.test(trimmed)) {
+    const ms = Number(trimmed);
+    return Number.isSafeInteger(ms) ? ms : null;
+  }
+  return parseWindow(trimmed)?.startMs ?? null;
+}
+
+/** A followed actor ID; null unless a positive whole number written plainly. */
+export function parseFollow(text: string | null): number | null {
+  return parseCluster(text);
 }
 
 export function formatWindow(t: TimeWindow): string {
@@ -84,14 +107,17 @@ export function parseFocus(params: URLSearchParams): Focus {
     c: ref ? parseCluster(params.get("c")) : null,
     f: ref && !parseCluster(params.get("c")) ? parseCluster(params.get("f")) : null,
     t: parseWindow(params.get("t")),
+    playhead: parsePlayhead(params.get("t")),
     full: params.get("full") === "1",
+    follow: parseFollow(params.get("follow")),
   };
 }
 
 /**
  * The query string (without "?") after applying `change` to `current`; a null or false value removes its key. A
  * change that sets `ref` without `c` drops `c`, which belongs to the ref it was set with, and likewise `f`; `c`
- * and `f` exclude each other.
+ * and `f` exclude each other. `playhead` writes `t` as one moment (rounded ms) unless the change also gives `t`,
+ * which wins.
  */
 export function focusSearch(current: URLSearchParams, change: FocusChange): string {
   const next = new URLSearchParams(current);
@@ -111,10 +137,19 @@ export function focusSearch(current: URLSearchParams, change: FocusChange): stri
   if ("t" in change) {
     if (change.t) next.set("t", formatWindow(change.t));
     else next.delete("t");
+  } else if ("playhead" in change) {
+    const ms = change.playhead;
+    if (ms !== null && ms !== undefined && Number.isFinite(ms)) next.set("t", String(Math.max(0, Math.round(ms))));
+    else next.delete("t");
   }
   if ("full" in change) {
     if (change.full) next.set("full", "1");
     else next.delete("full");
+  }
+  if ("follow" in change) {
+    const id = change.follow;
+    if (id && Number.isSafeInteger(id) && id > 0) next.set("follow", String(id));
+    else next.delete("follow");
   }
   return next.toString();
 }
@@ -135,7 +170,8 @@ function notify() {
   listeners.forEach((listener) => listener());
 }
 
-function subscribe(listener: () => void): () => void {
+/** Listen for any change of the URL's query (a focus change, Back and Forward); returns the unsubscribe. */
+export function subscribeFocus(listener: () => void): () => void {
   listeners.add(listener);
   window.addEventListener("popstate", listener);
   return () => {
@@ -145,14 +181,14 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** The current query string without "?"; empty on the server, so client slices start empty and catch up. */
-function currentSearch(): string {
+export function currentSearch(): string {
   return typeof window === "undefined" ? "" : window.location.search.replace(/^\?/, "");
 }
 
 /** A slice of the focus: its component re-renders only when `select` returns a different primitive. */
 function useSlice<T extends string | number | boolean | null>(select: (params: URLSearchParams) => T): T {
   return useSyncExternalStore(
-    subscribe,
+    subscribeFocus,
     () => select(new URLSearchParams(currentSearch())),
     () => select(new URLSearchParams()),
   );
@@ -219,6 +255,16 @@ export function useFocusWindow(): TimeWindow | null {
   return useMemo(() => parseWindow(text), [text]);
 }
 
+/** The playhead (`?t=` as one moment, or a window's start), fight ms, or null. */
+export function useFocusPlayhead(): number | null {
+  return useSlice((p) => parseFocus(p).playhead);
+}
+
+/** The replay's followed player (`?follow=`, an actor ID), or null. */
+export function useFocusFollow(): number | null {
+  return useSlice((p) => parseFocus(p).follow);
+}
+
 /** The query string without `ref`, `c`, `f` and `t`, which an evidence chip's href keeps. */
 export function useFocusBaseSearch(): string {
   return useSlice((p) => {
@@ -239,7 +285,10 @@ export interface FocusActions {
   /** Select a mechanic's ref at one of its failures outside clusters (1-based), in one replace. */
   setRefAtFailure: (ref: string, f: number) => void;
   setWindow: (t: TimeWindow | null) => void;
+  /** Put the playhead at one moment (`?t=ms`), replacing a window; null clears `t`. */
+  setPlayhead: (ms: number | null) => void;
   setFull: (full: boolean) => void;
+  setFollow: (actorId: number | null) => void;
 }
 
 const ACTIONS: FocusActions = {
@@ -248,7 +297,9 @@ const ACTIONS: FocusActions = {
   setRefAtCluster: (ref, c) => replaceFocus({ ref, c }),
   setRefAtFailure: (ref, f) => replaceFocus({ ref, f }),
   setWindow: (t) => replaceFocus({ t }),
+  setPlayhead: (playhead) => replaceFocus({ playhead }),
   setFull: (full) => replaceFocus({ full }),
+  setFollow: (follow) => replaceFocus({ follow }),
 };
 
 /** The focus setters: stable, and holding them never re-renders a component on a focus change. */
@@ -270,11 +321,13 @@ export function useFocus(): UseFocus {
   const f = useFocusFailure();
   const t = useFocusWindow();
   const full = useFocusFull();
+  const playhead = useFocusPlayhead();
+  const follow = useFocusFollow();
   const parsedRef = useMemo(() => (ref ? parseRef(ref) : null), [ref]);
   const hrefFor = useCallback(
     (change: FocusChange, path?: string) =>
       focusHref(path ?? window.location.pathname, new URLSearchParams(currentSearch()), change),
     [],
   );
-  return { ref, c, f, t, full, parsedRef, hrefFor, ...ACTIONS };
+  return { ref, c, f, t, playhead, full, follow, parsedRef, hrefFor, ...ACTIONS };
 }

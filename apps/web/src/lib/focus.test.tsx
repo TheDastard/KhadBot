@@ -6,6 +6,8 @@ import {
   focusSearch,
   parseCluster,
   parseFocus,
+  parseFollow,
+  parsePlayhead,
   parseWindow,
   replaceFocus,
   useFocus,
@@ -57,16 +59,44 @@ describe("parseFocus and focusSearch", () => {
       c: 3,
       f: null,
       t: { startMs: 1, endMs: 2 },
+      playhead: 1,
       full: true,
+      follow: null,
     });
     expect(parseFocus(new URLSearchParams("full=true&t=bad&ref=&c=2"))).toEqual({
       ref: null,
       c: null,
       f: null,
       t: null,
+      playhead: null,
       full: false,
+      follow: null,
     });
     expect(parseFocus(new URLSearchParams(`ref=${REF}&c=x`)).c).toBeNull();
+  });
+
+  it("reads the playhead from t as one moment or a window's start, and follow as an actor ID", () => {
+    expect(parsePlayhead("470800")).toBe(470_800);
+    expect(parsePlayhead("420341-430341")).toBe(420_341);
+    expect(parsePlayhead("4.5")).toBeNull();
+    expect(parsePlayhead("-3")).toBeNull();
+    expect(parsePlayhead(null)).toBeNull();
+    expect(parseFocus(new URLSearchParams("t=1200&follow=12"))).toMatchObject({ t: null, playhead: 1200, follow: 12 });
+    expect(parseFollow("12")).toBe(12);
+    expect(parseFollow("012")).toBeNull();
+    expect(parseFollow("0")).toBeNull();
+    expect(parseFollow("abc")).toBeNull();
+    expect(parseFollow(null)).toBeNull();
+  });
+
+  it("writes the playhead as one moment, replacing a window, and follow beside the rest", () => {
+    const current = new URLSearchParams("t=1-2&ref=a");
+    expect(focusSearch(current, { playhead: 1234.6 })).toBe("t=1235&ref=a");
+    expect(focusSearch(current, { playhead: null })).toBe("ref=a");
+    expect(focusSearch(current, { t: { startMs: 5, endMs: 9 }, playhead: 1 })).toBe("t=5-9&ref=a");
+    expect(focusSearch(current, { follow: 12 })).toBe("t=1-2&ref=a&follow=12");
+    expect(focusSearch(new URLSearchParams("follow=12"), { follow: null })).toBe("");
+    expect(focusSearch(new URLSearchParams("follow=12"), { follow: -1 })).toBe("");
   });
 
   it("sets c with a ref and drops it when the ref changes without one", () => {
