@@ -10,8 +10,10 @@ occurrences cluster its markers the same way: hits on players and casts by enemi
 them. A burn window with ``aura_ids`` also counts its aura spans, and its markers and the rows of its spans are
 tagged with the occurrence they fall in (``burns.span_occurrences``).
 ``per_cluster`` failures also get their blame context from the pull's position table, and the hits of a rule with a
-``range`` their placement (``range_state``, ``range_dist_yd``). The wipe cutoff is the time cumulative player deaths reach ``ceil(cutoff_fraction * raid_size)``; kills
-have no cutoff.
+``range`` their placement (``range_state``, ``range_dist_yd``); both keep the sample of the player they placed
+(``blame_x`` and ``range_x`` and their kin), so a reader shows where the rule saw them without measuring again.
+The wipe cutoff is the time cumulative player deaths reach ``ceil(cutoff_fraction * raid_size)``; kills have no
+cutoff.
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ import math
 
 import polars as pl
 
+from khadbot.encounter.analysis.positions import Sample
 from khadbot.encounter.annotate.burns import is_burn_marker, span_occurrences
 from khadbot.encounter.annotate.failures import BlameContext, blame_context, mechanic_carriers, mechanic_failures
 from khadbot.encounter.annotate.frame import ANNOTATION_COLUMNS, Annotated, aggro_events, is_hit, type_is
@@ -128,6 +131,24 @@ def wipe_cutoff(pull: Pull, frame: pl.DataFrame, cutoff_fraction: float) -> int 
     return int(deaths[needed - 1]) if needed >= 1 and len(deaths) >= needed else None
 
 
+def _sample_schema(prefix: str, *, age: bool) -> dict[str, pl.DataType]:
+    """The ``<prefix>_x``, ``_y`` and ``_map_id`` columns that keep a placement's sample (with ``_pos_age_ms``)."""
+    names = [*(["pos_age_ms"] if age else []), "x", "y", "map_id"]
+    return {f"{prefix}_{n}": pl.Int32() for n in names}
+
+
+def _sample_columns(prefix: str, samples: list[Sample | None], *, age: bool) -> dict[str, list[int | None]]:
+    """Values for ``_sample_schema``'s columns, one per sample; all null where there is none."""
+    cols: dict[str, list[int | None]] = {name: [] for name in _sample_schema(prefix, age=age)}
+    for s in samples:
+        if age:
+            cols[f"{prefix}_pos_age_ms"].append(s.age_ms if s else None)
+        cols[f"{prefix}_x"].append(s.x if s else None)
+        cols[f"{prefix}_y"].append(s.y if s else None)
+        cols[f"{prefix}_map_id"].append(s.map_id if s else None)
+    return cols
+
+
 # ---------------------------------------------------------------------------
 # annotate
 # ---------------------------------------------------------------------------
@@ -217,12 +238,14 @@ def annotate(
             "blame_state": [c.state for c in contexts.values()],
             "blame_dist_yd": [c.dist_yd for c in contexts.values()],
             "blame_pos_age_ms": [c.pos_age_ms for c in contexts.values()],
+            **_sample_columns("blame", [c.sample for c in contexts.values()], age=False),
         },
         schema={
             "seq": frame.schema["seq"],
             "blame_state": pl.Utf8(),
             "blame_dist_yd": pl.Float32(),
             "blame_pos_age_ms": pl.Int32(),
+            **_sample_schema("blame", age=False),
         },
     )
     placed = pl.DataFrame(
@@ -230,8 +253,14 @@ def annotate(
             "seq": list(placements),
             "range_state": [p.state for p in placements.values()],
             "range_dist_yd": [p.dist_yd for p in placements.values()],
+            **_sample_columns("range", [p.sample for p in placements.values()], age=True),
         },
-        schema={"seq": frame.schema["seq"], "range_state": pl.Utf8(), "range_dist_yd": pl.Float32()},
+        schema={
+            "seq": frame.schema["seq"],
+            "range_state": pl.Utf8(),
+            "range_dist_yd": pl.Float32(),
+            **_sample_schema("range", age=True),
+        },
     )
     frame = (
         frame.join(blamed, on="seq", how="left")

@@ -1030,7 +1030,7 @@
   "outcome": "wipe",
   "phase_reached": "p1",
   "produced_from": {
-    "annotation_version": "12",
+    "annotation_version": "13",
     "builds_hash": "0bf813ce62712e4e3aa5ca645a2007bee5d040b4adee9f89a297cc105930c04c",
     "cooldown_builds_hash": "de0772abcfb5",
     "cutoff_fraction": "0.5",

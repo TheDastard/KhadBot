@@ -815,6 +815,16 @@ def test_blame_state_in_reach():
     assert context(HELD, [NPC_AT_ORIGIN, (5_000, 1, 300, 400)]) == [("in_reach", 5.0, 0)]
 
 
+def test_blame_context_keeps_the_blamed_players_sample():
+    enc = enc_with([mech(holder_rule())])
+    positions = make_positions([NPC_AT_ORIGIN, (4_900, 1, 1_500, 0, None, 3), (4_950, 1, 1_400, 0, None, 3)])
+    positions = positions.with_columns(pl.lit(3, dtype=pl.Int32).alias("map_id"))  # the add on map 3 too
+    a = annotate(make_pull(), make_events(HELD), enc, ACTORS, positions=positions)
+    cols = ("blamed_id", "blame_dist_yd", "blame_pos_age_ms", "blame_x", "blame_y", "blame_map_id")
+    got = a.frame.filter(pl.col("blame_state").is_not_null()).select(cols).rows()
+    assert [(b, round(d, 1), *rest) for b, d, *rest in got] == [(1, 14.0, 50, 1_400, 0, 3)]
+
+
 def test_blame_state_alive_without_reach():
     assert context(HELD, [NPC_AT_ORIGIN, (4_900, 1, 1_500, 0)], holder_rule(None)) == [("alive", 15.0, 100)]
 

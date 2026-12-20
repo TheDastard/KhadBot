@@ -2290,7 +2290,7 @@
   "outcome": "kill",
   "phase_reached": "p3",
   "produced_from": {
-    "annotation_version": "12",
+    "annotation_version": "13",
     "builds_hash": "89aef3f91f5549fdcead04a769fbf23fd48ee3ad80bde5bb75c4ff4c6cda848a",
     "cooldown_builds_hash": "de0772abcfb5",
     "cutoff_fraction": "0.5",

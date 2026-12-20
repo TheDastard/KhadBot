@@ -25,7 +25,7 @@ from dataclasses import dataclass
 
 import polars as pl
 
-from khadbot.encounter.analysis.positions import distance_yd, latest_per_unit, position_at
+from khadbot.encounter.analysis.positions import Sample, distance_yd, latest_per_unit, position_at
 from khadbot.encounter.annotate.frame import is_hit, type_is
 from khadbot.encounter.annotate.placement import (
     CARRIER_GRACE_MS,
@@ -494,6 +494,7 @@ class BlameContext:
     state: BlameState
     dist_yd: float | None = None  # from the NPC, rounded to 0.1; living players with a position only
     pos_age_ms: int | None = None  # age of the player's sample
+    sample: Sample | None = None  # the player's sample the distance was measured from
 
 
 def _dead_at(frame: pl.DataFrame, player: int, t0: int) -> bool:
@@ -534,7 +535,7 @@ def _context(
         state: BlameState = "alive"
     else:
         state = "beyond_reach" if dist > reach else "in_reach"
-    return BlameContext(state, round(dist, 1), mine.age_ms)
+    return BlameContext(state, round(dist, 1), mine.age_ms, mine)
 
 
 def blame_context(
@@ -567,7 +568,7 @@ def blame_context(
     blame = mech.failure.blame
     if blame.by == "nearest_carrier":
         return {
-            seq: BlameContext(b.state, b.dist_yd, b.pos_age_ms)
+            seq: BlameContext(b.state, b.dist_yd, b.pos_age_ms, b.sample)
             for seq, b in _carrier_blame(frame, mech, positions, duration_ms).items()
         }
     npc_ids = _blame_npcs(blame, game_ids)

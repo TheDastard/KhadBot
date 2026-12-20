@@ -314,3 +314,36 @@ def test_nearest_carrier_outside_the_rules_phases_has_no_blame_context():
     a = annotate(make_pull(), make_events(rows), enc, ACTORS, positions=make_positions(positions))
     assert contexts(a) == [(3, 4, "alive", 2.0, 0)]
     assert a.frame["blame_state"].drop_nulls().len() == 1
+
+
+# ===========================================================================
+# The sample a placement was measured from
+# ===========================================================================
+
+
+def range_samples(a):
+    """(seq, range_pos_age_ms, range_x, range_y, range_map_id) of every row that has a range_state."""
+    cols = ("seq", "range_pos_age_ms", "range_x", "range_y", "range_map_id")
+    return a.frame.filter(pl.col("range_state").is_not_null()).select(cols).rows()
+
+
+def blame_samples(a):
+    """(seq, blamed_id, blame_pos_age_ms, blame_x, blame_y, blame_map_id) of every failure row."""
+    cols = ("seq", "blamed_id", "blame_pos_age_ms", "blame_x", "blame_y", "blame_map_id")
+    return a.frame.filter(pl.col("is_failure")).select(cols).rows()
+
+
+def test_range_keeps_the_hit_players_sample_it_measured():
+    # Player 1's sample is 300 ms old at the hit, on map 7 with the add; player 3 can't be placed.
+    positions = [(0, ADD, 0, 0, None, 7), (4_700, 1, 300, 400, None, 7), (5_000, 2, 1_500, 0, None, 7)]
+    a = annotated([hit(5_000, 1), hit(5_000, 2), hit(5_000, 3)], npc_range(within_yd=10), positions)
+    assert ranges(a) == [(0, "within", 5.0), (1, "beyond", 15.0), (2, "unplaced", None)]
+    assert range_samples(a) == [(0, 300, 300, 400, 7), (1, 0, 1_500, 0, 7), (2, None, None, None, None)]
+
+
+def test_nearest_carrier_keeps_the_charged_carriers_sample():
+    rows = [*CARRIERS, hit(5_000, 1), hit(20_000, 2)]
+    positions = [(5_000, 1, 0, 0), (4_800, 3, 400, 0), (4_900, 4, 0, 200), (20_000, 2, 0, 0)]
+    a = annotated(rows, nearest(), positions)
+    assert contexts(a) == [(2, 4, "alive", 2.0, 100), (3, None, "no_position", None, None)]  # no carrier sample at 20 s
+    assert blame_samples(a) == [(2, 4, 100, 0, 200, 1), (3, None, None, None, None, None)]

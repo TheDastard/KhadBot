@@ -87,7 +87,9 @@ One failure per cluster, on its first hit.
 `ms` defaults to 10,000. `reach_yd` (optional, `cast_target` and `aggro_holder`) is the NPC's swing reach: with it,
 the blame context judges a living blamed player as in or beyond reach at the hit (from positions); without it, only
 as alive. `nearest_carrier` records `alive` with the carrier's distance from the victim, `no_holder` when no carrier
-stood within `max_yd`, and `no_position` when the victim or a carrier couldn't be placed and nobody qualified.
+stood within `max_yd`, and `no_position` when the victim or a carrier couldn't be placed and nobody qualified. With
+a distance, the blamed player's sample it was measured from is kept too (`blame_x`, `blame_y`, `blame_map_id`), so
+the pull timeline shows where the rule saw them.
 
 ## Hit range
 
@@ -106,7 +108,8 @@ hits or takes each player's first hit in a cluster counts and takes only the hit
 - **Placement.** The player hit is placed by their latest sample at most 1,000 ms old (a hit row usually carries
   the player's own position). Each NPC unit or carrier counts by its latest sample, and only when that sample is on
   the player's map. A hit with no usable sample on either side is `unplaced` and not judged; annotation records
-  `range_state` and `range_dist_yd` on every hit of the mechanic, and the digest raises `unplaced_hits:<mechanic>`.
+  `range_state`, `range_dist_yd` and the hit player's sample (`range_x`, `range_y`, `range_map_id`,
+  `range_pos_age_ms`) on every hit of the mechanic, and the digest raises `unplaced_hits:<mechanic>`.
 - **Moving adds** are sampled only on their own swings and casts, so their latest sample can be many seconds old
   (`analysis-rules.md`, positions): set `npc_max_age_ms` for an NPC that moves, or expect `unplaced` hits.
 - **With `phases`**, the range picks the hits first and `phases` then keeps the failures inside its phases.

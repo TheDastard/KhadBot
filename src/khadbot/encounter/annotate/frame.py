@@ -26,10 +26,15 @@ The annotated frame: a pull's normalized events plus the annotation columns.
                               for ``nearest_carrier`` from the occurrence's victim;
                               null when dead, without a position or without a holder
     blame_pos_age_ms   Int32  with blame_dist_yd, the age of the player's position sample
+    blame_x, blame_y   Int32  with blame_dist_yd, that sample's position in WCL units (``store.POSITION_SCHEMA``)
+    blame_map_id       Int32  with blame_dist_yd, that sample's map
     range_state        Utf8   on the hits of a mechanic whose rule has a ``range``: ``within`` (at most its
                               distance), ``beyond`` (farther) or ``unplaced`` (no usable sample, so not judged);
                               null on every other row
     range_dist_yd      Float32  with range_state, the distance the hit was judged by (0.1); null when unplaced
+    range_pos_age_ms   Int32  with range_dist_yd, the age of the hit player's sample it was measured from
+    range_x, range_y   Int32  with range_dist_yd, that sample's position in WCL units
+    range_map_id       Int32  with range_dist_yd, that sample's map
 
 A "hit" is a ``damage`` event on a friendly target. ``ANNOTATION_VERSION`` is bumped whenever the columns
 or their rules change, so cached frames are rebuilt. ``aggro_events`` reads who each NPC was attacking from
@@ -63,12 +68,19 @@ ANNOTATION_COLUMNS: dict[str, pl.DataType] = {
     "blame_state": pl.Utf8(),
     "blame_dist_yd": pl.Float32(),
     "blame_pos_age_ms": pl.Int32(),
+    "blame_x": pl.Int32(),
+    "blame_y": pl.Int32(),
+    "blame_map_id": pl.Int32(),
     "range_state": pl.Utf8(),
     "range_dist_yd": pl.Float32(),
+    "range_pos_age_ms": pl.Int32(),
+    "range_x": pl.Int32(),
+    "range_y": pl.Int32(),
+    "range_map_id": pl.Int32(),
 }
 
 # Bump when annotation columns or failure rules change, so cached frames are rebuilt.
-ANNOTATION_VERSION = 12
+ANNOTATION_VERSION = 13
 
 
 class Annotated:

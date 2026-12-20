@@ -39,10 +39,14 @@ RangeState = Literal["within", "beyond", "unplaced"]
 
 @dataclass(frozen=True)
 class Placement:
-    """A hit's ``range_state`` and the distance it was judged by (None when unplaced)."""
+    """
+    A hit's ``range_state``, the distance it was judged by and the hit player's sample it was measured from (both
+    None when unplaced).
+    """
 
     state: RangeState
     dist_yd: float | None = None
+    sample: Sample | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -50,8 +54,11 @@ class Placement:
 # ---------------------------------------------------------------------------
 
 
-class _Tracks:
-    """Per-unit (actor and instance) sample lists over part of a position table, for repeated as-of lookups."""
+class PositionTracks:
+    """
+    Per-unit (actor and instance) sample lists over part of a position table, for repeated as-of lookups. The
+    pull timeline places its markers with it too, so a marker and a rule pick the same sample.
+    """
 
     def __init__(self, positions: pl.DataFrame, actor_ids: Iterable[int]) -> None:
         table = positions.filter(pl.col("actor_id").is_in(list(set(actor_ids))))
@@ -155,7 +162,7 @@ def hit_ranges(
         assert carriers is not None  # passed with aura_ids
         npc_ids = set()
         refs = carriers.players
-    tracks = _Tracks(positions, {r[2] for r in rows} | refs)
+    tracks = PositionTracks(positions, {r[2] for r in rows} | refs)
     units = tracks.units(npc_ids)
     out: dict[int, Placement] = {}
     for seq, t, target, source, source_inst in rows:
@@ -174,7 +181,7 @@ def hit_ranges(
             out[seq] = Placement("unplaced")
             continue
         dist = best[0]
-        out[seq] = Placement("within" if dist <= spec.limit_yd else "beyond", round(dist, 1))
+        out[seq] = Placement("within" if dist <= spec.limit_yd else "beyond", round(dist, 1), me)
     return out
 
 
@@ -197,6 +204,7 @@ class CarrierBlame:
     state: Literal["alive", "no_position", "no_holder"]
     dist_yd: float | None = None  # from the reference victim, rounded to 0.1
     pos_age_ms: int | None = None  # age of the carrier's sample
+    sample: Sample | None = None  # the carrier's sample the distance was measured from
 
 
 def nearest_carriers(
@@ -222,7 +230,7 @@ def nearest_carriers(
     clusters: dict[int, list[tuple[int, int, int]]] = {}
     for seq, t, target, cluster in hits.select("seq", "t_ms", "target_id", "cluster_id").rows():
         clusters.setdefault(cluster, []).append((seq, t, target))
-    tracks = _Tracks(positions, set(hits["target_id"].to_list()) | carriers.players)
+    tracks = PositionTracks(positions, set(hits["target_id"].to_list()) | carriers.players)
     out: dict[int, CarrierBlame] = {}
     for occurrence in clusters.values():
         first_seq = occurrence[0][0]
@@ -244,7 +252,7 @@ def nearest_carriers(
         near = sorted((x for x in placed if x[0] <= max_yd), key=lambda x: (x[0], x[1].actor_id))
         if near:
             d, s = near[0]
-            out[first_seq] = CarrierBlame(s.actor_id, "alive", round(d, 1), s.age_ms)
+            out[first_seq] = CarrierBlame(s.actor_id, "alive", round(d, 1), s.age_ms, s)
         else:
             out[first_seq] = CarrierBlame(None, "no_position" if unplaced else "no_holder")
     return out
@@ -253,6 +261,7 @@ def nearest_carriers(
 __all__ = [
     "CARRIER_GRACE_MS",
     "PLAYER_POSITION_MAX_AGE_MS",
+    "PositionTracks",
     "CarrierBlame",
     "Placement",
     "RangeState",

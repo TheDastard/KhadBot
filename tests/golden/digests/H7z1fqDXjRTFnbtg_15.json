@@ -2273,7 +2273,7 @@
   "outcome": "wipe",
   "phase_reached": "p3",
   "produced_from": {
-    "annotation_version": "12",
+    "annotation_version": "13",
     "builds_hash": "e0d07b1991b79bbd8fb07f16dbf8f675d07ccda87efc125adf7af715da11f41a",
     "cooldown_builds_hash": "de0772abcfb5",
     "cutoff_fraction": "0.5",
