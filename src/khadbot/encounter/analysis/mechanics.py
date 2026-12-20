@@ -18,7 +18,7 @@ import polars as pl
 
 from khadbot.encounter.annotate import Annotated, is_hit
 from khadbot.encounter.config_files import EncounterFile
-from khadbot.encounter.models import Actor, DeathRecord, MechanicCluster, MechanicStat, make_ref
+from khadbot.encounter.models import Actor, DeathRecord, MechanicCluster, MechanicFailure, MechanicStat, make_ref
 
 TOP_FAILING_PLAYERS = 10
 
@@ -137,6 +137,7 @@ class UnclusteredFailure(NamedTuple):
     mechanic_id: str
     player: str | None  # the player charged (``blamed_id``), as ``mechanic_stats`` counts them; None if no one
     target: str | None  # the friendly actor the row lands on (an aura's or stack's carrier), None for none
+    seq: int  # the row's ``seq``: its ``event`` ref
 
 
 def unclustered_failures(a: Annotated, actors: list[Actor]) -> list[UnclusteredFailure]:
@@ -151,13 +152,31 @@ def unclustered_failures(a: Annotated, actors: list[Actor]) -> list[UnclusteredF
     rows = (
         a.frame.filter(pl.col("is_failure") & ~is_hit().fill_null(False) & pl.col("mechanic_id").is_not_null())
         .sort("seq")
-        .select("t_ms", "mechanic_id", "blamed_id", "target_id", "target_friendly")
+        .select("t_ms", "mechanic_id", "blamed_id", "target_id", "target_friendly", "seq")
     )
 
     def name(actor_id: int | None) -> str | None:
         return names.get(actor_id, f"actor-{actor_id}") if actor_id is not None and actor_id >= 0 else None
 
     return [
-        UnclusteredFailure(t, mech, name(blamed), name(target) if friendly is True else None)
-        for t, mech, blamed, target, friendly in rows.rows()
+        UnclusteredFailure(t, mech, name(blamed), name(target) if friendly is True else None, seq)
+        for t, mech, blamed, target, friendly, seq in rows.rows()
+    ]
+
+
+def mechanic_failures(a: Annotated, mechanic_id: str, actors: list[Actor]) -> list[MechanicFailure]:
+    """
+    One mechanic's failures outside clusters (``unclustered_failures``), numbered from 1 in log order, each with the
+    ``event`` ref of its own row. The pull timeline's failure markers carry the same numbers.
+    """
+    rows = [f for f in unclustered_failures(a, actors) if f.mechanic_id == mechanic_id]
+    return [
+        MechanicFailure(
+            failure=n,
+            event_ref=make_ref(a.pull.pull_key, "event", f.seq),
+            t_ms=f.t_ms,
+            player=f.player,
+            target=f.target,
+        )
+        for n, f in enumerate(rows, start=1)
     ]

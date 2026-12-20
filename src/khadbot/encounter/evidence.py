@@ -20,7 +20,7 @@ in-process, keyed by pull and content hashes) and resolves refs against them. A 
 same JSON-safe dict a query tool returned for it, so a claim is checked against what the model saw.
 
 Each kind's resolved shape has a model, so the dashboard API can publish it: ``DeathRecord``,
-``MechanicRecord`` (the stat, the mechanic's description and its cluster rows), ``CooldownUse``, ``WindowCoverage``,
+``MechanicRecord`` (the stat, the mechanic's description, its cluster rows and its failures outside clusters), ``CooldownUse``, ``WindowCoverage``,
 ``BurnWindowUse``, ``EventRecord`` and ``PullRecord``. The resolver still builds plain dicts; ``RECORD_MODELS`` names each kind's model, and
 a resolved dict dumps back unchanged through it (``extra="forbid"`` catches a field the model lacks).
 """
@@ -38,7 +38,7 @@ import polars as pl
 from pydantic import BaseModel, ConfigDict, Field
 
 from khadbot.config import EncounterConfig
-from khadbot.encounter.analysis.mechanics import blame_reach_yd, mechanic_clusters
+from khadbot.encounter.analysis.mechanics import blame_reach_yd, mechanic_clusters, mechanic_failures
 from khadbot.encounter.annotate import AnnotationCache
 from khadbot.encounter.config_files import (
     CooldownBuilds,
@@ -58,6 +58,7 @@ from khadbot.encounter.models import (
     DeathRecord,
     FriendlyDamage,
     MechanicCluster,
+    MechanicFailure,
     MechanicStat,
     Pull,
     PullDigest,
@@ -229,7 +230,7 @@ def pull_summary(r: PullRecords) -> dict[str, Any]:
 def mechanic_detail(r: PullRecords, stat: MechanicStat) -> dict[str, Any]:
     """
     What a ``mech`` ref resolves to: the stat, the encounter file's description of the mechanic when it has one, and
-    one row per cluster (with blame context where it has one).
+    one row per cluster (with blame context where it has one), then one per failure outside clusters.
     """
     reach = blame_reach_yd(r.enc, stat.mechanic_id)
     clusters = mechanic_clusters(r.annotated, stat.mechanic_id, r.actors, reach_yd=reach)
@@ -237,7 +238,12 @@ def mechanic_detail(r: PullRecords, stat: MechanicStat) -> dict[str, Any]:
     mech = next((m for m in r.enc.mechanics if m.id == stat.mechanic_id), None) if r.enc is not None else None
     if mech is not None and mech.description is not None:
         out["description"] = mech.description
-    return {**out, "cluster_rows": [c.model_dump(mode="json") for c in clusters]}
+    failures = mechanic_failures(r.annotated, stat.mechanic_id, r.actors)
+    return {
+        **out,
+        "cluster_rows": [c.model_dump(mode="json") for c in clusters],
+        "failure_rows": [f.model_dump(mode="json") for f in failures],
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -256,8 +262,8 @@ def _absent() -> Any:
 
 class MechanicRecord(MechanicStat):
     """
-    What a ``mech`` ref resolves to (``mechanic_detail``): the stat, the mechanic's description and one row per
-    cluster.
+    What a ``mech`` ref resolves to (``mechanic_detail``): the stat, the mechanic's description, one row per cluster
+    and one per failure outside clusters.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -266,6 +272,8 @@ class MechanicRecord(MechanicStat):
     # file gives none (mechanics without a failure rule may leave it out).
     description: str | None = _absent()
     cluster_rows: list[MechanicCluster]
+    # The failures that are no hit (cast, aura, aura-removal and stack rules), so in no cluster, in log order.
+    failure_rows: list[MechanicFailure]
 
 
 class EventRecord(BaseModel):

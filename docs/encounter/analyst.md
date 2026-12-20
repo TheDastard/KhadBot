@@ -15,7 +15,8 @@ section 6 of the [design plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE
 - **What refs resolve to**: `pull` → a summary (outcome, duration, boss %, phase reached, cutoff, death counts,
   coverage, anomalies); `mech:<id>` → the `MechanicStat`, the encounter file's `description` when it has one, and
   `cluster_rows` (`MechanicCluster`: per-cluster first/last hit and `event_ref`, the `event:` ref of the first hit
-  row, hits, players, damage, failures); `event:<seq>` →
+  row, hits, players, damage, failures), then `failure_rows` (`MechanicFailure`: each failure that is no hit, with
+  the `event:` ref of its row, the player charged and the target; `query_mechanic` leaves them out); `event:<seq>` →
   the annotated event with actor and ability names instead of actor IDs, nulls dropped, `hp_pct` rounded to 0.1;
   `win:` → the `WindowCoverage` with its `ready_unused` and `spent_before`; `death:` → the `DeathRecord` with its
   `personals_ready`; `burn:` → the `BurnWindowUse` (span, stakes, offensives used, held, spent before), from

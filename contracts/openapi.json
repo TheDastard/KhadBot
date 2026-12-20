@@ -1837,6 +1837,16 @@
       "FailureMarker": {
         "description": "A mechanic failure that is not a hit (cast, aura, aura-removal or stack failure), so belongs to no cluster.",
         "properties": {
+          "event_ref": {
+            "description": "The event ref of the failure's own log row",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "failure": {
+            "description": "1-based, in log order among the mechanic's failures outside clusters: the number of its row in the mechanic's failure_rows",
+            "title": "Failure",
+            "type": "integer"
+          },
           "mechanic_id": {
             "title": "Mechanic Id",
             "type": "string"
@@ -1880,7 +1890,9 @@
           "mechanic_id",
           "player",
           "target",
-          "ref"
+          "ref",
+          "failure",
+          "event_ref"
         ],
         "title": "FailureMarker",
         "type": "object"
@@ -3015,6 +3027,55 @@
         "title": "MechanicEvidence",
         "type": "object"
       },
+      "MechanicFailure": {
+        "description": "A failure of a mechanic that is no hit (a cast, aura, aura-removal or stack failure), so belongs to no cluster;\nresolved as part of the mechanic's ``mech:<id>`` ref.",
+        "properties": {
+          "event_ref": {
+            "description": "The event ref of the failure's own log row",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "failure": {
+            "title": "Failure",
+            "type": "integer"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player"
+          },
+          "t_ms": {
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "failure",
+          "event_ref",
+          "t_ms",
+          "player",
+          "target"
+        ],
+        "title": "MechanicFailure",
+        "type": "object"
+      },
       "MechanicInfo": {
         "description": "What the pull page shows about a mechanic beside its name: its abilities, icon, kind, severity and rule.",
         "properties": {
@@ -3163,7 +3224,7 @@
       },
       "MechanicRecord": {
         "additionalProperties": false,
-        "description": "What a ``mech`` ref resolves to (``mechanic_detail``): the stat, the mechanic's description and one row per\ncluster.",
+        "description": "What a ``mech`` ref resolves to (``mechanic_detail``): the stat, the mechanic's description, one row per cluster\nand one per failure outside clusters.",
         "properties": {
           "blame_dist_yd": {
             "additionalProperties": {
@@ -3239,6 +3300,13 @@
             ],
             "title": "Description"
           },
+          "failure_rows": {
+            "items": {
+              "$ref": "#/components/schemas/MechanicFailure"
+            },
+            "title": "Failure Rows",
+            "type": "array"
+          },
           "failures": {
             "title": "Failures",
             "type": "integer"
@@ -3272,7 +3340,8 @@
           "failures_by_player",
           "damage_taken",
           "deaths_in_window",
-          "cluster_rows"
+          "cluster_rows",
+          "failure_rows"
         ],
         "title": "MechanicRecord",
         "type": "object"

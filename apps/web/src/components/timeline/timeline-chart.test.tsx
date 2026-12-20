@@ -1085,7 +1085,7 @@ describe("TimelineChart Mechanics channel", () => {
       { mechanic_id: "q", name: "Quiet", cluster: 1, t_ms: 35_000, end_ms: 36_000, hits: 2, failures: 0, failed_players: [], blame_state: null, ref: `${R}:mech:q` },
       { mechanic_id: "s", name: "Pulse", cluster: 1, t_ms: 10_000, end_ms: 12_000, hits: 9, failures: 0, failed_players: [], blame_state: null, ref: `${R}:mech:s` },
     ],
-    failures: [{ t_ms: 60_000, mechanic_id: "m", player: null, target: "Ccc", ref: `${R}:mech:m` }],
+    failures: [{ t_ms: 60_000, mechanic_id: "m", player: null, target: "Ccc", ref: `${R}:mech:m`, failure: 1, event_ref: `${R}:event:60` }],
   };
   const facts = (id: string): MechanicFacts => ({
     id,

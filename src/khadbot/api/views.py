@@ -10,6 +10,7 @@ and night summary are in ``night.py``, which reads them from the read-model tabl
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from threading import RLock
@@ -310,17 +311,36 @@ def timeline(r: PullRecords, registries: Sequence[CooldownRegistry], friendly: F
             for w in sorted(r.windows, key=lambda w: (w.t_ms, w.window_id))
         ],
         burns=burn_markers(r.burns, burn_names),
-        failures=[
-            FailureMarker(
-                t_ms=f.t_ms, mechanic_id=f.mechanic_id, player=f.player, target=f.target, ref=refs[f.mechanic_id]
-            )
-            for f in unclustered_failures(r.annotated, r.actors)
-            if f.mechanic_id in refs
-        ],
+        failures=failure_markers(r, refs),
         dispels=[DispelMarker(**d._asdict()) for d in dispels(r.annotated, r.actors, r.abilities)],
         damage_taken_per_s=series.damage_taken,
         healing_per_s=series.healing,
     )
+
+
+def failure_markers(r: PullRecords, refs: dict[str, str]) -> list[FailureMarker]:
+    """
+    The failures outside clusters of the mechanics in ``refs`` (mechanic ID to its ``mech`` ref), in log order, each
+    numbered within its mechanic as the mechanic's ``failure_rows`` number it, with the event ref of its own row.
+    """
+    numbers: Counter[str] = Counter()
+    out = []
+    for f in unclustered_failures(r.annotated, r.actors):
+        if f.mechanic_id not in refs:
+            continue
+        numbers[f.mechanic_id] += 1
+        out.append(
+            FailureMarker(
+                t_ms=f.t_ms,
+                mechanic_id=f.mechanic_id,
+                player=f.player,
+                target=f.target,
+                ref=refs[f.mechanic_id],
+                failure=numbers[f.mechanic_id],
+                event_ref=make_ref(r.pull.pull_key, "event", f.seq),
+            )
+        )
+    return out
 
 
 def burn_markers(burns: Sequence[BurnWindowUse], names: dict[str, str]) -> list[BurnMarker]:

@@ -7,7 +7,7 @@ fight-relative milliseconds unless a field says otherwise.
 Ingest models: WclPhase, Pull, Actor, FetchSpec, ManifestEntry, FetchManifest, AuraAtStart, PlayerBuild,
 IngestResult.
 Annotation and analysis models: PhaseSpan, ReadyCooldown, PlayerReadyCooldown, SpentCooldown, UsedCooldown,
-DeathRecord, MechanicStat, MechanicCluster, CooldownUse, LateCooldown, WindowCoverage, BurnWindowSpan,
+DeathRecord, MechanicStat, MechanicCluster, MechanicFailure, CooldownUse, LateCooldown, WindowCoverage, BurnWindowSpan,
 BurnWindowUse, FriendlyDamage, PullDigest.
 Analyst contracts: ToolResult, AnalysisRequest, Finding, ProducedBy, AnalysisReport.
 """
@@ -325,6 +325,19 @@ class MechanicCluster(BaseModel):
     blame_state: BlameState | None = Field(None, exclude_if=_none)
     blame_dist_yd: float | None = Field(None, exclude_if=_none)
     blame_reach_yd: float | None = Field(None, exclude_if=_none)
+
+
+class MechanicFailure(BaseModel):
+    """
+    A failure of a mechanic that is no hit (a cast, aura, aura-removal or stack failure), so belongs to no cluster;
+    resolved as part of the mechanic's ``mech:<id>`` ref.
+    """
+
+    failure: int  # 1-based, in log order among the mechanic's failures outside clusters
+    event_ref: Ref = Field(description="The event ref of the failure's own log row")
+    t_ms: int
+    player: str | None  # the player charged, as the mechanic's stats count it; None when the rule charges no one
+    target: str | None  # the friendly actor the row lands on (an aura's or stack's carrier); None for none
 
 
 class CooldownUse(BaseModel):

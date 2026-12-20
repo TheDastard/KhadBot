@@ -217,6 +217,15 @@ def test_timeline_markers_come_from_the_records(dataset, client):
         refs = {m.mechanic_id: m.ref for m in r.mechanics}
         assert all(f["ref"] == refs[f["mechanic_id"]] for f in got["failures"])
         assert [f["t_ms"] for f in got["failures"]] == sorted(f["t_ms"] for f in got["failures"])
+        # Each failure marker is its mechanic's failure row of the same number, with that row's event ref.
+        for f in got["failures"]:
+            row = dataset.ctx.data.resolve(f["ref"])["failure_rows"][f["failure"] - 1]
+            assert (row["t_ms"], row["event_ref"], row["player"], row["target"]) == (
+                f["t_ms"],
+                f["event_ref"],
+                f["player"],
+                f["target"],
+            )
         assert len(got["damage_taken_per_s"]) == len(got["healing_per_s"]) == -(-r.pull.duration_ms // 1000)
         assert [d["t_ms"] for d in got["dispels"]] == sorted(d["t_ms"] for d in got["dispels"])
         assert all(d["applied_ms"] is None or d["applied_ms"] <= d["t_ms"] for d in got["dispels"])

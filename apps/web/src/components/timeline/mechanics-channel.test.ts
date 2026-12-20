@@ -65,8 +65,8 @@ function pull(): PullTimelineData {
     windows: [],
     burns: [],
     failures: [
-      { t_ms: 80_000, mechanic_id: "froth", player: "Eve", target: null, ref: ref("froth") },
-      { t_ms: 90_000, mechanic_id: "fangs", player: null, target: "Tank", ref: ref("fangs") },
+      { t_ms: 80_000, mechanic_id: "froth", player: "Eve", target: null, ref: ref("froth"), failure: 1, event_ref: "ev:A:1:event:80" },
+      { t_ms: 90_000, mechanic_id: "fangs", player: null, target: "Tank", ref: ref("fangs"), failure: 1, event_ref: "ev:A:1:event:90" },
     ],
     dispels: [
       { event_ref: `${R}:event:101`, t_ms: 52_000, applied_ms: 50_000, aura_id: 77, aura: "Infection", player: "Ann", dispeller: "Hal", spell_id: 1, spell: "Purify" },

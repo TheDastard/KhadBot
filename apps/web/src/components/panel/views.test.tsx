@@ -115,6 +115,7 @@ const MECH: RecordOf<"mech"> = {
       blame_state: "dead",
     },
   ],
+  failure_rows: [],
 };
 
 function renderIn(node: React.ReactNode) {

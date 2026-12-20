@@ -1551,6 +1551,16 @@ export interface components {
          * @description A mechanic failure that is not a hit (cast, aura, aura-removal or stack failure), so belongs to no cluster.
          */
         FailureMarker: {
+            /**
+             * Event Ref
+             * @description The event ref of the failure's own log row
+             */
+            event_ref: string;
+            /**
+             * Failure
+             * @description 1-based, in log order among the mechanic's failures outside clusters: the number of its row in the mechanic's failure_rows
+             */
+            failure: number;
             /** Mechanic Id */
             mechanic_id: string;
             /**
@@ -2088,6 +2098,26 @@ export interface components {
             ref: string;
         };
         /**
+         * MechanicFailure
+         * @description A failure of a mechanic that is no hit (a cast, aura, aura-removal or stack failure), so belongs to no cluster;
+         *     resolved as part of the mechanic's ``mech:<id>`` ref.
+         */
+        MechanicFailure: {
+            /**
+             * Event Ref
+             * @description The event ref of the failure's own log row
+             */
+            event_ref: string;
+            /** Failure */
+            failure: number;
+            /** Player */
+            player: string | null;
+            /** T Ms */
+            t_ms: number;
+            /** Target */
+            target: string | null;
+        };
+        /**
          * MechanicInfo
          * @description What the pull page shows about a mechanic beside its name: its abilities, icon, kind, severity and rule.
          */
@@ -2153,8 +2183,8 @@ export interface components {
         };
         /**
          * MechanicRecord
-         * @description What a ``mech`` ref resolves to (``mechanic_detail``): the stat, the mechanic's description and one row per
-         *     cluster.
+         * @description What a ``mech`` ref resolves to (``mechanic_detail``): the stat, the mechanic's description, one row per cluster
+         *     and one per failure outside clusters.
          */
         MechanicRecord: {
             /** Blame Dist Yd */
@@ -2178,6 +2208,8 @@ export interface components {
             deaths_in_window: number;
             /** Description */
             description?: string | null;
+            /** Failure Rows */
+            failure_rows: components["schemas"]["MechanicFailure"][];
             /** Failures */
             failures: number;
             /** Failures By Player */

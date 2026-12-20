@@ -95,6 +95,11 @@ class FailureMarker(BaseModel):
         "high, whoever is charged; null when it lands on no friendly actor"
     )
     ref: str = Field(description="The mechanic's mech ref")
+    failure: int = Field(
+        description="1-based, in log order among the mechanic's failures outside clusters: the number of its row in "
+        "the mechanic's failure_rows"
+    )
+    event_ref: str = Field(description="The event ref of the failure's own log row")
 
 
 class DispelMarker(BaseModel):

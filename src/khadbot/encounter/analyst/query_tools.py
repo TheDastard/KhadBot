@@ -234,6 +234,7 @@ def query_mechanic_result(scope: AnalystScope, pull: str, mechanic_id: str) -> T
         return fail(f"Unknown mechanic {mechanic_id!r} for {r.pull.pull_key}. Mechanics: {', '.join(known) or 'none'}.")
     detail = mechanic_detail(r, stat)
     clusters = [{"ref": stat.ref, **c} for c in detail.pop("cluster_rows")]
+    detail.pop("failure_rows")  # uncapped; the analyst reaches non-hit failures through query_events
     return envelope(
         clusters,
         wrap=lambda kept: {"mechanic": detail, "clusters": kept},

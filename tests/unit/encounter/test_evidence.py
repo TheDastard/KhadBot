@@ -256,6 +256,12 @@ def test_record_models_reject_a_field_they_do_not_know(synth_data):
 def test_mechanic_with_no_hits_resolves(synth_data):
     curse = synth_data.resolve("ev:SYNTH01:1:mech:curse")
     assert (curse["hits"], curse["failures"], curse["cluster_rows"]) == (0, 1, [])
+    # Its one failure is no hit, so it is a failure row with the event ref of its own log row.
+    [row] = curse["failure_rows"]
+    assert row["failure"] == 1 and row["event_ref"].startswith("ev:SYNTH01:1:event:")
+    event = synth_data.resolve(row["event_ref"])
+    assert (event["t_ms"], event["mechanic_id"], event["failure"]) == (row["t_ms"], "curse", True)
+    assert row["player"] == event.get("blamed")
 
 
 def test_mechanic_ref_carries_the_encounter_files_description(synth_data):

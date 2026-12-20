@@ -91,7 +91,9 @@ frame; none of it reaches the digest or the analyst.
 - **Failures outside clusters** (`analysis/mechanics.py` `unclustered_failures`): every failure row that is not a
   hit (cast, aura, aura-removal and stack rules). `player` is the `blamed_id` player, as `MechanicStat` charges it,
   so a rule that charges no one (`debuff_stacks_gt`, `not_interrupted`) leaves it null; `target` is the friendly
-  actor the row lands on, such as the carrier of a debuff that stacked too high.
+  actor the row lands on, such as the carrier of a debuff that stacked too high. Each marker carries its number
+  among its mechanic's failures outside clusters and the `event` ref of its own row; the `mech:` ref's
+  `failure_rows` (`mechanic_failures`) list the same failures with the same numbers.
 - **Dispels** (`analysis/dispels.py`): `dispel` rows on friendly targets. WCL puts the dispeller in `source_id`, the
   dispel spell in `ability_id` and the removed aura in `extra_ability_id` (recorded fixture `H7z1fqDXjRTFnbtg`
   fight 15). The application is the latest `applydebuff` or `applybuff` of that aura on that actor before the
