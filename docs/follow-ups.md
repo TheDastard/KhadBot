@@ -158,10 +158,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Icons cover only cooldowns and mechanics.** The art manifest takes cooldown spells and mechanic icon abilities;
   other report abilities draw no stored icon (Wowhead's links show theirs). More would need lookups driven by
   report data.
-- **`night.py` copies its read-model rows.** `facts_from_rows` copies each `PullRow` into `PullFacts` (with
-  `FirstDeathFact` and `MechanicFact`), a shape left from when two sources fed the builders, so a new pull field
-  takes three edits. Fold it in when `night.py` next changes how it reads pulls; the derived first death, sorted
-  mechanics and narrowed coverage still need a home, and the builders shouldn't see `PullRow`'s storage fields.
 
 ## Web dashboard
 

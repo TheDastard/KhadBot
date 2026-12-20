@@ -90,10 +90,10 @@ def test_findings_counts(synth_dataset, monkeypatch, tmp_path):
         if flag:
             store.flag(f"{key}0000-1")
 
-    put(first, "a", first.events_hash, first.encfile_hash)  # fresh
-    put(first, "b", first.events_hash, None, minutes=1)  # no encounter file recorded: still fresh
-    put(second, "c", "old-events", second.encfile_hash)  # stale: events changed
-    put(second, "d", second.events_hash, "old-file", flag=True)  # flagged: left out
+    put(first, "a", first.pull.events_hash, first.pull.encfile_hash)  # fresh
+    put(first, "b", first.pull.events_hash, None, minutes=1)  # no encounter file recorded: still fresh
+    put(second, "c", "old-events", second.pull.encfile_hash)  # stale: events changed
+    put(second, "d", second.pull.events_hash, "old-file", flag=True)  # flagged: left out
 
     InMemoryQueries(project_reports(ds.ctx.data, ds.ctx.raw, [ds.code]), store).install(monkeypatch)
     night = build_night(SqlSource(NO_POOL), ds.code)
@@ -101,7 +101,7 @@ def test_findings_counts(synth_dataset, monkeypatch, tmp_path):
     assert (section.findings_available, section.findings_stale) == (2, 1)
 
     # An encounter file changed since the review is stale too.
-    put(first, "e", first.events_hash, "old-file", minutes=2)
+    put(first, "e", first.pull.events_hash, "old-file", minutes=2)
     section = next(s for s in build_night(SqlSource(NO_POOL), ds.code).sections)
     assert section.findings_stale == 2
 

@@ -68,57 +68,53 @@ UNKNOWN_ABILITY = "An unknown ability"
 
 
 @dataclass(frozen=True)
-class FirstDeathFact:
-    """The killing blow of a pull's earliest death."""
-
-    ability_id: int | None
-    ability_name: str | None
-    ref: str  # the death's ``death`` ref
-
-
-@dataclass(frozen=True)
-class MechanicFact:
-    """One mechanic's totals in one pull."""
-
-    mechanic_id: str
-    name: str | None  # the encounter file's name
-    hits: int
-    failures: int
-    damage_taken: int
-    ref: str  # the ``mech`` ref
-
-
-@dataclass(frozen=True)
 class PullFacts:
     """
-    What the report detail and night summary need from one pull, read from its read-model rows.
+    What the report detail and night summary need from one pull: its read-model rows, as ``SqlSource`` reads them.
+
+    The builders read the pull's fields from ``pull``, so a new ``pulls`` column reaches them with no copy here. The
+    few properties below serve the API's shared helpers (``views.group_pulls``, ``views.best_pull``, ``numbered``).
     """
 
-    pull_key: str
-    fight_id: int
-    encounter_id: int
-    encounter_name: str
-    difficulty: int | None
-    kill: bool
-    start_ms: int
-    duration_ms: int
-    boss_pct: float | None
-    boss_hp_pct: float | None
-    has_encounter_file: bool
-    coverage: Coverage
-    phase_reached: str | None
-    phase_name: str | None  # the encounter file's name for ``phase_reached``
-    deaths: int
-    deaths_before_cutoff: int
-    anomalies: tuple[str, ...]
-    first_death: FirstDeathFact | None
-    mechanics: tuple[MechanicFact, ...]  # every mechanic in the encounter file, by mechanic ID
-    events_hash: str  # what the records were built from; findings staleness compares against these
-    encfile_hash: str
+    pull: PullRow
+    first_death: DeathRow | None  # the pull's earliest death, None without deaths
+    mechanics: tuple[MechanicRow, ...]  # its mechanics with a hit or a failure, by mechanic ID
 
     @property
     def ref(self) -> str:
-        return make_ref(self.pull_key, "pull")
+        return make_ref(self.pull.pull_key, "pull")
+
+    @property
+    def pull_key(self) -> str:
+        return self.pull.pull_key
+
+    @property
+    def fight_id(self) -> int:
+        return self.pull.fight_id
+
+    @property
+    def coverage(self) -> Coverage:
+        return cast(Coverage, self.pull.coverage)
+
+    @property
+    def encounter_id(self) -> int:
+        return self.pull.encounter_id
+
+    @property
+    def difficulty(self) -> int | None:
+        return self.pull.difficulty
+
+    @property
+    def kill(self) -> bool:
+        return self.pull.kill
+
+    @property
+    def boss_pct(self) -> float | None:
+        return self.pull.boss_pct
+
+    @property
+    def boss_hp_pct(self) -> float | None:
+        return self.pull.boss_hp_pct
 
 
 @dataclass(frozen=True)
@@ -134,34 +130,10 @@ def facts_from_rows(pull: PullRow, deaths: Iterable[DeathRow], mechanics: Iterab
     A pull's inputs from its read-model rows: its ``pulls`` row, and any subset of its death and mechanic rows
     that holds its first death and every mechanic with a hit or a failure.
     """
-    first = min(deaths, key=lambda x: x.n, default=None)
     return PullFacts(
-        pull_key=pull.pull_key,
-        fight_id=pull.fight_id,
-        encounter_id=pull.encounter_id,
-        encounter_name=pull.encounter_name,
-        difficulty=pull.difficulty,
-        kill=pull.kill,
-        start_ms=pull.start_ms,
-        duration_ms=pull.duration_ms,
-        boss_pct=pull.boss_pct,
-        boss_hp_pct=pull.boss_hp_pct,
-        has_encounter_file=pull.has_encounter_file,
-        coverage=cast(Coverage, pull.coverage),
-        phase_reached=pull.phase_reached,
-        phase_name=pull.phase_name,
-        deaths=pull.deaths,
-        deaths_before_cutoff=pull.deaths_before_cutoff,
-        anomalies=tuple(pull.anomalies),
-        first_death=(
-            FirstDeathFact(first.killing_ability_id, first.killing_ability_name, first.ref) if first else None
-        ),
-        mechanics=tuple(
-            MechanicFact(m.mechanic_id, m.name, m.hits, m.failures, m.damage_taken, m.ref)
-            for m in sorted(mechanics, key=lambda m: m.mechanic_id)
-        ),
-        events_hash=pull.events_hash,
-        encfile_hash=pull.encfile_hash,
+        pull=pull,
+        first_death=min(deaths, key=lambda x: x.n, default=None),
+        mechanics=tuple(sorted(mechanics, key=lambda m: m.mechanic_id)),
     )
 
 
@@ -227,7 +199,7 @@ class SqlSource:
         out = {key: FindingsState(available=False, stale=False) for key in by_key}
         for s in stored:
             f = by_key[s.pull_key]
-            stale = findings_stale(s.events_hash, s.encfile_hash, f.events_hash, f.encfile_hash)
+            stale = findings_stale(s.events_hash, s.encfile_hash, f.pull.events_hash, f.pull.encfile_hash)
             out[s.pull_key] = FindingsState(available=True, stale=out[s.pull_key].stale or stale)
         return out
 
@@ -244,14 +216,14 @@ def summarize_pull(f: PullFacts, ordinal: int) -> PullSummary:
         ordinal=ordinal,
         label=f"P{ordinal}",
         outcome="kill" if f.kill else "wipe",
-        duration_ms=f.duration_ms,
+        duration_ms=f.pull.duration_ms,
         boss_pct=f.boss_pct,
         boss_hp_pct=f.boss_hp_pct,
-        phase_reached=f.phase_reached,
-        deaths=f.deaths,
-        deaths_before_cutoff=f.deaths_before_cutoff,
+        phase_reached=f.pull.phase_reached,
+        deaths=f.pull.deaths,
+        deaths_before_cutoff=f.pull.deaths_before_cutoff,
         coverage=f.coverage,
-        anomalies=list(f.anomalies),
+        anomalies=list(f.pull.anomalies),
         ref=f.ref,
     )
 
@@ -274,7 +246,7 @@ def build_report_detail(source: SqlSource, code: str, ordinals: dict[int, int] |
     groups = [
         ReportGroup(
             encounter_id=eid,
-            encounter_name=members[0].encounter_name,
+            encounter_name=members[0].pull.encounter_name,
             difficulty=diff,
             difficulty_name=difficulty_name(diff),
             pulls=[summarize_pull(f, i) for i, f in numbered(members, ordinals)[:PULL_CAP]],
@@ -295,7 +267,7 @@ def _first_death_key(r: PullFacts) -> tuple[int | None, str | None] | None:
     """(ability ID, name) of the pull's earliest death, or None without deaths."""
     if r.first_death is None:
         return None
-    return r.first_death.ability_id, r.first_death.ability_name
+    return r.first_death.killing_ability_id, r.first_death.killing_ability_name
 
 
 def _best(members: list[tuple[int, PullFacts]]) -> tuple[int, PullFacts] | None:
@@ -340,8 +312,8 @@ def build_section(
             outcome="kill" if r.kill else "wipe",
             boss_hp_pct=0.0 if r.kill else r.boss_hp_pct,
             boss_pct=r.boss_pct,
-            duration_ms=r.duration_ms,
-            deaths_before_cutoff=r.deaths_before_cutoff,
+            duration_ms=r.pull.duration_ms,
+            deaths_before_cutoff=r.pull.deaths_before_cutoff,
             coverage=r.coverage,
             first_death_is_top=top_key is not None and keys[i] == top_key,
             ref=r.ref,
@@ -400,8 +372,8 @@ def build_section(
             outcome="kill" if r.kill else "wipe",
             boss_hp_pct=r.boss_hp_pct,
             boss_pct=r.boss_pct,
-            phase_reached=r.phase_reached,
-            phase_name=r.phase_name,
+            phase_reached=r.pull.phase_reached,
+            phase_name=r.pull.phase_name,
             ref=r.ref,
         )
 
@@ -409,11 +381,11 @@ def build_section(
     states = [findings[r.pull_key] for _, r in members]
 
     coverages = {r.coverage for _, r in members}
-    coverage = "none" if not first.has_encounter_file else ("partial" if "partial" in coverages else "full")
+    coverage = "none" if not first.pull.has_encounter_file else ("partial" if "partial" in coverages else "full")
     kills = sum(1 for _, r in members if r.kill)
     return NightSection(
         encounter_id=first.encounter_id,
-        encounter_name=first.encounter_name,
+        encounter_name=first.pull.encounter_name,
         difficulty=first.difficulty,
         difficulty_name=difficulty_name(first.difficulty),
         coverage=coverage,
@@ -496,7 +468,7 @@ def build_night(source: SqlSource, code: str, ordinals: dict[int, int] | None = 
         code=code,
         title=source.title(code),
         totals=NightTotals(
-            pulls=len(pulls), kills=kills, wipes=len(pulls) - kills, duration_ms=sum(p.duration_ms for p in pulls)
+            pulls=len(pulls), kills=kills, wipes=len(pulls) - kills, duration_ms=sum(p.pull.duration_ms for p in pulls)
         ),
         sections=[build_section(members, findings, ordinals) for _, members in group_pulls(pulls)],
     )

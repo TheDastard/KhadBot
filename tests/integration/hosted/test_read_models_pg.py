@@ -190,10 +190,10 @@ def test_findings_in_postgres_count_as_in_sqlite(db, synth_dataset, tmp_path):
             if flag:
                 store.flag(f"{key}0000-1")
 
-    put(first, "a", first.events_hash, first.encfile_hash)
-    put(first, "b", first.events_hash, "old-file", minutes=1)  # stale: encounter file changed
+    put(first, "a", first.pull.events_hash, first.pull.encfile_hash)
+    put(first, "b", first.pull.events_hash, "old-file", minutes=1)  # stale: encounter file changed
     put(second, "c", "old-events", None)  # stale: events changed
-    put(second, "d", second.events_hash, second.encfile_hash, flag=True)  # flagged: left out
+    put(second, "d", second.pull.events_hash, second.pull.encfile_hash, flag=True)  # flagged: left out
 
     night = build_night(SqlSource(db), ds.code)
     assert night == build_night(records_source(ds.ctx.data, ds.ctx.raw, sqlite), ds.code)
