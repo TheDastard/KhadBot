@@ -69,8 +69,8 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   `off_target_share_gt` rule, a `KILL TARGETS` digest section and a `kill:<id>` ref; (4) author Ula'tek's Venomous
   Heart entry.
 - **Other uses of positions.** Only per_cluster blame uses them. Not built: who stood in Volatile Purge or a soak,
-  formation checks (stacking, splits, subgroups from a raid plan), an analyst position tool, positions in the
-  dashboard (the API serves them; no page draws them yet). The positions route leaves pets out.
+  formation checks (stacking, splits, subgroups from a raid plan), an analyst position tool. The positions route
+  leaves pets out.
 - **Timeline markers without a place** (`api/views.py`, `Places`): cooldown casts are not placed (a pet's cast is
   stored as its owner's, so the cast row's own unit is lost in `analysis/cooldowns.py`), dispels and aura failures
   have none (Dispels, Buffs and Debuffs rows carry no position), and a hit from a Threat swing row carries the NPC's
@@ -179,6 +179,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   Worldcore boss is fought on a floor named differently from the raid (the Venomous Abyss's first boss is:
   `EXTRA_FLOORS` in `scripts/data/build_art_manifest.py`).
 
+- **Replay gaps** (`apps/web/src/components/replay/`): no role source, so no T or H tags (WEB-61; the dashboard knows no
+  roles; candidates are the report's player specs or the aggro holders); enemy casts are drawn only for failures on
+  cast rows, since the timeline carries no list of every enemy cast; the Beside layout and its switch aren't built
+  (`layout.tsx`); the floor's image loads without CORS, so a canvas with art can't be read back by tests.
 - **Phone layouts.** The 390-wide artboards: rail selector, panel as bottom sheet, account sheet, phone sizes,
   phone-width Playwright and axe runs.
 - **Not deployed.** Add the web app as its own service with the deploy pipeline (`NEXT_PUBLIC_API_BASE` per

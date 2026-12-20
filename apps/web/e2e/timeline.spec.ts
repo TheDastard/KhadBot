@@ -34,6 +34,9 @@ test.beforeAll(async ({ browser }) => {
 async function open(page: import("@playwright/test").Page) {
   await page.goto(PULL);
   await expect(page.locator("[data-marker]").first()).toBeVisible({ timeout: 30_000 });
+  // The replay sits above the timeline: bring the chart's top to the top of the window, so the tests' pointer
+  // coordinates land on it.
+  await page.getByTestId("timeline-viewport").evaluate((el) => el.scrollIntoView({ block: "start" }));
 }
 
 /** Opens the pull with every channel drawn (the Everything preset); the default, Mechanics, draws no casts. */
@@ -592,7 +595,7 @@ test("budgets: first render, hover, click and step", { tag: "@budget" }, async (
  * has opened, so the chart under it is in view.
  */
 async function zoomIn(page: import("@playwright/test").Page, steps: number) {
-  const button = page.getByRole("button", { name: "Zoom in" });
+  const button = page.getByRole("button", { name: "Zoom in", exact: true });
   for (let i = 0; i < steps; i++) await button.click();
   await expect(page.getByTestId("timeline-viewport")).toHaveAttribute("data-zoom", String(1.25 ** steps));
   await expect(page.getByRole("slider", { name: /^Visible: / })).toBeVisible();
@@ -670,7 +673,7 @@ test("the whole-pull strip shows while zoomed, and dragging its box moves the tr
 
 test("Zoom in brings the whole-pull strip it opens into view", async ({ page }) => {
   await open(page);
-  const button = page.getByRole("button", { name: "Zoom in" });
+  const button = page.getByRole("button", { name: "Zoom in", exact: true });
   // The zoom buttons at the window's bottom edge: the strip opens below them, outside the window.
   await button.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom - window.innerHeight + 2));
   await button.click();

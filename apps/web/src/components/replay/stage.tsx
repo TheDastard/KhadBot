@@ -1,0 +1,333 @@
+// apps/web/src/components/replay/stage.tsx
+//
+// The replay's floor: one 2D canvas, sized by a ResizeObserver, drawn by draw.ts. It never runs its own loop: it
+// redraws once on every playhead change (`subscribePlayhead`; while playing, the playback loop moves the playhead
+// once per animation frame, so this is one draw per frame) and once when anything else it draws changes (layers,
+// the followed player, the view, the size, the theme).
+//
+// The pointer: the wheel zooms around the pointer (1x to 4x; wheeling out at 1x scrolls the page), a drag pans, a
+// click selects the hit or death mark under it (`onSelectMark`, which sets `?ref` exactly as the timeline's marker
+// does) or follows the player dot under it (`onFollow`); hovering an NPC writes how old its sample is. The zoom
+// buttons and + - 0 on the focused floor do the same from the keyboard.
+
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+
+import { formatClock } from "@/lib/format";
+import { currentPlayhead, subscribePlayhead } from "@/lib/playhead";
+
+import { buildFrame, drawScene, FloorCache, hitTest, readPalette, type Frame, type Palette } from "./draw";
+import { clampView, makeView, RESET_VIEW, samplesBounds, zoomAt, type Bounds, type FloorSource, type ViewState } from "./floor";
+import { activeMarks, type Mark } from "./marks";
+import type { Layers } from "./settings";
+import { floorAt, type Unit } from "./tracks";
+
+/** Whether the reader asked for reduced motion; false on the server. */
+export function useReducedMotion(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+      mq?.addEventListener?.("change", listener);
+      return () => mq?.removeEventListener?.("change", listener);
+    },
+    () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+    () => false,
+  );
+}
+
+/** A key that changes whenever the theme on <html> does (class or data-theme), for re-reading the palette. */
+function useThemeKey(): string {
+  return useSyncExternalStore(
+    (listener) => {
+      const observer = new MutationObserver(listener);
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+      return () => observer.disconnect();
+    },
+    () => `${document.documentElement.className}|${document.documentElement.dataset.theme ?? ""}`,
+    () => "",
+  );
+}
+
+const DRAG_PX = 4;
+const WHEEL_STEP = 1.25;
+
+export interface StageProps {
+  units: readonly Unit[];
+  marks: readonly Mark[];
+  markTimes: readonly number[];
+  layers: Layers;
+  followKey: string | null;
+  durationMs: number;
+  /** The floor's art (or grid) for a floor, and its loaded image if any. */
+  sourceFor: (uimapId: number | null) => FloorSource;
+  onSelectMark: (mark: Mark) => void;
+  onFollow: (unit: Unit) => void;
+  /** The floor drawn changed (several floors in one pull). */
+  onFloor: (uimapId: number | null) => void;
+}
+
+export function ReplayStage(props: StageProps) {
+  const { units, marks, markTimes, layers, followKey, sourceFor, onFloor, durationMs } = props;
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [view, setView] = useState<ViewState>(RESET_VIEW);
+  const [hoverKey, setHoverKey] = useState<string | null>(null);
+  const reducedMotion = useReducedMotion();
+  const themeKey = useThemeKey();
+  const [floorCache] = useState(() => new FloorCache());
+  const frameRef = useRef<{ frame: Frame; floor: number; marks: ReturnType<typeof activeMarks> } | null>(null);
+  const floorRef = useRef<number | null>(null);
+  const [floor, setFloor] = useState<number | null>(null);
+  const [images, setImages] = useState<Record<string, HTMLImageElement | "failed">>({});
+
+  // Size: the column's width, and a height in proportion (320 to 560 px).
+  useLayoutEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const measure = (w: number) => setSize({ w: Math.round(w), h: Math.round(Math.min(560, Math.max(320, w * 0.62))) });
+    measure(el.getBoundingClientRect().width);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => measure(entries[0]?.contentRect.width ?? 0));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // The crop of every floor the pull's samples are on, worked out once.
+  const boundsMap = useMemo(() => {
+    const tracks = units.map((u) => u.track);
+    const floors = new Set(tracks.flatMap((t) => t.uimap_id));
+    return new Map<number, Bounds | null>([...floors].map((f) => [f, samplesBounds(tracks, f)]));
+  }, [units]);
+  const boundsByFloor = useCallback((floor: number) => boundsMap.get(floor) ?? null, [boundsMap]);
+
+  // The tokens, read again whenever the theme changes.
+  const [palette, setPalette] = useState<Palette | null>(null);
+  useLayoutEffect(() => {
+    if (canvasRef.current) setPalette(readPalette(canvasRef.current));
+  }, [themeKey]);
+
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !palette || size.w <= 0 || size.h <= 0) return;
+    const started = performance.now();
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const ms = Math.min(durationMs, Math.max(0, currentPlayhead() ?? 0));
+    const floor = floorAt(units, ms);
+    if (floor !== floorRef.current) {
+      floorRef.current = floor;
+      setFloor(floor);
+      onFloor(floor);
+    }
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size.w, size.h);
+    const bounds = floor === null ? null : boundsByFloor(floor);
+    if (floor === null || !bounds) {
+      ctx.fillStyle = palette.bg;
+      ctx.fillRect(0, 0, size.w, size.h);
+      frameRef.current = null;
+      return;
+    }
+    const v = makeView(bounds, size.w, size.h, clampView(view, bounds, size.w, size.h));
+    const source = sourceFor(floor);
+    const url = source.kind === "minimap" || source.kind === "world-map" ? source.url : null;
+    const image = url && images[url] instanceof HTMLImageElement ? (images[url] as HTMLImageElement) : null;
+    const key = [floor, size.w, size.h, dpr, view.zoom, view.panX, view.panY, themeKey, url, !!image].join("|");
+    floorCache.draw(ctx, key, v, dpr, bounds, source, image, palette);
+    const frame = buildFrame(units, ms, floor, v, layers.npcs);
+    const active = activeMarks(marks, markTimes, ms, reducedMotion);
+    drawScene(ctx, { view: v, floor, frame, marks: active, layers, followKey, reducedMotion, palette, hoverKey });
+    frameRef.current = { frame, floor, marks: active };
+    canvas.dataset.ms = String(Math.round(ms));
+    canvas.dataset.drawMs = (performance.now() - started).toFixed(2);
+    canvas.dataset.players = String(frame.players.length);
+    canvas.dataset.npcs = String(frame.npcs.length);
+    canvas.setAttribute("aria-label", `The raid's positions at ${formatClock(ms)}`);
+  }, [durationMs, palette, size, units, boundsByFloor, view, sourceFor, images, themeKey, floorCache, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor]);
+
+  // The backing store follows the size and the screen's pixel ratio.
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || size.w <= 0) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(size.w * dpr);
+    canvas.height = Math.round(size.h * dpr);
+  }, [size]);
+
+  useLayoutEffect(() => {
+    draw();
+    return subscribePlayhead(draw);
+  }, [draw]);
+
+  // Floor art: load the drawn floor's image once; a failed image leaves the grid.
+  const wanted = sourceFor(floor);
+  const wantedUrl = wanted.kind === "minimap" || wanted.kind === "world-map" ? wanted.url : null;
+  useEffect(() => {
+    if (!wantedUrl || images[wantedUrl]) return;
+    const img = new Image();
+    img.onload = () => setImages((m) => ({ ...m, [wantedUrl]: img }));
+    img.onerror = () => setImages((m) => ({ ...m, [wantedUrl]: "failed" }));
+    img.src = wantedUrl;
+  }, [wantedUrl, images]);
+
+  // ---- The pointer -------------------------------------------------------
+  const press = useRef<{ x: number; y: number; panX: number; panY: number; dragging: boolean; id: number } | null>(null);
+  const local = (e: { clientX: number; clientY: number }) => {
+    const r = canvasRef.current!.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top] as const;
+  };
+  const latest = useRef({ view, size, props });
+  useLayoutEffect(() => {
+    latest.current = { view, size, props };
+  });
+
+  const zoomBy = useCallback(
+    (factor: number, at?: readonly [number, number]) => {
+      const { size: s } = latest.current;
+      const floor = floorRef.current;
+      const bounds = floor === null ? null : boundsByFloor(floor);
+      if (!bounds) return;
+      setView((v) => zoomAt(v, factor, at?.[0] ?? s.w / 2, at?.[1] ?? s.h / 2, bounds, s.w, s.h));
+    },
+    [boundsByFloor],
+  );
+  const reset = useCallback(() => setView(RESET_VIEW), []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY === 0) return;
+      const out = event.deltaY > 0;
+      if (out && latest.current.view.zoom <= 1) return; // the whole floor already: the page scrolls
+      event.preventDefault();
+      zoomBy(out ? 1 / WHEEL_STEP : WHEEL_STEP, local(event));
+    };
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", onWheel);
+  }, [zoomBy]);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
+    press.current = { x: e.clientX, y: e.clientY, panX: view.panX, panY: view.panY, dragging: false, id: e.pointerId };
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const p = press.current;
+    if (p && p.id === e.pointerId) {
+      const dx = e.clientX - p.x;
+      const dy = e.clientY - p.y;
+      if (!p.dragging && Math.hypot(dx, dy) >= DRAG_PX && view.zoom > 1) {
+        p.dragging = true;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      }
+      if (p.dragging) {
+        const floor = floorRef.current;
+        const bounds = floor === null ? null : boundsByFloor(floor);
+        if (bounds) setView((v) => clampView({ ...v, panX: p.panX + dx, panY: p.panY + dy }, bounds, size.w, size.h));
+        return;
+      }
+    }
+    const f = frameRef.current;
+    if (!f) return;
+    const [x, y] = local(e);
+    const hit = hitTest({ view: makeView(boundsByFloor(f.floor)!, size.w, size.h, view), frame: f.frame, marks: f.marks, layers, floor: f.floor }, x, y);
+    e.currentTarget.style.cursor = hit && hit.kind !== "npc" ? "pointer" : view.zoom > 1 ? "grab" : "default";
+    setHoverKey(hit?.kind === "npc" ? hit.placed.unit.key : null);
+  };
+  const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const p = press.current;
+    press.current = null;
+    if (!p || p.id !== e.pointerId || p.dragging) return;
+    const f = frameRef.current;
+    if (!f) return;
+    const bounds = boundsByFloor(f.floor);
+    if (!bounds) return;
+    const [x, y] = local(e);
+    const hit = hitTest({ view: makeView(bounds, size.w, size.h, clampView(view, bounds, size.w, size.h)), frame: f.frame, marks: f.marks, layers, floor: f.floor }, x, y);
+    if (hit?.kind === "mark") latest.current.props.onSelectMark(hit.mark);
+    else if (hit?.kind === "player") latest.current.props.onFollow(hit.placed.unit);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === "+" || e.key === "=") {
+      e.preventDefault();
+      zoomBy(WHEEL_STEP);
+    } else if (e.key === "-") {
+      e.preventDefault();
+      zoomBy(1 / WHEEL_STEP);
+    } else if (e.key === "0") {
+      e.preventDefault();
+      reset();
+    }
+  };
+
+  return (
+    <div className="relative min-w-0 bg-bg" ref={wrapRef}>
+      <div
+        tabIndex={0}
+        role="group"
+        aria-label="Replay floor"
+        aria-describedby="replay-keys"
+        data-testid="replay-floor"
+        onKeyDown={onKeyDown}
+        className="outline-none focus-visible:ring-2 focus-visible:ring-info focus-visible:ring-inset"
+      >
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label="The raid's positions"
+          data-testid="replay-canvas"
+          className="block touch-none select-none"
+          style={{ width: size.w || "100%", height: size.h || 320 }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => (press.current = null)}
+          onPointerLeave={() => setHoverKey(null)}
+        />
+      </div>
+      <div role="group" aria-label="Floor zoom" className="absolute top-3 right-3 flex flex-col gap-1.5">
+        <ZoomButton label="Zoom in on the floor" onClick={() => zoomBy(WHEEL_STEP)} disabled={view.zoom >= 4}>
+          <path d="M7 2v10M2 7h10" />
+        </ZoomButton>
+        <ZoomButton label="Zoom out of the floor" onClick={() => zoomBy(1 / WHEEL_STEP)} disabled={view.zoom <= 1}>
+          <path d="M2 7h10" />
+        </ZoomButton>
+        <ZoomButton label="Reset the floor's zoom" onClick={reset} disabled={view.zoom <= 1}>
+          <path d="M2 5V2h3M12 5V2H9M2 9v3h3M12 9v3H9" />
+        </ZoomButton>
+      </div>
+    </div>
+  );
+}
+
+function ZoomButton({
+  label,
+  onClick,
+  disabled,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      disabled={disabled}
+      className="inline-flex size-8 items-center justify-center rounded-sm border border-line bg-s2 text-ink hover:bg-s3 disabled:text-mut disabled:opacity-60"
+    >
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6">
+        {children}
+      </svg>
+    </button>
+  );
+}

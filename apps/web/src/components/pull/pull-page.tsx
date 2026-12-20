@@ -1,7 +1,8 @@
 // apps/web/src/components/pull/pull-page.tsx
 //
 // The pull page, filling the route's `pull-body` slot: the pull rail (240 px, or a 52 px strip collapsed), then the
-// main column (header, the timeline node the route passes in, then the sections at the column's full width). The
+// main column (header, the replay and the timeline node the route passes in, placed by the replay's layout
+// (components/replay/layout.tsx), then the sections at the column's full width). The
 // detail window (context-panel.tsx) is a modal dialog over the dimmed page while a ref is open, so it takes no room in
 // the layout. Tables and the timeline scroll in their own boxes, so the page itself never scrolls sideways, down to
 // about 1024 px. Collapsing the rail (rail-state.ts) gives the main column its 188 px. The width animates only after a
@@ -12,6 +13,8 @@
 import { useCallback, useState, type ReactNode } from "react";
 
 import { ContextPanel } from "@/components/panel/context-panel";
+import { ReplayAndTimeline } from "@/components/replay/layout";
+import { ReplayView } from "@/components/replay/replay-view";
 import { ArtFooter } from "@/components/shared/boss-art";
 import { FocusSync, useFocusFull } from "@/lib/focus";
 import type { PullDigestData } from "@/lib/queries";
@@ -64,7 +67,7 @@ export function PullPage({
       <PullRail code={code} fight={fight} collapsed={collapsed} onToggle={toggleRail} />
       <main className="flex min-w-0 flex-col gap-4 px-7 pt-6 pb-16">
         <PullHeader code={code} fight={fight} digest={digest} context={context} />
-        {timeline}
+        <ReplayAndTimeline replay={<ReplayView code={code} fight={fight} />} timeline={timeline} />
         <div className="flex min-w-0 flex-col gap-4">
           <DeathsSection {...section} total={summary?.deaths ?? null} before={summary?.deaths_before_cutoff ?? null} full={full} />
           <MechanicsSection {...section} />
