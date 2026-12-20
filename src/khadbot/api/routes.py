@@ -137,12 +137,12 @@ def get_timeline(code: str, fight: int, ctx: Ctx) -> PullTimeline:
 )
 def get_positions(code: str, fight: int, ctx: Ctx, request: Request) -> Response:
     """
-    The pull's unit tracks (players at one sample per 200 ms, NPCs whole), health at most once a second and the
-    encounter file's debuffs on players, all in world yards. Gzipped when accepted; the ETag changes with the stored
-    positions, events or encounter file. Answers 404 ``positions_unavailable`` for a pull ingested before positions
-    were stored.
+    The pull's unit tracks (players at one sample per 200 ms, NPCs whole), health at most once a second, the
+    encounter file's debuffs on players, all in world yards, and each player's role from their specialization.
+    Gzipped when accepted; the ETag changes with the stored positions, events, builds or encounter file. Answers 404
+    ``positions_unavailable`` for a pull ingested before positions were stored.
     """
-    return positions_response(ctx, request, code, fight)
+    return positions_response(ctx, request, code, fight, getattr(request.app.state, "spec_roles", None))
 
 
 @router.get(

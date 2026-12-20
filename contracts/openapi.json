@@ -4311,6 +4311,23 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tank",
+                  "healer",
+                  "damage"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A player's role from their specialization in this pull (the game client's specialization table); null for NPCs, a player with no recorded build, or a specialization the registry doesn't list",
+            "title": "Role"
           }
         },
         "required": [
@@ -8347,7 +8364,7 @@
     },
     "/v1/reports/{code}/pulls/{fight}/positions": {
       "get": {
-        "description": "The pull's unit tracks (players at one sample per 200 ms, NPCs whole), health at most once a second and the\nencounter file's debuffs on players, all in world yards. Gzipped when accepted; the ETag changes with the stored\npositions, events or encounter file. Answers 404 ``positions_unavailable`` for a pull ingested before positions\nwere stored.",
+        "description": "The pull's unit tracks (players at one sample per 200 ms, NPCs whole), health at most once a second, the\nencounter file's debuffs on players, all in world yards, and each player's role from their specialization.\nGzipped when accepted; the ETag changes with the stored positions, events, builds or encounter file. Answers 404\n``positions_unavailable`` for a pull ingested before positions were stored.",
         "operationId": "get_positions_v1_reports__code__pulls__fight__positions_get",
         "parameters": [
           {

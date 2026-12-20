@@ -22,6 +22,11 @@ class PositionActor(BaseModel):
     name: str
     kind: Literal["player", "npc"]
     class_name: str | None = Field(description="A player's class as WCL names it (Warrior, DeathKnight); null for NPCs")
+    role: Literal["tank", "healer", "damage"] | None = Field(
+        default=None,
+        description="A player's role from their specialization in this pull (the game client's specialization "
+        "table); null for NPCs, a player with no recorded build, or a specialization the registry doesn't list",
+    )
 
 
 class PositionTrack(BaseModel):

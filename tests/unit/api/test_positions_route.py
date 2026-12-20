@@ -12,6 +12,7 @@ from helpers.api.datasets import MULTI_GROUP_REPORT, build_synth
 
 from khadbot.api.positions import TRACK_THIN_MS, _debuffs, _tracks, thin_track
 from khadbot.api.schemas import PullPositions
+from khadbot.api.spec_roles import Spec, SpecRoles
 from khadbot.encounter.analysis.positions import to_world
 from khadbot.encounter.config_files import load_encounter_view
 from khadbot.encounter.store import EVENT_SCHEMA, POSITION_SCHEMA
@@ -164,6 +165,29 @@ def test_synth_debuffs_are_the_encounter_files_curse_only(synth_dataset):
     # The flask every player has up, Battle Cry and the add's shield are auras outside the file.
 
 
+def test_roles_come_from_each_players_spec(synth_dataset, monkeypatch):
+    # SYNTH01's spec IDs are synthetic (9001+), so the shipped registry lists none of them: every role is null.
+    body = parsed(synth_dataset.client, "SYNTH01", 1)
+    assert {a.role for a in body.actors} == {None}
+    spec = {"class": "Warrior", "spec": "Protection"}
+    roles = SpecRoles(
+        by_id={
+            9001: Spec.model_validate({**spec, "role": "tank"}),
+            9002: Spec.model_validate({**spec, "role": "healer"}),
+        },
+        digest="test",
+    )
+    etag = get(synth_dataset.client, "SYNTH01", 1).headers["etag"]
+    monkeypatch.setattr(synth_dataset.client.app.state, "spec_roles", roles)
+    resp = get(synth_dataset.client, "SYNTH01", 1, **{"if-none-match": etag})
+    assert resp.status_code == 200  # the registry is part of the ETag
+    by_name = {a.name: a for a in PullPositions.model_validate(resp.json()).actors}
+    assert by_name["Tankyboi"].role == "tank"
+    assert by_name["Healz"].role == "healer"
+    assert by_name["Alphadps"].role is None  # 9003: not in this registry
+    assert by_name["Synthetic Boss"].role is None
+
+
 def test_responses_are_gzipped_when_accepted_and_revalidate_by_etag(synth_dataset):
     client = synth_dataset.client
     plain = get(client, "SYNTH01", 1, **{"accept-encoding": "identity"})
@@ -228,6 +252,17 @@ def test_recorded_pull_debuffs_are_only_the_encounter_files(real_dataset):
     assert not outside & {i.ability_id for _, i in intervals}
     pairs = {(t, a) for t, a in on_players.select("target_id", "ability_id").iter_rows() if a in mechanic_of}
     assert pairs <= {(actor, i.ability_id) for actor, i in intervals}  # every encounter debuff applied is there
+
+
+def test_recorded_pull_players_have_their_specs_roles(real_dataset):
+    code, fight = LONGEST_RECORDED
+    body = parsed(real_dataset.client, code, fight)
+    players = [a for a in body.actors if a.kind == "player"]
+    roles = [a.role for a in players]
+    assert roles.count("tank") == 2  # a Heroic raid's two tanks
+    assert 2 <= roles.count("healer") <= 6
+    assert roles.count("damage") > roles.count("healer")
+    assert all(a.role is None for a in body.actors if a.kind == "npc")
 
 
 def test_recorded_pull_tracks_health_and_floors(real_dataset):

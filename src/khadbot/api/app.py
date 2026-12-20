@@ -59,6 +59,7 @@ from khadbot.api.raids.encounters import router as encounters_router
 from khadbot.api.request_log import REQUEST_ID_HEADER, RequestLog
 from khadbot.api.routes import router
 from khadbot.api.schemas import API_VERSION, Features, RateLimitedBody
+from khadbot.api.spec_roles import SpecRoles, load_spec_roles
 from khadbot.api.views import ApiContext, ApiError
 from khadbot.config import ApiConfig, AuthConfig, EncounterConfig
 from khadbot.encounter.evidence import EncounterData
@@ -88,6 +89,7 @@ def create_app(
     boss_art: Mapping[int, BossArt] | None = None,
     art_files: ArtFiles | None = None,
     floors: Floors | None = None,
+    spec_roles: SpecRoles | None = None,
 ) -> FastAPI:
     """
     The dashboard API over ``data`` and ``findings``.
@@ -114,7 +116,8 @@ def create_app(
     ``config/registries/boss_art.yaml``) and ``art_files`` the art manifest (default
     ``config/registries/art_files.yaml``), both loaded here so a malformed file stops the app; the images themselves
     are read from ``blobs``. ``floors`` is the floor registry (default ``config/registries/floors.yaml``), loaded
-    here too so a malformed file stops the app.
+    here too so a malformed file stops the app, as is ``spec_roles``, the specialization registry (default
+    ``config/registries/spec_roles.yaml``) the positions route gives players their roles from.
 
     Raises:
         ValueError: ``jobs``, ``reports`` or ``budget`` without ``auth``: only the hosted API has users to own them.
@@ -130,6 +133,7 @@ def create_app(
         findings = wiring.local_findings_store(root)
 
     floors = floors if floors is not None else load_floors()
+    spec_roles = spec_roles if spec_roles is not None else load_spec_roles()
     art = ArtService(
         boss_art if boss_art is not None else load_boss_art(),
         art_files if art_files is not None else load_art_files(),
@@ -164,6 +168,7 @@ def create_app(
     app.state.directory = reports
     app.state.art = art
     app.state.floors = floors
+    app.state.spec_roles = spec_roles
     if budget is not None:
         app.state.budget = budget
     if auth is None:

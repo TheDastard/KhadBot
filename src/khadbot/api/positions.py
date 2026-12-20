@@ -16,6 +16,8 @@ encounter file, and never calls WCL.
   private).
 - Debuffs are only those on a player whose ability a mechanic of the encounter file lists, built from the stored
   ``applydebuff``, ``applydebuffstack`` and ``removedebuff`` rows. No other player aura leaves this module.
+- A player's role is their specialization's in the pull (the stored build's ``spec_id``), looked up in the
+  specialization registry (``api/spec_roles.py``); the ETag carries the builds' hash and the registry's.
 """
 
 from __future__ import annotations
@@ -36,10 +38,11 @@ from khadbot.api.schemas import (
     PullPositions,
     StackPoint,
 )
+from khadbot.api.spec_roles import SpecRoles
 from khadbot.api.views import ApiContext, ApiError
 from khadbot.encounter.analysis.positions import to_world
 from khadbot.encounter.config_files import EncounterFile, encfile_hash, load_encounter_view
-from khadbot.encounter.models import Actor, Pull
+from khadbot.encounter.models import Actor, PlayerBuild, Pull
 from khadbot.encounter.store import EventStore
 
 TRACK_THIN_MS = 200  # a player's samples are kept this far apart at least
@@ -192,12 +195,20 @@ def _debuffs(
 
 
 def build_positions(
-    store: EventStore, pull: Pull, actors: list[Actor], enc: EncounterFile | None, positions_hash: str
+    store: EventStore,
+    pull: Pull,
+    actors: list[Actor],
+    enc: EncounterFile | None,
+    positions_hash: str,
+    roles: SpecRoles | None = None,
+    builds: list[PlayerBuild] | None = None,
 ) -> PullPositions:
     """
     The pull's positions, health and debuffs. Pets are left out. ``enc`` is the pull's encounter file for its
-    difficulty (None: no debuff is an encounter debuff, so there are none).
+    difficulty (None: no debuff is an encounter debuff, so there are none). A player's role is their build's spec
+    in ``roles``; without either, every role is null.
     """
+    spec_of = {b.actor_id: b.spec_id for b in builds or []}
     known = {a.actor_id: a for a in actors if a.kind != "pet"}
     kinds = {i: "player" if a.kind == "player" else "npc" for i, a in known.items()}
     tracks, floors = _tracks(store.positions(pull.pull_key), kinds)
@@ -218,6 +229,7 @@ def build_positions(
                 name=known[i].name,
                 kind="player" if kinds[i] == "player" else "npc",
                 class_name=known[i].sub_type if kinds[i] == "player" else None,
+                role=roles.role(spec_of.get(i)) if roles is not None and kinds[i] == "player" else None,
             )
             for i, inst in sorted(units, key=lambda u: (u[0], -1 if u[1] is None else u[1]))
         ],
@@ -232,10 +244,13 @@ def build_positions(
 # ---------------------------------------------------------------------------
 
 
-def positions_response(ctx: ApiContext, request: Request, code: str, fight: int) -> Response:
+def positions_response(
+    ctx: ApiContext, request: Request, code: str, fight: int, roles: SpecRoles | None = None
+) -> Response:
     """
     The pull's ``PullPositions`` as JSON, gzipped when accepted, or a 304 when ``If-None-Match`` names its ETag.
-    Raises ``pull_not_found``, ``report_not_found`` and 404 ``positions_unavailable`` (the pull has no position table).
+    ``roles`` is the specialization registry (None: every role is null). Raises ``pull_not_found``,
+    ``report_not_found`` and 404 ``positions_unavailable`` (the pull has no position table).
     """
     with ctx.lock:
         pull = next((p for p in ctx.pulls(code) if p.fight_id == fight), None)
@@ -250,12 +265,20 @@ def positions_response(ctx: ApiContext, request: Request, code: str, fight: int)
                 f"Fight {fight} of report {code} was ingested before positions were stored; ingest it again.",
             )
         enc = load_encounter_view(pull.encounter_id, pull.difficulty, ctx.data.enc_root)
-        rest = hashlib.sha256(f"{store.events_hash(pull.pull_key)}:{encfile_hash(enc)}".encode()).hexdigest()[:12]
+        inputs = [
+            store.events_hash(pull.pull_key),
+            encfile_hash(enc),
+            store.builds_hash(pull.pull_key),
+            roles.digest if roles is not None else None,
+        ]
+        rest = hashlib.sha256(":".join(str(i) for i in inputs).encode()).hexdigest()[:12]
         etag = f'"{pos_hash}-{rest}"'
         headers = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Accept-Encoding"}
         if etag in [t.strip() for t in request.headers.get("if-none-match", "").split(",")]:
             return Response(status_code=304, headers=headers)
-        body = build_positions(store, pull, store.actors(code), enc, pos_hash).model_dump_json().encode()
+        builds = store.builds(pull.pull_key) if roles is not None else None
+        positions = build_positions(store, pull, store.actors(code), enc, pos_hash, roles, builds)
+        body = positions.model_dump_json().encode()
     if "gzip" in request.headers.get("accept-encoding", ""):
         body = gzip.compress(body, compresslevel=5, mtime=0)
         headers["Content-Encoding"] = "gzip"

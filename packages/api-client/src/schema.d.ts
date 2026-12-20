@@ -625,10 +625,10 @@ export interface paths {
         };
         /**
          * Get Positions
-         * @description The pull's unit tracks (players at one sample per 200 ms, NPCs whole), health at most once a second and the
-         *     encounter file's debuffs on players, all in world yards. Gzipped when accepted; the ETag changes with the stored
-         *     positions, events or encounter file. Answers 404 ``positions_unavailable`` for a pull ingested before positions
-         *     were stored.
+         * @description The pull's unit tracks (players at one sample per 200 ms, NPCs whole), health at most once a second, the
+         *     encounter file's debuffs on players, all in world yards, and each player's role from their specialization.
+         *     Gzipped when accepted; the ETag changes with the stored positions, events, builds or encounter file. Answers 404
+         *     ``positions_unavailable`` for a pull ingested before positions were stored.
          */
         get: operations["get_positions_v1_reports__code__pulls__fight__positions_get"];
         put?: never;
@@ -2696,6 +2696,11 @@ export interface components {
             kind: "player" | "npc";
             /** Name */
             name: string;
+            /**
+             * Role
+             * @description A player's role from their specialization in this pull (the game client's specialization table); null for NPCs, a player with no recorded build, or a specialization the registry doesn't list
+             */
+            role?: ("tank" | "healer" | "damage") | null;
         };
         /**
          * PositionTrack

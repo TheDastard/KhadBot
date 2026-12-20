@@ -235,6 +235,9 @@ tags:
     paths:
       - src/khadbot/api/**
       - tests/unit/api/**
+      - config/registries/spec_roles.yaml
+      - scripts/data/build_spec_roles.py
+      - tests/unit/scripts/data/test_build_spec_roles.py
     subtags:
       art:
         description: Boss and spell art, its registry and file manifest, the routes that serve it and the upload
