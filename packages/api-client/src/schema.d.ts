@@ -49,6 +49,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/art/floors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Floor Art
+         * @description The floors of the raids with encounter files, in `UiMap` order, for drawing positions: each floor's `uimap_id` (the
+         *     `map_id` of its position samples), `name`, world `bounds` in yards and the paths of its two images, with the
+         *     attribution line to show beside them. Both images are cropped to exactly `bounds`, so one placement serves either:
+         *     with world X = `wcl_y / 100` and world Y = `-wcl_x / 100`, a position sits `(max_y - Y) / (max_y - min_y)` of the
+         *     way from the left edge and `(max_x - X) / (max_x - min_x)` from the top. `minimap_url` is null until uploaded and
+         *     for a floor whose minimap holds no ground where people fought; draw `world_map_url` then. Public. Cacheable for an
+         *     hour.
+         */
+        get: operations["list_floor_art_v1_art_floors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/art/floors/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Floor Image
+         * @description One stitched floor image (`<uimap>-minimap.png` or `<uimap>-world.png`, as in the paths `GET /v1/art/floors`
+         *     lists), a PNG. Public. Served with a year-long immutable cache: the `v` hash in a listed path changes when the
+         *     image does.
+         */
+        get: operations["get_floor_image_v1_art_floors__filename__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/art/spells": {
         parameters: {
             query?: never;
@@ -1770,6 +1818,64 @@ export interface components {
             pulls: number;
             /** Refs */
             refs: string[];
+        };
+        /**
+         * FloorArt
+         * @description One floor of a raid (a `UiMap`, the `map_id` of its position samples) and the images drawn under its positions.
+         *
+         *     Both images cover exactly `bounds`, so one placement serves either: with world X = `wcl_y / 100` and world Y =
+         *     `-wcl_x / 100`, `u = (max_y - Y) / (max_y - min_y)` is the fraction from the left edge and
+         *     `v = (max_x - X) / (max_x - min_x)` the fraction from the top.
+         */
+        FloorArt: {
+            bounds: components["schemas"]["FloorBounds"];
+            /**
+             * Minimap Url
+             * @description Path on this API's own origin of the floor's minimap, a top-down render of the real geometry, ending in `?v=` and a hash of the image. Null when it is not uploaded or is blank (nothing drawn where the floor is); draw `world_map_url` then.
+             */
+            minimap_url?: string | null;
+            /**
+             * Name
+             * @description The floor's name as the game client spells it (several floors can share one)
+             */
+            name: string;
+            /**
+             * Uimap Id
+             * @description The floor's `UiMap` ID, the `map_id` of position samples on it
+             */
+            uimap_id: number;
+            /**
+             * World Map Url
+             * @description Path on this API's own origin of the floor's hand-painted world map (a 1002 by 668 PNG), ending in `?v=` and a hash of the image. Null when it is not uploaded.
+             */
+            world_map_url?: string | null;
+        };
+        /**
+         * FloorBounds
+         * @description A floor's world rectangle in yards. World X is north and world Y is west.
+         */
+        FloorBounds: {
+            /** Max X */
+            max_x: number;
+            /** Max Y */
+            max_y: number;
+            /** Min X */
+            min_x: number;
+            /** Min Y */
+            min_y: number;
+        };
+        /**
+         * FloorList
+         * @description Every floor of the raids with encounter files, in `UiMap` order.
+         */
+        FloorList: {
+            /**
+             * Attribution
+             * @description The line to show wherever this art is drawn, naming Blizzard as its source
+             */
+            attribution: string;
+            /** Floors */
+            floors: components["schemas"]["FloorArt"][];
         };
         /**
          * FriendlyDamage
@@ -3611,6 +3717,75 @@ export interface operations {
                 };
             };
             /** @description Not `<file ID>.png`, a file ID no art listing names, or not uploaded (art_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_floor_art_v1_art_floors_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FloorList"];
+                };
+            };
+            /** @description Invalid path parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_floor_image_v1_art_floors__filename__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image, a PNG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Not `<uimap>-minimap.png` or `<uimap>-world.png`, a floor outside the registry, or not uploaded (art_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -10,6 +10,11 @@ blob store as ``art/files/<fdid>.png`` by the upload script:
   is uploaded, plus the attribution line. Cacheable for an hour.
 - ``GET /v1/art/spells``: the icon URL of every manifest spell (the cooldown files' spells, the dispel spells and the
   encounter files' mechanic icon abilities) whose file is uploaded, plus the attribution line. Cacheable for an hour.
+- ``GET /v1/art/floors``: every floor of the floor registry (``api/floors.py``) with its world bounds and the paths of
+  its two stitched images, the minimap and the world map, each null until uploaded (a blank minimap is never
+  uploaded), plus the attribution line. Cacheable for an hour.
+- ``GET /v1/art/floors/{uimap}-{minimap|world}.png``: one stitched floor image with the same immutable cache. Only
+  images of registry floors that the floors index names are served.
 - ``GET /v1/art/files/{fdid}.png``: one stored PNG with a year-long immutable cache. Only manifest file IDs are served,
   so no visitor can read an arbitrary blob.
 
@@ -18,7 +23,7 @@ from the upload script's index (``art/index.json``), read at most every five min
 shows without a restart; the routes never hash PNGs themselves. A missing or malformed index means nothing is stored,
 with one warning logged. An index that lacks some manifest files (a file the upload script couldn't fetch) logs one
 warning naming how many and which, once per distinct index. Each URL ends in ``?v=<hash>``, so a re-upload of changed
-bytes changes the URL.
+bytes changes the URL. The floors index (``art/floors/index.json``) is read the same way, and versions floor URLs.
 """
 
 from __future__ import annotations
@@ -33,10 +38,27 @@ from collections.abc import Callable, Mapping
 from fastapi import APIRouter, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from khadbot.api.art_files import ART_INDEX_KEY, ArtFiles, file_key
+from khadbot.api.art_files import (
+    ART_INDEX_KEY,
+    FLOOR_KINDS,
+    FLOORS_INDEX_KEY,
+    ArtFiles,
+    file_key,
+    floor_key,
+    floor_name,
+)
 from khadbot.api.boss_art import BossArt
+from khadbot.api.floors import Floors
 from khadbot.api.responses import bad_request
-from khadbot.api.schemas import EncounterArt, EncounterArtList, ErrorBody, SpellIconList
+from khadbot.api.schemas import (
+    EncounterArt,
+    EncounterArtList,
+    ErrorBody,
+    FloorArt,
+    FloorBounds,
+    FloorList,
+    SpellIconList,
+)
 from khadbot.api.views import ApiError
 from khadbot.storage import BlobStore
 
@@ -58,6 +80,7 @@ HASH_TTL_S = 300  # the index is re-read this often, so an upload shows within f
 MISSING_LISTED = 20  # file IDs a partial-index warning names; the rest are counted
 
 _FILENAME = re.compile(r"^([0-9]{1,12})\.png$")
+_FLOOR_FILENAME = re.compile(r"^([0-9]{1,12})-(minimap|world)\.png$")
 _HASH = re.compile(r"^[0-9a-f]{1,64}$")  # the index's hashes go into URLs, so only hex digits are accepted
 
 # ---------------------------------------------------------------------------
@@ -104,12 +127,14 @@ class ArtService:
         files: ArtFiles,
         blobs: BlobStore,
         *,
+        floors: Floors | None = None,
         ttl_s: float = HASH_TTL_S,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.registry = registry
         self.files = files
         self.blobs = blobs
+        self.floors = floors if floors is not None else Floors(by_id={})
         self.file_ids = files.file_ids()
         self._ttl_s = ttl_s
         self._clock = clock
@@ -117,6 +142,8 @@ class ArtService:
         self._index: dict[int, str] = {}
         self._expires: float | None = None
         self._last_read: tuple[dict[int, str] | None] | None = None  # the last index read, boxed; None before any read
+        self._floor_index: dict[str, str] = {}
+        self._floor_expires: float | None = None
 
     def index(self) -> Mapping[int, str]:
         """Uploaded file ID -> content hash, re-read from the blob store at most every ``ttl_s``. Blocking."""
@@ -151,6 +178,62 @@ class ArtService:
             listed,
             more,
         )
+
+    def floor_index(self) -> Mapping[str, str]:
+        """Uploaded floor image name (``<uimap>-<kind>``) -> content hash, re-read at most every ``ttl_s``. Blocking."""
+        with self._lock:
+            now = self._clock()
+            if self._floor_expires is not None and now < self._floor_expires:
+                return self._floor_index
+            raw = self.blobs.get(FLOORS_INDEX_KEY)
+            parsed: dict[str, str] = {}
+            if raw is not None:
+                try:
+                    data = json.loads(raw)
+                except (ValueError, UnicodeDecodeError):
+                    data = None
+                if isinstance(data, dict):
+                    parsed = {
+                        k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, str) and _HASH.match(v)
+                    }
+            self._floor_index = parsed
+            self._floor_expires = now + self._ttl_s
+            return parsed
+
+    async def floor_listing(self) -> FloorList:
+        """Every registry floor with the images that are uploaded now, by ``UiMap`` ID."""
+        index = await run_in_threadpool(self.floor_index)
+
+        def url(ui_map_id: int, kind: str) -> str | None:
+            name = floor_name(ui_map_id, kind)
+            return f"/v1/art/floors/{name}.png?v={index[name]}" if name in index else None
+
+        return FloorList(
+            attribution=ATTRIBUTION,
+            floors=[
+                FloorArt(
+                    uimap_id=ui_map_id,
+                    name=floor.name,
+                    bounds=FloorBounds(**floor.bounds.model_dump()),
+                    minimap_url=url(ui_map_id, "minimap"),
+                    world_map_url=url(ui_map_id, "world"),
+                )
+                for ui_map_id, floor in sorted(self.floors.by_id.items())
+            ],
+        )
+
+    def floor_png(self, filename: str) -> bytes | None:
+        """The stored image for ``<uimap>-<kind>.png``: None for a bad name, a floor outside the registry, an image
+        the floors index does not name, or no blob."""
+        match = _FLOOR_FILENAME.match(filename)
+        if match is None:
+            return None
+        ui_map_id, kind = int(match.group(1)), match.group(2)
+        if self.floors.get(ui_map_id) is None or kind not in FLOOR_KINDS:
+            return None
+        if floor_name(ui_map_id, kind) not in self.floor_index():
+            return None
+        return self.blobs.get(floor_key(ui_map_id, kind))
 
     @staticmethod
     def file_url(fdid: int | None, index: Mapping[int, str]) -> str | None:
@@ -231,6 +314,45 @@ async def list_spell_icons(request: Request, response: Response) -> SpellIconLis
     """
     response.headers["Cache-Control"] = f"public, max-age={LISTING_MAX_AGE_S}"
     return await get_art(request).spell_listing()
+
+
+@router.get("/floors", response_model=FloorList)
+async def list_floor_art(request: Request, response: Response) -> FloorList:
+    """
+    The floors of the raids with encounter files, in `UiMap` order, for drawing positions: each floor's `uimap_id` (the
+    `map_id` of its position samples), `name`, world `bounds` in yards and the paths of its two images, with the
+    attribution line to show beside them. Both images are cropped to exactly `bounds`, so one placement serves either:
+    with world X = `wcl_y / 100` and world Y = `-wcl_x / 100`, a position sits `(max_y - Y) / (max_y - min_y)` of the
+    way from the left edge and `(max_x - X) / (max_x - min_x)` from the top. `minimap_url` is null until uploaded and
+    for a floor whose minimap holds no ground where people fought; draw `world_map_url` then. Public. Cacheable for an
+    hour.
+    """
+    response.headers["Cache-Control"] = f"public, max-age={LISTING_MAX_AGE_S}"
+    return await get_art(request).floor_listing()
+
+
+@router.get(
+    "/floors/{filename}",
+    response_class=Response,
+    responses={
+        200: {"content": {"image/png": {}}, "description": "The image, a PNG"},
+        404: {
+            "model": ErrorBody,
+            "description": "Not `<uimap>-minimap.png` or `<uimap>-world.png`, a floor outside the registry, or not "
+            "uploaded (art_not_found)",
+        },
+    },
+)
+def get_floor_image(filename: str, request: Request) -> Response:
+    """
+    One stitched floor image (`<uimap>-minimap.png` or `<uimap>-world.png`, as in the paths `GET /v1/art/floors`
+    lists), a PNG. Public. Served with a year-long immutable cache: the `v` hash in a listed path changes when the
+    image does.
+    """
+    data = get_art(request).floor_png(filename)
+    if data is None:
+        raise ApiError(404, "art_not_found", "No such image.")
+    return Response(content=data, media_type="image/png", headers={"Cache-Control": FILE_CACHE_CONTROL})
 
 
 @router.get(

@@ -20,6 +20,14 @@ script and the routes that serve them:
   16 hex digits of its PNG's SHA-256, e.g. ``{"524354": "3f2a9c0d1b2e4f56"}``. The upload script writes it after the
   PNGs; the routes read it to know what is stored and to version image URLs.
 
+Stitched floor images (``docs/game-art.md``, "Floor art") live beside them, not by file ID:
+
+- ``art/floors/<uimap>-minimap.png`` and ``art/floors/<uimap>-world.png`` (``floor_key``): one PNG per floor and kind,
+  both cropped to the floor's bounds. A floor whose minimap is blank has no minimap object.
+- ``art/floors/index.json`` (``FLOORS_INDEX_KEY``): a JSON object from ``"<uimap>-<kind>"`` to the first 16 hex digits
+  of that PNG's SHA-256, e.g. ``{"2610-world": "3f2a9c0d1b2e4f56"}``, written after the PNGs; only indexed images
+  are served.
+
 Retention (``jobs/retention.py``) and the bucket lifecycle rules touch only ``records/``, ``raw/`` and ``annotated/``,
 so nothing removes ``art/``.
 """
@@ -45,6 +53,19 @@ DEFAULT_ART_FILES_PATH = Path(__file__).resolve().parents[3] / "config" / "regis
 
 ART_FILES_PREFIX = "art/files/"
 ART_INDEX_KEY = "art/index.json"
+FLOORS_PREFIX = "art/floors/"
+FLOORS_INDEX_KEY = "art/floors/index.json"
+FLOOR_KINDS = ("minimap", "world")
+
+
+def floor_name(ui_map_id: int, kind: str) -> str:
+    """A floor image's name, ``<uimap>-<kind>``, as in the floors index and the image URL (before ``.png``)."""
+    return f"{ui_map_id}-{kind}"
+
+
+def floor_key(ui_map_id: int, kind: str) -> str:
+    """The blob key of a stitched floor image: ``art/floors/<uimap>-<kind>.png``."""
+    return f"{FLOORS_PREFIX}{floor_name(ui_map_id, kind)}.png"
 
 
 def file_key(fdid: int) -> str:
@@ -124,4 +145,16 @@ def load_art_files(path: Path | str = DEFAULT_ART_FILES_PATH) -> ArtFiles:
     )
 
 
-__all__ = ["ART_FILES_PREFIX", "ART_INDEX_KEY", "DEFAULT_ART_FILES_PATH", "ArtFiles", "file_key", "load_art_files"]
+__all__ = [
+    "ART_FILES_PREFIX",
+    "ART_INDEX_KEY",
+    "DEFAULT_ART_FILES_PATH",
+    "FLOORS_INDEX_KEY",
+    "FLOORS_PREFIX",
+    "FLOOR_KINDS",
+    "ArtFiles",
+    "file_key",
+    "floor_key",
+    "floor_name",
+    "load_art_files",
+]

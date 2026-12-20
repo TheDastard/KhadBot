@@ -15,7 +15,7 @@ Every model is re-exported here, so callers import from ``khadbot.api.schemas`` 
 from __future__ import annotations
 
 from khadbot.api.schemas.abilities import AbilityIcon, ReportAbilities
-from khadbot.api.schemas.art import EncounterArt, EncounterArtList, SpellIconList
+from khadbot.api.schemas.art import EncounterArt, EncounterArtList, FloorArt, FloorBounds, FloorList, SpellIconList
 from khadbot.api.schemas.budget import AllowanceView, BudgetResponse
 from khadbot.api.schemas.common import API_VERSION, Coverage, DifficultyName, ErrorBody, Outcome, RateLimitedBody
 from khadbot.api.schemas.health import Features, Health
@@ -139,6 +139,9 @@ __all__ = [
     "DispelMarker",
     "EncounterArt",
     "EncounterArtList",
+    "FloorArt",
+    "FloorBounds",
+    "FloorList",
     "EncounterList",
     "EncounterRaid",
     "EncounterSeason",

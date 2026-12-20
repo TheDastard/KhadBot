@@ -163,6 +163,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Game art uploads are manual.** Each environment's bucket is filled by running `scripts/data/upload_art.py`
   by hand (`docs/game-art.md`). A deploy step could run it, since it skips unchanged files, but it would need
   Pillow outside the `dev` group and would make a deploy reach wago.tools, so a wago outage must only warn.
+- **Minimaps of unrecorded floors are unchecked against samples.** The floors' minimaps are stitched by the documented
+  tile geometry, and only 2610 and 2632 have recorded samples to confirm it (`tests/unit/scripts/data/test_floor_art.py`);
+  the filler-grey colour in the blank rule was seen on the Venomous Abyss floors only. Check each new floor's minimap
+  against a recorded pull, and the Worldcore floors 2711 and 2713 (all black) against the in-game map.
 - **Icons cover only cooldowns, dispels and mechanics.** The art manifest takes cooldown spells, dispel spells and
   mechanic icon abilities; other report abilities draw no stored icon (Wowhead's links show theirs). More would need
   lookups driven by report data.

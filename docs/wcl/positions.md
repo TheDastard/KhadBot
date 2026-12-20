@@ -199,6 +199,38 @@ position sample with a `mapID` other than 0 lies inside its floor's bounds. The 
 `UiMap` 2610 (Ula'tek) and 2632 (Nymrissa Wavecaller); the other floors' bounds come from the client tables alone. A
 floor with several `UiMapAssignment` rows takes the one with the lowest `OrderIndex`; the rest repeat it.
 
+### Floor art
+
+`upload_art.py` also stitches every floor of the floor registry into two PNGs, both cropped to exactly the floor's
+world bounds, so one placement serves either (the formula and the tile geometry are in
+"Map coordinates and floor art" above; the code is `scripts/data/floor_art.py`):
+
+| Image | Made from | Result |
+|---|---|---|
+| World map (`art/floors/<uimap>-world.png`) | The 12 painted tiles (256 px, 3 rows of 4, row-major), joined to 1024 x 768, top-left 1002 x 668 kept | 1002 x 668, the hand-painted map |
+| Minimap (`art/floors/<uimap>-minimap.png`) | The registry's 512 px minimap tiles, each placed by its terrain row and column and cropped to the bounds (0.96 px per yard); ground with no tile is black | A top-down render of the real geometry |
+
+A position at world X = `wcl_y / 100`, world Y = `-wcl_x / 100` sits `u = (max_y - Y) / (max_y - min_y)` of the way
+from the left and `v = (max_x - X) / (max_x - min_x)` from the top of either image.
+
+**Blank rule.** A minimap pixel is empty when it is black (red, green and blue all at most 8) or the client's flat
+filler grey (109, 112, 109, give or take 2 a channel; it surrounds the Venomous Abyss arenas). A minimap is blank when
+fewer than 5 % of its pixels are not empty, and a blank minimap is not uploaded (and an earlier one drops out of the
+index), so the replay draws the world map. Today only the Worldcore floors 2711 and 2713 are blank (all black); on
+the two floors with recorded samples (2610 and 2632) the samples land on rendered ground. The rule is tested in
+`tests/unit/scripts/data/test_floor_art.py`.
+
+Floor images have their own index, `art/floors/index.json` (`"<uimap>-<kind>"` to the first 16 hex digits of the PNG's
+SHA-256), written after the PNGs; only indexed images are served, so a blank minimap or a floor whose tile failed to
+fetch is simply absent. A failed floor keeps what an earlier run stored, and the run exits 1. `--no-floors` skips the
+floors. Two public routes in `api/art.py`:
+
+- `GET /v1/art/floors`: `{floors, attribution}`, one entry per registry floor in `UiMap` order: `uimap_id`, `name`,
+  `bounds` (`min_x`, `min_y`, `max_x`, `max_y`, yards), `minimap_url` and `world_map_url`
+  (`/v1/art/floors/<uimap>-<kind>.png?v=<hash>`), each null until that image is uploaded. Cacheable for an hour.
+- `GET /v1/art/floors/<uimap>-minimap.png` and `-world.png`: the PNG with the year-long immutable cache. A floor
+  outside the registry, an image the index does not name or a malformed name is 404 `art_not_found`.
+
 ## Open questions
 
 - **Boss size.** Distances are measured from a boss's centre, and Ula'tek's size is not known, so a radius measured

@@ -5,7 +5,8 @@ The game art routes over a hand-made local blob store: the encounter listing's p
 and absent, the spell listing (manifest spells whose file is uploaded), the index re-read every five minutes and a
 missing or malformed one meaning nothing is stored, one warning per distinct index that lacks manifest files, and the
 file route's PNG, cache header and 404s (a file ID outside the manifest, one not uploaded, a malformed name). No
-request leaves the process, and no Blizzard client is built.
+request leaves the process, and no Blizzard client is built. The floors listing and floor images (registry floors only,
+only what the floors index names) are at the end.
 """
 
 from __future__ import annotations
@@ -21,8 +22,9 @@ from helpers.api.apps import build_app
 
 from khadbot.api import openapi_document
 from khadbot.api.art import ATTRIBUTION, MISSING_LISTED, ArtService, parse_index
-from khadbot.api.art_files import ART_INDEX_KEY, ArtFiles, file_key
+from khadbot.api.art_files import ART_INDEX_KEY, FLOORS_INDEX_KEY, ArtFiles, file_key, floor_key
 from khadbot.api.boss_art import BossArt
+from khadbot.api.floors import Floors, load_floors
 from khadbot.storage import LocalBlobStore
 
 PNG_PORTRAIT = b"\x89PNG portrait"
@@ -252,5 +254,106 @@ def test_no_blizzard_client_is_built(tmp_path, monkeypatch):
 
 def test_the_contract_shows_the_art_routes():
     paths = openapi_document()
-    assert all(p in paths for p in ("/v1/art/encounters", "/v1/art/files/{filename}", "/v1/art/spells"))
+    expected = ("/v1/art/encounters", "/v1/art/files/{filename}", "/v1/art/spells", "/v1/art/floors")
+    assert all(p in paths for p in (*expected, "/v1/art/floors/{filename}"))
     assert "/v1/art/portraits/{filename}" not in paths
+
+
+# ---------------------------------------------------------------------------
+# Floors
+# ---------------------------------------------------------------------------
+
+_TILES = "[" + ", ".join(str(7000 + i) for i in range(12)) + "]"
+FLOORS = {
+    2610: "{min_x: 980, min_y: -581.25, max_x: 1755, max_y: 581.25}",
+    2632: "{min_x: 4610.5, min_y: -12325, max_x: 4939.5, max_y: -11831.25}",
+}
+
+
+def _floors(tmp_path: Path) -> Floors:
+    text = "".join(
+        f"{ui}:\n  name: Floor {ui}\n  map_id: 1\n  bounds: {b}\n  world_map_tiles: {_TILES}\n  minimap_tiles: []\n"
+        for ui, b in FLOORS.items()
+    )
+    path = tmp_path / "floors.yaml"
+    path.write_text(text, encoding="utf-8")
+    return load_floors(path)
+
+
+def _floor_client(tmp_path: Path, floors: Floors | None = None) -> TestClient:
+    return TestClient(
+        build_app(data_dir=tmp_path, boss_art=REGISTRY, art_files=FILES, floors=floors or _floors(tmp_path))
+    )
+
+
+def _floor_upload(store: LocalBlobStore, images: dict[str, bytes]) -> None:
+    index = {}
+    for name, data in images.items():
+        ui, kind = name.split("-")
+        store.put(floor_key(int(ui), kind), data)
+        index[name] = "ab12cd34"
+    store.put(FLOORS_INDEX_KEY, json.dumps(index).encode())
+
+
+def test_the_floor_listing_has_bounds_and_paths_for_what_is_uploaded(tmp_path):
+    _floor_upload(
+        _store(tmp_path), {"2610-world": b"\x89PNG w", "2632-world": b"\x89PNG w2", "2632-minimap": b"\x89PNG m"}
+    )
+    response = _floor_client(tmp_path).get("/v1/art/floors")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "public, max-age=3600"
+    body = response.json()
+    assert body["attribution"] == ATTRIBUTION
+    assert [f["uimap_id"] for f in body["floors"]] == [2610, 2632]
+    first, second = body["floors"]
+    assert first == {
+        "uimap_id": 2610,
+        "name": "Floor 2610",
+        "bounds": {"min_x": 980.0, "min_y": -581.25, "max_x": 1755.0, "max_y": 581.25},
+        "minimap_url": None,  # blank minimaps are never uploaded
+        "world_map_url": "/v1/art/floors/2610-world.png?v=ab12cd34",
+    }
+    assert second["minimap_url"] == "/v1/art/floors/2632-minimap.png?v=ab12cd34"
+
+
+def test_the_floor_listing_before_any_upload_has_null_urls(tmp_path):
+    body = _floor_client(tmp_path).get("/v1/art/floors").json()
+    assert len(body["floors"]) == 2
+    assert all(f["minimap_url"] is None and f["world_map_url"] is None for f in body["floors"])
+
+
+def test_listed_floor_images_are_served_immutably(tmp_path):
+    _floor_upload(_store(tmp_path), {"2610-world": b"\x89PNG w"})
+    client = _floor_client(tmp_path)
+    response = client.get(client.get("/v1/art/floors").json()["floors"][0]["world_map_url"])
+    assert response.status_code == 200 and response.content == b"\x89PNG w"
+    assert response.headers["content-type"] == "image/png"
+    assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "2610-minimap.png",
+        "9999-world.png",
+        "2606-world.png",
+        "2610-world.jpg",
+        "2610-sky.png",
+        "2610.png",
+        "-world.png",
+    ],
+)
+def test_only_indexed_registry_floor_images_are_served(tmp_path, filename):
+    store = _store(tmp_path)
+    _floor_upload(store, {"2610-world": b"\x89PNG w"})
+    store.put(floor_key(2610, "minimap"), b"stored but not indexed")
+    store.put(floor_key(9999, "world"), b"outside the registry")
+    store.put(floor_key(2606, "world"), b"in the real registry, not this one")
+    response = _floor_client(tmp_path).get(f"/v1/art/floors/{filename}")
+    assert response.status_code == 404 and response.json()["code"] == "art_not_found"
+
+
+def test_the_shipped_floor_registry_is_listed(tmp_path):
+    client = TestClient(build_app(data_dir=tmp_path, boss_art=REGISTRY, art_files=FILES))
+    ids = [f["uimap_id"] for f in client.get("/v1/art/floors").json()["floors"]]
+    assert 2610 in ids and 2632 in ids and ids == sorted(ids)

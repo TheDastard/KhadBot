@@ -8,6 +8,12 @@ bytes match the stored object is left alone. Last it writes ``art/index.json`` (
 for every manifest file now stored, so a run cut short never indexes a file that isn't there. Stored files the
 manifest no longer names are reported, never deleted.
 
+It then stitches each floor of the floor registry (``config/registries/floors.yaml``) into two PNGs, the painted world
+map and the minimap, cropped to the floor's bounds (``scripts/data/floor_art.py``), and stores them as
+``art/floors/<uimap>-world.png`` and ``-minimap.png`` with their own index ``art/floors/index.json``. A minimap that
+is blank (the rule is in ``floor_art.py``) is not stored, and an earlier one is dropped from the index, so the replay
+falls back to the world map. A floor with a tile that failed to fetch keeps what an earlier run stored.
+
 Downloads are cached under ``KHADBOT_DATA_DIR/wago/files/<fdid>.blp`` and reused. wago.tools is asked four files at a
 time, with a retry and backoff on 429, 5xx and network errors; a file that still fails is reported and the run goes
 on. The store is the one ``wiring.blob_store()`` picks: the local data directory, or with ``KHADBOT_STORAGE=s3`` the
@@ -40,9 +46,20 @@ import httpx
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling module: wago.py
+import floor_art  # noqa: E402
 from wago import WAGO, client  # noqa: E402
 
-from khadbot.api.art_files import ART_FILES_PREFIX, ART_INDEX_KEY, file_key, load_art_files  # noqa: E402
+from khadbot.api.art_files import (  # noqa: E402
+    ART_FILES_PREFIX,
+    ART_INDEX_KEY,
+    FLOOR_KINDS,
+    FLOORS_INDEX_KEY,
+    file_key,
+    floor_key,
+    floor_name,
+    load_art_files,
+)
+from khadbot.api.floors import Floors, load_floors  # noqa: E402
 from khadbot.errors import ConfigurationError, missing_group_message  # noqa: E402
 from khadbot.storage import BlobStore  # noqa: E402
 
@@ -245,6 +262,131 @@ def upload_art(
 
 
 # ---------------------------------------------------------------------------
+# Floors
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class FloorReport:
+    """
+    What the floor pass did, by ``UiMap`` ID.
+
+    Attributes:
+        written: ``<uimap>-<kind>`` names stored (or, on a dry run, that would be).
+        unchanged: Names whose stored PNG already matched.
+        blank: Floors whose minimap was blank (not stored, not indexed).
+        failed: Floors with a tile that could not be fetched or read, with the reason.
+        index: The floors index written (empty on a dry run): name -> short hash.
+        index_written: Whether the index object changed.
+    """
+
+    written: list[str] = field(default_factory=list)
+    unchanged: list[str] = field(default_factory=list)
+    blank: list[int] = field(default_factory=list)
+    failed: dict[int, str] = field(default_factory=dict)
+    index: dict[str, str] = field(default_factory=dict)
+    index_written: bool = False
+
+
+def _png(img: Any) -> bytes:
+    out = io.BytesIO()
+    img.save(out, format="PNG")
+    return out.getvalue()
+
+
+def _floor_images(floor: Any, tile_for: Callable[[int], Any | None]) -> tuple[bytes, bytes | None]:
+    """A floor's world map PNG and its minimap PNG (None when blank). Raises ``floor_art.MissingTile``."""
+    world = floor_art.world_for(list(floor.world_map_tiles), tile_for)
+    bounds = floor.bounds.model_dump()
+    mini = floor_art.minimap_for([(t.row, t.col, t.fdid) for t in floor.minimap_tiles], bounds, tile_for)
+    return _png(world), (None if floor_art.is_blank(mini) else _png(mini))
+
+
+def upload_floors(
+    floors: Floors,
+    http: httpx.Client,
+    cache: Path,
+    blobs: BlobStore,
+    *,
+    dry_run: bool = False,
+    sleep: Callable[[float], None] = time.sleep,
+) -> FloorReport:
+    """
+    Stitch, store and index every registry floor's images.
+
+    Args:
+        floors: The floor registry.
+        http: The wago.tools client.
+        cache: The download cache folder.
+        blobs: The store to write to.
+        dry_run: Stitch, but write nothing to ``blobs``.
+        sleep: Waits between retries.
+
+    Returns:
+        What was written, left unchanged, found blank and failed. The index is written last and lists every image now
+        stored, an earlier run's included for a floor that failed this time.
+    """
+    report = FloorReport()
+    previous = _read_index(blobs)
+    index: dict[str, str] = {}
+    Image = _pillow()
+    for ui_map_id, floor in sorted(floors.by_id.items()):
+
+        def tile_for(fdid: int) -> Any | None:
+            try:
+                data = cached_file(http, fdid, cache, sleep=sleep)
+                image = Image.open(io.BytesIO(data))
+                image.load()
+                return image
+            except (FetchError, OSError, ValueError):
+                return None
+
+        try:
+            world, mini = _floor_images(floor, tile_for)
+        except floor_art.MissingTile as exc:
+            report.failed[ui_map_id] = f"tile {exc} could not be fetched or read"
+            for kind in FLOOR_KINDS:  # keep what an earlier run stored
+                name = floor_name(ui_map_id, kind)
+                if name in previous:
+                    index[name] = previous[name]
+            continue
+        if mini is None:
+            report.blank.append(ui_map_id)
+        for kind, png in (("world", world), ("minimap", mini)):
+            if png is None:
+                continue
+            key, name = floor_key(ui_map_id, kind), floor_name(ui_map_id, kind)
+            if blobs.get(key) == png:
+                report.unchanged.append(name)
+            else:
+                if not dry_run:
+                    blobs.put(key, png)
+                report.written.append(name)
+            index[name] = short_hash(png)
+    if dry_run:
+        return report
+    report.index = index
+    body = (json.dumps(index, indent=0, sort_keys=True) + "\n").encode("utf-8")
+    if blobs.get(FLOORS_INDEX_KEY) != body:
+        blobs.put(FLOORS_INDEX_KEY, body)
+        report.index_written = True
+    return report
+
+
+def _read_index(blobs: BlobStore) -> dict[str, str]:
+    raw = blobs.get(FLOORS_INDEX_KEY)
+    if raw is None:
+        return {}
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return {}
+    return (
+        {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(data, dict) else {}
+    )
+
+
+# ---------------------------------------------------------------------------
 # Command line
 # ---------------------------------------------------------------------------
 
@@ -254,6 +396,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--manifest", type=Path, help="art manifest file (default: the shipped one)")
     parser.add_argument("--cache", type=Path, help="download cache folder (default: KHADBOT_DATA_DIR/wago/files)")
     parser.add_argument("--dry-run", action="store_true", help="fetch and convert, write nothing to the store")
+    parser.add_argument("--no-floors", action="store_true", help="skip the stitched floor images")
     args = parser.parse_args(argv)
     load_dotenv()
     try:
@@ -269,6 +412,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     started = time.monotonic()
     with client() as http:
         report = upload_art(manifest.file_ids(), http, cache, wiring.blob_store(), dry_run=args.dry_run)
+        floor_report = None
+        if not args.no_floors:
+            floor_report = upload_floors(
+                load_floors(),
+                http,
+                cache,
+                wiring.blob_store(),
+                dry_run=args.dry_run,
+            )
     elapsed = time.monotonic() - started
 
     verb = "would write" if args.dry_run else "wrote"
@@ -286,7 +438,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"(drawn as fallbacks until a rerun uploads them): {', '.join(map(str, unindexed))}"
             )
     print(f"{report.bytes_stored / 1024:.0f} KB of PNGs for the manifest; {elapsed:.1f} s")
-    return 1 if report.failed else 0
+    failed = bool(report.failed)
+    if floor_report is not None:
+        print(f"floors: {verb} {len(floor_report.written)}, unchanged {len(floor_report.unchanged)}")
+        print(
+            f"  blank minimap, not stored (world map only) {len(floor_report.blank)}: "
+            f"{', '.join(map(str, floor_report.blank)) or '-'}"
+        )
+        for ui_map_id, reason in floor_report.failed.items():
+            print(f"  failed floor {ui_map_id}: {reason}")
+        failed = failed or bool(floor_report.failed)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

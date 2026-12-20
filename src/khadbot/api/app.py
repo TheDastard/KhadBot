@@ -129,10 +129,12 @@ def create_app(
     if findings is None:
         findings = wiring.local_findings_store(root)
 
+    floors = floors if floors is not None else load_floors()
     art = ArtService(
         boss_art if boss_art is not None else load_boss_art(),
         art_files if art_files is not None else load_art_files(),
         blobs,
+        floors=floors,
     )
 
     @asynccontextmanager
@@ -161,7 +163,7 @@ def create_app(
     )
     app.state.directory = reports
     app.state.art = art
-    app.state.floors = floors if floors is not None else load_floors()
+    app.state.floors = floors
     if budget is not None:
         app.state.budget = budget
     if auth is None:

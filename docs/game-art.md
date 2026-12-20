@@ -12,6 +12,7 @@ and doesn't do with them. The decision behind it is in `docs/decisions/game-data
 | Ability icon name | WCL's `ReportAbility.icon` (`GET /v1/reports/{code}/abilities`) | Anywhere that wants an icon without the script |
 | Boss portrait | The journal portrait's client file, fetched from wago.tools and served by the KhadBot API (path in `GET /v1/art/encounters`); nothing is drawn until uploaded | Pull heading (96 by 48), search results' encounter rows (48 by 24) |
 | Boss thumbnail | The client icon file of the boss's Mythic kill achievement, fetched from wago.tools and served by the KhadBot API (path in `GET /v1/art/encounters`); a neutral square without one | Rail group headers (28 px), the opening-a-pull tile (72 px); the night overview when built |
+| Floor map, minimap | The floor registry's client tiles stitched by `upload_art.py` and served by the KhadBot API (paths in `GET /v1/art/floors`); the world map where the minimap is blank | The positions replay's backdrop |
 | Raid image, class icon | Not drawn; class colours on player names. Blizzard's Game Data API has both (below) | Nowhere |
 | Faction mark | Drawn by KhadBot | Guild results |
 | Logo | KhadBot's own asset | Header |
@@ -295,8 +296,7 @@ encounter files, its world bounds, the 12 file IDs of its world map art and the 
 the bounds ([wcl/positions.md](wcl/positions.md), "Map coordinates and floor art"). `khadbot.api.floors.load_floors`
 loads it, the API app loads it at startup, and a floor without bounds or a minimap tile outside them fails the load.
 Floors are found by the raid's name; Nymrissa Wavecaller's floor, "The Tidebound Grotto" (`UiMap` 2632), has another
-name and is listed by ID in the script. The converted images are uploaded like the rest (`upload_art.py`) once the
-replay needs them.
+name and is listed by ID in the script. `upload_art.py` stitches the floors' images ([Floor art](wcl/positions.md#floor-art)).
 
 ### Source
 

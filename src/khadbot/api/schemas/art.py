@@ -4,6 +4,8 @@ api/schemas/art.py
 ``GET /v1/art/encounters``: each raid boss's art, as the web app draws it (a journal portrait and a kill-achievement
 thumbnail) and the attribution line that goes with it. ``GET /v1/art/spells``: the icon paths of the cooldown spells,
 the dispel spells and the mechanic icon abilities. Every image is a PNG served by ``GET /v1/art/files/{filename}``.
+``GET /v1/art/floors``: the floors of the raids, each with its world bounds and the paths of its stitched images
+(``GET /v1/art/floors/{filename}``).
 """
 
 from __future__ import annotations
@@ -45,3 +47,44 @@ class SpellIconList(BaseModel):
         description="Path on this API's own origin of each spell's icon (a 64 by 64 PNG), ending in `?v=` and a hash "
         "of the image, by the game's spell ID. A spell whose icon is not uploaded is left out."
     )
+
+
+class FloorBounds(BaseModel):
+    """A floor's world rectangle in yards. World X is north and world Y is west."""
+
+    min_x: float
+    min_y: float
+    max_x: float
+    max_y: float
+
+
+class FloorArt(BaseModel):
+    """
+    One floor of a raid (a `UiMap`, the `map_id` of its position samples) and the images drawn under its positions.
+
+    Both images cover exactly `bounds`, so one placement serves either: with world X = `wcl_y / 100` and world Y =
+    `-wcl_x / 100`, `u = (max_y - Y) / (max_y - min_y)` is the fraction from the left edge and
+    `v = (max_x - X) / (max_x - min_x)` the fraction from the top.
+    """
+
+    uimap_id: int = Field(description="The floor's `UiMap` ID, the `map_id` of position samples on it")
+    name: str = Field(description="The floor's name as the game client spells it (several floors can share one)")
+    bounds: FloorBounds
+    minimap_url: str | None = Field(
+        default=None,
+        description="Path on this API's own origin of the floor's minimap, a top-down render of the real geometry, "
+        "ending in `?v=` and a hash of the image. Null when it is not uploaded or is blank (nothing drawn where "
+        "the floor is); draw `world_map_url` then.",
+    )
+    world_map_url: str | None = Field(
+        default=None,
+        description="Path on this API's own origin of the floor's hand-painted world map (a 1002 by 668 PNG), ending "
+        "in `?v=` and a hash of the image. Null when it is not uploaded.",
+    )
+
+
+class FloorList(BaseModel):
+    """Every floor of the raids with encounter files, in `UiMap` order."""
+
+    attribution: str = Field(description="The line to show wherever this art is drawn, naming Blizzard as its source")
+    floors: list[FloorArt]

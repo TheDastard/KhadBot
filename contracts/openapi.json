@@ -2222,6 +2222,107 @@
         "title": "FirstDeath",
         "type": "object"
       },
+      "FloorArt": {
+        "description": "One floor of a raid (a `UiMap`, the `map_id` of its position samples) and the images drawn under its positions.\n\nBoth images cover exactly `bounds`, so one placement serves either: with world X = `wcl_y / 100` and world Y =\n`-wcl_x / 100`, `u = (max_y - Y) / (max_y - min_y)` is the fraction from the left edge and\n`v = (max_x - X) / (max_x - min_x)` the fraction from the top.",
+        "properties": {
+          "bounds": {
+            "$ref": "#/components/schemas/FloorBounds"
+          },
+          "minimap_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Path on this API's own origin of the floor's minimap, a top-down render of the real geometry, ending in `?v=` and a hash of the image. Null when it is not uploaded or is blank (nothing drawn where the floor is); draw `world_map_url` then.",
+            "title": "Minimap Url"
+          },
+          "name": {
+            "description": "The floor's name as the game client spells it (several floors can share one)",
+            "title": "Name",
+            "type": "string"
+          },
+          "uimap_id": {
+            "description": "The floor's `UiMap` ID, the `map_id` of position samples on it",
+            "title": "Uimap Id",
+            "type": "integer"
+          },
+          "world_map_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Path on this API's own origin of the floor's hand-painted world map (a 1002 by 668 PNG), ending in `?v=` and a hash of the image. Null when it is not uploaded.",
+            "title": "World Map Url"
+          }
+        },
+        "required": [
+          "uimap_id",
+          "name",
+          "bounds"
+        ],
+        "title": "FloorArt",
+        "type": "object"
+      },
+      "FloorBounds": {
+        "description": "A floor's world rectangle in yards. World X is north and world Y is west.",
+        "properties": {
+          "max_x": {
+            "title": "Max X",
+            "type": "number"
+          },
+          "max_y": {
+            "title": "Max Y",
+            "type": "number"
+          },
+          "min_x": {
+            "title": "Min X",
+            "type": "number"
+          },
+          "min_y": {
+            "title": "Min Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "min_x",
+          "min_y",
+          "max_x",
+          "max_y"
+        ],
+        "title": "FloorBounds",
+        "type": "object"
+      },
+      "FloorList": {
+        "description": "Every floor of the raids with encounter files, in `UiMap` order.",
+        "properties": {
+          "attribution": {
+            "description": "The line to show wherever this art is drawn, naming Blizzard as its source",
+            "title": "Attribution",
+            "type": "string"
+          },
+          "floors": {
+            "items": {
+              "$ref": "#/components/schemas/FloorArt"
+            },
+            "title": "Floors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "attribution",
+          "floors"
+        ],
+        "title": "FloorList",
+        "type": "object"
+      },
       "FriendlyDamage": {
         "description": "Damage players took from their own side: friendly-damage registry abilities (whatever the source) and any\nother friendly-source damage the encounter file doesn't name. None of it counts toward the unregistered share.",
         "properties": {
@@ -6434,6 +6535,87 @@
           }
         },
         "summary": "Get Art File",
+        "tags": [
+          "art"
+        ]
+      }
+    },
+    "/v1/art/floors": {
+      "get": {
+        "description": "The floors of the raids with encounter files, in `UiMap` order, for drawing positions: each floor's `uimap_id` (the\n`map_id` of its position samples), `name`, world `bounds` in yards and the paths of its two images, with the\nattribution line to show beside them. Both images are cropped to exactly `bounds`, so one placement serves either:\nwith world X = `wcl_y / 100` and world Y = `-wcl_x / 100`, a position sits `(max_y - Y) / (max_y - min_y)` of the\nway from the left edge and `(max_x - X) / (max_x - min_x)` from the top. `minimap_url` is null until uploaded and\nfor a floor whose minimap holds no ground where people fought; draw `world_map_url` then. Public. Cacheable for an\nhour.",
+        "operationId": "list_floor_art_v1_art_floors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FloorList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path parameter (bad_request)"
+          }
+        },
+        "summary": "List Floor Art",
+        "tags": [
+          "art"
+        ]
+      }
+    },
+    "/v1/art/floors/{filename}": {
+      "get": {
+        "description": "One stitched floor image (`<uimap>-minimap.png` or `<uimap>-world.png`, as in the paths `GET /v1/art/floors`\nlists), a PNG. Public. Served with a year-long immutable cache: the `v` hash in a listed path changes when the\nimage does.",
+        "operationId": "get_floor_image_v1_art_floors__filename__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "title": "Filename",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {}
+            },
+            "description": "The image, a PNG"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not `<uimap>-minimap.png` or `<uimap>-world.png`, a floor outside the registry, or not uploaded (art_not_found)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path parameter (bad_request)"
+          }
+        },
+        "summary": "Get Floor Image",
         "tags": [
           "art"
         ]

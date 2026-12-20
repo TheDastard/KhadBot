@@ -197,14 +197,14 @@ def test_main_exit_codes(tmp_path: Path, monkeypatch, capsys) -> None:
     wago = FakeWago({11: _blp((255, 0, 0, 255)), 22: _blp((0, 255, 0, 255))})
     monkeypatch.setattr(upload, "client", wago.client)
 
-    assert upload.main(["--manifest", str(manifest)]) == 0
+    assert upload.main(["--manifest", str(manifest), "--no-floors"]) == 0
     stored = tmp_path / "main_data" / "art"
     assert (stored / "files" / "11.png").is_file() and (stored / "index.json").is_file()
     assert (tmp_path / "main_data" / "wago" / "files" / "22.blp").is_file()
     assert "wrote 2, unchanged 0, failed 0" in capsys.readouterr().out
 
     manifest.write_text("portraits: {1: 11}\nachievements: {}\nspells: {3: 44}\n", encoding="utf-8")
-    assert upload.main(["--manifest", str(manifest)]) == 1
+    assert upload.main(["--manifest", str(manifest), "--no-floors"]) == 1
     out = capsys.readouterr().out
     assert "failed 44: fetch failed: HTTP 404" in out and "art/files/22.png" in out  # 22 is now stale
     assert (
@@ -214,3 +214,82 @@ def test_main_exit_codes(tmp_path: Path, monkeypatch, capsys) -> None:
 
     manifest.write_text("portraits: []\n", encoding="utf-8")
     assert upload.main(["--manifest", str(manifest)]) == 2
+
+
+# ---------------------------------------------------------------------------
+# Floors
+# ---------------------------------------------------------------------------
+
+WORLD_IDS = list(range(100, 112))
+
+
+def _floors(tmp_path: Path, extra: str = ""):
+    from khadbot.api.floors import load_floors
+
+    body = "\n".join(
+        f"""{ui}:
+  name: Test floor {ui}
+  map_id: 1
+  bounds: {{min_x: 0, min_y: 0, max_x: 533.3333333, max_y: 533.3333333}}
+  world_map_tiles: {[w + (ui - 7001) * 100 for w in WORLD_IDS]}
+  minimap_tiles:
+    - {{row: 31, col: 31, fdid: {ui}}}
+"""
+        for ui in (7001, 7002)
+    )
+    path = tmp_path / "floors.yaml"
+    path.write_text(body + extra, encoding="utf-8")
+    return load_floors(path)
+
+
+def _floor_files(minimap_colour: dict[int, tuple[int, int, int, int]]) -> dict[int, bytes]:
+    files: dict[int, bytes] = {}
+    for ui, colour in minimap_colour.items():
+        files[ui] = _blp(colour, (512, 512))
+        for w in WORLD_IDS:
+            files[w + (ui - 7001) * 100] = _blp((90, 120, 30, 255), (256, 256))
+    return files
+
+
+def _upload_floors(wago: FakeWago, cache: Path, blobs, floors, **kwargs):
+    with wago.client() as http:
+        return upload.upload_floors(floors, http, cache, blobs, sleep=lambda _s: None, **kwargs)
+
+
+def test_floors_are_stitched_stored_and_indexed_and_a_blank_minimap_is_skipped(blobs, cache, tmp_path) -> None:
+    wago = FakeWago(_floor_files({7001: (200, 40, 40, 255), 7002: (0, 0, 0, 255)}))
+    report = _upload_floors(wago, cache, blobs, _floors(tmp_path))
+
+    assert report.blank == [7002] and report.failed == {}
+    assert sorted(report.written) == ["7001-minimap", "7001-world", "7002-world"]
+    world = Image.open(io.BytesIO(blobs.get("art/floors/7001-world.png") or b""))
+    mini = Image.open(io.BytesIO(blobs.get("art/floors/7001-minimap.png") or b""))
+    assert world.size == (1002, 668) and mini.size == (512, 512)
+    assert blobs.get("art/floors/7002-minimap.png") is None
+    index = json.loads(blobs.get("art/floors/index.json") or b"{}")
+    assert set(index) == {"7001-minimap", "7001-world", "7002-world"}
+    assert index["7001-world"] == hashlib.sha256(blobs.get("art/floors/7001-world.png") or b"").hexdigest()[:16]
+    assert blobs.puts[-1] == "art/floors/index.json"
+
+    again = _upload_floors(wago, cache, blobs, _floors(tmp_path))
+    assert again.written == [] and not again.index_written
+
+
+def test_a_floor_whose_tile_fails_keeps_what_an_earlier_run_stored(blobs, cache, tmp_path) -> None:
+    files = _floor_files({7001: (200, 40, 40, 255), 7002: (200, 40, 40, 255)})
+    floors = _floors(tmp_path)
+    _upload_floors(FakeWago(files), cache, blobs, floors)
+    before = json.loads(blobs.get("art/floors/index.json") or b"{}")
+    assert "7002-minimap" in before
+
+    (cache / "7002.blp").unlink()  # the minimap tile has to be fetched again, and wago.tools has lost it
+    del files[7002]
+    report = _upload_floors(FakeWago(files), cache, blobs, floors)
+    assert list(report.failed) == [7002]
+    assert json.loads(blobs.get("art/floors/index.json") or b"{}") == before
+
+
+def test_a_dry_run_stores_no_floor_image(blobs, cache, tmp_path) -> None:
+    wago = FakeWago(_floor_files({7001: (200, 40, 40, 255), 7002: (200, 40, 40, 255)}))
+    report = _upload_floors(wago, cache, blobs, _floors(tmp_path), dry_run=True)
+    assert report.written and blobs.puts == []
