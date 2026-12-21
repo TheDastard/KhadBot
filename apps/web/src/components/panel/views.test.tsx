@@ -273,6 +273,27 @@ describe("MechanicView strip", () => {
     expect([params.get("c"), params.get("f")]).toEqual(["1", null]);
     expect(document.querySelector('tr[data-cluster="1"]')!.getAttribute("aria-current")).toBe("true");
   });
+
+  it("is one tab stop, at the focused tick, and the arrow keys walk the ticks in time order", () => {
+    window.history.replaceState(null, "", `/r/A/p/1?ref=${encodeURIComponent(MECH.ref)}&f=1`);
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    const ticks = within(screen.getByRole("group", { name: "Where on the pull" })).getAllByRole("button");
+    expect(ticks.filter((t) => t.tabIndex === 0).map((t) => t.dataset.tick)).toEqual(["f1"]);
+    const walk = (key: string) => {
+      fireEvent.keyDown(document.activeElement!, { key });
+      return (document.activeElement as HTMLElement).dataset.tick;
+    };
+    ticks.find((t) => t.dataset.tick === "f1")!.focus();
+    expect([walk("ArrowRight"), walk("ArrowRight"), walk("ArrowRight"), walk("ArrowLeft"), walk("Home"), walk("End")]).toEqual(
+      ["f2", "c2", "c2", "f2", "c1", "c2"],
+    );
+  });
+
+  it("puts the first tick in time in the tab order when none is focused", () => {
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    const ticks = within(screen.getByRole("group", { name: "Where on the pull" })).getAllByRole("button");
+    expect(ticks.filter((t) => t.tabIndex === 0).map((t) => t.dataset.tick)).toEqual(["c1"]);
+  });
 });
 
 describe("MechanicView opened at a cluster", () => {
