@@ -179,10 +179,11 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   Worldcore boss is fought on a floor named differently from the raid (the Venomous Abyss's first boss is:
   `EXTRA_FLOORS` in `scripts/data/build_art_manifest.py`).
 
-- **Replay gaps** (`apps/web/src/components/replay/`): no role source, so no T or H tags (WEB-61; the dashboard knows no
-  roles; candidates are the report's player specs or the aggro holders); enemy casts are drawn only for failures on
-  cast rows, since the timeline carries no list of every enemy cast; the Beside layout and its switch aren't built
-  (`layout.tsx`); the floor's image loads without CORS, so a canvas with art can't be read back by tests.
+- **Replay gaps** (`apps/web/src/components/replay/`): enemy casts are drawn only for failures on cast rows, since the
+  timeline carries no list of every enemy cast; the Beside layout and its switch aren't built (`layout.tsx`); the
+  floor's image loads without CORS, so a canvas with art can't be read back by tests; the raid frames show encounter
+  debuffs only (WEB-66): revisit whether a player's own auras (defensives, externals) belong on them, which needs the
+  positions route to send them; the frames aren't in raid groups, which the log doesn't carry.
 - **Replay moments** (`apps/web/src/components/replay/`, WEB-62 to WEB-65): under `nearest_carrier` blame the line
   starts at the failed hit's own row, since the marker doesn't carry the occurrence's victim's sample when the victim
   is another player; under a range rule the measured other end isn't in the marker, so no line is drawn; an evidence

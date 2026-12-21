@@ -13,7 +13,7 @@ import { artRect, gridStepYd, scaleBarYd, type Bounds, type FloorSource, type Vi
 import { lensAlpha } from "./lenses";
 import { castRadius, type ActiveMark } from "./marks";
 import type { Layers } from "./settings";
-import { npcAt, npcOpacity, playerAt, healthAt, trailAt, type Unit, type UnitAt } from "./tracks";
+import { npcAt, npcOpacity, playerAt, healthAt, roleTag, trailAt, type Unit, type UnitAt } from "./tracks";
 
 export interface Palette {
   bg: string;
@@ -367,8 +367,24 @@ export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
     if (layers.names || isFollowed || at.dead || (o.keeps?.has(pl.unit.key) ?? false)) {
       label(ctx, at.dead ? `${pl.unit.name} · dead` : pl.unit.name, sx, sy + FOLLOW_R + 9, at.dead ? p.mut : p.ink, p);
     }
+    const tag = at.dead ? null : roleTag(pl.unit.role);
+    if (tag) roleBadge(ctx, tag, sx + RING_R + 1, sy - RING_R - 1, p);
     ctx.globalAlpha = 1;
   }
+}
+
+/** A tank's or healer's T or H at the dot's upper right: the role as text, never as colour (WEB-61). */
+function roleBadge(ctx: CanvasRenderingContext2D, tag: string, x: number, y: number, p: Palette) {
+  ctx.font = "600 9px 'IBM Plex Mono', monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = p.bg;
+  ctx.fillRect(x - 5, y - 6, 10, 12);
+  ctx.strokeStyle = p.line;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - 5, y - 6, 10, 12);
+  ctx.fillStyle = p.ink;
+  ctx.fillText(tag, x, y + 0.5);
 }
 
 // ---------------------------------------------------------------------------

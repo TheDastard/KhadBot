@@ -9,6 +9,8 @@ import {
   npcAt,
   npcOpacity,
   playerAt,
+  roleName,
+  roleTag,
   trailAt,
   type PullPositionsData,
   type Track,
@@ -140,7 +142,7 @@ describe("buildUnits", () => {
     uimap_ids: [1],
     actors: [
       { id: 2, instance: null, name: "Zed", kind: "player", class_name: "Mage" },
-      { id: 1, instance: null, name: "Ann", kind: "player", class_name: "Priest" },
+      { id: 1, instance: null, name: "Ann", kind: "player", class_name: "Priest", role: "healer" },
       { id: 9, instance: 2, name: "Add", kind: "npc", class_name: null },
       { id: 9, instance: 1, name: "Add", kind: "npc", class_name: null },
     ],
@@ -160,5 +162,17 @@ describe("buildUnits", () => {
     expect(units[0]!.health.pct).toEqual([80]);
     expect(units[0]!.deaths).toEqual([500]);
     expect(units[2]!.deaths).toEqual([]);
+  });
+
+  it("carries a player's role from the route, none without one", () => {
+    const units = buildUnits(data);
+    expect(units.map((u) => u.role)).toEqual(["healer", null, null, null]);
+  });
+});
+
+describe("roles", () => {
+  it("tags tanks and healers only, and names every role", () => {
+    expect([roleTag("tank"), roleTag("healer"), roleTag("damage"), roleTag(null), roleTag(undefined)]).toEqual(["T", "H", null, null, null]);
+    expect([roleName("tank"), roleName("healer"), roleName("damage"), roleName(null)]).toEqual(["Tank", "Healer", "Damage", null]);
   });
 });

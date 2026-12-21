@@ -44,6 +44,7 @@ import { MomentCard } from "./moment-card";
 import { isPositionsUnavailable, useFloorList, usePullPositions } from "./queries";
 import { momentOf } from "./selection";
 import { useReplayLayers } from "./settings";
+import { RaidFrames } from "./raid-frames";
 import { ReplaySidePanel } from "./side-panel";
 import { ReplayStage } from "./stage";
 import { buildUnits, deathAt, playerAt, type PullPositionsData, type Unit } from "./tracks";
@@ -361,9 +362,16 @@ function ReplayBody({
           filter={filter}
           onFilter={setFilter}
           onMoment={goToMoment}
-          players={players}
-          followKey={followKey}
-          onFollow={follow}
+          raid={
+            <RaidFrames
+              positions={positions}
+              players={players}
+              followKey={followKey}
+              onFollow={follow}
+              mechanicName={names.mechanic}
+              mechanicOfAbility={names.mechanicCount ? names.mechanicOfAbility : null}
+            />
+          }
           layers={layers}
           onToggleLayer={toggle}
           selectedMomentId={selectedMoment?.id ?? null}

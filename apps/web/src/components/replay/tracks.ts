@@ -16,6 +16,17 @@
 import type { ApiGet } from "@khadbot/api-client";
 
 export type PullPositionsData = ApiGet<"/v1/reports/{code}/pulls/{fight}/positions">;
+export type Role = NonNullable<PullPositionsData["actors"][number]["role"]>;
+
+/** A role's text tag: T for a tank, H for a healer, none for damage or no role (WEB-61: never colour alone). */
+export function roleTag(role: Role | null | undefined): "T" | "H" | null {
+  return role === "tank" ? "T" : role === "healer" ? "H" : null;
+}
+
+/** A role's word, for accessible names: "Tank", "Healer", "Damage", or null without one. */
+export function roleName(role: Role | null | undefined): string | null {
+  return role === "tank" ? "Tank" : role === "healer" ? "Healer" : role === "damage" ? "Damage" : null;
+}
 
 /** Players interpolate only between samples at most this far apart; past it the dot holds and dims. */
 export const MAX_GAP_MS = 1500;
@@ -43,6 +54,8 @@ export interface Unit {
   name: string;
   kind: "player" | "npc";
   className: string | null;
+  /** A player's role from their spec in the pull (the positions route); null or absent without one. */
+  role?: Role | null;
   track: Track;
   /** Health in percent at its sample times (at most one a second); empty without a series. */
   health: { t_ms: readonly number[]; pct: readonly number[] };
@@ -234,6 +247,7 @@ export function buildUnits(data: PullPositionsData, deaths: readonly { name: str
       name: actor.name,
       kind: actor.kind,
       className: actor.class_name,
+      role: actor.kind === "player" ? (actor.role ?? null) : null,
       track,
       health: h ? { t_ms: h.t_ms, pct: h.pct } : { t_ms: [], pct: [] },
       deaths: actor.kind === "player" ? [...(deathsByName.get(actor.name) ?? [])].sort((a, b) => a - b) : [],

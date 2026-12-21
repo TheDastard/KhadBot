@@ -1,0 +1,305 @@
+// apps/web/src/components/replay/raid-frames.tsx
+//
+// The replay's Raid tab: one frame per player at the playhead, styled after the game's default raid frames. A frame
+// is the player's health filled in their class colour, their name, "Dead" once dead, a T or H tag for a tank or a
+// healer (their spec's role, from the positions route; damage dealers get none), and their encounter debuffs at the
+// playhead (debuffs.ts): the newest three with stacks and time left, then "+n". Only encounter debuffs are ever
+// shown; a player's buffs and other debuffs never are (the route doesn't send them). A debuff's icon comes from
+// `GET /v1/art/spells`, its two-letter stand-in without one.
+//
+// The log carries no raid groups, so the frames run in role order (tanks, healers, then the rest), by name, as many to
+// a row as fit. Clicking a frame follows that player (`?follow`); a card under the frames
+// lists the followed player's encounter debuffs, and a key under it names every encounter debuff the pull has and
+// says that player auras are hidden. Every frame's accessible name gives the name, role, health and debuffs.
+// Re-renders at most four times a second (`usePlayhead(250)`).
+
+"use client";
+
+import { useMemo } from "react";
+
+import { useSpellIconUrls, useImageFailed } from "@/components/shared/boss-art";
+import { classTextClass } from "@/lib/classes";
+import { formatClock } from "@/lib/format";
+import { usePlayhead } from "@/lib/playhead";
+import { cn } from "@/lib/utils";
+
+import {
+  debuffAbbr,
+  debuffKey,
+  debuffsAt,
+  debuffsByActor,
+  formatLeft,
+  frameDebuffs,
+  type ActiveDebuff,
+} from "./debuffs";
+import { healthAt, playerAt, roleName, roleTag, type PullPositionsData, type Unit } from "./tracks";
+
+const CLASS_FILL: Record<string, string> = {
+  DeathKnight: "bg-cls-deathknight",
+  DemonHunter: "bg-cls-demonhunter",
+  Druid: "bg-cls-druid",
+  Evoker: "bg-cls-evoker",
+  Hunter: "bg-cls-hunter",
+  Mage: "bg-cls-mage",
+  Monk: "bg-cls-monk",
+  Paladin: "bg-cls-paladin",
+  Priest: "bg-cls-priest",
+  Rogue: "bg-cls-rogue",
+  Shaman: "bg-cls-shaman",
+  Warlock: "bg-cls-warlock",
+  Warrior: "bg-cls-warrior",
+};
+
+const ROLE_ORDER = { tank: 0, healer: 1, damage: 2 } as const;
+/** Text over the class fill: white on a dark pill, so it reads on every class colour in both themes. */
+const ON_FILL = "rounded-[2px] bg-art-track text-on-art";
+
+export interface RaidFramesProps {
+  positions: Pick<PullPositionsData, "debuffs">;
+  players: readonly Unit[];
+  followKey: string | null;
+  onFollow: (unit: Unit) => void;
+  /** A mechanic's display name. */
+  mechanicName: (id: string) => string;
+  /** The mechanic an ability belongs to in the encounter's names lookup; null while the lookup is unknown or empty. */
+  mechanicOfAbility: ((abilityId: number) => string | null) | null;
+}
+
+/** "DeathKnight" -> "Death Knight". */
+export function className(name: string | null): string | null {
+  return name ? name.replace(/([a-z])([A-Z])/g, "$1 $2") : null;
+}
+
+/** The frames' order: tanks, healers, the rest, then by name. */
+export function frameOrder(players: readonly Unit[]): Unit[] {
+  const rank = (u: Unit) => (u.role ? ROLE_ORDER[u.role] : 3);
+  return [...players].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+}
+
+/** One debuff in words: "Curse, 2 stacks, 12.4 s left". */
+export function debuffWords(d: ActiveDebuff, name: string): string {
+  return [name, d.stacks > 1 ? `${d.stacks} stacks` : null, formatLeft(d.leftMs)].filter(Boolean).join(", ");
+}
+
+/** A frame's accessible name: name, role, health or "dead", then its debuffs. */
+export function frameLabel(
+  unit: Pick<Unit, "name" | "role">,
+  state: { seen: boolean; dead: boolean; health: number | null },
+  debuffs: readonly ActiveDebuff[],
+  mechanicName: (id: string) => string,
+): string {
+  const parts = [unit.name];
+  const role = roleName(unit.role);
+  if (role) parts.push(role);
+  if (state.dead) parts.push("dead");
+  else if (!state.seen) parts.push("not seen yet");
+  else parts.push(state.health === null ? "health unknown" : `${Math.round(state.health)}% health`);
+  if (!state.dead) {
+    parts.push(
+      debuffs.length
+        ? debuffs.map((d) => debuffWords(d, mechanicName(d.mechanicId))).join("; ")
+        : "no encounter debuffs",
+    );
+  }
+  return parts.join(", ");
+}
+
+export function RaidFrames({ positions, players, followKey, onFollow, mechanicName, mechanicOfAbility }: RaidFramesProps) {
+  const ms = usePlayhead(250) ?? 0;
+  const byActor = useMemo(() => debuffsByActor(positions), [positions]);
+  const ordered = useMemo(() => frameOrder(players), [players]);
+  const key = useMemo(() => debuffKey(positions, mechanicOfAbility), [positions, mechanicOfAbility]);
+  const frames = ordered.map((u) => {
+    const at = playerAt(u, ms);
+    const dead = at?.dead ?? false;
+    const health = dead ? 0 : healthAt(u, ms);
+    const active = debuffsAt(byActor.get(u.actorId) ?? [], ms, { dead, mechanicOfAbility });
+    return { unit: u, seen: at !== null, dead, health, active };
+  });
+  const followed = frames.find((f) => f.unit.key === followKey) ?? null;
+  return (
+    <div className="flex flex-col pb-3" data-testid="raid-frames">
+      <p className="m-0 px-3 pt-2.5 pb-2 text-xs text-mut">
+        Raid frames at {formatClock(ms)}. Click a frame to follow that player.
+      </p>
+      <ul
+        aria-label="Raid frames"
+        data-testid="replay-roster"
+        className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-1 px-3 pb-1"
+      >
+        {frames.map((f) => (
+          <li key={f.unit.key} className="min-w-0">
+            <Frame {...f} on={followKey === f.unit.key} onFollow={onFollow} mechanicName={mechanicName} />
+          </li>
+        ))}
+      </ul>
+      {followed && <FollowedCard {...followed} ms={ms} mechanicName={mechanicName} />}
+      <div className="mx-3 mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-mut" data-testid="debuff-key">
+        {key.map((k) => (
+          <span key={k.mechanicId} className="inline-flex items-center gap-1.5">
+            <DebuffIcon abilityId={k.abilityId} name={mechanicName(k.mechanicId)} />
+            {mechanicName(k.mechanicId)}
+          </span>
+        ))}
+        <span className="basis-full">
+          {key.length ? "" : "No encounter debuffs on this pull. "}
+          Encounter debuffs only. Player buffs and other debuffs are hidden in this view.
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Frame({
+  unit,
+  seen,
+  dead,
+  health,
+  active,
+  on,
+  onFollow,
+  mechanicName,
+}: {
+  unit: Unit;
+  seen: boolean;
+  dead: boolean;
+  health: number | null;
+  active: ActiveDebuff[];
+  on: boolean;
+  onFollow: (unit: Unit) => void;
+  mechanicName: (id: string) => string;
+}) {
+  const tag = roleTag(unit.role);
+  const { shown, more } = frameDebuffs(active);
+  const fill = dead || !seen ? 0 : Math.max(0, Math.min(100, health ?? 100));
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={() => onFollow(unit)}
+      data-actor={unit.actorId}
+      data-dead={dead || undefined}
+      data-debuffs={active.length}
+      className={cn(
+        "relative block h-[50px] w-full cursor-pointer overflow-hidden rounded-[2px] border border-line bg-s3 text-left",
+        on && "outline-2 outline-offset-1 outline-acc",
+      )}
+    >
+      {/* The accessible name, in words; what's drawn below is hidden from assistive tech. */}
+      <span className="sr-only" data-frame-label>
+        {frameLabel(unit, { seen, dead, health }, active, mechanicName)}
+      </span>
+      <span
+        aria-hidden
+        className={cn("absolute inset-y-0 left-0", CLASS_FILL[unit.className ?? ""] ?? "bg-mut", !seen && "opacity-40")}
+        style={{ width: `${fill}%` }}
+      />
+      <span aria-hidden className="absolute top-1 right-1 left-1 flex">
+        <span className={cn("max-w-full truncate px-1 text-xs leading-4 font-semibold", ON_FILL)}>{unit.name}</span>
+      </span>
+      {dead && (
+        <span aria-hidden className="absolute top-[24px] left-1.5 text-[11px] font-medium text-mut">
+          Dead
+        </span>
+      )}
+      {tag && (
+        <span aria-hidden className={cn("absolute bottom-1 left-1 px-[3px] font-mono text-[9px] leading-3", ON_FILL)} data-role-tag={tag}>
+          {tag}
+        </span>
+      )}
+      {shown.length > 0 && (
+        <span aria-hidden className="absolute right-[3px] bottom-[3px] flex gap-0.5">
+          {shown.map((d, i) => (
+            <DebuffIcon
+              key={`${d.abilityId}:${d.startMs}:${i}`}
+              abilityId={d.abilityId}
+              name={mechanicName(d.mechanicId)}
+              stacks={d.stacks}
+              title={`${mechanicName(d.mechanicId)}${d.stacks > 1 ? ` ×${d.stacks}` : ""} · ${formatLeft(d.leftMs)}`}
+            />
+          ))}
+          {more > 0 && <span className={cn("self-end px-0.5 font-mono text-[9px] leading-3", ON_FILL)}>+{more}</span>}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function FollowedCard({
+  unit,
+  dead,
+  seen,
+  health,
+  active,
+  ms,
+  mechanicName,
+}: {
+  unit: Unit;
+  dead: boolean;
+  seen: boolean;
+  health: number | null;
+  active: ActiveDebuff[];
+  ms: number;
+  mechanicName: (id: string) => string;
+}) {
+  const meta = [className(unit.className), roleName(unit.role)].filter(Boolean).join(" · ");
+  return (
+    <section
+      aria-label={`${unit.name}'s encounter debuffs`}
+      className="mx-3 mt-3 flex flex-col gap-1.5 rounded-sm border border-line bg-s2 px-3 py-2.5"
+      data-testid="followed-card"
+    >
+      <div className="flex items-baseline gap-2">
+        <span className={cn("font-semibold", classTextClass(unit.className))}>{unit.name}</span>
+        {meta && <span className="text-xs text-mut">{meta}</span>}
+        <span className="ml-auto font-mono text-xs">
+          {dead ? "Dead" : !seen ? "Not seen yet" : health === null ? "—" : `${Math.round(health)}%`}
+        </span>
+      </div>
+      {active.length === 0 ? (
+        <span className="text-xs text-mut">
+          {dead ? "Dead: no debuffs" : `No encounter debuffs at ${formatClock(ms)}`}
+        </span>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {active.map((d, i) => (
+            <li key={`${d.abilityId}:${d.startMs}:${i}`} className="flex items-center gap-2 text-[13px]">
+              <DebuffIcon abilityId={d.abilityId} name={mechanicName(d.mechanicId)} />
+              <span>{mechanicName(d.mechanicId)}</span>
+              <span className="ml-auto font-mono text-xs text-mut">
+                {d.stacks > 1 ? `${d.stacks} stacks · ` : ""}
+                {formatLeft(d.leftMs)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** A debuff's 17 px icon, or its two letters on the neutral square without one, with its stack count when over 1. */
+function DebuffIcon({ abilityId, name, stacks = 1, title }: { abilityId: number; name: string; stacks?: number; title?: string }) {
+  const icons = useSpellIconUrls();
+  const src = icons?.[String(abilityId)];
+  const [failed, onError] = useImageFailed(src);
+  const drawn = !!src && !failed;
+  return (
+    <span
+      title={title}
+      data-icon-ability-id={abilityId}
+      data-art={drawn ? "image" : "fallback"}
+      className="relative inline-flex size-[17px] shrink-0 items-center justify-center overflow-visible rounded-[2px] border border-line bg-bg font-mono text-[8.5px] leading-none font-semibold text-ink"
+    >
+      {drawn ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" width={15} height={15} onError={onError} className="block size-[15px]" />
+      ) : (
+        debuffAbbr(name)
+      )}
+      {stacks > 1 && (
+        <b className={cn("absolute -right-1 -bottom-1 px-px font-mono text-[9px] leading-[10px] font-bold", ON_FILL)}>{stacks}</b>
+      )}
+    </span>
+  );
+}

@@ -4,7 +4,8 @@
 //   Moments  failures, deaths, findings and enemy casts in one list, with filters; a row selects its moment (the
 //            playhead moves to it and its ref is selected), the row at or before the playhead is marked current
 //            and the selected one pressed, and the selected moment's card sits under the list;
-//   Raid     the players, each a button that follows them, with their health at the playhead or "Dead";
+//   Raid     the raid frames (raid-frames.tsx, passed in as `raid`): each player's health, role and encounter
+//            debuffs at the playhead, a click following them;
 //   Layers   the drawing toggles (settings.ts), remembered in this browser.
 // The tab is the panel's own state, never the URL's. Rows that depend on the playhead re-render at most four times a
 // second (`usePlayhead(250)`).
@@ -13,14 +14,12 @@
 
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { classTextClass } from "@/lib/classes";
 import { formatClock } from "@/lib/format";
 import { usePlayhead } from "@/lib/playhead";
 import { cn } from "@/lib/utils";
 
 import { currentMoment, momentMatches, type Moment, type MomentFilter, type MomentKind } from "./marks";
 import { LAYER_GROUPS, type LayerId, type Layers } from "./settings";
-import { healthAt, playerAt, type Unit } from "./tracks";
 
 type TabId = "moments" | "raid" | "layers";
 const TABS: ReadonlyArray<{ id: TabId; label: string }> = [
@@ -51,9 +50,8 @@ export interface SidePanelProps {
   filter: MomentFilter;
   onFilter: (filter: MomentFilter) => void;
   onMoment: (moment: Moment) => void;
-  players: readonly Unit[];
-  followKey: string | null;
-  onFollow: (unit: Unit) => void;
+  /** The Raid tab's content: the raid frames. */
+  raid: ReactNode;
   layers: Layers;
   onToggleLayer: (id: LayerId) => void;
   /** The selected moment's row (`?ref`), marked selected. */
@@ -109,7 +107,7 @@ export function ReplaySidePanel(props: SidePanelProps) {
       </div>
       <div role="tabpanel" id={`${id}-panel-${tab}`} aria-labelledby={`${id}-tab-${tab}`} className="flex min-h-0 flex-1 flex-col">
         {tab === "moments" && <MomentsTab {...props} />}
-        {tab === "raid" && <RaidTab {...props} />}
+        {tab === "raid" && props.raid}
         {tab === "layers" && <LayersTab {...props} />}
       </div>
     </div>
@@ -169,44 +167,6 @@ function MomentsTab({ moments, filter, onFilter, onMoment, selectedMomentId, mom
         </ul>
       )}
       {momentCard}
-    </>
-  );
-}
-
-function RaidTab({ players, followKey, onFollow }: SidePanelProps) {
-  const playhead = usePlayhead(250) ?? 0;
-  return (
-    <>
-      <p className="m-0 px-3 pt-2.5 pb-1.5 text-xs text-mut">
-        The raid at {formatClock(playhead)}. Pick a player to follow them.
-      </p>
-      <ul className="m-0 max-h-[400px] list-none overflow-auto p-1.5" aria-label="Players" data-testid="replay-roster">
-        {players.map((u) => {
-          const at = playerAt(u, playhead);
-          const hp = healthAt(u, playhead);
-          const dead = at?.dead ?? false;
-          const on = followKey === u.key;
-          return (
-            <li key={u.key}>
-              <button
-                type="button"
-                aria-pressed={on}
-                onClick={() => onFollow(u)}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[13px] hover:bg-s2",
-                  on && "bg-s2 outline-2 -outline-offset-2 outline-acc",
-                )}
-              >
-                <span className={cn("min-w-0 flex-1 truncate font-medium", classTextClass(u.className))}>{u.name}</span>
-                <span className="font-mono text-xs text-mut">
-                  {dead ? "Dead" : !at ? "Not seen yet" : hp === null ? "—" : `${Math.round(hp)}%`}
-                </span>
-                <span className="sr-only">{on ? ", followed" : ", follow"}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
     </>
   );
 }

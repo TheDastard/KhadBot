@@ -74,7 +74,7 @@ test.describe("SYNTH01", () => {
     await openReplay(page, `${SYNTH}?t=15000`);
     await page.getByRole("tab", { name: "Raid" }).click();
     const first = page.getByTestId("replay-roster").getByRole("button").first();
-    const name = (await first.locator("span").first().textContent())!.trim();
+    const name = (await first.locator("[data-frame-label]").textContent())!.split(",")[0]!.trim();
     await first.click();
     await expect(first).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("replay-follow-chip")).toContainText(`Following ${name}`);
