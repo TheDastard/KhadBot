@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { buildFrame, hitTest, initials, INITIALS_ZOOM, playerLabel, type Placed } from "./draw";
+import { buildFrame, hitTest, initials, INITIALS_ZOOM, npcNameLabels, playerLabel, type Placed } from "./draw";
 import { makeView } from "./floor";
+import { describeNpcStates } from "./stage";
 import type { ActiveMark } from "./marks";
 import { DEFAULT_LAYERS, parseLayers, serializeLayers } from "./settings";
 import type { Unit } from "./tracks";
@@ -75,6 +76,19 @@ describe("hitTest", () => {
   });
 });
 
+describe("NPC states in the frame", () => {
+  it("leaves out an NPC past its stale cutoff or after its death, and counts fresh, stale and dead", () => {
+    const npc = (key: string, t: number, deaths: number[] = []): Unit => ({ ...unit(key, "npc", 10, 10), track: { t_ms: [t], x: [10], y: [10], uimap_id: [1] }, deaths });
+    const frame = buildFrame([npc("5", 29_000), npc("6", 21_000), npc("7", 29_000, [29_500]), npc("8", 0, [1000]), npc("9", 0)], 30_000, 1, view, true);
+    expect(frame.npcs.map((n) => [n.unit.key, n.at.state])).toEqual([
+      ["5", "fresh"],
+      ["6", "stale"],
+      ["7", "dead"],
+    ]);
+    expect(describeNpcStates(frame)).toBe("fresh:1 stale:1 dead:1");
+  });
+});
+
 describe("player labels", () => {
   const placed = (name: string, dead = false) =>
     ({ unit: { ...unit("1", "player", 0, 0), name }, at: { x: 0, y: 0, uimapId: 1, ageMs: 0, held: false, dead } }) as Pick<Placed, "unit" | "at">;
@@ -93,6 +107,33 @@ describe("player labels", () => {
     expect(playerLabel(placed("Healz"), { ...opts, linkedKey: "1" })).toEqual({ text: "Healz", tone: "ink" });
     expect(playerLabel(placed("Healz"), { ...zoomed, keeps: new Set(["1"]) })).toEqual({ text: "Healz", tone: "ink" });
     expect(playerLabel(placed("Healz", true), zoomed)).toEqual({ text: "Healz · dead", tone: "mut" });
+  });
+});
+
+describe("NPC name labels", () => {
+  it("names each pack once, on its freshest living unit, with the living count", () => {
+    const n = (key: string, name: string, ageMs: number, dead = false, boss = false) =>
+      ({ unit: { ...unit(key, "npc", 0, 0), name, boss }, at: { x: 0, y: 0, uimapId: 1, ageMs, held: ageMs > 0, dead }, sx: 0, sy: 0, health: null }) as Placed;
+    const labels = npcNameLabels([
+      n("1", "Coil", 500),
+      n("2", "Coil", 0),
+      n("3", "Coil", 0, true),
+      n("4", "Spitter", 100),
+      n("5", "Boss", 0, false, true),
+      n("6", "Gone", 0, true),
+    ]);
+    expect(Object.fromEntries(labels)).toEqual({ "2": "Coil ×2", "4": "Spitter", "5": "Boss" });
+  });
+});
+
+describe("hitTest on the boss", () => {
+  it("uses the boss's larger disc", () => {
+    const boss: Unit = { ...unit("9", "npc", 50, 90), boss: true };
+    const frame = buildFrame([boss], 100, 1, view, true);
+    // World (50, 90) is at (40, 200); 16 px off is inside the boss's disc and outside an add's.
+    expect(hitTest({ view, frame, marks: [], layers: DEFAULT_LAYERS, floor: 1 }, 40, 216)).toMatchObject({ kind: "npc" });
+    const add = buildFrame([unit("9", "npc", 50, 90)], 100, 1, view, true);
+    expect(hitTest({ view, frame: add, marks: [], layers: DEFAULT_LAYERS, floor: 1 }, 40, 216)).toBeNull();
   });
 });
 

@@ -3,17 +3,31 @@
 // Drawing one frame of the replay on a 2D canvas, with no rendering library. `buildFrame` places every unit on the
 // drawn floor at the playhead (tracks.ts); `drawFrame` paints the floor (from a cache: `FloorCache` redraws the grid or
 // art only when the view, size, floor or theme changes, never per frame), then the cast rings, the followed player's
-// trail, the hit and death marks, the NPCs and the players (role shapes, labels, the linked ring); `hitTest` finds what is under the pointer from the frame
+// trail, the hit and death marks, the NPCs (boss portrait, add shapes and numbers, fresh, stale or dead) and the players
+// (role shapes, labels, the linked ring); `hitTest` finds what is under the pointer from the frame
 // just drawn. Colours are the dashboard's tokens read from CSS (`readPalette`), so both themes work and no colour is
 // written here.
 
-import { formatNumber } from "@/lib/format";
+import { formatClock, formatNumber } from "@/lib/format";
 
 import { artRect, gridStepYd, scaleBarYd, type Bounds, type FloorSource, type View } from "./floor";
 import { lensAlpha } from "./lenses";
 import { castRadius, type ActiveMark } from "./marks";
 import type { Layers } from "./settings";
-import { healthAt, npcAt, npcOpacity, playerAt, roleShape, trailAt, type RoleShape, type Unit, type UnitAt } from "./tracks";
+import {
+  healthAt,
+  NPC_FRESH_MS,
+  npcAt,
+  playerAt,
+  roleShape,
+  trailAt,
+  type AddShape,
+  type NpcAt,
+  type NpcMark,
+  type RoleShape,
+  type Unit,
+  type UnitAt,
+} from "./tracks";
 
 export interface Palette {
   bg: string;
@@ -62,7 +76,8 @@ export function readPalette(el: Element): Palette {
 
 export interface Placed {
   unit: Unit;
-  at: UnitAt;
+  /** An NPC's is an `NpcAt` (fresh, stale or dead, and its death). */
+  at: UnitAt & Partial<Pick<NpcAt, "state" | "deathMs">>;
   sx: number;
   sy: number;
   /** Players: health percent at the playhead, null without a series. */
@@ -81,7 +96,7 @@ export function buildFrame(units: readonly Unit[], ms: number, floor: number, vi
   const npcs: Placed[] = [];
   for (const unit of units) {
     if (unit.kind === "npc" && !withNpcs) continue;
-    const at = unit.kind === "player" ? playerAt(unit, ms) : npcAt(unit.track, ms);
+    const at = unit.kind === "player" ? playerAt(unit, ms) : npcAt(unit, ms);
     if (!at || at.uimapId !== floor) continue;
     const [sx, sy] = view.toScreen(at.x, at.y);
     const placed = { unit, at, sx, sy, health: unit.kind === "player" ? healthAt(unit, ms) : null };
@@ -195,7 +210,10 @@ export const RING_R = 10.5;
 const FOLLOW_R = 15;
 const LINKED_R = 18;
 const HIT_R = 13;
-const NPC_R = 11;
+/** An add's marker, centre to corner. */
+export const ADD_R = 10;
+/** The boss's disc. */
+export const BOSS_R = 18;
 const CAST_R = 22;
 /** At or above this zoom, every player without a name label gets their name's first two letters under the marker. */
 export const INITIALS_ZOOM = 2;
@@ -209,7 +227,7 @@ export interface SceneOptions {
   followKey: string | null;
   reducedMotion: boolean;
   palette: Palette;
-  /** The NPC under the pointer, whose sample age is written beside it. */
+  /** The NPC under the pointer, whose sample age or death is written beside it. */
   hoverKey: string | null;
   /** The players the lens keeps bright (lenses.ts); the rest are dimmed. Null or absent: nobody dimmed. */
   keeps?: ReadonlySet<string> | null;
@@ -217,14 +235,18 @@ export interface SceneOptions {
   zoom?: number;
   /** The player pointed at on the floor or on their raid frame, ringed and named. */
   linkedKey?: string | null;
+  /** How each NPC is marked (tracks.ts `npcMarks`); an NPC missing from it is drawn as a plain add. */
+  npcMarks?: ReadonlyMap<string, NpcMark>;
+  /** The boss's portrait, drawn inside its disc; null or absent: the plain disc. */
+  bossImage?: HTMLImageElement | null;
 }
 
 function classColour(p: Palette, className: string | null): string {
   return (className && p.cls[className.toLowerCase()]) || p.ink;
 }
 
-function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, colour: string, p: Palette) {
-  ctx.font = "11px 'IBM Plex Sans', sans-serif";
+function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, colour: string, p: Palette, weight = "") {
+  ctx.font = `${weight ? `${weight} ` : ""}11px 'IBM Plex Sans', sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineWidth = 3;
@@ -295,6 +317,25 @@ function rolePath(ctx: CanvasRenderingContext2D, shape: RoleShape, x: number, y:
   }
 }
 
+/** Trace an add's marker around (`x`, `y`), `r` from the centre to a corner. */
+function addPath(ctx: CanvasRenderingContext2D, shape: AddShape, x: number, y: number, r: number) {
+  ctx.beginPath();
+  const corners =
+    shape === "diamond" ? 4 : shape === "triangle" ? 3 : shape === "square" ? 4 : 6;
+  // Diamond and triangle stand on a corner (point up); the square sits flat; the hexagon has a flat top.
+  const start = shape === "square" ? -Math.PI / 4 : shape === "hexagon" ? 0 : -Math.PI / 2;
+  const radius = shape === "triangle" ? r * 1.15 : r;
+  const dy = shape === "triangle" ? r * 0.2 : 0; // centre the triangle's weight on the point
+  for (let i = 0; i < corners; i++) {
+    const a = start + (i * 2 * Math.PI) / corners;
+    const px = x + radius * Math.cos(a);
+    const py = y + dy + radius * Math.sin(a);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
 function crossOut(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, colour: string) {
   ctx.strokeStyle = colour;
   ctx.lineWidth = 2.5;
@@ -305,6 +346,32 @@ function crossOut(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   ctx.moveTo(x + r, y - r);
   ctx.lineTo(x - r, y + r);
   ctx.stroke();
+}
+
+/** An NPC's marker radius, for drawing, labels and hit-testing. */
+function npcRadius(n: Placed): number {
+  return n.unit.boss ? BOSS_R : ADD_R;
+}
+
+/**
+ * The name written over each add name's pack, by unit key: on the add drawn first (its freshest living unit), with
+ * the count of living units of that name on the floor ("Spectral Coil ×3"). The boss writes its own name.
+ */
+export function npcNameLabels(npcs: readonly Placed[]): Map<string, string> {
+  const freshest = new Map<string, Placed>();
+  const alive = new Map<string, number>();
+  for (const n of npcs) {
+    if (n.at.dead) continue;
+    alive.set(n.unit.name, (alive.get(n.unit.name) ?? 0) + 1);
+    const seen = freshest.get(n.unit.name);
+    if (!seen || n.at.ageMs < seen.at.ageMs) freshest.set(n.unit.name, n);
+  }
+  const out = new Map<string, string>();
+  for (const [name, n] of freshest) {
+    const count = alive.get(name) ?? 1;
+    out.set(n.unit.key, n.unit.boss || count < 2 ? name : `${name} ×${count}`);
+  }
+  return out;
 }
 
 export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
@@ -379,28 +446,79 @@ export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
 }
 
 /**
- * Boss and adds, at their latest sample, fading as it ages. Each name is written once, on its freshest unit (adds come
- * in packs of one name), and on the unit under the pointer.
+ * Boss and adds at their latest sample (WEB-70, WEB-73): the boss a larger disc with its portrait, adds in their
+ * name's shape and accent with their number. Fresh is solid, stale dashed, dead crossed out. The dead go under the
+ * living and the boss over the adds.
  */
 function drawNpcs(ctx: CanvasRenderingContext2D, o: SceneOptions) {
-  const { frame, palette: p, reducedMotion } = o;
-  const named = new Map<string, Placed>();
-  for (const n of frame.npcs) {
-    const seen = named.get(n.unit.name);
-    if (!seen || n.at.ageMs < seen.at.ageMs) named.set(n.unit.name, n);
-  }
-  for (const n of frame.npcs) {
-    ctx.globalAlpha = npcOpacity(n.at.ageMs, reducedMotion);
-    ctx.fillStyle = p.s3;
-    ctx.strokeStyle = p.bad;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(n.sx, n.sy, NPC_R, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    if (named.get(n.unit.name) === n || o.hoverKey === n.unit.key) label(ctx, n.unit.name, n.sx, n.sy - NPC_R - 9, p.ink, p);
-    if (o.hoverKey === n.unit.key && n.at.ageMs > 0) {
-      label(ctx, `last seen ${(n.at.ageMs / 1000).toFixed(1)} s ago`, n.sx, n.sy + NPC_R + 10, p.mut, p);
+  const { frame, palette: p } = o;
+  const rank = (n: Placed) => (n.at.dead ? 0 : n.unit.boss ? 2 : 1);
+  const ordered = [...frame.npcs].sort((a, b) => rank(a) - rank(b));
+  const names = npcNameLabels(frame.npcs);
+  for (const n of ordered) {
+    const { sx, sy, at } = n;
+    const mark = o.npcMarks?.get(n.unit.key);
+    const stale = !at.dead && at.ageMs > NPC_FRESH_MS;
+    const r = npcRadius(n);
+    const accent = at.dead ? p.mut : n.unit.boss ? p.bad : mark?.accent ? p[mark.accent] : p.bad;
+    ctx.setLineDash(stale ? [3, 3] : []);
+    if (n.unit.boss) {
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.globalAlpha = at.dead ? 0.5 : stale ? 0.6 : 1;
+      ctx.fillStyle = p.s3;
+      ctx.fill();
+      const img = o.bossImage;
+      if (img && img.naturalWidth > 0) {
+        // The 2:1 journal portrait, its middle filling the disc.
+        ctx.save();
+        ctx.clip();
+        const h = r * 2;
+        const w = (img.naturalWidth / img.naturalHeight) * h;
+        ctx.drawImage(img, sx - w / 2, sy - r, w, h);
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    } else {
+      addPath(ctx, mark?.shape ?? "diamond", sx, sy, r);
+      ctx.globalAlpha = at.dead ? 0.5 : stale ? 0.6 : 1;
+      ctx.fillStyle = p.s3;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = stale ? 1.5 : 2;
+      ctx.stroke();
+      if (mark?.number != null && !at.dead) {
+        ctx.font = "600 9px 'IBM Plex Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = p.bg;
+        ctx.strokeText(String(mark.number), sx, sy + 0.5);
+        ctx.fillStyle = p.ink;
+        ctx.fillText(String(mark.number), sx, sy + 0.5);
+      }
+    }
+    ctx.setLineDash([]);
+    if (at.dead) crossOut(ctx, sx, sy, r * 0.55, p.mut);
+
+    const hovered = o.hoverKey === n.unit.key;
+    const name = names.get(n.unit.key);
+    if (hovered) {
+      const numbered = mark?.number != null ? `${n.unit.name} ${mark.number}` : n.unit.name;
+      label(ctx, numbered, sx, sy - r - 9, n.unit.boss ? p.ink : accent, p, n.unit.boss ? "600" : "");
+    } else if (name) {
+      label(ctx, name, sx, sy - r - 9, n.unit.boss ? p.ink : accent, p, n.unit.boss ? "600" : "");
+    }
+    if (hovered && at.dead && at.deathMs != null) {
+      label(ctx, `died ${formatClock(at.deathMs)}`, sx, sy + r + 10, p.mut, p);
+    } else if (hovered && stale) {
+      label(ctx, `last seen ${(at.ageMs / 1000).toFixed(1)} s ago`, sx, sy + r + 10, p.mut, p);
     }
   }
   ctx.globalAlpha = 1;
@@ -513,6 +631,6 @@ export function hitTest(
     if (Math.abs(d - r) <= 4 || (!best && d <= r)) return { kind: "mark", mark };
   }
   if (best) return best;
-  for (const n of o.frame.npcs) if (near(n.sx, n.sy, NPC_R + 2)) return { kind: "npc", placed: n };
+  for (const n of o.frame.npcs) if (near(n.sx, n.sy, npcRadius(n) + 2)) return { kind: "npc", placed: n };
   return null;
 }

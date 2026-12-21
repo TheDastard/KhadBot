@@ -8,11 +8,11 @@
 // The pointer: the wheel zooms around the pointer (1x to 4x; wheeling out at 1x scrolls the page), a drag pans, a
 // click selects the hit, failed hit, death or enemy cast mark under it (`onSelectMark`: its `?ref` and `?c`, as the
 // timeline's marker sets them) or follows the player marker under it (`onFollow`); hovering an NPC writes how old its
-// sample is; hovering a player links them to their raid frame (`onLinkPlayer`, and `linkedKey` rings the player
-// pointed at on either side). The zoom buttons and + - 0 on the focused floor do the same from the keyboard. Over the frame it rings the
+// sample is, or when it died; hovering a player links them to their raid frame (`onLinkPlayer`, and `linkedKey` rings
+// the player pointed at on either side). The boss's portrait (`bossPortraitSrc`) is drawn in its disc once loaded. The zoom buttons and + - 0 on the focused floor do the same from the keyboard. Over the frame it rings the
 // selected moment's spots (draw-selection.ts) and dims the players the lens doesn't keep (lenses.ts), and reports both
 // on the canvas for tests (`data-selection`, `data-spots`, `data-distance`, `data-dimmed`, `data-linked`,
-// `data-initials`).
+// `data-npc-states`, `data-initials`, `data-boss-art`).
 
 "use client";
 
@@ -28,7 +28,7 @@ import { lensKeeps, type LensId } from "./lenses";
 import { activeMarks, type Mark } from "./marks";
 import type { Selection } from "./selection";
 import type { Layers } from "./settings";
-import { floorAt, type Unit } from "./tracks";
+import { floorAt, npcMarks, type Unit } from "./tracks";
 
 /** Whether the reader asked for reduced motion; false on the server. */
 export function useReducedMotion(): boolean {
@@ -59,6 +59,13 @@ function useThemeKey(): string {
 const DRAG_PX = 4;
 const WHEEL_STEP = 1.25;
 
+/** How many NPCs on the floor are fresh, stale and dead, for tests: `fresh:2 stale:1 dead:0`. */
+export function describeNpcStates(frame: Pick<Frame, "npcs">): string {
+  const n = { fresh: 0, stale: 0, dead: 0 };
+  for (const p of frame.npcs) n[p.at.state ?? "fresh"] += 1;
+  return `fresh:${n.fresh} stale:${n.stale} dead:${n.dead}`;
+}
+
 export interface StageProps {
   units: readonly Unit[];
   marks: readonly Mark[];
@@ -80,11 +87,13 @@ export interface StageProps {
   linkedKey?: string | null;
   /** The pointer moved onto a player marker (their key) or off every one (null). */
   onLinkPlayer?: (key: string | null) => void;
+  /** The boss's journal portrait, drawn in its disc; absent or failing, the plain disc. */
+  bossPortraitSrc?: string;
 }
 
 export function ReplayStage(props: StageProps) {
   const { units, marks, markTimes, layers, followKey, sourceFor, onFloor, durationMs, selection = null, lens = "everyone" } = props;
-  const { linkedKey = null } = props;
+  const { linkedKey = null, bossPortraitSrc } = props;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -118,6 +127,20 @@ export function ReplayStage(props: StageProps) {
   }, [units]);
   const boundsByFloor = useCallback((floor: number) => boundsMap.get(floor) ?? null, [boundsMap]);
   const playerUnits = useMemo(() => units.filter((u) => u.kind === "player"), [units]);
+  const enemyMarks = useMemo(() => npcMarks(units), [units]);
+  const [bossImage, setBossImage] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    if (!bossPortraitSrc) return;
+    let live = true;
+    const img = new Image();
+    img.onload = () => live && setBossImage(img);
+    img.onerror = () => live && setBossImage(null);
+    img.src = bossPortraitSrc;
+    return () => {
+      live = false;
+    };
+  }, [bossPortraitSrc]);
+  const portrait = bossPortraitSrc && bossImage?.src === bossPortraitSrc ? bossImage : null;
 
   // The tokens, read again whenever the theme changes.
   const [palette, setPalette] = useState<Palette | null>(null);
@@ -170,6 +193,8 @@ export function ReplayStage(props: StageProps) {
       keeps,
       zoom: view.zoom,
       linkedKey,
+      npcMarks: enemyMarks,
+      bossImage: portrait,
     });
     const placed = placeSelection(selection, ms, floor, v, layers.judged);
     drawSelection(ctx, placed, palette);
@@ -182,10 +207,12 @@ export function ReplayStage(props: StageProps) {
     canvas.dataset.drawMs = (performance.now() - started).toFixed(2);
     canvas.dataset.players = String(frame.players.length);
     canvas.dataset.npcs = String(frame.npcs.length);
+    canvas.dataset.npcStates = describeNpcStates(frame);
     canvas.dataset.linked = linkedKey && frame.players.some((pl) => pl.unit.key === linkedKey) ? linkedKey : "";
     canvas.dataset.initials = view.zoom >= INITIALS_ZOOM ? "on" : "off";
+    canvas.dataset.bossArt = portrait ? "image" : "fallback";
     canvas.setAttribute("aria-label", `The raid's positions at ${formatClock(ms)}`);
-  }, [durationMs, palette, size, units, playerUnits, boundsByFloor, view, sourceFor, images, themeKey, floorCache, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, selection, lens, linkedKey]);
+  }, [durationMs, palette, size, units, playerUnits, boundsByFloor, view, sourceFor, images, themeKey, floorCache, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, selection, lens, linkedKey, enemyMarks, portrait]);
 
   // The backing store follows the size and the screen's pixel ratio.
   useLayoutEffect(() => {

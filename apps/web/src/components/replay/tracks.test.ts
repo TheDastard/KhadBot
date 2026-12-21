@@ -6,8 +6,11 @@ import {
   floorAt,
   healthAt,
   indexAtOrBefore,
+  NPC_DEAD_LINGER_MS,
+  NPC_FRESH_MS,
+  NPC_STALE_CUTOFF_MS,
   npcAt,
-  npcOpacity,
+  npcMarks,
   playerAt,
   roleName,
   roleShape,
@@ -81,18 +84,61 @@ describe("deathAt", () => {
   });
 });
 
-describe("npcAt and npcOpacity", () => {
+describe("npcAt", () => {
   const t = track([[1000, 5, 5], [9000, 50, 50]]);
+  const npc = (deaths: number[] = []) => ({ track: t, deaths });
   it("never interpolates an NPC", () => {
-    expect(npcAt(t, 500)).toBeNull();
-    expect(npcAt(t, 5000)).toMatchObject({ x: 5, y: 5, ageMs: 4000, held: true });
-    expect(npcAt(t, 9000)).toMatchObject({ x: 50, ageMs: 0, held: false });
+    expect(npcAt(npc(), 500)).toBeNull();
+    expect(npcAt(npc(), 5000)).toMatchObject({ x: 5, y: 5, ageMs: 4000, held: true });
+    expect(npcAt(npc(), 9000)).toMatchObject({ x: 50, ageMs: 0, held: false, state: "fresh" });
   });
-  it("fades past 3 s down to a floor, but not under reduced motion", () => {
-    expect(npcOpacity(3000)).toBe(1);
-    expect(npcOpacity(8000)).toBeCloseTo(0.65);
-    expect(npcOpacity(60_000)).toBeCloseTo(0.3);
-    expect(npcOpacity(60_000, true)).toBe(1);
+  it("is fresh, then stale past NPC_FRESH_MS, then gone past NPC_STALE_CUTOFF_MS", () => {
+    expect(npcAt(npc(), 1000 + NPC_FRESH_MS)?.state).toBe("fresh");
+    expect(npcAt(npc(), 1001 + NPC_FRESH_MS)?.state).toBe("stale");
+    expect(npcAt(npc(), 9000 + NPC_STALE_CUTOFF_MS)?.state).toBe("stale");
+    expect(npcAt(npc(), 9001 + NPC_STALE_CUTOFF_MS)).toBeNull();
+  });
+  it("is dead at its last sample at or before the death, then gone NPC_DEAD_LINGER_MS after it", () => {
+    const dead = npcAt(npc([4000]), 6000);
+    expect(dead).toMatchObject({ x: 5, y: 5, dead: true, state: "dead", deathMs: 4000 });
+    expect(npcAt(npc([4000]), 3999)?.state).toBe("fresh"); // not dead before the death
+    expect(npcAt(npc([4000]), 4000 + NPC_DEAD_LINGER_MS)?.state).toBe("dead");
+    expect(npcAt(npc([4000]), 4001 + NPC_DEAD_LINGER_MS)).toBeNull();
+  });
+  it("lives again when sampled after a death, and a death before any sample draws nothing", () => {
+    expect(npcAt(npc([4000]), 9500)).toMatchObject({ x: 50, state: "fresh", dead: false });
+    expect(npcAt(npc([500]), 600)).toBeNull();
+  });
+});
+
+describe("npcMarks", () => {
+  const u = (key: string, name: string, first: number, opts: { boss?: boolean; instance?: number | null; kind?: "npc" | "player" } = {}) => ({
+    key,
+    kind: opts.kind ?? ("npc" as const),
+    name,
+    instance: opts.instance ?? null,
+    boss: opts.boss ?? false,
+    track: track([[first, 0, 0]]),
+  });
+  it("numbers adds within their name by first appearance, gives each name its own shape, and leaves the boss alone", () => {
+    const marks = npcMarks([
+      u("10", "Boss", 0, { boss: true }),
+      u("11:2", "Coil", 500, { instance: 2 }),
+      u("11:1", "Coil", 500, { instance: 1 }),
+      u("12", "Spitter", 300),
+      u("11:3", "Coil", 100, { instance: 3 }),
+      u("1", "Ann", 0, { kind: "player" }),
+    ]);
+    expect(marks.get("10")).toEqual({ boss: true, number: null, shape: null, accent: null });
+    expect(marks.get("11:3")).toEqual({ boss: false, number: 1, shape: "diamond", accent: "warn" });
+    expect(marks.get("11:1")).toMatchObject({ number: 2, shape: "diamond" });
+    expect(marks.get("11:2")).toMatchObject({ number: 3, shape: "diamond" });
+    expect(marks.get("12")).toEqual({ boss: false, number: 1, shape: "triangle", accent: "info" });
+    expect(marks.has("1")).toBe(false);
+  });
+  it("cycles the shapes past four names, so two names never share a shape and an accent before then", () => {
+    const marks = npcMarks(["A", "B", "C", "D", "E"].map((n, i) => u(n, n, i)));
+    expect(["A", "B", "C", "D", "E"].map((k) => marks.get(k)!.shape)).toEqual(["diamond", "triangle", "square", "hexagon", "diamond"]);
   });
 });
 
@@ -143,8 +189,8 @@ describe("buildUnits", () => {
     actors: [
       { id: 2, instance: null, name: "Zed", kind: "player", class_name: "Mage", boss: false },
       { id: 1, instance: null, name: "Ann", kind: "player", class_name: "Priest", role: "healer", boss: false },
-      { id: 9, instance: 2, name: "Add", kind: "npc", class_name: null, boss: false },
-      { id: 9, instance: 1, name: "Add", kind: "npc", class_name: null, boss: false },
+      { id: 9, instance: 2, name: "Add", kind: "npc", class_name: null, boss: false, death_ms: [] },
+      { id: 9, instance: 1, name: "Add", kind: "npc", class_name: null, boss: false, death_ms: [900, 300] },
     ],
     tracks: [
       { actor_id: 2, instance: null, t_ms: [0, 100], x: [1, 2], y: [1, 2], uimap_id: [0, 1] },
@@ -161,7 +207,9 @@ describe("buildUnits", () => {
     expect(units[1]!.track.t_ms).toEqual([100]);
     expect(units[0]!.health.pct).toEqual([80]);
     expect(units[0]!.deaths).toEqual([500]);
-    expect(units[2]!.deaths).toEqual([]);
+    expect(units[2]!.deaths).toEqual([300, 900]); // an NPC's from the route, sorted
+    expect(units[3]!.deaths).toEqual([]);
+    expect(units.map((u) => u.boss)).toEqual([false, false, false, false]);
   });
 
   it("carries a player's role from the route, none without one", () => {

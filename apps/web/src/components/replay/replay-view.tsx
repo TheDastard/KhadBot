@@ -13,7 +13,7 @@
 // ref quietly (panel/open-request.ts), so the detail window stays closed and the Moments card shows it. The lens
 // (lenses.ts, remembered in the browser by lens-setting.ts) sits in the header. Pointing at a player on the floor or
 // at their raid frame links the two (`linkedKey`: the marker is ringed and named, the frame highlighted); it is this
-// component's own state, never the URL's.
+// component's own state, never the URL's. The boss's portrait comes from the boss art (`useBossArt`).
 // Keys while focus is in the replay (but not on a button or field, which keep their own): Space plays and pauses, ← →
 // step 5 s.
 //
@@ -28,6 +28,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 
 import { usePullFindings } from "@/components/pull/queries";
 import { usePullContext } from "@/components/pull/use-pull-context";
+import { useArtAttribution, useBossArt } from "@/components/shared/boss-art";
 import { ErrorState } from "@/components/shared/error-state";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { requestLimit } from "@/lib/errors";
@@ -152,7 +153,8 @@ function ReplayBody({
   positions: PullPositionsData;
   timeline: PullTimelineData;
 }) {
-  const { names } = usePullContext(code, fight);
+  const { names, group } = usePullContext(code, fight);
+  const { portraitSrc } = useBossArt(group?.encounter_id);
   const [linkedKey, setLinkedKey] = useState<string | null>(null);
   const beside = useReplayLayout().layout === "beside";
   const findings = usePullFindings(code, fight);
@@ -347,6 +349,7 @@ function ReplayBody({
             lens={lens}
             linkedKey={linkedKey}
             onLinkPlayer={setLinkedKey}
+            bossPortraitSrc={portraitSrc}
           />
           <FloorCaption
             units={units}
@@ -355,6 +358,7 @@ function ReplayBody({
             floor={floor}
             sourceKind={source.kind}
             attribution={floors?.attribution ?? null}
+            bossArt={!!portraitSrc}
           />
           <ReplayControls
             durationMs={durationMs}
@@ -420,6 +424,7 @@ function FloorCaption({
   floor,
   sourceKind,
   attribution,
+  bossArt,
 }: {
   units: readonly Unit[];
   marks: readonly Mark[];
@@ -427,8 +432,11 @@ function FloorCaption({
   floor: number | null;
   sourceKind: ReturnType<typeof floorSource>["kind"];
   attribution: string | null;
+  /** The boss's portrait is drawn in its disc: its attribution is shown when the floor's isn't. */
+  bossArt: boolean;
 }) {
   const ms = usePlayhead(250) ?? 0;
+  const artAttribution = useArtAttribution();
   let alive = 0;
   let seen = 0;
   for (const u of units) {
@@ -458,6 +466,7 @@ function FloorCaption({
             : floor === null
               ? "No samples to draw"
               : "Plain grid: no art for this floor yet"}
+        {!art && bossArt && artAttribution ? ` · Boss portrait: ${artAttribution}` : ""}
       </span>
     </div>
   );

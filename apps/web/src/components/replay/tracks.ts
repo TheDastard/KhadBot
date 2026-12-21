@@ -7,8 +7,12 @@
 //     at the last sample and is marked `held`, which the renderer dims;
 //   - a dead player (a timeline death at or before the playhead with no sample after it) is held at the last sample at
 //     or before the death, where the renderer draws a grey cross;
-//   - an NPC is never interpolated: it sits at its latest sample, and its opacity falls once that sample is older than
-//     `NPC_FRESH_MS` (`npcOpacity`);
+//   - an NPC is never interpolated: it sits at its latest sample (`npcAt`), fresh up to `NPC_FRESH_MS` old, then stale
+//     (drawn dashed), and is no longer drawn once that sample is `NPC_STALE_CUTOFF_MS` old; an NPC with a recorded death
+//     (the route's `death_ms`) and no sample after it is dead at its last sample, and leaves `NPC_DEAD_LINGER_MS` after
+//     the death;
+//   - adds are numbered within their name by first appearance, and each add name gets a shape and an accent
+//     (`npcMarks`); the boss (the route's `boss`) gets neither;
 //   - the floor drawn is the one most players' samples are on at the playhead (`floorAt`).
 //
 // Pure functions over arrays, without the DOM, so they are tested on their own (tracks.test.ts).
@@ -33,11 +37,12 @@ export function roleName(role: Role | null | undefined): string | null {
 
 /** Players interpolate only between samples at most this far apart; past it the dot holds and dims. */
 export const MAX_GAP_MS = 1500;
-/** An NPC's latest sample stays fully drawn up to this age, then fades. */
+/** An NPC's latest sample is fresh (drawn solid) up to this age; older, it is stale (drawn dashed). */
 export const NPC_FRESH_MS = 3000;
-/** How far an NPC fades: at `NPC_FADE_MS` past fresh it reaches `NPC_MIN_OPACITY` and stays there. */
-export const NPC_FADE_MS = 10_000;
-export const NPC_MIN_OPACITY = 0.3;
+/** An NPC with no sample for this long, and no recorded death, is no longer drawn: it left, or died unrecorded. */
+export const NPC_STALE_CUTOFF_MS = 20_000;
+/** A dead NPC stays on the floor, crossed out, this long after its death, then is no longer drawn. */
+export const NPC_DEAD_LINGER_MS = 3000;
 /** The followed player's trail. */
 export const TRAIL_MS = 5000;
 
@@ -59,10 +64,12 @@ export interface Unit {
   className: string | null;
   /** A player's role from their spec in the pull (the positions route); null or absent without one. */
   role?: Role | null;
+  /** True for an NPC the log names as the encounter's boss. */
+  boss?: boolean;
   track: Track;
   /** Health in percent at its sample times (at most one a second); empty without a series. */
   health: { t_ms: readonly number[]; pct: readonly number[] };
-  /** Death times of a player, ascending, from the timeline (matched by name). */
+  /** Death times, ascending: a player's from the timeline (matched by name), an NPC's from the route. */
   deaths: readonly number[];
 }
 
@@ -75,6 +82,13 @@ export interface UnitAt {
   /** True when the unit holds at an old sample instead of moving between two. */
   held: boolean;
   dead: boolean;
+}
+
+/** An NPC at the playhead: where it is, and whether it is fresh, stale or dead. */
+export interface NpcAt extends UnitAt {
+  state: "fresh" | "stale" | "dead";
+  /** The death it is crossed out for, ms from fight start; null unless dead. */
+  deathMs: number | null;
 }
 
 export function unitKey(actorId: number, instance: number | null | undefined): string {
@@ -145,19 +159,69 @@ export function playerAt(unit: Pick<Unit, "track" | "deaths">, ms: number): Unit
   return { x: x0, y: y0, uimapId: map, ageMs: ms - t0, held: true, dead: false };
 }
 
-/** Where an NPC is at `ms`: its latest sample at or before it, never interpolated; null before the first. */
-export function npcAt(track: Track, ms: number): UnitAt | null {
+/**
+ * Where an NPC is at `ms`: its latest sample at or before it, never interpolated. Dead (a recorded death with no
+ * sample after it) at its last sample at or before the death, until `NPC_DEAD_LINGER_MS` after it; otherwise fresh or
+ * stale by the sample's age, until `NPC_STALE_CUTOFF_MS`. Null before the first sample and once it is no longer drawn.
+ */
+export function npcAt(unit: Pick<Unit, "track" | "deaths">, ms: number): NpcAt | null {
+  const { track } = unit;
+  const death = deathAt(unit, ms);
+  if (death !== null) {
+    if (ms - death > NPC_DEAD_LINGER_MS) return null;
+    const d = indexAtOrBefore(track.t_ms, death);
+    if (d < 0) return null;
+    const ageMs = ms - track.t_ms[d]!;
+    return { x: track.x[d]!, y: track.y[d]!, uimapId: track.uimap_id[d]!, ageMs, held: true, dead: true, state: "dead", deathMs: death };
+  }
   const i = indexAtOrBefore(track.t_ms, ms);
   if (i < 0) return null;
   const ageMs = ms - track.t_ms[i]!;
-  return { x: track.x[i]!, y: track.y[i]!, uimapId: track.uimap_id[i]!, ageMs, held: ageMs > 0, dead: false };
+  if (ageMs > NPC_STALE_CUTOFF_MS) return null;
+  const state = ageMs > NPC_FRESH_MS ? "stale" : "fresh";
+  return { x: track.x[i]!, y: track.y[i]!, uimapId: track.uimap_id[i]!, ageMs, held: ageMs > 0, dead: false, state, deathMs: null };
 }
 
-/** An NPC's opacity for a sample `ageMs` old: 1 while fresh, then falling linearly to `NPC_MIN_OPACITY`. */
-export function npcOpacity(ageMs: number, reducedMotion = false): number {
-  if (reducedMotion || ageMs <= NPC_FRESH_MS) return 1;
-  const f = Math.min(1, (ageMs - NPC_FRESH_MS) / NPC_FADE_MS);
-  return 1 - f * (1 - NPC_MIN_OPACITY);
+// ---------------------------------------------------------------------------
+// Telling enemies apart
+// ---------------------------------------------------------------------------
+
+/** The shapes add names take, in order of each name's first appearance; never a disc (the boss) or a player's. */
+export const ADD_SHAPES = ["diamond", "triangle", "square", "hexagon"] as const;
+export type AddShape = (typeof ADD_SHAPES)[number];
+/** The accents add names take, alternating; palette tokens clear of every class colour. The shape differs anyway. */
+export const ADD_ACCENTS = ["warn", "info"] as const;
+export type AddAccent = (typeof ADD_ACCENTS)[number];
+
+export interface NpcMark {
+  /** The boss is a larger disc with its portrait; every other NPC is an add. */
+  boss: boolean;
+  /** 1, 2, 3 by first appearance among the adds of its name; null for the boss. */
+  number: number | null;
+  shape: AddShape | null;
+  accent: AddAccent | null;
+}
+
+/**
+ * How each NPC unit is marked, by unit key: bosses as bosses; adds numbered within their name by first sample (then
+ * instance), and each add name given the next shape and accent in order of its first appearance in the pull.
+ */
+export function npcMarks(units: readonly Pick<Unit, "key" | "kind" | "name" | "instance" | "boss" | "track">[]): Map<string, NpcMark> {
+  const adds = units
+    .filter((u) => u.kind === "npc" && !u.boss)
+    .sort((a, b) => (a.track.t_ms[0] ?? 0) - (b.track.t_ms[0] ?? 0) || (a.instance ?? 0) - (b.instance ?? 0) || a.key.localeCompare(b.key));
+  const out = new Map<string, NpcMark>();
+  for (const u of units) if (u.kind === "npc" && u.boss) out.set(u.key, { boss: true, number: null, shape: null, accent: null });
+  const names = new Map<string, number>();
+  const counts = new Map<string, number>();
+  for (const u of adds) {
+    if (!names.has(u.name)) names.set(u.name, names.size);
+    const n = (counts.get(u.name) ?? 0) + 1;
+    counts.set(u.name, n);
+    const k = names.get(u.name)!;
+    out.set(u.key, { boss: false, number: n, shape: ADD_SHAPES[k % ADD_SHAPES.length]!, accent: ADD_ACCENTS[k % ADD_ACCENTS.length]! });
+  }
+  return out;
 }
 
 /** A player's health at `ms` (the latest value at or before it), or null without one. */
@@ -228,7 +292,7 @@ export function floorAt(units: readonly Pick<Unit, "kind" | "track">[], ms: numb
 /**
  * The route's payload as units: one per actor with a track, players first (by name), then NPCs (by name and instance).
  * Samples on UiMap 0 are dropped (the route never lists them; a stray one would put a dot at the world's origin).
- * Deaths come from the timeline's death markers, matched to players by name.
+ * Players' deaths come from the timeline's death markers, matched by name; NPCs' from the route's `death_ms`.
  */
 export function buildUnits(data: PullPositionsData, deaths: readonly { name: string; t_ms: number }[] = []): Unit[] {
   const actors = new Map(data.actors.map((a) => [unitKey(a.id, a.instance), a]));
@@ -251,9 +315,13 @@ export function buildUnits(data: PullPositionsData, deaths: readonly { name: str
       kind: actor.kind,
       className: actor.class_name,
       role: actor.kind === "player" ? (actor.role ?? null) : null,
+      boss: actor.kind === "npc" && (actor.boss ?? false),
       track,
       health: h ? { t_ms: h.t_ms, pct: h.pct } : { t_ms: [], pct: [] },
-      deaths: actor.kind === "player" ? [...(deathsByName.get(actor.name) ?? [])].sort((a, b) => a - b) : [],
+      deaths:
+        actor.kind === "player"
+          ? [...(deathsByName.get(actor.name) ?? [])].sort((a, b) => a - b)
+          : [...(actor.death_ms ?? [])].sort((a, b) => a - b),
     });
   }
   units.sort((a, b) =>

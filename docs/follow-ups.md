@@ -67,7 +67,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   in `docs/plan-changes.md`, `encounter/spike-logs`): (1) check friendly DamageDone's fields, pages and points on
   one long pull and record them in `docs/wcl/report-data.md`; (2) add the fetch spec; (3) add `kill_targets`, an
   `off_target_share_gt` rule, a `KILL TARGETS` digest section and a `kill:<id>` ref; (4) author Ula'tek's Venomous
-  Heart entry. The same fetch would add NPC positions to the replay (WEB-70); it is not measured yet.
+  Heart entry. The same fetch would keep adds fresh on the replay (WEB-70); it is not measured yet.
 - **Other uses of positions.** Only per_cluster blame and the replay use them. Not built: who stood in Volatile Purge
   or a soak, formation checks (stacking, splits, subgroups from a raid plan), an analyst position tool. The positions
   route leaves pets out.
@@ -186,7 +186,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   groups, which the log doesn't carry. Not built: authored mechanic shapes (soak circles, lanes) drawn from encounter
   files with a source and `verified` (WEB-69); later lenses and layers (the kill's ghost over a wipe, one mechanic
   across the night, raid-note assignments on the floor). In Beside (WEB-67) the whole-pull strip under the timeline keeps its funnel
-  pointing down and its phase names overlap at half width; it wants a compact variant there.
+  pointing down and its phase names overlap at half width; it wants a compact variant there. NPCs are sampled only
+  on their own swings and casts, so an add that only takes damage goes stale and leaves after 20 s with no death
+  known (WEB-70); a denser NPC track needs friendly DamageDone or the Enemies side of DamageTaken, neither measured
+  nor decided. Adds that share a name and appear at once take their numbers by instance (WEB-73).
 - **Replay moments** (`apps/web/src/components/replay/`, WEB-62 to WEB-65): under `nearest_carrier` blame the line
   starts at the failed hit's own row, since the marker doesn't carry the occurrence's victim's sample when the victim
   is another player; under a range rule the measured other end isn't in the marker, so no line is drawn; an evidence

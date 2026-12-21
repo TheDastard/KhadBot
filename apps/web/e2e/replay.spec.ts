@@ -3,15 +3,15 @@
 // The pull page's replay on the hosted API (the dev loop with WCL replay):
 //   - SYNTH01 fight 1 (always seeded; generated positions on a synthetic floor with no art, so a plain grid): play
 //     moves the dots and writes `?t` on pause, a click on the timeline's track moves the replay, following a player
-//     survives a reload, the keys play, pause and step, the side panel's tabs work from the keyboard, a raid frame
-//     links to its marker, zooming in writes initials, a pull stored before positions says how to get them, and axe
-//     passes in both themes.
+//     survives a reload, the keys play, pause and step, the side panel's tabs work from the keyboard, enemies are
+//     fresh, stale or dead and leave, a raid frame links to its marker, zooming in writes initials, a pull stored
+//     before positions says how to get them, and axe passes in both themes.
 //   - H7z1fqDXjRTFnbtg fight 15 (the longest recorded pull, 618 s; E2E_REPORTS=SYNTH01,H7z1fqDXjRTFnbtg): the budgets,
 //     printed as `BUDGET name=value` and enforced: the first replay frame after the pull page renders with the
 //     positions response cached, the frame time at 4x, and a scrub to the redrawn frame.
 //
 // The canvas carries what it drew last as data attributes (`data-ms`, `data-draw-ms`, `data-players`, `data-npcs`,
-// `data-linked`, `data-initials`), which the tests read instead of pixels where they can.
+// `data-npc-states`, `data-linked`, `data-initials`), which the tests read instead of pixels where they can.
 
 import type { Page } from "@playwright/test";
 
@@ -69,6 +69,16 @@ test.describe("SYNTH01", () => {
     await page.keyboard.press("Home");
     await expect.poll(() => urlT(page)).toBe("0");
     await expect(page.getByTestId("playhead")).toHaveAttribute("data-ms", "0");
+  });
+
+  test("an add is crossed out at its death, stale without samples, and gone after the stale cutoff", async ({ page }) => {
+    // The add dies at 0:30 (Threat), is sampled again at 0:32, and never after; the boss is sampled on its casts.
+    await openReplay(page, `${SYNTH}?t=31000`);
+    await expect(canvas(page)).toHaveAttribute("data-npc-states", /dead:1$/);
+    await page.goto(`${SYNTH}?t=40000`);
+    await expect(canvas(page)).toHaveAttribute("data-npc-states", /stale:[1-9] dead:0$/, { timeout: 30_000 });
+    await page.goto(`${SYNTH}?t=55000`);
+    await expect(canvas(page)).toHaveAttribute("data-npcs", "1", { timeout: 30_000 });
   });
 
   test("pointing at a raid frame rings its player on the floor; zooming in writes initials", async ({ page }) => {
