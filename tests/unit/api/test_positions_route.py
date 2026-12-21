@@ -168,7 +168,7 @@ def test_synth_positions_are_world_yards_on_the_synthetic_floor(synth_dataset):
     tank = tracks[by_name["Tankyboi"].id]
     assert all(b - a >= TRACK_THIN_MS for a, b in zip(tank.t_ms, tank.t_ms[1:], strict=False))
     boss = tracks[by_name["Synthetic Boss"].id]
-    assert 0 < len(boss.t_ms) < len(tank.t_ms) / 4  # sampled sparsely
+    assert len(boss.t_ms) > 100  # placed by every hit it takes (each 500 ms) and its own casts
 
 
 def test_the_boss_is_flagged_and_npcs_carry_their_recorded_deaths(synth_dataset):

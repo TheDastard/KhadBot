@@ -124,6 +124,12 @@ ORBITS = {
     DPS3: (18.0, 5.0, 0.07),
 }
 BOSS_SPOTS = [(0.0, 0.0), (6.0, -4.0)]  # offsets from the centre: stage one, then stage two (from 35 s)
+NPC_HIT_MS = 500  # the raid's hits on the boss (and on the add while it lives) come this far apart
+NPC_MAX_HP = {BOSS: 10_000_000, ADD: 1_000_000}
+ADD_LIFE_MS = (5_000, 29_500)  # the add is hit from 5 s until just before its death at 30 s
+ADD_WALK = ((12.0, 8.0), (5.0, 5.0))  # offsets from the centre: the add walks from the first to the second
+ADD_WALK_MS = (5_000, 10_000)  # over these seconds, then stands at the second
+BOSS_UNHIT_MS = (44_000, 50_000)  # on the wipe nobody hits the boss here, so it goes unsampled for 6 s
 
 
 def wcl_xy(world_x: float, world_y: float) -> tuple[int, int]:
@@ -140,6 +146,13 @@ def player_xy(actor: int, t_ms: int) -> tuple[int, int]:
 def boss_xy(t_ms: int) -> tuple[int, int]:
     dx, dy = BOSS_SPOTS[1 if t_ms >= 35_000 else 0]
     return wcl_xy(CENTER_X + dx, CENTER_Y + dy)
+
+
+def add_xy(t_ms: int) -> tuple[int, int]:
+    (x0, y0), (x1, y1) = ADD_WALK
+    t0, t1 = ADD_WALK_MS
+    f = min(1.0, max(0.0, (t_ms - t0) / (t1 - t0)))
+    return wcl_xy(CENTER_X + x0 + (x1 - x0) * f, CENTER_Y + y0 + (y1 - y0) * f)
 
 
 def with_position(event: dict, xy: tuple[int, int]) -> dict:
@@ -439,13 +452,44 @@ def build_fight(fight: dict) -> dict[str, list[dict]]:
         for p in PLAYERS:
             if t < died.get(p, dur + 1):
                 threat.append(with_position(ev(t, "cast", p, None, FILLERS[0]), player_xy(p, t)))
-    # The boss and the add are sampled on their own casts, so a few seconds apart.
+    # The boss and the add are also sampled on their own casts.
     for e in enemy_casts:
         if e["sourceID"] in (BOSS, ADD):
             e.update(resourceActor=1, mapID=SYNTH_MAP_ID)
-            e["x"], e["y"] = (
-                boss_xy(e["timestamp"] - s) if e["sourceID"] == BOSS else wcl_xy(CENTER_X + 5, CENTER_Y + 5)
-            )
+            e["x"], e["y"] = boss_xy(e["timestamp"] - s) if e["sourceID"] == BOSS else add_xy(e["timestamp"] - s)
+
+    # Damage taken by NPCs: the living players take turns hitting the boss every NPC_HIT_MS, and DPS2 hits the add
+    # while it lives. Each row carries the NPC's position and health (``resourceActor`` 2), as WCL's do; there is no
+    # ``absorbed`` field on them. The boss's health falls evenly to the fight's end percentage.
+    npc_damage: list[dict] = []
+
+    def npc_hit(t: int, src: int, tgt: int, xy: tuple[int, int], hp: int, **kw: int) -> None:
+        npc_damage.append(
+            {
+                **ev(t, "damage", src, tgt, FILLERS[t // NPC_HIT_MS % 3], **kw),
+                "hitType": 1,
+                "amount": 5_000,
+                "unmitigatedAmount": 5_000,
+                "hitPoints": hp,
+                "maxHitPoints": NPC_MAX_HP[tgt],
+                "resourceActor": 2,
+                "x": xy[0],
+                "y": xy[1],
+                "mapID": SYNTH_MAP_ID,
+            }
+        )
+
+    for n, t in enumerate(range(500, dur - 1, NPC_HIT_MS)):
+        if not kill and BOSS_UNHIT_MS[0] <= t < BOSS_UNHIT_MS[1]:
+            continue
+        alive = [p for p in PLAYERS if t < died.get(p, dur + 1)]
+        if not alive:
+            continue
+        hp = round(NPC_MAX_HP[BOSS] * (1 - (1 - fight["hp_pct"] / 100) * t / dur))
+        npc_hit(t, alive[n % len(alive)], BOSS, boss_xy(t), hp)
+        if ADD_LIFE_MS[0] <= t <= ADD_LIFE_MS[1] and t < died.get(DPS2, dur + 1):
+            add_hp = round(NPC_MAX_HP[ADD] * (1 - (t - ADD_LIFE_MS[0]) / (30_000 - ADD_LIFE_MS[0])))
+            npc_hit(t + 50, DPS2, ADD, add_xy(t + 50), add_hp, targetInstance=1)
 
     # Friendly filler casts so the Casts type has volume.
     for i, t in enumerate(range(1500, dur, 3000)):
@@ -456,6 +500,7 @@ def build_fight(fight: dict) -> dict[str, list[dict]]:
     return {
         "Deaths": sorted(sim.deaths, key=_sort_key),
         "DamageTaken": sorted(sim.damage, key=_sort_key),
+        "DamageTaken-Enemies": sorted(npc_damage, key=_sort_key),
         "Casts": sorted(casts, key=_sort_key),
         "Casts-Enemies": sorted(enemy_casts, key=_sort_key),
         "Buffs": sorted(buffs, key=_sort_key),

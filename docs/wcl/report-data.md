@@ -106,12 +106,13 @@ From the 47 Heroic Ula'tek pulls; the encounter details are in `docs/encounter/r
   `removedebuff` row comes first: the hit 0 to 50 ms later (rarely up to 200 ms), the death up to 200 ms later.
   Match a removal to what follows it, not what precedes it (1,235 removals of one debuff).
 - **Friendly Casts carry the aimed target** (`targetID`) of player spells. A cast with no target names actor
-  -1, the Environment. Auto-attacks and pet spells appear only on the Enemies side of Threat, and no fetched data
-  type records damage done to an NPC: that needs DamageDone, which KhadBot doesn't fetch (next section).
+  -1, the Environment. Auto-attacks and pet spells appear only on the Enemies side of Threat. Damage done to an NPC
+  comes from damage taken by NPCs (next section).
 
 ### Damage done to NPCs (`DamageDone`)
 
-Measured on `H7z1fqDXjRTFnbtg:15` (618 s Heroic Ula'tek wipe) with `scripts/wcl/probe_positions.py`, one request chain
+KhadBot fetches this stream as `DamageTaken` with `hostilityType: Enemies` (spec key `DamageTaken-Enemies`), per pull
+and unfiltered. Measured on `H7z1fqDXjRTFnbtg:15` (618 s Heroic Ula'tek wipe) with `scripts/wcl/probe_positions.py`, one request chain
 per channel, each page 10,000 rows:
 
 | Request over the whole pull | Points | Pages | Rows | Bytes | Wall |
@@ -132,6 +133,14 @@ per channel, each page 10,000 rows:
   the position and `hitPoints` are the target NPC's at the hit. The other 482 rows carry no position.
 - **Points follow pages, not rows or bytes:** a request costs about 1 point per 10,000-row page, however large the
   page (a 4.3 MB Healing page and a 3 KB Deaths page both cost 1.0). Each `rate_limit()` read costs 1 point as well.
+- **What it costs KhadBot per long pull** (`H7z1fqDXjRTFnbtg:15`, 618 s): 10 points (14 per pull before it, `costs.md`);
+  43.5 MB of raw pages, 1.9 MB stored at zstd level 9; 98,010 more event rows, taking the pull's event parquet from
+  1.82 MB to 3.64 MB; 62,222 more position samples (101,226 to 163,448), taking its position parquet from 0.55 MB to
+  0.76 MB. Measured by ingesting the recorded pull with and without the probe's pages through WCL replay.
+- **Normalize keeps every row** as a `DamageTaken` event (source friendly, target an NPC, `hp_pct` the NPC's), and
+  each row's position is a sample of the NPC hit (`docs/encounter/pipeline.md`, "Normalize"). The rows are the
+  damage amounts on enemies that a wrong-target rule needs; analysis that means damage on players filters on
+  `target_friendly`.
 - Per-NPC sample gaps with and without it, and enemy deaths, are in `positions.md` ("NPC positions from damage
   taken").
 

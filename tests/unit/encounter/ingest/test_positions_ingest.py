@@ -13,7 +13,7 @@ import asyncio
 import orjson
 import polars as pl
 import pytest
-from helpers.encounter.events import make_pull
+from helpers.encounter.events import make_actors, make_pull
 from helpers.encounter.real_fixtures import REAL_REPORTS, WCL_FIXTURES, ingest_fixture
 from helpers.encounter.synth import SYNTH_DEFENSIVE_COOLDOWN_IDS, SYNTH_ENEMY_CAST_IDS
 
@@ -78,6 +78,42 @@ def test_samples_follow_resource_actor_and_drop_duplicates():
     assert not pos.select(KEY).is_duplicated().any()
     assert df.equals(normalize_pull(pull, [], pages))
     assert 500 not in df["t_ms"].to_list()  # the Threat taunt stays out of the events
+
+
+def test_damage_taken_by_npcs_keeps_its_rows_and_places_the_npc_hit():
+    pull = make_pull(start_ms=1_000)
+    hits = [
+        _row(
+            1_100, "damage", sourceID=1, targetID=11, targetInstance=2, abilityGameID=5, amount=9_000,
+            unmitigatedAmount=9_000, hitPoints=750, maxHitPoints=1_000, resourceActor=2, x=300, y=-400, mapID=7,
+        ),
+        # A row with no resources (WCL leaves them off about one in two hundred) is an event and no sample.
+        _row(1_150, "damage", sourceID=1, targetID=11, targetInstance=2, abilityGameID=5, amount=1_000),
+    ]  # fmt: skip
+    df, pos = normalize_pull_with_positions(pull, make_actors(), {"DamageTaken-Enemies": [{"data": hits}]})
+
+    assert pos.rows() == [(100, 11, 2, 300, -400, 7)]
+    rows = df.select(
+        "t_ms", pl.col("data_type").cast(pl.Utf8), "source_id", "target_id", "target_instance", "amount", "absorbed",
+        "hp_pct", "source_friendly", "target_friendly",
+    ).rows()  # fmt: skip
+    assert rows == [
+        (100, "DamageTaken", 1, 11, 2, 9_000, None, 75.0, True, False),
+        (150, "DamageTaken", 1, 11, 2, 1_000, None, None, True, False),
+    ]
+
+
+def test_synth_npcs_are_placed_by_the_damage_they_take(synth_cache):
+    pulls, actors = parse_report_meta(CODE, synth_cache.report_meta(CODE))
+    pull = next(p for p in pulls if p.fight_id == 1)
+    specs = specs_for(SYNTH_DEFENSIVE_COOLDOWN_IDS, SYNTH_ENEMY_CAST_IDS[90001])
+    pages = {s.key: synth_cache.pages(CODE, 1, s) for s in specs}
+    without = {k: v for k, v in pages.items() if k != "DamageTaken-Enemies"}
+    _, dense = normalize_pull_with_positions(pull, actors, pages)
+    _, sparse = normalize_pull_with_positions(pull, actors, without)
+    boss = 10
+    assert sparse.filter(pl.col("actor_id") == boss).height < 20  # its own casts only
+    assert dense.filter(pl.col("actor_id") == boss).height > 100  # and every hit it takes
 
 
 def test_events_frame_and_hash_unchanged_on_synth(synth_cache):

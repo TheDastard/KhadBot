@@ -115,3 +115,14 @@ strip of the pull marks every cluster and failure outside clusters; pressing one
 In the timeline's death lane, add: "The deaths after the wipe cutoff (two or more) fold into one marker, a band over
 their span and a "Wipe · N deaths" button that unfolds them into a bar each; selecting one of them opens it. Deaths
 before the cutoff stay one bar each."
+
+## encounter/npc-damage-taken
+
+### Refactor plan 6.1: damage taken by NPCs (replaces the spike's "DamageDone fetch")
+
+Add to the default fetch specs: "**DamageTaken** (Enemies), unfiltered, per pull: every hit by a player or pet on an
+NPC, the same rows as DamageDone (Friendlies) for fewer points. Offline-optional, like enemy Buffs. Normalize keeps
+every row as a `DamageTaken` event (friendly source, NPC target, the NPC's `hp_pct`) and takes the NPC's position
+from each row. Kill targets (6.2) read these rows; there is no `absorbed` field on them." `FetchSpec.data_type`
+needs no `DamageDone`. In 6.2's kill-target text, read "Only DamageDone rows count" as "Only `DamageTaken` rows on an
+NPC target count".

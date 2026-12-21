@@ -35,10 +35,9 @@ codebase and no API calls. What KhadBot does with it is in `docs/encounter/analy
 | Threat | 7.3 k | the NPC swinging (`resourceActor` 1) |
 | Casts (enemy) | 2.3 k | the NPC casting |
 
-Buffs, Debuffs and Deaths carry none. NPC positions come only from their own swings and casts, because
-KhadBot doesn't fetch damage done to NPCs. So Ula'tek has a sample about every 8 s, and Gore Rattle (259555)
-about every 15 s. Players have about 7 per second. Damage taken by NPCs would add one on every hit
-("NPC positions from damage taken", below).
+Buffs, Debuffs and Deaths carry none. Without damage taken by NPCs, NPC positions come only from their own swings
+and casts: Ula'tek has a sample about every 8 s, and Gore Rattle (259555) about every 15 s. Players have about 7 per
+second. KhadBot fetches damage taken by NPCs, which adds one on every hit ("NPC positions from damage taken", below).
 
 - **A hit carries its own position.** 97% of the mechanic damage rows looked at below carry the hit player's
   position on that row, so whoever is hit has an exact position at that moment. An NPC's own cast row carries
@@ -97,8 +96,8 @@ and `y`; `resourceActor` says whose.
 Damage taken by NPCs (`DamageTaken` with `hostilityType: Enemies`; the same rows as `DamageDone` Friendlies, which
 costs more) puts the hit NPC's position on 99.5% of its 98,010 rows on the pull above. Its cost is in
 `report-data.md` ("Damage done to NPCs"). Seconds between one NPC unit's consecutive samples, from the recorded
-pages of the pull (today) and with these rows added; `idle` is the share of the units' first-to-last sample spans
-that lie in gaps over 2 s:
+pages of the pull without these rows ("today") and with them; `idle` is the share of the units' first-to-last sample
+spans that lie in gaps over 2 s:
 
 | NPC | Samples today | Median / p95 gap today | Idle today | Samples with | Median / p95 gap with | Idle with |
 |---|---|---|---|---|---|---|

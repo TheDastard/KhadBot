@@ -205,10 +205,10 @@
     "cutoff_fraction": "0.5",
     "defensive_cooldowns_hash": "14ce0bdd3652",
     "encfile_hash": "ed77ba7075c2",
-    "events_hash": "adafc5f42f4f227f6b3bb880ceb0385043d26989d81a08d469df1cb65f88cb85",
+    "events_hash": "9897eef0a5a0d6980c60ac397d6bba3eb6fc7c36e5acc14922be306129f660b8",
     "friendly_damage_hash": "9937b022415a",
     "offensive_cooldowns_hash": "bee16b79e5c1",
-    "positions_hash": "ba0375b9537fe63685fad0b99906464b47908e0e27f06e527b24db4932ddfed4",
+    "positions_hash": "cdc4602357330479e1e395d7f4082350a6f3953fe7e5fdab3864d88190eadbca",
     "pull_hash": "82035c6b73514e13",
     "records_version": "10",
     "utility_cooldowns_hash": "ee9c7763e587"

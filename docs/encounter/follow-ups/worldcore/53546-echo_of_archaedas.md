@@ -16,8 +16,9 @@ Upload 1, Darkened Cosmos 0, Eclipsed Verdict 0.
   pull shows what it does. The 71269 journal listed no Mythic-only ability; 71371 adds Hardened Mote, and the Mythic
   pulls show three more (Mythic part below).
 - **Boss flag and enemy buffs.** WCL marks the Echo (NPC 272770) as the boss, so aggro and `boss_cast` work: Stage
-  Two starts on Totality's cast (1324139). Ingest stores no damage on the boss, so `boss_hp_below` can't fire and
-  health comes from WCL's end-of-pull figure and the boss's own casts. Enemy buffs are present (Overwrite,
+  Two starts on Totality's cast (1324139). These pulls were ingested before damage taken by NPCs was fetched, so they
+  have no damage on the boss: `boss_hp_below` can't fire on them and health comes from WCL's end-of-pull figure and
+  the boss's own casts. Fetch them again to use it. Enemy buffs are present (Overwrite,
   Projected Plating, Neutralizing Shield, Titanic Resonance, Defense Matrix). The intermission starts on
   Overwrite's buff on a Corrupted Custodian (`npc_aura_applied`), at 213.3 s on both pulls with the boss at 64.3%
   and 70.6%, so it looks timed; recheck on a kill.

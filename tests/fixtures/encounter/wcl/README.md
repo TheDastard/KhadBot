@@ -71,8 +71,14 @@ is `none`. Fixture ingest replays SYNTH01 per pull with these filters (`SYNTH_FI
   an invented floor (UiMap 900001) around world (1020, 520) yards. Each living player circles the boss on a fixed
   orbit and is sampled every 250 ms, on a Threat row that is a player's cast (normalize drops those rows from the
   events but keeps their position, as it does for real reports), and stops at their death. The boss and the add
-  take a position from each of their own enemy casts, so one every few seconds; the boss moves to a second spot
-  at 35 s.
+  take a position from each of their own enemy casts and from every hit they take (below); the boss moves to a
+  second spot at 35 s, and the add walks in from 5 s to 10 s and then stands.
+- **Damage taken by NPCs** (`DamageTaken-Enemies`, one page each): the living players take turns hitting the boss
+  every 500 ms (with filler abilities 900001 to 900003, 5,000 each), and Betadps hits the add (instance 1) every
+  500 ms from 5 s until just before its death at 30 s. Each row carries the hit NPC's position and health
+  (`resourceActor` 2, `hitPoints` of 10 M for the boss, 1 M for the add) and no `absorbed` field, as WCL's do. The
+  boss's health falls evenly to the fight's boss HP. On the wipe nobody hits the boss from 44 s to 50 s, so its
+  track has a 6 s gap there.
 - **Builds** (`CombatantInfo`): one `combatantinfo` event per player at each pull's start, with fake spec IDs
   (9001+), talent node entries (910001+), set ID 9100 and a self-cast Synth Flask aura (900020). Node entries 910301,
   910302, 912001 and 912002 stand for the talents granting Link Totem, Guardian, Battle Cry and Fury: the healer has

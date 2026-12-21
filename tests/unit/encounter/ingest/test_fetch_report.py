@@ -28,6 +28,7 @@ from khadbot.encounter.store import ParquetEventStore
 from khadbot.jobs.progress import JobCancelled
 from khadbot.jobs.reporting import CancelFlag, CancellingRawCache
 from khadbot.wcl.client import WarcraftLogsAPIError
+from khadbot.wcl.replay import WclReplayRefusedError
 
 SYNTH = "SYNTH01"
 
@@ -102,7 +103,7 @@ class TestRawPagesAndManifests:
         for pull in pulls:
             manifest = cache.manifest(SYNTH, pull.fight_id)
             assert manifest == out.manifests[pull.fight_id]
-            assert len(manifest.specs) == 13 and manifest.truncated() == []
+            assert len(manifest.specs) == 14 and manifest.truncated() == []
 
     async def test_batching_off_sends_only_single_fight_requests(self, online, tmp_path):
         kwargs, _ = online
@@ -113,7 +114,7 @@ class TestRawPagesAndManifests:
         out = await fetch_report(SYNTH, client=per_pull, batch=False, **kwargs)
         assert any(len(c["fightIDs"]) > 1 for c in batched.calls)
         assert out.failed == {} and {len(c["fightIDs"]) for c in per_pull.calls} == {1}
-        assert len(per_pull.calls) == 26  # 13 specs for each of the two pulls
+        assert len(per_pull.calls) == 28  # 14 specs for each of the two pulls
 
     async def test_a_repeat_makes_no_request_and_writes_nothing(self, online, tmp_path):
         kwargs, _ = online
@@ -143,6 +144,31 @@ class TestRawPagesAndManifests:
         assert buffs.filter_expression == "ability.id IN (1)"
 
 
+class TestReplayRefusals:
+    @staticmethod
+    def refuse(data_type: str, hostility: str):
+        def fail(v):
+            if v["dataType"] == data_type and v["hostility"] == hostility and len(v["fightIDs"]) == 1:
+                return WclReplayRefusedError(f"WCL replay has no {data_type}-{hostility} page")
+            return None
+
+        return fail
+
+    async def test_an_optional_spec_the_recording_lacks_is_left_out(self, online):
+        kwargs, pulls = online
+        out = await fetch_report(SYNTH, client=SlowStub(0, fail=self.refuse("DamageTaken", "Enemies")), **kwargs)
+        assert out.failed == {} and sorted(out.written) == ["SYNTH01:1", "SYNTH01:2"]
+        for pull in pulls:
+            keys = [s.key for s in kwargs["cache"].manifest(SYNTH, pull.fight_id).specs]
+            assert "DamageTaken-Enemies" not in keys and len(keys) == 13
+
+    async def test_a_required_spec_the_recording_lacks_fails_its_pull(self, online):
+        kwargs, _ = online
+        out = await fetch_report(SYNTH, client=SlowStub(0, fail=self.refuse("Healing", "Friendlies")), **kwargs)
+        assert set(out.failed) == {"SYNTH01:1", "SYNTH01:2"}
+        assert all("Healing" in reason for reason in out.failed.values())
+
+
 class TestTruncation:
     async def test_truncation_is_kept_in_the_cache_and_reaches_the_manifest(self, online):
         kwargs, pulls = online
@@ -168,7 +194,16 @@ class TestTruncation:
 class TestConcurrency:
     async def test_pulls_are_fetched_at_once_within_the_request_limit(self, online):
         kwargs, _ = online
-        client = SlowStub(0.02)
+
+        class SlowHealing(SlowStub):
+            """The first pull's Healing holds its permit longest, as a many-page spec does."""
+
+            async def query(self, gql, variables=None, **kw):
+                if variables and variables["fightIDs"] == [1] and variables["dataType"] == "Healing":
+                    await asyncio.sleep(0.1)
+                return await super().query(gql, variables, **kw)
+
+        client = SlowHealing(0.02)
         out = await fetch_report(SYNTH, client=client, pull_concurrency=3, **kwargs)
         assert out.failed == {} and len(out.pulls) == 2
         assert client.overlapped(1, 2)
@@ -208,9 +243,9 @@ class TestConcurrency:
         with pytest.raises(JobCancelled):
             await fetch_report(SYNTH, client=client, pull_concurrency=pull_concurrency, **{**kwargs, "cache": cache})
         single = [c for c in client.calls if len(c["fightIDs"]) == 1]
-        # Each running spec stops after the page it was writing: no spec asks for a second page, and with one pull
-        # at a time the second pull never starts.
-        assert len(single) <= (3 if pull_concurrency == 1 else 6)
+        # Each running spec stops after the page it was writing: no spec asks for a second page (each pull has four
+        # per-pull specs), and with one pull at a time the second pull never starts.
+        assert len(single) <= (4 if pull_concurrency == 1 else 8)
         if pull_concurrency == 1:
             assert {c["fightIDs"][0] for c in single} == {1}
         assert cache.manifest(SYNTH, 1) is None and cache.manifest(SYNTH, 2) is None

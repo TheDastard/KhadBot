@@ -17,6 +17,8 @@ enemy Casts unfiltered) and with `scripts/wcl/spike_wcl_cost.py` (no filters):
   (`trMgApZCVYkv3jdq:26`) took 9 pages, 82.7k events and 10 points; Healing on the same pull took 9 pages, 89.7k
   events, 10 points and 37 MB. A one-page request of a small spec costs about 1 (48 cost 49; `probes.md`,
   "Cross-fight and heal-only results").
+- **Damage taken by NPCs** (fetched since the reports above were measured) adds about 1 point per 10,000 hits on
+  NPCs: 10 points on the 618 s `H7z1fqDXjRTFnbtg:15` (`report-data.md`, "Damage done to NPCs").
 - **Enemy Buffs**, unfiltered: a one-off probe (a scratch script, not kept) on the Mythic Ula'tek kill
   `brNJh48nDYZMC6kv:17` (601 s) returned 433 rows in one page for about 1 to 2 points. The rows are NPC enrages, shields
   and add buffs. Ingested on 62 Mythic pulls from five reports, every pull's enemy Buffs fit one page (11,481 rows in

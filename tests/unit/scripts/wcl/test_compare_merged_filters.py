@@ -149,7 +149,7 @@ def test_build_variants_streams():
     assert host.uncertain
     assert [(s.data_type, s.hostility) for s in host.streams] == [(None, "Friendlies"), (None, "Enemies")]
     assert host.streams[0].filter_expression is None
-    assert host.streams[1].filter_expression == next(s.filter_expression for s in specs if s.hostility == "Enemies")
+    assert host.streams[1].filter_expression == next(s.filter_expression for s in specs if s.key == "Casts-Enemies")
     typed = variants["datatype"]
     assert not typed.uncertain
     assert len(typed.streams) == len(specs) - 1  # the two Buffs requests become one

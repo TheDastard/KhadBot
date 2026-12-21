@@ -164,7 +164,8 @@ class TestNormalize:
         pages = synth_cache.pages(CODE, 1, specs_for()[1])
         assert len(pages) == 2
         df = frame_for(synth_cache, meta, 1)
-        assert df.filter(pl.col("data_type") == "DamageTaken").height == sum(len(p["data"]) for p in pages)
+        players_hit = df.filter((pl.col("data_type") == "DamageTaken") & pl.col("target_friendly"))
+        assert players_hit.height == sum(len(p["data"]) for p in pages)
 
     def test_friendly_flags_including_pets(self, synth_cache, meta):
         df = frame_for(synth_cache, meta, 1)

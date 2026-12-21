@@ -103,7 +103,7 @@ def test_resolve_every_kind(synth_data):
     assert (mech["failures"], mech["clusters"], len(mech["cluster_rows"])) == (8, 8, 8)
     assert mech["cluster_rows"][1] == {
         "cluster": 2,
-        "event_ref": "ev:SYNTH01:1:event:44",
+        "event_ref": "ev:SYNTH01:1:event:65",  # the Swirl hit at 8 s, after 21 hits the raid dealt to NPCs
         "t_ms": 8000,
         "end_ms": 8000,
         "phase_id": "p1",
@@ -120,10 +120,10 @@ def test_resolve_every_kind(synth_data):
     win = synth_data.resolve("ev:SYNTH01:1:win:cataclysm:2")
     assert (win["t_ms"], win["covered"], win["defensive_cooldowns_active"]) == (40000, False, [])
 
-    event = synth_data.resolve("ev:SYNTH01:1:event:6")
+    event = synth_data.resolve("ev:SYNTH01:1:event:9")
     assert event == {
-        "ref": "ev:SYNTH01:1:event:6",
-        "seq": 6,
+        "ref": "ev:SYNTH01:1:event:9",
+        "seq": 9,  # after the raid's three hits on the boss at 0.5, 1 and 1.5 s
         "t_ms": 1800,
         "type": "cast",
         "source": "Betadps",
@@ -245,7 +245,7 @@ def test_record_models_reject_a_field_they_do_not_know(synth_data):
     from pydantic import ValidationError
 
     for kind, ref in (
-        ("event", "ev:SYNTH01:1:event:6"),
+        ("event", "ev:SYNTH01:1:event:9"),
         ("pull", "ev:SYNTH01:1:pull"),
         ("mech", "ev:SYNTH01:1:mech:swirl"),
     ):

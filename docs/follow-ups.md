@@ -65,11 +65,12 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   ([sizes and options](https://claude.ai/code/artifact/5a2d02ed-c264-4e0a-8f2d-a79e0f86fff3)).
 - **Wrong-target damage.** Design settled (`docs/encounter/recorded-nights.md`, "Log investigations"; contract text
   in `docs/plan-changes.md`, `encounter/spike-logs`): (1) done: the fetch measured on one long pull
-  (`docs/wcl/report-data.md`, "Damage done to NPCs": use `DamageTaken` with `hostilityType: Enemies`, the same rows
-  for 20% fewer points; there is no `absorbed` field); (2) add the fetch spec; (3) add `kill_targets`, an
+  (`docs/wcl/report-data.md`, "Damage done to NPCs": `DamageTaken` with `hostilityType: Enemies`, the same rows
+  for 20% fewer points; there is no `absorbed` field, so amounts are `amount` only); (2) done: ingest fetches it
+  and keeps every row as a `DamageTaken` event on an NPC target; (3) add `kill_targets`, an
   `off_target_share_gt` rule, a `KILL TARGETS` digest section and a `kill:<id>` ref; (4) author Ula'tek's Venomous
-  Heart entry. The same fetch would place every NPC the raid hits in the replay (WEB-70): measured in
-  `docs/wcl/positions.md`, "NPC positions from damage taken".
+  Heart entry. The same fetch places every NPC the raid hits in the replay (WEB-70). The real fixtures have no pages
+  of it (replay leaves it out, `docs/wcl/replay.md`): record it to test kill targets on a real pull.
 - **Other uses of positions.** Only per_cluster blame and the replay use them. Not built: who stood in Volatile Purge
   or a soak, formation checks (stacking, splits, subgroups from a raid plan), an analyst position tool. The positions
   route leaves pets out.
@@ -188,10 +189,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   groups, which the log doesn't carry. Not built: authored mechanic shapes (soak circles, lanes) drawn from encounter
   files with a source and `verified` (WEB-69); later lenses and layers (the kill's ghost over a wipe, one mechanic
   across the night, raid-note assignments on the floor). In Beside (WEB-67) the whole-pull strip under the timeline keeps its funnel
-  pointing down and its phase names overlap at half width; it wants a compact variant there. NPCs are sampled only
-  on their own swings and casts, so an add that only takes damage goes stale and leaves after 20 s with no death
-  known (WEB-70); a denser NPC track needs friendly DamageDone or the Enemies side of DamageTaken, neither measured
-  nor decided. Adds that share a name and appear at once take their numbers by instance (WEB-73).
+  pointing down and its phase names overlap at half width; it wants a compact variant there. An NPC nobody hits,
+  casts or swings for a while still goes stale and leaves after 20 s with no death known (WEB-70): Spectral Coils
+  and Doomscale Eggs are never placed, and a pull fetched before damage taken by NPCs (every real fixture) keeps the
+  sparse tracks. Adds that share a name and appear at once take their numbers by instance (WEB-73).
 - **Replay moments** (`apps/web/src/components/replay/`, WEB-62 to WEB-65): under `nearest_carrier` blame the line
   starts at the failed hit's own row, since the marker doesn't carry the occurrence's victim's sample when the victim
   is another player; under a range rule the measured other end isn't in the marker, so no line is drawn; an evidence
@@ -214,9 +215,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   row and overlap; an offensive selected by URL while the strip shows has no marker to focus; battle rezzes (in the
   Externals channel) stay absent until the rezzes are in the utility file (above); axe runs only on the default view,
   not with the toggles on or a selection.
-- **Damage done row** (the Damage done channel, locked in the Channels menu as "Needs a new WCL fetch"): needs the
-  DamageDone fetch (`docs/plan-changes.md`, "DamageDone fetch"), then per-second damage done in the timeline payload
-  and a row of its own beside damage taken vs healing.
+- **Damage done row** (the Damage done channel, locked in the Channels menu as "Needs a new WCL fetch"): the fetch
+  exists (damage taken by NPCs, `docs/wcl/report-data.md`); it needs per-second damage done in the timeline payload,
+  a row of its own beside damage taken vs healing, and the channel unlocked.
 - **Focusing the timeline on one player**: no way to draw only one player's mechanics, deaths, dispels and casts;
   the personal rows follow a selected death only.
 - **Timeline on touch**: panning is native scrolling and the brush (`?t`) is mouse and pen only, since the chart

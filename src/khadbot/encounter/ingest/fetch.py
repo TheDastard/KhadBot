@@ -56,6 +56,7 @@ from khadbot.wcl.client import (
     WarcraftLogsRateLimitError,
     WarcraftLogsUnauthorizedError,
 )
+from khadbot.wcl.replay import WclReplayRefusedError
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +91,9 @@ class UserTokenRejectedError(WarcraftLogsAPIError):
 DEFAULT_SPECS: list[FetchSpec] = [
     FetchSpec(data_type="Deaths"),
     FetchSpec(data_type="DamageTaken"),
+    # Damage taken by NPCs: every hit by a player or pet on an NPC, with the NPC's position and health on the row
+    # (``resourceActor`` 2). The same rows as friendly DamageDone for fewer points, about 10 pages on a long pull.
+    FetchSpec(data_type="DamageTaken", hostility="Enemies"),
     FetchSpec(data_type="Casts"),
     FetchSpec(data_type="Casts", hostility="Enemies"),
     FetchSpec(data_type="Buffs"),
@@ -108,7 +112,7 @@ DEFAULT_SPECS: list[FetchSpec] = [
 ]
 
 # Specs fetched in one request across pulls when several pulls need them (``fetch_batches``): each is about one page
-# per pull. Healing, DamageTaken and friendly Casts run to many pages per pull and stay per pull.
+# per pull. Healing, both DamageTaken specs and friendly Casts run to many pages per pull and stay per pull.
 BATCHED_SPEC_KEYS = frozenset(
     {
         "Deaths",
@@ -125,8 +129,9 @@ BATCHED_SPEC_KEYS = frozenset(
 )
 
 # Specs added after some pulls were fetched (recorded fixtures, older data directories). Offline ingest of a pull
-# whose cache lacks one goes on without it; an online fetch requests it as usual.
-OFFLINE_OPTIONAL_SPEC_KEYS = frozenset({"Buffs-Enemies", "CombatantInfo"})
+# whose cache lacks one goes on without it, and so does a fetch that WCL replay refuses it for (the recording lacks
+# it); an online fetch from WCL requests it as usual.
+OFFLINE_OPTIONAL_SPEC_KEYS = frozenset({"Buffs-Enemies", "CombatantInfo", "DamageTaken-Enemies"})
 
 
 def _ids_filter(ids: Sequence[int]) -> str | None:
@@ -541,24 +546,35 @@ async def fetch_pull(
     Returns ``{spec.key: truncated}``. All specs are attempted even if one fails (so cached progress is
     kept); the first failure is re-raised afterwards. ``token_provider`` makes every request use a user token
     (see ``query_wcl``); without it they use the app token.
+
+    A spec in ``OFFLINE_OPTIONAL_SPEC_KEYS`` that WCL replay refuses (a recording made before the spec existed) is
+    left out of the result, as offline ingest leaves out one the cache lacks; the caller drops it from the manifest.
     """
     cfg = EncounterConfig()
     retries = cfg.wcl_max_retries if max_retries is None else max_retries
     done = 0
 
-    async def one(spec: FetchSpec) -> bool:
+    async def one(spec: FetchSpec) -> bool | None:
         nonlocal done
-        result = await _fetch_spec(
-            client,
-            cache,
-            code,
-            pull,
-            spec,
-            offline=offline,
-            cfg=cfg,
-            max_retries=retries,
-            token_provider=token_provider,
-        )
+        try:
+            result: bool | None = await _fetch_spec(
+                client,
+                cache,
+                code,
+                pull,
+                spec,
+                offline=offline,
+                cfg=cfg,
+                max_retries=retries,
+                token_provider=token_provider,
+            )
+        except WclReplayRefusedError as exc:
+            if spec.key not in OFFLINE_OPTIONAL_SPEC_KEYS or cache.pages(code, pull.fight_id, spec):
+                raise
+            logger.info(
+                "%s %s: WCL replay has no recording of it; going on without it (%s)", pull.pull_key, spec.key, exc
+            )
+            result = None
         done += 1
         if progress:
             progress(pull.pull_key, f"fetched {spec.key}", done / len(specs))
@@ -568,7 +584,7 @@ async def fetch_pull(
     for outcome in outcomes:
         if isinstance(outcome, BaseException):
             raise outcome
-    return {spec.key: bool(o) for spec, o in zip(specs, outcomes, strict=True)}
+    return {spec.key: bool(o) for spec, o in zip(specs, outcomes, strict=True) if o is not None}
 
 
 # ---------------------------------------------------------------------------

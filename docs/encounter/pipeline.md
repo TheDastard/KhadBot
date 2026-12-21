@@ -65,6 +65,7 @@ Specs per pull (`DEFAULT_SPECS` plus `specs_for`):
 | Spec | Filter |
 |---|---|
 | Deaths, DamageTaken, Casts (friendly), Debuffs, Interrupts, Dispels, Healing, CombatantInfo (players' builds) | none |
+| DamageTaken, enemies | none: the raid's hits on NPCs, with the NPC's position and health; about 10 pages on a long pull (`docs/wcl/report-data.md`) |
 | Casts, enemies | the encounter file's ability IDs, every difficulty |
 | Buffs | the defensive cooldown file's cast and aura IDs |
 | Buffs `:offensive` | the offensive cooldown file's cast and aura IDs; left out when the file is empty |
@@ -73,13 +74,11 @@ Specs per pull (`DEFAULT_SPECS` plus `specs_for`):
 
 The authored files decide part of what is downloaded: a friendly buff no cooldown file names is never fetched.
 `filter_hash` (the first 12 hex of SHA-256 of the filter) is part of the path, so a changed filter refetches only its
-own spec. The utility cooldown file and the friendly-damage registry add no request. Enemy Buffs and CombatantInfo
-(`OFFLINE_OPTIONAL_SPEC_KEYS`) postdate older caches: offline ingest and a metadata refresh leave them out of a pull
-whose cache lacks them; `enemy_buffs=False` (the fixtures' pinned filters) always omits enemy Buffs. Not fetched:
-damage done to enemies, enemy-side Threat and enemy Debuffs; that data is unavailable to every later stage.
-
-Requests are retried with backoff on WCL rate limits; `EncounterConfig` sets the page size, concurrency and retry
-count.
+own spec. The utility cooldown file and the friendly-damage registry add no request. The enemy Buffs and DamageTaken
+specs and CombatantInfo (`OFFLINE_OPTIONAL_SPEC_KEYS`) postdate older caches: offline ingest, a metadata refresh and a
+fetch WCL replay refuses (`docs/wcl/replay.md`) leave them out of a pull lacking them; `enemy_buffs=False` (the
+fixtures' pinned filters) omits enemy Buffs. Not fetched: enemy-side Threat and enemy Debuffs. Requests are retried
+with backoff on WCL rate limits; `EncounterConfig` sets the page size, concurrency and retry count.
 
 `ingest_report` and `fetch_pull` take an optional `token_provider`, an async callable returning a signed-in user's WCL
 access token. With it every request (report metadata, event pages and the points reads) goes to `/api/v2/user` with
@@ -110,7 +109,8 @@ records; with neither raw pages nor stored events it fails with `PullNotFetchedE
   `overkill`, `overheal`, `unmitigated`, `hit_type`, `stack`, `hp_pct` and the two friendly flags.
 - **Fixes:** death rows get the killing ability and killer copied into `ability_id`, `source_id` and
   `source_instance`; Threat rows that repeat Casts or Deaths (player casts, player deaths) are dropped; rows are
-  stably sorted by time, then data-type order, and `seq` is assigned after the sort.
+  stably sorted by time, then data-type order, and `seq` is assigned after the sort. Enemy specs keep their data
+  type, so damage on players is `DamageTaken` with `target_friendly`, and on NPCs carries the NPC's `hp_pct`.
 - **Positions:** in the same pass, every row carrying `x`/`y` gives a sample (`t_ms`, actor, instance, x, y, map) for
   the unit `resourceActor` names, deduplicated. Rows dropped from the events frame still count.
 - **Builds:** CombatantInfo pages become one `PlayerBuild` per player, never rows of the events frame (ENC-41).

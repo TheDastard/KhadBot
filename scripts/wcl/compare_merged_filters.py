@@ -283,7 +283,7 @@ def build_variants(
     merged; today that merges the two Buffs requests.
     """
     if enemy_filter is None:
-        enemy_filter = next((s.filter_expression for s in specs if s.hostility == "Enemies"), None)
+        enemy_filter = next((s.filter_expression for s in specs if s.key == "Casts-Enemies"), None)
     hostility = Variant(
         name="hostility",
         description="one request per hostility, no dataType, one combined filterExpression each",
@@ -1138,7 +1138,7 @@ async def _amain(args: argparse.Namespace) -> int:
     kwargs = default_filter_kwargs()
 
     def specs_of(p: Pull) -> list[FetchSpec]:
-        return specs_for(
+        specs = specs_for(
             kwargs["defensive_spell_ids"],
             (kwargs["enemy_cast_ids"] or {}).get(p.encounter_id),
             kwargs["offensive_spell_ids"],
@@ -1146,6 +1146,8 @@ async def _amain(args: argparse.Namespace) -> int:
             # every merged Enemies stream unfiltered.
             enemy_buffs=False,
         )
+        # Likewise damage taken by NPCs, which no recording the probe reads has.
+        return [s for s in specs if s.key != "DamageTaken-Enemies"]
 
     specs = specs_of(pull)
     available = build_variants(specs, friendly_filter=args.friendly_filter, enemy_filter=args.enemy_filter)

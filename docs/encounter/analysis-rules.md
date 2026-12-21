@@ -61,7 +61,8 @@ anomaly, who a failure is charged to, how aggro and positions feed that, and whe
   `encfile_hash`. Cooldown availability reads them (below).
 - **Unknown keys are errors** (`extra="forbid"`), so typos fail at load.
 - **Phase triggers** are `pull`, `boss_cast`, `boss_aura_applied`, `npc_aura_applied`, `boss_hp_below`, `time`
-  and `wcl_phase`. `boss_hp_below` matches nothing yet: it needs damage on the boss (no DamageDone spec).
+  and `wcl_phase`. `boss_hp_below` reads the boss's health on the raid's hits on it (damage taken by NPCs), so it
+  matches nothing on a pull fetched before that spec.
   `boss_aura_applied` matches an apply of its ID with a boss as source or target; the boss's own buffs come from
   the enemy Buffs data (none on pulls fetched before it), and debuffs on the boss are not fetched.
   `npc_aura_applied` (`ability_id`, `npc_game_id`) fires on an apply or stack row of the aura on any

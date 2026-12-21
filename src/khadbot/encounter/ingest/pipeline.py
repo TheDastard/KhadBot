@@ -311,7 +311,8 @@ async def fetch_report(
                     flags = {k: v or k in in_batch for k, v in flags.items()}
                     prior = previous[pull.fight_id]
                     carried = store.truncated(pull.pull_key) if prior is None and pull.fight_id in stored else []
-                    manifest = _manifest(specs, flags, carried)
+                    # A spec fetch_pull left out (an optional one WCL replay refused) is not in the manifest.
+                    manifest = _manifest([s for s in specs if s.key in flags], flags, carried)
                     changed = manifest != prior
                     if changed and write_manifests:
                         cache.write_manifest(code, pull.fight_id, manifest)

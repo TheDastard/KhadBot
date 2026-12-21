@@ -404,7 +404,12 @@ class TestIngestReport:
         assert sorted((c["dataType"], c["hostility"], c["fightIDs"][0]) for c in single) == sorted(
             (dt, hostility, f)
             for f in ids
-            for dt, hostility in [("DamageTaken", "Friendlies"), ("Casts", "Friendlies"), ("Healing", "Friendlies")]
+            for dt, hostility in [
+                ("DamageTaken", "Friendlies"),
+                ("DamageTaken", "Enemies"),
+                ("Casts", "Friendlies"),
+                ("Healing", "Friendlies"),
+            ]
         )
         assert kwargs["store"].truncated(pulls[0].pull_key) == []
         assert batch_keys(kwargs["cache"]) == []
@@ -429,7 +434,7 @@ class TestIngestReport:
         result = await ingest_report(SYNTH, client=client, **kwargs)
         assert result.failed == {} and len(result.pulls) == 2
         single = [c for c in client.calls if len(c["fightIDs"]) == 1]
-        assert len(single) == 2 * 13  # every spec once per pull: 12 default specs plus offensive Buffs
+        assert len(single) == 2 * 14  # every spec once per pull: 13 default specs plus offensive Buffs
         assert len(client.calls) == len(single) + 10  # the ten refused batched attempts
 
     async def test_offline_runs_make_no_batched_requests(self, online):

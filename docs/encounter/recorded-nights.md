@@ -169,9 +169,8 @@ the NPC and instance they hit, which is all a wrong-target rule judges. Player s
 friendly Casts data, as above. What Threat would add is the aim of auto-attacks and pets, which tells a cleave
 from a wrong target. That isn't worth 4.9 MB per pull before the simple rule exists, and the table view would
 also need its own query and storage format. The proposal (a `kill_targets` block in the encounter file, an
-`off_target_share_gt` rule and a `KILL TARGETS` digest section) is in `docs/plan-changes.md`. Before it's
-built, someone with WCL credentials has to check DamageDone on the live schema: its fields, page count and size
-on one long pull, recorded in `docs/wcl/report-data.md`.
+`off_target_share_gt` rule and a `KILL TARGETS` digest section) is in `docs/plan-changes.md`. Ingest fetches the
+same rows as damage taken by NPCs, for fewer points (`docs/wcl/report-data.md`, "Damage done to NPCs").
 
 ## Friendly damage on the recorded nights
 

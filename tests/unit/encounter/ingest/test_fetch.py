@@ -19,6 +19,7 @@ import respx
 from khadbot.encounter.ingest.fetch import (
     BATCHED_SPEC_KEYS,
     DEFAULT_SPECS,
+    OFFLINE_OPTIONAL_SPEC_KEYS,
     MissingFixtureError,
     RawPageCache,
     build_filter,
@@ -134,6 +135,12 @@ class TestBuildFilter:
         assert enemy.key in BATCHED_SPEC_KEYS
         left_out = [s.key for s in specs_for([5], [9], enemy_buffs=False)]
         assert left_out == [s.key for s in specs_for([5], [9]) if s.key != "Buffs-Enemies"]
+
+    def test_damage_taken_by_npcs_is_unfiltered_per_pull_and_optional(self):
+        spec = next(s for s in specs_for([5], [9]) if s.key == "DamageTaken-Enemies")
+        assert (spec.data_type, spec.hostility, spec.filter_expression) == ("DamageTaken", "Enemies", None)
+        assert spec.key not in BATCHED_SPEC_KEYS  # about ten pages on a long pull
+        assert spec.key in OFFLINE_OPTIONAL_SPEC_KEYS  # pulls fetched before it still ingest
 
     @pytest.mark.parametrize("ids", [None, []])
     def test_no_offensive_ids_means_no_request(self, ids):
