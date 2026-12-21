@@ -6,6 +6,7 @@ import { replaceFocus } from "@/lib/focus";
 import { parseRef } from "@/lib/refs";
 
 import { clampPosition, ContextPanel, EMPTY_TRAIL, nextTrail, windowTitle } from "./context-panel";
+import { openEvidence, resetOpenRequestForTests, selectQuietly } from "./open-request";
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -360,6 +361,58 @@ describe("ContextPanel inspector", () => {
     expect(currentRef()).toBe(REF);
     press("Zoom");
     expect(mode()).toBe("inspector");
+  });
+});
+
+describe("quiet selection (open-request.ts)", () => {
+  afterEach(() => resetOpenRequestForTests());
+
+  it("keeps the window closed for a ref selected quietly, and opens it as the inspector on request", async () => {
+    render(<Page />);
+    act(() => selectQuietly(THIRD, 2));
+    expect(currentRef()).toBe(THIRD);
+    expect(new URLSearchParams(window.location.search).get("c")).toBe("2");
+    expect(dialog()).toBeNull();
+    act(() => openEvidence(THIRD, 2));
+    expect(mode()).toBe("inspector");
+    expect(scrim()).toBeNull();
+    await tick();
+    // Closing clears the ref; the next quiet selection is quiet again.
+    press("Close");
+    expect(currentRef()).toBeNull();
+    act(() => selectQuietly(REF));
+    expect(dialog()).toBeNull();
+  });
+
+  it("an open window follows a quiet selection instead of closing", () => {
+    render(<Page />);
+    openFromChip();
+    press("Pop out");
+    act(() => selectQuietly(OTHER));
+    expect(currentRef()).toBe(OTHER);
+    expect(screen.getByRole("dialog", { name: "Death 3" })).toBeTruthy();
+  });
+
+  it("another ref, or an evidence link to the held one, opens the window as usual", () => {
+    render(
+      <>
+        <Page />
+        <a href="#chip" data-ref={REF} onClick={(e) => e.preventDefault()}>
+          link chip
+        </a>
+      </>,
+    );
+    act(() => selectQuietly(REF));
+    expect(dialog()).toBeNull();
+    act(() => screen.getByText("link chip").click());
+    expect(mode()).toBe("dialog");
+    press("Close");
+    act(() => selectQuietly(REF));
+    expect(dialog()).toBeNull();
+    openFromChip();
+    expect(dialog()).toBeNull();
+    act(() => screen.getByText("other chip").click());
+    expect(screen.getByRole("dialog", { name: "Death 3" })).toBeTruthy();
   });
 });
 

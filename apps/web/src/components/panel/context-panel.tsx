@@ -1,7 +1,9 @@
 // apps/web/src/components/panel/context-panel.tsx
 //
-// The detail window, which shows the focused ref (`?ref=` in the URL) and is open while a ref is set. It has two modes,
-// kept in React state and never in the URL, so every open (a reload, a shared link) starts as the dialog:
+// The detail window, which shows the focused ref (`?ref=` in the URL) and is open while a ref is set, except a ref the
+// replay selected quietly (open-request.ts), which stays closed until "Open evidence" (or a chip or marker for it)
+// opens it. It has two modes, kept in React state and never in the URL, so every open (a reload, a shared link) starts
+// as the dialog unless opened as the inspector on request:
 //   - dialog: modal, centred over the dimmed page at every width. Escape, Close and a click on the dimmed page close it.
 //   - inspector ("Pop out" in the title bar): one non-modal window, 448 px wide, at the viewport's right edge below the
 //     top bar. The page stays live: a chip or marker clicked on it opens in the inspector and keeps focus. The title
@@ -56,6 +58,7 @@ import { parseRef, type ParsedRef } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 
 import { FrameContext } from "./frame";
+import { clearOpenRequest, releaseHold, useHeldRef, useOpenRequest, type OpenRequest } from "./open-request";
 import { renderEvidence } from "./registry";
 import { ErrorView, LoadingView, PlanView } from "./views";
 
@@ -89,15 +92,37 @@ export function nextTrail(trail: Trail, ref: string | null): Trail {
 // The data
 // ---------------------------------------------------------------------------
 
+/** What opens the window when clicked: evidence chips (links carrying `data-ref`) and timeline markers. */
+const OPENS_WINDOW = "a[data-ref], [data-marker]";
+
 export function ContextPanel({ code, fight }: { code: string; fight: number }) {
-  const ref = useFocusRef();
+  const focused = useFocusRef();
+  // A ref the replay selected quietly (open-request.ts) keeps the window closed until it is opened on purpose.
+  const held = useHeldRef();
+  const ref = focused !== null && focused !== held ? focused : null;
+  const openRequest = useOpenRequest();
+  useEffect(() => {
+    if (held !== null && focused !== held) releaseHold();
+  }, [focused, held]);
+  // An evidence chip or a timeline marker always opens the window, even on the ref held closed.
+  useEffect(() => {
+    if (held === null) return;
+    const onClick = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest(OPENS_WINDOW)) releaseHold();
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [held]);
   const parsedRef = useMemo(() => (ref ? parseRef(ref) : null), [ref]);
   const { setRef } = useFocusActions();
   const evidence = useEvidence(ref);
   // Names come from the pull the ref belongs to, which is the page's pull unless a finding cites another one.
   const owner = parsedRef && parsedRef.kind !== "plan" ? parsedRef : { report: code, fight };
   const context = usePullContext(owner.report, owner.fight);
-  const close = () => setRef(null);
+  const close = () => {
+    releaseHold();
+    setRef(null);
+  };
 
   const [trail, setTrail] = useState<Trail>(EMPTY_TRAIL);
   const updated = nextTrail(trail, ref);
@@ -153,6 +178,7 @@ export function ContextPanel({ code, fight }: { code: string; fight: number }) {
   return (
     <DetailWindow
       open={ref !== null}
+      openRequest={openRequest}
       title={parsedRef ? windowTitle(parsedRef, context.names) : (ref ?? "")}
       canBack={updated.index > 0}
       canForward={updated.index < updated.entries.length - 1}
@@ -253,6 +279,7 @@ const ARROWS: Record<string, Point> = {
 
 function DetailWindow({
   open,
+  openRequest = null,
   title,
   canBack,
   canForward,
@@ -264,6 +291,8 @@ function DetailWindow({
   children,
 }: {
   open: boolean;
+  /** A request to open in a mode (open-request.ts); a plain open starts as the dialog. */
+  openRequest?: OpenRequest | null;
   title: string;
   canBack: boolean;
   canForward: boolean;
@@ -285,7 +314,7 @@ function DetailWindow({
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setMode("dialog");
+      setMode(openRequest?.mode ?? "dialog");
       setPos(null);
     }
   }
@@ -302,6 +331,11 @@ function DetailWindow({
     switching.current = true;
     setMode(next);
   }, []);
+  // A request is taken as the window opens (above), then cleared. An open window needs none: the inspector already
+  // is one, and behind the modal dialog nothing on the page can ask.
+  useEffect(() => {
+    if (openRequest && open) clearOpenRequest();
+  }, [openRequest, open]);
   const frame = useMemo(
     () => ({ onZoom: () => (inspector ? undefined : switchTo("inspector")) }),
     [inspector, switchTo],
