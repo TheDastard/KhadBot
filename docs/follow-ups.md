@@ -67,10 +67,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   in `docs/plan-changes.md`, `encounter/spike-logs`): (1) check friendly DamageDone's fields, pages and points on
   one long pull and record them in `docs/wcl/report-data.md`; (2) add the fetch spec; (3) add `kill_targets`, an
   `off_target_share_gt` rule, a `KILL TARGETS` digest section and a `kill:<id>` ref; (4) author Ula'tek's Venomous
-  Heart entry.
-- **Other uses of positions.** Only per_cluster blame uses them. Not built: who stood in Volatile Purge or a soak,
-  formation checks (stacking, splits, subgroups from a raid plan), an analyst position tool. The positions route
-  leaves pets out.
+  Heart entry. The same fetch would add NPC positions to the replay (WEB-70); it is not measured yet.
+- **Other uses of positions.** Only per_cluster blame and the replay use them. Not built: who stood in Volatile Purge
+  or a soak, formation checks (stacking, splits, subgroups from a raid plan), an analyst position tool. The positions
+  route leaves pets out.
 - **Timeline markers without a place** (`api/views.py`, `Places`): cooldown casts are not placed (a pet's cast is
   stored as its owner's, so the cast row's own unit is lost in `analysis/cooldowns.py`), dispels and aura failures
   have none (Dispels, Buffs and Debuffs rows carry no position), and a hit from a Threat swing row carries the NPC's
@@ -183,7 +183,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   timeline carries no list of every enemy cast; the floor's image loads without CORS, so a canvas with art can't be
   read back by tests; the raid frames show encounter debuffs only (WEB-66): revisit whether a player's own auras
   (defensives, externals) belong on them, which needs the positions route to send them; the frames aren't in raid
-  groups, which the log doesn't carry. In Beside (WEB-67) the whole-pull strip under the timeline keeps its funnel
+  groups, which the log doesn't carry. Not built: authored mechanic shapes (soak circles, lanes) drawn from encounter
+  files with a source and `verified` (WEB-69); later lenses and layers (the kill's ghost over a wipe, one mechanic
+  across the night, raid-note assignments on the floor). In Beside (WEB-67) the whole-pull strip under the timeline keeps its funnel
   pointing down and its phase names overlap at half width; it wants a compact variant there.
 - **Replay moments** (`apps/web/src/components/replay/`, WEB-62 to WEB-65): under `nearest_carrier` blame the line
   starts at the failed hit's own row, since the marker doesn't carry the occurrence's victim's sample when the victim
