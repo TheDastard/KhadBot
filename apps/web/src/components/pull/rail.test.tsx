@@ -48,7 +48,7 @@ vi.mock("./queries", () => ({
 beforeEach(() => window.localStorage.clear());
 afterEach(cleanup);
 
-function renderRail(collapsed: boolean, onToggle = () => {}) {
+function renderRail(collapsed: boolean, onToggle: (() => void) | null = () => {}) {
   return render(
     <TooltipProvider>
       <PullRail code="A" fight={3} collapsed={collapsed} onToggle={onToggle} />
@@ -80,6 +80,13 @@ describe("PullRail", () => {
     unmount();
     renderRail(true);
     expect(screen.getByRole("button", { name: "Expand the pull list" }).getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("held folded beside the timeline, keeps the pulls and offers no toggle", () => {
+    renderRail(true, null);
+    expect(screen.queryByTestId("rail-toggle")).toBeNull();
+    expect(screen.getByTestId("rail-folded").textContent).toBe("Folded beside");
+    expect(screen.getAllByRole("link")).toHaveLength(3);
   });
 });
 

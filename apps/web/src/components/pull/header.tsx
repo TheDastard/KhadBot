@@ -2,7 +2,7 @@
 //
 // The pull header: "Encounter · Difficulty · P2", the fight ID, outcome and coverage badges, the stats (duration,
 // fight % left as the primary figure, boss health left, phase reached, deaths), the death-cutoff note and the "Show
-// everything" switch for `?full=1`.
+// everything" switch for `?full=1`, and the layout switch (Stacked or Beside, layout-switch.tsx) at the title row's end.
 
 "use client";
 
@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { SplitIcon } from "lucide-react";
 
 import { CoverageBadge } from "./coverage-badge";
+import { LayoutSwitch } from "./layout-switch";
 import { cutoffSentence, cutoffTail } from "./logic";
 import type { PullContext } from "./use-pull-context";
 import { difficultyLabel } from "./rail";
@@ -121,6 +122,9 @@ export function PullHeader({
         />
         {/* Slot: review-button (components/review/): renders only with `features.reviews`. */}
         <ReviewButton code={code} fight={fight} />
+        <span className="ml-auto">
+          <LayoutSwitch />
+        </span>
       </div>
 
       <dl className="m-0 flex flex-wrap gap-x-9 gap-y-3">

@@ -56,6 +56,12 @@
 // in view; the track's scroll and zoom move the box (the view store, updated on every scroll and zoom) and moving the
 // box scrolls the track.
 //
+// Following the playhead (`followMs`, the Beside layout): the axis is zoomed so the track's box shows `followMs` of
+// the pull, and every playhead change scrolls it to keep the playhead in the middle (held inside the pull at either
+// end; `followWindow`). The zoom buttons, the wheel and the zoom keys stand down meanwhile (the window's own control
+// replaces them), and the whole-pull strip sits under the chart, where moving its box moves the playhead. Leaving it
+// shows the whole pull again.
+//
 // Focus (the 2 px info ring) and selection (the accent ring with its halo) are separate and may sit on different
 // markers. The component takes its state and callbacks as props; the URL lives in pull-timeline.tsx.
 //
@@ -79,10 +85,12 @@ import {
   type KeyboardEvent,
 } from "react";
 
+import { followWindow } from "@/components/replay/layout-state";
 import { useSpellIconUrls } from "@/components/shared/boss-art";
 import type { MechanicFacts } from "@/components/shared/mechanic-tip";
 import { Button } from "@/components/ui/button";
 import type { TimeWindow } from "@/lib/focus";
+import { currentPlayhead, subscribePlayhead } from "@/lib/playhead";
 import { cn } from "@/lib/utils";
 
 import { PersonalLabels, PersonalLayer } from "./channel-casts";
@@ -170,11 +178,18 @@ export interface TimelineChartProps {
   onScrub?: (ms: number) => void;
   /** A mechanic's facts from the encounter's names lookup (description, rule, icon); names only without it. */
   mechanics?: (id: string) => MechanicFacts;
+  /** Follow the playhead in a window this long (ms); null or absent shows the axis as the reader zooms it. */
+  followMs?: number | null;
 }
 
 export default function TimelineChart(props: TimelineChartProps) {
   const icons = useSpellIconUrls();
   const { code, model: baseModel, durationMs, cutoffMs, phases, selectedRef: urlRef, zoom, onZoom, mechanics } = props;
+  const followMs = props.followMs ?? null;
+  const followRef = useRef(followMs);
+  useLayoutEffect(() => {
+    followRef.current = followMs;
+  }, [followMs]);
   const { settings, actions: channelActions } = useChannelSettings();
   // The row labels' column: saved in the settings, and while its handle is dragged the drag's width.
   const [dragLabelWidth, setDragLabelWidth] = useState<number | null>(null);
@@ -347,6 +362,39 @@ export default function TimelineChart(props: TimelineChartProps) {
     (steps: number) => zoomTo(stepZoom(zoomNow.current, steps, durationMs)),
     [zoomTo, durationMs],
   );
+
+  // Following the playhead: the zoom that shows `followMs` across the box, and the scroll that centres the playhead,
+  // set again on every playhead change. Leaving it shows the whole pull.
+  const followed = useRef(false);
+  useLayoutEffect(() => {
+    if (followMs === null) {
+      if (followed.current) zoomTo(1);
+      followed.current = false;
+      return;
+    }
+    followed.current = true;
+    zoomTo(Math.min(maxZoom(durationMs), Math.max(1, durationMs / followMs)));
+  }, [followMs, durationMs, zoomTo]);
+  useLayoutEffect(() => {
+    if (followMs === null) return;
+    const place = () => {
+      const vp = viewportRef.current;
+      if (!vp) return;
+      const { startMs } = followWindow(currentPlayhead() ?? 0, followMs, durationMs);
+      vp.scrollLeft = scrollForStart(startMs, vp.clientWidth, drawnZoom.current, durationMs);
+      syncView();
+    };
+    place();
+    return subscribePlayhead(place);
+  }, [followMs, durationMs, axisZoom, width, syncView]);
+  /** The whole-pull strip's box moved while following: the playhead goes to its middle. */
+  const moveFollowed = useCallback(
+    (startMs: number) => {
+      if (followMs === null) return;
+      latest.current.props.onScrub?.(Math.min(durationMs, Math.max(0, startMs + followMs / 2)));
+    },
+    [followMs, durationMs],
+  );
   // The Zoom in button from the whole pull opens the whole-pull strip: once it has opened, it is scrolled into view if
   // it isn't (`revealStrip`). The wheel, a pinch and the keys don't scroll the page: the pointer or focus is on the
   // track, which would move under it.
@@ -370,6 +418,7 @@ export default function TimelineChart(props: TimelineChartProps) {
     const offset = (clientX: number) => clientX - vp.getBoundingClientRect().left;
     let pending = 0;
     const onWheel = (event: WheelEvent) => {
+      if (followRef.current !== null) return; // following the playhead: the window's control sets the zoom
       const pinch = event.ctrlKey;
       if (!pinch && (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY))) return;
       const dy = event.deltaMode === 1 ? event.deltaY * 40 : event.deltaMode === 2 ? event.deltaY * 800 : event.deltaY;
@@ -385,10 +434,12 @@ export default function TimelineChart(props: TimelineChartProps) {
     // Safari: `scale` is the pinch's factor since it began, so the zoom follows it from the zoom at the start.
     let startZoom = 1;
     const onGestureStart = (event: Event) => {
+      if (followRef.current !== null) return;
       event.preventDefault();
       startZoom = zoomNow.current;
     };
     const onGestureChange = (event: Event) => {
+      if (followRef.current !== null) return;
       event.preventDefault();
       const { scale, clientX } = event as GestureLike;
       if (!Number.isFinite(scale) || scale <= 0) return;
@@ -417,7 +468,7 @@ export default function TimelineChart(props: TimelineChartProps) {
   useEffect(() => {
     if (!selectedRef || selectedIndex < 0) return;
     const vp = viewportRef.current;
-    if (vp && zoomNow.current > 1 && durationMs > 0) {
+    if (vp && zoomNow.current > 1 && durationMs > 0 && followRef.current === null) {
       const x = (ordered[selectedIndex]!.tMs / durationMs) * vp.scrollWidth;
       if (x < vp.scrollLeft || x > vp.scrollLeft + vp.clientWidth) vp.scrollLeft = x - vp.clientWidth / 2;
     }
@@ -480,6 +531,8 @@ export default function TimelineChart(props: TimelineChartProps) {
         event.preventDefault();
         latest.current.props.onZoomAround(at.tMs);
       }
+    } else if (followRef.current !== null && (event.key === "+" || event.key === "=" || event.key === "-" || event.key === "0")) {
+      // Following the playhead: the window's control sets the zoom.
     } else if (event.key === "+" || event.key === "=") {
       event.preventDefault();
       zoomBy(1);
@@ -508,7 +561,7 @@ export default function TimelineChart(props: TimelineChartProps) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ChannelControls settings={settings} actions={channelActions} notes={notes} />
         {/* Above the chart, so the whole-pull strip a zoom opens appears just below the button pressed. */}
-        <div role="group" aria-label="Time axis zoom" className="flex items-center gap-1">
+        <div role="group" aria-label="Time axis zoom" className={cn("flex items-center gap-1", followMs !== null && "hidden")}>
           <Button type="button" variant="secondary" size="sm" onClick={() => zoomBy(-1)} disabled={axisZoom <= 1}>
             Zoom out
           </Button>
@@ -528,15 +581,17 @@ export default function TimelineChart(props: TimelineChartProps) {
       {/* The label column's width is one variable both grids read; the chart's least width keeps the track at least
           TRACK_MIN_PX (markers.ts), the width every label and row is packed for, however wide the labels are. */}
       <div className="overflow-x-auto" style={{ [LABEL_COL_VAR]: `${labelWidth}px` } as React.CSSProperties}>
-        <WholePullStrip
-          ref={stripRef}
-          model={baseModel}
-          durationMs={durationMs}
-          phases={phases}
-          view={view}
-          zoomed={axisZoom > 1}
-          onMove={moveView}
-        />
+        {followMs === null && (
+          <WholePullStrip
+            ref={stripRef}
+            model={baseModel}
+            durationMs={durationMs}
+            phases={phases}
+            view={view}
+            zoomed={axisZoom > 1}
+            onMove={moveView}
+          />
+        )}
         <div
           ref={labelGridRef}
           className="relative grid min-w-[calc(var(--label-col)_+_610px)] grid-cols-[var(--label-col)_minmax(0,1fr)] gap-x-2.5"
@@ -622,6 +677,18 @@ export default function TimelineChart(props: TimelineChartProps) {
             </div>
           </div>
         </div>
+        {followMs !== null && (
+          <div className="mt-2" data-testid="follow-strip">
+            <WholePullStrip
+              model={baseModel}
+              durationMs={durationMs}
+              phases={phases}
+              view={view}
+              zoomed={axisZoom > 1}
+              onMove={moveFollowed}
+            />
+          </div>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {drawn.has("offensives") && (

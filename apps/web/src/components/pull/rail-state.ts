@@ -78,9 +78,10 @@ export function isRailShortcut(event: KeyboardEvent): boolean {
   return true;
 }
 
-/** Toggles the rail on "[" while the pull page is mounted. */
-export function useRailShortcut(toggle: () => void) {
+/** Toggles the rail on "[" while the pull page is mounted; null while the rail can't be opened (the Beside layout). */
+export function useRailShortcut(toggle: (() => void) | null) {
   useEffect(() => {
+    if (!toggle) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isRailShortcut(event)) return;
       event.preventDefault();

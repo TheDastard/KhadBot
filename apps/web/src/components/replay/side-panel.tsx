@@ -7,17 +7,21 @@
 //   Raid     the raid frames (raid-frames.tsx, passed in as `raid`): each player's health, role and encounter
 //            debuffs at the playhead, a click following them;
 //   Layers   the drawing toggles (settings.ts), remembered in this browser.
+// In the Beside layout (layout.tsx) the panel sits under the floor with the Raid frames and Layers tabs only, and the
+// same Moments list is rendered under the timeline, into the layout's slot, with its heading.
 // The tab is the panel's own state, never the URL's. Rows that depend on the playhead re-render at most four times a
 // second (`usePlayhead(250)`).
 
 "use client";
 
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { formatClock } from "@/lib/format";
 import { usePlayhead } from "@/lib/playhead";
 import { cn } from "@/lib/utils";
 
+import { useReplayLayout } from "./layout";
 import { currentMoment, momentMatches, type Moment, type MomentFilter, type MomentKind } from "./marks";
 import { LAYER_GROUPS, type LayerId, type Layers } from "./settings";
 
@@ -25,6 +29,11 @@ type TabId = "moments" | "raid" | "layers";
 const TABS: ReadonlyArray<{ id: TabId; label: string }> = [
   { id: "moments", label: "Moments" },
   { id: "raid", label: "Raid" },
+  { id: "layers", label: "Layers" },
+];
+// Beside: the Moments list is under the timeline.
+const BESIDE_TABS: ReadonlyArray<{ id: TabId; label: string }> = [
+  { id: "raid", label: "Raid frames" },
   { id: "layers", label: "Layers" },
 ];
 
@@ -63,27 +72,36 @@ export interface SidePanelProps {
 }
 
 export function ReplaySidePanel(props: SidePanelProps) {
-  const [tab, setTab] = useState<TabId>("moments");
+  const { layout, momentsSlot } = useReplayLayout();
+  const beside = layout === "beside";
+  const tabs = beside ? BESIDE_TABS : TABS;
+  const [chosen, setTab] = useState<TabId>("moments");
+  // A selection on the floor brings Moments forward (in Beside it is always shown, under the timeline).
   const [shown, setShown] = useState(props.showMoments);
   if (shown !== props.showMoments) {
     setShown(props.showMoments);
     setTab("moments");
   }
+  const tab = beside && chosen === "moments" ? "raid" : chosen;
   const id = useId();
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const i = TABS.findIndex((t) => t.id === tab);
-    const next = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i + TABS.length - 1) % TABS.length : -1;
+    const i = tabs.findIndex((t) => t.id === tab);
+    const next = e.key === "ArrowRight" ? (i + 1) % tabs.length : e.key === "ArrowLeft" ? (i + tabs.length - 1) % tabs.length : -1;
     if (next < 0) return;
     e.preventDefault();
     e.stopPropagation();
-    setTab(TABS[next]!.id);
-    tabRefs.current[TABS[next]!.id]?.focus();
+    setTab(tabs[next]!.id);
+    tabRefs.current[tabs[next]!.id]?.focus();
   };
   return (
-    <div className="flex min-w-[300px] flex-[1_1_340px] flex-col bg-s1" data-testid="replay-side">
+    <div
+      className={cn("flex min-w-[300px] flex-col bg-s1", beside ? "basis-full border-t border-line" : "flex-[1_1_340px]")}
+      data-testid="replay-side"
+    >
+      {beside && momentsSlot && createPortal(<MomentsSection {...props} />, momentsSlot)}
       <div role="tablist" aria-label="Replay panel" className="flex gap-4.5 border-b border-line px-4" onKeyDown={onTabKey}>
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             ref={(el) => {
@@ -168,6 +186,25 @@ function MomentsTab({ moments, filter, onFilter, onMoment, selectedMomentId, mom
       )}
       {momentCard}
     </>
+  );
+}
+
+/** Beside: the Moments list under the timeline, in its own card with a heading. */
+function MomentsSection(props: SidePanelProps) {
+  return (
+    <section
+      aria-labelledby="moments-heading"
+      className="flex min-w-0 flex-col rounded-sm border border-line bg-s1 pb-1.5"
+      data-testid="moments-beside"
+    >
+      <div className="flex flex-wrap items-baseline gap-2.5 px-3.5 pt-2.5">
+        <h2 id="moments-heading" className="m-0 text-base leading-[1.3]">
+          Moments
+        </h2>
+        <span className="text-xs text-mut">Previous and next moment step through these</span>
+      </div>
+      <MomentsTab {...props} />
+    </section>
   );
 }
 

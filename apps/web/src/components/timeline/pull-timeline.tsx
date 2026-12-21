@@ -12,6 +12,10 @@
 //
 // The panel (components/panel/) reads `?ref=` and `?c=` and may set `t`; this component only reads and writes the
 // same parameters, so the two never talk directly.
+//
+// In the Beside layout (components/replay/layout.tsx) the chart follows the playhead in a 30 s, 1 min or 2 min window
+// (`followMs`), chosen here in the section's header and remembered in this browser with the layout; the header says
+// which part of the pull is in view.
 
 "use client";
 
@@ -21,11 +25,15 @@ import { useCallback, useMemo } from "react";
 
 import { ZoomedEvents } from "@/components/events/zoomed-events";
 import { usePullContext } from "@/components/pull/use-pull-context";
+import { useReplayLayout } from "@/components/replay/layout";
+import { FOLLOW_WINDOWS, followWindow, windowLabel } from "@/components/replay/layout-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { requestLimit } from "@/lib/errors";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { useFocus } from "@/lib/focus";
-import { commitPlayhead } from "@/lib/playhead";
+import { formatClock } from "@/lib/format";
+import { commitPlayhead, usePlayhead } from "@/lib/playhead";
+import { cn } from "@/lib/utils";
 import type { PullDigestData } from "@/lib/queries";
 
 import { buildTimeline, type MechanicPlace } from "./markers";
@@ -56,6 +64,8 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
   const timeline = usePullTimeline(code, fight);
   const { names } = usePullContext(code, fight);
   const focus = useFocus();
+  const { layout, windowMs, setWindow: setFollowWindow } = useReplayLayout();
+  const followMs = layout === "beside" ? windowMs : null;
   const data = timeline.data;
   const model = useMemo(() => (data ? buildTimeline(data) : null), [data]);
   const zoom = useMemo(() => (data && focus.t ? fitWindow(focus.t, data.duration_ms) : null), [data, focus.t]);
@@ -89,7 +99,38 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
           <h2 id="timeline-heading" className="m-0 text-base leading-[1.3]">
             Timeline
           </h2>
-          <span id="timeline-keys" className="text-xs text-mut">
+          {followMs !== null && (
+            <>
+              {data && <FollowLabel windowMs={followMs} durationMs={data.duration_ms} />}
+              <span className="ml-auto inline-flex items-center gap-2">
+                <span id="timeline-window-label" className="text-xs text-mut">
+                  Window
+                </span>
+                <span
+                  role="group"
+                  aria-labelledby="timeline-window-label"
+                  className="inline-flex gap-0.5 rounded-sm border border-line bg-s2 p-0.5"
+                  data-testid="timeline-window"
+                >
+                  {FOLLOW_WINDOWS.map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      aria-pressed={followMs === w}
+                      onClick={() => setFollowWindow(w)}
+                      className={cn(
+                        "rounded-sm px-2 py-1 font-mono text-xs",
+                        followMs === w ? "bg-s3 text-ink" : "text-mut hover:text-ink",
+                      )}
+                    >
+                      {windowLabel(w)}
+                    </button>
+                  ))}
+                </span>
+              </span>
+            </>
+          )}
+          <span id="timeline-keys" className={cn("text-xs text-mut", followMs !== null && "basis-full")}>
             click the track to move the replay&apos;s playhead · ← → step through markers · Enter selects · Esc clears · Z zooms to 10 s · scroll or + − to zoom the time axis, 0 for the whole pull · drag the track to pan · drag the phases or the time axis, or Shift+drag, to pick a window (30 s max)
           </span>
         </div>
@@ -121,10 +162,22 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
             onZoomAround={zoomAround}
             onScrub={commitPlayhead}
             mechanics={names.mechanicFacts}
+            followMs={followMs}
           />
         )}
       </section>
       {zoom && <ZoomedEvents code={code} fight={fight} window={zoom} actor={actor} onClear={clearZoom} names={names} />}
     </>
+  );
+}
+
+/** "0:40 – 1:40, following the playhead": the window in view, re-rendered at most four times a second. */
+function FollowLabel({ windowMs, durationMs }: { windowMs: number; durationMs: number }) {
+  const ms = usePlayhead(250) ?? 0;
+  const w = followWindow(ms, windowMs, durationMs);
+  return (
+    <span className="text-xs text-mut" data-testid="timeline-follow-label" data-start={Math.round(w.startMs)}>
+      {formatClock(w.startMs)} – {formatClock(w.endMs)}, following the playhead
+    </span>
   );
 }

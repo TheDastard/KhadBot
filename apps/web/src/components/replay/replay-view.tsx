@@ -33,6 +33,7 @@ import { selectQuietly } from "@/components/panel/open-request";
 import { useFocusActions, useFocusCluster, useFocusFailure, useFocusFollow, useFocusRef } from "@/lib/focus";
 import { commitPlayhead, currentPlayhead, setLivePlayhead, usePlayhead } from "@/lib/playhead";
 import { pullTimelineQuery } from "@/lib/queries";
+import { cn } from "@/lib/utils";
 
 import { ReplayControls, type Speed } from "./controls";
 import { floorSource } from "./floor";
@@ -47,6 +48,7 @@ import { useReplayLayers } from "./settings";
 import { RaidFrames } from "./raid-frames";
 import { ReplaySidePanel } from "./side-panel";
 import { ReplayStage } from "./stage";
+import { useReplayLayout } from "./layout";
 import { buildUnits, deathAt, playerAt, type PullPositionsData, type Unit } from "./tracks";
 import { useReplaySelection } from "./use-selection";
 
@@ -149,6 +151,7 @@ function ReplayBody({
   timeline: PullTimelineData;
 }) {
   const { names } = usePullContext(code, fight);
+  const beside = useReplayLayout().layout === "beside";
   const findings = usePullFindings(code, fight);
   const floors = useFloorList();
   const { layers, toggle } = useReplayLayers();
@@ -325,7 +328,7 @@ function ReplayBody({
         lens={<LensSwitch lens={lens} idle={lensIdle} onLens={setLens} />}
       />
       <div className="flex flex-wrap border-t border-line">
-        <div className="flex min-w-0 flex-[999_1_560px] flex-col border-r border-line">
+        <div className={cn("flex min-w-0 flex-[999_1_560px] flex-col", !beside && "border-r border-line")}>
           <ReplayStage
             units={units}
             marks={marks}

@@ -2,7 +2,10 @@
 //
 // The pull page, filling the route's `pull-body` slot: the pull rail (240 px, or a 52 px strip collapsed), then the
 // main column (header, the replay and the timeline node the route passes in, placed by the replay's layout
-// (components/replay/layout.tsx), then the sections at the column's full width). The
+// (components/replay/layout.tsx), then the sections at the column's full width). In the Beside layout (the reader's
+// choice, remembered in this browser, with the narrow-window fallback: replay/layout-state.ts) the rail is folded to
+// its strip of pull numbers and can't be opened, so the replay and the timeline share the width; the reader's own
+// rail setting comes back with Stacked. The
 // detail window (context-panel.tsx) is a modal dialog over the dimmed page while a ref is open, so it takes no room in
 // the layout. Tables and the timeline scroll in their own boxes, so the page itself never scrolls sideways, down to
 // about 1024 px. Collapsing the rail (rail-state.ts) gives the main column its 188 px. The width animates only after a
@@ -14,6 +17,7 @@ import { useCallback, useState, type ReactNode } from "react";
 
 import { ContextPanel } from "@/components/panel/context-panel";
 import { ReplayAndTimeline } from "@/components/replay/layout";
+import { useEffectiveLayout } from "@/components/replay/layout-state";
 import { ReplayView } from "@/components/replay/replay-view";
 import { ArtFooter } from "@/components/shared/boss-art";
 import { FocusSync, useFocusFull } from "@/lib/focus";
@@ -45,13 +49,16 @@ export function PullPage({
   const findings = usePullFindings(code, fight);
   const { names, summary } = context;
   const section = { code, fight, digest, names };
-  const { collapsed, toggle } = useRailCollapsed();
+  const { collapsed: railSetting, toggle } = useRailCollapsed();
+  const layout = useEffectiveLayout();
+  const beside = layout === "beside";
+  const collapsed = railSetting || beside;
   const [animate, setAnimate] = useState(false);
   const toggleRail = useCallback(() => {
     setAnimate(true);
     toggle();
   }, [toggle]);
-  useRailShortcut(toggleRail);
+  useRailShortcut(beside ? null : toggleRail);
 
   return (
     <div
@@ -64,10 +71,10 @@ export function PullPage({
       )}
     >
       <FocusSync />
-      <PullRail code={code} fight={fight} collapsed={collapsed} onToggle={toggleRail} />
+      <PullRail code={code} fight={fight} collapsed={collapsed} onToggle={beside ? null : toggleRail} />
       <main className="flex min-w-0 flex-col gap-4 px-7 pt-6 pb-16">
         <PullHeader code={code} fight={fight} digest={digest} context={context} />
-        <ReplayAndTimeline replay={<ReplayView code={code} fight={fight} />} timeline={timeline} />
+        <ReplayAndTimeline layout={layout} replay={<ReplayView code={code} fight={fight} />} timeline={timeline} />
         <div className="flex min-w-0 flex-col gap-4">
           <DeathsSection {...section} total={summary?.deaths ?? null} before={summary?.deaths_before_cutoff ?? null} full={full} />
           <MechanicsSection {...section} />

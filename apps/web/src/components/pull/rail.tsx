@@ -8,6 +8,8 @@
 // Open, the rail is 240 px. Collapsed (the toggle at its top, or "[", rail-state.ts) it is a 52 px strip that keeps
 // every pull: its label, a check for a kill, and a 3 px fight % bar, each row's full description in its tooltip and
 // accessible name, so the reader can still switch pulls without opening it. The pull page sets the column's width.
+// In the Beside layout the pull page folds the rail to the strip with no toggle (`onToggle` null): a note under the
+// toggle's place says why.
 
 "use client";
 
@@ -173,7 +175,8 @@ export function PullRail({
   code: string;
   fight: number;
   collapsed: boolean;
-  onToggle: () => void;
+  /** Null while the rail is held folded (the Beside layout). */
+  onToggle: (() => void) | null;
 }) {
   const detail = useReportDetail(code);
   const full = useFocusFull();
@@ -189,7 +192,13 @@ export function PullRail({
       )}
     >
       <div className={cn("flex items-center", collapsed ? "justify-center" : "justify-end")}>
-        <RailToggle collapsed={collapsed} onToggle={onToggle} />
+        {onToggle ? (
+          <RailToggle collapsed={collapsed} onToggle={onToggle} />
+        ) : (
+          <span className="px-0.5 text-center text-[10px] leading-tight text-mut" data-testid="rail-folded">
+            Folded beside
+          </span>
+        )}
       </div>
       {detail.isPending ? (
         Array.from({ length: 5 }, (_, i) => (
