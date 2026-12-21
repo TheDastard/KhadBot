@@ -18,6 +18,12 @@ encounter file, and never calls WCL.
   ``applydebuff``, ``applydebuffstack`` and ``removedebuff`` rows. No other player aura leaves this module.
 - A player's role is their specialization's in the pull (the stored build's ``spec_id``), looked up in the
   specialization registry (``api/spec_roles.py``); the ETag carries the builds' hash and the registry's.
+- An NPC is ``boss`` when its actor is the log's boss (WCL subType ``Boss``). Its ``death_ms`` are the stored
+  ``death`` rows that target it, which come from the Threat data (normalize keeps NPC deaths there; the friendly
+  Deaths data has players only). WCL numbers instances only when several NPCs share an actor, so an instance of
+  null and of 1 name the same unit here. Some rows of one NPC carry the number and others don't, so an NPC with
+  numbered rows has its unnumbered ones read as instance 1 (``number_npcs``): one unit, one track. The event rows
+  are in the ETag already.
 """
 
 from __future__ import annotations
@@ -76,6 +82,20 @@ def _world_yards(x: int, y: int) -> tuple[float, float]:
     return round(wx, 1) + 0.0, round(wy, 1) + 0.0
 
 
+def numbered_npcs(positions: pl.DataFrame, npcs: set[int]) -> list[int]:
+    """The NPC actors with an instance number on at least one sample."""
+    rows = positions.filter(pl.col("actor_id").is_in(list(npcs)) & pl.col("instance").is_not_null())
+    return rows["actor_id"].unique().sort().to_list()
+
+
+def number_npcs(rows: pl.DataFrame, numbered: list[int], actor: str, instance: str) -> pl.DataFrame:
+    """``rows`` with a missing instance read as 1 for the ``numbered`` NPCs, so a unit's rows share one key."""
+    missing = pl.col(actor).is_in(numbered) & pl.col(instance).is_null()
+    return rows.with_columns(
+        pl.when(missing).then(1).otherwise(pl.col(instance)).cast(rows.schema[instance]).alias(instance)
+    )
+
+
 def _tracks(positions: pl.DataFrame, kinds: dict[int, str]) -> tuple[list[PositionTrack], list[int]]:
     """Each known unit's track, players thinned, units in (actor, instance) order; and the floors they stand on."""
     live = positions.filter(pl.col("map_id").fill_null(0) > 0).sort(["actor_id", "instance", "t_ms"], nulls_last=False)
@@ -131,6 +151,31 @@ def _health(events: pl.DataFrame, units: set[Unit]) -> list[HealthSeries]:
                 pct=[round(p, 1) for p in group["pct"].to_list()],
             )
         )
+    return out
+
+
+# ---------------------------------------------------------------------------
+# NPC deaths
+# ---------------------------------------------------------------------------
+
+
+def _first_instance(instance: int | None) -> int:
+    """WCL leaves out the instance of an NPC that has its actor to itself; null and 1 are the same unit."""
+    return 1 if instance is None else instance
+
+
+def npc_deaths(events: pl.DataFrame, npcs: set[int]) -> dict[tuple[int, int], list[int]]:
+    """Each NPC unit's death times (keyed by actor and instance, null read as 1), ascending and distinct."""
+    if not npcs:
+        return {}
+    rows = events.filter((pl.col("type").cast(pl.Utf8) == "death") & pl.col("target_id").is_in(list(npcs))).sort(
+        "t_ms", "seq"
+    )
+    out: dict[tuple[int, int], list[int]] = {}
+    for t, actor, instance in rows.select("t_ms", "target_id", "target_instance").iter_rows():
+        times = out.setdefault((actor, _first_instance(instance)), [])
+        if not times or t != times[-1]:
+            times.append(t)
     return out
 
 
@@ -204,20 +249,26 @@ def build_positions(
     builds: list[PlayerBuild] | None = None,
 ) -> PullPositions:
     """
-    The pull's positions, health and debuffs. Pets are left out. ``enc`` is the pull's encounter file for its
-    difficulty (None: no debuff is an encounter debuff, so there are none). A player's role is their build's spec
-    in ``roles``; without either, every role is null.
+    The pull's positions, health, debuffs and NPC deaths. Pets are left out. ``enc`` is the pull's encounter file
+    for its difficulty (None: no debuff is an encounter debuff, so there are none). A player's role is their build's
+    spec in ``roles``; without either, every role is null.
     """
     spec_of = {b.actor_id: b.spec_id for b in builds or []}
     known = {a.actor_id: a for a in actors if a.kind != "pet"}
     kinds = {i: "player" if a.kind == "player" else "npc" for i, a in known.items()}
-    tracks, floors = _tracks(store.positions(pull.pull_key), kinds)
+    npcs = {i for i, k in kinds.items() if k == "npc"}
+    positions = store.positions(pull.pull_key)
+    numbered = numbered_npcs(positions, npcs)
+    tracks, floors = _tracks(number_npcs(positions, numbered, "actor_id", "instance"), kinds)
     events = store.events(pull.pull_key)
     mechanic_of = {ability: m.id for m in (enc.mechanics if enc else []) for ability in m.ability_ids}
     players = {i for i, k in kinds.items() if k == "player"}
     debuffs = _debuffs(events, players, mechanic_of, pull.duration_ms)
-    health = _health(events, {(t.actor_id, t.instance) for t in tracks})
+    health = _health(
+        number_npcs(events, numbered, "target_id", "target_instance"), {(t.actor_id, t.instance) for t in tracks}
+    )
     units = {(t.actor_id, t.instance) for t in tracks} | {(p, None) for p in debuffs}
+    deaths = npc_deaths(events, npcs)
     return PullPositions(
         pull_key=pull.pull_key,
         positions_hash=positions_hash,
@@ -230,6 +281,8 @@ def build_positions(
                 kind="player" if kinds[i] == "player" else "npc",
                 class_name=known[i].sub_type if kinds[i] == "player" else None,
                 role=roles.role(spec_of.get(i)) if roles is not None and kinds[i] == "player" else None,
+                boss=known[i].kind == "boss",
+                death_ms=deaths.get((i, _first_instance(inst)), []) if kinds[i] == "npc" else [],
             )
             for i, inst in sorted(units, key=lambda u: (u[0], -1 if u[1] is None else u[1]))
         ],

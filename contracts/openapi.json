@@ -4271,6 +4271,12 @@
       "PositionActor": {
         "description": "A unit that has a track or, for a player, an encounter debuff.",
         "properties": {
+          "boss": {
+            "default": false,
+            "description": "True for an NPC the log names as the encounter's boss (WCL subType Boss)",
+            "title": "Boss",
+            "type": "boolean"
+          },
           "class_name": {
             "anyOf": [
               {
@@ -4282,6 +4288,14 @@
             ],
             "description": "A player's class as WCL names it (Warrior, DeathKnight); null for NPCs",
             "title": "Class Name"
+          },
+          "death_ms": {
+            "description": "An NPC's recorded deaths, ms from fight start, ascending; empty for players (the timeline has theirs) and for an NPC with no recorded death",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Death Ms",
+            "type": "array"
           },
           "id": {
             "description": "WCL actor ID",

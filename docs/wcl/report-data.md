@@ -136,8 +136,10 @@ and `graph`. **Nothing in it is a threat amount.** WCL's "threat" is target trac
   Enemies side also leaves out healing (no Chain Heal, Prayer of Mending) and tank abilities with no single
   target (Revenge, Thrash, Ironfur), so it is not a feed for computing threat by hand.
 - KhadBot fetches the Friendlies `events`, about 1 point per pull. Normalize drops the players' taunt casts
-  (they repeat the Casts data) and keeps NPC swings, taunt debuffs and NPC deaths (no other data type has NPC
-  deaths; the Deaths fetch is players only). The probe of all four views cost 14.8 points; both `events` sides
+  (they repeat the Casts data) and keeps NPC swings, taunt debuffs and NPC deaths (no other fetched data type has
+  NPC deaths; the Deaths fetch is players only); the positions route gives each NPC these death times. `Deaths`
+  with `hostilityType: Enemies` holds the same rows (69 of 69 NPC deaths on a long Ula'tek pull), so it is not
+  fetched. The probe of all four views cost 14.8 points; both `events` sides
   cost 5.
 - **WCL's aggro bands start on an NPC melee swing or a taunt debuff landing**, nothing else. On the probe pull
   Shinrael holds Ula'tek from the Growl at 390.74 s to 397.14 s although Ula'tek never swung at Shinrael; the

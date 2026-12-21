@@ -58,7 +58,9 @@ is `none`. Fixture ingest replays SYNTH01 per pull with these filters (`SYNTH_FI
 - **Threat**: the boss swings at the tank every 2 s, one extra swing misses (no damage row), and Alphadps
   taunts the boss at 9.4 s and takes its next swing. As in real reports, the taunt cast is also in `Casts`
   and Threat repeats a player's death; normalize drops both copies. Threat also has the add's death at
-  30 s, which no other data type has, and normalize keeps it.
+  30 s in both fights and, on the kill, the boss's at its last millisecond, which no other data type has; normalize
+  keeps them. The add is sampled again after its death (a cast at 32 s on the wipe, 34 s and 58 s on the kill),
+  which the replay reads as alive again.
 - **Enemy Buffs**: the add gains Synth Shield (900712) at 25 s in both fights (removed at 28 s and 29 s), and on
   the wipe the boss gains Synth Enrage (900711) at 50 s, with a second stack at 55 s and no removal.
 - **Debuff duration / dispel**: Curse (900601) on the tank lasts 16 s in fight 1 (dispelled

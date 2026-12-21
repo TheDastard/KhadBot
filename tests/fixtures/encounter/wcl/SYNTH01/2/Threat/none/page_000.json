@@ -16910,6 +16910,14 @@
    "abilityGameID": 0,
    "fight": 0,
    "targetID": 4
+  },
+  {
+   "timestamp": 379999,
+   "type": "death",
+   "sourceID": 0,
+   "abilityGameID": 0,
+   "fight": 0,
+   "targetID": 10
   }
  ],
  "nextPageTimestamp": null

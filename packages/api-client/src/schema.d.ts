@@ -2675,10 +2675,21 @@ export interface components {
          */
         PositionActor: {
             /**
+             * Boss
+             * @description True for an NPC the log names as the encounter's boss (WCL subType Boss)
+             * @default false
+             */
+            boss: boolean;
+            /**
              * Class Name
              * @description A player's class as WCL names it (Warrior, DeathKnight); null for NPCs
              */
             class_name: string | null;
+            /**
+             * Death Ms
+             * @description An NPC's recorded deaths, ms from fight start, ascending; empty for players (the timeline has theirs) and for an NPC with no recorded death
+             */
+            death_ms?: number[];
             /**
              * Id
              * @description WCL actor ID

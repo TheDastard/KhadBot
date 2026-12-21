@@ -10,7 +10,7 @@ from __future__ import annotations
 import polars as pl
 from helpers.api.datasets import MULTI_GROUP_REPORT, build_synth
 
-from khadbot.api.positions import TRACK_THIN_MS, _debuffs, _tracks, thin_track
+from khadbot.api.positions import TRACK_THIN_MS, _debuffs, _tracks, npc_deaths, number_npcs, numbered_npcs, thin_track
 from khadbot.api.schemas import PullPositions
 from khadbot.api.spec_roles import Spec, SpecRoles
 from khadbot.encounter.analysis.positions import to_world
@@ -71,6 +71,23 @@ def test_tracks_drop_map_zero_thin_players_and_keep_npcs_whole():
     assert floors == [7]
 
 
+def test_an_npc_numbered_on_only_some_rows_is_one_unit():
+    # Its casts carry no instance and the hits it takes do; a second NPC is never numbered, and a player never is.
+    rows = [(1_000, 2, None, 0, 0, 7), (2_000, 2, 1, 0, 0, 7), (3_000, 2, None, 0, 0, 7), (1_500, 2, 2, 0, 0, 7)]
+    rows += [(1_000, 3, None, 0, 0, 7), (1_000, 1, None, 0, 0, 7)]
+    positions = positions_frame(rows)
+    kinds = {1: "player", 2: "npc", 3: "npc"}
+    numbered = numbered_npcs(positions, {2, 3})
+    assert numbered == [2]
+    tracks, _ = _tracks(number_npcs(positions, numbered, "actor_id", "instance"), kinds)
+    assert [(t.actor_id, t.instance, t.t_ms) for t in tracks] == [
+        (1, None, [1_000]),
+        (2, 1, [1_000, 2_000, 3_000]),
+        (2, 2, [1_500]),
+        (3, None, [1_000]),
+    ]
+
+
 def _debuff_events(rows: list[tuple]) -> pl.DataFrame:
     return events_frame(
         [
@@ -105,6 +122,22 @@ def test_debuff_intervals_with_stacks_open_ends_and_removals_before_the_pull():
     assert (open_.ability_id, open_.start_ms, open_.end_ms) == (11, 7000, 9000)
 
 
+def test_npc_deaths_read_a_missing_instance_as_the_first_and_skip_players():
+    events = events_frame(
+        [
+            {"t_ms": 30_000, "type": "death", "data_type": "Threat", "target_id": 11, "target_instance": 1},
+            # The same actor dying again later is a second death; another instance has its own; a missing instance
+            # is the first (WCL numbers instances only when several NPCs share an actor).
+            {"t_ms": 70_000, "type": "death", "data_type": "Threat", "target_id": 11},
+            {"t_ms": 40_000, "type": "death", "data_type": "Threat", "target_id": 11, "target_instance": 2},
+            {"t_ms": 50_000, "type": "death", "data_type": "Deaths", "target_id": 3},  # a player
+            {"t_ms": 20_000, "type": "damage", "data_type": "DamageTaken", "target_id": 11, "target_instance": 1},
+        ]
+    )
+    assert npc_deaths(events, {11}) == {(11, 1): [30_000, 70_000], (11, 2): [40_000]}
+    assert npc_deaths(events, set()) == {}
+
+
 def test_no_encounter_file_means_no_debuffs():
     ev = _debuff_events([(1000, "applydebuff", 1, 10, None)])
     assert _debuffs(ev, {1}, {}, end_ms=5000) == {}
@@ -136,6 +169,25 @@ def test_synth_positions_are_world_yards_on_the_synthetic_floor(synth_dataset):
     assert all(b - a >= TRACK_THIN_MS for a, b in zip(tank.t_ms, tank.t_ms[1:], strict=False))
     boss = tracks[by_name["Synthetic Boss"].id]
     assert 0 < len(boss.t_ms) < len(tank.t_ms) / 4  # sampled sparsely
+
+
+def test_the_boss_is_flagged_and_npcs_carry_their_recorded_deaths(synth_dataset):
+    wipe = {a.name: a for a in parsed(synth_dataset.client, "SYNTH01", 1).actors}
+    kill = {a.name: a for a in parsed(synth_dataset.client, "SYNTH01", 2).actors}
+    assert wipe["Synthetic Boss"].boss and not wipe["Synthetic Add"].boss and not wipe["Tankyboi"].boss
+    # NPC deaths come from Threat: the add's at 30 s, and the boss's at the kill's last millisecond.
+    assert wipe["Synthetic Add"].death_ms == [30_000] and wipe["Synthetic Boss"].death_ms == []
+    assert kill["Synthetic Add"].death_ms == [30_000] and kill["Synthetic Boss"].death_ms == [79_999]
+    assert all(a.death_ms == [] for a in wipe.values() if a.kind == "player")  # Alphadps died: the timeline has it
+
+
+def test_each_synthetic_npc_is_one_unit(synth_dataset):
+    # The add's own casts carry no instance; its death and the hits it takes name instance 1.
+    for fight in (1, 2):
+        body = parsed(synth_dataset.client, "SYNTH01", fight)
+        assert sorted(a.name for a in body.actors if a.kind == "npc") == ["Synthetic Add", "Synthetic Boss"]
+        units = [(h.actor_id, h.instance) for h in body.health]
+        assert len(units) == len(set(units))
 
 
 def test_a_player_has_no_samples_after_dying(synth_dataset):
@@ -269,6 +321,8 @@ def test_recorded_pull_tracks_health_and_floors(real_dataset):
     code, fight = LONGEST_RECORDED
     body = parsed(real_dataset.client, code, fight)
     positions = real_dataset.store.positions(f"{code}:{fight}")
+    npcs = {a.id for a in body.actors if a.kind == "npc"}
+    positions = number_npcs(positions, numbered_npcs(positions, npcs), "actor_id", "instance")
     assert set(body.uimap_ids) <= set(positions["map_id"].drop_nulls().unique().to_list()) - {0}
     kinds = {a.id: a.kind for a in body.actors}
     for t in body.tracks:

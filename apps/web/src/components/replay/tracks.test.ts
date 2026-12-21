@@ -141,10 +141,10 @@ describe("buildUnits", () => {
     positions_hash: "h",
     uimap_ids: [1],
     actors: [
-      { id: 2, instance: null, name: "Zed", kind: "player", class_name: "Mage" },
-      { id: 1, instance: null, name: "Ann", kind: "player", class_name: "Priest", role: "healer" },
-      { id: 9, instance: 2, name: "Add", kind: "npc", class_name: null },
-      { id: 9, instance: 1, name: "Add", kind: "npc", class_name: null },
+      { id: 2, instance: null, name: "Zed", kind: "player", class_name: "Mage", boss: false },
+      { id: 1, instance: null, name: "Ann", kind: "player", class_name: "Priest", role: "healer", boss: false },
+      { id: 9, instance: 2, name: "Add", kind: "npc", class_name: null, boss: false },
+      { id: 9, instance: 1, name: "Add", kind: "npc", class_name: null, boss: false },
     ],
     tracks: [
       { actor_id: 2, instance: null, t_ms: [0, 100], x: [1, 2], y: [1, 2], uimap_id: [0, 1] },

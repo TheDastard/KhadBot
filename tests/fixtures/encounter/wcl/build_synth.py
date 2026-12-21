@@ -292,6 +292,8 @@ def build_fight(fight: dict) -> dict[str, list[dict]]:
     threat.append(ev(10_000, "cast", BOSS, DPS1, BOSS_MELEE, melee=True))
     threat.append(ev(dur - 1, "death", 0, DPS2, 0))
     threat.append(ev(30_000, "death", 0, ADD, 0, targetInstance=1))  # NPC deaths exist only in Threat
+    if kill:
+        threat.append(ev(dur - 1, "death", 0, BOSS, 0))  # the boss dies at the kill's last millisecond
     for t in range(2000, dur, 3000):
         sim.heal(t, TANK, 12_000)
         if t % 6000 == 2000:

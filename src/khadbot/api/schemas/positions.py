@@ -27,6 +27,14 @@ class PositionActor(BaseModel):
         description="A player's role from their specialization in this pull (the game client's specialization "
         "table); null for NPCs, a player with no recorded build, or a specialization the registry doesn't list",
     )
+    boss: bool = Field(
+        default=False, description="True for an NPC the log names as the encounter's boss (WCL subType Boss)"
+    )
+    death_ms: list[int] = Field(
+        default_factory=list,
+        description="An NPC's recorded deaths, ms from fight start, ascending; empty for players (the timeline has "
+        "theirs) and for an NPC with no recorded death",
+    )
 
 
 class PositionTrack(BaseModel):
