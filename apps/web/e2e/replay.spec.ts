@@ -72,11 +72,12 @@ test.describe("SYNTH01", () => {
   });
 
   test("an add is crossed out at its death, stale without samples, and gone after the stale cutoff", async ({ page }) => {
-    // The add dies at 0:30 (Threat), is sampled again at 0:32, and never after; the boss is sampled on its casts.
+    // The add dies at 0:30 (Threat), is sampled again at 0:32, and never after; the boss is placed by the hits it
+    // takes every 0.5 s, so it stays fresh.
     await openReplay(page, `${SYNTH}?t=31000`);
     await expect(canvas(page)).toHaveAttribute("data-npc-states", /dead:1$/);
     await page.goto(`${SYNTH}?t=40000`);
-    await expect(canvas(page)).toHaveAttribute("data-npc-states", /stale:[1-9] dead:0$/, { timeout: 30_000 });
+    await expect(canvas(page)).toHaveAttribute("data-npc-states", "fresh:1 stale:1 dead:0", { timeout: 30_000 });
     await page.goto(`${SYNTH}?t=55000`);
     await expect(canvas(page)).toHaveAttribute("data-npcs", "1", { timeout: 30_000 });
   });

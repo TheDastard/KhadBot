@@ -6,6 +6,7 @@ import {
   floorAt,
   healthAt,
   indexAtOrBefore,
+  MAX_GAP_MS,
   NPC_DEAD_LINGER_MS,
   NPC_FRESH_MS,
   NPC_STALE_CUTOFF_MS,
@@ -87,10 +88,25 @@ describe("deathAt", () => {
 describe("npcAt", () => {
   const t = track([[1000, 5, 5], [9000, 50, 50]]);
   const npc = (deaths: number[] = []) => ({ track: t, deaths });
-  it("never interpolates an NPC", () => {
+  it("holds an NPC at its latest sample across a gap longer than MAX_GAP_MS", () => {
     expect(npcAt(npc(), 500)).toBeNull();
     expect(npcAt(npc(), 5000)).toMatchObject({ x: 5, y: 5, ageMs: 4000, held: true });
     expect(npcAt(npc(), 9000)).toMatchObject({ x: 50, ageMs: 0, held: false, state: "fresh" });
+  });
+  it("moves an NPC between samples at most MAX_GAP_MS apart on one floor", () => {
+    const dense = { track: track([[1000, 0, 0], [1000 + MAX_GAP_MS, 30, 60]]), deaths: [] };
+    const mid = npcAt(dense, 1000 + MAX_GAP_MS / 3);
+    expect(mid).toMatchObject({ ageMs: 0, held: false, dead: false, state: "fresh", deathMs: null });
+    expect(mid!.x).toBeCloseTo(10);
+    expect(mid!.y).toBeCloseTo(20);
+    const tooFar = { track: track([[1000, 0, 0], [1001 + MAX_GAP_MS, 30, 60]]), deaths: [] };
+    expect(npcAt(tooFar, 1500)).toMatchObject({ x: 0, y: 0, ageMs: 500, held: true });
+    const otherFloor = { track: track([[1000, 0, 0, 1], [1500, 30, 60, 2]]), deaths: [] };
+    expect(npcAt(otherFloor, 1250)).toMatchObject({ x: 0, y: 0, uimapId: 1, held: true });
+  });
+  it("stops moving an NPC at its death, even between close samples", () => {
+    const dense = { track: track([[1000, 0, 0], [2000, 30, 60]]), deaths: [1500] };
+    expect(npcAt(dense, 1750)).toMatchObject({ x: 0, y: 0, dead: true, state: "dead", deathMs: 1500 });
   });
   it("is fresh, then stale past NPC_FRESH_MS, then gone past NPC_STALE_CUTOFF_MS", () => {
     expect(npcAt(npc(), 1000 + NPC_FRESH_MS)?.state).toBe("fresh");

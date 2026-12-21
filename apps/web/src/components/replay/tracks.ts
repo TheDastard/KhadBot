@@ -7,7 +7,8 @@
 //     at the last sample and is marked `held`, which the renderer dims;
 //   - a dead player (a timeline death at or before the playhead with no sample after it) is held at the last sample at
 //     or before the death, where the renderer draws a grey cross;
-//   - an NPC is never interpolated: it sits at its latest sample (`npcAt`), fresh up to `NPC_FRESH_MS` old, then stale
+//   - an NPC (`npcAt`), placed by every hit it takes, moves like a player between two samples at most `MAX_GAP_MS`
+//     apart on one floor; across a longer gap it sits at its latest sample, fresh up to `NPC_FRESH_MS` old, then stale
 //     (drawn dashed), and is no longer drawn once that sample is `NPC_STALE_CUTOFF_MS` old; an NPC with a recorded death
 //     (the route's `death_ms`) and no sample after it is dead at its last sample, and leaves `NPC_DEAD_LINGER_MS` after
 //     the death;
@@ -35,7 +36,7 @@ export function roleName(role: Role | null | undefined): string | null {
   return role === "tank" ? "Tank" : role === "healer" ? "Healer" : role === "damage" ? "Damage" : null;
 }
 
-/** Players interpolate only between samples at most this far apart; past it the dot holds and dims. */
+/** Units interpolate only between samples at most this far apart; past it a player holds and dims, an NPC holds. */
 export const MAX_GAP_MS = 1500;
 /** An NPC's latest sample is fresh (drawn solid) up to this age; older, it is stale (drawn dashed). */
 export const NPC_FRESH_MS = 3000;
@@ -143,26 +144,32 @@ export function playerAt(unit: Pick<Unit, "track" | "deaths">, ms: number): Unit
   }
   const i = indexAtOrBefore(track.t_ms, ms);
   if (i < 0) return null;
+  return moving(track, i, ms) ?? { x: track.x[i]!, y: track.y[i]!, uimapId: track.uimap_id[i]!, ageMs: ms - track.t_ms[i]!, held: true, dead: false };
+}
+
+/**
+ * Where a unit is at `ms` from sample `i` (the last at or before it): at that sample when it is at `ms`, else between it
+ * and the next when they are at most `MAX_GAP_MS` apart on one floor. Null across a longer gap or past the last sample.
+ */
+function moving(track: Track, i: number, ms: number): UnitAt | null {
   const t0 = track.t_ms[i]!;
   const x0 = track.x[i]!;
   const y0 = track.y[i]!;
   const map = track.uimap_id[i]!;
   if (t0 === ms) return { x: x0, y: y0, uimapId: map, ageMs: 0, held: false, dead: false };
   const j = i + 1;
-  if (j < track.t_ms.length) {
-    const t1 = track.t_ms[j]!;
-    if (t1 - t0 <= MAX_GAP_MS && track.uimap_id[j] === map) {
-      const f = (ms - t0) / (t1 - t0);
-      return { x: x0 + (track.x[j]! - x0) * f, y: y0 + (track.y[j]! - y0) * f, uimapId: map, ageMs: 0, held: false, dead: false };
-    }
-  }
-  return { x: x0, y: y0, uimapId: map, ageMs: ms - t0, held: true, dead: false };
+  if (j >= track.t_ms.length) return null;
+  const t1 = track.t_ms[j]!;
+  if (t1 - t0 > MAX_GAP_MS || track.uimap_id[j] !== map) return null;
+  const f = (ms - t0) / (t1 - t0);
+  return { x: x0 + (track.x[j]! - x0) * f, y: y0 + (track.y[j]! - y0) * f, uimapId: map, ageMs: 0, held: false, dead: false };
 }
 
 /**
- * Where an NPC is at `ms`: its latest sample at or before it, never interpolated. Dead (a recorded death with no
- * sample after it) at its last sample at or before the death, until `NPC_DEAD_LINGER_MS` after it; otherwise fresh or
- * stale by the sample's age, until `NPC_STALE_CUTOFF_MS`. Null before the first sample and once it is no longer drawn.
+ * Where an NPC is at `ms`: between the samples around it when they are at most `MAX_GAP_MS` apart on one floor (fresh),
+ * else at its latest sample at or before it. Dead (a recorded death with no sample after it) at its last sample at or
+ * before the death, until `NPC_DEAD_LINGER_MS` after it; otherwise fresh or stale by the sample's age, until
+ * `NPC_STALE_CUTOFF_MS`. Null before the first sample and once it is no longer drawn.
  */
 export function npcAt(unit: Pick<Unit, "track" | "deaths">, ms: number): NpcAt | null {
   const { track } = unit;
@@ -176,6 +183,8 @@ export function npcAt(unit: Pick<Unit, "track" | "deaths">, ms: number): NpcAt |
   }
   const i = indexAtOrBefore(track.t_ms, ms);
   if (i < 0) return null;
+  const between = moving(track, i, ms);
+  if (between) return { ...between, state: "fresh", deathMs: null };
   const ageMs = ms - track.t_ms[i]!;
   if (ageMs > NPC_STALE_CUTOFF_MS) return null;
   const state = ageMs > NPC_FRESH_MS ? "stale" : "fresh";
