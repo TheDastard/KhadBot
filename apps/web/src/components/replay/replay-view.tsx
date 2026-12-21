@@ -372,6 +372,7 @@ function ReplayBody({
               followKey={followKey}
               onFollow={follow}
               mechanicName={names.mechanic}
+              mechanicFacts={names.mechanicFacts}
               mechanicOfAbility={names.mechanicCount ? names.mechanicOfAbility : null}
             />
           }

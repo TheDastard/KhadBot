@@ -7,6 +7,11 @@
 // shown; a player's buffs and other debuffs never are (the route doesn't send them). A debuff's icon comes from
 // `GET /v1/art/spells`, its two-letter stand-in without one.
 //
+// Tooltips: a frame's debuff icon sits inside the frame's button, where a link can't go, so it gets KhadBot's own
+// tooltip on hover (the mechanic's name, stacks, time left, description and failure rule); the frame's accessible name
+// already says the same for keyboard and screen reader users. The followed card and the key name each debuff's spell
+// with `AbilityName`, a Wowhead link with the spell's tooltip.
+//
 // The log carries no raid groups, so the frames run in role order (tanks, healers, then the rest), by name, as many to
 // a row as fit. Clicking a frame follows that player (`?follow`); a card under the frames
 // lists the followed player's encounter debuffs, and a key under it names every encounter debuff the pull has and
@@ -15,9 +20,12 @@
 
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ComponentProps, type ReactElement } from "react";
 
+import { AbilityName } from "@/components/shared/ability-name";
 import { useSpellIconUrls, useImageFailed } from "@/components/shared/boss-art";
+import type { MechanicFacts } from "@/components/shared/mechanic-tip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { classTextClass } from "@/lib/classes";
 import { formatClock } from "@/lib/format";
 import { usePlayhead } from "@/lib/playhead";
@@ -61,6 +69,8 @@ export interface RaidFramesProps {
   onFollow: (unit: Unit) => void;
   /** A mechanic's display name. */
   mechanicName: (id: string) => string;
+  /** What the encounter's names lookup says about a mechanic, for the icons' tooltips; the name alone without it. */
+  mechanicFacts?: (id: string) => MechanicFacts;
   /** The mechanic an ability belongs to in the encounter's names lookup; null while the lookup is unknown or empty. */
   mechanicOfAbility: ((abilityId: number) => string | null) | null;
 }
@@ -104,7 +114,21 @@ export function frameLabel(
   return parts.join(", ");
 }
 
-export function RaidFrames({ positions, players, followKey, onFollow, mechanicName, mechanicOfAbility }: RaidFramesProps) {
+/** The facts a tooltip shows when the lookup has nothing more than the name. */
+function nameOnly(id: string, name: string): MechanicFacts {
+  return { id, name, description: null, failureSummary: null, abilityIds: [], iconAbilityId: null, kind: null, severity: null };
+}
+
+export function RaidFrames({
+  positions,
+  players,
+  followKey,
+  onFollow,
+  mechanicName,
+  mechanicFacts,
+  mechanicOfAbility,
+}: RaidFramesProps) {
+  const factsOf = mechanicFacts ?? ((id: string) => nameOnly(id, mechanicName(id)));
   const ms = usePlayhead(250) ?? 0;
   const byActor = useMemo(() => debuffsByActor(positions), [positions]);
   const ordered = useMemo(() => frameOrder(players), [players]);
@@ -129,17 +153,14 @@ export function RaidFrames({ positions, players, followKey, onFollow, mechanicNa
       >
         {frames.map((f) => (
           <li key={f.unit.key} className="min-w-0">
-            <Frame {...f} on={followKey === f.unit.key} onFollow={onFollow} mechanicName={mechanicName} />
+            <Frame {...f} on={followKey === f.unit.key} onFollow={onFollow} mechanicName={mechanicName} factsOf={factsOf} />
           </li>
         ))}
       </ul>
       {followed && <FollowedCard {...followed} ms={ms} mechanicName={mechanicName} />}
       <div className="mx-3 mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-mut" data-testid="debuff-key">
         {key.map((k) => (
-          <span key={k.mechanicId} className="inline-flex items-center gap-1.5">
-            <DebuffIcon abilityId={k.abilityId} name={mechanicName(k.mechanicId)} />
-            {mechanicName(k.mechanicId)}
-          </span>
+          <AbilityName key={k.mechanicId} spellId={k.abilityId} name={mechanicName(k.mechanicId)} />
         ))}
         <span className="basis-full">
           {key.length ? "" : "No encounter debuffs on this pull. "}
@@ -159,6 +180,7 @@ function Frame({
   on,
   onFollow,
   mechanicName,
+  factsOf,
 }: {
   unit: Unit;
   seen: boolean;
@@ -168,6 +190,7 @@ function Frame({
   on: boolean;
   onFollow: (unit: Unit) => void;
   mechanicName: (id: string) => string;
+  factsOf: (id: string) => MechanicFacts;
 }) {
   const tag = roleTag(unit.role);
   const { shown, more } = frameDebuffs(active);
@@ -210,13 +233,9 @@ function Frame({
       {shown.length > 0 && (
         <span aria-hidden className="absolute right-[3px] bottom-[3px] flex gap-0.5">
           {shown.map((d, i) => (
-            <DebuffIcon
-              key={`${d.abilityId}:${d.startMs}:${i}`}
-              abilityId={d.abilityId}
-              name={mechanicName(d.mechanicId)}
-              stacks={d.stacks}
-              title={`${mechanicName(d.mechanicId)}${d.stacks > 1 ? ` ×${d.stacks}` : ""} · ${formatLeft(d.leftMs)}`}
-            />
+            <DebuffTip key={`${d.abilityId}:${d.startMs}:${i}`} debuff={d} facts={factsOf(d.mechanicId)}>
+              <DebuffIcon abilityId={d.abilityId} name={mechanicName(d.mechanicId)} stacks={d.stacks} />
+            </DebuffTip>
           ))}
           {more > 0 && <span className={cn("self-end px-0.5 font-mono text-[9px] leading-3", ON_FILL)}>+{more}</span>}
         </span>
@@ -264,8 +283,7 @@ function FollowedCard({
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {active.map((d, i) => (
             <li key={`${d.abilityId}:${d.startMs}:${i}`} className="flex items-center gap-2 text-[13px]">
-              <DebuffIcon abilityId={d.abilityId} name={mechanicName(d.mechanicId)} />
-              <span>{mechanicName(d.mechanicId)}</span>
+              <AbilityName spellId={d.abilityId} name={mechanicName(d.mechanicId)} />
               <span className="ml-auto font-mono text-xs text-mut">
                 {d.stacks > 1 ? `${d.stacks} stacks · ` : ""}
                 {formatLeft(d.leftMs)}
@@ -278,15 +296,40 @@ function FollowedCard({
   );
 }
 
+/** A frame icon's hover tooltip: the mechanic, its stacks and time left, then what the names lookup says about it. */
+function DebuffTip({ debuff, facts, children }: { debuff: ActiveDebuff; facts: MechanicFacts; children: ReactElement }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent className="w-72">
+        <span className="flex flex-col gap-0.5" data-debuff-tip={debuff.abilityId}>
+          <b className="font-semibold">{facts.name}</b>
+          <span>
+            {debuff.stacks > 1 ? `${debuff.stacks} stacks · ` : ""}
+            {formatLeft(debuff.leftMs)}
+          </span>
+          {facts.description ? <span>{facts.description}</span> : null}
+          {facts.failureSummary ? <span className="opacity-80">{facts.failureSummary}</span> : null}
+        </span>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 /** A debuff's 17 px icon, or its two letters on the neutral square without one, with its stack count when over 1. */
-function DebuffIcon({ abilityId, name, stacks = 1, title }: { abilityId: number; name: string; stacks?: number; title?: string }) {
+function DebuffIcon({
+  abilityId,
+  name,
+  stacks = 1,
+  ...rest
+}: { abilityId: number; name: string; stacks?: number } & ComponentProps<"span">) {
   const icons = useSpellIconUrls();
   const src = icons?.[String(abilityId)];
   const [failed, onError] = useImageFailed(src);
   const drawn = !!src && !failed;
   return (
     <span
-      title={title}
+      {...rest}
       data-icon-ability-id={abilityId}
       data-art={drawn ? "image" : "fallback"}
       className="relative inline-flex size-[17px] shrink-0 items-center justify-center overflow-visible rounded-[2px] border border-line bg-bg font-mono text-[8.5px] leading-none font-semibold text-ink"

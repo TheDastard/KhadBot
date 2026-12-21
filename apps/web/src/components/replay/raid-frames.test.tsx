@@ -1,6 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { MechanicFacts } from "@/components/shared/mechanic-tip";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { commitPlayhead, resetPlayheadForTests } from "@/lib/playhead";
 
 import type { DebuffInterval } from "./debuffs";
@@ -68,6 +71,19 @@ const positions = {
 };
 const names: Record<string, string> = { curse: "Curse", venom: "Stone Venom", a: "Alpha", b: "Beta", c: "Gamma", d: "Delta" };
 
+const render = (ui: ReactElement) => rtlRender(<TooltipProvider delayDuration={0}>{ui}</TooltipProvider>);
+
+const facts = (id: string): MechanicFacts => ({
+  id,
+  name: names[id] ?? id,
+  description: id === "venom" ? "Stacking poison on the healers." : null,
+  failureSummary: id === "venom" ? "Failed at 3 stacks or more" : null,
+  abilityIds: [],
+  iconAbilityId: null,
+  kind: null,
+  severity: null,
+});
+
 function renderFrames(followKey: string | null = null, onFollow = vi.fn()) {
   render(
     <RaidFrames
@@ -76,6 +92,7 @@ function renderFrames(followKey: string | null = null, onFollow = vi.fn()) {
       followKey={followKey}
       onFollow={onFollow}
       mechanicName={(id) => names[id] ?? id}
+      mechanicFacts={facts}
       mechanicOfAbility={null}
     />,
   );
@@ -167,5 +184,27 @@ describe("RaidFrames", () => {
     expect(key.textContent).toContain("Curse");
     expect(key.textContent).toContain("Stone Venom");
     expect(key.textContent).toContain("Encounter debuffs only. Player buffs and other debuffs are hidden in this view.");
+  });
+
+  it("names each debuff's spell in the key and the followed card with a Wowhead link", () => {
+    act(() => commitPlayhead(20_000));
+    renderFrames("2");
+    const keyLink = within(screen.getByTestId("debuff-key")).getByRole("link", { name: "Stone Venom" });
+    expect(keyLink.getAttribute("href")).toBe("https://www.wowhead.com/spell=77");
+    const cardLink = within(screen.getByTestId("followed-card")).getByRole("link", { name: "Stone Venom" });
+    expect(cardLink.getAttribute("data-ability-id")).toBe("77");
+  });
+
+  it("opens a tooltip on a frame's debuff icon with the mechanic, stacks, time left and rule", async () => {
+    act(() => commitPlayhead(20_000));
+    renderFrames();
+    const icon = frame(/^Healz/).querySelector("[data-icon-ability-id='77']")!;
+    expect(icon.getAttribute("title")).toBeNull();
+    fireEvent.pointerMove(icon);
+    const tip = await screen.findByRole("tooltip");
+    expect(tip.textContent).toContain("Stone Venom");
+    expect(tip.textContent).toContain("2 stacks · 20.0 s left");
+    expect(tip.textContent).toContain("Stacking poison on the healers.");
+    expect(tip.textContent).toContain("Failed at 3 stacks or more");
   });
 });
