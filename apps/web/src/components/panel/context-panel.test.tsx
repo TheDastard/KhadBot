@@ -367,6 +367,14 @@ describe("ContextPanel inspector", () => {
 describe("quiet selection (open-request.ts)", () => {
   afterEach(() => resetOpenRequestForTests());
 
+  it("selects quietly at a failure outside clusters (`?f`) as at a cluster", () => {
+    render(<Page />);
+    act(() => selectQuietly(THIRD, null, 3));
+    const params = new URLSearchParams(window.location.search);
+    expect([params.get("ref"), params.get("c"), params.get("f")]).toEqual([THIRD, null, "3"]);
+    expect(dialog()).toBeNull();
+  });
+
   it("keeps the window closed for a ref selected quietly, and opens it as the inspector on request", async () => {
     render(<Page />);
     act(() => selectQuietly(THIRD, 2));

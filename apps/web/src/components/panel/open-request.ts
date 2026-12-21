@@ -6,9 +6,9 @@
 // the selection. Its "Open evidence" then opens the window as the non-modal inspector, so the replay stays live
 // beside the record.
 //
-//   selectQuietly(ref, c)  sets `?ref` (and `?c`); the window stays closed for that ref, unless it is already open,
-//                          when it simply shows the new ref;
-//   openEvidence(ref, c)   sets `?ref` and opens the window for it, as the inspector.
+//   selectQuietly(ref, c, f)  sets `?ref` (and `?c` or `?f`); the window stays closed for that ref, unless it is
+//                             already open, when it simply shows the new ref;
+//   openEvidence(ref, c, f)   sets `?ref` (and `?c` or `?f`) and opens the window for it, as the inspector.
 //
 // The hold belongs to the one ref it was made for: any other ref opens the window as before (a chip, a timeline
 // marker), and closing the window clears it. A reload with `?ref` opens the window as always. Module state, read by
@@ -18,7 +18,7 @@
 
 import { useSyncExternalStore } from "react";
 
-import { currentSearch, parseFocus, replaceFocus } from "@/lib/focus";
+import { currentSearch, parseFocus, replaceFocus, type FocusChange } from "@/lib/focus";
 
 import type { WindowMode } from "./context-panel";
 
@@ -52,21 +52,36 @@ function windowOpen(): boolean {
   return ref !== null && ref !== held;
 }
 
-/** Select `ref` (at cluster `c`) without opening the window; an open window just follows it. */
-export function selectQuietly(ref: string, c: number | null = null): void {
+/** `ref` at a mechanic's cluster `c` or its failure outside clusters `f` (1-based; neither when absent). */
+function focusAt(ref: string, c: number | null, f: number | null): FocusChange {
+  if (c && c > 0) return { ref, c };
+  if (f && f > 0) return { ref, f };
+  return { ref };
+}
+
+/** Select `ref` (at cluster `c` or failure `f`) without opening the window; an open window just follows it. */
+export function selectQuietly(ref: string, c: number | null = null, f: number | null = null): void {
   if (!windowOpen()) {
     held = ref;
     notify();
   }
-  replaceFocus(c && c > 0 ? { ref, c } : { ref });
+  replaceFocus(focusAt(ref, c, f));
 }
 
-/** Select `ref` (at cluster `c`) and open the window on it as `mode` (the inspector unless asked otherwise). */
-export function openEvidence(ref: string, c: number | null = null, mode: WindowMode = "inspector"): void {
+/**
+ * Select `ref` (at cluster `c` or failure `f`) and open the window on it as `mode` (the inspector unless asked
+ * otherwise).
+ */
+export function openEvidence(
+  ref: string,
+  c: number | null = null,
+  f: number | null = null,
+  mode: WindowMode = "inspector",
+): void {
   held = null;
   request = { mode, id: nextId++ };
   notify();
-  replaceFocus(c && c > 0 ? { ref, c } : { ref });
+  replaceFocus(focusAt(ref, c, f));
 }
 
 /** Forget a hold (the window closed, or the ref it was for is no longer selected). */

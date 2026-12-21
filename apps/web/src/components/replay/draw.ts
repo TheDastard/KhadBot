@@ -10,6 +10,7 @@
 import { formatNumber } from "@/lib/format";
 
 import { artRect, gridStepYd, scaleBarYd, type Bounds, type FloorSource, type View } from "./floor";
+import { lensAlpha } from "./lenses";
 import { castRadius, type ActiveMark } from "./marks";
 import type { Layers } from "./settings";
 import { npcAt, npcOpacity, playerAt, healthAt, trailAt, type Unit, type UnitAt } from "./tracks";
@@ -194,6 +195,7 @@ export const RING_R = 10.5;
 const FOLLOW_R = 15;
 const HIT_R = 13;
 const NPC_R = 11;
+const CAST_R = 22;
 
 export interface SceneOptions {
   view: View;
@@ -206,6 +208,8 @@ export interface SceneOptions {
   palette: Palette;
   /** The NPC under the pointer, whose sample age is written beside it. */
   hoverKey: string | null;
+  /** The players the lens keeps bright (lenses.ts); the rest are dimmed. Null or absent: nobody dimmed. */
+  keeps?: ReadonlySet<string> | null;
 }
 
 function classColour(p: Palette, className: string | null): string {
@@ -237,10 +241,10 @@ export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
       ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
-      ctx.arc(x, y, castRadius(a.ageMs, 22, reducedMotion), 0, Math.PI * 2);
+      ctx.arc(x, y, castRadius(a.ageMs, CAST_R, reducedMotion), 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
-      label(ctx, `${a.mark.label} cast`, x, y - castRadius(a.ageMs, 22, reducedMotion) - 9, p.warn, p);
+      label(ctx, `${a.mark.label} cast`, x, y - castRadius(a.ageMs, CAST_R, reducedMotion) - 9, p.warn, p);
     }
     ctx.globalAlpha = 1;
   }
@@ -317,6 +321,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
   for (const pl of frame.players) {
     const { sx, sy, at } = pl;
     const isFollowed = pl.unit.key === o.followKey;
+    const dim = lensAlpha(o.keeps ?? null, pl.unit.key);
+    ctx.globalAlpha = dim;
     if (at.dead) {
       ctx.strokeStyle = p.mut;
       ctx.lineWidth = 2.5;
@@ -328,7 +334,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
       ctx.lineTo(sx - 6, sy + 6);
       ctx.stroke();
     } else {
-      ctx.globalAlpha = at.held && at.ageMs > 0 ? 0.45 : 1;
+      ctx.globalAlpha = (at.held && at.ageMs > 0 ? 0.45 : 1) * dim;
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = p.line;
       ctx.beginPath();
@@ -347,7 +353,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
       ctx.arc(sx, sy, DOT_R, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = dim;
     }
     if (isFollowed) {
       ctx.strokeStyle = p.acc;
@@ -358,9 +364,10 @@ export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    if (layers.names || isFollowed || at.dead) {
+    if (layers.names || isFollowed || at.dead || (o.keeps?.has(pl.unit.key) ?? false)) {
       label(ctx, at.dead ? `${pl.unit.name} · dead` : pl.unit.name, sx, sy + FOLLOW_R + 9, at.dead ? p.mut : p.ink, p);
     }
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -374,10 +381,14 @@ export type Hit =
   | { kind: "npc"; placed: Placed };
 
 /**
- * What a click at (`sx`, `sy`) lands on: a drawn hit or death mark first (they sit under the players they name), then
+ * What a click at (`sx`, `sy`) lands on: a drawn hit, death or enemy cast mark first (they sit under the players they name), then
  * the nearest player dot, then an NPC; null for the floor.
  */
-export function hitTest(o: Pick<SceneOptions, "view" | "frame" | "marks" | "layers" | "floor">, sx: number, sy: number): Hit | null {
+export function hitTest(
+  o: Pick<SceneOptions, "view" | "frame" | "marks" | "layers" | "floor"> & { reducedMotion?: boolean },
+  sx: number,
+  sy: number,
+): Hit | null {
   const near = (x: number, y: number, r: number) => (x - sx) ** 2 + (y - sy) ** 2 <= r * r;
   let best: Hit | null = null;
   let bestD = Infinity;
@@ -392,9 +403,15 @@ export function hitTest(o: Pick<SceneOptions, "view" | "frame" | "marks" | "laye
   for (let i = o.marks.length - 1; i >= 0; i--) {
     const { mark } = o.marks[i]!;
     if (!mark.place || mark.place.uimap_id !== o.floor) continue;
-    if (mark.kind === "cast" || ((mark.kind === "hit" || mark.kind === "failure") && !o.layers.hits)) continue;
+    if (mark.kind === "cast" && !o.layers.casts) continue;
+    if ((mark.kind === "hit" || mark.kind === "failure") && !o.layers.hits) continue;
     const [x, y] = o.view.toScreen(mark.place.x, mark.place.y);
-    const r = mark.kind === "death" ? HIT_R + 2 : HIT_R;
+    const r =
+      mark.kind === "death"
+        ? HIT_R + 2
+        : mark.kind === "cast"
+          ? castRadius(o.marks[i]!.ageMs, CAST_R, o.reducedMotion ?? false)
+          : HIT_R;
     const d = Math.sqrt((x - sx) ** 2 + (y - sy) ** 2);
     if (Math.abs(d - r) <= 4 || (!best && d <= r)) return { kind: "mark", mark };
   }

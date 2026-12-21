@@ -183,6 +183,12 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   roles; candidates are the report's player specs or the aggro holders); enemy casts are drawn only for failures on
   cast rows, since the timeline carries no list of every enemy cast; the Beside layout and its switch aren't built
   (`layout.tsx`); the floor's image loads without CORS, so a canvas with art can't be read back by tests.
+- **Replay moments** (`apps/web/src/components/replay/`, WEB-62 to WEB-65): under `nearest_carrier` blame the line
+  starts at the failed hit's own row, since the marker doesn't carry the occurrence's victim's sample when the victim
+  is another player; under a range rule the measured other end isn't in the marker, so no line is drawn; an evidence
+  chip clears `?t` before the replay puts it back, so a chip for the ref already selected briefly reads 0:00;
+  SYNTH01's encounter file isn't in the dev loop's config, so its pulls have no mechanics and the e2e spec adds a
+  cluster and a cast to its timeline response.
 - **Phone layouts.** The 390-wide artboards: rail selector, panel as bottom sheet, account sheet, phone sizes,
   phone-width Playwright and axe runs.
 - **Not deployed.** Add the web app as its own service with the deploy pipeline (`NEXT_PUBLIC_API_BASE` per

@@ -6,9 +6,11 @@
 // the followed player, the view, the size, the theme).
 //
 // The pointer: the wheel zooms around the pointer (1x to 4x; wheeling out at 1x scrolls the page), a drag pans, a
-// click selects the hit or death mark under it (`onSelectMark`, which sets `?ref` exactly as the timeline's marker
-// does) or follows the player dot under it (`onFollow`); hovering an NPC writes how old its sample is. The zoom
-// buttons and + - 0 on the focused floor do the same from the keyboard.
+// click selects the hit, failed hit, death or enemy cast mark under it (`onSelectMark`: its `?ref` and `?c`, as the
+// timeline's marker sets them) or follows the player dot under it (`onFollow`); hovering an NPC writes how old its
+// sample is. The zoom buttons and + - 0 on the focused floor do the same from the keyboard. Over the frame it rings the
+// selected moment's spots (draw-selection.ts) and dims the players the lens doesn't keep (lenses.ts), and reports both
+// on the canvas for tests (`data-selection`, `data-spots`, `data-distance`, `data-dimmed`).
 
 "use client";
 
@@ -19,7 +21,10 @@ import { currentPlayhead, subscribePlayhead } from "@/lib/playhead";
 
 import { buildFrame, drawScene, FloorCache, hitTest, readPalette, type Frame, type Palette } from "./draw";
 import { clampView, makeView, RESET_VIEW, samplesBounds, zoomAt, type Bounds, type FloorSource, type ViewState } from "./floor";
+import { describeDistance, describePlaced, drawSelection, placeSelection } from "./draw-selection";
+import { lensKeeps, type LensId } from "./lenses";
 import { activeMarks, type Mark } from "./marks";
+import type { Selection } from "./selection";
 import type { Layers } from "./settings";
 import { floorAt, type Unit } from "./tracks";
 
@@ -65,10 +70,14 @@ export interface StageProps {
   onFollow: (unit: Unit) => void;
   /** The floor drawn changed (several floors in one pull). */
   onFloor: (uimapId: number | null) => void;
+  /** The selected moment, drawn at its spots (draw-selection.ts); null without one. */
+  selection?: Selection | null;
+  /** Which players stay bright (lenses.ts). */
+  lens?: LensId;
 }
 
 export function ReplayStage(props: StageProps) {
-  const { units, marks, markTimes, layers, followKey, sourceFor, onFloor, durationMs } = props;
+  const { units, marks, markTimes, layers, followKey, sourceFor, onFloor, durationMs, selection = null, lens = "everyone" } = props;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -101,6 +110,7 @@ export function ReplayStage(props: StageProps) {
     return new Map<number, Bounds | null>([...floors].map((f) => [f, samplesBounds(tracks, f)]));
   }, [units]);
   const boundsByFloor = useCallback((floor: number) => boundsMap.get(floor) ?? null, [boundsMap]);
+  const playerUnits = useMemo(() => units.filter((u) => u.kind === "player"), [units]);
 
   // The tokens, read again whenever the theme changes.
   const [palette, setPalette] = useState<Palette | null>(null);
@@ -139,14 +149,21 @@ export function ReplayStage(props: StageProps) {
     floorCache.draw(ctx, key, v, dpr, bounds, source, image, palette);
     const frame = buildFrame(units, ms, floor, v, layers.npcs);
     const active = activeMarks(marks, markTimes, ms, reducedMotion);
-    drawScene(ctx, { view: v, floor, frame, marks: active, layers, followKey, reducedMotion, palette, hoverKey });
+    const keeps = lensKeeps(lens, { players: playerUnits, selection, followKey, ms });
+    drawScene(ctx, { view: v, floor, frame, marks: active, layers, followKey, reducedMotion, palette, hoverKey, keeps });
+    const placed = placeSelection(selection, ms, floor, v, layers.judged);
+    drawSelection(ctx, placed, palette);
+    canvas.dataset.selection = selection?.ref ?? "";
+    canvas.dataset.spots = describePlaced(placed);
+    canvas.dataset.distance = describeDistance(placed);
+    canvas.dataset.dimmed = keeps ? String(frame.players.filter((pl) => !keeps.has(pl.unit.key)).length) : "0";
     frameRef.current = { frame, floor, marks: active };
     canvas.dataset.ms = String(Math.round(ms));
     canvas.dataset.drawMs = (performance.now() - started).toFixed(2);
     canvas.dataset.players = String(frame.players.length);
     canvas.dataset.npcs = String(frame.npcs.length);
     canvas.setAttribute("aria-label", `The raid's positions at ${formatClock(ms)}`);
-  }, [durationMs, palette, size, units, boundsByFloor, view, sourceFor, images, themeKey, floorCache, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor]);
+  }, [durationMs, palette, size, units, playerUnits, boundsByFloor, view, sourceFor, images, themeKey, floorCache, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, selection, lens]);
 
   // The backing store follows the size and the screen's pixel ratio.
   useLayoutEffect(() => {
@@ -233,7 +250,7 @@ export function ReplayStage(props: StageProps) {
     const f = frameRef.current;
     if (!f) return;
     const [x, y] = local(e);
-    const hit = hitTest({ view: makeView(boundsByFloor(f.floor)!, size.w, size.h, view), frame: f.frame, marks: f.marks, layers, floor: f.floor }, x, y);
+    const hit = hitTest({ view: makeView(boundsByFloor(f.floor)!, size.w, size.h, view), frame: f.frame, marks: f.marks, layers, floor: f.floor, reducedMotion }, x, y);
     e.currentTarget.style.cursor = hit && hit.kind !== "npc" ? "pointer" : view.zoom > 1 ? "grab" : "default";
     setHoverKey(hit?.kind === "npc" ? hit.placed.unit.key : null);
   };
@@ -246,7 +263,7 @@ export function ReplayStage(props: StageProps) {
     const bounds = boundsByFloor(f.floor);
     if (!bounds) return;
     const [x, y] = local(e);
-    const hit = hitTest({ view: makeView(bounds, size.w, size.h, clampView(view, bounds, size.w, size.h)), frame: f.frame, marks: f.marks, layers, floor: f.floor }, x, y);
+    const hit = hitTest({ view: makeView(bounds, size.w, size.h, clampView(view, bounds, size.w, size.h)), frame: f.frame, marks: f.marks, layers, floor: f.floor, reducedMotion }, x, y);
     if (hit?.kind === "mark") latest.current.props.onSelectMark(hit.mark);
     else if (hit?.kind === "player") latest.current.props.onFollow(hit.placed.unit);
   };

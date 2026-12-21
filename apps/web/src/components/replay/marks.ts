@@ -26,9 +26,10 @@ export interface Mark {
   kind: MarkKind;
   tMs: number;
   place: Place | null;
-  /** The ref a click selects (`?ref`), and for a mechanic its cluster (`?c`). */
+  /** The ref a click selects (`?ref`), and for a mechanic its cluster (`?c`) or failure outside clusters (`?f`). */
   ref: string;
   cluster?: number;
+  failure?: number;
   /** The mechanic's or the player's name. */
   label: string;
   /** For a hit: the player hit. */
@@ -83,7 +84,15 @@ export function buildMarks(timeline: PullTimelineData, nameOf: (mechanicId: stri
   timeline.failures.forEach((f, i) => {
     // Only cast rows carry a place (aura and stack rows carry none), so a placed failure is an enemy cast.
     if (!f.place) return;
-    marks.push({ id: `cast:${f.ref}:${i}`, kind: "cast", tMs: f.t_ms, place: f.place, ref: f.ref, label: nameOf(f.mechanic_id) });
+    marks.push({
+      id: `cast:${f.ref}:${i}`,
+      kind: "cast",
+      tMs: f.t_ms,
+      place: f.place,
+      ref: f.ref,
+      failure: f.failure,
+      label: nameOf(f.mechanic_id),
+    });
   });
   for (const d of timeline.deaths) {
     marks.push({ id: `death:${d.ref}`, kind: "death", tMs: d.t_ms, place: d.place ?? null, ref: d.ref, label: d.name });
@@ -139,12 +148,19 @@ export interface Moment {
   sub: string;
   ref: string;
   cluster?: number;
+  /** A failure outside clusters' number (`?f`). */
+  failure?: number;
+  /** A failure's or an enemy cast's mechanic. */
+  mechanicId?: string;
+  /** A finding's confidence. */
+  confidence?: string;
 }
 
 export interface FindingIn {
   id: string;
   claim: string;
   refs: readonly string[];
+  confidence?: string;
 }
 
 /**
@@ -173,6 +189,7 @@ export function buildMoments(
       sub: dist !== undefined && dist !== null ? `${who} · ${dist.toFixed(1)} yd` : who,
       ref: m.ref,
       cluster: m.cluster,
+      mechanicId: m.mechanic_id,
     });
   }
   timeline.failures.forEach((f, i) => {
@@ -186,6 +203,8 @@ export function buildMoments(
       title: name,
       sub: f.place ? (who ? `Enemy cast · ${who}` : "Enemy cast · at the caster") : (who ?? "Failure"),
       ref: f.ref,
+      failure: f.failure,
+      mechanicId: f.mechanic_id,
     });
   });
   for (const d of timeline.deaths) {
@@ -196,7 +215,7 @@ export function buildMoments(
     const times = f.refs.map((r) => firstAt.get(r)).filter((t): t is number => t !== undefined);
     if (!times.length) continue;
     const ref = f.refs.find((r) => firstAt.get(r) === Math.min(...times))!;
-    out.push({ id: `n:${f.id}`, kind: "finding", tMs: Math.min(...times), title: f.claim, sub: "Finding", ref });
+    out.push({ id: `n:${f.id}`, kind: "finding", tMs: Math.min(...times), title: f.claim, sub: "Finding", ref, confidence: f.confidence });
   }
   out.sort((a, b) => a.tMs - b.tMs || a.id.localeCompare(b.id));
   return out;

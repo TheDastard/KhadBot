@@ -1,8 +1,9 @@
 // apps/web/src/components/replay/side-panel.tsx
 //
 // The panel beside the floor, with three tabs:
-//   Moments  failures, deaths, findings and enemy casts in one list, with filters; a row moves the playhead to it,
-//            and the row at or before the playhead is marked current;
+//   Moments  failures, deaths, findings and enemy casts in one list, with filters; a row selects its moment (the
+//            playhead moves to it and its ref is selected), the row at or before the playhead is marked current
+//            and the selected one pressed, and the selected moment's card sits under the list;
 //   Raid     the players, each a button that follows them, with their health at the playhead or "Dead";
 //   Layers   the drawing toggles (settings.ts), remembered in this browser.
 // The tab is the panel's own state, never the URL's. Rows that depend on the playhead re-render at most four times a
@@ -10,7 +11,7 @@
 
 "use client";
 
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { classTextClass } from "@/lib/classes";
 import { formatClock } from "@/lib/format";
@@ -55,10 +56,21 @@ export interface SidePanelProps {
   onFollow: (unit: Unit) => void;
   layers: Layers;
   onToggleLayer: (id: LayerId) => void;
+  /** The selected moment's row (`?ref`), marked selected. */
+  selectedMomentId?: string | null;
+  /** The selected moment's card (moment-card.tsx), under the list. */
+  momentCard?: ReactNode;
+  /** Changes when a selection on the floor should bring the Moments tab forward. */
+  showMoments?: number;
 }
 
 export function ReplaySidePanel(props: SidePanelProps) {
   const [tab, setTab] = useState<TabId>("moments");
+  const [shown, setShown] = useState(props.showMoments);
+  if (shown !== props.showMoments) {
+    setShown(props.showMoments);
+    setTab("moments");
+  }
   const id = useId();
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -104,7 +116,7 @@ export function ReplaySidePanel(props: SidePanelProps) {
   );
 }
 
-function MomentsTab({ moments, filter, onFilter, onMoment }: SidePanelProps) {
+function MomentsTab({ moments, filter, onFilter, onMoment, selectedMomentId, momentCard }: SidePanelProps) {
   const playhead = usePlayhead(250) ?? 0;
   const shown = useMemo(() => moments.filter((m) => momentMatches(m, filter)), [moments, filter]);
   const current = currentMoment(shown, playhead);
@@ -135,10 +147,12 @@ function MomentsTab({ moments, filter, onFilter, onMoment }: SidePanelProps) {
               <button
                 type="button"
                 aria-current={current?.id === m.id ? "true" : undefined}
+                aria-pressed={selectedMomentId === m.id}
                 onClick={() => onMoment(m)}
                 className={cn(
                   "grid w-full grid-cols-[48px_minmax(0,1fr)] gap-2.5 rounded-sm px-2.5 py-2 text-left text-[13px] hover:bg-s2",
-                  current?.id === m.id && "bg-s2 shadow-[inset_3px_0_0_var(--acc)]",
+                  current?.id === m.id && "bg-s2",
+                  selectedMomentId === m.id && "bg-s2 shadow-[inset_3px_0_0_var(--acc)]",
                 )}
               >
                 <span className="pt-px font-mono text-xs text-mut">{formatClock(m.tMs)}</span>
@@ -154,6 +168,7 @@ function MomentsTab({ moments, filter, onFilter, onMoment }: SidePanelProps) {
           ))}
         </ul>
       )}
+      {momentCard}
     </>
   );
 }

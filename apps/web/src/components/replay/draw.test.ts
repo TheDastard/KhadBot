@@ -58,6 +58,18 @@ describe("hitTest", () => {
     expect(hitTest({ view, frame, marks: [m], layers: { ...DEFAULT_LAYERS, hits: false }, floor: 1 }, 213, 200)).toBeNull();
     expect(at([{ ...m, mark: { ...m.mark, place: { ...m.mark.place!, uimap_id: 2 } } }], 213, 200)).toBeNull();
   });
+  it("finds an enemy cast on its ring, which grows with its age, unless the layer is off", () => {
+    const cast: ActiveMark = {
+      mark: { id: "c", kind: "cast", tMs: 0, place: { x: 50, y: 80, uimap_id: 1, sample_age_ms: 0 }, ref: "mech:X:1:bolt", label: "Bolt" },
+      ageMs: 0,
+      opacity: 1,
+    };
+    // World (50, 80) is at (80, 200); the ring starts 22 px out and is 39.6 px out at 2 s.
+    expect(at([cast], 102, 200)).toMatchObject({ kind: "mark", mark: { kind: "cast", ref: "mech:X:1:bolt" } });
+    expect(at([{ ...cast, ageMs: 2000 }], 120, 200)).toMatchObject({ kind: "mark" });
+    expect(hitTest({ view, frame, marks: [{ ...cast, ageMs: 2000 }], layers: DEFAULT_LAYERS, floor: 1, reducedMotion: true }, 120, 200)).toBeNull();
+    expect(hitTest({ view, frame, marks: [cast], layers: { ...DEFAULT_LAYERS, casts: false }, floor: 1 }, 102, 200)).toBeNull();
+  });
   it("finds an NPC last", () => {
     expect(at([], 360, 360)).toMatchObject({ kind: "npc" });
   });

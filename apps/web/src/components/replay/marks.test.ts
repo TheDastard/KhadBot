@@ -59,8 +59,8 @@ const timeline = {
     },
   ],
   failures: [
-    { ref: "mech:X:1:kick", mechanic_id: "kick", player: null, target: null, t_ms: 20_000, place: place(5, 5) },
-    { ref: "mech:X:1:stack", mechanic_id: "stack", player: "Cy", target: "Cy", t_ms: 25_000, place: null },
+    { ref: "mech:X:1:kick", mechanic_id: "kick", player: null, target: null, t_ms: 20_000, failure: 1, event_ref: "ev:X:1:event:20", place: place(5, 5) },
+    { ref: "mech:X:1:stack", mechanic_id: "stack", player: "Cy", target: "Cy", t_ms: 25_000, failure: 1, event_ref: "ev:X:1:event:25", place: null },
   ],
   deaths: [{ ref: "death:X:1:1", name: "Bo", t_ms: 40_000, after_cutoff: false, personals_ready: [], place: place(2, 2) }],
 } as unknown as PullTimelineData;
@@ -80,7 +80,7 @@ describe("buildMarks", () => {
     expect(marks[0]).toMatchObject({ ref: "mech:X:1:wave", cluster: 1, distanceYd: 2.4, target: "Ann" });
   });
   it("draws a ring only for placed failures, which are enemy casts", () => {
-    expect(marks.find((m) => m.kind === "cast")).toMatchObject({ label: "Kick Me", place: place(5, 5) });
+    expect(marks.find((m) => m.kind === "cast")).toMatchObject({ label: "Kick Me", place: place(5, 5), failure: 1 });
     expect(marks.some((m) => m.ref === "mech:X:1:stack")).toBe(false);
   });
 });

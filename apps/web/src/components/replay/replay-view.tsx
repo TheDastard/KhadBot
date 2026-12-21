@@ -8,7 +8,10 @@
 // Playback is one requestAnimationFrame loop that moves the live playhead (the floor redraws from that); the URL's
 // `?t` is written when it pauses or reaches the end. A scrub anywhere (the slider, the timeline, a moment, ± 5 s) moves
 // the playhead, and a playhead moved by someone else while playing is picked up by the loop. Following a player is
-// `?follow`; selecting a hit or death mark on the floor is `?ref` (and `?c`), exactly as a timeline marker sets them.
+// `?follow`. The selected ref (`?ref`, `?c`) is the selected moment (use-selection.ts): opening a ref anywhere on the
+// page jumps the playhead to it and rings its spots; a mark on the floor, a moment row and previous/next select their
+// ref quietly (panel/open-request.ts), so the detail window stays closed and the Moments card shows it. The lens
+// (lenses.ts, remembered in the browser by lens-setting.ts) sits in the header.
 // Keys while focus is in the replay (but not on a button or field, which keep their own): Space plays and pauses, ← →
 // step 5 s.
 //
@@ -19,25 +22,32 @@
 
 import { isApiError } from "@khadbot/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { usePullFindings } from "@/components/pull/queries";
 import { usePullContext } from "@/components/pull/use-pull-context";
 import { ErrorState } from "@/components/shared/error-state";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { requestLimit } from "@/lib/errors";
-import { useFocusActions, useFocusFollow } from "@/lib/focus";
+import { selectQuietly } from "@/components/panel/open-request";
+import { useFocusActions, useFocusCluster, useFocusFailure, useFocusFollow, useFocusRef } from "@/lib/focus";
 import { commitPlayhead, currentPlayhead, setLivePlayhead, usePlayhead } from "@/lib/playhead";
 import { pullTimelineQuery } from "@/lib/queries";
 
 import { ReplayControls, type Speed } from "./controls";
 import { floorSource } from "./floor";
 import { activeMarks, buildMarks, buildMoments, momentMatches, stepMoment, unplacedHits, type Mark, type Moment, type MomentFilter, type PullTimelineData } from "./marks";
+import { LensSwitch } from "./lens-switch";
+import { lensKeeps } from "./lenses";
+import { useReplayLens } from "./lens-setting";
+import { MomentCard } from "./moment-card";
 import { isPositionsUnavailable, useFloorList, usePullPositions } from "./queries";
+import { momentOf } from "./selection";
 import { useReplayLayers } from "./settings";
 import { ReplaySidePanel } from "./side-panel";
 import { ReplayStage } from "./stage";
 import { buildUnits, deathAt, playerAt, type PullPositionsData, type Unit } from "./tracks";
+import { useReplaySelection } from "./use-selection";
 
 const STAGE_HEIGHT = 460;
 const STEP_MS = 5000;
@@ -102,7 +112,7 @@ export function ReplayView({ code, fight }: { code: string; fight: number }) {
   );
 }
 
-function ReplayHeader({ phase, floorNote }: { phase?: string | null; floorNote?: string | null }) {
+function ReplayHeader({ phase, floorNote, lens }: { phase?: string | null; floorNote?: string | null; lens?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-2.5 px-3.5 py-2.5">
       <h2 id="replay-heading" className="m-0 text-base leading-[1.3]">
@@ -115,8 +125,9 @@ function ReplayHeader({ phase, floorNote }: { phase?: string | null; floorNote?:
       )}
       {floorNote && <span className="text-xs text-mut">{floorNote}</span>}
       <span id="replay-keys" className="ml-auto text-xs text-mut">
-        Space plays · ← → 5 s · scroll or + − to zoom, 0 resets · drag to pan · click a dot to follow it
+        Space plays · ← → 5 s · scroll or + − to zoom, 0 resets · drag to pan · click a dot to follow it, a mark to select it
       </span>
+      {lens}
     </div>
   );
 }
@@ -140,7 +151,7 @@ function ReplayBody({
   const findings = usePullFindings(code, fight);
   const floors = useFloorList();
   const { layers, toggle } = useReplayLayers();
-  const { setRef, setRefAtCluster, setFollow } = useFocusActions();
+  const { setFollow } = useFocusActions();
   const followId = useFocusFollow();
   const durationMs = timeline.duration_ms;
 
@@ -222,12 +233,31 @@ function ReplayBody({
     [playing, durationMs],
   );
   const step = useCallback((delta: number) => moveTo((currentPlayhead() ?? 0) + delta), [moveTo]);
-  const goToMoment = useCallback(
-    (m: Moment) => {
+  const jumpTo = useCallback(
+    (ms: number) => {
       if (playing) pause();
-      commitPlayhead(m.tMs);
+      commitPlayhead(ms);
     },
     [playing, pause],
+  );
+
+  // ---- The selection: `?ref` on the replay (use-selection.ts), the moment it is and the lens -----------------
+  const focusRef = useFocusRef();
+  const focusCluster = useFocusCluster();
+  const focusFailure = useFocusFailure();
+  const { selection } = useReplaySelection({ code, fight, timeline, nameOf: names.mechanic, onJump: jumpTo });
+  const [picked, setPicked] = useState<Moment | null>(null);
+  const selectedMoment = momentOf(moments, focusRef, focusCluster, selection, picked, focusFailure);
+  const { lens, setLens } = useReplayLens();
+  const lensIdle = lensKeeps(lens, { players, selection, followKey, ms: playhead }) === null;
+  const [showMoments, setShowMoments] = useState(0);
+  const goToMoment = useCallback(
+    (m: Moment) => {
+      jumpTo(m.tMs);
+      setPicked(m);
+      selectQuietly(m.ref, m.cluster ?? null, m.failure ?? null);
+    },
+    [jumpTo],
   );
   const stepMoments = useCallback(
     (direction: 1 | -1) => {
@@ -248,13 +278,11 @@ function ReplayBody({
     (u: Unit) => setFollow(followKey === u.key ? null : u.actorId),
     [setFollow, followKey],
   );
-  const selectMark = useCallback(
-    (mark: Mark) => {
-      if (mark.cluster && mark.cluster > 0 && mark.kind !== "death") setRefAtCluster(mark.ref, mark.cluster);
-      else setRef(mark.ref);
-    },
-    [setRef, setRefAtCluster],
-  );
+  const selectMark = useCallback((mark: Mark) => {
+    // Quietly, like a moment row: the Moments tab comes forward with the card, the detail window stays closed.
+    selectQuietly(mark.ref, mark.cluster && mark.cluster > 0 && mark.kind !== "death" ? mark.cluster : null, mark.failure ?? null);
+    setShowMoments((n) => n + 1);
+  }, []);
 
   // ---- The floor ----------------------------------------------------------
   const [floor, setFloor] = useState<number | null>(null);
@@ -290,7 +318,11 @@ function ReplayBody({
 
   return (
     <div onKeyDown={onKeyDown} data-playing={playing ? "" : undefined}>
-      <ReplayHeader phase={phase} floorNote={floorNote} />
+      <ReplayHeader
+        phase={phase}
+        floorNote={floorNote}
+        lens={<LensSwitch lens={lens} idle={lensIdle} onLens={setLens} />}
+      />
       <div className="flex flex-wrap border-t border-line">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col border-r border-line">
           <ReplayStage
@@ -304,6 +336,8 @@ function ReplayBody({
             onSelectMark={selectMark}
             onFollow={follow}
             onFloor={setFloor}
+            selection={selection}
+            lens={lens}
           />
           <FloorCaption units={units} marks={marks} markTimes={markTimes} floor={floor} sourceKind={source.kind} attribution={floors?.attribution ?? null} />
           <ReplayControls
@@ -332,6 +366,20 @@ function ReplayBody({
           onFollow={follow}
           layers={layers}
           onToggleLayer={toggle}
+          selectedMomentId={selectedMoment?.id ?? null}
+          showMoments={showMoments}
+          momentCard={
+            focusRef && (selectedMoment || selection) ? (
+              <MomentCard
+                evidenceRef={focusRef}
+                cluster={focusCluster}
+                failure={focusFailure}
+                moment={selectedMoment}
+                selection={selection}
+                failureSummary={(id) => names.mechanicFacts(id).failureSummary}
+              />
+            ) : null
+          }
         />
       </div>
     </div>
