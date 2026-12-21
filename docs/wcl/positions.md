@@ -37,7 +37,8 @@ codebase and no API calls. What KhadBot does with it is in `docs/encounter/analy
 
 Buffs, Debuffs and Deaths carry none. NPC positions come only from their own swings and casts, because
 KhadBot doesn't fetch damage done to NPCs. So Ula'tek has a sample about every 8 s, and Gore Rattle (259555)
-about every 15 s. Players have about 7 per second.
+about every 15 s. Players have about 7 per second. Damage taken by NPCs would add one on every hit
+("NPC positions from damage taken", below).
 
 - **A hit carries its own position.** 97% of the mechanic damage rows looked at below carry the hit player's
   position on that row, so whoever is hit has an exact position at that moment. An NPC's own cast row carries
@@ -46,6 +47,79 @@ about every 15 s. Players have about 7 per second.
   Two and four in Stage Three. Gore Rattle is seen at 4 (two from 8 to 62 s, two from 73 to 128 s). The
   Spectral Coil NPCs use 8. A position between two of these spots is never recorded.
 - `facing` runs from -786 to -158 (a span of 628, so radians × 100 with an offset). Nothing below needed it.
+
+### Every channel surveyed
+
+One request per `EventDataType` and hostility for the 60 s from 180 s into `H7z1fqDXjRTFnbtg:15` (a 618 s
+Ula'tek wipe), measured with `scripts/wcl/probe_positions.py` (`survey`). A row has a position when it carries `x`
+and `y`; `resourceActor` says whose.
+
+| Channel | Rows a minute | With x/y | Whose position |
+|---|---|---|---|
+| All (either hostility; the same rows) | 53,000+ (first page of 10,000) | 61% | players, pets and NPCs: every channel below, merged |
+| DamageDone, Friendlies | 9,500 (whole pull) | 99.5% | the NPC hit (`resourceActor` 2) |
+| DamageTaken, Enemies | 9,500 (whole pull) | 99.5% | the same rows as DamageDone Friendlies |
+| DamageTaken, Friendlies | 2,312 | 90% | the player hit; the NPC attacker never |
+| DamageDone, Enemies | 2,618 | 91% | the player or pet hit; the NPC attacker never |
+| Healing, Friendlies | 10,300 | 76% | the healed player or pet, or the healer |
+| Healing, Enemies | 0 | | |
+| Casts, Friendlies | 1,275 | 84% | the caster (players only) |
+| Casts, Enemies | 52 | 17% | the NPC casting, or the player it aims at |
+| Resources, Friendlies | 1,323 | 100% | players and pets (spending and gaining mana, energy, combo points) |
+| Resources, Enemies | 0 | | |
+| Threat, Friendlies | 118 | 59% | the NPC swinging (the `cast` rows; `death` and `applydebuff` rows carry none) |
+| Threat, Enemies | 1,372 | 97% | the player or pet generating threat |
+| Buffs, Friendlies | 9,456 | 0% | |
+| Buffs, Enemies | 15 | 0% | |
+| Debuffs, Friendlies | 377 | 0% | |
+| Debuffs, Enemies | 3,731 | 0% | |
+| Deaths, Friendlies | 0 | | |
+| Deaths, Enemies | 17 | 0% | |
+| Summons, Friendlies | 182 | 0% | |
+| Summons, Enemies | 0 | | |
+| Dispels, Interrupts, CombatantInfo (both hostilities) | 0 to 22 | 0% | |
+
+- **Only damage taken by NPCs places an NPC that does not swing or cast.** Nothing else with an NPC on it carries
+  a position: Casts (Enemies) and Threat (Friendlies) place only an NPC's own actions, Resources, Healing and the
+  other damage streams place players and pets, and Buffs, Debuffs and Deaths on the Enemies side name NPC
+  units (`targetID`, `targetInstance`) without a position.
+- **Summons are pets only.** All 1,896 `summon` rows in the pull are players summoning pets; the Enemies side has
+  none, so an NPC add's spawn is not an event (see "Instances and positions" in `report-data.md`).
+- **Enemy deaths are already fetched.** `Deaths` with `hostilityType: Enemies` returns the 69 NPC deaths of the
+  whole of `H7z1fqDXjRTFnbtg:15` in one page (1 point, 11 KB, 0 positions; `probe_positions.py`): the same 69 rows
+  (timestamp, target and instance) as the `death` rows in the Threat (Friendlies) pages ingest fetches, so the
+  extra request adds nothing. The rows name the
+  `killerID` and `killingAbilityGameID`.
+- **`All` ignores hostility.** Both requests returned the same first page.
+
+### NPC positions from damage taken
+
+Damage taken by NPCs (`DamageTaken` with `hostilityType: Enemies`; the same rows as `DamageDone` Friendlies, which
+costs more) puts the hit NPC's position on 99.5% of its 98,010 rows on the pull above. Its cost is in
+`report-data.md` ("Damage done to NPCs"). Seconds between one NPC unit's consecutive samples, from the recorded
+pages of the pull (today) and with these rows added; `idle` is the share of the units' first-to-last sample spans
+that lie in gaps over 2 s:
+
+| NPC | Samples today | Median / p95 gap today | Idle today | Samples with | Median / p95 gap with | Idle with |
+|---|---|---|---|---|---|---|
+| Ula'tek | 74 | 4.8 / 21.6 s | 100% | 23,610 | 0.01 / 0.0 s | 28% (longest gap 119 s) |
+| Blightscale Rawling (62 units) | 223 | 2.0 / 5.5 s | 90% | 19,200 | 0.03 / 0.1 s | 0% |
+| Venomous Heart | 3 | 219 / 289 s | 100% | 3,983 | 0.01 / 0.0 s | 87% (longest gap 269 s) |
+| Weakened Doomscale (2) | 19 | 3.5 / 13.7 s | 100% | 3,669 | 0.02 / 0.1 s | 0% |
+| Gore Rattle (14) | 26 | 7.5 / 15.0 s | 100% | 3,554 | 0.02 / 0.1 s | 0% |
+| Doomscale Warden (2) | 22 | 3.1 / 7.2 s | 100% | 3,289 | 0.02 / 0.1 s | 0% |
+| Blightscale Shrieker (3) | 21 | 2.4 / 8.2 s | 100% | 2,961 | 0.02 / 0.1 s | 0% |
+| Blightscale Clutch (15 to 18) | 15 | one sample each | | 2,359 | 0.04 / 0.2 s | 5% |
+| Spectral Coil (10) | 10 | one sample each | | 10 | never hit | |
+
+- **A unit is placed only while someone hits it.** Samples arrive in bursts (the medians are tens of
+  milliseconds), and a unit nobody hits for a while has a gap: Ula'tek's longest is 119 s and the Venomous Heart's 269
+  s, both while no one damaged them. Spectral Coils, which are never hit, and the two Doomscale Eggs, which exist
+  only as a debuff's target, stay unplaced.
+- **Every enemy death gets a position.** With these rows each of the 69 NPC deaths has a sample for that unit
+  within 1 s (27 of 69 today, 45 within 2 s, 66 within 10 s).
+- The count of units is by (actor, instance) pair, which splits a unique NPC such as Ula'tek across rows that do and
+  do not carry an instance, so the unit counts here (Ula'tek 5 seen, 1 placed) are approximate.
 
 ### Scale: 1 yard = 100 units
 

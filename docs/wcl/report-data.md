@@ -57,7 +57,8 @@ Players count stages, not IDs: "phase 3" on Ula'tek means phase ID 4. On Heroic 
 ### Arguments and paging
 
 - Arguments in use, all confirmed: `dataType` (`Deaths`, `DamageTaken`, `Casts`, `Buffs`, `Debuffs`, `Interrupts`,
-  `Dispels`, `Healing`, `Threat`, `CombatantInfo`), `hostilityType` (`Friendlies`, `Enemies`), `fightIDs`, `startTime`, `endTime`,
+  `Dispels`, `Healing`, `Threat`, `CombatantInfo`; the schema's `EventDataType` also has `All`, `DamageDone`,
+  `Resources` and `Summons`, surveyed in `positions.md`), `hostilityType` (`Friendlies`, `Enemies`), `fightIDs`, `startTime`, `endTime`,
   `filterExpression`, `includeResources`, `limit`.
 - Paged: follow `nextPageTimestamp` until it is null. A long pull needs up to 9 pages for Buffs or Healing.
 - A request needs a `dataType`: a Friendlies request without one gets an internal server error (`probes.md`,
@@ -106,7 +107,33 @@ From the 47 Heroic Ula'tek pulls; the encounter details are in `docs/encounter/r
   Match a removal to what follows it, not what precedes it (1,235 removals of one debuff).
 - **Friendly Casts carry the aimed target** (`targetID`) of player spells. A cast with no target names actor
   -1, the Environment. Auto-attacks and pet spells appear only on the Enemies side of Threat, and no fetched data
-  type records damage done to an NPC: that needs DamageDone, which KhadBot doesn't fetch.
+  type records damage done to an NPC: that needs DamageDone, which KhadBot doesn't fetch (next section).
+
+### Damage done to NPCs (`DamageDone`)
+
+Measured on `H7z1fqDXjRTFnbtg:15` (618 s Heroic Ula'tek wipe) with `scripts/wcl/probe_positions.py`, one request chain
+per channel, each page 10,000 rows:
+
+| Request over the whole pull | Points | Pages | Rows | Bytes | Wall |
+|---|---|---|---|---|---|
+| DamageDone, Friendlies | 12.53 | 10 | 98,010 | 54.4 MB | 9.6 s |
+| DamageTaken, Enemies | 10.0 | 10 | 98,010 | 43.5 MB | 5.0 s |
+
+- **They are the same rows.** Matching on timestamp, type, source, target, ability, amount and hit type, the two
+  streams differ in 0 of 98,010 rows. `DamageDone` only adds a `buffs` field to every row (the source's auras, 10.9 MB
+  of the difference) and costs 25% more points; `DamageTaken` with `hostilityType: Enemies` is the cheaper way to
+  fetch the stream.
+- **Rows** are `damage` events, 9,500 a minute: 75,080 by players and 22,930 by pets, every target an NPC. Fields:
+  `timestamp`, `type`, `fight`, `sourceID`, `sourceInstance` (on 18%), `targetID`, `targetInstance` (on 48%),
+  `abilityGameID`, `amount`, `mitigated` (on 10%), `unmitigatedAmount`, `overkill` (on the 87 rows that kill),
+  `hitType`, `tick` (on 27%), `isAoE`, and, with `includeResources`, the unit's `hitPoints`, `maxHitPoints`, `x`,
+  `y`, `facing`, `mapID`, `resourceActor` and the stat fields of the other data types. There is no `absorbed` field.
+- **Positions are the NPC hit.** 97,528 rows (99.5%) carry `x`, `y`, `facing` and `mapID` with `resourceActor` 2, so
+  the position and `hitPoints` are the target NPC's at the hit. The other 482 rows carry no position.
+- **Points follow pages, not rows or bytes:** a request costs about 1 point per 10,000-row page, however large the
+  page (a 4.3 MB Healing page and a 3 KB Deaths page both cost 1.0). Each `rate_limit()` read costs 1 point as well.
+- Per-NPC sample gaps with and without it, and enemy deaths, are in `positions.md` ("NPC positions from damage
+  taken").
 
 ### Players' builds (`CombatantInfo`)
 
@@ -138,9 +165,8 @@ and `graph`. **Nothing in it is a threat amount.** WCL's "threat" is target trac
 - KhadBot fetches the Friendlies `events`, about 1 point per pull. Normalize drops the players' taunt casts
   (they repeat the Casts data) and keeps NPC swings, taunt debuffs and NPC deaths (no other fetched data type has
   NPC deaths; the Deaths fetch is players only); the positions route gives each NPC these death times. `Deaths`
-  with `hostilityType: Enemies` holds the same rows (69 of 69 NPC deaths on a long Ula'tek pull), so it is not
-  fetched. The probe of all four views cost 14.8 points; both `events` sides
-  cost 5.
+  with `hostilityType: Enemies` holds the same rows, so it is not fetched (measured in `positions.md`, "Every
+  channel surveyed"). The probe of all four views cost 14.8 points; both `events` sides cost 5.
 - **WCL's aggro bands start on an NPC melee swing or a taunt debuff landing**, nothing else. On the probe pull
   Shinrael holds Ula'tek from the Growl at 390.74 s to 397.14 s although Ula'tek never swung at Shinrael; the
   Unchecked Rage at 393.5 s falls inside it. A band ends at a switch to another player, the NPC's death, or,
@@ -165,8 +191,3 @@ and `graph`. **Nothing in it is a threat amount.** WCL's "threat" is target trac
   the events keep `sourceInstance`, so KhadBot's bands stay per instance.
 - Taunt spell IDs seen so far: Taunt 355 (warrior), Growl 6795 (druid), Dark Command 56222 (death knight) and
   Challenging Shout 1161 (area taunt, no single target).
-
-## Open questions
-
-- **Damage done to NPCs.** No fetched data type records it; DamageDone's fields (`targetInstance`, `amount`,
-  `absorbed`), pages, size and cost on a long pull are not checked (`docs/follow-ups.md`).

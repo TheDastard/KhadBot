@@ -64,10 +64,12 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   with filters and paging, per-spell summary records, or both
   ([sizes and options](https://claude.ai/code/artifact/5a2d02ed-c264-4e0a-8f2d-a79e0f86fff3)).
 - **Wrong-target damage.** Design settled (`docs/encounter/recorded-nights.md`, "Log investigations"; contract text
-  in `docs/plan-changes.md`, `encounter/spike-logs`): (1) check friendly DamageDone's fields, pages and points on
-  one long pull and record them in `docs/wcl/report-data.md`; (2) add the fetch spec; (3) add `kill_targets`, an
+  in `docs/plan-changes.md`, `encounter/spike-logs`): (1) done: the fetch measured on one long pull
+  (`docs/wcl/report-data.md`, "Damage done to NPCs": use `DamageTaken` with `hostilityType: Enemies`, the same rows
+  for 20% fewer points; there is no `absorbed` field); (2) add the fetch spec; (3) add `kill_targets`, an
   `off_target_share_gt` rule, a `KILL TARGETS` digest section and a `kill:<id>` ref; (4) author Ula'tek's Venomous
-  Heart entry. The same fetch would keep adds fresh on the replay (WEB-70); it is not measured yet.
+  Heart entry. The same fetch would place every NPC the raid hits in the replay (WEB-70): measured in
+  `docs/wcl/positions.md`, "NPC positions from damage taken".
 - **Other uses of positions.** Only per_cluster blame and the replay use them. Not built: who stood in Volatile Purge
   or a soak, formation checks (stacking, splits, subgroups from a raid plan), an analyst position tool. The positions
   route leaves pets out.
