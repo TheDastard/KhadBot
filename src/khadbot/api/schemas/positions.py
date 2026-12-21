@@ -85,7 +85,7 @@ class PullPositions(BaseModel):
     uimap_ids: list[int] = Field(description="The floors the pull's samples are on, ascending")
     actors: list[PositionActor]
     tracks: list[PositionTrack] = Field(
-        description="One per actor with samples. Players are thinned to one sample per 200 ms; NPCs are whole"
+        description="One per actor with samples, thinned to one sample per 200 ms at most (always the first on a new floor)"
     )
     health: list[HealthSeries]
     debuffs: list[PlayerDebuffs] = Field(

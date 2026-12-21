@@ -2859,7 +2859,7 @@ export interface components {
             pull_key: string;
             /**
              * Tracks
-             * @description One per actor with samples. Players are thinned to one sample per 200 ms; NPCs are whole
+             * @description One per actor with samples, thinned to one sample per 200 ms at most (always the first on a new floor)
              */
             tracks: components["schemas"]["PositionTrack"][];
             /**

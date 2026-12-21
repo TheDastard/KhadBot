@@ -58,16 +58,19 @@ def test_thinning_keeps_the_first_sample_each_interval_and_every_map_change():
     assert [t[i] for i in keep] == [0, 200, 410, 420]  # 420 is the first on map 2; 430 follows it too closely
 
 
-def test_tracks_drop_map_zero_thin_players_and_keep_npcs_whole():
+def test_tracks_drop_map_zero_and_thin_players_and_npcs_alike():
     rows = [(t, 1, None, 100 * t, 200 * t, 7) for t in range(0, 1000, 50)]  # a player every 50 ms
-    rows += [(500, 1, None, 5, 5, 0), (5, 2, 3, 0, 0, 7), (60, 2, 3, 0, 0, 7), (70, 2, 3, 0, 0, 7)]  # map 0; an NPC
+    rows += [(500, 1, None, 5, 5, 0)]  # map 0
+    # An NPC hit in bursts, as the damage it takes places it: three hits in 15 ms, another at 210 ms, a lone sample
+    # 5 s later.
+    rows += [(5, 2, 3, 0, 0, 7), (10, 2, 3, 0, 0, 7), (20, 2, 3, 0, 0, 7), (210, 2, 3, 0, 0, 7), (5_210, 2, 3, 0, 0, 7)]
     rows += [(10, 9, None, 1, 1, 7)]  # an actor the report doesn't list
     tracks, floors = _tracks(positions_frame(rows), {1: "player", 2: "npc"})
     player, npc = tracks
     assert player.t_ms == [0, 200, 400, 600, 800]
     assert (player.x[1], player.y[1]) == (400.0, -200.0)  # at 200 ms: x = 20000, y = 40000 WCL units
     assert (player.x[0], str(player.y[0])) == (0.0, "0.0")  # never a negative zero
-    assert (npc.actor_id, npc.instance, npc.t_ms) == (2, 3, [5, 60, 70])
+    assert (npc.actor_id, npc.instance, npc.t_ms) == (2, 3, [5, 210, 5_210])
     assert floors == [7]
 
 
@@ -168,7 +171,9 @@ def test_synth_positions_are_world_yards_on_the_synthetic_floor(synth_dataset):
     tank = tracks[by_name["Tankyboi"].id]
     assert all(b - a >= TRACK_THIN_MS for a, b in zip(tank.t_ms, tank.t_ms[1:], strict=False))
     boss = tracks[by_name["Synthetic Boss"].id]
-    assert len(boss.t_ms) > 100  # placed by every hit it takes (each 500 ms) and its own casts
+    # Placed by every hit it takes (each 500 ms) and its own casts, thinned like a player.
+    assert len(boss.t_ms) > 100
+    assert all(b - a >= TRACK_THIN_MS for a, b in zip(boss.t_ms, boss.t_ms[1:], strict=False))
 
 
 def test_the_boss_is_flagged_and_npcs_carry_their_recorded_deaths(synth_dataset):
@@ -327,15 +332,18 @@ def test_recorded_pull_tracks_health_and_floors(real_dataset):
     kinds = {a.id: a.kind for a in body.actors}
     for t in body.tracks:
         assert 0 not in t.uimap_id
-        if kinds[t.actor_id] == "player":
-            assert all(
-                b - a >= TRACK_THIN_MS or m1 != m2
-                for a, b, m1, m2 in zip(t.t_ms, t.t_ms[1:], t.uimap_id, t.uimap_id[1:], strict=False)
-            )
-    # NPCs are kept whole: every raw sample of the table's NPC units is there.
+        assert all(
+            b - a >= TRACK_THIN_MS or m1 != m2
+            for a, b, m1, m2 in zip(t.t_ms, t.t_ms[1:], t.uimap_id, t.uimap_id[1:], strict=False)
+        )
+    # Every NPC unit with a raw sample keeps a track, starting at its first sample.
     npc_ids = {i for i, k in kinds.items() if k == "npc"}
     raw_npc = positions.filter(pl.col("actor_id").is_in(list(npc_ids)) & (pl.col("map_id").fill_null(0) > 0))
-    assert sum(len(t.t_ms) for t in body.tracks if t.actor_id in npc_ids) == raw_npc.height
+    first = {
+        (actor, instance): t
+        for actor, instance, t in raw_npc.group_by("actor_id", "instance").agg(pl.col("t_ms").min()).iter_rows()
+    }
+    assert {(t.actor_id, t.instance): t.t_ms[0] for t in body.tracks if t.actor_id in npc_ids} == first
 
 
 def test_the_longest_recorded_pull_is_under_a_megabyte_compressed(real_dataset):

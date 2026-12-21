@@ -7,8 +7,9 @@ encounter file, and never calls WCL.
 
 - Positions go through ``analysis.positions.to_world`` and are rounded to one decimal; WCL's map units stop here. A
   sample on map 0 (WCL's "no map") is dropped.
-- Players are thinned to one sample per ``TRACK_THIN_MS`` (the first sample at least that long after the last one
-  kept, and always the first on a new map); NPCs are kept whole, because they are sampled seconds apart.
+- Every track is thinned to one sample per ``TRACK_THIN_MS`` (the first sample at least that long after the last one
+  kept, and always the first on a new map). Players are sampled several times a second, and an NPC on every hit it
+  takes (the damage taken by NPCs), often many times in one ``TRACK_THIN_MS``.
 - Health is the ``hp_pct`` of rows that target the unit, the last one in each second.
 - The response is gzipped when the client accepts it. Its ETag is the position table's hash plus a short hash of
   the other two inputs (the pull's event rows and its encounter file, which the debuffs depend on), so a 304 never
@@ -51,7 +52,7 @@ from khadbot.encounter.config_files import EncounterFile, encfile_hash, load_enc
 from khadbot.encounter.models import Actor, PlayerBuild, Pull
 from khadbot.encounter.store import EventStore
 
-TRACK_THIN_MS = 200  # a player's samples are kept this far apart at least
+TRACK_THIN_MS = 200  # a unit's samples are kept this far apart at least
 HEALTH_BUCKET_MS = 1000  # at most one health point per unit per bucket
 
 _DEBUFF_TYPES = ["applydebuff", "applydebuffstack", "removedebuff"]
@@ -97,7 +98,7 @@ def number_npcs(rows: pl.DataFrame, numbered: list[int], actor: str, instance: s
 
 
 def _tracks(positions: pl.DataFrame, kinds: dict[int, str]) -> tuple[list[PositionTrack], list[int]]:
-    """Each known unit's track, players thinned, units in (actor, instance) order; and the floors they stand on."""
+    """Each known unit's track, thinned, units in (actor, instance) order; and the floors they stand on."""
     live = positions.filter(pl.col("map_id").fill_null(0) > 0).sort(["actor_id", "instance", "t_ms"], nulls_last=False)
     tracks: list[PositionTrack] = []
     floors: set[int] = set()
@@ -106,7 +107,7 @@ def _tracks(positions: pl.DataFrame, kinds: dict[int, str]) -> tuple[list[Positi
         if actor_id not in kinds:
             continue
         t_ms, map_id = group["t_ms"].to_list(), group["map_id"].to_list()
-        keep = thin_track(t_ms, map_id, TRACK_THIN_MS) if kinds[actor_id] == "player" else list(range(len(t_ms)))
+        keep = thin_track(t_ms, map_id, TRACK_THIN_MS)
         xs, ys = group["x"].to_list(), group["y"].to_list()
         world = [_world_yards(xs[i], ys[i]) for i in keep]
         tracks.append(
