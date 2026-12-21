@@ -385,6 +385,9 @@ test("burn windows, ready counts and death caps match the timeline's availabilit
     if (w.ready_unused.length) await expect(count).toHaveAttribute("data-ready", String(w.ready_unused.length));
     else await expect(count).toHaveCount(0);
   }
+  // A wipe's deaths fold into one marker and aren't drawn (WEB-53): unfold them so every death's cap counts.
+  const fold = page.locator("[data-wipe=folded]");
+  if (await fold.count()) await fold.click();
   await expect(page.locator("[data-lane=death] [data-cap]")).toHaveCount(
     body.deaths.filter((d) => d.personals_ready.length).length,
   );
