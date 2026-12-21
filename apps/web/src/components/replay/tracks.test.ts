@@ -10,7 +10,7 @@ import {
   npcOpacity,
   playerAt,
   roleName,
-  roleTag,
+  roleShape,
   trailAt,
   type PullPositionsData,
   type Track,
@@ -171,8 +171,14 @@ describe("buildUnits", () => {
 });
 
 describe("roles", () => {
-  it("tags tanks and healers only, and names every role", () => {
-    expect([roleTag("tank"), roleTag("healer"), roleTag("damage"), roleTag(null), roleTag(undefined)]).toEqual(["T", "H", null, null, null]);
+  it("draws tanks as the shield, healers as the cross, everyone else as a dot, and names every role", () => {
+    expect([roleShape("tank"), roleShape("healer"), roleShape("damage"), roleShape(null), roleShape(undefined)]).toEqual([
+      "shield",
+      "cross",
+      "dot",
+      "dot",
+      "dot",
+    ]);
     expect([roleName("tank"), roleName("healer"), roleName("damage"), roleName(null)]).toEqual(["Tank", "Healer", "Damage", null]);
   });
 });

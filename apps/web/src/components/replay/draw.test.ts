@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildFrame, hitTest } from "./draw";
+import { buildFrame, hitTest, initials, INITIALS_ZOOM, playerLabel, type Placed } from "./draw";
 import { makeView } from "./floor";
 import type { ActiveMark } from "./marks";
 import { DEFAULT_LAYERS, parseLayers, serializeLayers } from "./settings";
@@ -72,6 +72,27 @@ describe("hitTest", () => {
   });
   it("finds an NPC last", () => {
     expect(at([], 360, 360)).toMatchObject({ kind: "npc" });
+  });
+});
+
+describe("player labels", () => {
+  const placed = (name: string, dead = false) =>
+    ({ unit: { ...unit("1", "player", 0, 0), name }, at: { x: 0, y: 0, uimapId: 1, ageMs: 0, held: false, dead } }) as Pick<Placed, "unit" | "at">;
+  const opts = { layers: DEFAULT_LAYERS, followKey: null, keeps: null, zoom: 1, linkedKey: null };
+  it("writes nothing at the default zoom, and the first two letters in class colour when zoomed in", () => {
+    expect(playerLabel(placed("Tankyboi"), opts)).toBeNull();
+    expect(playerLabel(placed("Tankyboi"), { ...opts, zoom: INITIALS_ZOOM })).toEqual({ text: "Ta", tone: "class" });
+    expect(INITIALS_ZOOM).toBe(2);
+    expect(initials(" Ælfric")).toBe("Æl");
+    expect(initials("Q")).toBe("Q");
+  });
+  it("keeps the full name for the names layer, the followed, the linked, the kept and the dead", () => {
+    const zoomed = { ...opts, zoom: 3 };
+    expect(playerLabel(placed("Healz"), { ...zoomed, layers: { ...DEFAULT_LAYERS, names: true } })).toEqual({ text: "Healz", tone: "ink" });
+    expect(playerLabel(placed("Healz"), { ...zoomed, followKey: "1" })).toEqual({ text: "Healz", tone: "ink" });
+    expect(playerLabel(placed("Healz"), { ...opts, linkedKey: "1" })).toEqual({ text: "Healz", tone: "ink" });
+    expect(playerLabel(placed("Healz"), { ...zoomed, keeps: new Set(["1"]) })).toEqual({ text: "Healz", tone: "ink" });
+    expect(playerLabel(placed("Healz", true), zoomed)).toEqual({ text: "Healz · dead", tone: "mut" });
   });
 });
 

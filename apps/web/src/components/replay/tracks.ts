@@ -18,9 +18,12 @@ import type { ApiGet } from "@khadbot/api-client";
 export type PullPositionsData = ApiGet<"/v1/reports/{code}/pulls/{fight}/positions">;
 export type Role = NonNullable<PullPositionsData["actors"][number]["role"]>;
 
-/** A role's text tag: T for a tank, H for a healer, none for damage or no role (WEB-61: never colour alone). */
-export function roleTag(role: Role | null | undefined): "T" | "H" | null {
-  return role === "tank" ? "T" : role === "healer" ? "H" : null;
+/** A player marker's shape: the game's role icons, a shield for a tank and a cross for a healer, else a dot. */
+export type RoleShape = "shield" | "cross" | "dot";
+
+/** The shape a role is drawn as, on the floor and on the raid frames (WEB-61: the role is never colour alone). */
+export function roleShape(role: Role | null | undefined): RoleShape {
+  return role === "tank" ? "shield" : role === "healer" ? "cross" : "dot";
 }
 
 /** A role's word, for accessible names: "Tank", "Healer", "Damage", or null without one. */

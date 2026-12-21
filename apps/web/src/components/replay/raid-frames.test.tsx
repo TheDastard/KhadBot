@@ -115,13 +115,55 @@ describe("RaidFrames", () => {
     expect(frame(/^Betadps/).querySelector("[data-frame-label]")?.textContent).toMatch(/^Betadps, 64% health, Delta, 20.0 s left; Gamma/);
   });
 
-  it("tags tanks and healers with a letter, never damage dealers", () => {
+  it("marks tanks with the shield and healers with the cross, never damage dealers, and names the role in words", () => {
     act(() => commitPlayhead(20_000));
     renderFrames();
-    expect(frame(/^Tankyboi/).querySelector("[data-role-tag]")?.textContent).toBe("T");
-    expect(frame(/^Healz/).querySelector("[data-role-tag]")?.textContent).toBe("H");
-    expect(frame(/^Alphadps/).querySelector("[data-role-tag]")).toBeNull();
-    expect(frame(/^Betadps/).querySelector("[data-role-tag]")).toBeNull();
+    expect(frame(/^Tankyboi/).querySelector("[data-role-icon]")?.getAttribute("data-role-icon")).toBe("shield");
+    expect(frame(/^Healz/).querySelector("[data-role-icon]")?.getAttribute("data-role-icon")).toBe("cross");
+    expect(frame(/^Alphadps/).querySelector("[data-role-icon]")).toBeNull();
+    expect(frame(/^Betadps/).querySelector("[data-role-icon]")).toBeNull();
+    expect(frame(/^Tankyboi, Tank,/)).toBeTruthy();
+    expect(frame(/^Healz, Healer,/)).toBeTruthy();
+  });
+
+  it("links a frame to its marker on hover and focus, and highlights the frame linked from the floor", () => {
+    act(() => commitPlayhead(20_000));
+    const onLink = vi.fn();
+    const { rerender } = render(
+      <RaidFrames
+        positions={positions}
+        players={players}
+        followKey={null}
+        onFollow={vi.fn()}
+        mechanicName={(id) => names[id] ?? id}
+        mechanicOfAbility={null}
+        onLinkPlayer={onLink}
+      />,
+    );
+    const healz = frame(/^Healz/);
+    fireEvent.pointerEnter(healz);
+    fireEvent.pointerLeave(healz);
+    fireEvent.focus(healz);
+    fireEvent.blur(healz);
+    const key = players.find((u) => u.name === "Healz")!.key;
+    expect(onLink.mock.calls).toEqual([[key], [null], [key], [null]]);
+    expect(healz.hasAttribute("data-linked")).toBe(false);
+    rerender(
+      <TooltipProvider delayDuration={0}>
+        <RaidFrames
+          positions={positions}
+          players={players}
+          followKey={null}
+          onFollow={vi.fn()}
+          mechanicName={(id) => names[id] ?? id}
+          mechanicOfAbility={null}
+          linkedKey={key}
+          onLinkPlayer={onLink}
+        />
+      </TooltipProvider>,
+    );
+    expect(frame(/^Healz/).hasAttribute("data-linked")).toBe(true);
+    expect(frame(/^Tankyboi/).hasAttribute("data-linked")).toBe(false);
   });
 
   it("draws the states: none at the playhead, stacks, several at once, dead", () => {

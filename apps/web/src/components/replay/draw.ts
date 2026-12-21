@@ -3,7 +3,7 @@
 // Drawing one frame of the replay on a 2D canvas, with no rendering library. `buildFrame` places every unit on the
 // drawn floor at the playhead (tracks.ts); `drawFrame` paints the floor (from a cache: `FloorCache` redraws the grid or
 // art only when the view, size, floor or theme changes, never per frame), then the cast rings, the followed player's
-// trail, the hit and death marks, the NPCs and the players; `hitTest` finds what is under the pointer from the frame
+// trail, the hit and death marks, the NPCs and the players (role shapes, labels, the linked ring); `hitTest` finds what is under the pointer from the frame
 // just drawn. Colours are the dashboard's tokens read from CSS (`readPalette`), so both themes work and no colour is
 // written here.
 
@@ -13,7 +13,7 @@ import { artRect, gridStepYd, scaleBarYd, type Bounds, type FloorSource, type Vi
 import { lensAlpha } from "./lenses";
 import { castRadius, type ActiveMark } from "./marks";
 import type { Layers } from "./settings";
-import { npcAt, npcOpacity, playerAt, healthAt, roleTag, trailAt, type Unit, type UnitAt } from "./tracks";
+import { healthAt, npcAt, npcOpacity, playerAt, roleShape, trailAt, type RoleShape, type Unit, type UnitAt } from "./tracks";
 
 export interface Palette {
   bg: string;
@@ -193,9 +193,12 @@ function paintFloor(
 export const DOT_R = 6.5;
 export const RING_R = 10.5;
 const FOLLOW_R = 15;
+const LINKED_R = 18;
 const HIT_R = 13;
 const NPC_R = 11;
 const CAST_R = 22;
+/** At or above this zoom, every player without a name label gets their name's first two letters under the marker. */
+export const INITIALS_ZOOM = 2;
 
 export interface SceneOptions {
   view: View;
@@ -210,6 +213,10 @@ export interface SceneOptions {
   hoverKey: string | null;
   /** The players the lens keeps bright (lenses.ts); the rest are dimmed. Null or absent: nobody dimmed. */
   keeps?: ReadonlySet<string> | null;
+  /** The floor's zoom (1 to 4); initials show at `INITIALS_ZOOM` and above. Absent: 1. */
+  zoom?: number;
+  /** The player pointed at on the floor or on their raid frame, ringed and named. */
+  linkedKey?: string | null;
 }
 
 function classColour(p: Palette, className: string | null): string {
@@ -225,6 +232,79 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
   ctx.strokeText(text, x, y);
   ctx.fillStyle = colour;
   ctx.fillText(text, x, y);
+}
+
+/** A name's first two letters (by code point, so an accented letter stays whole). */
+export function initials(name: string): string {
+  return Array.from(name.trim()).slice(0, 2).join("");
+}
+
+/** What is written under a player: their full name, their initials when zoomed in, or nothing. */
+export interface PlayerLabel {
+  text: string;
+  tone: "ink" | "mut" | "class";
+}
+
+/**
+ * The label under a player's marker. The full name for the names layer, the followed player, the dead, a player the
+ * lens keeps and the player pointed at (linked hover); otherwise, at `INITIALS_ZOOM` or closer, the first two letters
+ * in class colour; otherwise none.
+ */
+export function playerLabel(
+  pl: Pick<Placed, "unit" | "at">,
+  o: Pick<SceneOptions, "layers" | "followKey" | "keeps" | "zoom" | "linkedKey">,
+): PlayerLabel | null {
+  const { unit, at } = pl;
+  if (at.dead) return { text: `${unit.name} · dead`, tone: "mut" };
+  const full = o.layers.names || unit.key === o.followKey || unit.key === o.linkedKey || (o.keeps?.has(unit.key) ?? false);
+  if (full) return { text: unit.name, tone: "ink" };
+  if ((o.zoom ?? 1) >= INITIALS_ZOOM) return { text: initials(unit.name), tone: "class" };
+  return null;
+}
+
+/** Trace a role's marker around (`x`, `y`): the game's shield for a tank, its cross for a healer, a dot otherwise. */
+function rolePath(ctx: CanvasRenderingContext2D, shape: RoleShape, x: number, y: number) {
+  ctx.beginPath();
+  if (shape === "shield") {
+    // A heater shield, 14 px wide and 16 tall: flat top, straight sides, curving to a point.
+    ctx.moveTo(x - 7, y - 8);
+    ctx.lineTo(x + 7, y - 8);
+    ctx.lineTo(x + 7, y - 1);
+    ctx.quadraticCurveTo(x + 7, y + 5, x, y + 8);
+    ctx.quadraticCurveTo(x - 7, y + 5, x - 7, y - 1);
+    ctx.closePath();
+  } else if (shape === "cross") {
+    // A plus, 16 px across, arms 5.5 px thick.
+    const a = 8;
+    const w = 2.75;
+    ctx.moveTo(x - w, y - a);
+    ctx.lineTo(x + w, y - a);
+    ctx.lineTo(x + w, y - w);
+    ctx.lineTo(x + a, y - w);
+    ctx.lineTo(x + a, y + w);
+    ctx.lineTo(x + w, y + w);
+    ctx.lineTo(x + w, y + a);
+    ctx.lineTo(x - w, y + a);
+    ctx.lineTo(x - w, y + w);
+    ctx.lineTo(x - a, y + w);
+    ctx.lineTo(x - a, y - w);
+    ctx.lineTo(x - w, y - w);
+    ctx.closePath();
+  } else {
+    ctx.arc(x, y, DOT_R, 0, Math.PI * 2);
+  }
+}
+
+function crossOut(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, colour: string) {
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x - r, y - r);
+  ctx.lineTo(x + r, y + r);
+  ctx.moveTo(x + r, y - r);
+  ctx.lineTo(x - r, y + r);
+  ctx.stroke();
 }
 
 export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
@@ -294,8 +374,16 @@ export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
   }
   ctx.globalAlpha = 1;
 
-  // Boss and adds, at their latest sample, fading as it ages. Each name is written once, on its freshest unit (adds
-  // come in packs of one name), and on the unit under the pointer.
+  drawNpcs(ctx, o);
+  drawPlayers(ctx, o);
+}
+
+/**
+ * Boss and adds, at their latest sample, fading as it ages. Each name is written once, on its freshest unit (adds come
+ * in packs of one name), and on the unit under the pointer.
+ */
+function drawNpcs(ctx: CanvasRenderingContext2D, o: SceneOptions) {
+  const { frame, palette: p, reducedMotion } = o;
   const named = new Map<string, Placed>();
   for (const n of frame.npcs) {
     const seen = named.get(n.unit.name);
@@ -316,23 +404,23 @@ export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
     }
   }
   ctx.globalAlpha = 1;
+}
 
-  // Players: a class-coloured dot in a health ring; the dead a grey cross; held dots dimmed.
+/**
+ * Players (WEB-61): the role's shape (a tank's shield, a healer's cross, everyone else's dot) in class colour inside a
+ * health ring; the dead a grey cross; held markers dimmed; the followed player ringed in the accent and the linked
+ * one (pointed at here or on their raid frame, WEB-72) in info.
+ */
+function drawPlayers(ctx: CanvasRenderingContext2D, o: SceneOptions) {
+  const { frame, palette: p } = o;
   for (const pl of frame.players) {
     const { sx, sy, at } = pl;
     const isFollowed = pl.unit.key === o.followKey;
-    const dim = lensAlpha(o.keeps ?? null, pl.unit.key);
+    const isLinked = pl.unit.key === o.linkedKey;
+    const dim = isLinked ? 1 : lensAlpha(o.keeps ?? null, pl.unit.key);
     ctx.globalAlpha = dim;
     if (at.dead) {
-      ctx.strokeStyle = p.mut;
-      ctx.lineWidth = 2.5;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(sx - 6, sy - 6);
-      ctx.lineTo(sx + 6, sy + 6);
-      ctx.moveTo(sx + 6, sy - 6);
-      ctx.lineTo(sx - 6, sy + 6);
-      ctx.stroke();
+      crossOut(ctx, sx, sy, 6, p.mut);
     } else {
       ctx.globalAlpha = (at.held && at.ageMs > 0 ? 0.45 : 1) * dim;
       ctx.lineWidth = 2.5;
@@ -346,11 +434,11 @@ export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
         ctx.arc(sx, sy, RING_R, -Math.PI / 2, -Math.PI / 2 + (Math.min(100, pl.health) / 100) * Math.PI * 2);
         ctx.stroke();
       }
+      rolePath(ctx, roleShape(pl.unit.role), sx, sy);
       ctx.fillStyle = classColour(p, pl.unit.className);
       ctx.strokeStyle = p.bg;
       ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(sx, sy, DOT_R, 0, Math.PI * 2);
+      ctx.lineJoin = "round";
       ctx.fill();
       ctx.stroke();
       ctx.globalAlpha = dim;
@@ -364,27 +452,20 @@ export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    if (layers.names || isFollowed || at.dead || (o.keeps?.has(pl.unit.key) ?? false)) {
-      label(ctx, at.dead ? `${pl.unit.name} · dead` : pl.unit.name, sx, sy + FOLLOW_R + 9, at.dead ? p.mut : p.ink, p);
+    if (isLinked) {
+      ctx.strokeStyle = p.info;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, isFollowed ? LINKED_R : FOLLOW_R, 0, Math.PI * 2);
+      ctx.stroke();
     }
-    const tag = at.dead ? null : roleTag(pl.unit.role);
-    if (tag) roleBadge(ctx, tag, sx + RING_R + 1, sy - RING_R - 1, p);
+    const text = playerLabel(pl, o);
+    if (text) {
+      const colour = text.tone === "mut" ? p.mut : text.tone === "class" ? classColour(p, pl.unit.className) : p.ink;
+      label(ctx, text.text, sx, sy + (isLinked && isFollowed ? LINKED_R : FOLLOW_R) + 9, colour, p);
+    }
     ctx.globalAlpha = 1;
   }
-}
-
-/** A tank's or healer's T or H at the dot's upper right: the role as text, never as colour (WEB-61). */
-function roleBadge(ctx: CanvasRenderingContext2D, tag: string, x: number, y: number, p: Palette) {
-  ctx.font = "600 9px 'IBM Plex Mono', monospace";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = p.bg;
-  ctx.fillRect(x - 5, y - 6, 10, 12);
-  ctx.strokeStyle = p.line;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(x - 5, y - 6, 10, 12);
-  ctx.fillStyle = p.ink;
-  ctx.fillText(tag, x, y + 0.5);
 }
 
 // ---------------------------------------------------------------------------

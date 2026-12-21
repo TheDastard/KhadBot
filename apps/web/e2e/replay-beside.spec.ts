@@ -85,7 +85,7 @@ test.describe("raid frames", () => {
     await page.getByRole("tab", { name: "Raid" }).click();
     const tank = frame(page, "Tankyboi");
     await expect(tank).toHaveAccessibleName(/^Tankyboi, Tank, \d+% health, Curse, 10\.0 s left$/);
-    await expect(tank.locator("[data-role-tag]")).toHaveText("T");
+    await expect(tank.locator("[data-role-icon]")).toHaveAttribute("data-role-icon", "shield");
     await expect(tank.locator(`[data-icon-ability-id="${CURSE}"]`)).toBeVisible();
     await expect(frame(page, "Healz")).toHaveAccessibleName(/no encounter debuffs$/);
     // Alphadps dies at 0:08.
@@ -223,13 +223,13 @@ test.describe("recorded roles", () => {
     await ensurePullLoaded(browser, LONG.code, LONG.fight);
   });
 
-  test("tanks and healers carry T and H from their specs", async ({ page }) => {
+  test("tanks and healers carry the shield and the cross from their specs", async ({ page }) => {
     await page.goto(`/r/${LONG.code}/p/${LONG.fight}?t=120000`);
     await expect(canvas(page)).toHaveAttribute("data-players", /^[1-9]/, { timeout: 60_000 });
     await page.getByRole("tab", { name: "Raid" }).click();
     const roster = page.getByTestId("replay-roster");
-    await expect(roster.locator("[data-role-tag=T]")).toHaveCount(2);
-    expect(await roster.locator("[data-role-tag=H]").count()).toBeGreaterThanOrEqual(2);
+    await expect(roster.locator("[data-role-icon=shield]")).toHaveCount(2);
+    expect(await roster.locator("[data-role-icon=cross]").count()).toBeGreaterThanOrEqual(2);
     await expect(roster.getByRole("button", { name: /, Tank, / })).toHaveCount(2);
     await page.screenshot({ path: test.info().outputPath("recorded-frames.png") });
   });

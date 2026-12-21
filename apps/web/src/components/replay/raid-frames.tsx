@@ -1,8 +1,9 @@
 // apps/web/src/components/replay/raid-frames.tsx
 //
 // The replay's Raid tab: one frame per player at the playhead, styled after the game's default raid frames. A frame
-// is the player's health filled in their class colour, their name, "Dead" once dead, a T or H tag for a tank or a
-// healer (their spec's role, from the positions route; damage dealers get none), and their encounter debuffs at the
+// is the player's health filled in their class colour, their name, "Dead" once dead, the game's shield or cross icon
+// for a tank or a healer (their spec's role, from the positions route, as on the floor; damage dealers get none), and
+// their encounter debuffs at the
 // playhead (debuffs.ts): the newest three with stacks and time left, then "+n". Only encounter debuffs are ever
 // shown; a player's buffs and other debuffs never are (the route doesn't send them). A debuff's icon comes from
 // `GET /v1/art/spells`, its two-letter stand-in without one.
@@ -15,7 +16,9 @@
 // The log carries no raid groups, so the frames run in role order (tanks, healers, then the rest), by name, as many to
 // a row as fit. Clicking a frame follows that player (`?follow`); a card under the frames
 // lists the followed player's encounter debuffs, and a key under it names every encounter debuff the pull has and
-// says that player auras are hidden. Every frame's accessible name gives the name, role, health and debuffs.
+// says that player auras are hidden. Every frame's accessible name gives the name, role (in words), health and
+// debuffs. Pointing at a frame, or focusing it, links it to the player's marker on the floor (`onLinkPlayer`), and the
+// frame of the player pointed at on the floor (`linkedKey`) is highlighted.
 // Re-renders at most four times a second (`usePlayhead(250)`).
 
 "use client";
@@ -40,7 +43,7 @@ import {
   frameDebuffs,
   type ActiveDebuff,
 } from "./debuffs";
-import { healthAt, playerAt, roleName, roleTag, type PullPositionsData, type Unit } from "./tracks";
+import { healthAt, playerAt, roleName, roleShape, type PullPositionsData, type RoleShape, type Unit } from "./tracks";
 
 const CLASS_FILL: Record<string, string> = {
   DeathKnight: "bg-cls-deathknight",
@@ -73,6 +76,10 @@ export interface RaidFramesProps {
   mechanicFacts?: (id: string) => MechanicFacts;
   /** The mechanic an ability belongs to in the encounter's names lookup; null while the lookup is unknown or empty. */
   mechanicOfAbility: ((abilityId: number) => string | null) | null;
+  /** The player pointed at on the floor or here, whose frame is highlighted. */
+  linkedKey?: string | null;
+  /** A frame was pointed at or focused (its player's key), or left (null). */
+  onLinkPlayer?: (key: string | null) => void;
 }
 
 /** "DeathKnight" -> "Death Knight". */
@@ -127,6 +134,8 @@ export function RaidFrames({
   mechanicName,
   mechanicFacts,
   mechanicOfAbility,
+  linkedKey = null,
+  onLinkPlayer,
 }: RaidFramesProps) {
   const factsOf = mechanicFacts ?? ((id: string) => nameOnly(id, mechanicName(id)));
   const ms = usePlayhead(250) ?? 0;
@@ -153,7 +162,15 @@ export function RaidFrames({
       >
         {frames.map((f) => (
           <li key={f.unit.key} className="min-w-0">
-            <Frame {...f} on={followKey === f.unit.key} onFollow={onFollow} mechanicName={mechanicName} factsOf={factsOf} />
+            <Frame
+              {...f}
+              on={followKey === f.unit.key}
+              linked={linkedKey === f.unit.key}
+              onFollow={onFollow}
+              onLink={onLinkPlayer}
+              mechanicName={mechanicName}
+              factsOf={factsOf}
+            />
           </li>
         ))}
       </ul>
@@ -178,7 +195,9 @@ function Frame({
   health,
   active,
   on,
+  linked,
   onFollow,
+  onLink,
   mechanicName,
   factsOf,
 }: {
@@ -188,11 +207,13 @@ function Frame({
   health: number | null;
   active: ActiveDebuff[];
   on: boolean;
+  linked: boolean;
   onFollow: (unit: Unit) => void;
+  onLink?: (key: string | null) => void;
   mechanicName: (id: string) => string;
   factsOf: (id: string) => MechanicFacts;
 }) {
-  const tag = roleTag(unit.role);
+  const shape = roleShape(unit.role);
   const { shown, more } = frameDebuffs(active);
   const fill = dead || !seen ? 0 : Math.max(0, Math.min(100, health ?? 100));
   return (
@@ -200,12 +221,18 @@ function Frame({
       type="button"
       aria-pressed={on}
       onClick={() => onFollow(unit)}
+      onPointerEnter={() => onLink?.(unit.key)}
+      onPointerLeave={() => onLink?.(null)}
+      onFocus={() => onLink?.(unit.key)}
+      onBlur={() => onLink?.(null)}
       data-actor={unit.actorId}
+      data-linked={linked || undefined}
       data-dead={dead || undefined}
       data-debuffs={active.length}
       className={cn(
         "relative block h-[50px] w-full cursor-pointer overflow-hidden rounded-[2px] border border-line bg-s3 text-left",
         on && "outline-2 outline-offset-1 outline-acc",
+        linked && !on && "outline-2 outline-offset-1 outline-info",
       )}
     >
       {/* The accessible name, in words; what's drawn below is hidden from assistive tech. */}
@@ -225,9 +252,9 @@ function Frame({
           Dead
         </span>
       )}
-      {tag && (
-        <span aria-hidden className={cn("absolute bottom-1 left-1 px-[3px] font-mono text-[9px] leading-3", ON_FILL)} data-role-tag={tag}>
-          {tag}
+      {shape !== "dot" && (
+        <span aria-hidden className={cn("absolute bottom-1 left-1 inline-flex p-[2px]", ON_FILL)} data-role-icon={shape}>
+          <RoleIcon shape={shape} />
         </span>
       )}
       {shown.length > 0 && (
@@ -344,5 +371,18 @@ function DebuffIcon({
         <b className={cn("absolute -right-1 -bottom-1 px-px font-mono text-[9px] leading-[10px] font-bold", ON_FILL)}>{stacks}</b>
       )}
     </span>
+  );
+}
+
+/** The game's role icons, as on the floor (draw.ts): a tank's shield and a healer's cross, 10 px, in the text colour. */
+export function RoleIcon({ shape, size = 10 }: { shape: Exclude<RoleShape, "dot">; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden className="block fill-current">
+      {shape === "shield" ? (
+        <path d="M1 0h14v7c0 3.5-3.5 6.5-7 9C4.5 13.5 1 10.5 1 7z" />
+      ) : (
+        <path d="M5.25 0h5.5v5.25H16v5.5h-5.25V16h-5.5v-5.25H0v-5.5h5.25z" />
+      )}
+    </svg>
   );
 }

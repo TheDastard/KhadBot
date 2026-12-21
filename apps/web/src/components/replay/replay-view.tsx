@@ -11,7 +11,9 @@
 // `?follow`. The selected ref (`?ref`, `?c`) is the selected moment (use-selection.ts): opening a ref anywhere on the
 // page jumps the playhead to it and rings its spots; a mark on the floor, a moment row and previous/next select their
 // ref quietly (panel/open-request.ts), so the detail window stays closed and the Moments card shows it. The lens
-// (lenses.ts, remembered in the browser by lens-setting.ts) sits in the header.
+// (lenses.ts, remembered in the browser by lens-setting.ts) sits in the header. Pointing at a player on the floor or
+// at their raid frame links the two (`linkedKey`: the marker is ringed and named, the frame highlighted); it is this
+// component's own state, never the URL's.
 // Keys while focus is in the replay (but not on a button or field, which keep their own): Space plays and pauses, ← →
 // step 5 s.
 //
@@ -128,7 +130,7 @@ function ReplayHeader({ phase, floorNote, lens }: { phase?: string | null; floor
       )}
       {floorNote && <span className="text-xs text-mut">{floorNote}</span>}
       <span id="replay-keys" className="ml-auto text-xs text-mut">
-        Space plays · ← → 5 s · scroll or + − to zoom, 0 resets · drag to pan · click a dot to follow it, a mark to select it
+        Space plays · ← → 5 s · scroll or + − to zoom, 0 resets · drag to pan · click a player to follow them, a mark to select it
       </span>
       {lens}
     </div>
@@ -151,6 +153,7 @@ function ReplayBody({
   timeline: PullTimelineData;
 }) {
   const { names } = usePullContext(code, fight);
+  const [linkedKey, setLinkedKey] = useState<string | null>(null);
   const beside = useReplayLayout().layout === "beside";
   const findings = usePullFindings(code, fight);
   const floors = useFloorList();
@@ -342,8 +345,17 @@ function ReplayBody({
             onFloor={setFloor}
             selection={selection}
             lens={lens}
+            linkedKey={linkedKey}
+            onLinkPlayer={setLinkedKey}
           />
-          <FloorCaption units={units} marks={marks} markTimes={markTimes} floor={floor} sourceKind={source.kind} attribution={floors?.attribution ?? null} />
+          <FloorCaption
+            units={units}
+            marks={marks}
+            markTimes={markTimes}
+            floor={floor}
+            sourceKind={source.kind}
+            attribution={floors?.attribution ?? null}
+          />
           <ReplayControls
             durationMs={durationMs}
             playing={playing}
@@ -374,6 +386,8 @@ function ReplayBody({
               mechanicName={names.mechanic}
               mechanicFacts={names.mechanicFacts}
               mechanicOfAbility={names.mechanicCount ? names.mechanicOfAbility : null}
+              linkedKey={linkedKey}
+              onLinkPlayer={setLinkedKey}
             />
           }
           layers={layers}

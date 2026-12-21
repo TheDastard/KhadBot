@@ -7,10 +7,12 @@
 //
 // The pointer: the wheel zooms around the pointer (1x to 4x; wheeling out at 1x scrolls the page), a drag pans, a
 // click selects the hit, failed hit, death or enemy cast mark under it (`onSelectMark`: its `?ref` and `?c`, as the
-// timeline's marker sets them) or follows the player dot under it (`onFollow`); hovering an NPC writes how old its
-// sample is. The zoom buttons and + - 0 on the focused floor do the same from the keyboard. Over the frame it rings the
+// timeline's marker sets them) or follows the player marker under it (`onFollow`); hovering an NPC writes how old its
+// sample is; hovering a player links them to their raid frame (`onLinkPlayer`, and `linkedKey` rings the player
+// pointed at on either side). The zoom buttons and + - 0 on the focused floor do the same from the keyboard. Over the frame it rings the
 // selected moment's spots (draw-selection.ts) and dims the players the lens doesn't keep (lenses.ts), and reports both
-// on the canvas for tests (`data-selection`, `data-spots`, `data-distance`, `data-dimmed`).
+// on the canvas for tests (`data-selection`, `data-spots`, `data-distance`, `data-dimmed`, `data-linked`,
+// `data-initials`).
 
 "use client";
 
@@ -19,7 +21,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { formatClock } from "@/lib/format";
 import { currentPlayhead, subscribePlayhead } from "@/lib/playhead";
 
-import { buildFrame, drawScene, FloorCache, hitTest, readPalette, type Frame, type Palette } from "./draw";
+import { buildFrame, drawScene, FloorCache, hitTest, INITIALS_ZOOM, readPalette, type Frame, type Palette } from "./draw";
 import { clampView, makeView, RESET_VIEW, samplesBounds, zoomAt, type Bounds, type FloorSource, type ViewState } from "./floor";
 import { describeDistance, describePlaced, drawSelection, placeSelection } from "./draw-selection";
 import { lensKeeps, type LensId } from "./lenses";
@@ -74,10 +76,15 @@ export interface StageProps {
   selection?: Selection | null;
   /** Which players stay bright (lenses.ts). */
   lens?: LensId;
+  /** The player pointed at here or on their raid frame: ringed and named. */
+  linkedKey?: string | null;
+  /** The pointer moved onto a player marker (their key) or off every one (null). */
+  onLinkPlayer?: (key: string | null) => void;
 }
 
 export function ReplayStage(props: StageProps) {
   const { units, marks, markTimes, layers, followKey, sourceFor, onFloor, durationMs, selection = null, lens = "everyone" } = props;
+  const { linkedKey = null } = props;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -150,7 +157,20 @@ export function ReplayStage(props: StageProps) {
     const frame = buildFrame(units, ms, floor, v, layers.npcs);
     const active = activeMarks(marks, markTimes, ms, reducedMotion);
     const keeps = lensKeeps(lens, { players: playerUnits, selection, followKey, ms });
-    drawScene(ctx, { view: v, floor, frame, marks: active, layers, followKey, reducedMotion, palette, hoverKey, keeps });
+    drawScene(ctx, {
+      view: v,
+      floor,
+      frame,
+      marks: active,
+      layers,
+      followKey,
+      reducedMotion,
+      palette,
+      hoverKey,
+      keeps,
+      zoom: view.zoom,
+      linkedKey,
+    });
     const placed = placeSelection(selection, ms, floor, v, layers.judged);
     drawSelection(ctx, placed, palette);
     canvas.dataset.selection = selection?.ref ?? "";
@@ -162,8 +182,10 @@ export function ReplayStage(props: StageProps) {
     canvas.dataset.drawMs = (performance.now() - started).toFixed(2);
     canvas.dataset.players = String(frame.players.length);
     canvas.dataset.npcs = String(frame.npcs.length);
+    canvas.dataset.linked = linkedKey && frame.players.some((pl) => pl.unit.key === linkedKey) ? linkedKey : "";
+    canvas.dataset.initials = view.zoom >= INITIALS_ZOOM ? "on" : "off";
     canvas.setAttribute("aria-label", `The raid's positions at ${formatClock(ms)}`);
-  }, [durationMs, palette, size, units, playerUnits, boundsByFloor, view, sourceFor, images, themeKey, floorCache, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, selection, lens]);
+  }, [durationMs, palette, size, units, playerUnits, boundsByFloor, view, sourceFor, images, themeKey, floorCache, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, selection, lens, linkedKey]);
 
   // The backing store follows the size and the screen's pixel ratio.
   useLayoutEffect(() => {
@@ -227,6 +249,14 @@ export function ReplayStage(props: StageProps) {
     return () => canvas.removeEventListener("wheel", onWheel);
   }, [zoomBy]);
 
+  // The player under the pointer, told to the raid frames only when it changes.
+  const pointedAt = useRef<string | null>(null);
+  const linkPlayer = (key: string | null) => {
+    if (pointedAt.current === key) return;
+    pointedAt.current = key;
+    latest.current.props.onLinkPlayer?.(key);
+  };
+
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
     press.current = { x: e.clientX, y: e.clientY, panX: view.panX, panY: view.panY, dragging: false, id: e.pointerId };
@@ -253,6 +283,7 @@ export function ReplayStage(props: StageProps) {
     const hit = hitTest({ view: makeView(boundsByFloor(f.floor)!, size.w, size.h, view), frame: f.frame, marks: f.marks, layers, floor: f.floor, reducedMotion }, x, y);
     e.currentTarget.style.cursor = hit && hit.kind !== "npc" ? "pointer" : view.zoom > 1 ? "grab" : "default";
     setHoverKey(hit?.kind === "npc" ? hit.placed.unit.key : null);
+    linkPlayer(hit?.kind === "player" ? hit.placed.unit.key : null);
   };
   const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const p = press.current;
@@ -304,7 +335,10 @@ export function ReplayStage(props: StageProps) {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={() => (press.current = null)}
-          onPointerLeave={() => setHoverKey(null)}
+          onPointerLeave={() => {
+            setHoverKey(null);
+            linkPlayer(null);
+          }}
         />
       </div>
       <div role="group" aria-label="Floor zoom" className="absolute top-3 right-3 flex flex-col gap-1.5">
