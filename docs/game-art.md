@@ -338,9 +338,8 @@ a rerun on the same builds changes nothing. Rerun it after adding a boss, a cool
 
 wago.tools has no terms of its own. The wago.io terms (https://wago.io/terms-of-service, last updated March 16th,
 2021) restrict republishing wago's own copyrighted material and allow personal non-commercial use; they say nothing
-on API use or game files. The files are Blizzard's art, read from data others published rather than extracted by
-KhadBot (DATA-8, DATA-9), and they are shown on the terms in [Boss portraits](#terms): free, credited, out of git,
-taken down on request.
+on API use or game files. The files are Blizzard's art (DATA-8, DATA-9), and they are shown on the terms in
+[Boss portraits](#terms): free, credited, out of git, taken down on request.
 
 ## Faction mark
 
@@ -367,20 +366,16 @@ read 2026-12-03), and the UI Add-On Development Policy
 Section 1.C binds the licensee's own conduct ("you agree that you will not"). It says nothing about a third party
 publishing data derived from the client; section 2 still makes that data Blizzard's.
 
-**Never run a third-party extractor or modified client against your own install** (CASC readers, DB2 dumpers,
-memory readers). That is 1.C.1 and 1.C.6 applied to the maintainer, and the penalty is the Battle.net licence. Two
-routes Blizzard provides stay open:
-
-- The client's own `exportInterfaceFiles` console command, which writes the interface art for add-on authors.
-  KhadBot needs no export: its images come from wago.tools ([the art manifest](#the-art-manifest-wagotools-client-files)).
-- In-game add-ons, the "third-party user interfaces" 1.C.6 lets Blizzard allow. The add-on policy requires them
-  to be free, with visible code, and to follow the EULA. An add-on that reads the journal through the game's add-on
-  API and saves it to SavedVariables is one.
+**Extraction from the maintainer's own install** with community tools (wow.export, CASC readers, DB2 dumpers) is
+allowed (DATA-8): it reads files the client stores, as Wowhead, Warcraft Logs, SimulationCraft, add-ons and
+machinima do, and the risk 1.C.1 and 1.C.6 put on the Battle.net licence is accepted. Memory readers and
+modified clients stay out. Exports live under `KHADBOT_DATA_DIR`, never in git, and images extracted this way keep
+the terms in [Boss portraits](#terms). Blizzard's own routes stay open too: the client's `exportInterfaceFiles`
+console command and in-game add-ons (free, with visible code, under the add-on policy).
 
 **Published data derived from the client** (SimulationCraft's generated tables, Wowhead, wago.tools) may be read
-for facts: spell and NPC IDs, journal section structure, difficulty and role flags. KhadBot doesn't run the
-extraction, so 1.C doesn't reach it, but the data stays Blizzard's under section 2, which is the footing
-SimulationCraft data and Wowhead already have here. Entries taken from it carry `verified: false` until WCL logs
+for facts: spell and NPC IDs, journal section structure, difficulty and role flags. The data stays Blizzard's under
+section 2, which is the footing SimulationCraft data and Wowhead already have here. Entries taken from it carry `verified: false` until WCL logs
 confirm them and the logs stay the authority. Full journal text may be kept while a raid's encounter files are
 drafted, so a paraphrase doesn't change a mechanic's meaning: it lives only under `KHADBOT_DATA_DIR/journal/`
 (gitignored), never in git, encounter files or fixtures, which quote or summarise it in a line at most, and it is

@@ -170,6 +170,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   tile geometry, and only 2610 and 2632 have recorded samples to confirm it (`tests/unit/scripts/data/test_floor_art.py`);
   the filler-grey colour in the blank rule was seen on the Venomous Abyss floors only. Check each new floor's minimap
   against a recorded pull, and the Worldcore floors 2711 and 2713 (all black) against the in-game map.
+- **Client data isn't read from the install yet.** The art manifest, floor registry, floor tiles and journal dump all
+  read published copies. DATA-8 now allows extracting from the maintainer's install; move them to a local extraction
+  step (a CASC reader in `scripts/data/`) so an outage or a lag on a new build no longer blocks them.
 - **Icons cover only cooldowns, dispels and mechanics.** The art manifest takes cooldown spells, dispel spells and
   mechanic icon abilities; other report abilities draw no stored icon (Wowhead's links show theirs). More would need
   lookups driven by report data.
