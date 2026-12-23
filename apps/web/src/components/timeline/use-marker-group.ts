@@ -100,8 +100,8 @@ export function useMarkerGroup(options: MarkerGroupOptions): MarkerGroup {
 }
 
 /** Focus a marker by id (the buttons carry it as data-marker). */
-export function focusMarker(group: HTMLElement | null, id: string): void {
+export function focusMarker(group: HTMLElement | null, id: string, options?: FocusOptions): void {
   group?.querySelectorAll<HTMLElement>("[data-marker]").forEach((el) => {
-    if (el.dataset.marker === id) el.focus();
+    if (el.dataset.marker === id) el.focus(options);
   });
 }

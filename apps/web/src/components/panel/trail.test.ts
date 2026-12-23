@@ -125,6 +125,26 @@ describe("reduceWindow", () => {
     expect(shows(reduceWindow(kept, back))).toBe("evidence a 6 inspector 1/2");
   });
 
+  it("Open in timeline closes the window with its record held, there and after Back, until its marker is pressed", () => {
+    const held = run(url("a"), url("b"), { type: "hold" }, url("b", { onReplay: true }));
+    expect(shows(held)).toBeNull();
+    expect(held.held).toBe("b");
+    expect(shows(reduceWindow(held, url("b")))).toBeNull();
+    const pressed = run(url("b"), { type: "hold" }, url("b", { onReplay: true }), { type: "chip", ref: "b" }, url("b", { onReplay: true }));
+    expect(shows(pressed)).toBe("evidence b - dialog 1/1");
+    const alone = run(url(null), moment(5, null), { type: "hold" }, url(null, { onReplay: true }));
+    expect([shows(alone), alone.held]).toEqual([null, null]);
+    expect(run(url(null), { type: "hold" })).toEqual(run(url(null)));
+  });
+
+  it("an address opened with a timeline visit holds its record; a record chosen later opens", () => {
+    const visit = (ref: string | null) => url(ref, { onReplay: true, visiting: true });
+    const s = run(visit("a"));
+    expect([shows(s), s.held]).toEqual([null, "a"]);
+    expect(shows(reduceWindow(s, visit("b")))).toBe("evidence b - dialog 1/1");
+    expect(shows(run(url("a", { onReplay: true })))).toBe("evidence a - dialog 1/1");
+  });
+
   it("another pull starts again, and so does leaving the page", () => {
     const other = url("z", { pull: "/r/A/p/2" });
     expect(shows(run(url("a"), moment(5, "b"), url("b"), other))).toBe("evidence z - dialog 1/1");

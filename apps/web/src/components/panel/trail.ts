@@ -18,6 +18,8 @@
 //     closes the window, unless it shows a moment that has none;
 //   - on the Replay tab a time moves the page's replay (a closed window stays closed, its ref held), and arriving there
 //     hands a window on Replay over to the page: it closes, its ref still selected;
+//   - "Open in timeline" closes the window with its ref held (`hold`), and so does an address opened with a timeline
+//     visit (`visiting`): there the record is its marker;
 //   - another pull starts again.
 //
 // Tested in trail.test.ts, and through the store and the URL over every pair and triple of actions in
@@ -67,8 +69,8 @@ export const CLOSED: WindowState = {
 };
 
 export type WindowEvent =
-  /** The address now: its pull, tab and selected record. `opensAs` is the form a closed window opens in. */
-  | ({ type: "url"; pull: string | null; onReplay: boolean; opensAs: WindowMode } & RecordPlace)
+  /** The address now: its pull, tab and selected record, and whether a link opened the timeline. `opensAs` is the form a closed window opens in. */
+  | ({ type: "url"; pull: string | null; onReplay: boolean; visiting?: boolean; opensAs: WindowMode } & RecordPlace)
   /** A chip or a timeline marker for `ref` was pressed, and the URL already names it. */
   | { type: "chip"; ref: string }
   /** A time was pressed. */
@@ -81,6 +83,8 @@ export type WindowEvent =
   | { type: "mode"; mode: WindowMode }
   | { type: "step"; by: -1 | 1 }
   | { type: "close" }
+  /** The window closes and its record stays selected. */
+  | { type: "hold" }
   /** The window left the page (the pull's frame unmounted). */
   | { type: "leave" };
 
@@ -125,8 +129,10 @@ function handOver(state: WindowState): WindowState {
 
 function atUrl(state: WindowState, url: Extract<WindowEvent, { type: "url" }>): WindowState {
   let next = state;
-  if (url.pull !== next.pull) next = { ...closed(next), pull: url.pull, onReplay: url.onReplay };
-  else if (url.onReplay !== next.onReplay) {
+  if (url.pull !== next.pull) {
+    next = { ...closed(next), pull: url.pull, onReplay: url.onReplay, held: url.visiting ? url.ref : next.held };
+  }
+  if (url.onReplay !== next.onReplay) {
     next = { ...next, onReplay: url.onReplay };
     if (url.onReplay) next = handOver(next);
   }
@@ -195,6 +201,8 @@ export function reduceWindow(state: WindowState, event: WindowEvent): WindowStat
     }
     case "close":
       return { ...closed(state), held: null };
+    case "hold":
+      return shown ? { ...closed(state), held: shown.ref } : state;
     case "leave":
       return closed(state);
   }

@@ -219,7 +219,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   floor (160 px) the groups and the ringed player read, but stacked players and their names overlap; a boss at the
   edge of the raid's part of the floor can be cut off. "Open full page" shows for no kind until a record has a page of
   its own (`recordPagePath` in `lib/pull-route.ts`). Cluster and failure times inside a mechanic's chips open its
-  record, so replaying one takes a second click. Beside a full-width timeline the window covers the lane names.
+  record, so replaying one takes a second click.
 - **Phone layouts.** The 390-wide artboards: rail selector, panel as bottom sheet, account sheet, phone sizes,
   phone-width Playwright and axe runs.
 - **Not deployed.** Add the web app as its own service with the deploy pipeline (`NEXT_PUBLIC_API_BASE` per

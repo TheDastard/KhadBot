@@ -23,6 +23,7 @@
 import { useSyncExternalStore } from "react";
 
 import { currentSearch, parseFocus, replaceFocus, subscribeFocus, type FocusChange } from "@/lib/focus";
+import { parseVisit } from "@/components/timeline/visit";
 import { commitPlayhead } from "@/lib/playhead";
 import { parsePullPath } from "@/lib/pull-route";
 import { parseRef, pullPagePath } from "@/lib/refs";
@@ -35,6 +36,8 @@ let state: WindowState = CLOSED;
 let pressed: HTMLElement | null = null;
 /** What closing the window gives focus back to, and what it opens clear of. */
 let opener: HTMLElement | null = null;
+/** Whether closing the window gives focus back to what opened it; not when the timeline takes it. */
+let givesFocusBack = true;
 /** The place a time link just selected, until the selection has seen it. */
 let asked: string | null = null;
 const listeners = new Set<() => void>();
@@ -56,6 +59,7 @@ function urlPlace(): RecordPlace {
 function rememberOpener(before: WindowState, after: WindowState) {
   const entry = shownEntry(after);
   if (!entry || entry === shownEntry(before)) return;
+  givesFocusBack = true;
   const active = document.activeElement;
   const from = pressed ?? (active instanceof HTMLElement && active !== document.body ? active : null);
   if (from && !from.closest(FRAME)) opener = from;
@@ -78,6 +82,7 @@ function sync(): WindowState {
     type: "url",
     pull: at ? pullPagePath(at.code, at.fight) : null,
     onReplay: at?.tab === "replay",
+    visiting: at?.tab === "replay" && parseVisit(new URLSearchParams(currentSearch())) !== null,
     opensAs: formFor(CHIP_OPENS, place.ref ? (parseRef(place.ref)?.kind ?? null) : null, !!pressed?.hasAttribute("data-marker")),
     ...place,
   });
@@ -156,6 +161,13 @@ export function closeWindow(): void {
   notify();
 }
 
+/** Close the window with its record still selected: the timeline shows it, and takes focus. */
+export function closeWindowHolding(): void {
+  if (!apply({ type: "hold" })) return;
+  givesFocusBack = false;
+  notify();
+}
+
 /** Show the entry on screen in its other view. */
 export function showView(view: WindowView): void {
   if (apply({ type: "view", view })) notify();
@@ -207,6 +219,11 @@ export function windowOpener(): HTMLElement | null {
   return opener;
 }
 
+/** Whether focus goes back to the opener when the window closes. */
+export function windowGivesFocusBack(): boolean {
+  return givesFocusBack;
+}
+
 /** Whether a time link just selected this place, so its moment stands; asked once. */
 export function takeAskedTime(ref: string | null, c: number | null, f: number | null): boolean {
   const mine = asked !== null && asked === placeKey({ ref, c, f });
@@ -246,5 +263,6 @@ export function resetOpenRequestForTests(): void {
   state = CLOSED;
   pressed = null;
   opener = null;
+  givesFocusBack = true;
   asked = null;
 }

@@ -33,15 +33,20 @@ export function settlePlayhead(): void {
 /** The path whose first render should start at the top: a tab opened by a click, not one Back returned to. */
 let startAtTop: string | null = null;
 
-/** Open a tab of the pull on screen, adding a history entry. Nothing happens on the tab already shown. */
-export function openTab(tab: PullTabId): void {
+/**
+ * Open a tab of the pull on screen, adding a history entry; `add` is what its address holds besides what every tab
+ * keeps. Nothing happens on the tab already shown.
+ */
+export function openTab(tab: PullTabId, add: Record<string, string> = {}): void {
   const here = parsePullPath(window.location.pathname);
   if (!here) return;
   const path = pullTabPath(here.code, here.fight, tab);
   if (path === window.location.pathname) return;
   settlePlayhead();
   startAtTop = path;
-  pushFocusHref(withSearch(path, tabSearch(params())));
+  const search = new URLSearchParams(tabSearch(params()));
+  Object.entries(add).forEach(([key, value]) => search.set(key, value));
+  pushFocusHref(withSearch(path, search.toString()));
 }
 
 /** Scroll to the top when `pathname` was opened by `openTab`. Back and Forward keep the browser's restored scroll. */

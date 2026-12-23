@@ -721,6 +721,15 @@ export function packDispels(marks: DispelMark[], durationMs: number, zoom = 1): 
 // The model
 // ---------------------------------------------------------------------------
 
+const models = new WeakMap<PullTimelineData, TimelineModel>();
+
+/** A timeline response's model, built once per response and shared by everything that reads it. */
+export function timelineModel(timeline: PullTimelineData): TimelineModel {
+  const built = models.get(timeline) ?? buildTimeline(timeline);
+  models.set(timeline, built);
+  return built;
+}
+
 export function buildTimeline(timeline: PullTimelineData): TimelineModel {
   const durationMs = timeline.duration_ms;
   const rowsById = new Map<string, MechanicRow>();

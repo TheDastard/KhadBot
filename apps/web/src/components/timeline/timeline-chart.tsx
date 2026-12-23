@@ -3,9 +3,9 @@
 // The timeline itself: the reader's channels as rows on one time scale. Loaded only in the browser (pull-timeline.tsx,
 // next/dynamic with ssr: false), behind a placeholder of about the same height.
 //
-// Above the chart, the channel controls (channels-menu.tsx): the presets and the Channels menu, with this pull's
-// counts per channel and "Not in this pull" for a channel it has nothing for. The settings are saved in this browser
-// (channels.ts); the rows are `visibleChannels(settings)` top to bottom, each laid out by channel-layout.ts and drawn by
+// Above the chart, a line while a link's preset is shown (visit-line.tsx), then the channel controls (channels-menu.tsx): the presets and the Channels menu, with this pull's
+// counts per channel and "Not in this pull" for a channel it has nothing for. The settings are the reader's own, saved in
+// this browser, or a visit's (use-timeline-layout.ts); the rows are `visibleChannels(settings)` top to bottom, each laid out by channel-layout.ts and drawn by
 // its channel component (channel-rows.tsx picks it: channel-mechanics, -deaths, -spans, -casts, -series, -dispels). A
 // channel with nothing on this pull keeps its place in the settings and isn't drawn. The Mechanics channel's layout
 // (mechanics-channel.ts) is worked out here, from the model, the mechanics' facts and the two folds in the settings
@@ -99,7 +99,7 @@ import { PersonalLayer } from "./channel-casts";
 import { H_PHASE, H_PLAYER_ROW, H_TICKS, channelNotes, layoutChannels, type ChartLayout } from "./channel-layout";
 import type { MechanicsView } from "./channel-mechanics";
 import { type WipeToggle } from "./channel-deaths";
-import { useChannelSettings, visibleChannels, type ChannelId } from "./channels";
+import { visibleChannels, type ChannelId } from "./channels";
 import { ChannelControls } from "./channels-menu";
 import { Legend, ViewToggle } from "./chart-legend";
 import { MarkerLayer, RowBackgrounds, RowLabels } from "./chart-rows";
@@ -124,11 +124,15 @@ import {
 import { layoutMechanics } from "./mechanics-channel";
 import { HEIGHT_MOTION, MOTION_OFF, settleMotion } from "./motion";
 import { scrollForStart, visibleWindow } from "./pan";
+import { useRecordFocus } from "./reveal";
 import { useLeavingRows } from "./row-presence";
 import { anchoredScroll, makeTimeScale, maxZoom, stepZoom, tickStepMs, PINCH_STEP_PX, WHEEL_STEP_PX } from "./scale";
 import { useTrackGestures } from "./track-gestures";
 import { useElementWidth } from "./use-element-width";
-import { useMarkerGroup } from "./use-marker-group";
+import { focusMarker, useMarkerGroup } from "./use-marker-group";
+import { useTimelineLayout } from "./use-timeline-layout";
+import { visitView } from "./visit";
+import { VisitLine } from "./visit-line";
 import { WholePullStrip, revealStrip } from "./whole-pull-strip";
 
 /** Safari's GestureEvent, which the DOM types don't include: the pinch's factor since it began, and where it is. */
@@ -164,6 +168,8 @@ export interface TimelineChartProps {
   mechanics?: (id: string) => MechanicFacts;
   /** Follow the playhead in a window this long (ms); null or absent shows the axis as the reader zooms it. */
   followMs?: number | null;
+  /** Read once, as the chart mounts: open the axis zoomed around this window, not on the whole pull. */
+  openOn?: TimeWindow | null;
 }
 
 /** Memoized: the page re-renders its timeline section for every change of the URL's time, the chart for its own props. */
@@ -177,7 +183,7 @@ function TimelineChart(props: TimelineChartProps) {
   useLayoutEffect(() => {
     followRef.current = followMs;
   }, [followMs]);
-  const { settings, actions: channelActions } = useChannelSettings();
+  const { settings, actions: channelActions, visit } = useTimelineLayout();
   // The row labels' column: saved in the settings, and while its handle is dragged the drag's width.
   const [dragLabelWidth, setDragLabelWidth] = useState<number | null>(null);
   const labelWidth = dragLabelWidth ?? settings.labelWidth;
@@ -193,7 +199,8 @@ function TimelineChart(props: TimelineChartProps) {
   const channels = useMemo(() => visibleChannels(settings), [settings]);
   const notes = useMemo(() => channelNotes(baseModel), [baseModel]);
   // The axis zoom: the track is `axisZoom` times its box. The markers' layout follows a moment later (`layoutZoom`).
-  const [axisZoom, setAxisZoom] = useState(1);
+  const [opening] = useState(() => (props.openOn && followMs === null ? visitView(props.openOn, durationMs) : null));
+  const [axisZoom, setAxisZoom] = useState(opening?.zoom ?? 1);
   const layoutZoom = useDeferredValue(axisZoom);
   const zoomed = useMemo(() => zoomModel(baseModel, durationMs, layoutZoom), [baseModel, durationMs, layoutZoom]);
   const { mechanicsOpen, damageSourcesOpen } = settings;
@@ -240,7 +247,11 @@ function TimelineChart(props: TimelineChartProps) {
     () => visibleMarkers(model, { channels, offensiveByCaster, personalPlayers }),
     [model, channels, offensiveByCaster, personalPlayers],
   );
-  const linked = useMemo(() => linkedIds(model, selectedRef), [model, selectedRef]);
+  // Dimming points at what the selection links to: with none of that drawn (a cast folded in the strip), nothing dims.
+  const linked = useMemo(() => {
+    const ids = linkedIds(model, selectedRef);
+    return ids && ordered.some((m) => ids.has(m.id)) ? ids : null;
+  }, [model, selectedRef, ordered]);
   // The channel rows don't move when the personal rows change, so the main marker layer keeps its layout.
   const baseLayout = useMemo(
     () => layoutChannels(channels, model, { offensiveByCaster, mechanics: mechLayout }),
@@ -268,7 +279,7 @@ function TimelineChart(props: TimelineChartProps) {
   const [view] = useState(() => new ViewStore(durationMs));
   const brushRef = useRef<HTMLDivElement>(null);
   // The zoom the track is drawn at (`zoomNow` runs ahead of it until the next commit), and the rulers' edges.
-  const drawnZoom = useRef(1);
+  const drawnZoom = useRef(axisZoom);
   const rulers = useRef({ top: H_PHASE, bottom: layout.ticks });
   useLayoutEffect(() => {
     rulers.current = { top: H_PHASE, bottom: layout.ticks };
@@ -310,7 +321,7 @@ function TimelineChart(props: TimelineChartProps) {
 
   // The zoom as of the last change (state lags a render behind), and the scroll a change must keep anchored: the
   // zoom and scroll before the first change not yet drawn, and the point under the pointer.
-  const zoomNow = useRef(1);
+  const zoomNow = useRef(axisZoom);
   const anchor = useRef<{ from: number; scrollLeft: number; atPx: number } | null>(null);
   const zoomTo = useCallback((next: number, atPx?: number) => {
     if (next === zoomNow.current) return;
@@ -331,6 +342,10 @@ function TimelineChart(props: TimelineChartProps) {
     syncView();
     refreshCrosshair();
   }, [axisZoom, syncView, refreshCrosshair]);
+  // A link's window opens zoomed, scrolled to have it in the middle.
+  useLayoutEffect(() => {
+    if (opening) moveView(opening.startMs);
+  }, [opening, moveView]);
   const zoomBy = useCallback(
     (steps: number) => zoomTo(stepZoom(zoomNow.current, steps, durationMs)),
     [zoomTo, durationMs],
@@ -488,6 +503,13 @@ function TimelineChart(props: TimelineChartProps) {
     store.set({ activeId: ordered[selectedIndex]!.id });
   }, [store, groupRef, selectedRef, selectedIndex, ordered, durationMs]);
 
+  // The record "Open in timeline" was pressed for: of a mechanic's markers, the one at its moment.
+  useRecordFocus(({ ref, tMs }) => {
+    const [nearest] = ordered.filter((m) => m.ref === ref).sort((a, b) => Math.abs(a.tMs - tMs) - Math.abs(b.tMs - tMs));
+    if (nearest) focusMarker(groupRef.current, nearest.id, { preventScroll: true });
+  });
+  const controlsRef = useRef<HTMLDivElement>(null);
+
   const top = maxZoom(durationMs);
   const shade = <T,>(id: ChannelId, list: readonly T[]): readonly T[] => (drawn.has(id) ? list : EMPTY);
 
@@ -502,8 +524,9 @@ function TimelineChart(props: TimelineChartProps) {
       onKeyDownCapture={settle}
       onWheelCapture={settle}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <ChannelControls settings={settings} actions={channelActions} notes={notes} />
+      <VisitLine visit={visit} controls={controlsRef} />
+      <div ref={controlsRef} className="flex flex-wrap items-center justify-between gap-2">
+        <ChannelControls settings={settings} actions={channelActions} notes={notes} saved={visit === null} />
         {/* Above the chart, so the whole-pull strip a zoom opens appears just below the button pressed. */}
         <div role="group" aria-label="Time axis zoom" className={cn("flex items-center gap-1", followMs !== null && "hidden")}>
           <Button type="button" variant="secondary" size="sm" onClick={() => zoomBy(-1)} disabled={axisZoom <= 1}>

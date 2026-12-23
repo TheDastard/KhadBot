@@ -12,6 +12,7 @@ import { parseFocus, replaceFocus } from "@/lib/focus";
 
 import {
   closeWindow,
+  closeWindowHolding,
   currentEntry,
   leaveWindow,
   openEvidence,
@@ -103,6 +104,10 @@ const ACTIONS: Record<string, () => void> = {
   quiet: () => selectQuietly(D2),
   "open evidence": () => openEvidence(D1),
   close: () => closeWindow(),
+  "in timeline": () => {
+    closeWindowHolding();
+    openTab("replay", { preset: "survival", from: "deaths" });
+  },
 };
 
 /** What must hold whatever was done, right after it. */

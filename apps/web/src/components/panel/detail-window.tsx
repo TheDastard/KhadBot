@@ -19,7 +19,7 @@
 // Focus: a window opened on Replay puts it on Pause, one on Evidence on the title bar's first control. When a press
 // inside removes the control pressed, focus goes to the selected view's tab. Closing gives it back to the control that
 // opened the window (or last changed it from the page), or, when that is gone, to the same kind of control for the
-// same record, else to the open tab.
+// same record, else to the open tab. "Open in timeline" closes it with focus going to the timeline instead.
 
 "use client";
 
@@ -47,7 +47,7 @@ import {
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
-import { windowOpener } from "./open-request";
+import { windowGivesFocusBack, windowOpener } from "./open-request";
 import { clampPosition, EDGE_PX, GAP_PX, placeWindow, stayPut, toOffsets, type Box, type Placed, type Point } from "./placement";
 import type { WindowMode, WindowView } from "./trail";
 import { readPlace, savePlace } from "./window-settings";
@@ -112,13 +112,6 @@ const ARROWS: Record<string, Point> = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
 };
-
-let clearOf: ((el: HTMLElement) => void) | null = null;
-
-/** Move the open inspector off `el`, unless the reader has put it where it is. */
-export function placeWindowClearOf(el: HTMLElement): void {
-  clearOf?.(el);
-}
 
 // ---------------------------------------------------------------------------
 // Focus
@@ -274,15 +267,8 @@ export function DetailWindow({
       if (moved.current) setAt((p) => p && clampPosition(p, widthNow(), MIN_PX[shown], viewport()));
       else setAt(placeFor(shown, around(windowOpener())));
     };
-    const clear = (el: HTMLElement) => {
-      if (!moved.current) setAt(placeFor(live.current.view, { opener: null, row: null, chart: boxOf(el) }));
-    };
     window.addEventListener("resize", onResize);
-    clearOf = clear;
-    return () => {
-      window.removeEventListener("resize", onResize);
-      if (clearOf === clear) clearOf = null;
-    };
+    return () => window.removeEventListener("resize", onResize);
   }, [open, inspector]);
 
   const moveTo = (to: (from: Point) => Point) => {
@@ -418,7 +404,7 @@ export function DetailWindow({
           event.preventDefault();
           if (isOpen.current) return;
           shown.current = false;
-          restoreFocus(windowOpener(), closing.current);
+          if (windowGivesFocusBack()) restoreFocus(windowOpener(), closing.current);
         }}
         onEscapeKeyDown={(event) => {
           if (inspector && !escapeCloses(contentRef.current)) event.preventDefault();

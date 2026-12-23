@@ -12,7 +12,7 @@
 // is the replay, so the window shows Evidence only.
 //
 // The footer leaves the window: "Open full page" for a kind that has a page (lib/pull-route.ts) and "Open in timeline",
-// the span around it (spans.ts, frame.ts). The frame itself, its two forms, its place and its focus are
+// the span around it (spans.ts, frame.ts), where the record goes on as its marker and the window closes. The frame itself, its two forms, its place and its focus are
 // detail-window.tsx. The views know nothing of the frame.
 
 "use client";
@@ -134,7 +134,7 @@ export function ContextPanel({ code, fight }: { code: string; fight: number }) {
           </Link>
         ) : null}
         {span ? (
-          <button type="button" className="cursor-pointer text-info hover:underline" onClick={() => openInTimeline(span)}>
+          <button type="button" className="cursor-pointer text-info hover:underline" onClick={() => openInTimeline({ span, tMs: tMs!, ref }, timeline.data!)}>
             Open in timeline
           </button>
         ) : null}

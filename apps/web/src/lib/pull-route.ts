@@ -7,8 +7,9 @@
 //
 // The query is the pull's focus (lib/focus.ts). What it keeps:
 //   another tab    t, ref (with c or f), follow, full
-//   another pull   t as one moment, if the other pull lasts that long, follow, full. A ref names a record of the pull
-//                  being left, so it goes.
+//   another pull   t as one moment, if the other pull lasts that long, follow, full, and the timeline preset a link
+//                  opened with its way back (preset, from: components/timeline/visit.ts), which only Replay has. A ref
+//                  names a record of the pull being left, so it goes.
 // Any other parameter belongs to the page being left and is dropped.
 
 import { pullPagePath, type ParsedRef, type RefKind } from "./refs";
@@ -93,7 +94,7 @@ export function tabSearch(current: URLSearchParams): string {
 
 /** The query another pull opens with (without "?"): the playhead as one moment, unless that pull was over by then. */
 export function pullSearch(current: URLSearchParams, playheadMs: number | null, durationMs: number): string {
-  const next = kept(current, ["follow", "full"]);
+  const next = kept(current, ["follow", "full", "preset", "from"]);
   if (playheadMs !== null && playheadMs <= durationMs) next.set("t", String(Math.round(playheadMs)));
   return next.toString();
 }

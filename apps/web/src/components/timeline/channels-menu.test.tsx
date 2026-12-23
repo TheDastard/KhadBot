@@ -11,10 +11,10 @@ import {
   resetChannels,
   resetChannelStoreForTests,
   toggleChannel,
-  useChannelSettings,
   type ChannelActions,
   type ChannelSettings,
 } from "./channels";
+import { useTimelineLayout } from "./use-timeline-layout";
 import { ChannelControls, ChannelList, channelNote, dropIndex } from "./channels-menu";
 
 /** The list over plain state, so a test reads the order it produces. */
@@ -165,7 +165,7 @@ describe("ChannelControls", () => {
   });
 
   function Controls() {
-    const { settings, actions } = useChannelSettings();
+    const { settings, actions } = useTimelineLayout();
     return <ChannelControls settings={settings} actions={actions} />;
   }
 

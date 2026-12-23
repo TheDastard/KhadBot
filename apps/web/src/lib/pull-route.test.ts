@@ -43,6 +43,10 @@ describe("what a link keeps", () => {
   it("another pull: the playhead as one moment, the followed player and full, never the ref", () => {
     expect(get(pullSearch(now, 4000.4, 60_000))).toEqual({ t: "4000", follow: "7", full: "1" });
     expect(get(pullSearch(now, 60_000, 60_000)).t).toBe("60000");
+    // The preset a link opened the timeline in goes to the other pull's Replay, but not to another tab.
+    const visit = new URLSearchParams({ t: "1000-11000", preset: "survival", from: "deaths" });
+    expect(get(pullSearch(visit, 4000, 60_000))).toEqual({ t: "4000", preset: "survival", from: "deaths" });
+    expect(get(tabSearch(visit))).toEqual({ t: "1000-11000" });
   });
 
   it("another pull that was over by then: no playhead", () => {

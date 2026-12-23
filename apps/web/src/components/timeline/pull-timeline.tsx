@@ -14,6 +14,8 @@
 // same parameters, so the two never talk directly, except that its "Open in timeline" brings this section into view
 // (reveal.ts).
 //
+// A link can open the timeline in a preset of its own (visit.ts): the chart shows it in place of the reader's saved
+// rows, zoomed to about 40 s around the link's window.//
 // In the Beside layout (components/replay/layout.tsx) the chart follows the playhead in a 30 s, 1 min or 2 min window
 // (`followMs`), chosen here in the section's header and remembered in this browser with the layout; the header says
 // which part of the pull is in view.
@@ -31,15 +33,16 @@ import { FOLLOW_WINDOWS, followWindow, windowLabel } from "@/components/replay/l
 import { ErrorState } from "@/components/shared/error-state";
 import { requestLimit } from "@/lib/errors";
 import { SkeletonBlock } from "@/components/shared/skeletons";
-import { useFocus } from "@/lib/focus";
+import { useFocus, useFocusSlice } from "@/lib/focus";
 import { formatClock } from "@/lib/format";
 import { commitPlayhead, usePlayhead } from "@/lib/playhead";
 import { cn } from "@/lib/utils";
 
-import { buildTimeline, type MechanicPlace } from "./markers";
+import { timelineModel, type MechanicPlace } from "./markers";
 import { usePullTimeline } from "./queries";
 import { useTimelineReveal } from "./reveal";
 import { fitWindow, zoomWindowAround } from "./scale";
+import { parseVisit } from "./visit";
 
 // 320 px: about the channel controls and the chart on the default Mechanics preset for a pull with a failing mechanic
 // or two (channel-layout.ts gives each row's height), so the section jumps little when the chart arrives.
@@ -62,14 +65,16 @@ export interface PullTimelineProps {
 
 export function PullTimeline({ code, fight }: PullTimelineProps) {
   const section = useRef<HTMLElement>(null);
-  useTimelineReveal(section);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useTimelineReveal(section, heading);
   const timeline = usePullTimeline(code, fight);
   const { names } = usePullContext(code, fight);
   const focus = useFocus();
   const { layout, windowMs, setWindow: setFollowWindow } = useReplayLayout();
   const followMs = layout === "beside" ? windowMs : null;
   const data = timeline.data;
-  const model = useMemo(() => (data ? buildTimeline(data) : null), [data]);
+  const model = data ? timelineModel(data) : null;
+  const linked = useFocusSlice((p) => parseVisit(p) !== null);
   const zoom = useMemo(() => (data && focus.t ? fitWindow(focus.t, data.duration_ms) : null), [data, focus.t]);
   const durationMs = data?.duration_ms ?? 0;
   const { setWindow, setRef, setRefAtCluster, setRefAtFailure } = focus;
@@ -100,7 +105,7 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
         className="flex min-w-0 scroll-my-4 flex-col gap-2 rounded-sm border border-line bg-s1 px-4 py-3.5"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
-          <h2 id="timeline-heading" className="m-0 text-base leading-[1.3]">
+          <h2 ref={heading} tabIndex={-1} id="timeline-heading" className="m-0 text-base leading-[1.3]">
             Timeline
           </h2>
           {followMs !== null && (
@@ -167,6 +172,7 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
             onScrub={commitPlayhead}
             mechanics={names.mechanicFacts}
             followMs={followMs}
+            openOn={linked ? zoom : null}
           />
         )}
       </section>

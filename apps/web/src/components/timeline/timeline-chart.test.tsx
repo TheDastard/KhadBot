@@ -575,9 +575,13 @@ describe("TimelineChart cooldown lanes", () => {
     expect(cast(/^Ironbark/)!.hasAttribute("data-linked")).toBe(false);
   });
 
-  it("dims nothing without a selection", () => {
+  it("dims nothing without a selection, or while nothing the selection links to is drawn", () => {
     const { group } = draw();
     expect(group.hasAttribute("data-linking")).toBe(false);
+    cleanup();
+    expect(draw(`${R}:cd:1719:1`).group.hasAttribute("data-linking")).toBe(false); // folded in the density strip
+    fireEvent.click(screen.getByRole("button", { name: "Offensives per player" }));
+    expect(screen.getByRole("group", { name: "Timeline markers" }).hasAttribute("data-linking")).toBe(true);
   });
 
   it("lists the casts it doesn't draw under the markers", () => {

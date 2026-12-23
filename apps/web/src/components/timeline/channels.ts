@@ -2,14 +2,15 @@
 //
 // The pull timeline's channels: the rows a reader turns on, orders and folds. Holds the channel list, the presets
 // (Mechanics, the default, then Survival, Damage and Everything, plus Custom for any other mix), pure functions that
-// change the settings, and useChannelSettings(), which remembers them per browser in localStorage under one
+// change the settings, and the store that remembers them per browser in localStorage under one
 // versioned key, like the theme (lib/theme.ts). Saved: the preset, the enabled channels, their order, the mechanics
-// fold, the damage-sources fold and the label column's width. Never zoom, scroll or the selection; a shared link
-// carries only `?ref` and `?t`.
+// fold, the damage-sources fold and the label column's width. Never zoom, scroll or the selection. A link can open the
+// timeline in a preset without touching what is saved (visit.ts); the chart reads the one or the other through
+// useTimelineLayout() (use-timeline-layout.ts).
 
 "use client";
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Channels
@@ -353,7 +354,8 @@ function readRaw(): string | null {
   return memoryRaw;
 }
 
-function readSettings(): ChannelSettings {
+/** The saved settings now, outside React. */
+export function readSettings(): ChannelSettings {
   const raw = readRaw();
   if (raw !== cachedRaw) {
     cachedRaw = raw;
@@ -362,7 +364,8 @@ function readSettings(): ChannelSettings {
   return cachedSettings;
 }
 
-function writeSettings(settings: ChannelSettings) {
+/** Save the settings in this browser. */
+export function writeSettings(settings: ChannelSettings): void {
   const raw = serializeSettings(settings);
   memoryRaw = raw;
   if (!storageRefused) {
@@ -410,28 +413,9 @@ export type ChannelActions = {
 };
 
 /**
- * The reader's channel settings and the changes to them, saved in this browser and shared by every component that
- * calls it (and other tabs). On the server and during hydration it gives the default, touching no browser API.
+ * The reader's saved settings, shared by every component that reads them (and other tabs). On the server and during
+ * hydration it gives the default, touching no browser API.
  */
-export function useChannelSettings(): { settings: ChannelSettings; actions: ChannelActions } {
-  const settings = useSyncExternalStore(subscribe, readSettings, serverSettings);
-  const update = useCallback((change: (current: ChannelSettings) => ChannelSettings) => {
-    const current = readSettings();
-    const next = change(current);
-    if (next !== current) writeSettings(next);
-  }, []);
-  const actions = useMemo<ChannelActions>(
-    () => ({
-      pickPreset: (id) => update((s) => pickPreset(s, id)),
-      toggle: (id) => update((s) => toggleChannel(s, id)),
-      move: (id, delta) => update((s) => moveChannel(s, id, delta)),
-      moveTo: (id, index) => update((s) => moveChannelTo(s, id, index)),
-      reset: () => update((s) => resetChannels(s.labelWidth)),
-      setMechanicsOpen: (open) => update((s) => setMechanicsOpen(s, open)),
-      setDamageSourcesOpen: (open) => update((s) => setDamageSourcesOpen(s, open)),
-      setLabelWidth: (width) => update((s) => setLabelWidth(s, width)),
-    }),
-    [update],
-  );
-  return { settings, actions };
+export function useSavedSettings(): ChannelSettings {
+  return useSyncExternalStore(subscribe, readSettings, serverSettings);
 }

@@ -3,7 +3,7 @@
 // The pull page on the hosted API (the dev loop with WCL replay): the rail, header, each tab's sections and the
 // detail window (`data-testid="context-panel"`, a modal dialog that pops out into a non-modal inspector). Two targets:
 //   - SYNTH01 fight 1 (always seeded): the page renders, the dialog opens and closes, it pops out into the inspector
-//     (the page stays clickable, the grip and title bar move it, Open in timeline pops it out), axe passes with either open.
+//     (the page stays clickable, the grip and title bar move it), Open in timeline goes on with its marker, axe passes with either open.
 //   - H7z1fqDXjRTFnbtg fight 15 (the longest recorded pull; E2E_REPORTS=SYNTH01,H7z1fqDXjRTFnbtg lets the test users
 //     read it, and the describe's beforeAll loads the pull through replay if it isn't loaded): every section's rows
 //     match the digest response, each chip kind opens its view in the dialog, reload restores it, Back leaves the
@@ -214,26 +214,45 @@ test.describe("SYNTH01", () => {
     await expect(other).toBeFocused();
   });
 
-  test("Open in timeline takes the dialog to Replay, popped out, with the timeline in view and zoomed", async ({ page }) => {
+  test("Open in timeline closes the window and goes on with the record's marker, ringed, focused and in view", async ({ page }) => {
     await page.goto(pullUrl("SYNTH01", 1, "deaths"));
     await waitForPage(page, "deaths");
     const win = page.getByTestId("context-panel");
     await page.getByTestId("section-deaths").locator('a[data-ref*=":death:"]').first().click();
-    await expect(win).toHaveAttribute("data-mode", "dialog");
     await win.getByRole("button", { name: "Open in timeline" }).click();
-    await expect(page).toHaveURL(/\/p\/1\/replay\?.*t=\d+-\d+/);
-    await expect(win).toHaveAttribute("data-mode", "inspector");
-    await expect(win.locator('[data-panel-kind="death"]')).toBeVisible();
+    await expect(page).toHaveURL(/\/p\/1\/replay\?.*t=\d+-\d+.*preset=survival&from=deaths/);
+    await expect(win).toHaveCount(0);
+    const marker = page.locator('[data-lane="death"][aria-pressed="true"]');
+    await expect(marker).toBeFocused();
+    await expect(page.getByRole("tooltip")).toBeVisible();
     await expect(page.getByTestId("zoomed-events")).toBeVisible();
-    await expect(page.locator("[data-keep-clear='chart']").first()).toBeInViewport({ ratio: 0.7 });
-    // Back is the tab the record was opened on.
+    await expect(page.getByRole("heading", { name: "Timeline" })).toBeInViewport();
+    await expect(marker).toBeInViewport();
+    // The marker opens the record again.
+    await page.keyboard.press("Enter");
+    await expect(win.locator('[data-panel-kind="death"]')).toBeVisible();
     await page.goBack();
     await waitForPage(page, "deaths");
+  });
+
+  test("the record stays selected with the window closed after Open in timeline, on Back, Forward and reload", async ({ page }) => {
+    await page.goto(pullUrl("SYNTH01", 1, "deaths"));
+    await waitForPage(page, "deaths");
+    const win = page.getByTestId("context-panel");
+    const chip = page.getByTestId("section-deaths").locator('a[data-ref*=":death:"]').first();
+    await chip.click();
+    await win.getByRole("button", { name: "Open in timeline" }).click();
+    const pressed = page.locator('[data-lane="death"][aria-pressed="true"]');
+    await expect(pressed).toBeVisible();
+    await page.goBack();
+    await waitForPage(page, "deaths");
+    await expect(page).toHaveURL(/ref=/);
+    await expect(win).toHaveCount(0);
     await page.goForward();
-    await waitForPage(page, "replay");
-    // A reload with the ref opens the dialog again: the mode is never in the URL.
+    await expect(pressed).toBeVisible();
     await page.reload();
-    await expect(win).toHaveAttribute("data-mode", "dialog");
+    await expect(pressed).toBeVisible();
+    await expect(win).toHaveCount(0);
   });
 
   test("passes axe in both themes with the inspector open", async ({ page }) => {
@@ -393,11 +412,13 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     };
     await atCluster();
     await expect(panel.locator('tr[aria-current="true"]')).toBeInViewport();
-    // Open in timeline pops the dialog out beside the timeline zoomed to the cluster; the reload below opens a dialog again.
+    // On Replay already, Open in timeline goes back to the cluster's marker, its span zoomed, in the layout on screen.
     await expect(panel).toHaveAttribute("data-mode", "dialog");
     await panel.getByRole("button", { name: "Open in timeline" }).click();
     await expect(page).toHaveURL(/[?&]t=\d+-\d+/);
-    await expect(panel).toHaveAttribute("data-mode", "inspector");
+    await expect(page).not.toHaveURL(/preset=/);
+    await expect(panel).toHaveCount(0);
+    await expect(marker).toBeFocused();
     await page.reload();
     await waitForPage(page, "replay");
     await atCluster();

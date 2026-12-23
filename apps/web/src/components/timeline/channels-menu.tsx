@@ -4,7 +4,7 @@
 // Channels popover, which lists every channel top to bottom with a drag handle, a checkbox, its name and a one-line
 // note (pull-specific counts from the chart, a fixed fallback otherwise), and up and down buttons. Rows reorder by
 // dragging the handle (native pointer events) or by keyboard: the buttons, or Alt+↑ / Alt+↓ on a row's checkbox.
-// The settings and their storage live in channels.ts; these components only show them and call its actions.
+// The settings live in channels.ts and use-timeline-layout.ts; these components only show them and call the actions.
 
 "use client";
 
@@ -97,10 +97,13 @@ export function ChannelList({
   settings,
   actions,
   notes,
+  saved = true,
 }: {
   settings: ChannelSettings;
   actions: Pick<ChannelActions, "toggle" | "move" | "moveTo" | "reset">;
   notes?: ChannelNotes;
+  /** Whether changes are saved as they are made; not while a link's preset is shown. */
+  saved?: boolean;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
   const middles = useRef<number[]>([]);
@@ -239,7 +242,7 @@ export function ChannelList({
         })}
       </ul>
       <div className="flex items-center justify-between border-t border-line px-3.5 pt-2.5 pb-1 text-xs text-mut">
-        <span>Saved in this browser</span>
+        <span>{saved ? "Saved in this browser" : "Not saved unless you keep this layout"}</span>
         <Button type="button" variant="link" className="min-h-0 p-0 text-xs" onClick={actions.reset}>
           Reset to {PRESET_BY_ID[DEFAULT_PRESET].name}
         </Button>
@@ -286,10 +289,12 @@ export const ChannelControls = memo(function ChannelControls({
   settings,
   actions,
   notes,
+  saved = true,
 }: {
   settings: ChannelSettings;
   actions: ChannelActions;
   notes?: ChannelNotes;
+  saved?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const shown = settings.enabled.length;
@@ -313,7 +318,7 @@ export const ChannelControls = memo(function ChannelControls({
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" aria-label="Channels" className="p-0">
-          <ChannelList settings={settings} actions={actions} notes={notes} />
+          <ChannelList settings={settings} actions={actions} notes={notes} saved={saved} />
         </PopoverContent>
       </Popover>
     </div>

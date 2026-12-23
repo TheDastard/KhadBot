@@ -30,13 +30,15 @@ const timeline = {
   mechanics: [],
   failures: [],
   deaths: [
-    { ref: "ev:A:1:death:2", t_ms: 20_000, name: "Ann", place: null },
-    { ref: "ev:A:1:death:3", t_ms: 30_000, name: "Bob", place: null },
+    { ref: "ev:A:1:death:2", t_ms: 20_000, name: "Ann", place: null, after_cutoff: false, personals_ready: [] },
+    { ref: "ev:A:1:death:3", t_ms: 30_000, name: "Bob", place: null, after_cutoff: false, personals_ready: [] },
   ],
   dispels: [],
   cooldowns: [],
   windows: [],
   burns: [],
+  damage_taken_per_s: [],
+  healing_per_s: [],
 };
 vi.mock("@/lib/queries", async (original) => ({
   ...(await original<typeof import("@/lib/queries")>()),
@@ -501,7 +503,7 @@ describe("across the pull's tabs", () => {
     );
   }
 
-  it("Open in timeline shows the record's span on Replay with the record popped out beside it, one entry later", () => {
+  it("Open in timeline shows the record's span on Replay in the preset that draws it, one entry later", async () => {
     window.history.replaceState(null, "", "/r/A/p/1/deaths");
     const push = vi.spyOn(window.history, "pushState");
     render(<Page />);
@@ -510,9 +512,17 @@ describe("across the pull's tabs", () => {
     expect(window.location.pathname).toBe("/r/A/p/1/replay");
     expect(new URLSearchParams(window.location.search).get("t")).toBe("15000-25000");
     expect(currentRef()).toBe(REF);
-    expect(mode()).toBe("inspector");
-    expect(screen.queryByRole("tab")).toBeNull();
+    const params = new URLSearchParams(window.location.search);
+    expect([params.get("preset"), params.get("from")]).toEqual(["survival", "deaths"]);
+    // The record goes on as its marker: selected, the window closed, and focus not sent back to the chip.
+    expect(dialog()).toBeNull();
+    await tick();
+    expect(document.activeElement).not.toBe(screen.getByText("chip"));
+    act(() => openEvidence(REF));
+    expect(dialog()).not.toBeNull();
+    // On Replay already: the span, on the layout on screen.
     press("Open in timeline");
+    expect(dialog()).toBeNull();
     expect(push).toHaveBeenCalledOnce();
     push.mockRestore();
   });

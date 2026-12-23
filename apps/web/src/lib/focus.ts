@@ -191,8 +191,8 @@ export function currentSearch(): string {
   return typeof window === "undefined" ? "" : window.location.search.replace(/^\?/, "");
 }
 
-/** A slice of the focus: its component re-renders only when `select` returns a different primitive. */
-function useSlice<T extends string | number | boolean | null>(select: (params: URLSearchParams) => T): T {
+/** A slice of the address's query: its component re-renders only when `select` returns a different primitive. */
+export function useFocusSlice<T extends string | number | boolean | null>(select: (params: URLSearchParams) => T): T {
   return useSyncExternalStore(
     subscribeFocus,
     () => select(new URLSearchParams(currentSearch())),
@@ -296,32 +296,32 @@ function reportOnScreen(): string | null {
 
 /** The selected ref (`?ref=`), or null. */
 export function useFocusRef(): string | null {
-  return useSlice((p) => parseFocus(p).ref);
+  return useFocusSlice((p) => parseFocus(p).ref);
 }
 
 /** The focused mechanic's cluster (`?c=`, 1-based), or null. */
 export function useFocusCluster(): number | null {
-  return useSlice((p) => parseFocus(p).c);
+  return useFocusSlice((p) => parseFocus(p).c);
 }
 
 /** The focused mechanic's failure outside clusters (`?f=`, 1-based), or null. */
 export function useFocusFailure(): number | null {
-  return useSlice((p) => parseFocus(p).f);
+  return useFocusSlice((p) => parseFocus(p).f);
 }
 
 /** Whether `evidenceRef` is the selected ref; re-renders only when that answer changes. */
 export function useIsFocusedRef(evidenceRef: string): boolean {
-  return useSlice((p) => parseFocus(p).ref === evidenceRef);
+  return useFocusSlice((p) => parseFocus(p).ref === evidenceRef);
 }
 
 /** "Include after the wipe" (`?full=1`). */
 export function useFocusFull(): boolean {
-  return useSlice((p) => parseFocus(p).full);
+  return useFocusSlice((p) => parseFocus(p).full);
 }
 
 /** The zoomed window (`?t=`), or null. */
 export function useFocusWindow(): TimeWindow | null {
-  const text = useSlice((p) => {
+  const text = useFocusSlice((p) => {
     const t = parseFocus(p).t;
     return t ? formatWindow(t) : null;
   });
@@ -330,17 +330,17 @@ export function useFocusWindow(): TimeWindow | null {
 
 /** The playhead (`?t=` as one moment, or a window's start), fight ms, or null. */
 export function useFocusPlayhead(): number | null {
-  return useSlice((p) => parseFocus(p).playhead);
+  return useFocusSlice((p) => parseFocus(p).playhead);
 }
 
 /** The focus player (`?follow=`, an actor ID), or null. */
 export function useFocusFollow(): number | null {
-  return useSlice((p) => parseFocus(p).follow);
+  return useFocusSlice((p) => parseFocus(p).follow);
 }
 
 /** The query string without `ref`, `c`, `f` and `t`, which an evidence chip's href keeps. */
 export function useFocusBaseSearch(): string {
-  return useSlice((p) => {
+  return useFocusSlice((p) => {
     p.delete("ref");
     p.delete("c");
     p.delete("f");
@@ -351,7 +351,7 @@ export function useFocusBaseSearch(): string {
 
 /** The query string a tab or rail link is drawn with: `follow` and `full`, never what changes as the page is used. */
 export function useFocusCarried(): string {
-  return useSlice((p) => {
+  return useFocusSlice((p) => {
     const { follow, full } = parseFocus(p);
     return focusSearch(new URLSearchParams(), { follow, full });
   });

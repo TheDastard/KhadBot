@@ -20,10 +20,10 @@ import {
   setLabelWidth,
   setMechanicsOpen,
   toggleChannel,
-  useChannelSettings,
   visibleChannels,
   type ChannelSettings,
 } from "./channels";
+import { useTimelineLayout } from "./use-timeline-layout";
 
 describe("presets", () => {
   it("defaults to Mechanics, open, with its channels first", () => {
@@ -203,7 +203,7 @@ describe("storage format", () => {
   });
 });
 
-describe("useChannelSettings", () => {
+describe("the saved layout", () => {
   beforeEach(() => {
     window.localStorage.clear();
     resetChannelStoreForTests();
@@ -214,7 +214,7 @@ describe("useChannelSettings", () => {
   });
 
   it("starts on the default and saves every change under one key", () => {
-    const { result } = renderHook(() => useChannelSettings());
+    const { result } = renderHook(() => useTimelineLayout());
     expect(result.current.settings).toEqual(DEFAULT_SETTINGS);
     act(() => result.current.actions.toggle("utility"));
     expect(result.current.settings.preset).toBe("custom");
@@ -234,8 +234,8 @@ describe("useChannelSettings", () => {
 
   it("reads what an earlier page saved, and every caller shares it", () => {
     window.localStorage.setItem(CHANNELS_STORAGE_KEY, serializeSettings(presetSettings("damage")));
-    const a = renderHook(() => useChannelSettings());
-    const b = renderHook(() => useChannelSettings());
+    const a = renderHook(() => useTimelineLayout());
+    const b = renderHook(() => useTimelineLayout());
     expect(a.result.current.settings.preset).toBe("damage");
     act(() => a.result.current.actions.reset());
     expect(b.result.current.settings).toEqual(DEFAULT_SETTINGS);
@@ -245,7 +245,7 @@ describe("useChannelSettings", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("QuotaExceededError");
     });
-    const { result } = renderHook(() => useChannelSettings());
+    const { result } = renderHook(() => useTimelineLayout());
     act(() => result.current.actions.pickPreset("survival"));
     expect(result.current.settings.preset).toBe("survival");
     act(() => result.current.actions.setDamageSourcesOpen(true));
