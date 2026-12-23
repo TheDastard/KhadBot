@@ -144,7 +144,7 @@ export function ReplayControls(props: ControlsProps) {
         <svg viewBox="0 0 1000 30" preserveAspectRatio="none" aria-hidden className="absolute inset-0 size-full">
           {phases.map((p, i) => (
             <rect
-              key={p.id}
+              key={`${p.id}-${p.start_ms}`}
               x={durationMs > 0 ? (p.start_ms / durationMs) * 1000 : 0}
               y={10}
               width={durationMs > 0 ? (Math.max(0, p.end_ms - p.start_ms) / durationMs) * 1000 : 0}
@@ -179,7 +179,7 @@ export function ReplayControls(props: ControlsProps) {
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-mut">
         {phases.map((p) => (
-          <span key={p.id}>{p.name}</span>
+          <span key={`${p.id}-${p.start_ms}`}>{p.name}</span>
         ))}
         <span className="ml-auto">
           Ticks: <span className="text-bad">failure</span> · <span className="text-ink">death</span> ·{" "}
