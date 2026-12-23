@@ -109,6 +109,8 @@ def test_debuff_intervals_with_stacks_open_ends_and_removals_before_the_pull():
             (4000, "removedebuff", 1, 10, None),
             (5000, "applydebuff", 1, 10, None),  # a second application
             (6000, "removedebuff", 2, 10, None),  # up before the pull
+            (6000, "removedebuff", 2, 10, None),  # the log carries it twice
+            (4500, "removedebuff", 1, 10, None),  # nothing open: not up since the pull began
             (7000, "applydebuff", 2, 11, None),  # never removed
             (800, "applydebuff", 1, 99, None),  # an ability no mechanic lists
             (900, "applydebuff", 50, 10, None),  # not a player

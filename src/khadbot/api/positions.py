@@ -12,8 +12,9 @@ encounter file, and never calls WCL.
   takes (the damage taken by NPCs), often many times in one ``TRACK_THIN_MS``.
 - Health is the ``hp_pct`` of rows that target the unit, the last one in each second.
 - The response is gzipped when the client accepts it. Its ETag is the position table's hash plus a short hash of
-  the other two inputs (the pull's event rows and its encounter file, which the debuffs depend on), so a 304 never
-  hides a changed debuff, and ``RESPONSE_VERSION``, so a browser never keeps a response of an older shape; ``Cache-Control`` is ``private, no-cache`` (revalidate every time, on a report that may be
+  what else the body depends on (the pull's event rows, its encounter file and ``DEBUFF_VERSION``), so a 304 never
+  hides a changed debuff, and ``RESPONSE_VERSION``, so a browser never keeps a response of an older shape;
+  ``Cache-Control`` is ``private, no-cache`` (revalidate every time, on a report that may be
   private).
 - Debuffs are only those on a player whose ability a mechanic of the encounter file lists, built from the stored
   ``applydebuff``, ``applydebuffstack`` and ``removedebuff`` rows. No other player aura leaves this module.
@@ -57,6 +58,7 @@ TRACK_THIN_MS = 200  # a unit's samples are kept this far apart at least
 HEALTH_BUCKET_MS = 1000  # at most one health point per unit per bucket
 
 _DEBUFF_TYPES = ["applydebuff", "applydebuffstack", "removedebuff"]
+DEBUFF_VERSION = 2  # bump when the intervals built from the same rows change, so cached answers are refetched
 Unit = tuple[int, int | None]  # (actor ID, instance)
 
 # ---------------------------------------------------------------------------
@@ -197,8 +199,9 @@ def _debuffs(
 ) -> dict[int, list[DebuffInterval]]:
     """
     Intervals of the encounter file's debuffs on players. An apply opens one, a stack row records the new count, a
-    removal closes it; one still open at the end of the pull ends with it, and a removal with no apply (the debuff
-    was up when the pull began) starts at 0.
+    removal closes it; one still open at the end of the pull ends with it. A removal with nothing open starts at 0
+    when it is the first row of that debuff on that player (it was up when the pull began); later it is a repeated
+    row (the log carries some removals twice) or an apply the log left out, and adds nothing.
     """
     if not mechanic_of or not players:
         return {}
@@ -208,6 +211,7 @@ def _debuffs(
         & pl.col("target_id").is_in(list(players))
     ).sort("t_ms", "seq")
     open_: dict[tuple[int, int], _Open] = {}
+    seen: set[tuple[int, int]] = set()
     done: dict[int, list[DebuffInterval]] = {}
 
     def close(player: int, ability: int, at: _Open, end: int) -> None:
@@ -230,7 +234,11 @@ def _debuffs(
             at.stacks.append(StackPoint(t_ms=t, n=stack or 1))
         else:
             ended: _Open | None = open_.pop(key, None)
-            close(player, ability, ended or _Open(0, [StackPoint(t_ms=0, n=1)]), t)
+            if ended is None and key not in seen:
+                ended = _Open(0, [StackPoint(t_ms=0, n=1)])
+            if ended is not None:
+                close(player, ability, ended, t)
+        seen.add(key)
     for (player, ability), at in open_.items():
         close(player, ability, at, end_ms)
     return {p: sorted(v, key=lambda i: (i.start_ms, i.ability_id)) for p, v in sorted(done.items())}
@@ -327,6 +335,7 @@ def positions_response(
             encfile_hash(enc),
             store.builds_hash(pull.pull_key),
             roles.digest if roles is not None else None,
+            DEBUFF_VERSION,
         ]
         rest = hashlib.sha256(":".join(str(i) for i in inputs).encode()).hexdigest()[:12]
         etag = f'"{pos_hash}-{rest}"'
