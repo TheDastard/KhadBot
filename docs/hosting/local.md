@@ -79,7 +79,7 @@ The dev loop runs hosted mode on your machine: Postgres and the bucket in Docker
 
 **Reset.** `mise run stack:reset` stops everything in the project, including containers of services no longer in `deploy/compose.yaml`, and deletes the database, the bucket and the dev loop's log files in `.khadbot_dev_logs/` (a file a still-running native API or worker holds open on Windows is kept, with a message); `dev:all` recreates them, `dev:seed` fills them again, and the art upload restores the game images (`docs/game-art.md`, "Uploading to the dev loop's bucket"). A reset keeps the images: the third-party ones are pinned, so deleting them would only download them again, and `stack:up --build` replaces `khadbot:local`. Rebuilds and moved tags leave untagged images and build cache behind; `mise run stack:prune` deletes those, and the next build runs uncached. `docker compose -f deploy/compose.yaml pull` fetches a newer release of an unpinned tag (`postgres:17`).
 
-**Switches for development.** WCL replay answers WCL from the recorded fixture reports, so ingest and live watch spend no WCL points: uncomment `KHADBOT_WCL_REPLAY` in `deploy/dev.env` (see "WCL replay" under "Environment variables" above). The fake model provider answers reviews with no model key: set `LLM_PROVIDER=fake` (see "Fake model provider" under "Environment variables"). Test sessions are described under "Test sessions" below.
+**Switches for development.** WCL replay answers WCL from the recorded fixture reports, so ingest and live watch spend no WCL points: uncomment `KHADBOT_WCL_REPLAY` in `deploy/dev.env` (see "WCL replay" under "Environment variables" above). With it on, the dev loop also lets a guild search look back ten years (`KHADBOT_SEARCH_GUILD_WINDOW_DAYS`, unless set), because the recorded nights have fixed dates. The fake model provider answers reviews with no model key: set `LLM_PROVIDER=fake` (see "Fake model provider" under "Environment variables"). Test sessions are described under "Test sessions" below.
 
 **Time to start.** With the images pulled and the volumes in place, `dev:all` has the infrastructure ready in about 3 seconds and the API healthy about 8 seconds after the command (measured on the maintainer's Windows machine, 2026-10-31). The first run also pulls the Postgres and SeaweedFS images, which takes around a minute depending on the connection.
 
@@ -93,7 +93,6 @@ The browser loads one third-party script, Wowhead's tooltips (`docs/game-art.md`
 
     # deploy/dev.env: uncomment KHADBOT_WCL_REPLAY=tests/fixtures/encounter/wcl
     # deploy/dev.env: LLM_PROVIDER=fake, FAKE_LLM_DELAY_SECONDS=1.5 (review.spec.ts runs reviews on the fake model)
-    # deploy/dev.env: KHADBOT_SEARCH_GUILD_WINDOW_DAYS=3650 (raid-search.spec.ts: the recorded guild's reports are from 2026-10)
     mise run dev:all                        # the API, worker and web dev server
     mise run dev:seed -- --only SYNTH01     # second terminal
     mise run test:e2e

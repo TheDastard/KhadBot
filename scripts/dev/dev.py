@@ -53,6 +53,9 @@ WEB_PORT = 3000
 WEB_DIR = REPO / "apps" / "web"
 # The synthetic boss's encounter file, so the seeded SYNTH01 pulls have mechanics and windows.
 DEV_ENCOUNTERS = REPO / "tests" / "fixtures" / "encounter" / "encounters"
+# How far back a guild search looks with WCL replay on. The recorded guild's nights have fixed dates (the last is
+# 2026-10-30), so the default 30 days would list none of them.
+REPLAY_SEARCH_WINDOW_DAYS = "3650"
 DEV_LOGS = REPO / ".khadbot_dev_logs"
 PLACEHOLDER_WCL = {
     "WARCRAFTLOGS_CLIENT_ID": "local-dev-client-id",
@@ -94,6 +97,8 @@ def dev_environment() -> dict[str, str]:
         env.update(PLACEHOLDER_WCL)
         print("dev: no WCL credentials in .env; using placeholders (everything but WCL sign-in works)", flush=True)
     env.setdefault("KHADBOT_DEV_ENCOUNTERS", str(DEV_ENCOUNTERS))
+    if env.get("KHADBOT_WCL_REPLAY"):
+        env.setdefault("KHADBOT_SEARCH_GUILD_WINDOW_DAYS", REPLAY_SEARCH_WINDOW_DAYS)
     env["PYTHONUNBUFFERED"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
     return env

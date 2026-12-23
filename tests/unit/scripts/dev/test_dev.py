@@ -23,7 +23,9 @@ def clean_environment(monkeypatch):
     for name in (
         "DATABASE_URL",
         "KHADBOT_MODE",
+        "KHADBOT_SEARCH_GUILD_WINDOW_DAYS",
         "KHADBOT_TOKEN_KEYS",
+        "KHADBOT_WCL_REPLAY",
         "WARCRAFTLOGS_CLIENT_ID",
         "WARCRAFTLOGS_CLIENT_SECRET",
     ):
@@ -65,6 +67,22 @@ class TestEnvironment:
         monkeypatch.delenv("KHADBOT_DEV_ENCOUNTERS", raising=False)
         root = Path(dev.dev_environment()["KHADBOT_DEV_ENCOUNTERS"])
         assert (root / "9000-synthetic_citadel" / "90001-synthetic_boss.yaml").is_file()
+
+    @pytest.mark.parametrize(
+        ("dev_env", "window"),
+        [
+            ("", None),
+            ("KHADBOT_WCL_REPLAY=recordings\n", "3650"),
+            ("KHADBOT_WCL_REPLAY=recordings\nKHADBOT_SEARCH_GUILD_WINDOW_DAYS=30\n", "30"),
+        ],
+        ids=["real WCL", "replay", "replay with a window set"],
+    )
+    def test_replay_widens_the_guild_search_window(self, monkeypatch, tmp_path, clean_environment, dev_env, window):
+        dev_file = tmp_path / "dev.env"
+        dev_file.write_text(dev_env)
+        monkeypatch.setattr(dev, "DEV_ENV", dev_file)
+        monkeypatch.setattr("dotenv.find_dotenv", lambda *a, **k: "")
+        assert dev.dev_environment().get("KHADBOT_SEARCH_GUILD_WINDOW_DAYS") == window
 
     def test_a_missing_dev_file_names_the_example(self, monkeypatch, tmp_path):
         monkeypatch.setattr(dev, "DEV_ENV", tmp_path / "missing.env")

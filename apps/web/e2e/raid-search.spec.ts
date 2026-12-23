@@ -70,6 +70,8 @@ test.describe("guild search", () => {
     const res = await request.get(`${HOSTED_API}/v1/search/guild`, { params: GUILD });
     expect(res.status()).toBe(200);
     const search = (await res.json()) as GuildSearch;
+    // The recorded nights have fixed dates; the dev loop widens the search window under WCL replay to keep them.
+    expect(search.nights.length, "no recorded night is inside KHADBOT_SEARCH_GUILD_WINDOW_DAYS").toBeGreaterThan(0);
 
     await page.goto("/?tab=guild");
     await expect(page.getByRole("tab", { name: "Guild" })).toHaveAttribute("aria-selected", "true");
@@ -111,7 +113,7 @@ test.describe("guild search", () => {
 
   test("results pass axe in both themes", async ({ page }) => {
     await page.goto(`/?tab=guild&region=${GUILD.region}&server=${GUILD.server}&name=${encodeURIComponent(GUILD.name)}`);
-    await expect(page.getByTestId("guild-header")).toBeVisible();
+    await expect(page.getByTestId("night-card").first()).toBeVisible();
     await expectAccessible(page);
   });
 
