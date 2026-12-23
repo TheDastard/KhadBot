@@ -658,6 +658,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/{code}/pulls/{fight}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pull Health
+         * @description The players' health in a pull, from the health the log shows on each damage and heal row; `kind` says which of
+         *     three reads it is. Without parameters (`raid`), the raid's average health and players alive for each second, from
+         *     each player's lowest reading in that second, the dead counted as 0. With a window (`lows`), each player's lowest in
+         *     it. With a window and `actor` (`readings`), that player's every reading in it. Gzipped when accepted; the ETag
+         *     changes with the pull's stored events.
+         */
+        get: operations["get_pull_health_v1_reports__code__pulls__fight__health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/{code}/pulls/{fight}/positions": {
         parameters: {
             query?: never;
@@ -2027,6 +2051,57 @@ export interface components {
             status: "ok";
         };
         /**
+         * HealthLows
+         * @description Every player's lowest health in a window, lowest first, unknown last.
+         */
+        HealthLows: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "lows";
+            /** Players */
+            players: components["schemas"]["PlayerHealthLow"][];
+            /** Pull Key */
+            pull_key: string;
+            /** T From Ms */
+            t_from_ms: number;
+            /** T To Ms */
+            t_to_ms: number;
+        };
+        /**
+         * HealthReadings
+         * @description One player's every reading in a window, oldest first, in parallel arrays.
+         */
+        HealthReadings: {
+            /** Actor Id */
+            actor_id: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "readings";
+            /** Name */
+            name: string;
+            /**
+             * Pct
+             * @description Health after the hit or heal, percent, 0 to 100, one decimal
+             */
+            pct: number[];
+            /** Pull Key */
+            pull_key: string;
+            /**
+             * Refs
+             * @description The event ref of each reading's row
+             */
+            refs: string[];
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number[];
+        };
+        /**
          * HealthSeries
          * @description One unit's health, oldest first, at most one point a second.
          */
@@ -2709,6 +2784,36 @@ export interface components {
              */
             intervals: components["schemas"]["DebuffInterval"][];
         };
+        /**
+         * PlayerHealthLow
+         * @description One player's lowest health in a window.
+         */
+        PlayerHealthLow: {
+            /** Actor Id */
+            actor_id: number;
+            /**
+             * Dead
+             * @description Died in the window, or was dead throughout it
+             */
+            dead: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Pct
+             * @description Percent, 0 to 100; 0 when dead. Null when the log shows no health for them yet
+             */
+            pct: number | null;
+            /**
+             * Ref
+             * @description The event ref of that reading's or death's row
+             */
+            ref: string | null;
+            /**
+             * T Ms
+             * @description When, ms from fight start: the death for one who died in the window; before the window when they had no reading in it, so this is their last one; null for a player dead throughout
+             */
+            t_ms: number | null;
+        };
         /** PlayerList */
         PlayerList: {
             /** Code */
@@ -2915,6 +3020,11 @@ export interface components {
             ref: string;
         };
         /**
+         * PullHealth
+         * @description One of the three reads of a pull's health; ``kind`` says which.
+         */
+        PullHealth: components["schemas"]["RaidHealth"] | components["schemas"]["HealthReadings"] | components["schemas"]["HealthLows"];
+        /**
          * PullPositions
          * @description Positions, health and encounter debuffs for one pull, in world yards.
          */
@@ -3115,6 +3225,34 @@ export interface components {
             encounter_id: number;
             /** Name */
             name: string;
+        };
+        /**
+         * RaidHealth
+         * @description The raid's health for each second of the pull, in parallel arrays: index 0 is the first second.
+         */
+        RaidHealth: {
+            /**
+             * Alive
+             * @description Players alive at the end of the second
+             */
+            alive: number[];
+            /**
+             * Avg Pct
+             * @description Average health, percent, from each player's lowest reading in the second; the dead count as 0. A living player with no reading keeps their last one; one with none yet is left out, and null means no player's health is known
+             */
+            avg_pct: (number | null)[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "raid";
+            /**
+             * Players
+             * @description Players in the pull
+             */
+            players: number;
+            /** Pull Key */
+            pull_key: string;
         };
         /**
          * RateLimitedBody
@@ -5245,6 +5383,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FindingsList"];
+                };
+            };
+            /** @description Report or pull not ingested, or a report the caller cannot read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path or query parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No WCL points free to check access to the report now (budget_exhausted); see wait_s */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetWaitBody"];
+                };
+            };
+            /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_pull_health_v1_reports__code__pulls__fight__health_get: {
+        parameters: {
+            query?: {
+                /** @description Window start, fight-relative ms (inclusive) */
+                t_from_ms?: number | null;
+                /** @description Window end, fight-relative ms (inclusive); at most 30 s after start */
+                t_to_ms?: number | null;
+                /** @description A player's name or actor ID; needs a window */
+                actor?: string | null;
+            };
+            header?: never;
+            path: {
+                code: string;
+                fight: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullHealth"];
+                };
+            };
+            /** @description Bad window (bad_window) or unknown_actor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description Report or pull not ingested, or a report the caller cannot read */

@@ -29,13 +29,13 @@ encounter file, and never calls WCL.
 
 from __future__ import annotations
 
-import gzip
 import hashlib
 from dataclasses import dataclass
 
 import polars as pl
 from fastapi import Request, Response
 
+from khadbot.api.cache_headers import revalidated_response
 from khadbot.api.schemas import (
     DebuffInterval,
     HealthSeries,
@@ -330,13 +330,10 @@ def positions_response(
         ]
         rest = hashlib.sha256(":".join(str(i) for i in inputs).encode()).hexdigest()[:12]
         etag = f'"{pos_hash}-{rest}"'
-        headers = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Accept-Encoding"}
-        if etag in [t.strip() for t in request.headers.get("if-none-match", "").split(",")]:
-            return Response(status_code=304, headers=headers)
-        builds = store.builds(pull.pull_key) if roles is not None else None
-        positions = build_positions(store, pull, store.actors(code), enc, pos_hash, roles, builds)
-        body = positions.model_dump_json().encode()
-    if "gzip" in request.headers.get("accept-encoding", ""):
-        body = gzip.compress(body, compresslevel=5, mtime=0)
-        headers["Content-Encoding"] = "gzip"
-    return Response(content=body, media_type="application/json", headers=headers)
+
+        def build() -> bytes:
+            builds = store.builds(pull.pull_key) if roles is not None else None
+            positions = build_positions(store, pull, store.actors(code), enc, pos_hash, roles, builds)
+            return positions.model_dump_json().encode()
+
+        return revalidated_response(request, etag, build)

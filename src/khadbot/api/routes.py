@@ -21,6 +21,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 from khadbot.api.deps import Caller, Ctx, Directory, readable_ref, readable_report
+from khadbot.api.health_series import health_response
 from khadbot.api.night import build_night, build_report_detail
 from khadbot.api.positions import positions_response
 from khadbot.api.responses import bad_request, behind_access_check
@@ -31,6 +32,7 @@ from khadbot.api.schemas import (
     FindingsList,
     Health,
     NightSummary,
+    PullHealth,
     PullPositions,
     PullTimeline,
     ReportDetail,
@@ -143,6 +145,34 @@ def get_positions(code: str, fight: int, ctx: Ctx, request: Request) -> Response
     ``positions_unavailable`` for a pull ingested before positions were stored.
     """
     return positions_response(ctx, request, code, fight, getattr(request.app.state, "spec_roles", None))
+
+
+@router.get(
+    "/reports/{code}/pulls/{fight}/health",
+    response_model=PullHealth,
+    dependencies=_GATE,
+    responses={**_NOT_FOUND, 400: {"model": ErrorBody, "description": "Bad window (bad_window) or unknown_actor"}},
+    tags=["pulls"],
+)
+def get_pull_health(
+    code: str,
+    fight: int,
+    ctx: Ctx,
+    request: Request,
+    t_from_ms: Annotated[int | None, Query(description="Window start, fight-relative ms (inclusive)")] = None,
+    t_to_ms: Annotated[
+        int | None, Query(description="Window end, fight-relative ms (inclusive); at most 30 s after start")
+    ] = None,
+    actor: Annotated[str | None, Query(description="A player's name or actor ID; needs a window")] = None,
+) -> Response:
+    """
+    The players' health in a pull, from the health the log shows on each damage and heal row; `kind` says which of
+    three reads it is. Without parameters (`raid`), the raid's average health and players alive for each second, from
+    each player's lowest reading in that second, the dead counted as 0. With a window (`lows`), each player's lowest in
+    it. With a window and `actor` (`readings`), that player's every reading in it. Gzipped when accepted; the ETag
+    changes with the pull's stored events.
+    """
+    return health_response(ctx, request, code, fight, t_from_ms=t_from_ms, t_to_ms=t_to_ms, actor=actor)
 
 
 @router.get(

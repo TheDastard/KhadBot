@@ -27,6 +27,13 @@ from khadbot.api.schemas.art import (
 from khadbot.api.schemas.budget import AllowanceView, BudgetResponse
 from khadbot.api.schemas.common import API_VERSION, Coverage, DifficultyName, ErrorBody, Outcome, RateLimitedBody
 from khadbot.api.schemas.health import Features, Health
+from khadbot.api.schemas.health_series import (
+    HealthLows,
+    HealthReadings,
+    PlayerHealthLow,
+    PullHealth,
+    RaidHealth,
+)
 from khadbot.api.schemas.jobs import (
     IngestRequest,
     IngestResponse,
@@ -124,6 +131,11 @@ from khadbot.api.schemas.reviews import (
 from khadbot.api.schemas.watch import WatchList, WatchStatus
 
 __all__ = [
+    "RaidHealth",
+    "PullHealth",
+    "PlayerHealthLow",
+    "HealthReadings",
+    "HealthLows",
     "ArenaArt",
     "ArenaBounds",
     "ArenaList",

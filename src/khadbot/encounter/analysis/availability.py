@@ -195,6 +195,61 @@ def charges_left(uses: Sequence[int], t: int, max_charges: int, recovery_ms: int
 
 
 # ---------------------------------------------------------------------------
+# Lives: who was alive when
+# ---------------------------------------------------------------------------
+
+
+class Lives:
+    """
+    When each player of a pull was alive: from the pull's start, and again after a death once a cast of their own or a
+    resurrect landing on them shows it.
+    """
+
+    def __init__(self, deaths: dict[int, list[int]], alive_again: dict[int, list[int]]) -> None:
+        """
+        Args:
+            deaths: Each player's death times, sorted.
+            alive_again: Each player's times of rows that show them alive (their casts, resurrects on them), sorted.
+        """
+        self._deaths, self._alive_again = deaths, alive_again
+
+    @classmethod
+    def of(cls, a: Annotated) -> Lives:
+        """The lives of the pull's players, from its death, cast and resurrect rows."""
+        f = a.frame
+        players = list(a.pull.friendly_player_ids)
+        deaths: dict[int, list[int]] = {}
+        for t, target in (
+            f.filter(type_is("death") & pl.col("target_id").is_in(players)).select("t_ms", "target_id").rows()
+        ):
+            deaths.setdefault(target, []).append(t)
+        alive: dict[int, list[int]] = {}
+        rows = f.filter(
+            (type_is(*_ALIVE_AGAIN_SOURCE) & pl.col("source_id").is_in(players))
+            | (type_is(*_ALIVE_AGAIN_TARGET) & pl.col("target_id").is_in(players))
+        ).select("t_ms", pl.col("type").cast(pl.Utf8), "source_id", "target_id")
+        for t, typ, source, target in rows.rows():
+            alive.setdefault(target if typ in _ALIVE_AGAIN_TARGET else source, []).append(t)
+        for v in (*deaths.values(), *alive.values()):
+            v.sort()
+        return cls(deaths, alive)
+
+    def alive_at(self, player: int, t: int) -> bool:
+        """Whether the player was alive just before ``t``: no death before it, or a cast or resurrect after the last."""
+        deaths = self.deaths_of(player)
+        i = bisect_left(deaths, t)
+        if i == 0:
+            return True
+        died = deaths[i - 1]
+        again = self._alive_again.get(player, [])
+        j = bisect_right(again, died)
+        return j < len(again) and again[j] < t
+
+    def deaths_of(self, player: int) -> list[int]:
+        return self._deaths.get(player, [])
+
+
+# ---------------------------------------------------------------------------
 # Players: what they know, when they were alive, when they used what
 # ---------------------------------------------------------------------------
 
@@ -247,7 +302,7 @@ class Availability:
         for v in self.uses.values():
             v.sort(key=lambda u: u.t_ms)
         self._recoveries: dict[tuple[int, int], Recovery | None] = {}
-        self._deaths, self._alive_again = self._life_rows()
+        self.lives = Lives.of(a)
 
     # -- inputs ---------------------------------------------------------------
 
@@ -279,38 +334,11 @@ class Availability:
                 out[key] = max(out.get(key, 0), t)
         return out
 
-    def _life_rows(self) -> tuple[dict[int, list[int]], dict[int, list[int]]]:
-        """Each player's death times, and the times of rows that show them alive again (sorted)."""
-        f = self.a.frame
-        players = self.players
-        deaths: dict[int, list[int]] = {}
-        for t, target in (
-            f.filter(type_is("death") & pl.col("target_id").is_in(players)).select("t_ms", "target_id").rows()
-        ):
-            deaths.setdefault(target, []).append(t)
-        alive: dict[int, list[int]] = {}
-        rows = f.filter(
-            (type_is(*_ALIVE_AGAIN_SOURCE) & pl.col("source_id").is_in(players))
-            | (type_is(*_ALIVE_AGAIN_TARGET) & pl.col("target_id").is_in(players))
-        ).select("t_ms", pl.col("type").cast(pl.Utf8), "source_id", "target_id")
-        for t, typ, source, target in rows.rows():
-            alive.setdefault(target if typ in _ALIVE_AGAIN_TARGET else source, []).append(t)
-        for v in (*deaths.values(), *alive.values()):
-            v.sort()
-        return deaths, alive
-
     # -- questions --------------------------------------------------------------
 
     def alive_at(self, player: int, t: int) -> bool:
-        """Whether the player was alive just before ``t``: no death before it, or a cast or resurrect after the last."""
-        deaths = self.deaths_of(player)
-        i = bisect_left(deaths, t)
-        if i == 0:
-            return True
-        died = deaths[i - 1]
-        again = self._alive_again.get(player, [])
-        j = bisect_right(again, died)
-        return j < len(again) and again[j] < t
+        """Whether the player was alive just before ``t`` (``Lives.alive_at``)."""
+        return self.lives.alive_at(player, t)
 
     def alive_throughout(self, player: int, start: int, end: int) -> bool:
         """Alive just before ``start`` and no death in ``[start, end]``."""
@@ -318,7 +346,7 @@ class Availability:
         return self.alive_at(player, start) and bisect_left(deaths, start) == bisect_right(deaths, end)
 
     def deaths_of(self, player: int) -> list[int]:
-        return self._deaths.get(player, [])
+        return self.lives.deaths_of(player)
 
     def known_by(self, player: int, spell_id: int) -> KnownBy | None:
         """How the player is known to have the spell, or None (rules in the module docstring)."""

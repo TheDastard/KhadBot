@@ -581,3 +581,63 @@ def test_labels_fall_back_to_the_loaded_pulls_without_cached_metadata():
     assert [n for n, _ in numbered(pulls, {4: 2, 9: 5})] == [2, 5]
     assert [n for n, _ in numbered(pulls, {4: 2})] == [1, 2]  # one pull unknown: the whole group falls back
     assert [n for n, _ in numbered(pulls, None)] == [1, 2]
+
+
+# ===========================================================================
+# Player health
+# ===========================================================================
+
+
+def test_pull_health_gives_the_raid_per_second(dataset, client):
+    base = f"/v1/reports/{dataset.code}/pulls/{dataset.fights[0]}"
+    duration_ms = client.get(f"{base}/digest").json()["duration_ms"]
+    body = client.get(f"{base}/health").json()
+    assert body["kind"] == "raid"
+    assert len(body["avg_pct"]) == len(body["alive"]) == duration_ms // 1000 + 1
+    assert all(v is None or 0 <= v <= 100 for v in body["avg_pct"])
+    assert all(0 <= n <= body["players"] for n in body["alive"])
+
+
+def test_pull_health_lows_and_readings_agree(dataset, client):
+    base = f"/v1/reports/{dataset.code}/pulls/{dataset.fights[0]}/health?t_from_ms=0&t_to_ms=30000"
+    lows = client.get(base).json()
+    assert lows["kind"] == "lows"
+    player = next(p for p in lows["players"] if p["pct"] is not None and not p["dead"])
+
+    one = client.get(f"{base}&actor={quote(player['name'])}").json()
+    assert (one["kind"], one["actor_id"]) == ("readings", player["actor_id"])
+    assert min(one["pct"]) == player["pct"]
+    assert one["t_ms"] == sorted(one["t_ms"])
+    row = client.get(f"/v1/evidence/{quote(player['ref'], safe='')}").json()["record"]
+    assert round(row["hp_pct"], 1) == player["pct"]
+
+
+def test_pull_health_revalidates_by_etag(dataset, client):
+    url = f"/v1/reports/{dataset.code}/pulls/{dataset.fights[0]}/health"
+    first = client.get(url)
+    assert first.headers["cache-control"] == "private, no-cache"
+    again = client.get(url, headers={"If-None-Match": first.headers["etag"]})
+    assert (again.status_code, again.content) == (304, b"")
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "t_from_ms=0",
+        "t_to_ms=0",
+        "actor=1",
+        "t_from_ms=5000&t_to_ms=4000",
+        f"t_from_ms=0&t_to_ms={MAX_EVENT_WINDOW_MS + 1}",
+    ],
+)
+def test_pull_health_rejects_bad_windows(dataset, client, query):
+    assert_error(client.get(f"/v1/reports/{dataset.code}/pulls/{dataset.fights[0]}/health?{query}"), 400, "bad_window")
+
+
+def test_pull_health_errors(dataset, client):
+    base = f"/v1/reports/{dataset.code}/pulls"
+    assert_error(
+        client.get(f"{base}/{dataset.fights[0]}/health?t_from_ms=0&t_to_ms=1000&actor=Nobody"), 400, "unknown_actor"
+    )
+    assert_error(client.get(f"{base}/999/health"), 404, "pull_not_found")
+    assert_error(client.get("/v1/reports/NOPE/pulls/1/health"), 404, "report_not_found")

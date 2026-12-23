@@ -505,6 +505,18 @@ def burn_markers(burns: Sequence[BurnWindowUse], names: dict[str, str]) -> list[
     ]
 
 
+def check_window(t_from_ms: int, t_to_ms: int) -> None:
+    """A time window a route reads rows from: in order and at most 30 s. Raises ``bad_window``."""
+    if t_to_ms < t_from_ms:
+        raise ApiError(400, "bad_window", "t_to_ms must not be before t_from_ms.")
+    if t_to_ms - t_from_ms > MAX_EVENT_WINDOW_MS:
+        raise ApiError(
+            400,
+            "bad_window",
+            f"Window is {t_to_ms - t_from_ms:,} ms; the maximum is {MAX_EVENT_WINDOW_MS:,} ms.",
+        )
+
+
 def events_page(
     r: PullRecords,
     t_from_ms: int,
@@ -515,17 +527,10 @@ def events_page(
     types: list[str] | None = None,
 ) -> EventsPage:
     """Annotated event rows in ``[t_from_ms, t_to_ms]`` (at most 30 s), filtered, in ``seq`` order, capped at 200."""
-    if t_to_ms < t_from_ms:
-        raise ApiError(400, "bad_window", "t_to_ms must not be before t_from_ms.")
-    if t_to_ms - t_from_ms > MAX_EVENT_WINDOW_MS:
-        raise ApiError(
-            400,
-            "bad_window",
-            f"Window is {t_to_ms - t_from_ms:,} ms; the maximum is {MAX_EVENT_WINDOW_MS:,} ms.",
-        )
+    check_window(t_from_ms, t_to_ms)
     frame = r.annotated.frame.filter(pl.col("t_ms").is_between(t_from_ms, t_to_ms))
     if actor:
-        actor_id = _actor_id(r, actor)
+        actor_id = find_actor(r, actor)
         frame = frame.filter((pl.col("source_id") == actor_id) | (pl.col("target_id") == actor_id))
     if ability_id is not None:
         frame = frame.filter(pl.col("ability_id") == ability_id)
@@ -544,7 +549,7 @@ def events_page(
     )
 
 
-def _actor_id(r: PullRecords, actor: str) -> int:
+def find_actor(r: PullRecords, actor: str) -> int:
     """An actor by name (case-insensitive) or numeric ID. Raises ``unknown_actor``."""
     wanted = actor.strip()
     if wanted.lstrip("-").isdigit() and any(a.actor_id == int(wanted) for a in r.actors):

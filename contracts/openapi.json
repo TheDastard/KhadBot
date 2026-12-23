@@ -2492,6 +2492,101 @@
         "title": "Health",
         "type": "object"
       },
+      "HealthLows": {
+        "description": "Every player's lowest health in a window, lowest first, unknown last.",
+        "properties": {
+          "kind": {
+            "const": "lows",
+            "title": "Kind",
+            "type": "string"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerHealthLow"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "pull_key": {
+            "title": "Pull Key",
+            "type": "string"
+          },
+          "t_from_ms": {
+            "title": "T From Ms",
+            "type": "integer"
+          },
+          "t_to_ms": {
+            "title": "T To Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "pull_key",
+          "t_from_ms",
+          "t_to_ms",
+          "players"
+        ],
+        "title": "HealthLows",
+        "type": "object"
+      },
+      "HealthReadings": {
+        "description": "One player's every reading in a window, oldest first, in parallel arrays.",
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "readings",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pct": {
+            "description": "Health after the hit or heal, percent, 0 to 100, one decimal",
+            "items": {
+              "type": "number"
+            },
+            "title": "Pct",
+            "type": "array"
+          },
+          "pull_key": {
+            "title": "Pull Key",
+            "type": "string"
+          },
+          "refs": {
+            "description": "The event ref of each reading's row",
+            "items": {
+              "type": "string"
+            },
+            "title": "Refs",
+            "type": "array"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "items": {
+              "type": "integer"
+            },
+            "title": "T Ms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "pull_key",
+          "actor_id",
+          "name",
+          "t_ms",
+          "pct",
+          "refs"
+        ],
+        "title": "HealthReadings",
+        "type": "object"
+      },
       "HealthSeries": {
         "description": "One unit's health, oldest first, at most one point a second.",
         "properties": {
@@ -4225,6 +4320,70 @@
         "title": "PlayerDebuffs",
         "type": "object"
       },
+      "PlayerHealthLow": {
+        "description": "One player's lowest health in a window.",
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "dead": {
+            "description": "Died in the window, or was dead throughout it",
+            "title": "Dead",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Percent, 0 to 100; 0 when dead. Null when the log shows no health for them yet",
+            "title": "Pct"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The event ref of that reading's or death's row",
+            "title": "Ref"
+          },
+          "t_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When, ms from fight start: the death for one who died in the window; before the window when they had no reading in it, so this is their last one; null for a player dead throughout",
+            "title": "T Ms"
+          }
+        },
+        "required": [
+          "actor_id",
+          "name",
+          "pct",
+          "t_ms",
+          "ref",
+          "dead"
+        ],
+        "title": "PlayerHealthLow",
+        "type": "object"
+      },
       "PlayerList": {
         "properties": {
           "code": {
@@ -4712,6 +4871,29 @@
         ],
         "title": "PullEvidence",
         "type": "object"
+      },
+      "PullHealth": {
+        "description": "One of the three reads of a pull's health; ``kind`` says which.",
+        "discriminator": {
+          "mapping": {
+            "lows": "#/components/schemas/HealthLows",
+            "raid": "#/components/schemas/RaidHealth",
+            "readings": "#/components/schemas/HealthReadings"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RaidHealth"
+          },
+          {
+            "$ref": "#/components/schemas/HealthReadings"
+          },
+          {
+            "$ref": "#/components/schemas/HealthLows"
+          }
+        ],
+        "title": "PullHealth"
       },
       "PullPositions": {
         "description": "Positions, health and encounter debuffs for one pull, in world yards.",
@@ -5213,6 +5395,57 @@
           "difficulties"
         ],
         "title": "RaidEncounter",
+        "type": "object"
+      },
+      "RaidHealth": {
+        "description": "The raid's health for each second of the pull, in parallel arrays: index 0 is the first second.",
+        "properties": {
+          "alive": {
+            "description": "Players alive at the end of the second",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Alive",
+            "type": "array"
+          },
+          "avg_pct": {
+            "description": "Average health, percent, from each player's lowest reading in the second; the dead count as 0. A living player with no reading keeps their last one; one with none yet is left out, and null means no player's health is known",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Avg Pct",
+            "type": "array"
+          },
+          "kind": {
+            "const": "raid",
+            "title": "Kind",
+            "type": "string"
+          },
+          "players": {
+            "description": "Players in the pull",
+            "title": "Players",
+            "type": "integer"
+          },
+          "pull_key": {
+            "title": "Pull Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "pull_key",
+          "players",
+          "avg_pct",
+          "alive"
+        ],
+        "title": "RaidHealth",
         "type": "object"
       },
       "RateLimitedBody": {
@@ -8502,6 +8735,152 @@
           }
         },
         "summary": "Get Findings",
+        "tags": [
+          "pulls"
+        ]
+      }
+    },
+    "/v1/reports/{code}/pulls/{fight}/health": {
+      "get": {
+        "description": "The players' health in a pull, from the health the log shows on each damage and heal row; `kind` says which of\nthree reads it is. Without parameters (`raid`), the raid's average health and players alive for each second, from\neach player's lowest reading in that second, the dead counted as 0. With a window (`lows`), each player's lowest in\nit. With a window and `actor` (`readings`), that player's every reading in it. Gzipped when accepted; the ETag\nchanges with the pull's stored events.",
+        "operationId": "get_pull_health_v1_reports__code__pulls__fight__health_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fight",
+            "required": true,
+            "schema": {
+              "title": "Fight",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Window start, fight-relative ms (inclusive)",
+            "in": "query",
+            "name": "t_from_ms",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Window start, fight-relative ms (inclusive)",
+              "title": "T From Ms"
+            }
+          },
+          {
+            "description": "Window end, fight-relative ms (inclusive); at most 30 s after start",
+            "in": "query",
+            "name": "t_to_ms",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Window end, fight-relative ms (inclusive); at most 30 s after start",
+              "title": "T To Ms"
+            }
+          },
+          {
+            "description": "A player's name or actor ID; needs a window",
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A player's name or actor ID; needs a window",
+              "title": "Actor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad window (bad_window) or unknown_actor"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Report or pull not ingested, or a report the caller cannot read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path or query parameter (bad_request)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetWaitBody"
+                }
+              }
+            },
+            "description": "No WCL points free to check access to the report now (budget_exhausted); see wait_s"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"
+          }
+        },
+        "summary": "Get Pull Health",
         "tags": [
           "pulls"
         ]

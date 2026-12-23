@@ -1,7 +1,7 @@
 # Encounter analysis rules
 
 How annotation and analysis read a pull: what the encounter file declares, what counts as a hit, a failure and an
-anomaly, who a failure is charged to, how aggro and positions feed that, and when a cooldown counts as ready. The stages around them are in
+anomaly, who a failure is charged to, how aggro and positions feed that, when a cooldown counts as ready and how player health is read. The stages around them are in
 `pipeline.md`; what the recorded nights showed is in `recorded-nights.md`.
 
 ## Encounter files
@@ -155,6 +155,26 @@ cooldown state, so every claim is a bound that holds for every value the player'
   marks prompts with `?`, and puts uncovered windows, deaths before the cutoff and critical burn windows first. A
   burn line names its stakes and lists holds as `held, missed:` (critical) or `held?:` (optimal).
   `cooldown_timeline` and `query_deaths` return every item.
+
+## Player health
+
+`encounter/analysis/health.py` reads health from the stored events. A **reading** is the health a `damage` or `heal`
+row shows for a player it targets (`hp_pct`, after the hit or heal, one decimal). The log has no other health, so
+nothing is filled in between readings. `GET /v1/reports/{code}/pulls/{fight}/health` serves three reads:
+
+- **Raid per second.** For each second of the pull, the average of every player's lowest reading in it, and the
+  players alive. The lowest, because the last reading of a second hides a hit that was healed within it.
+- **Who is alive** is `availability.Lives`, as for cooldowns: from the pull's start, and after a death once a cast of
+  their own or a resurrect shows it. In a second it means alive at the second's end.
+- **The dead count as 0** in the average.
+- **A living player with no reading in a second** keeps their last second's low, with no time limit, unless they have
+  died since: after a resurrection their health is unknown until the next reading. A player whose health is unknown is
+  counted alive and left out of the average, which is null when nobody's is known. On the example night a silence
+  between two readings of a living player lasts 9 s at most, and 98.6% of readings follow none.
+- **Lows in a window** (at most 30 s, both ends included): each player's lowest reading. One who died in it is at 0,
+  at the death; one dead throughout is at 0 with no time. With no reading in it, their last one before it since any
+  death, whose time is then earlier than the window.
+- **One player's readings** in such a window are every row, unreduced.
 
 ## Phases and anomalies
 
