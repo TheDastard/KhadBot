@@ -776,7 +776,8 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
       failedPlayers: f.player ? [f.player] : [],
       loose: { player: f.player ?? null, target: f.target ?? null },
       blameState: null,
-      label: `${row.name}, ${formatClockTenths(f.t_ms)}, failure${who ? ` ${who}` : ""}`,
+      // "1" as the badge draws it: a button's name holds its visible text.
+      label: `${row.name}, ${formatClockTenths(f.t_ms)}, 1 failure${who ? ` ${who}` : ""}`,
       listText: `${row.name} failure${who ? ` ${who}` : ""}`,
     });
     rowsById.set(f.mechanic_id, row);

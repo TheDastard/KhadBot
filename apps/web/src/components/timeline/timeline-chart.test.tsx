@@ -1145,7 +1145,7 @@ describe("TimelineChart Mechanics channel", () => {
     const badges = mechButtons();
     expect(badges.map((b) => b.dataset.badge)).toEqual(["2", "1"]);
     expect(document.querySelectorAll("[data-strip-tick]")).toHaveLength(2);
-    expect(badges[1]!.getAttribute("aria-label")).toBe("Mech, 1:00.0, failure on Ccc");
+    expect(badges[1]!.getAttribute("aria-label")).toBe("Mech, 1:00.0, 1 failure on Ccc");
     // A failure outside clusters selects its mechanic at that failure.
     fireEvent.click(badges[1]!);
     expect(onSelect).toHaveBeenLastCalledWith(`${R}:mech:m`, { f: 1 });

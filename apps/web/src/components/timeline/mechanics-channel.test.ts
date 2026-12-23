@@ -169,8 +169,8 @@ describe("layoutMechanics, open", () => {
     ]);
     expect(fangs!.badges[0]!.loose).toEqual({ player: null, target: "Tank" });
     // A mechanic with only failures outside clusters is named from its ID in the marker (the label uses the facts).
-    expect(fangs!.badges[0]!.label).toBe("Fangs, 1:30.0, failure on Tank");
-    expect(froth!.badges[1]!.label).toBe("Froth, 1:20.0, failure by Eve");
+    expect(fangs!.badges[0]!.label).toBe("Fangs, 1:30.0, 1 failure on Tank");
+    expect(froth!.badges[1]!.label).toBe("Froth, 1:20.0, 1 failure by Eve");
   });
 
   it("draws a dispel mechanic's debuffs from landing to dispel, stacked, with the median wait", () => {
