@@ -6,7 +6,8 @@ import type { EncounterNamesData } from "@/components/pull/queries";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { FrameContext } from "./frame";
-import { BurnView, DeathView, EventView, MechanicView, WindowView, burnWindow, clusterWindow, fromStart, type RecordOf } from "./views";
+import { currentEntry, resetOpenRequestForTests } from "./open-request";
+import { BurnView, DeathView, EventView, MechanicView, WindowView, fromStart, type RecordOf } from "./views";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/r/A/p/1",
@@ -199,10 +200,9 @@ describe("MechanicView", () => {
     expect(within(right).getByTestId("mechanic-deaths")).toBeTruthy();
   });
 
-  it("highlights no cluster and offers no zoom without ?c=", () => {
+  it("highlights no cluster without ?c=", () => {
     renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
     expect(document.querySelector("tr[aria-current]")).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Zoom to cluster/ })).toBeNull();
   });
 });
 
@@ -225,16 +225,13 @@ describe("MechanicView failures outside clusters", () => {
     expect(screen.queryByTestId("mechanic-failures")).toBeNull();
   });
 
-  it("opened at a failure, highlights its row and zooms to it", () => {
+  it("opened at a failure, highlights its row", () => {
     window.history.replaceState(null, "", `/r/A/p/1?ref=${encodeURIComponent(MECH.ref)}&f=2`);
     renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
     const row = document.querySelector('tr[data-failure="2"]')!;
     expect(row.getAttribute("aria-current")).toBe("true");
     expect(document.querySelector('tr[data-cluster][aria-current]')).toBeNull();
     expect(screen.getByText("Failures outside clusters · opened at failure 2")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Zoom to failure 2" }));
-    const params = new URLSearchParams(window.location.search);
-    expect([params.get("t"), params.get("ref"), params.get("f")]).toEqual(["175000-185000", MECH.ref, "2"]);
   });
 });
 
@@ -331,41 +328,11 @@ describe("MechanicView opened at a cluster", () => {
     expect(deaths[0]!.className).not.toContain("outline-acc");
   });
 
-  it("zooms the timeline to the cluster, keeping the mechanic and its cluster", () => {
-    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
-    fireEvent.click(screen.getByRole("button", { name: "Zoom to cluster 2" }));
-    const params = new URLSearchParams(window.location.search);
-    expect(params.get("t")).toBe("241750-242750");
-    expect(params.get("ref")).toBe(MECH.ref);
-    expect(params.get("c")).toBe("2");
-  });
-
-  it("tells the frame it zoomed, so a dialog pops out beside the timeline", () => {
-    const onZoom = vi.fn();
-    renderIn(
-      <FrameContext.Provider value={{ onZoom }}>
-        <MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />
-      </FrameContext.Provider>,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Zoom to cluster 2" }));
-    expect(new URLSearchParams(window.location.search).get("t")).toBe("241750-242750");
-    expect(onZoom).toHaveBeenCalledTimes(1);
-  });
-
   it("ignores a c that names none of its clusters", () => {
     window.history.replaceState(null, "", `/r/A/p/1?ref=${encodeURIComponent(MECH.ref)}&c=9`);
     renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
     expect(document.querySelector("tr[aria-current]")).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Zoom to cluster/ })).toBeNull();
     expect(scrolled).not.toHaveBeenCalled();
-  });
-});
-
-describe("clusterWindow", () => {
-  it("is the cluster's window, widened to 1 s about its middle when shorter", () => {
-    expect(clusterWindow({ t_ms: 10_000, end_ms: 14_000 })).toEqual({ startMs: 10_000, endMs: 14_000 });
-    expect(clusterWindow({ t_ms: 242_100, end_ms: 242_400 })).toEqual({ startMs: 241_750, endMs: 242_750 });
-    expect(clusterWindow({ t_ms: 200, end_ms: 200 })).toEqual({ startMs: 0, endMs: 1_000 });
   });
 });
 
@@ -567,18 +534,23 @@ describe("BurnView", () => {
     expect(used.textContent!.indexOf("−12.0 s")).toBeLessThan(used.textContent!.indexOf("+0.9 s"));
   });
 
-  it("zooms the timeline to the window", () => {
-    const zoom = vi.fn();
-    render(
-      <TooltipProvider>
-        <FrameContext.Provider value={{ onZoom: zoom }}>
-          <BurnView record={BURN} evidenceRef={BURN.ref} code="A" fight={1} names={burnNames} />
-        </FrameContext.Provider>
-      </TooltipProvider>,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Zoom the timeline to this window" }));
-    expect(new URLSearchParams(window.location.search).get("t")).toBe("284542-304574");
-    expect(zoom).toHaveBeenCalledTimes(1);
+  it("its times open their moment with the record, and are plain text in another pull's record", () => {
+    const { unmount } = renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    // A cluster's time is a chip for its first hit, not a moment.
+    expect(document.querySelector("[data-time-link]")).toBeNull();
+    unmount();
+    window.history.replaceState(null, "", "/r/A/p/1");
+    const view = <BurnView record={BURN} evidenceRef={BURN.ref} code="A" fight={1} names={names} />;
+    const here = renderIn(view);
+    fireEvent.click(document.querySelector("[data-time-link]")!);
+    const params = new URLSearchParams(window.location.search);
+    expect([params.get("ref"), params.get("t")]).toEqual([BURN.ref, String(BURN.start_ms)]);
+    expect(currentEntry()).toMatchObject({ view: "replay", ref: BURN.ref, tMs: BURN.start_ms });
+    here.unmount();
+    resetOpenRequestForTests();
+    renderIn(<FrameContext.Provider value={{ ofThisPull: false }}>{view}</FrameContext.Provider>);
+    expect(document.querySelector("[data-time-link]")).toBeNull();
+    window.history.replaceState(null, "", "/r/A/p/1");
   });
 
   it("names a burn window the encounter file doesn't by its ID", () => {
@@ -587,12 +559,7 @@ describe("BurnView", () => {
   });
 });
 
-describe("burnWindow and fromStart", () => {
-  it("zooms to the span, at most 30 s", () => {
-    expect(burnWindow({ start_ms: 1_000, end_ms: 21_000 })).toEqual({ startMs: 1_000, endMs: 21_000 });
-    expect(burnWindow({ start_ms: 1_000, end_ms: 61_000 })).toEqual({ startMs: 1_000, endMs: 31_000 });
-  });
-
+describe("fromStart", () => {
   it("times a cast from the window's start", () => {
     expect(fromStart(272_547, 284_542)).toBe("−12.0 s");
     expect(fromStart(285_402, 284_542)).toBe("+0.9 s");

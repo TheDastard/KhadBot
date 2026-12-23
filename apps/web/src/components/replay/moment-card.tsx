@@ -1,6 +1,6 @@
 // apps/web/src/components/replay/moment-card.tsx
 //
-// The card under the Moments list for the selected moment (`?ref`): its kind, title and time; who it involves; the
+// The card under the Moments list for the selected moment (`?ref`): its kind, title and time (a link back to it, after the replay has moved on); who it involves; the
 // rule or check behind it (a mechanic's failure rule in plain words, the distance a position rule measured, a
 // finding's confidence, or that the record is a plain recorded event); where it is on the floor, or that its record has
 // no place; its ref chip (which opens the record in the detail window like every chip) and "Open evidence", which opens
@@ -11,6 +11,7 @@
 
 import { openEvidence } from "@/components/panel/open-request";
 import { EvidenceChip } from "@/components/shared/evidence-chip";
+import { TimeLink } from "@/components/shared/time-link";
 import { formatClockTenths } from "@/lib/format";
 import { parseRef, refShortLabel } from "@/lib/refs";
 import { cn } from "@/lib/utils";
@@ -111,7 +112,7 @@ export function MomentCard({
           {facts.kind}
         </span>
         <span className="min-w-0 flex-1 font-semibold break-words">{facts.title}</span>
-        {facts.tMs !== null && <span className="font-mono text-xs text-mut">{formatClockTenths(facts.tMs)}</span>}
+        {facts.tMs !== null && <TimeLink tMs={facts.tMs} evidenceRef={evidenceRef} cluster={cluster} failure={failure} className="text-xs text-mut" />}
       </div>
       {facts.body && <p className="m-0 text-[13px] leading-[1.45]">{facts.body}</p>}
       <p className="m-0 text-xs text-mut" data-testid="replay-moment-where">

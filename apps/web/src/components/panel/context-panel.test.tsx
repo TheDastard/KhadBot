@@ -2,40 +2,52 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildNames } from "@/components/pull/names";
+import { openTab } from "@/components/pull/tab-navigation";
+import { TimeLink } from "@/components/shared/time-link";
 import { replaceFocus } from "@/lib/focus";
+import { resetPlayheadForTests } from "@/lib/playhead";
 import { parseRef } from "@/lib/refs";
 
-import { clampPosition, ContextPanel, EMPTY_TRAIL, nextTrail, windowTitle } from "./context-panel";
-import { openEvidence, resetOpenRequestForTests, selectQuietly } from "./open-request";
+import { ContextPanel, windowTitle } from "./context-panel";
+import { openEvidence, openMoment, resetOpenRequestForTests, selectQuietly } from "./open-request";
+import { PLACE_STORAGE_KEY } from "./window-settings";
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
-vi.mock("@/components/pull/use-pull-context", () => ({ usePullContext: () => ({ names: undefined }) }));
-// Every ref fails to load, so the window shows its error view, which makes no other requests.
+const names = buildNames(undefined, undefined);
+vi.mock("@/components/pull/use-pull-context", () => ({ usePullContext: () => ({ names, group: undefined }) }));
+// Every ref fails to load, so Evidence shows its error view, which makes no other requests.
 vi.mock("@/components/pull/queries", () => ({
   useEvidence: (ref: string | null) =>
     ref
       ? { isPending: false, isError: true, error: new Error("nope"), refetch: vi.fn() }
       : { isPending: true, isError: false },
 }));
-
-// The error view stands in for every view; it carries a zoom action like the death view's.
-vi.mock("./views", async (original) => {
-  const actual = await original<typeof import("./views")>();
-  const { useZoomTimeline } = await import("./frame");
-  function ErrorView() {
-    const zoom = useZoomTimeline();
-    return (
-      <div data-panel-kind="error">
-        <button type="button" onClick={() => zoom({ startMs: 1000, endMs: 11000 })}>
-          Zoom
-        </button>
-      </div>
-    );
-  }
-  return { ...actual, ErrorView };
-});
+// Two deaths have a time; event 7 is in no list and its evidence fails, so it has none.
+const timeline = {
+  duration_ms: 60_000,
+  mechanics: [],
+  failures: [],
+  deaths: [
+    { ref: "ev:A:1:death:2", t_ms: 20_000, name: "Ann", place: null },
+    { ref: "ev:A:1:death:3", t_ms: 30_000, name: "Bob", place: null },
+  ],
+  dispels: [],
+  cooldowns: [],
+  windows: [],
+  burns: [],
+};
+vi.mock("@/lib/queries", async (original) => ({
+  ...(await original<typeof import("@/lib/queries")>()),
+  usePullTimeline: () => ({ data: timeline, isPending: false, isError: false }),
+  usePlayers: () => ({ data: undefined }),
+}));
+// Positions never arrive: Replay shows its line and controls over the skeleton floor.
+vi.mock("@/components/replay/queries", () => ({
+  usePullPositions: () => ({ data: undefined, isError: false }),
+  isPositionsUnavailable: () => false,
+}));
 
 const REF = "ev:A:1:death:2";
 const OTHER = "ev:A:1:death:3";
@@ -50,6 +62,9 @@ function Page() {
       <button type="button" data-ref={OTHER} onClick={() => replaceFocus({ ref: OTHER })}>
         other chip
       </button>
+      <TimeLink tMs={20_000} evidenceRef={REF} />
+      <TimeLink tMs={41_000} />
+      <input aria-label="field" />
       <ContextPanel code="A" fight={1} />
     </>
   );
@@ -72,22 +87,14 @@ function openFromChip() {
   return chip;
 }
 
-beforeEach(() => window.history.replaceState(null, "", "/r/A/p/1"));
-afterEach(cleanup);
-
-describe("nextTrail", () => {
-  it("adds refs, steps to neighbours, drops what was ahead and resets on close", () => {
-    let t = nextTrail(EMPTY_TRAIL, "a");
-    t = nextTrail(t, "b");
-    t = nextTrail(t, "c");
-    expect(t).toEqual({ entries: ["a", "b", "c"], index: 2 });
-    expect(nextTrail(t, "c")).toBe(t);
-    t = nextTrail(t, "b");
-    expect(t).toEqual({ entries: ["a", "b", "c"], index: 1 });
-    t = nextTrail(t, "d");
-    expect(t).toEqual({ entries: ["a", "b", "d"], index: 2 });
-    expect(nextTrail(t, null)).toBe(EMPTY_TRAIL);
-  });
+beforeEach(() => {
+  window.history.replaceState(null, "", "/r/A/p/1");
+  window.localStorage.clear();
+  resetPlayheadForTests();
+});
+afterEach(() => {
+  cleanup();
+  resetOpenRequestForTests();
 });
 
 describe("ContextPanel", () => {
@@ -183,17 +190,6 @@ describe("ContextPanel", () => {
   });
 });
 
-describe("clampPosition", () => {
-  it("keeps the whole title bar inside the viewport", () => {
-    const vp = { width: 1024, height: 768 };
-    expect(clampPosition({ x: 100, y: 100 }, 448, vp)).toEqual({ x: 100, y: 100 });
-    expect(clampPosition({ x: -20, y: -5 }, 448, vp)).toEqual({ x: 0, y: 0 });
-    expect(clampPosition({ x: 900, y: 900 }, 448, vp)).toEqual({ x: 576, y: 728 });
-    // A window wider than the viewport sits at its left edge.
-    expect(clampPosition({ x: 50, y: 10 }, 2000, vp)).toEqual({ x: 0, y: 10 });
-  });
-});
-
 describe("ContextPanel inspector", () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -253,50 +249,56 @@ describe("ContextPanel inspector", () => {
     await waitFor(() => expect(document.activeElement).toBe(other));
   });
 
-  it("Escape closes the inspector only while focus is inside it", async () => {
+  it("Escape closes the inspector from inside, from the page's body and from a chip or a time, not from a field", async () => {
     render(<Page />);
     popOut();
-    const chip = screen.getByText("chip");
-    act(() => chip.focus());
-    act(() => {
-      fireEvent.keyDown(chip, { key: "Escape" });
-    });
+    const escape = () =>
+      act(() => {
+        fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      });
+    act(() => screen.getByRole("textbox", { name: "field" }).focus());
+    escape();
     expect(currentRef()).toBe(REF);
-    act(() => screen.getByRole("button", { name: "Move window" }).focus());
-    act(() => {
-      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    });
-    expect(currentRef()).toBeNull();
-    expect(dialog()).toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(chip));
+    const time = document.querySelector<HTMLElement>("[data-time-link]")!;
+    for (const from of [screen.getByRole("button", { name: "Move window" }), time, document.body]) {
+      act(() => (from === document.body ? (document.activeElement as HTMLElement).blur() : from.focus()));
+      escape();
+      expect(currentRef()).toBeNull();
+      expect(dialog()).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByText("chip")));
+      popOut();
+    }
   });
 
-  it("arrow keys on the grip move it 16 px, 64 with Shift, clamped to the viewport", () => {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-      DOMRect.fromRect({ x: 560, y: 73, width: 448, height: 500 }),
-    );
+  const at = () => [dialog()!.style.left, dialog()!.style.top];
+  const box = (left: number, top: number, width: number, height: number) => DOMRect.fromRect({ x: left, y: top, width, height });
+  /** The page's controls stand at the top left and the window is 448 by 300. */
+  const layout = () =>
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === "context-panel" ? box(0, 0, 448, 300) : box(20, 100, 80, 20);
+    });
+
+  it("arrow keys on the grip move it 16 px, 64 with Shift, inside the viewport, shortening it near the bottom", () => {
+    layout();
     render(<Page />);
     popOut();
-    expect(dialog()!.style.right).toBe("16px");
-    expect(dialog()!.style.top).toBe("73px");
+    // 1024 x 768: the right edge, below the top bar.
+    expect(at()).toEqual(["560px", "73px"]);
     const grip = screen.getByRole("button", { name: "Move window" });
-    act(() => {
-      fireEvent.keyDown(grip, { key: "ArrowLeft" });
-    });
-    expect([dialog()!.style.left, dialog()!.style.top]).toEqual(["544px", "73px"]);
-    act(() => {
-      fireEvent.keyDown(grip, { key: "ArrowUp", shiftKey: true });
-      fireEvent.keyDown(grip, { key: "ArrowUp", shiftKey: true });
-    });
-    expect(dialog()!.style.top).toBe("0px");
-    act(() => {
-      fireEvent.keyDown(grip, { key: "ArrowRight", shiftKey: true });
-    });
-    expect(dialog()!.style.left).toBe(`${window.innerWidth - 448}px`);
-    act(() => {
-      fireEvent.keyDown(grip, { key: "ArrowDown", shiftKey: true });
-    });
-    expect(dialog()!.style.top).toBe("64px");
+    const press = (key: string, shiftKey = false) =>
+      act(() => {
+        fireEvent.keyDown(grip, { key, shiftKey });
+      });
+    press("ArrowLeft");
+    expect(at()).toEqual(["544px", "73px"]);
+    press("ArrowUp", true);
+    press("ArrowUp", true);
+    expect(at()).toEqual(["544px", "0px"]);
+    press("ArrowRight", true);
+    expect(at()).toEqual([`${window.innerWidth - 448}px`, "0px"]);
+    for (let i = 0; i < 20; i++) press("ArrowDown", true);
+    expect(at()[1]).toBe(`${window.innerHeight - 240}px`);
+    expect(dialog()!.style.maxHeight).toBe("240px");
     // A narrower viewport pulls it back inside.
     const width = window.innerWidth;
     try {
@@ -304,16 +306,14 @@ describe("ContextPanel inspector", () => {
       act(() => {
         window.dispatchEvent(new Event("resize"));
       });
-      expect(dialog()!.style.left).toBe("352px");
+      expect(at()[0]).toBe("352px");
     } finally {
       window.innerWidth = width;
     }
   });
 
   it("dragging the title bar moves it; dragging from a button does not", () => {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-      DOMRect.fromRect({ x: 560, y: 73, width: 448, height: 500 }),
-    );
+    layout();
     render(<Page />);
     popOut();
     const bar = screen.getByRole("button", { name: "Move window" }).parentElement!;
@@ -321,28 +321,66 @@ describe("ContextPanel inspector", () => {
       fireEvent.pointerDown(screen.getByRole("button", { name: "Close" }), { button: 0, clientX: 990, clientY: 90 });
       fireEvent.pointerMove(bar, { clientX: 500, clientY: 300 });
     });
-    expect(dialog()!.style.left).toBe("auto");
+    expect(at()).toEqual(["560px", "73px"]);
     act(() => {
       fireEvent.pointerDown(bar, { button: 0, clientX: 700, clientY: 90 });
       fireEvent.pointerMove(bar, { clientX: 600, clientY: 190 });
       fireEvent.pointerUp(bar, { clientX: 600, clientY: 190 });
       fireEvent.pointerMove(bar, { clientX: 100, clientY: 100 });
     });
-    expect([dialog()!.style.left, dialog()!.style.top]).toEqual(["460px", "173px"]);
+    expect(at()).toEqual(["460px", "173px"]);
   });
 
-  it("closing resets the mode and position: the next open is a dialog", () => {
+  it("closing resets the form and remembers where the reader put it, not where it had to go", () => {
+    layout();
     render(<Page />);
     popOut();
+    press("Close");
+    expect(window.localStorage.getItem(PLACE_STORAGE_KEY)).toBeNull();
+    popOut();
+    const grip = screen.getByRole("button", { name: "Move window" });
     act(() => {
-      fireEvent.keyDown(screen.getByRole("button", { name: "Move window" }), { key: "ArrowLeft" });
+      fireEvent.keyDown(grip, { key: "ArrowLeft" });
+    });
+    act(() => {
+      fireEvent.keyUp(grip, { key: "ArrowLeft" });
     });
     press("Close");
     expect(dialog()).toBeNull();
     openFromChip();
     expect(mode()).toBe("dialog");
     press("Pop out");
-    expect(dialog()!.style.right).toBe("16px");
+    expect(at()).toEqual(["544px", "73px"]);
+  });
+
+  it("opens clear of the control, and moves for a later press only when it covers it and hasn't been moved", () => {
+    let chipAt = box(600, 100, 80, 20);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === "context-panel" ? box(0, 0, 448, 300) : chipAt;
+    });
+    render(<Page />);
+    popOut();
+    expect(at()).not.toEqual(["560px", "73px"]);
+    const first = at();
+    const other = (where: DOMRect) => {
+      chipAt = where;
+      act(() => {
+        const el = screen.getByText(currentRef() === OTHER ? "chip" : "other chip");
+        el.focus();
+        el.click();
+      });
+    };
+    other(box(20, 20, 80, 20));
+    expect(at()).toEqual(first);
+    other(box(parseInt(first[0]!), parseInt(first[1]!) + 20, 80, 20));
+    expect(at()).not.toEqual(first);
+    // Moved by the reader, it stays even over what is pressed.
+    act(() => {
+      fireEvent.keyDown(screen.getByRole("button", { name: "Move window" }), { key: "ArrowUp" });
+    });
+    const own = at();
+    other(box(parseInt(own[0]!), parseInt(own[1]!) + 20, 80, 20));
+    expect(at()).toEqual(own);
   });
 
   it("a page opened with ?ref= shows a dialog", () => {
@@ -351,16 +389,104 @@ describe("ContextPanel inspector", () => {
     expect(mode()).toBe("dialog");
     expect(window.location.search).not.toContain("mode");
   });
+});
 
-  it("a zoom action from the dialog pops it out; from the inspector it stays", () => {
+describe("the two views", () => {
+  const time = (text: string) => screen.getByRole("button", { name: `${text}, show on the replay` });
+  const tab = (name: string) => screen.queryByRole("tab", { name });
+  const view = () => dialog()?.dataset.view;
+
+  it("a time opens its moment on Replay in the movable form, with focus on Pause", async () => {
+    render(<Page />);
+    act(() => {
+      time("0:20.0").focus();
+      time("0:20.0").click();
+    });
+    expect([mode(), view(), currentRef()]).toEqual(["inspector", "replay", REF]);
+    expect(new URLSearchParams(window.location.search).get("t")).toBe("20000");
+    expect(screen.getByRole("dialog", { name: "Death 2" })).toBe(dialog());
+    expect(screen.getByTestId("mini-replay-caption").textContent).toBe("Ann dies.");
+    expect(dialog()!.textContent).toContain("loops 0:15.0 to 0:23.0");
+    expect(screen.queryByRole("button", { name: "Back to dialog" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Pause" }));
+    press("Close");
+    await waitFor(() => expect(document.activeElement).toBe(time("0:20.0")));
+  });
+
+  it("the switch keeps the place and its moment, pops a dialog out for Replay, and works with the arrow keys", () => {
     render(<Page />);
     openFromChip();
-    press("Zoom");
-    expect(new URLSearchParams(window.location.search).get("t")).toBe("1000-11000");
-    expect(mode()).toBe("inspector");
-    expect(currentRef()).toBe(REF);
-    press("Zoom");
-    expect(mode()).toBe("inspector");
+    expect([mode(), view()]).toEqual(["dialog", "evidence"]);
+    act(() => tab("Replay")!.click());
+    expect([mode(), view(), currentRef()]).toEqual(["inspector", "replay", REF]);
+    expect(document.activeElement).toBe(tab("Replay"));
+    expect(screen.getByTestId("window-time").textContent).toBe("0:20.0");
+    act(() => {
+      fireEvent.keyDown(tab("Replay")!, { key: "ArrowRight" });
+    });
+    expect(view()).toBe("evidence");
+    expect(document.activeElement).toBe(tab("Evidence"));
+    expect(screen.getByTestId("window-time").textContent).toBe("0:20.0");
+    press("Back to dialog");
+    expect(mode()).toBe("dialog");
+    expect(screen.getByRole("button", { name: "Back" })).toHaveProperty("disabled", true);
+  });
+
+  it("has no Replay for a record without a time or of another pull, and no Evidence for a time without a record", () => {
+    render(<Page />);
+    for (const ref of [THIRD, "ev:A:1:pull", "ev:A:1:mech:never", "ev:B:9:death:1", "nonsense"]) {
+      act(() => openEvidence(ref));
+      expect(view(), ref).toBe("evidence");
+      expect(tab("Replay"), ref).toBeNull();
+      expect(screen.queryByRole("button", { name: "Open in timeline" }), ref).toBeNull();
+    }
+    act(() => time("0:41.0").click());
+    expect([view(), currentRef()]).toEqual(["replay", null]);
+    expect(tab("Evidence")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Moment at 0:41.0" })).toBe(dialog());
+  });
+
+  it("a time pressed with the window open keeps focus on the page and is read out", () => {
+    render(<Page />);
+    openFromChip();
+    press("Pop out");
+    act(() => {
+      time("0:41.0").focus();
+      time("0:41.0").click();
+    });
+    expect(document.activeElement).toBe(time("0:41.0"));
+    expect(dialog()!.querySelector('[role="status"].sr-only')!.textContent).toBe("Moment at 0:41.0, Replay, 0:41.0");
+    press("Back");
+    expect([view(), currentRef()]).toEqual(["evidence", REF]);
+  });
+
+  it("gives focus to the selected view when a press inside removes the control pressed", () => {
+    render(<Page />);
+    act(() => openMoment({ tMs: 20_000, ref: REF }));
+    const pause = screen.getByRole("button", { name: "Pause" });
+    act(() => pause.focus());
+    act(() => replaceFocus({ ref: OTHER, t: null }));
+    expect(document.activeElement).toBe(tab("Evidence"));
+  });
+
+  it("gives focus back to a time like the one that opened it when that is gone", async () => {
+    const page = (key: string) => (
+      <>
+        <button type="button" data-ref={REF}>
+          chip
+        </button>
+        <TimeLink key={key} tMs={20_000} evidenceRef={REF} />
+        <ContextPanel code="A" fight={1} />
+      </>
+    );
+    const { rerender } = render(page("a"));
+    act(() => {
+      time("0:20.0").focus();
+      time("0:20.0").click();
+    });
+    rerender(page("b"));
+    press("Close");
+    await waitFor(() => expect(document.activeElement).toBe(time("0:20.0")));
   });
 });
 
@@ -375,19 +501,33 @@ describe("across the pull's tabs", () => {
     );
   }
 
-  it("opens Replay with the record popped out for a zoom from another tab, one entry later", () => {
+  it("Open in timeline shows the record's span on Replay with the record popped out beside it, one entry later", () => {
     window.history.replaceState(null, "", "/r/A/p/1/deaths");
     const push = vi.spyOn(window.history, "pushState");
     render(<Page />);
     openFromChip();
-    press("Zoom");
+    press("Open in timeline");
     expect(window.location.pathname).toBe("/r/A/p/1/replay");
-    expect(new URLSearchParams(window.location.search).get("t")).toBe("1000-11000");
+    expect(new URLSearchParams(window.location.search).get("t")).toBe("15000-25000");
     expect(currentRef()).toBe(REF);
     expect(mode()).toBe("inspector");
-    press("Zoom");
+    expect(screen.queryByRole("tab")).toBeNull();
+    press("Open in timeline");
     expect(push).toHaveBeenCalledOnce();
     push.mockRestore();
+  });
+
+  it("a window on Replay closes when the Replay tab opens, one on Evidence stays", () => {
+    window.history.replaceState(null, "", "/r/A/p/1/deaths");
+    render(<Page />);
+    act(() => openMoment({ tMs: 20_000, ref: REF }));
+    act(() => openTab("replay"));
+    expect(dialog()).toBeNull();
+    expect(currentRef()).toBe(REF);
+    window.history.replaceState(null, "", "/r/A/p/1/deaths");
+    act(() => openEvidence(OTHER));
+    act(() => openTab("replay"));
+    expect(dialog()!.dataset.view).toBe("evidence");
   });
 
   it("returns focus to the open tab when the page that opened it is gone", async () => {
@@ -417,8 +557,6 @@ describe("across the pull's tabs", () => {
 });
 
 describe("quiet selection (open-request.ts)", () => {
-  afterEach(() => resetOpenRequestForTests());
-
   it("stays closed for a ref held before an entry without one, until another ref", () => {
     render(<Page />);
     act(() => selectQuietly(THIRD, null, null));
@@ -488,7 +626,6 @@ describe("quiet selection (open-request.ts)", () => {
 
 describe("windowTitle", () => {
   it("names a burn window's occurrence", () => {
-    const names = buildNames(undefined, undefined);
     expect(windowTitle(parseRef("ev:A:1:burn:venomous_heart:2")!, names)).toBe("Burn window · Venomous heart · 2");
   });
 });

@@ -3,7 +3,7 @@
 // The pull page on the hosted API (the dev loop with WCL replay): the rail, header, each tab's sections and the
 // detail window (`data-testid="context-panel"`, a modal dialog that pops out into a non-modal inspector). Two targets:
 //   - SYNTH01 fight 1 (always seeded): the page renders, the dialog opens and closes, it pops out into the inspector
-//     (the page stays clickable, the grip and title bar move it, a zoom pops it out), axe passes with either open.
+//     (the page stays clickable, the grip and title bar move it, Open in timeline pops it out), axe passes with either open.
 //   - H7z1fqDXjRTFnbtg fight 15 (the longest recorded pull; E2E_REPORTS=SYNTH01,H7z1fqDXjRTFnbtg lets the test users
 //     read it, and the describe's beforeAll loads the pull through replay if it isn't loaded): every section's rows
 //     match the digest response, each chip kind opens its view in the dialog, reload restores it, Back leaves the
@@ -122,7 +122,8 @@ test.describe("SYNTH01", () => {
     await page.goto(pullUrl("SYNTH01", 1, "deaths"));
     await waitForPage(page, "deaths");
     const win = page.getByTestId("context-panel");
-    const chips = page.locator('[data-testid^="section-"] a[data-ref^="ev:SYNTH01:1:"]');
+    // Deaths' chips: a mechanic's has a tooltip, which takes the first Escape while it shows.
+    const chips = page.getByTestId("section-deaths").locator('a[data-ref*=":death:"]');
     const first = chips.first();
     const firstRef = (await first.getAttribute("data-ref"))!;
     await first.click();
@@ -134,12 +135,19 @@ test.describe("SYNTH01", () => {
     await expect(page.locator('[data-slot="dialog-overlay"]')).toHaveCount(0);
     await expect(win.getByRole("button", { name: "Move window" })).toBeFocused();
     await expect(page).toHaveURL(new RegExp(`ref=${encodeURIComponent(firstRef)}`));
-    // 448 px wide at the viewport's right edge, below the 57 px top bar, no taller than the viewport less 96 px.
+    // Clear of the row it was opened from, which grows a little as its chip reads "Selected" and moves the window.
+    const row = first.locator("xpath=ancestor::tr");
+    await expect
+      .poll(async () => {
+        const [w, r] = [(await win.boundingBox())!, (await row.boundingBox())!];
+        return w.y >= r.y + r.height || w.y + w.height <= r.y;
+      })
+      .toBe(true);
+    // 448 px wide at the viewport's right edge, inside the viewport.
     const box = (await win.boundingBox())!;
     expect(box.width).toBeLessThanOrEqual(449);
     expect(Math.abs(box.x + box.width - (width - 16))).toBeLessThanOrEqual(1);
-    expect(Math.abs(box.y - 73)).toBeLessThanOrEqual(1);
-    expect(box.height).toBeLessThanOrEqual(900 - 96 + 1);
+    expect(box.y + box.height).toBeLessThanOrEqual(900 - 16 + 1);
 
     // The grip moves it by keyboard (16 px, 64 with Shift) and the title bar by mouse.
     const grip = win.getByRole("button", { name: "Move window" });
@@ -168,7 +176,7 @@ test.describe("SYNTH01", () => {
     expect(clamped.y).toBeGreaterThanOrEqual(0);
 
     // The page is live: with the inspector at the left edge, a chip right of it (the deaths' evidence column) opens
-    // in it and keeps focus; Escape there leaves it open.
+    // in it and keeps focus.
     const refs = await chips.evaluateAll(
       (links, edge) =>
         links
@@ -178,13 +186,11 @@ test.describe("SYNTH01", () => {
     );
     const otherRef = refs.find((r) => r !== firstRef);
     expect(otherRef, "SYNTH01 shows a second chip right of the moved inspector").toBeTruthy();
-    const other = page.locator(`[data-testid^="section-"] a[data-ref="${otherRef}"]`).first();
+    const other = page.getByTestId("section-deaths").locator(`a[data-ref="${otherRef}"]`);
     await other.click();
     await expect(page).toHaveURL(new RegExp(`ref=${encodeURIComponent(otherRef!)}`));
     await expect(win).toHaveAttribute("data-mode", "inspector");
     await expect(other).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(win).toBeVisible();
 
     // Back to dialog keeps the ref and the Back list; close and reopen gives a dialog.
     await win.getByRole("button", { name: "Back to dialog" }).click();
@@ -196,19 +202,30 @@ test.describe("SYNTH01", () => {
     await expect(win).toHaveCount(0);
     await first.click();
     await expect(win).toHaveAttribute("data-mode", "dialog");
+
+    // Escape on a chip of the page closes the inspector it opened in, and focus stays on the chip.
+    await win.getByRole("button", { name: "Pop out" }).click();
+    await other.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`ref=${encodeURIComponent(otherRef!)}`));
+    await page.keyboard.press("Escape");
+    await expect(win).toHaveCount(0);
+    await expect(page).not.toHaveURL(/ref=/);
+    await expect(other).toBeFocused();
   });
 
-  test("a zoom from the dialog opens Replay with the record popped out beside the zoomed timeline", async ({ page }) => {
+  test("Open in timeline takes the dialog to Replay, popped out, with the timeline in view and zoomed", async ({ page }) => {
     await page.goto(pullUrl("SYNTH01", 1, "deaths"));
     await waitForPage(page, "deaths");
     const win = page.getByTestId("context-panel");
     await page.getByTestId("section-deaths").locator('a[data-ref*=":death:"]').first().click();
     await expect(win).toHaveAttribute("data-mode", "dialog");
-    await win.getByRole("button", { name: "Zoom the timeline to 10 s around this death" }).click();
+    await win.getByRole("button", { name: "Open in timeline" }).click();
     await expect(page).toHaveURL(/\/p\/1\/replay\?.*t=\d+-\d+/);
     await expect(win).toHaveAttribute("data-mode", "inspector");
     await expect(win.locator('[data-panel-kind="death"]')).toBeVisible();
     await expect(page.getByTestId("zoomed-events")).toBeVisible();
+    await expect(page.locator("[data-keep-clear='chart']").first()).toBeInViewport({ ratio: 0.7 });
     // Back is the tab the record was opened on.
     await page.goBack();
     await waitForPage(page, "deaths");
@@ -373,13 +390,12 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     const atCluster = async () => {
       await expect(panel.locator('[data-panel-kind="mech"]')).toBeVisible();
       await expect(panel.locator('tr[aria-current="true"]')).toHaveAttribute("data-cluster", String(second.cluster));
-      await expect(panel.getByRole("button", { name: `Zoom to cluster ${second.cluster}` })).toBeVisible();
     };
     await atCluster();
     await expect(panel.locator('tr[aria-current="true"]')).toBeInViewport();
-    // Zooming from the dialog pops it out beside the zoomed timeline; the reload below opens a dialog again.
+    // Open in timeline pops the dialog out beside the timeline zoomed to the cluster; the reload below opens a dialog again.
     await expect(panel).toHaveAttribute("data-mode", "dialog");
-    await panel.getByRole("button", { name: `Zoom to cluster ${second.cluster}` }).click();
+    await panel.getByRole("button", { name: "Open in timeline" }).click();
     await expect(page).toHaveURL(/[?&]t=\d+-\d+/);
     await expect(panel).toHaveAttribute("data-mode", "inspector");
     await page.reload();

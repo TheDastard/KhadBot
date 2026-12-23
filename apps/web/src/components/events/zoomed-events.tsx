@@ -4,7 +4,7 @@
 // filter ("Kouw · damage and death"), "N of M rows" and Clear zoom; the table is time, type, ability (with its icon
 // through AbilityName, and the chip of the mechanic it belongs to beside it), source, amount, HP after and flag, in
 // its own overflow box. Raw events are rows only, never
-// marks on the timeline.
+// marks on the timeline. A row's time moves the replay there and leaves the selection, which these rows are filtered by.
 //
 // The filter starts as the selected death's player (when a death is selected) and damage and deaths; each can be
 // switched off here. It isn't in the URL: `t` is the only part of the zoom the URL holds.
@@ -20,10 +20,11 @@ import { requestLimit } from "@/lib/errors";
 import { Notice } from "@/components/shared/notice";
 import { PlayerName } from "@/components/shared/player-name";
 import { SkeletonBlock } from "@/components/shared/skeletons";
+import { TimeLink } from "@/components/shared/time-link";
 import type { Names } from "@/components/pull/names";
 import { MechanicChip } from "@/components/pull/ref-chip";
 import type { TimeWindow } from "@/lib/focus";
-import { formatClockTenths, formatNumber } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { usePullEvents } from "@/components/timeline/queries";
 
@@ -167,7 +168,9 @@ function EventsTable({ code, fight, rows, names }: { code: string; fight: number
             const mech = names?.mechanicOfAbility(row.ability_id) ?? null;
             return (
               <tr key={row.ref} data-ref={row.ref} className={cn("border-t border-line", row.type === "death" && "bg-acct")}>
-                <td className="px-2 py-1.5 font-mono">{formatClockTenths(row.t_ms)}</td>
+                <td className="px-2 py-1.5">
+                  <TimeLink tMs={row.t_ms} />
+                </td>
                 <td className="px-2 py-1.5">{row.type}</td>
                 <td className="px-2 py-1.5">
                   {row.ability ? (

@@ -175,6 +175,17 @@ export function buildRefIndex(timeline: PullTimelineData, nameOf: (mechanicId: s
   return { byRef };
 }
 
+const indexes = new WeakMap<PullTimelineData, { nameOf: (mechanicId: string) => string; index: RefIndex }>();
+
+/** `buildRefIndex`, worked out once per timeline: the page's selection and the detail window both read it. */
+export function refIndexFor(timeline: PullTimelineData, nameOf: (mechanicId: string) => string): RefIndex {
+  const kept = indexes.get(timeline);
+  if (kept?.nameOf === nameOf) return kept.index;
+  const index = buildRefIndex(timeline, nameOf);
+  indexes.set(timeline, { nameOf, index });
+  return index;
+}
+
 /** Within this of the playhead, a mechanic's record is the one meant by its ref alone. */
 const NEAR_MS = 500;
 

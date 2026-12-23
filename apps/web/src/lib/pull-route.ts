@@ -11,7 +11,7 @@
 //                  being left, so it goes.
 // Any other parameter belongs to the page being left and is dropped.
 
-import { pullPagePath } from "./refs";
+import { pullPagePath, type ParsedRef, type RefKind } from "./refs";
 
 export type PullTabId = "summary" | "deaths" | "mechanics" | "throughput" | "replay";
 
@@ -67,6 +67,14 @@ export function pullTabPath(code: string, fight: number, tab: PullTabId, subject
   const pull = pullPagePath(code, fight);
   if (tab === "summary") return pull;
   return subject === null ? `${pull}/${tab}` : `${pull}/${tab}/${encodeURIComponent(subject)}`;
+}
+
+/** The page a kind of record has of its own, for the kinds that have one. */
+const RECORD_PAGES: Partial<Record<RefKind, (ref: ParsedRef) => string>> = {};
+
+/** The path of a record's own page; null while its kind has none. */
+export function recordPagePath(ref: ParsedRef): string | null {
+  return RECORD_PAGES[ref.kind]?.(ref) ?? null;
 }
 
 function kept(current: URLSearchParams, keys: readonly string[]): URLSearchParams {

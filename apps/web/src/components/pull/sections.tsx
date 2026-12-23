@@ -12,10 +12,11 @@ import { AbilityName } from "@/components/shared/ability-name";
 import { MechanicName } from "@/components/shared/mechanic-tip";
 import { PlayerName } from "@/components/shared/player-name";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { TimeLink } from "@/components/shared/time-link";
 import { useFocusName } from "./focus-player";
 import { UnverifiedTag } from "./unverified-tag";
 import { useIsFocusedRef } from "@/lib/focus";
-import { formatClockTenths, formatNumber } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 import type { PullDigestData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +24,7 @@ import { allCooldownUses, deathNumber, topCharged } from "./logic";
 import type { Names } from "./names";
 import { spellIdOf } from "./names";
 import { MechanicChip, RefChip } from "./ref-chip";
-import { Mono, SectionCard, TableBox, Th } from "./section-card";
+import { SectionCard, TableBox, Th } from "./section-card";
 
 interface SectionProps {
   code: string;
@@ -108,7 +109,9 @@ function DeathRow({
       className={cn("border-t border-line align-top", d.after_cutoff && "text-mut", isSelected && "bg-acct")}
     >
       <td className={cn("px-2 py-1.5 font-mono text-mut", focused && FOCUS_BAR)}>{deathNumber(d.ref) ?? ""}</td>
-      <td className="px-2 py-1.5 font-mono">{formatClockTenths(d.t_ms)}</td>
+      <td className="px-2 py-1.5">
+        <TimeLink tMs={d.t_ms} evidenceRef={d.ref} />
+      </td>
       <td className="px-2 py-1.5 font-medium">
         <PlayerName name={d.name} code={code} />
         {focused ? <FocusNote /> : null}
@@ -221,7 +224,9 @@ export function WindowsSection({ digest, names }: SectionProps) {
             ].join(" · ");
             return (
               <li key={w.ref} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line py-2">
-                <Mono className="w-14 text-[13px]">{formatClockTenths(w.t_ms)}</Mono>
+                <span className="w-[68px]">
+                  <TimeLink tMs={w.t_ms} evidenceRef={w.ref} />
+                </span>
                 <span className="min-w-[180px] flex-1 basis-[180px] font-medium">
                   {names.window(w.window_id)} #{w.occurrence}
                 </span>
@@ -256,11 +261,13 @@ export function CooldownsSection({ code, digest }: SectionProps) {
                 key={c.ref}
                 data-focus-player={c.caster === focusName || undefined}
                 className={cn(
-                  "grid grid-cols-[58px_minmax(0,1fr)_auto] items-center gap-2 border-t border-line py-1.5 text-[13px]",
+                  "grid grid-cols-[68px_minmax(0,1fr)_auto] items-center gap-2 border-t border-line py-1.5 text-[13px]",
                   c.caster === focusName && cn(FOCUS_BAR, "pl-2"),
                 )}
               >
-                <Mono>{formatClockTenths(c.t_ms)}</Mono>
+                <span>
+                  <TimeLink tMs={c.t_ms} evidenceRef={c.ref} />
+                </span>
                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
                   <AbilityName spellId={spellIdOf(c.spell_id)} name={c.spell_name} className="font-medium" />
                   <PlayerName name={c.caster} code={code} />

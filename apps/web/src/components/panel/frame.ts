@@ -1,34 +1,36 @@
 // apps/web/src/components/panel/frame.ts
 //
-// What the detail window's frame offers the views inside it, without the views knowing which frame they are in.
-// `useZoomTimeline()` gives a view's zoom action ("Zoom the timeline to 10 s around this death"): it sets `?t=` and
-// tells the frame, which pops a modal dialog out into the inspector so the zoomed timeline is visible beside the record,
-// and opens Replay, the tab with the timeline, from any other; Back returns to the tab the record was opened on.
+// What the detail window's frame offers the views inside it, without the views knowing which frame they are in, and
+// its one way to the timeline. `openInTimeline()` shows a span of the pull there (`?t=start-end`): it opens Replay,
+// the tab with the timeline, from any other, scrolls the timeline into view, and keeps the record beside it: a modal
+// dialog pops out and a window on Replay turns to its Evidence, since the page's own replay takes over. Back returns
+// to the tab the record was opened on.
 
 "use client";
 
-import { createContext, useCallback, useContext } from "react";
+import { createContext, useContext } from "react";
 
 import { openTab } from "@/components/pull/tab-navigation";
-import { useFocusActions, type TimeWindow } from "@/lib/focus";
+import { revealTimeline } from "@/components/timeline/reveal";
+import { replaceFocus, type TimeWindow } from "@/lib/focus";
 
-export interface FrameActions {
-  /** Called after a view zoomed the timeline behind the window. */
-  onZoom: () => void;
+import { setWindowMode, showView, windowState } from "./open-request";
+
+export interface Frame {
+  /** Whether the record is of the pull on the page: another pull's times have no replay here. */
+  ofThisPull: boolean;
 }
 
-export const FrameContext = createContext<FrameActions>({ onZoom: () => undefined });
+export const FrameContext = createContext<Frame>({ ofThisPull: true });
 
-/** Zoom the page's timeline to `t` from inside the detail window. */
-export function useZoomTimeline(): (t: TimeWindow) => void {
-  const { setWindow } = useFocusActions();
-  const { onZoom } = useContext(FrameContext);
-  return useCallback(
-    (t: TimeWindow) => {
-      setWindow(t);
-      onZoom();
-      openTab("replay");
-    },
-    [setWindow, onZoom],
-  );
+export const useFrame = (): Frame => useContext(FrameContext);
+
+/** Show `span` on the pull's timeline, with the window's record beside it. */
+export function openInTimeline(span: TimeWindow): void {
+  const { onReplay } = windowState();
+  showView("evidence");
+  setWindowMode("inspector");
+  replaceFocus({ t: span });
+  openTab("replay");
+  revealTimeline(onReplay);
 }

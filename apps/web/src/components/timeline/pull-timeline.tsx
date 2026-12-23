@@ -11,7 +11,8 @@
 // the row labels' and mechanic markers' tooltips and for the mechanic chips beside the zoomed events' abilities.
 //
 // The panel (components/panel/) reads `?ref=` and `?c=` and may set `t`; this component only reads and writes the
-// same parameters, so the two never talk directly.
+// same parameters, so the two never talk directly, except that its "Open in timeline" brings this section into view
+// (reveal.ts).
 //
 // In the Beside layout (components/replay/layout.tsx) the chart follows the playhead in a 30 s, 1 min or 2 min window
 // (`followMs`), chosen here in the section's header and remembered in this browser with the layout; the header says
@@ -21,7 +22,7 @@
 
 import { isApiError } from "@khadbot/api-client";
 import dynamic from "next/dynamic";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 
 import { ZoomedEvents } from "@/components/events/zoomed-events";
 import { usePullContext } from "@/components/pull/use-pull-context";
@@ -37,6 +38,7 @@ import { cn } from "@/lib/utils";
 
 import { buildTimeline, type MechanicPlace } from "./markers";
 import { usePullTimeline } from "./queries";
+import { useTimelineReveal } from "./reveal";
 import { fitWindow, zoomWindowAround } from "./scale";
 
 // 320 px: about the channel controls and the chart on the default Mechanics preset for a pull with a failing mechanic
@@ -59,6 +61,8 @@ export interface PullTimelineProps {
 }
 
 export function PullTimeline({ code, fight }: PullTimelineProps) {
+  const section = useRef<HTMLElement>(null);
+  useTimelineReveal(section);
   const timeline = usePullTimeline(code, fight);
   const { names } = usePullContext(code, fight);
   const focus = useFocus();
@@ -89,9 +93,11 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
   return (
     <>
       <section
+        ref={section}
         aria-labelledby="timeline-heading"
         data-slot="pull-timeline"
-        className="flex min-w-0 flex-col gap-2 rounded-sm border border-line bg-s1 px-4 py-3.5"
+        data-keep-clear="chart"
+        className="flex min-w-0 scroll-my-4 flex-col gap-2 rounded-sm border border-line bg-s1 px-4 py-3.5"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
           <h2 id="timeline-heading" className="m-0 text-base leading-[1.3]">

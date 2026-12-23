@@ -9,11 +9,11 @@
 // its window). A strip of the pull (mechanic-strip.tsx) marks each cluster and each failure outside clusters (aura,
 // cast and stack failures, listed in their own table); pressing one focuses its row. Opened at a cluster (`?c=`) or a
 // failure outside clusters (`?f=`), both of which a timeline marker sets, it highlights that row and scrolls to it; at
-// a cluster it also outlines the deaths inside the cluster's window. Either way it offers to zoom the timeline there. At 720 px of its own width (a container query, whatever the frame) it lays
+// a cluster it also outlines the deaths inside the cluster's window. At 720 px of its own width (a container query, whatever the frame) it lays
 // out in two columns: what it is and who failed on the left, clusters and deaths on the right. A spell that belongs to
 // a mechanic stays an AbilityName with the mechanic's chip beside it. A renderer takes the record and a ViewContext (the pull's names) and draws a PanelLayout; none of
-// them knows the panel's frame (see parts.tsx). A zoom action goes through `useZoomTimeline` (frame.ts), which lets
-// the frame keep the zoomed timeline in sight.
+// them knows the panel's frame (see parts.tsx). A time that isn't part of a chip is a time link (`RecordTime`), which
+// shows its moment on the replay.
 
 "use client";
 
@@ -35,22 +35,23 @@ import { EvidenceChip } from "@/components/shared/evidence-chip";
 import { BLAME_STATE, MechanicIcon } from "@/components/shared/mechanic-tip";
 import { PlayerName } from "@/components/shared/player-name";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { TimeLink } from "@/components/shared/time-link";
 import { UnverifiedTag } from "@/components/pull/unverified-tag";
 import { Button } from "@/components/ui/button";
 import { spellIdOf, type Names } from "@/components/pull/names";
 import { deathNumber } from "@/components/pull/logic";
 import { useLazyDigest, useReportAbilities, type EvidenceData } from "@/components/pull/queries";
 import { MechanicChip } from "@/components/pull/ref-chip";
-import { useFocusActions, useFocusCluster, useFocusFailure, windowAround, type TimeWindow } from "@/lib/focus";
+import { useFocusActions, useFocusCluster, useFocusFailure } from "@/lib/focus";
 import { usePullTimeline } from "@/lib/queries";
 import { formatClockTenths, formatNumber, formatPct } from "@/lib/format";
 import { parseRef } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { AlertTriangleIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 
-import { useZoomTimeline } from "./frame";
+import { useFrame } from "./frame";
 import { MechanicStrip } from "./mechanic-strip";
 import { ListRow, ListSection, Muted, PanelLayout, Row, Rows, Tag } from "./parts";
 
@@ -73,6 +74,23 @@ export function formatClockMillis(ms: number): string {
   const minutes = Math.floor(total / 60_000);
   const seconds = Math.floor((total % 60_000) / 1000);
   return `${minutes}:${String(seconds).padStart(2, "0")}.${String(total % 1000).padStart(3, "0")}`;
+}
+
+/** A time of the record as a link to its moment; plain text in another pull's record, which has no replay here. */
+function RecordTime({
+  tMs,
+  evidenceRef,
+  caption,
+  text = formatClockTenths(tMs),
+}: {
+  tMs: number;
+  evidenceRef: string | null;
+  caption?: string;
+  text?: string;
+}) {
+  const { ofThisPull } = useFrame();
+  if (!ofThisPull) return <span className="font-mono">{text}</span>;
+  return <TimeLink tMs={tMs} evidenceRef={evidenceRef} caption={caption} text={text} />;
 }
 
 function Ability({ id, name }: { id: number | null | undefined; name: string | null | undefined }) {
@@ -114,7 +132,6 @@ function AbilityWithMechanic({
 // ---------------------------------------------------------------------------
 
 export function DeathView({ record: d, evidenceRef, code, fight, names }: ViewProps<"death">) {
-  const zoom = useZoomTimeline();
   const n = /:death:(\d+)$/.exec(evidenceRef)?.[1];
   const seconds = (d.window_ms ?? 10_000) / 1000;
   return (
@@ -128,7 +145,9 @@ export function DeathView({ record: d, evidenceRef, code, fight, names }: ViewPr
       }
     >
       <div className="flex flex-wrap gap-1.5">
-        <Tag>{formatClockTenths(d.t_ms)}</Tag>
+        <Tag>
+          <RecordTime tMs={d.t_ms} evidenceRef={evidenceRef} />
+        </Tag>
         {d.phase_id ? <Tag>{names.phaseShort(d.phase_id)}</Tag> : null}
         <Tag tone={d.after_cutoff ? "plain" : "bad"}>{d.after_cutoff ? "After cutoff" : "Before cutoff"}</Tag>
       </div>
@@ -169,8 +188,14 @@ export function DeathView({ record: d, evidenceRef, code, fight, names }: ViewPr
         <div className="flex flex-col gap-1">
           <Muted>Top hits</Muted>
           {d.top_hits.map((h, i) => (
-            <div key={i} className="grid grid-cols-[52px_minmax(0,1fr)_auto] gap-2 border-t border-line py-1 text-[13px]">
-              <span className="font-mono">{formatClockTenths(h.t_ms)}</span>
+            <div key={i} className="grid grid-cols-[68px_minmax(0,1fr)_auto] gap-2 border-t border-line py-1 text-[13px]">
+              <span>
+                <RecordTime
+                  tMs={h.t_ms}
+                  evidenceRef={evidenceRef}
+                  caption={`${h.ability_name ?? "An unknown ability"} hits ${d.name} for ${formatNumber(h.amount)}.`}
+                />
+              </span>
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <AbilityWithMechanic id={h.ability_id} name={h.ability_name} code={code} fight={fight} names={names} />
                 <span className="text-mut">{h.source_name ?? ""}</span>
@@ -192,9 +217,6 @@ export function DeathView({ record: d, evidenceRef, code, fight, names }: ViewPr
           </span>
         </div>
       ) : null}
-      <Button variant="secondary" size="sm" className="self-start" onClick={() => zoom(windowAround(d.t_ms))}>
-        Zoom the timeline to 10 s around this death
-      </Button>
     </PanelLayout>
   );
 }
@@ -232,24 +254,11 @@ function MechanicAbilities({ code, abilityIds, names }: { code: string; abilityI
 
 const SUB_HEAD = "flex justify-between gap-2 text-xs text-mut";
 
-/** The shortest zoom a cluster gives: a one-hit cluster still opens a window the timeline can draw. */
-const MIN_CLUSTER_ZOOM_MS = 1_000;
-
-/** A cluster's window `[t_ms, end_ms]`, widened about its middle to at least MIN_CLUSTER_ZOOM_MS. */
-export function clusterWindow(c: { t_ms: number; end_ms: number }): TimeWindow {
-  const start = Math.round(c.t_ms);
-  const end = Math.round(Math.max(c.end_ms, c.t_ms));
-  if (end - start >= MIN_CLUSTER_ZOOM_MS) return { startMs: start, endMs: end };
-  const startMs = Math.max(0, Math.round((start + end - MIN_CLUSTER_ZOOM_MS) / 2));
-  return { startMs, endMs: startMs + MIN_CLUSTER_ZOOM_MS };
-}
-
 export function MechanicView({ record: m, evidenceRef, code, fight, names }: ViewProps<"mech">) {
   const facts = names.mechanicFacts(m.mechanic_id);
   const description = m.description ?? facts.description;
   const digest = useLazyDigest(code, fight, true, true);
   const deaths = (digest.data?.deaths ?? []).filter((d) => d.mechanic_ids.includes(m.mechanic_id));
-  const zoom = useZoomTimeline();
   const focusedN = useFocusCluster();
   const focused = focusedN === null ? undefined : m.cluster_rows.find((c) => c.cluster === focusedN);
   const focusedFN = useFocusFailure();
@@ -438,16 +447,6 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names }: Vie
                     </tbody>
                   </table>
                 </div>
-                {focused ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="self-start"
-                    onClick={() => zoom(clusterWindow(focused))}
-                  >
-                    Zoom to cluster {focused.cluster}
-                  </Button>
-                ) : null}
               </div>
             ) : null}
             {m.failure_rows.length ? (
@@ -498,16 +497,6 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names }: Vie
                     </tbody>
                   </table>
                 </div>
-                {focusedFailure ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="self-start"
-                    onClick={() => zoom(windowAround(focusedFailure.t_ms))}
-                  >
-                    Zoom to failure {focusedFailure.failure}
-                  </Button>
-                ) : null}
               </div>
             ) : null}
             {deaths.length ? (
@@ -562,7 +551,7 @@ export function CooldownView({ record: c, evidenceRef, code, fight, names }: Vie
           <PlayerName name={c.caster} code={code} />
         </Row>
         <Row label="Time · phase">
-          {formatClockTenths(c.t_ms)}
+          <RecordTime tMs={c.t_ms} evidenceRef={evidenceRef} />
           {c.phase_id ? ` · ${names.phaseShort(c.phase_id)}` : ""}
         </Row>
         <Row label="Spell">
@@ -579,12 +568,16 @@ export function CooldownView({ record: c, evidenceRef, code, fight, names }: Vie
       {all.length ? (
         <Muted>
           Other uses of this spell:{" "}
-          {all
-            .map((u) => {
-              const p = parseRef(u.ref);
-              return `${formatClockTenths(u.t_ms)}${p?.kind === "cd" ? ` (use ${p.n})` : ""}`;
-            })
-            .join(", ")}
+          {all.map((u, i) => {
+            const p = parseRef(u.ref);
+            return (
+              <Fragment key={u.ref}>
+                {i > 0 ? ", " : ""}
+                <RecordTime tMs={u.t_ms} evidenceRef={u.ref} />
+                {p?.kind === "cd" ? ` (use ${p.n})` : ""}
+              </Fragment>
+            );
+          })}
         </Muted>
       ) : null}
     </PanelLayout>
@@ -736,7 +729,9 @@ export function WindowView({ record: w, evidenceRef, code, fight, names }: ViewP
         <StatusBadge status={w.covered ? "covered" : "missed"} />
       </span>
       <Rows>
-        <Row label="Starts">{formatClockTenths(w.t_ms)}</Row>
+        <Row label="Starts">
+          <RecordTime tMs={w.t_ms} evidenceRef={evidenceRef} />
+        </Row>
         <Row label="Raid cooldowns active">
           {w.defensive_cooldowns_active.length ? w.defensive_cooldowns_active.map((id) => names.spell(id)).join(", ") : "None"}
         </Row>
@@ -772,7 +767,7 @@ export function WindowView({ record: w, evidenceRef, code, fight, names }: ViewP
           return (
             <ListRow key={o.ref} columns="auto minmax(0,1fr) auto">
               <span className="text-mut whitespace-nowrap tabular-nums">
-                {o.occurrence} · {formatClockTenths(o.t_ms)}
+                {o.occurrence} · <RecordTime tMs={o.t_ms} evidenceRef={o.ref} />
               </span>
               <span className="min-w-0">
                 {o.defensive_cooldowns_active.length
@@ -795,15 +790,6 @@ export function WindowView({ record: w, evidenceRef, code, fight, names }: ViewP
 // Burn window
 // ---------------------------------------------------------------------------
 
-/** The longest window the timeline zooms to (timeline/scale.ts's MAX_ZOOM_MS; the events route serves 30 s). */
-const MAX_BURN_ZOOM_MS = 30_000;
-
-/** A burn occurrence's zoom: its span, cut to the first 30 s when longer. */
-export function burnWindow(b: { start_ms: number; end_ms: number }): TimeWindow {
-  const startMs = Math.round(b.start_ms);
-  return { startMs, endMs: Math.min(Math.round(Math.max(b.end_ms, b.start_ms)), startMs + MAX_BURN_ZOOM_MS) };
-}
-
 /** "−12.0 s" or "+0.9 s": a cast's time from the window's start. */
 export function fromStart(tMs: number, startMs: number): string {
   const d = tMs - startMs;
@@ -811,7 +797,6 @@ export function fromStart(tMs: number, startMs: number): string {
 }
 
 export function BurnView({ record: b, evidenceRef, code, names }: ViewProps<"burn">) {
-  const zoom = useZoomTimeline();
   const used = [...(b.offensives_used ?? [])].sort((x, y) => x.t_ms - y.t_ms);
   const held = b.held ?? [];
   const spent = b.spent_before ?? [];
@@ -822,7 +807,7 @@ export function BurnView({ record: b, evidenceRef, code, names }: ViewProps<"bur
     <PanelLayout kind="burn" evidenceRef={evidenceRef} title={`${name} · ${b.occurrence}`}>
       <div className="flex flex-wrap gap-1.5">
         <Tag>
-          {formatClockTenths(b.start_ms)} – {formatClockTenths(b.end_ms)}
+          <RecordTime tMs={b.start_ms} evidenceRef={evidenceRef} /> – {formatClockTenths(b.end_ms)}
         </Tag>
         <Tag>{((b.end_ms - b.start_ms) / 1000).toFixed(1)} s</Tag>
         <Tag>{STAKES_TEXT[b.stakes]} window</Tag>
@@ -875,9 +860,6 @@ export function BurnView({ record: b, evidenceRef, code, names }: ViewProps<"bur
           </ListRow>
         ))}
       </ListSection>
-      <Button variant="secondary" size="sm" className="self-start" onClick={() => zoom(burnWindow(b))}>
-        Zoom the timeline to this window
-      </Button>
     </PanelLayout>
   );
 }
@@ -896,7 +878,7 @@ export function EventView({ record: e, evidenceRef, code, fight, names }: ViewPr
     >
       <Rows>
         <Row label="Time · phase">
-          {formatClockMillis(e.t_ms)}
+          <RecordTime tMs={e.t_ms} evidenceRef={evidenceRef} text={formatClockMillis(e.t_ms)} />
           {e.phase_id ? ` · ${names.phaseShort(e.phase_id)}` : ""}
         </Row>
         <Row label="Type">{e.type}</Row>
@@ -970,7 +952,7 @@ export function PullView({ record: p, evidenceRef, code, names }: ViewProps<"pul
           {p.boss_pct === null ? "—" : formatPct(p.boss_pct, 2)} · {p.boss_hp_pct === null ? "—" : formatPct(p.boss_hp_pct, 2)}
         </Row>
         <Row label="Phase reached">{names.phaseShort(p.phase_reached) ?? "—"}</Row>
-        <Row label="Cutoff">{p.cutoff_ms === null ? "None" : formatClockTenths(p.cutoff_ms)}</Row>
+        <Row label="Cutoff">{p.cutoff_ms === null ? "None" : <RecordTime tMs={p.cutoff_ms} evidenceRef={null} caption="The death cutoff." />}</Row>
         <Row label="Deaths · before cutoff">
           {p.deaths} · {p.deaths_before_cutoff}
         </Row>
