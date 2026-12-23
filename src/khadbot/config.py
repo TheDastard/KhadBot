@@ -561,6 +561,17 @@ class WclReplayConfig:
         return bool(self.directory)
 
 
+@dataclass(frozen=True)
+class DevEncountersConfig:
+    """
+    A second encounter root for development (``KHADBOT_DEV_ENCOUNTERS``, laid out like ``config/encounters``), read only
+    for the encounters it has a file for. The dev loop points it at the synthetic boss's file. Off unless set; a real
+    deployment refuses it (``wiring.dev_encounters``).
+    """
+
+    directory: str = field(default_factory=lambda: _optional("KHADBOT_DEV_ENCOUNTERS").strip())
+
+
 # ---------------------------------------------------------------------------
 # Module-level singleton — import this everywhere else in the codebase.
 # Instantiation is deferred: importing config.py does NOT read env vars.

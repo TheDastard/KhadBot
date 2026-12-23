@@ -5,8 +5,8 @@
 //   - a finding's ref chip moves the replay to its moment and spot, the spot clicked on the floor selects it quietly
 //     (the Moments card), and "Open evidence" opens the record in the inspector;
 //   - every placed marker kind opens at its spot: deaths are SYNTH01's own; a cluster with a hit, a failed hit judged
-//     by nearest_carrier blame and an enemy cast are added to its real timeline response here, since SYNTH01's
-//     encounter file isn't in the dev loop's config, so its pulls carry no mechanics;
+//     by nearest_carrier blame and an enemy cast are added to its real timeline response here, beside its own
+//     mechanics' markers;
 //   - a failure judged by position writes the distance its record holds;
 //   - the lens dims who the moment doesn't involve, is remembered in the browser and not the URL, and works from the
 //     keyboard; axe passes with a moment selected, in both themes;

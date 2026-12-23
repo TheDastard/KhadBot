@@ -1,11 +1,9 @@
 // apps/web/e2e/replay-beside.spec.ts
 //
 // The replay's raid frames and the Beside layout on the hosted API (the dev loop with WCL replay):
-//   - SYNTH01 fight 1 (60 s, always seeded). The dev loop serves it without the synthetic encounter file, so its
-//     positions carry no encounter debuff and its specs are synthetic (no role): each test here adds the debuff the
-//     API gives it with that file (Curse, ability 900601, on Tankyboi from 0:14 to 0:30, as the API's own tests
-//     check) and a tank role for Tankyboi to the real response, so the frames have something to show. Everything
-//     else is the API's.
+//   - SYNTH01 fight 1 (60 s, always seeded), whose encounter file gives Tankyboi a Synth Curse (ability 900601) from
+//     0:14 to 0:30. Its specs are synthetic, so nobody has a role: each test here gives Tankyboi the tank's in the
+//     real response. Everything else is the API's.
 //       - the frames name each player's role, health and debuffs, and change with the playhead;
 //       - the switch to Beside: the replay and the timeline in one row, the rail folded, the Moments list under the
 //         timeline; a scrub moves the timeline's following window and the frames' debuffs; a reload keeps Beside and
@@ -29,24 +27,14 @@ const CURSE = 900601;
 const canvas = (page: Page) => page.getByTestId("replay-canvas");
 const urlT = (page: Page) => new URL(page.url()).searchParams.get("t");
 
-/** The SYNTH01 positions as the API serves them, plus the curse on Tankyboi and his tank role (see the header). */
-async function withCurse(page: Page) {
+/** The SYNTH01 positions as the API serves them, with Tankyboi as a tank (see the header). */
+async function withTank(page: Page) {
   await page.route(/\/v1\/reports\/SYNTH01\/pulls\/1\/positions/, async (route) => {
     const response = await route.fetch();
     const body = (await response.json()) as {
       actors: Array<{ id: number; name: string; kind: string; role?: string | null }>;
-      debuffs: Array<{ actor_id: number; intervals: unknown[] }>;
     };
-    const tank = body.actors.find((a) => a.name === "Tankyboi")!;
-    tank.role = "tank";
-    if (!body.debuffs.some((d) => d.actor_id === tank.id)) {
-      body.debuffs.push({
-        actor_id: tank.id,
-        intervals: [
-          { ability_id: CURSE, mechanic_id: "curse", start_ms: 14_000, end_ms: 30_000, stacks: [{ t_ms: 14_000, n: 1 }] },
-        ],
-      });
-    }
+    body.actors.find((a) => a.name === "Tankyboi")!.role = "tank";
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
 }
@@ -76,7 +64,7 @@ async function useBeside(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await withCurse(page);
+  await withTank(page);
 });
 
 test.describe("raid frames", () => {
@@ -84,7 +72,7 @@ test.describe("raid frames", () => {
     await openReplay(page, `${SYNTH}?t=20000`);
     await page.getByRole("tab", { name: "Raid" }).click();
     const tank = frame(page, "Tankyboi");
-    await expect(tank).toHaveAccessibleName(/^Tankyboi, Tank, \d+% health, Curse, 10\.0 s left$/);
+    await expect(tank).toHaveAccessibleName(/^Tankyboi, Tank, \d+% health, Synth Curse, 10\.0 s left$/);
     await expect(tank.locator("[data-role-icon]")).toHaveAttribute("data-role-icon", "shield");
     await expect(tank.locator(`[data-icon-ability-id="${CURSE}"]`)).toBeVisible();
     await expect(frame(page, "Healz")).toHaveAccessibleName(/no encounter debuffs$/);

@@ -204,7 +204,7 @@ def get_names(
     what to do about it next pull (`mechanic_info`). An encounter or difficulty without an encounter file answers an empty lookup, not an
     error. Cooldown names are ``GET /v1/cooldowns``.
     """
-    enc = load_encounter_view(encounter_id, difficulty, ctx.data.enc_root)
+    enc = load_encounter_view(encounter_id, difficulty, ctx.data.encounter_root_for(encounter_id))
     return EncounterNames(
         encounter_id=encounter_id,
         difficulty=difficulty,

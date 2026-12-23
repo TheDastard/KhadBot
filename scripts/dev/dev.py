@@ -51,6 +51,8 @@ API_HOST = "127.0.0.1"
 API_PORT = 8000
 WEB_PORT = 3000
 WEB_DIR = REPO / "apps" / "web"
+# The synthetic boss's encounter file, so the seeded SYNTH01 pulls have mechanics and windows.
+DEV_ENCOUNTERS = REPO / "tests" / "fixtures" / "encounter" / "encounters"
 DEV_LOGS = REPO / ".khadbot_dev_logs"
 PLACEHOLDER_WCL = {
     "WARCRAFTLOGS_CLIENT_ID": "local-dev-client-id",
@@ -91,6 +93,7 @@ def dev_environment() -> dict[str, str]:
     if not env.get("WARCRAFTLOGS_CLIENT_ID") or not env.get("WARCRAFTLOGS_CLIENT_SECRET"):
         env.update(PLACEHOLDER_WCL)
         print("dev: no WCL credentials in .env; using placeholders (everything but WCL sign-in works)", flush=True)
+    env.setdefault("KHADBOT_DEV_ENCOUNTERS", str(DEV_ENCOUNTERS))
     env["PYTHONUNBUFFERED"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
     return env

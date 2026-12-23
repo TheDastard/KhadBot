@@ -154,6 +154,10 @@ A development switch for the API, the worker and the CLI (`docs/decisions/repo.m
 
 Try it on the dev loop: set `KHADBOT_WCL_REPLAY=tests/fixtures/encounter/wcl` (an absolute path when the process runs elsewhere) for the API and the worker; on the compose stack, uncomment the line in `deploy/stack.env`, whose path is where `deploy/compose.yaml` mounts the recordings read-only in the API and worker containers. Sign in, and ingest `QkVa6GHRK8yfrTbw` with fight 14 (the report lists every fight, but only the recorded ones have pages, so name them). For live watch, add `KHADBOT_WCL_REPLAY_LIVE=H7z1fqDXjRTFnbtg` and a short `KHADBOT_WATCH_POLL_INTERVAL_S`, then watch that report: its four recorded fights arrive one per poll.
 
+### Development encounter files
+
+`KHADBOT_DEV_ENCOUNTERS` names a second encounter root, laid out like `config/encounters`, that the API and the worker read for the encounters it has a file for (`docs/decisions/hosting.md`, HOST-49). `scripts/dev/dev.py` sets it to `tests/fixtures/encounter/encounters`, so the seeded `SYNTH01` pulls have phases, mechanics and windows; their cooldowns stay unknown. `GET /v1/encounters` and the WCL fetch filters never read it. A hosted API or worker whose `KHADBOT_WCL_REDIRECT_URI` is not plain-HTTP localhost refuses to start with it, and any process refuses a file for an encounter `config/encounters` already has.
+
 ### Fake model provider
 
 A development switch (`docs/decisions/repo.md`, REPO-10): `LLM_PROVIDER=fake`, or `LLM_PROVIDER_ANALYST=fake` for one role, answers every model call from a script in `src/khadbot/llm_fake.py`, with no network and no key. Reviews run end to end on the local stack for nothing. Off unless set; the local stack's and CI's environment files are the only places to set it. `main.py api` and `main.py worker` log a warning at start-up naming the roles it answers for, and refuse to start when their `KHADBOT_WCL_REDIRECT_URI` is not plain-HTTP localhost (`docs/decisions/hosting.md`, HOST-20), so a copied environment file can never put scripted reviews on staging or production.

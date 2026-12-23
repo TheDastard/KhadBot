@@ -367,6 +367,9 @@ class EncounterData:
     file or a registry rebuilds them on next use. Registries not passed in are re-checked on every lookup, like encounter files, and
     reparsed only when the file changed (path, modification time and size).
 
+    ``dev_enc_root`` is a second encounter root, for development only (``wiring.dev_encounters``): an encounter it has a
+    file for is read from there, every other from ``enc_root``.
+
     A lookup reads the in-process cache, then ``records_store`` (when given) under the same inputs, then builds
     the records and writes them there. A failed write is logged and does not fail the lookup.
     """
@@ -376,6 +379,7 @@ class EncounterData:
         store: EventStore,
         *,
         enc_root: Path | None = None,
+        dev_enc_root: Path | None = None,
         defensive: CooldownRegistry | None = None,
         offensive: CooldownRegistry | None = None,
         utility: CooldownRegistry | None = None,
@@ -388,6 +392,7 @@ class EncounterData:
     ) -> None:
         self.store = store
         self.enc_root = enc_root
+        self._dev_enc_root = dev_enc_root
         self._defensive = defensive
         self._offensive = offensive
         self._utility = utility
@@ -409,6 +414,12 @@ class EncounterData:
         except ValueError:  # not a pull key, or a code no storage key can hold (storage.InvalidKeyError)
             return None
 
+    def encounter_root_for(self, encounter_id: int) -> Path | None:
+        """The encounter root that holds ``encounter_id``'s file: ``dev_enc_root`` when it has one, else ``enc_root``."""
+        if self._dev_enc_root is not None and any(self._dev_enc_root.glob(f"*/{encounter_id}-*.yaml")):
+            return self._dev_enc_root
+        return self.enc_root
+
     def cooldown_registries(self) -> tuple[CooldownRegistry, CooldownRegistry, CooldownRegistry]:
         """The defensive, offensive and utility cooldown files records are built with (given ones, else ``config/``)."""
         return (
@@ -427,7 +438,7 @@ class EncounterData:
         defensive, offensive, utility = self.cooldown_registries()
         friendly = self.friendly_registry()
         builds = self._cooldown_builds or load_cooldown_builds()
-        enc = load_encounter_view(pull.encounter_id, pull.difficulty, self.enc_root)
+        enc = load_encounter_view(pull.encounter_id, pull.difficulty, self.encounter_root_for(pull.encounter_id))
         fraction = EncounterConfig().cutoff_fraction if self.cutoff_fraction is None else self.cutoff_fraction
         inputs = records_inputs(stored, enc, defensive, offensive, utility, friendly, fraction, builds)
         return _Inputs(enc, defensive, offensive, utility, friendly, builds, fraction, inputs)
@@ -488,7 +499,7 @@ class EncounterData:
             records = build_pull_records(
                 pull_key,
                 self.store,
-                self.enc_root,
+                self.encounter_root_for(pull.encounter_id),
                 defensive,
                 offensive=offensive,
                 utility=utility,

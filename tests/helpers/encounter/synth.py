@@ -14,7 +14,9 @@ GOLDEN = Path(__file__).resolve().parents[2] / "golden"
 SYNTH_DEFENSIVE_COOLDOWN_IDS = [900301, 900311, 900302]  # Link Totem's cast and aura, Guardian
 SYNTH_OFFENSIVE_COOLDOWN_IDS = [902001, 902011, 902002]  # Battle Cry's cast and aura, Fury
 SYNTH_ENEMY_CAST_IDS = {90001: [900101, 900201, 900401, 900501, 900601]}
-SYNTH_ENCOUNTER_FILE = FIXTURES / "encounters" / "synth.yaml"
+SYNTH_ENCOUNTER_RELPATH = "9000-synthetic_citadel/90001-synthetic_boss.yaml"
+SYNTH_ENCOUNTER_ROOT = FIXTURES / "encounters"  # what the dev loop sets KHADBOT_DEV_ENCOUNTERS to
+SYNTH_ENCOUNTER_FILE = SYNTH_ENCOUNTER_ROOT / SYNTH_ENCOUNTER_RELPATH
 SYNTH_DEFENSIVE_COOLDOWNS_FILE = FIXTURES / "registries" / "synth_defensive_cooldowns.yaml"
 SYNTH_OFFENSIVE_COOLDOWNS_FILE = FIXTURES / "registries" / "synth_offensive_cooldowns.yaml"
 # Utility casts come from the unfiltered Casts pages, so the utility file has no filter IDs.
@@ -22,7 +24,6 @@ SYNTH_UTILITY_COOLDOWNS_FILE = FIXTURES / "registries" / "synth_utility_cooldown
 # What each SYNTH01 player's talents and set pieces do to the synthetic cooldowns (fake values; see the file).
 SYNTH_COOLDOWN_BUILDS_FILE = FIXTURES / "registries" / "synth_cooldown_builds.yaml"
 SYNTH_ENCOUNTER_ID = 90001
-SYNTH_ENCOUNTER_RELPATH = "9000-synthetic_citadel/90001-synthetic_boss.yaml"
 
 # ``ingest_report``'s filter arguments that SYNTH01's pages were recorded with: WCL replay answers these and nothing
 # else for it.

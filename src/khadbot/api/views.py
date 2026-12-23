@@ -571,7 +571,9 @@ def cached_findings(ctx: ApiContext, pull: Pull) -> list[CachedFindings]:
     if not stored:
         return []
     events_hash = ctx.data.store.events_hash(pull.pull_key) or ""
-    current_enc = encfile_hash(load_encounter_view(pull.encounter_id, pull.difficulty, ctx.data.enc_root))
+    current_enc = encfile_hash(
+        load_encounter_view(pull.encounter_id, pull.difficulty, ctx.data.encounter_root_for(pull.encounter_id))
+    )
     out = []
     for pf in stored:
         produced = pf.produced_by

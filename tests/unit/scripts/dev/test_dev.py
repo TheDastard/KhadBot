@@ -10,6 +10,7 @@ from __future__ import annotations
 import io
 import json
 import sys
+from pathlib import Path
 
 import pytest
 from helpers.scripts import load_script
@@ -56,6 +57,14 @@ class TestEnvironment:
         monkeypatch.setenv("WARCRAFTLOGS_CLIENT_SECRET", "secret-from-env")
         env = dev.dev_environment()
         assert env["WARCRAFTLOGS_CLIENT_ID"] == "id-from-env"
+
+    def test_the_synthetic_boss_has_its_encounter_file(self, monkeypatch, tmp_path, clean_environment):
+        dev_file = tmp_path / "dev.env"
+        dev_file.write_text("KHADBOT_MODE=hosted\n")
+        monkeypatch.setattr(dev, "DEV_ENV", dev_file)
+        monkeypatch.delenv("KHADBOT_DEV_ENCOUNTERS", raising=False)
+        root = Path(dev.dev_environment()["KHADBOT_DEV_ENCOUNTERS"])
+        assert (root / "9000-synthetic_citadel" / "90001-synthetic_boss.yaml").is_file()
 
     def test_a_missing_dev_file_names_the_example(self, monkeypatch, tmp_path):
         monkeypatch.setattr(dev, "DEV_ENV", tmp_path / "missing.env")

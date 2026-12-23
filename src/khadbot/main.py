@@ -457,14 +457,15 @@ RELOAD_HELP = "Development: restart when a Python or config file changes (needs 
 
 def _check_development_switches() -> None:
     """
-    Stop the API or worker when a development switch is on a real deployment (the fake model provider, WCL replay)
-    or replay's settings can't work; say at start-up when replay answers WCL.
+    Stop the API or worker when a development switch is on a real deployment (the fake model provider, WCL replay,
+    development encounter files) or its settings can't work; say at start-up when one is on.
     """
     from khadbot import wiring
 
     try:
         wiring.check_fake_provider()
         wiring.announce_wcl_replay()
+        wiring.check_dev_encounters()
     except ConfigurationError as exc:
         sys.exit(str(exc))
 

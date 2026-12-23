@@ -16,8 +16,16 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from khadbot.config import AuthConfig, DatabaseConfig, EncounterConfig, WarcraftLogsConfig, WclReplayConfig
+from khadbot.config import (
+    AuthConfig,
+    DatabaseConfig,
+    DevEncountersConfig,
+    EncounterConfig,
+    WarcraftLogsConfig,
+    WclReplayConfig,
+)
 from khadbot.encounter.annotate import AnnotationCache
+from khadbot.encounter.config_files import load_all_encounters
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.findings import FindingsStore, SqliteFindingsStore
 from khadbot.encounter.ingest.fetch import RawPageCache
@@ -76,7 +84,12 @@ def records_store(blobs: BlobStore | None = None) -> RecordsStore:
 def encounter_data(blobs: BlobStore | None = None) -> EncounterData:
     """Event store, annotation cache and records store in one blob store, authored files from ``config/``."""
     blobs = blobs or blob_store()
-    return EncounterData(event_store(blobs), cache=annotation_cache(blobs), records_store=records_store(blobs))
+    return EncounterData(
+        event_store(blobs),
+        dev_enc_root=dev_encounters(),
+        cache=annotation_cache(blobs),
+        records_store=records_store(blobs),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -182,7 +195,8 @@ def report_access() -> ReportAccess | None:
 def is_real_deployment() -> bool:
     """
     Whether this is a hosted deployment that is not on plain-HTTP localhost: the one rule that refuses every
-    development switch which must never reach staging or production (WCL replay, the fake model provider).
+    development switch which must never reach staging or production (WCL replay, the fake model provider, development
+    encounter files).
     """
     return DatabaseConfig().hosted and AuthConfig().cookie_secure
 
@@ -204,6 +218,44 @@ def check_fake_provider() -> None:
             "is not plain-HTTP localhost. LLM_PROVIDER=fake (and LLM_PROVIDER_<ROLE>=fake) is a development switch: "
             "unset it."
         )
+
+
+def dev_encounters() -> Path | None:
+    """
+    The development encounter root (``KHADBOT_DEV_ENCOUNTERS``), or None when it isn't set. ``GET /v1/encounters`` and
+    the WCL fetch filters never read it.
+
+    Raises:
+        ConfigurationError: It is set on a real deployment, whose analysis must read ``config/`` alone.
+    """
+    directory = DevEncountersConfig().directory
+    if not directory:
+        return None
+    if is_real_deployment():
+        raise ConfigurationError(
+            "KHADBOT_DEV_ENCOUNTERS is set on a deployment whose KHADBOT_WCL_REDIRECT_URI is not plain-HTTP localhost. "
+            "Development encounter files are a development switch: unset it."
+        )
+    return Path(directory)
+
+
+def check_dev_encounters() -> None:
+    """
+    Load the development encounter files at start-up and log which there are; nothing when the switch is off.
+
+    Raises:
+        ConfigurationError: A real deployment, a missing directory, a malformed file, or a file for an encounter that
+            ``config/encounters`` has too: a fixture must never stand in for a real boss.
+    """
+    root = dev_encounters()
+    if root is None:
+        return
+    if not root.is_dir():
+        raise ConfigurationError(f"KHADBOT_DEV_ENCOUNTERS is not a directory: {root}")
+    found = load_all_encounters(root)
+    if clash := sorted(found.keys() & load_all_encounters().keys()):
+        raise ConfigurationError(f"KHADBOT_DEV_ENCOUNTERS has files for encounters config/ already has: {clash}")
+    logger.warning("Development encounter files are on: %s", ", ".join(e.name for e in found.values()) or "none")
 
 
 # ---------------------------------------------------------------------------
@@ -244,7 +296,9 @@ __all__ = [
     "annotation_cache",
     "auth_service",
     "blob_store",
+    "check_dev_encounters",
     "check_fake_provider",
+    "dev_encounters",
     "encounter_data",
     "event_store",
     "findings_store",

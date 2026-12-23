@@ -320,7 +320,7 @@ def positions_response(
                 "positions_unavailable",
                 f"Fight {fight} of report {code} was ingested before positions were stored; ingest it again.",
             )
-        enc = load_encounter_view(pull.encounter_id, pull.difficulty, ctx.data.enc_root)
+        enc = load_encounter_view(pull.encounter_id, pull.difficulty, ctx.data.encounter_root_for(pull.encounter_id))
         inputs = [
             RESPONSE_VERSION,
             store.events_hash(pull.pull_key),

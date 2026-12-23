@@ -144,7 +144,7 @@ test.describe("SYNTH01", () => {
     await expect(page.getByRole("tab", { name: "Layers" })).toBeFocused();
     await page.keyboard.press("ArrowRight");
     // A moment's row moves the playhead to it.
-    const row = page.getByTestId("replay-moments").getByRole("button").first();
+    const row = page.getByTestId("replay-moments").getByRole("button").last();
     const at = await row.locator("span").first().textContent();
     await row.focus();
     await page.keyboard.press("Enter");

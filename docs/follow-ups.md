@@ -214,9 +214,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Replay moments** (`apps/web/src/components/replay/`, WEB-62 to WEB-65): under `nearest_carrier` blame the line
   starts at the failed hit's own row, since the marker doesn't carry the occurrence's victim's sample when the victim
   is another player; under a range rule the measured other end isn't in the marker, so no line is drawn; an evidence
-  chip clears `?t` before the replay puts it back, so a chip for the ref already selected briefly reads 0:00;
-  SYNTH01's encounter file isn't in the dev loop's config, so its pulls have no mechanics and the e2e spec adds a
-  cluster and a cast to its timeline response.
+  chip clears `?t` before the replay puts it back, so a chip for the ref already selected briefly reads 0:00.
 - **Phone layouts.** The 390-wide artboards: rail selector, panel as bottom sheet, account sheet, phone sizes,
   phone-width Playwright and axe runs.
 - **Not deployed.** Add the web app as its own service with the deploy pipeline (`NEXT_PUBLIC_API_BASE` per
@@ -262,6 +260,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   `mise run test:integ`. Run them in a
   scheduled job that fetches LFS, or add the smallest real pull to a CI LFS fetch, within the bandwidth budget
   `check.yml` describes.
+- **SYNTH01 has no cooldowns in the dev loop.** The API reads its encounter file (HOST-49) but judges cooldowns by the
+  real registries, so its windows show no defensive used. Serving `tests/fixtures/encounter/registries/` needs a
+  registry per pull in `EncounterData`; the cooldown lanes on the Throughput page will want it for their e2e tests.
 - **Not verified:** a real WCL sign-in through the dev loop; `dev:smoke` in CI.
 
 ## Security (code review, 2026-11)
