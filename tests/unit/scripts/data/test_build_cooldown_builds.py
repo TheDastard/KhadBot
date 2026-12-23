@@ -24,7 +24,7 @@ from helpers.simc.tables import (
     write_tables,
 )
 
-from khadbot.encounter.config_files import load_cooldown_builds, parse_cooldowns
+from khadbot.encounter.config_files import load_cooldown_builds, load_cooldown_specs, parse_cooldowns
 from khadbot.simc import codes
 from khadbot.simc.client_data import load_client_data
 
@@ -145,3 +145,33 @@ def test_summary_counts(tmp_path: Path) -> None:
     data = load_client_data(_tables(tmp_path / "simc"))
     file = script.build_file(data, _registries(), COMMIT)
     assert script.summary(file) == "2 spells (0 not in the data), 2 modifiers: 2 static, 0 proc"
+
+
+def test_specs_file_lists_who_can_have_each_raid_and_external_defensive(tmp_path: Path) -> None:
+    data = load_client_data(_tables(tmp_path / "simc"))
+    entry = {"class": "Warrior", "target": "raid"}
+    defensive = parse_cooldowns(
+        {
+            "category": "defensive",
+            "cooldowns": [
+                {**entry, "spell_id": SHORTER, "name": "One Spec"},
+                {**entry, "spell_id": WALL, "name": "Every Spec"},
+                {**entry, "spell_id": SET_SPELL, "name": "Not A Player Spell"},
+                {**entry, "spell_id": REPLACER, "name": "Another Class", "class": "Mage"},
+                {**entry, "spell_id": OTHER, "name": "Variant Missing", "cast_spell_ids": [CAST]},
+                {**entry, "spell_id": 900099, "name": "Personal", "target": "personal"},
+            ],
+        },
+        "defensive",
+    )
+    file = script.build_specs(data, defensive, COMMIT)
+    assert {s["name"]: s["spec_ids"] for s in file["spells"]} == {
+        "One Spec": [73],
+        "Every Spec": [],
+        "Not A Player Spell": None,
+        "Another Class": None,
+        "Variant Missing": None,
+    }
+    out = tmp_path / "cooldown_specs.yaml"
+    out.write_text(script.specs_header(COMMIT, data.build) + yaml.safe_dump(file, sort_keys=False), encoding="utf-8")
+    assert load_cooldown_specs(out, defensive).by_spell()[SHORTER] == [73]

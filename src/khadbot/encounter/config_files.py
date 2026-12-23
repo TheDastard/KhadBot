@@ -55,6 +55,7 @@ DEFAULT_DEFENSIVE_COOLDOWNS_PATH = _CONFIG_ROOT / "registries" / "defensive_cool
 DEFAULT_OFFENSIVE_COOLDOWNS_PATH = _CONFIG_ROOT / "registries" / "offensive_cooldowns.yaml"
 DEFAULT_UTILITY_COOLDOWNS_PATH = _CONFIG_ROOT / "registries" / "utility_cooldowns.yaml"
 DEFAULT_COOLDOWN_BUILDS_PATH = _CONFIG_ROOT / "registries" / "cooldown_builds.yaml"
+DEFAULT_COOLDOWN_SPECS_PATH = _CONFIG_ROOT / "registries" / "cooldown_specs.yaml"
 DEFAULT_FRIENDLY_DAMAGE_PATH = _CONFIG_ROOT / "registries" / "friendly_damage.yaml"
 DEFAULT_DISPEL_SPELLS_PATH = _CONFIG_ROOT / "registries" / "dispel_spells.yaml"
 DEFAULT_ENCOUNTER_ROOT = _CONFIG_ROOT / "encounters"
@@ -326,6 +327,31 @@ class CooldownBuilds(_Strict):
 
     def get(self, spell_id: int) -> CooldownBuild | None:
         return next((s for s in self.spells if s.spell_id == spell_id), None)
+
+
+class CooldownSpecsEntry(_Strict):
+    """Which specs can have one defensive."""
+
+    spell_id: int
+    name: str
+    class_name: str = Field(alias="class")
+    # Specs that have the spell or can take a talent for it; empty for every spec of the class, None when the game
+    # data doesn't say.
+    spec_ids: list[int] | None
+
+
+class CooldownSpecs(_Strict):
+    """
+    ``config/registries/cooldown_specs.yaml``, generated beside the cooldown builds: who can have each raid and
+    external defensive. No record is built from it, so it is in no hash and changing it leaves reviews current.
+    """
+
+    simc_commit: str
+    wow_build: str
+    spells: list[CooldownSpecsEntry]
+
+    def by_spell(self) -> dict[int, list[int] | None]:
+        return {s.spell_id: s.spec_ids for s in self.spells}
 
 
 # ---------------------------------------------------------------------------
@@ -1217,6 +1243,30 @@ def load_cooldown_builds(
     regs = list(registries) if registries is not None else [load_cooldowns(c) for c in categories]
     key = ("cooldown_builds", path.resolve(), tuple(cooldowns_hash(r) for r in regs))
     return _cached_load(key, path, lambda: parse_cooldown_builds(_read_yaml(path), regs, str(path)))
+
+
+def parse_cooldown_specs(data: object, defensive: CooldownRegistry, label: str = "cooldown specs") -> CooldownSpecs:
+    """Validate the cooldown-specs file; it must hold exactly ``defensive``'s raid and external cooldowns."""
+    try:
+        specs = CooldownSpecs.model_validate(data)
+    except ValidationError as e:
+        raise ConfigurationError(f"Schema validation failed for {label}:\n{e}") from e
+    listed = [s.spell_id for s in specs.spells]
+    expected = {c.spell_id for c in defensive.cooldowns if c.target != "personal"}
+    if len(listed) != len(set(listed)) or set(listed) != expected:
+        off = sorted(set(listed) ^ expected) or sorted({s for s in listed if listed.count(s) > 1})
+        raise ConfigurationError(
+            f"{label}: must list each raid and external defensive once; check {off} and regenerate it"
+        )
+    return specs
+
+
+def load_cooldown_specs(path: Path | None = None, defensive: CooldownRegistry | None = None) -> CooldownSpecs:
+    """The cooldown-specs file, checked against ``defensive`` (each the shipped file unless given)."""
+    path = Path(path) if path else DEFAULT_COOLDOWN_SPECS_PATH
+    registry = defensive or load_cooldowns("defensive")
+    key = ("cooldown_specs", path.resolve(), cooldowns_hash(registry))
+    return _cached_load(key, path, lambda: parse_cooldown_specs(_read_yaml(path), registry, str(path)))
 
 
 def load_friendly_damage(path: Path | None = None) -> FriendlyDamageRegistry:

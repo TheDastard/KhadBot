@@ -259,6 +259,7 @@ class CastSpan(NamedTuple):
     end_ms: int | None  # when the effect ended; None when neither an aura nor the registry says
     recipient: str | None  # the player an external (or a resurrect) was cast on
     reached: int | None = None  # a partial lust's players (``PARTIAL_REACH``), else None
+    caster_id: int | None = None  # who cast it (a pet's owner)
 
 
 def cast_spans(a: Annotated, registries: Sequence[CooldownRegistry], actors: list[Actor]) -> dict[str, CastSpan]:
@@ -305,7 +306,7 @@ def cast_spans(a: Annotated, registries: Sequence[CooldownRegistry], actors: lis
         if c.category == "offensive" and entry.target == "raid" and started:
             n = len({i.target_id for i in started})
             reached = n if n < raid_size * PARTIAL_REACH else None
-        out[c.ref] = CastSpan(entry.target, entry.role, end_ms, recipient, reached)
+        out[c.ref] = CastSpan(entry.target, entry.role, end_ms, recipient, reached, c.source_id)
     return out
 
 

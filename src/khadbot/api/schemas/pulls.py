@@ -207,6 +207,12 @@ class CooldownMarker(BaseModel):
         "players, how many it reached (most of the raid was Sated: a second lust for a battle-rezzed player); null "
         "otherwise. A cast whose buff reached no one is not listed",
     )
+    caster_role: Literal["tank", "healer", "damage"] | None = Field(
+        default=None,
+        description="The caster's role: their specialization's when the pull stored their build; otherwise healer when "
+        "they cast a raid or external defensive in this pull that only healing specializations can have; otherwise "
+        "null, not known",
+    )
 
 
 class WindowMarker(BaseModel):

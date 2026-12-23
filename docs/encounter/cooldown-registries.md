@@ -7,6 +7,7 @@ are in `src/khadbot/encounter/config_files.py`.
 |---|---|---|
 | `config/registries/defensive_cooldowns.yaml`, `offensive_cooldowns.yaml`, `utility_cooldowns.yaml` | A person, from the review files of `scripts/data/build_registries.py` | Which spells are cooldowns, their target, base cooldown and duration; each file's header gives its rules |
 | `config/registries/cooldown_builds.yaml` | `scripts/data/build_cooldown_builds.py`; never edited | For every spell in the three cooldown files: base cooldown and charges, who has it, and every talent, set bonus and class or spec spell that changes it |
+| `config/registries/cooldown_specs.yaml` | The same script and data; never edited | For every raid and external defensive, the specs that can have it |
 
 Both scripts read SimulationCraft's generated client tables, pinned to a SimC commit (DATA-2, DATA-11 in
 [game-data.md](../decisions/game-data.md)); `src/khadbot/simc/fetch.py` downloads them into
@@ -113,3 +114,13 @@ proc modifier.
 - `A_MOD_RECHARGE_TIME_CATEGORY_MASK` and its percent form pick spells by category type mask; how is not read, so
   they are not matched (one player source uses it: Swift Justice).
 - `hasted` reads haste auras only; SimC's spell attributes have no hasted-cooldown flag.
+
+## Cooldown specs
+
+The dashboard's timeline reads `cooldown_specs.yaml` to tell which cooldown casts are healers' when a pull has no
+stored builds (`api/caster_roles.py`, DATA-19). No record is built from it, so it is in no hash and regenerating it
+leaves reviews current.
+
+`spec_ids` lists the specs that have the spell or can take a talent for it: `[]` is every spec of the class, `null`
+means the data doesn't say. Personal cooldowns are left out. The client data gives Celestial Conduit's logged ID to
+Mistweavers alone, but logs show Windwalkers casting it too.

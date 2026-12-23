@@ -747,7 +747,7 @@ export interface paths {
          * @description Phase spans and markers for deaths, mechanic clusters and failures, cooldown uses, damage and burn windows, each
          *     with its ref; the pull's dispels; and raid damage taken and healing per second. Deaths, clusters and failures
          *     carry where they took place when the log recorded it, and failures judged by position the distance the rule
-         *     measured.
+         *     measured. Cooldown uses carry their caster's role when it is known.
          */
         get: operations["get_timeline_v1_reports__code__pulls__fight__timeline_get"];
         put?: never;
@@ -1295,6 +1295,11 @@ export interface components {
         CooldownMarker: {
             /** Caster */
             caster: string;
+            /**
+             * Caster Role
+             * @description The caster's role: their specialization's when the pull stored their build; otherwise healer when they cast a raid or external defensive in this pull that only healing specializations can have; otherwise null, not known
+             */
+            caster_role?: ("tank" | "healer" | "damage") | null;
             /**
              * Category
              * @enum {string}

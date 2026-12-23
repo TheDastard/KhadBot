@@ -63,6 +63,7 @@ from khadbot.api.schemas import API_VERSION, Features, RateLimitedBody
 from khadbot.api.spec_roles import SpecRoles, load_spec_roles
 from khadbot.api.views import ApiContext, ApiError
 from khadbot.config import ApiConfig, AuthConfig, EncounterConfig
+from khadbot.encounter.config_files import load_cooldown_specs
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.findings import FindingsStore
 from khadbot.storage import BlobStore, local_blob_store
@@ -117,9 +118,10 @@ def create_app(
     The game art routes (``api/art.py``) are always mounted. ``boss_art`` is the registry (default
     ``config/registries/boss_art.yaml``) and ``art_files`` the art manifest (default
     ``config/registries/art_files.yaml``), both loaded here so a malformed file stops the app; the images themselves
-    are read from ``blobs``. ``arenas``, the arena backgrounds (default ``config/arenas/``), ``portraits``, the NPC portraits (default ``config/portraits/``), and ``spec_roles``, the
-    specialization registry (default ``config/registries/spec_roles.yaml``) the positions route gives players their
-    roles from, are loaded here too, so a malformed file stops the app.
+    are read from ``blobs``. ``arenas``, the arena backgrounds (default ``config/arenas/``), ``portraits``, the NPC
+    portraits (default ``config/portraits/``), and ``spec_roles``, the specialization registry (default
+    ``config/registries/spec_roles.yaml``) the positions and timeline routes give players their roles from, are loaded
+    here too, as is ``config/registries/cooldown_specs.yaml``, so a malformed file stops the app.
 
     Raises:
         ValueError: ``jobs``, ``reports`` or ``budget`` without ``auth``: only the hosted API has users to own them.
@@ -170,6 +172,7 @@ def create_app(
     app.state.directory = reports
     app.state.art = art
     app.state.spec_roles = spec_roles
+    app.state.cooldown_specs = load_cooldown_specs()
     if budget is not None:
         app.state.budget = budget
     if auth is None:

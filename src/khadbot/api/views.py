@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 import polars as pl
 
+from khadbot.api.caster_roles import caster_roles
 from khadbot.api.schemas import (
     BurnMarker,
     CachedFindings,
@@ -34,6 +35,7 @@ from khadbot.api.schemas import (
     PullTimeline,
     WindowMarker,
 )
+from khadbot.api.spec_roles import SpecRoles
 from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.analysis.dispels import dispels
 from khadbot.encounter.analysis.mechanics import mechanic_clusters, unclustered_failures
@@ -44,6 +46,7 @@ from khadbot.encounter.annotate.placement import PLAYER_POSITION_MAX_AGE_MS, Pos
 from khadbot.encounter.config_files import (
     WCL_DIFFICULTY,
     CooldownRegistry,
+    CooldownSpecs,
     FriendlyDamageRegistry,
     encfile_hash,
     load_encounter_view,
@@ -53,7 +56,7 @@ from khadbot.encounter.evidence import EncounterData, event_row
 from khadbot.encounter.findings import FindingsStore
 from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.ingest.normalize import parse_report_meta
-from khadbot.encounter.models import BurnWindowUse, Pull, PullDigest, make_ref
+from khadbot.encounter.models import BurnWindowUse, PlayerBuild, Pull, PullDigest, make_ref
 from khadbot.encounter.store import empty_positions
 from khadbot.storage import InvalidKeyError
 
@@ -237,13 +240,18 @@ def timeline(
     registries: Sequence[CooldownRegistry],
     friendly: FriendlyDamageRegistry,
     positions: pl.DataFrame | None = None,
+    *,
+    builds: Sequence[PlayerBuild] = (),
+    roles: SpecRoles | None = None,
+    specs: CooldownSpecs | None = None,
 ) -> PullTimeline:
     """
     The pull's markers. Cooldown markers add each cast's target, role, effect end and recipient (``cast_spans``),
     computed here from the annotated frame and the cooldown files the records were built with; so are the
     failures outside clusters, the dispels and the per-second damage taken and healing (``friendly``, the registry
     the records were built with, says which damage is left out). ``positions`` (the pull's position table) places
-    deaths, clusters and failures (``Places``); without it nothing is placed.
+    deaths, clusters and failures (``Places``); without it nothing is placed. ``builds``, ``roles`` and ``specs`` give
+    each cast its caster's role (``caster_roles``).
     """
     key = r.pull.pull_key
     enc = r.enc
@@ -274,6 +282,7 @@ def timeline(
             )
     mechanics.sort(key=lambda m: (m.t_ms, m.mechanic_id))
     spans = cast_spans(r.annotated, registries, r.actors)
+    cast_roles = caster_roles([(c.spell_id, spans[c.ref].caster_id) for c in r.cooldowns], builds, roles, specs)
     refs = {m.mechanic_id: m.ref for m in r.mechanics}
     series = per_second(r.annotated, friendly)
 
@@ -311,6 +320,7 @@ def timeline(
                 end_ms=spans[c.ref].end_ms,
                 recipient=spans[c.ref].recipient,
                 reached=spans[c.ref].reached,
+                caster_role=cast_roles.get(spans[c.ref].caster_id),
             )
             for c in r.cooldowns
         ],

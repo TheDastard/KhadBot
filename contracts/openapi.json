@@ -797,6 +797,23 @@
             "title": "Caster",
             "type": "string"
           },
+          "caster_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tank",
+                  "healer",
+                  "damage"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caster's role: their specialization's when the pull stored their build; otherwise healer when they cast a raid or external defensive in this pull that only healing specializations can have; otherwise null, not known",
+            "title": "Caster Role"
+          },
           "category": {
             "enum": [
               "defensive",
@@ -9219,7 +9236,7 @@
     },
     "/v1/reports/{code}/pulls/{fight}/timeline": {
       "get": {
-        "description": "Phase spans and markers for deaths, mechanic clusters and failures, cooldown uses, damage and burn windows, each\nwith its ref; the pull's dispels; and raid damage taken and healing per second. Deaths, clusters and failures\ncarry where they took place when the log recorded it, and failures judged by position the distance the rule\nmeasured.",
+        "description": "Phase spans and markers for deaths, mechanic clusters and failures, cooldown uses, damage and burn windows, each\nwith its ref; the pull's dispels; and raid damage taken and healing per second. Deaths, clusters and failures\ncarry where they took place when the log recorded it, and failures judged by position the distance the rule\nmeasured. Cooldown uses carry their caster's role when it is known.",
         "operationId": "get_timeline_v1_reports__code__pulls__fight__timeline_get",
         "parameters": [
           {

@@ -114,17 +114,24 @@ def get_digest(code: str, fight: int, ctx: Ctx, full: bool = False) -> PullDiges
     tags=["pulls"],
     dependencies=_GATE,
 )
-def get_timeline(code: str, fight: int, ctx: Ctx) -> PullTimeline:
+def get_timeline(code: str, fight: int, ctx: Ctx, request: Request) -> PullTimeline:
     """
     Phase spans and markers for deaths, mechanic clusters and failures, cooldown uses, damage and burn windows, each
     with its ref; the pull's dispels; and raid damage taken and healing per second. Deaths, clusters and failures
     carry where they took place when the log recorded it, and failures judged by position the distance the rule
-    measured.
+    measured. Cooldown uses carry their caster's role when it is known.
     """
     with ctx.lock:
         r = ctx.records(code, fight)
-        positions = ctx.data.store.positions(r.pull.pull_key)
-        return timeline(r, ctx.data.cooldown_registries(), ctx.data.friendly_registry(), positions)
+        return timeline(
+            r,
+            ctx.data.cooldown_registries(),
+            ctx.data.friendly_registry(),
+            ctx.data.store.positions(r.pull.pull_key),
+            builds=ctx.data.store.builds(r.pull.pull_key) or (),
+            roles=getattr(request.app.state, "spec_roles", None),
+            specs=getattr(request.app.state, "cooldown_specs", None),
+        )
 
 
 @router.get(

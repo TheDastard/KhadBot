@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import os
+from typing import Any, ClassVar
 
 import pytest
 import yaml
@@ -40,6 +41,7 @@ from khadbot.encounter.config_files import (
     friendly_damage_hash,
     load_all_encounters,
     load_cooldown_builds,
+    load_cooldown_specs,
     load_cooldowns,
     load_dispel_spells,
     load_encounter,
@@ -47,6 +49,7 @@ from khadbot.encounter.config_files import (
     load_encounter_view,
     load_friendly_damage,
     parse_cooldown_builds,
+    parse_cooldown_specs,
     parse_cooldowns,
     parse_dispel_spells,
     parse_encounter,
@@ -1401,6 +1404,35 @@ def _builds(**entry: object) -> dict[str, object]:
         **entry,
     }
     return {"simc_commit": "c" * 40, "wow_build": "12.1.7.71401", "spells": [row]}
+
+
+class TestCooldownSpecs:
+    ENTRY: ClassVar[dict[str, Any]] = {"spell_id": 1, "name": "Wall", "class": "Warrior", "spec_ids": [73]}
+
+    @pytest.fixture
+    def defensive(self):
+        wall = {"spell_id": 1, "name": "Wall", "class": "Warrior", "target": "raid"}
+        own = {"spell_id": 2, "name": "Own", "class": "Warrior", "target": "personal"}
+        return parse_cooldowns({"category": "defensive", "cooldowns": [wall, own]}, "defensive")
+
+    def _file(self, *spells):
+        return {"simc_commit": "c" * 40, "wow_build": "12.1.7.71401", "spells": list(spells)}
+
+    def test_default_file_comes_from_the_same_data_as_the_builds(self):
+        specs, builds = load_cooldown_specs(), load_cooldown_builds()
+        assert (specs.simc_commit, specs.wow_build) == (builds.simc_commit, builds.wow_build)
+
+    def test_specs_by_spell(self, defensive):
+        assert parse_cooldown_specs(self._file(self.ENTRY), defensive).by_spell() == {1: [73]}
+
+    @pytest.mark.parametrize("ids", [[], [1, 1], [1, 2], [3]])
+    def test_the_file_lists_each_raid_and_external_defensive_once(self, defensive, ids):
+        with pytest.raises(ConfigurationError, match="must list each raid and external defensive once"):
+            parse_cooldown_specs(self._file(*({**self.ENTRY, "spell_id": i} for i in ids)), defensive)
+
+    def test_a_bad_entry_fails(self, defensive):
+        with pytest.raises(ConfigurationError, match="Schema validation failed"):
+            parse_cooldown_specs(self._file({"spell_id": 1}), defensive)
 
 
 class TestCooldownBuilds:
