@@ -19,8 +19,10 @@ one rule, as `failure: {rule: <name>, ...}`; the names and parameters are valida
   rules, the occurrence's first hit) falls in one of those phases' spans; every other row is judged as before.
   Phase detection runs before the failure rules, and each ID must be a phase of the same difficulty.
 - **Aura spans**, used by the aura rules: an aura is active from its apply (or a refresh or stack with nothing
-  open) to the matching remove, both ends inclusive, or to the pull end; a remove with nothing before it counts
-  from the pull start.
+  open) to the matching remove, both ends inclusive, or to the pull end. A remove with nothing open counts from the
+  pull start when it is the first row of that aura on that player; a later one is a repeat (the log carries some
+  removes twice) or an apply the log left out, and counts for nothing. `aura_removed_by` counts a removal carried
+  twice at one time once.
 
 ## Damage taken
 

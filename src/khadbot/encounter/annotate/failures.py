@@ -92,20 +92,26 @@ def _aura_spans(frame: pl.DataFrame, aura_ids: list[int], duration_ms: int) -> d
     """
     Friendly target -> ``(start_ms, end_ms)`` spans during which it carried any of ``aura_ids``, both ends
     inclusive. A span opens on an apply (or a refresh or stack row with no open span) and closes on the
-    matching remove; one never removed lasts to the pull end, and a remove with no apply before it opens at
-    the pull start.
+    matching remove; one never removed lasts to the pull end. A remove with nothing open starts at the pull
+    start when it is the first row of that aura on that target (the aura was up before the pull). Later, it is
+    a repeated row (the log carries some removes twice) or an apply the log left out, and adds nothing, as
+    ``annotate/burns.aura_spans`` does.
     """
     auras = frame.filter(
         type_is(*_AURA_OPEN, *_AURA_CLOSE) & pl.col("target_friendly") & pl.col("ability_id").is_in(aura_ids)
     ).sort("seq")
     open_since: dict[tuple[int, int], int] = {}
+    seen: set[tuple[int, int]] = set()
     spans: dict[int, list[tuple[int, int]]] = {}
     for t, typ, target, ability in auras.select("t_ms", pl.col("type").cast(pl.Utf8), "target_id", "ability_id").rows():
         key = (target, ability)
         if typ in _AURA_OPEN:
             open_since.setdefault(key, t)
-        else:
-            spans.setdefault(target, []).append((open_since.pop(key, 0), t))
+        elif key in open_since:
+            spans.setdefault(target, []).append((open_since.pop(key), t))
+        elif key not in seen:
+            spans.setdefault(target, []).append((0, t))
+        seen.add(key)
     for (target, _), t in open_since.items():
         spans.setdefault(target, []).append((t, duration_ms))
     return spans
@@ -417,7 +423,12 @@ def _rule_failures(
         # remove row is the failure; it is in no cluster.
         assert rule.ability_ids is not None  # enforced by FailureRule
         w = AURA_REMOVED_BY_MS
-        removals = rows.filter(type_is(*_AURA_CLOSE) & pl.col("target_friendly"))
+        # The log carries some removes twice; a repeat at the same time is the same removal.
+        removals = (
+            rows.filter(type_is(*_AURA_CLOSE) & pl.col("target_friendly"))
+            .sort("seq")
+            .unique(["t_ms", "target_id", "target_instance", "ability_id"], keep="first", maintain_order=True)
+        )
         broken_at = _times_by_target(
             frame.filter(
                 type_is("damage", *_AURA_OPEN)

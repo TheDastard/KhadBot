@@ -442,8 +442,9 @@ def test_records_rebuild_when_a_version_or_the_cutoff_fraction_changes(synth_ing
 def test_placement_samples_change_the_annotation_sidecar_and_the_findings_key(
     synth_ingested, synth_enc_root, tmp_path, monkeypatch
 ):
-    # Annotation keeps the samples its position rules measured from (range_x, blame_x and their kin) since version
-    # 13. An annotation cached by version 12, and findings keyed on it, must both miss.
+    # Annotation keeps the samples its position rules measured from (range_x, blame_x and their kin), and version 14
+    # reads a removal with nothing open differently. An annotation cached by version 13, and findings keyed on it, must
+    # both miss.
     import hashlib
 
     from khadbot.encounter import digest as digest_mod
@@ -452,7 +453,7 @@ def test_placement_samples_change_the_annotation_sidecar_and_the_findings_key(
     from khadbot.encounter.annotate import cache as cache_mod
     from khadbot.encounter.annotate.frame import ANNOTATION_COLUMNS, ANNOTATION_VERSION
 
-    assert ANNOTATION_VERSION == 13
+    assert ANNOTATION_VERSION == 14
     assert {"range_x", "range_y", "range_map_id", "range_pos_age_ms", "blame_x", "blame_y", "blame_map_id"} <= set(
         ANNOTATION_COLUMNS
     )
@@ -468,8 +469,8 @@ def test_placement_samples_change_the_annotation_sidecar_and_the_findings_key(
         return pull_cache_key(data, "SYNTH01:1", model_id="m", version="v", depth="standard")
 
     with monkeypatch.context() as m:
-        m.setattr(cache_mod, "ANNOTATION_VERSION", 12)
-        m.setattr(digest_mod, "ANNOTATION_VERSION", 12)
+        m.setattr(cache_mod, "ANNOTATION_VERSION", 13)
+        m.setattr(digest_mod, "ANNOTATION_VERSION", 13)
         before = EncounterData(synth_ingested, enc_root=synth_enc_root, cache=cache)
         before.records("SYNTH01:1")
         old_sidecar, old_key = sidecar(), key(before)
@@ -477,7 +478,7 @@ def test_placement_samples_change_the_annotation_sidecar_and_the_findings_key(
     after = EncounterData(synth_ingested, enc_root=synth_enc_root, cache=cache)
     assert "range_x" in after.records("SYNTH01:1").annotated.frame.columns
     new_sidecar, new_key = sidecar(), key(after)
-    assert b'"annotation_version":12' in old_sidecar and b'"annotation_version":13' in new_sidecar
+    assert b'"annotation_version":13' in old_sidecar and b'"annotation_version":14' in new_sidecar
     assert hashlib.sha256(old_sidecar).hexdigest() != hashlib.sha256(new_sidecar).hexdigest()
     assert old_key != new_key
 

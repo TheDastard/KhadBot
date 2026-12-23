@@ -423,6 +423,39 @@ def test_hit_while_aura_remove_without_apply_counts_from_pull_start():
     assert hit_while([hit(1_000, 1), _held(2_000, "removedebuff", 1)]) == [(0, 1)]
 
 
+def _copy(row):
+    """The same removal as the Healing data carries it."""
+    return {**row, "data_type": "Healing"}
+
+
+@pytest.mark.parametrize("copy_first", [False, True])
+def test_a_removal_the_log_carries_twice_closes_one_aura(copy_first):
+    gone = {**_held(2_000, "removedebuff", 1), "data_type": "Debuffs"}
+    pair = [_copy(gone), gone] if copy_first else [gone, _copy(gone)]
+    rows = [hit(500, 1), _held(1_000, "applydebuff", 1), *pair, hit(5_000, 1)]
+    assert hit_while(rows) == []  # carried from 1,000 to 2,000 only, not from the pull's start
+    assert hit_without(rows) == [(0, 1), (4, 1)]
+
+
+@pytest.mark.parametrize("copy_first", [False, True])
+def test_an_aura_up_before_the_pull_still_counts_when_its_removal_is_carried_twice(copy_first):
+    gone = {**_held(2_000, "removedebuff", 1), "data_type": "Debuffs"}
+    pair = [_copy(gone), gone] if copy_first else [gone, _copy(gone)]
+    rows = [hit(500, 1), *pair, hit(5_000, 1)]
+    assert hit_while(rows) == [(0, 1)]
+    assert hit_without(rows) == [(3, 1)]
+
+
+def test_a_later_removal_without_an_apply_adds_nothing():
+    rows = [
+        _held(1_000, "applydebuff", 1),
+        _held(2_000, "removedebuff", 1),
+        hit(5_000, 1),
+        _held(8_000, "removedebuff", 1),  # the log left the apply out: not up since the pull began
+    ]
+    assert hit_while(rows) == []
+
+
 def test_hit_while_aura_ignores_other_auras_and_players():
     rows = [
         _held(0, "applydebuff", 1, ability=778),  # a different aura
@@ -590,6 +623,12 @@ def test_aura_removed_by_charges_the_player_who_lost_the_aura():
     assert blamed(a) == [(4, 1), (7, 2)]
     # The remove rows are not hits, so the failures belong to no cluster.
     assert a.frame.filter(pl.col("is_failure"))["cluster_id"].to_list() == [None, None]
+
+
+def test_aura_removed_by_counts_a_removal_the_log_carries_twice_once():
+    gone = _row(5_000, "removedebuff", 1, SHELL)
+    rows = [gone, {**gone, "data_type": "Healing"}, _row(5_030, "damage", 1, BREAKER)]
+    assert blamed(removed_by(rows)) == [(0, 1)]
 
 
 def test_aura_removed_by_window_edges():

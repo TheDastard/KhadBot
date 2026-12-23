@@ -80,7 +80,7 @@ ANNOTATION_COLUMNS: dict[str, pl.DataType] = {
 }
 
 # Bump when annotation columns or failure rules change, so cached frames are rebuilt.
-ANNOTATION_VERSION = 13
+ANNOTATION_VERSION = 14
 
 
 class Annotated:
