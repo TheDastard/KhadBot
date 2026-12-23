@@ -227,3 +227,6 @@ The measurements behind this are in `docs/wcl/positions.md`.
   ability IDs never leave the fixtures without that data type.
 - Offline ingest of SYNTH01 through the CLI misses the cache: the CLI derives filters from `config/` while SYNTH01
   was recorded with synthetic IDs. Tests pass them explicitly.
+- Tests of a whole night read the example night, 17 pulls of one Mythic Vashnik night reduced to records, occurrences
+  and health lows in plain git ([README](../../tests/fixtures/encounter/example_night/README.md)). An encounter-file
+  or registry edit doesn't reach it until `scripts/data/build_example_night.py` runs again.

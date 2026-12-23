@@ -85,6 +85,7 @@ tags:
           - scripts/data/record_wcl_fixture.py
           - tests/unit/scripts/data/test_record_wcl_fixture.py
           - scripts/data/build_fixture_data.py
+          - scripts/data/build_example_night.py
       eval:
         description: Golden-question eval harness for the analyst
         paths:

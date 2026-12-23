@@ -1,0 +1,230 @@
+"""
+scripts/data/build_example_night.py
+
+Build the example night, the small plain-git copy of one real progression night that tests read
+(``tests/fixtures/encounter/example_night/``), from the pulls stored in a local data directory. No network.
+
+    uv run python scripts/data/build_example_night.py --data-dir .khadbot_data
+
+It reads only the events, positions, actors and builds under ``<data-dir>/events`` and writes nothing there: the
+records are rebuilt with the code and ``config/`` of this checkout, never taken from the stored ``records/`` blobs. Run
+it again when the records' format changes (``RECORDS_VERSION``) or an encounter file or registry edit should reach the
+copy. The report and its fights are fixed here; no other report's data may go into the folder.
+
+A player's role comes from the spec in their stored build. Without builds it comes from the log: a tank took at least
+a tenth of the boss's melee swings over the night, a healer did at least a tenth of the healing on others, over the
+night or in the pull (which catches a healer who came late or changed spec).
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import orjson
+import polars as pl
+
+from khadbot.api.spec_roles import load_spec_roles
+from khadbot.encounter.analysis.mechanics import mechanic_clusters, unclustered_failures
+from khadbot.encounter.annotate import type_is
+from khadbot.encounter.digest import PullRecords, build_pull_records
+from khadbot.encounter.records_store import StoredRecords
+from khadbot.encounter.store import ParquetEventStore
+from khadbot.storage import atomic_write, local_blob_store
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tests"))  # the files' models live with their loader
+
+from helpers.encounter.example_night import (  # noqa: E402
+    CLUSTER_FIELDS,
+    EXAMPLE_NIGHT_CODE,
+    EXAMPLE_NIGHT_DIR,
+    NightFailure,
+    NightHealth,
+    NightLife,
+    NightOccurrences,
+    NightPlayer,
+    NightPull,
+    pull_path,
+)
+
+FIGHTS = (1, 2, 6, 7, 9, 11, 16, 18, 21, 22, 23, 24, 26, 27, 28, 29, 30)
+ROLE_SHARE = 0.1
+
+# ---------------------------------------------------------------------------
+# Roles
+# ---------------------------------------------------------------------------
+
+
+def boss_swings(r: PullRecords) -> Counter[int]:
+    """How many of the boss's melee swings each player took (the Threat stream has one cast row per swing)."""
+    bosses = [x.actor_id for x in r.actors if x.kind == "boss"]
+    rows = r.annotated.frame.filter(
+        (pl.col("data_type").cast(pl.Utf8) == "Threat")
+        & type_is("cast")
+        & pl.col("source_id").is_in(bosses)
+        & pl.col("target_id").is_in(r.pull.friendly_player_ids)
+    )
+    return Counter(rows["target_id"].to_list())
+
+
+def healing_on_others(r: PullRecords) -> Counter[int]:
+    """Each player's healing on anyone but themselves."""
+    rows = r.annotated.frame.filter(
+        type_is("heal")
+        & pl.col("source_id").is_in(r.pull.friendly_player_ids)
+        & (pl.col("source_id") != pl.col("target_id"))
+    )
+    return Counter(dict(rows.group_by("source_id").agg(pl.col("amount").fill_null(0).sum()).rows()))
+
+
+def top_shares(counts: Counter[int]) -> set[int]:
+    """Who has at least ``ROLE_SHARE`` of the total."""
+    return {i for i, n in counts.items() if n >= ROLE_SHARE * counts.total() > 0}
+
+
+def players(r: PullRecords, specs: dict[int, int], tanks: set[int], healers: set[int]) -> list[NightPlayer]:
+    """The pull's players. ``tanks`` and ``healers`` are the log's answer for those without a stored build."""
+    actors = {x.actor_id: x for x in r.actors}
+    registry = load_spec_roles()
+    out = []
+    for i in sorted(r.pull.friendly_player_ids):
+        role = registry.role(specs.get(i))
+        by_log = "tank" if i in tanks else "healer" if i in healers else "damage"
+        out.append(
+            NightPlayer(
+                actor_id=i,
+                name=actors[i].name,
+                class_name=actors[i].sub_type,
+                role=role or by_log,
+                role_source="build" if role else "log",
+            )
+        )
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Health and lives
+# ---------------------------------------------------------------------------
+
+
+def health(r: PullRecords) -> list[NightHealth]:
+    """Each player's lowest reading per second."""
+    rows = (
+        r.annotated.frame.filter(
+            type_is("damage", "heal")
+            & pl.col("target_id").is_in(r.pull.friendly_player_ids)
+            & pl.col("hp_pct").is_not_null()
+        )
+        .group_by("target_id", pl.col("t_ms") // 1000)
+        .agg(pl.col("hp_pct").min())
+    )
+    seconds = r.pull.duration_ms // 1000 + 1
+    lows: dict[int, list[float | None]] = {i: [None] * seconds for i in sorted(r.pull.friendly_player_ids)}
+    for actor_id, second, low in rows.rows():
+        lows[actor_id][second] = round(low, 1)
+    return [NightHealth(actor_id=i, low_pct=low) for i, low in lows.items()]
+
+
+def lives(r: PullRecords) -> list[NightLife]:
+    ids = r.pull.friendly_player_ids
+    frame = r.annotated.frame.sort("seq")
+    resurrected: dict[int, list[int]] = defaultdict(list)
+    acted: dict[int, list[int]] = defaultdict(list)
+    for t, i in frame.filter(type_is("resurrect") & pl.col("target_id").is_in(ids)).select("t_ms", "target_id").rows():
+        resurrected[i].append(t)
+    casts = frame.filter(type_is("cast", "begincast") & pl.col("source_id").is_in(ids))
+    for t, i in casts.select("t_ms", "source_id").rows():
+        acted[i].append(t)
+
+    def after(times: list[int], t_ms: int) -> int | None:
+        return min((t for t in times if t > t_ms), default=None)
+
+    return [
+        NightLife(
+            actor_id=d.actor_id,
+            died_ms=d.t_ms,
+            resurrected_ms=after(resurrected[d.actor_id], d.t_ms),
+            acted_ms=after(acted[d.actor_id], d.t_ms),
+        )
+        for d in r.deaths
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Occurrences
+# ---------------------------------------------------------------------------
+
+
+def occurrences(r: PullRecords) -> list[NightOccurrences]:
+    """Every authored mechanic's clusters of hits, as compact rows."""
+    out = []
+    for m in r.enc.mechanics if r.enc else []:
+        clusters = mechanic_clusters(r.annotated, m.id, r.actors)
+        if any(c.blame_state for c in clusters):
+            raise SystemExit(f"{m.id} blames a player per cluster, which CLUSTER_FIELDS leaves out; add the fields")
+        rows = []
+        for c in clusters:
+            first, *rest = (getattr(c, name) for name in CLUSTER_FIELDS)
+            rows.append((first, int(c.event_ref.rsplit(":", 1)[1]), *rest))
+        if rows:
+            out.append(NightOccurrences(mechanic_id=m.id, rows=rows))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Build
+# ---------------------------------------------------------------------------
+
+
+def build(data_dir: Path) -> list[NightPull]:
+    """
+    Every pull of the night, from the events stored under ``data_dir``.
+
+    Raises:
+        SystemExit: when a fight is not stored there.
+    """
+    store = ParquetEventStore(local_blob_store(data_dir))
+    stored = store.stored_pulls(EXAMPLE_NIGHT_CODE)
+    if missing := [f for f in FIGHTS if f not in stored]:
+        raise SystemExit(f"{data_dir} has no stored events for {EXAMPLE_NIGHT_CODE} fights {missing}; nothing written")
+    night = [build_pull_records(f"{EXAMPLE_NIGHT_CODE}:{f}", store) for f in FIGHTS]
+    healing = [healing_on_others(r) for r in night]
+    tanks = top_shares(sum((boss_swings(r) for r in night), Counter()))
+    healers = top_shares(sum(healing, Counter()))
+    out = []
+    for r, healed in zip(night, healing, strict=True):
+        builds = store.builds(r.pull.pull_key) or []
+        out.append(
+            NightPull(
+                pull=r.pull,
+                players=players(
+                    r, {b.actor_id: b.spec_id for b in builds if b.spec_id}, tanks, healers | top_shares(healed)
+                ),
+                records=StoredRecords.of(r),
+                occurrences=occurrences(r),
+                failures=[NightFailure(**f._asdict()) for f in unclustered_failures(r.annotated, r.actors)],
+                lives=lives(r),
+                health=health(r),
+            )
+        )
+    return out
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--data-dir", type=Path, required=True, help="local data directory; only read")
+    parser.add_argument("--out", type=Path, default=EXAMPLE_NIGHT_DIR, help="folder to write (default: the fixture)")
+    args = parser.parse_args()
+    total = 0
+    for pull in build(args.data_dir):
+        data = orjson.dumps(pull.model_dump(mode="json"), option=orjson.OPT_APPEND_NEWLINE)
+        atomic_write(pull_path(pull.pull.fight_id, args.out), data)
+        total += len(data)
+    print(f"{len(FIGHTS)} pulls, {total:,} bytes in {args.out}")
+
+
+if __name__ == "__main__":
+    main()
