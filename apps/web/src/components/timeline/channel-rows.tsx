@@ -12,8 +12,8 @@
 //
 // The damage taken vs healing channel (`series`, channel-series.tsx) draws a plot rather than markers; its label reads
 // out both lines at the crosshair's second (`CrosshairSeriesLabel`, given the chart's crosshair store; the peak while
-// it is hidden). The Dispels channel (channel-dispels.tsx) is a packed cast lane. Healer cooldowns (channel-healers.tsx) has a
-// lane per healer and spell; beside it the Raid defensives label says "Other". The Mechanics channel
+// it is hidden). The Dispels channel (channel-dispels.tsx) is a packed cast lane. Healer cooldowns (channel-healers.tsx)
+// has a lane per healer and spell; beside it the Raid defensives label says "Other". The Mechanics channel
 // (channel-mechanics.tsx) gets its layout and folds (`mechanicsView`, built by the chart from mechanics-channel.ts).
 
 "use client";
@@ -92,6 +92,7 @@ export function ChannelLabel({
   offensiveByCaster,
   mechanicsView,
   crosshair,
+  fixed,
 }: {
   row: ChannelRow;
   model: TimelineModel;
@@ -101,15 +102,17 @@ export function ChannelLabel({
   mechanicsView?: MechanicsView;
   /** The chart's crosshair, which the series label reads out at. */
   crosshair?: CrosshairStore;
+  /** Whether the chart has no zoom to show what its rows can't hold. */
+  fixed?: boolean;
 }) {
   if (row.kind === "mechanics") return mechanicsView ? <MechanicsLabel view={mechanicsView} mechanics={mechanics} /> : null;
   if (row.kind === "strip") return <OffensiveLabel model={model} code={code} byCaster={offensiveByCaster} />;
   if (row.kind === "series")
     return crosshair ? <CrosshairSeriesLabel model={model} crosshair={crosshair} /> : <SeriesLabel model={model} />;
-  if (row.kind === "dispels") return <DispelsLabel model={model} />;
+  if (row.kind === "dispels") return <DispelsLabel model={model} fixed={fixed} />;
   if (row.kind === "healers") return <HealerLabels lanes={model.healers} code={code} />;
   const lane = castChannel(row.id);
-  const more = lane ? moreText(model.lanes[lane].hidden) : null;
+  const more = lane ? moreText(model.lanes[lane].hidden, fixed) : null;
   return (
     <span className="flex h-full min-w-0 flex-col justify-center text-xs">
       <span className={cn("truncate", STRONG.has(row.id) ? "font-medium text-ink" : "text-mut")}>

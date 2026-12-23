@@ -104,8 +104,8 @@ const DispelButton = memo(function DispelButton({
 });
 
 /** The channel's label: its name, and "+N more · zoom in" when its rows can't hold every dispel. */
-export function DispelsLabel({ model }: { model: TimelineModel }) {
-  const more = moreText(model.dispelHidden);
+export function DispelsLabel({ model, fixed }: { model: TimelineModel; fixed?: boolean }) {
+  const more = moreText(model.dispelHidden, fixed);
   return (
     <span className="flex h-full min-w-0 flex-col justify-center text-xs">
       <span className="truncate text-mut">{CHANNEL_BY_ID.dispels.name}</span>

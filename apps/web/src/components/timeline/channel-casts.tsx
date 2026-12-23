@@ -65,9 +65,9 @@ export const CastLaneMarkers = memo(function CastLaneMarkers({
   );
 });
 
-/** "+3 more · zoom in": the casts a lane's rows can't hold at this zoom. */
-export function moreText(hidden: number): string | null {
-  return hidden > 0 ? `+${hidden} more · zoom in` : null;
+/** "+3 more · zoom in": the casts a lane's rows can't hold at this zoom; `fixed`: on a chart that has none. */
+export function moreText(hidden: number, fixed = false): string | null {
+  return hidden > 0 ? `+${hidden} more ${fixed ? "in the timeline" : "· zoom in"}` : null;
 }
 
 /** A raid buff's button: the spell's name over the band's span (and, for a partial lust, how many it reached). */

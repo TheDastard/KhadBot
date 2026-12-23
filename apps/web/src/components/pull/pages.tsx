@@ -1,6 +1,7 @@
 // apps/web/src/components/pull/pages.tsx
 //
-// The pages of a pull, one per tab, each a composition of sections: Summary (findings), Deaths, Mechanics, Throughput (damage windows, cooldown uses, aggro) and Replay (the replay and the
+// The pages of a pull, one per tab, each a composition of sections: Summary (findings), Deaths, Mechanics, Throughput
+// (a slice of the timeline on damage taken, damage windows, cooldown uses, aggro) and Replay (the replay and the
 // timeline with its zoomed events, in the reader's layout: components/replay/layout.tsx). Each reads the pull from its
 // frame (`usePull`).
 
@@ -12,12 +13,14 @@ import { ReplayAndTimeline } from "@/components/replay/layout";
 import { useEffectiveLayout } from "@/components/replay/layout-state";
 import { ReplayView } from "@/components/replay/replay-view";
 import { PullTimeline } from "@/components/timeline/pull-timeline";
+import { TimelineSlice } from "@/components/timeline/slice";
 
 import { LayoutSwitch } from "./layout-switch";
 import { usePull } from "./pull-context";
 import { usePullFindings } from "./queries";
 import { CooldownsSection, DeathsSection, MechanicsSection, WindowsSection } from "./sections";
 import { AggroSection, FindingsSection } from "./sections-more";
+import { SectionCard } from "./section-card";
 import { SubjectPage } from "./subject";
 
 export function SummaryPage() {
@@ -50,10 +53,16 @@ export function MechanicsPage({ subject }: { subject: string | null }) {
   );
 }
 
+/** The damage the raid took, and what healed and shielded it. */
+const DAMAGE_TAKEN = ["taken-vs-healing", "damage-windows", "healer-cooldowns", "raid-defensives"] as const;
+
 export function ThroughputPage() {
   const pull = usePull();
   return (
     <>
+      <SectionCard title="Damage taken" testId="section-damage-taken">
+        <TimelineSlice code={pull.code} fight={pull.fight} label="Damage taken" rows={DAMAGE_TAKEN} preset="survival" />
+      </SectionCard>
       <WindowsSection {...pull} />
       <CooldownsSection {...pull} />
       <AggroSection code={pull.code} digest={pull.digest} />

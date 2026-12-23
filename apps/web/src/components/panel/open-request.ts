@@ -4,7 +4,8 @@
 //
 //   openMoment(moment)       a time was pressed (components/shared/time-link.tsx): the window opens on Replay at that
 //                            moment, movable, and the page's playhead moves there once. On the Replay tab it moves the
-//                            page's replay instead and selects the record quietly;
+//                            page's replay instead and selects the record quietly. A marker of a fixed timeline
+//                            slice (components/timeline/slice.tsx) opens it too;
 //   openEvidence(ref, c, f)  opens the window on the record, as the inspector unless asked otherwise;
 //   selectQuietly(ref, c, f) sets `?ref` (and `?c` or `?f`); the window stays closed for that ref, unless it is already
 //                            open, when it simply shows the new ref. The replay selects this way (WEB-63);
@@ -43,6 +44,8 @@ let asked: string | null = null;
 const listeners = new Set<() => void>();
 
 const FRAME = "[data-detail-window]";
+/** Where a marker is a time, not a chip: it calls `openMoment` itself (components/timeline/slice-chart.tsx). */
+const TIMES = "[data-slot='timeline-slice']";
 
 function notify() {
   listeners.forEach((l) => l());
@@ -239,7 +242,7 @@ export function watchPresses(): () => void {
   // On the window, after every handler has run: the URL already names what was pressed.
   const onPressed = (event: MouseEvent) => {
     const plain = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
-    if (plain && pressed?.matches("a[data-ref], [data-marker]")) {
+    if (plain && pressed?.matches("a[data-ref], [data-marker]") && !pressed.closest(TIMES)) {
       const { ref } = urlPlace();
       // A chip for another pull is still on its way there.
       if (ref !== null && (pressed.dataset.ref ?? ref) === ref) {

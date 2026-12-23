@@ -2,8 +2,8 @@
 //
 // What every marker button shares, whichever channel draws it: the props (`MarkerProps`: the marker, its top within
 // its row, the percentage scale, the shared actions), the roving tabindex, name, selection and handlers
-// (`useMarkerButton`), the rings, and the cast button used by every cast row (raid defensives, healer cooldowns, externals, raid buffs,
-// utility, offensives per caster, personals): its spell's icon from `GET /v1/art/spells` (the initials without one, or
+// (`useMarkerButton`), the rings, and the cast button used by every cast row (raid defensives, healer cooldowns,
+// externals, raid buffs, utility, offensives per caster, personals): its spell's icon from `GET /v1/art/spells` (the initials without one, or
 // when it fails to load), a tail as long as the effect lasted, and a text after it when given.
 
 "use client";
@@ -48,7 +48,10 @@ export function useMarkerButton(m: Marker, actions: MarkerActions, lane: Marker[
       type: "button" as const,
       tabIndex: flags & TABBABLE ? 0 : -1,
       "aria-label": m.label,
-      "aria-pressed": selected,
+      // One that opens a window is no toggle: the ringed one is the page's own subject.
+      ...(actions.opensWindow
+        ? { "aria-haspopup": "dialog" as const, "aria-current": selected || undefined }
+        : { "aria-pressed": selected }),
       "data-marker": m.id,
       "data-lane": lane,
       "data-dim": "",

@@ -41,8 +41,9 @@ export const MarkerLayer = memo(function MarkerLayer({
   /** Cooldown spell icon URLs by spell ID (`GET /v1/art/spells`); undefined until read. */
   icons: Record<string, string> | undefined;
   offensiveByCaster: boolean;
-  mechanicsView: MechanicsView;
-  wipe: WipeToggle;
+  /** What the Mechanics channel and the wipe's fold need; without them neither is drawn. */
+  mechanicsView?: MechanicsView;
+  wipe?: WipeToggle;
 }) {
   return (
     <>
@@ -121,6 +122,7 @@ export const RowLabels = memo(function RowLabels({
   mechanics,
   mechanicsView,
   crosshair,
+  fixed,
 }: {
   layout: ChartLayout;
   rows: readonly DrawnRow[];
@@ -129,8 +131,10 @@ export const RowLabels = memo(function RowLabels({
   offensiveByCaster: boolean;
   personalPlayers: readonly string[];
   mechanics?: (id: string) => MechanicFacts;
-  mechanicsView: MechanicsView;
+  mechanicsView?: MechanicsView;
   crosshair: CrosshairStore;
+  /** The chart has no zoom (slice.tsx): casts its rows can't hold are in the timeline. */
+  fixed?: boolean;
 }) {
   return (
     <div className={cn("flex flex-col", HEIGHT_MOTION)} style={{ height: layout.total }}>
@@ -152,6 +156,7 @@ export const RowLabels = memo(function RowLabels({
             offensiveByCaster={offensiveByCaster}
             mechanicsView={mechanicsView}
             crosshair={crosshair}
+            fixed={fixed}
           />
         </div>
       ))}

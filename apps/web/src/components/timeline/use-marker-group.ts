@@ -18,6 +18,8 @@ export interface MarkerGroupOptions {
   selectedRef: string | null;
   /** The ids the selection links to, or null when nothing dims. */
   linked: Set<string> | null;
+  /** Whether a press opens a window, rather than selecting the marker. Read once. */
+  opensWindow?: boolean;
   /** A click on a marker, or Enter with it focused. */
   onPress: (m: Marker) => void;
   /** Keyboard focus reached a marker, or left one (null). */
@@ -38,6 +40,7 @@ export interface MarkerGroup {
 export function useMarkerGroup(options: MarkerGroupOptions): MarkerGroup {
   const { ordered, selectedRef, linked } = options;
   const groupRef = useRef<HTMLDivElement>(null);
+  const [opensWindow] = useState(options.opensWindow ?? false);
   const [store] = useState(() => new MarkerUiStore());
   const selectedIndex = indexOfRef(ordered, selectedRef);
   const defaultTabId = ordered[Math.max(0, selectedIndex)]?.id ?? null;
@@ -60,6 +63,7 @@ export function useMarkerGroup(options: MarkerGroupOptions): MarkerGroup {
   const actions = useMemo<MarkerActions>(
     () => ({
       store,
+      opensWindow,
       select: (m) => {
         store.set({ activeId: m.id });
         latest.current.onPress(m);
@@ -79,7 +83,7 @@ export function useMarkerGroup(options: MarkerGroupOptions): MarkerGroup {
         if (tip?.id === m.id && document.activeElement !== tip.anchor) store.set({ tip: null });
       },
     }),
-    [store],
+    [store, opensWindow],
   );
 
   const onKeyDown = useCallback(

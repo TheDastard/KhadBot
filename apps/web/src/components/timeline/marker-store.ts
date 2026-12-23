@@ -76,6 +76,8 @@ export const DIM_UNLINKED = "[&[data-linking]_[data-dim]:not([data-linked])]:opa
 /** What a marker does, shared by every marker and stable for the chart's life. */
 export interface MarkerActions {
   store: MarkerUiStore;
+  /** A press opens a window on the marker's moment, rather than selecting the marker. */
+  opensWindow: boolean;
   select: (m: Marker) => void;
   focus: (m: Marker, el: HTMLElement) => void;
   blur: (m: Marker) => void;
