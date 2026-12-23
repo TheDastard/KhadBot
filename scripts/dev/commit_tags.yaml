@@ -265,6 +265,8 @@ tags:
           - config/arenas/**
           - scripts/data/arena_capture/**
           - tests/unit/scripts/data/arena_capture/**
+          - scripts/data/upload_arenas.py
+          - tests/unit/scripts/data/test_upload_arenas.py
           - docs/arena-backgrounds/**
           - .claude/skills/capture-arenas/**
       raids:

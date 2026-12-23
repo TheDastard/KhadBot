@@ -28,6 +28,12 @@ Stitched floor images (``docs/game-art.md``, "Floor art") live beside them, not 
   of that PNG's SHA-256, e.g. ``{"2610-world": "3f2a9c0d1b2e4f56"}``, written after the PNGs; only indexed images
   are served.
 
+Arena backgrounds (``api/arenas.py``, ``docs/arena-backgrounds/README.md``) are stored the same way, by name:
+
+- ``art/arenas/<name>.webp`` (``arena_key``): one WebP per background.
+- ``art/arenas/index.json`` (``ARENAS_INDEX_KEY``): a JSON object from the background's name to the first 16 hex digits
+  of that WebP's SHA-256, written after the images by ``scripts/data/upload_arenas.py``; only indexed ones are served.
+
 Retention (``jobs/retention.py``) and the bucket lifecycle rules touch only ``records/``, ``raw/`` and ``annotated/``,
 so nothing removes ``art/``.
 """
@@ -56,6 +62,8 @@ ART_INDEX_KEY = "art/index.json"
 FLOORS_PREFIX = "art/floors/"
 FLOORS_INDEX_KEY = "art/floors/index.json"
 FLOOR_KINDS = ("minimap", "world")
+ARENAS_PREFIX = "art/arenas/"
+ARENAS_INDEX_KEY = "art/arenas/index.json"
 
 
 def floor_name(ui_map_id: int, kind: str) -> str:
@@ -66,6 +74,11 @@ def floor_name(ui_map_id: int, kind: str) -> str:
 def floor_key(ui_map_id: int, kind: str) -> str:
     """The blob key of a stitched floor image: ``art/floors/<uimap>-<kind>.png``."""
     return f"{FLOORS_PREFIX}{floor_name(ui_map_id, kind)}.png"
+
+
+def arena_key(name: str) -> str:
+    """The blob key of an arena background: ``art/arenas/<name>.webp``."""
+    return f"{ARENAS_PREFIX}{name}.webp"
 
 
 def file_key(fdid: int) -> str:
@@ -146,6 +159,8 @@ def load_art_files(path: Path | str = DEFAULT_ART_FILES_PATH) -> ArtFiles:
 
 
 __all__ = [
+    "ARENAS_INDEX_KEY",
+    "ARENAS_PREFIX",
     "ART_FILES_PREFIX",
     "ART_INDEX_KEY",
     "DEFAULT_ART_FILES_PATH",
@@ -153,6 +168,7 @@ __all__ = [
     "FLOORS_PREFIX",
     "FLOOR_KINDS",
     "ArtFiles",
+    "arena_key",
     "file_key",
     "floor_key",
     "floor_name",

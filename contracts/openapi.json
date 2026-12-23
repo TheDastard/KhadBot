@@ -144,6 +144,53 @@
         "title": "AllowanceView",
         "type": "object"
       },
+      "ArenaArt": {
+        "description": "One boss's arena seen from above, drawn in place of the floor's images during that boss's pulls. It covers exactly\n`bounds`, placed by the same formula as a floor's images. An arena that changes shape has one entry per shape.",
+        "properties": {
+          "bounds": {
+            "$ref": "#/components/schemas/FloorBounds"
+          },
+          "encounter_id": {
+            "description": "WCL's encounter ID of the boss fought in it",
+            "title": "Encounter Id",
+            "type": "integer"
+          },
+          "phases": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The phase IDs (`phases` of the pull's timeline) it is drawn in. Null for the boss's background in every phase no other entry names, and before any phase is known.",
+            "title": "Phases"
+          },
+          "uimap_id": {
+            "description": "The `UiMap` ID its bounds lie on, the `map_id` of position samples there",
+            "title": "Uimap Id",
+            "type": "integer"
+          },
+          "url": {
+            "description": "Path on this API's own origin of the image (a WebP, 16 pixels per yard), ending in `?v=` and a hash of the image",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "encounter_id",
+          "uimap_id",
+          "phases",
+          "bounds",
+          "url"
+        ],
+        "title": "ArenaArt",
+        "type": "object"
+      },
       "BestPull": {
         "description": "The section's first kill, else its wipe with the lowest fight % left, then boss health, then the earliest.",
         "properties": {
@@ -2301,8 +2348,16 @@
         "type": "object"
       },
       "FloorList": {
-        "description": "Every floor of the raids with encounter files, in `UiMap` order.",
+        "description": "Every floor of the raids with encounter files, in `UiMap` order, and the arena backgrounds that are uploaded.",
         "properties": {
+          "arenas": {
+            "description": "The arena backgrounds uploaded now, by encounter. A boss without one is drawn on its floor's images.",
+            "items": {
+              "$ref": "#/components/schemas/ArenaArt"
+            },
+            "title": "Arenas",
+            "type": "array"
+          },
           "attribution": {
             "description": "The line to show wherever this art is drawn, naming Blizzard as its source",
             "title": "Attribution",
@@ -2318,7 +2373,8 @@
         },
         "required": [
           "attribution",
-          "floors"
+          "floors",
+          "arenas"
         ],
         "title": "FloorList",
         "type": "object"
@@ -6490,6 +6546,55 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/art/arenas/{filename}": {
+      "get": {
+        "description": "One arena background (as in the `arenas` paths `GET /v1/art/floors` lists), a WebP. Public. Served with a year-long\nimmutable cache: the `v` hash in a listed path changes when the image does.",
+        "operationId": "get_arena_image_v1_art_arenas__filename__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "title": "Filename",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "The image, a WebP"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a listed arena background's `<name>.webp`, or not uploaded (art_not_found)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path parameter (bad_request)"
+          }
+        },
+        "summary": "Get Arena Image",
+        "tags": [
+          "art"
+        ]
+      }
+    },
     "/v1/art/encounters": {
       "get": {
         "description": "The art of every raid boss in the registry, in registry order, with the attribution line to show beside it. Public:\nthe art is the same for everyone, and signed-out visitors see it too. Each boss's `portrait_url` and\n`thumbnail_url` are paths on this API's origin (`GET /v1/art/files/{filename}`), each null until that image is\nuploaded; the web app draws its fallback for a null. Cacheable for an hour.",
@@ -6573,7 +6678,7 @@
     },
     "/v1/art/floors": {
       "get": {
-        "description": "The floors of the raids with encounter files, in `UiMap` order, for drawing positions: each floor's `uimap_id` (the\n`map_id` of its position samples), `name`, world `bounds` in yards and the paths of its two images, with the\nattribution line to show beside them. Both images are cropped to exactly `bounds`, so one placement serves either:\nwith world X = `wcl_y / 100` and world Y = `-wcl_x / 100`, a position sits `(max_y - Y) / (max_y - min_y)` of the\nway from the left edge and `(max_x - X) / (max_x - min_x)` from the top. `minimap_url` is null until uploaded and\nfor a floor whose minimap holds no ground where people fought; draw `world_map_url` then. Public. Cacheable for an\nhour.",
+        "description": "The floors of the raids with encounter files, in `UiMap` order, for drawing positions: each floor's `uimap_id` (the\n`map_id` of its position samples), `name`, world `bounds` in yards and the paths of its two images, with the\nattribution line to show beside them. Both images are cropped to exactly `bounds`, so one placement serves either:\nwith world X = `wcl_y / 100` and world Y = `-wcl_x / 100`, a position sits `(max_y - Y) / (max_y - min_y)` of the\nway from the left edge and `(max_x - X) / (max_x - min_x)` from the top. `minimap_url` is null until uploaded and\nfor a floor whose minimap holds no ground where people fought; draw `world_map_url` then. `arenas` lists the bosses'\nown arena backgrounds that are uploaded, drawn instead of the floor's images in that boss's pulls: take the entry\nof the encounter and floor whose `phases` holds the current phase, else the one whose `phases` is null. Public.\nCacheable for an hour.",
         "operationId": "list_floor_art_v1_art_floors_get",
         "responses": {
           "200": {

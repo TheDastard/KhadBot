@@ -47,6 +47,7 @@ from fastapi.responses import JSONResponse
 
 from khadbot import wiring
 from khadbot.api.abilities import router as abilities_router
+from khadbot.api.arenas import Arenas, load_arenas
 from khadbot.api.art import ArtService
 from khadbot.api.art import router as art_router
 from khadbot.api.art_files import ArtFiles, load_art_files
@@ -89,6 +90,7 @@ def create_app(
     boss_art: Mapping[int, BossArt] | None = None,
     art_files: ArtFiles | None = None,
     floors: Floors | None = None,
+    arenas: Arenas | None = None,
     spec_roles: SpecRoles | None = None,
 ) -> FastAPI:
     """
@@ -116,8 +118,9 @@ def create_app(
     ``config/registries/boss_art.yaml``) and ``art_files`` the art manifest (default
     ``config/registries/art_files.yaml``), both loaded here so a malformed file stops the app; the images themselves
     are read from ``blobs``. ``floors`` is the floor registry (default ``config/registries/floors.yaml``), loaded
-    here too so a malformed file stops the app, as is ``spec_roles``, the specialization registry (default
-    ``config/registries/spec_roles.yaml``) the positions route gives players their roles from.
+    here too so a malformed file stops the app, as are ``arenas``, the arena backgrounds (default ``config/arenas/``),
+    and ``spec_roles``, the specialization registry (default ``config/registries/spec_roles.yaml``) the positions
+    route gives players their roles from.
 
     Raises:
         ValueError: ``jobs``, ``reports`` or ``budget`` without ``auth``: only the hosted API has users to own them.
@@ -139,6 +142,7 @@ def create_app(
         art_files if art_files is not None else load_art_files(),
         blobs,
         floors=floors,
+        arenas=arenas if arenas is not None else load_arenas(),
     )
 
     @asynccontextmanager

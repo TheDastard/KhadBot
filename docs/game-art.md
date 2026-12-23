@@ -215,7 +215,8 @@ Logs, Wowhead, Raider.IO and warcraft.wiki.gg show the same images. KhadBot show
 - Free and non-commercial; never part of a paid feature.
 - Served by KhadBot, never hotlinked from Wowhead's or Warcraft Logs' copies (Wowhead's terms bar
   mirroring, and the 2021 forum reply calls using Wowhead's CDN unauthorised).
-- Kept out of git.
+- Kept out of this repository. Finished arena backgrounds, which no script can fetch again, are versioned in a private
+  one ([arena backgrounds](arena-backgrounds/README.md)).
 - Pages that show them name Blizzard as the source, and they come down if Blizzard asks.
 
 ## Raid and class images: Blizzard's Game Data API

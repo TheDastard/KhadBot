@@ -54,6 +54,14 @@ writes the latest full-size render as WebP (about 1 MB, a tenth of the PNG) to `
 background's file. Commit both, each in its own repository. It refuses a render made with other bounds, since the image
 would lie wrongly under the positions. Publish finished images only; previews and trials stay in `<data>`.
 
+    uv run python scripts/data/upload_arenas.py
+
+then stores the images in the blob store the environment picks (`wiring.blob_store()`), as `art/arenas/<name>.webp` with
+an index the API reads; `--dry-run` only checks. It refuses an image whose hash isn't the one its file names. Upload to
+a bucket the way [game-art.md](../game-art.md#uploading-to-the-dev-loops-bucket) says for the other art, before or
+after deploying the changed file: until both agree, `GET /v1/art/floors` leaves the background out and its boss is drawn
+on the floor's own art.
+
 ## The camera
 
 - **Coordinates.** World X is north and up the image; world Y is west and to its left. A WCL sample's `x, y` are

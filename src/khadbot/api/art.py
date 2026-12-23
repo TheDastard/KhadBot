@@ -15,6 +15,10 @@ blob store as ``art/files/<fdid>.png`` by the upload script:
   uploaded), plus the attribution line. Cacheable for an hour.
 - ``GET /v1/art/floors/{uimap}-{minimap|world}.png``: one stitched floor image with the same immutable cache. Only
   images of registry floors that the floors index names are served.
+- ``GET /v1/art/floors`` also lists the arena backgrounds (``api/arenas.py``) whose image is uploaded: the arenas index must
+  hold the hash the background's file names, so an image of other settings is never drawn.
+- ``GET /v1/art/arenas/{name}.webp``: one arena background with the same immutable cache. Only listed
+  ones are served.
 - ``GET /v1/art/files/{fdid}.png``: one stored PNG with a year-long immutable cache. Only manifest file IDs are served,
   so no visitor can read an arbitrary blob.
 
@@ -38,11 +42,14 @@ from collections.abc import Callable, Mapping
 from fastapi import APIRouter, Request, Response
 from starlette.concurrency import run_in_threadpool
 
+from khadbot.api.arenas import Arenas
 from khadbot.api.art_files import (
+    ARENAS_INDEX_KEY,
     ART_INDEX_KEY,
     FLOOR_KINDS,
     FLOORS_INDEX_KEY,
     ArtFiles,
+    arena_key,
     file_key,
     floor_key,
     floor_name,
@@ -51,6 +58,7 @@ from khadbot.api.boss_art import BossArt
 from khadbot.api.floors import Floors
 from khadbot.api.responses import bad_request
 from khadbot.api.schemas import (
+    ArenaArt,
     EncounterArt,
     EncounterArtList,
     ErrorBody,
@@ -128,6 +136,7 @@ class ArtService:
         blobs: BlobStore,
         *,
         floors: Floors | None = None,
+        arenas: Arenas | None = None,
         ttl_s: float = HASH_TTL_S,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -135,6 +144,7 @@ class ArtService:
         self.files = files
         self.blobs = blobs
         self.floors = floors if floors is not None else Floors(by_id={})
+        self.arenas = arenas if arenas is not None else Arenas(by_name={})
         self.file_ids = files.file_ids()
         self._ttl_s = ttl_s
         self._clock = clock
@@ -142,8 +152,7 @@ class ArtService:
         self._index: dict[int, str] = {}
         self._expires: float | None = None
         self._last_read: tuple[dict[int, str] | None] | None = None  # the last index read, boxed; None before any read
-        self._floor_index: dict[str, str] = {}
-        self._floor_expires: float | None = None
+        self._named: dict[str, tuple[float, dict[str, str]]] = {}  # index key -> (expiry, name -> hash)
 
     def index(self) -> Mapping[int, str]:
         """Uploaded file ID -> content hash, re-read from the blob store at most every ``ttl_s``. Blocking."""
@@ -179,30 +188,34 @@ class ArtService:
             more,
         )
 
-    def floor_index(self) -> Mapping[str, str]:
-        """Uploaded floor image name (``<uimap>-<kind>``) -> content hash, re-read at most every ``ttl_s``. Blocking."""
+    def named_index(self, key: str) -> Mapping[str, str]:
+        """
+        An index of images stored by name (``FLOORS_INDEX_KEY``, ``ARENAS_INDEX_KEY``): name -> content hash, re-read at
+        most every ``ttl_s``. A missing or malformed one is empty, and a bad entry is dropped. Blocking.
+        """
         with self._lock:
             now = self._clock()
-            if self._floor_expires is not None and now < self._floor_expires:
-                return self._floor_index
-            raw = self.blobs.get(FLOORS_INDEX_KEY)
-            parsed: dict[str, str] = {}
-            if raw is not None:
-                try:
-                    data = json.loads(raw)
-                except (ValueError, UnicodeDecodeError):
-                    data = None
-                if isinstance(data, dict):
-                    parsed = {
-                        k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, str) and _HASH.match(v)
-                    }
-            self._floor_index = parsed
-            self._floor_expires = now + self._ttl_s
+            if key in self._named and now < self._named[key][0]:
+                return self._named[key][1]
+            try:
+                data = json.loads(self.blobs.get(key) or b"{}")
+            except (ValueError, UnicodeDecodeError):
+                data = None
+            entries = data.items() if isinstance(data, dict) else ()
+            parsed = {k: v for k, v in entries if isinstance(v, str) and _HASH.match(v)}
+            self._named[key] = (now + self._ttl_s, parsed)
             return parsed
 
+    def stored_arenas(self) -> dict[str, str]:
+        """Each background whose own image is uploaded -> its hash. An index entry for another image doesn't count."""
+        index = self.named_index(ARENAS_INDEX_KEY)
+        wanted = {name: arena.image[:16] for name, arena in self.arenas.by_name.items() if arena.image}
+        return {name: version for name, version in wanted.items() if index.get(name) == version}
+
     async def floor_listing(self) -> FloorList:
-        """Every registry floor with the images that are uploaded now, by ``UiMap`` ID."""
-        index = await run_in_threadpool(self.floor_index)
+        """Every registry floor with the images that are uploaded now, by ``UiMap`` ID, and the uploaded arenas."""
+        index = await run_in_threadpool(self.named_index, FLOORS_INDEX_KEY)
+        arenas = await run_in_threadpool(self.stored_arenas)
 
         def url(ui_map_id: int, kind: str) -> str | None:
             name = floor_name(ui_map_id, kind)
@@ -220,6 +233,17 @@ class ArtService:
                 )
                 for ui_map_id, floor in sorted(self.floors.by_id.items())
             ],
+            arenas=[
+                ArenaArt(
+                    encounter_id=arena.encounter_id,
+                    uimap_id=arena.uimap_id,
+                    phases=arena.phases,
+                    bounds=FloorBounds(**arena.bounds.model_dump()),
+                    url=f"/v1/art/arenas/{name}.webp?v={arenas[name]}",
+                )
+                for name, arena in self.arenas.by_name.items()
+                if name in arenas
+            ],
         )
 
     def floor_png(self, filename: str) -> bytes | None:
@@ -231,9 +255,16 @@ class ArtService:
         ui_map_id, kind = int(match.group(1)), match.group(2)
         if self.floors.get(ui_map_id) is None or kind not in FLOOR_KINDS:
             return None
-        if floor_name(ui_map_id, kind) not in self.floor_index():
+        if floor_name(ui_map_id, kind) not in self.named_index(FLOORS_INDEX_KEY):
             return None
         return self.blobs.get(floor_key(ui_map_id, kind))
+
+    def arena_webp(self, filename: str) -> bytes | None:
+        """The stored image for ``<name>.webp``: None for a background that isn't listed, or no blob. Blocking."""
+        name = filename.removesuffix(".webp")
+        if name == filename or name not in self.stored_arenas():
+            return None
+        return self.blobs.get(arena_key(name))
 
     @staticmethod
     def file_url(fdid: int | None, index: Mapping[int, str]) -> str | None:
@@ -324,8 +355,10 @@ async def list_floor_art(request: Request, response: Response) -> FloorList:
     attribution line to show beside them. Both images are cropped to exactly `bounds`, so one placement serves either:
     with world X = `wcl_y / 100` and world Y = `-wcl_x / 100`, a position sits `(max_y - Y) / (max_y - min_y)` of the
     way from the left edge and `(max_x - X) / (max_x - min_x)` from the top. `minimap_url` is null until uploaded and
-    for a floor whose minimap holds no ground where people fought; draw `world_map_url` then. Public. Cacheable for an
-    hour.
+    for a floor whose minimap holds no ground where people fought; draw `world_map_url` then. `arenas` lists the bosses'
+    own arena backgrounds that are uploaded, drawn instead of the floor's images in that boss's pulls: take the entry
+    of the encounter and floor whose `phases` holds the current phase, else the one whose `phases` is null. Public.
+    Cacheable for an hour.
     """
     response.headers["Cache-Control"] = f"public, max-age={LISTING_MAX_AGE_S}"
     return await get_art(request).floor_listing()
@@ -353,6 +386,28 @@ def get_floor_image(filename: str, request: Request) -> Response:
     if data is None:
         raise ApiError(404, "art_not_found", "No such image.")
     return Response(content=data, media_type="image/png", headers={"Cache-Control": FILE_CACHE_CONTROL})
+
+
+@router.get(
+    "/arenas/{filename}",
+    response_class=Response,
+    responses={
+        200: {"content": {"image/webp": {}}, "description": "The image, a WebP"},
+        404: {
+            "model": ErrorBody,
+            "description": "Not a listed arena background's `<name>.webp`, or not uploaded (art_not_found)",
+        },
+    },
+)
+def get_arena_image(filename: str, request: Request) -> Response:
+    """
+    One arena background (as in the `arenas` paths `GET /v1/art/floors` lists), a WebP. Public. Served with a year-long
+    immutable cache: the `v` hash in a listed path changes when the image does.
+    """
+    data = get_art(request).arena_webp(filename)
+    if data is None:
+        raise ApiError(404, "art_not_found", "No such image.")
+    return Response(content=data, media_type="image/webp", headers={"Cache-Control": FILE_CACHE_CONTROL})
 
 
 @router.get(

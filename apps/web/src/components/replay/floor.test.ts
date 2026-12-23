@@ -95,7 +95,7 @@ describe("floor art", () => {
   });
   it("prefers the minimap, then the world map, then a grid", () => {
     expect(floorSource(null, 7)).toEqual({ kind: "grid" });
-    const list = (floor: FloorArt) => ({ floors: [floor], attribution: "Art: the game client" });
+    const list = (floor: FloorArt) => ({ floors: [floor], arenas: [], attribution: "Art: the game client" });
     expect(floorSource(list(art), 8)).toEqual({ kind: "grid" });
     expect(floorSource(list(art), 7)).toMatchObject({ kind: "world-map", url: "/art/w.png" });
     expect(floorSource(list({ ...art, minimap_url: "/m.png" }), 7)).toMatchObject({ kind: "minimap", url: "/m.png" });

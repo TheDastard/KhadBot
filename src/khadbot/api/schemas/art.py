@@ -5,7 +5,8 @@ api/schemas/art.py
 thumbnail) and the attribution line that goes with it. ``GET /v1/art/spells``: the icon paths of the cooldown spells,
 the dispel spells and the mechanic icon abilities. Every image is a PNG served by ``GET /v1/art/files/{filename}``.
 ``GET /v1/art/floors``: the floors of the raids, each with its world bounds and the paths of its stitched images
-(``GET /v1/art/floors/{filename}``).
+(``GET /v1/art/floors/{filename}``), and the arena backgrounds drawn in place of them
+(``GET /v1/art/arenas/{filename}``).
 """
 
 from __future__ import annotations
@@ -83,8 +84,30 @@ class FloorArt(BaseModel):
     )
 
 
+class ArenaArt(BaseModel):
+    """
+    One boss's arena seen from above, drawn in place of the floor's images during that boss's pulls. It covers exactly
+    `bounds`, placed by the same formula as a floor's images. An arena that changes shape has one entry per shape.
+    """
+
+    encounter_id: int = Field(description="WCL's encounter ID of the boss fought in it")
+    uimap_id: int = Field(description="The `UiMap` ID its bounds lie on, the `map_id` of position samples there")
+    phases: list[str] | None = Field(
+        description="The phase IDs (`phases` of the pull's timeline) it is drawn in. Null for the boss's background in "
+        "every phase no other entry names, and before any phase is known."
+    )
+    bounds: FloorBounds
+    url: str = Field(
+        description="Path on this API's own origin of the image (a WebP, 16 pixels per yard), ending in `?v=` and a "
+        "hash of the image"
+    )
+
+
 class FloorList(BaseModel):
-    """Every floor of the raids with encounter files, in `UiMap` order."""
+    """Every floor of the raids with encounter files, in `UiMap` order, and the arena backgrounds that are uploaded."""
 
     attribution: str = Field(description="The line to show wherever this art is drawn, naming Blizzard as its source")
     floors: list[FloorArt]
+    arenas: list[ArenaArt] = Field(
+        description="The arena backgrounds uploaded now, by encounter. A boss without one is drawn on its floor's images."
+    )

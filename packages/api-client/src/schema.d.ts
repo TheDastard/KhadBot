@@ -4,6 +4,27 @@
  */
 
 export interface paths {
+    "/v1/art/arenas/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Arena Image
+         * @description One arena background (as in the `arenas` paths `GET /v1/art/floors` lists), a WebP. Public. Served with a year-long
+         *     immutable cache: the `v` hash in a listed path changes when the image does.
+         */
+        get: operations["get_arena_image_v1_art_arenas__filename__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/art/encounters": {
         parameters: {
             query?: never;
@@ -63,8 +84,10 @@ export interface paths {
          *     attribution line to show beside them. Both images are cropped to exactly `bounds`, so one placement serves either:
          *     with world X = `wcl_y / 100` and world Y = `-wcl_x / 100`, a position sits `(max_y - Y) / (max_y - min_y)` of the
          *     way from the left edge and `(max_x - X) / (max_x - min_x)` from the top. `minimap_url` is null until uploaded and
-         *     for a floor whose minimap holds no ground where people fought; draw `world_map_url` then. Public. Cacheable for an
-         *     hour.
+         *     for a floor whose minimap holds no ground where people fought; draw `world_map_url` then. `arenas` lists the bosses'
+         *     own arena backgrounds that are uploaded, drawn instead of the floor's images in that boss's pulls: take the entry
+         *     of the encounter and floor whose `phases` holds the current phase, else the one whose `phases` is null. Public.
+         *     Cacheable for an hour.
          */
         get: operations["list_floor_art_v1_art_floors_get"];
         put?: never;
@@ -870,6 +893,34 @@ export interface components {
             limit: number;
             /** Used */
             used: number;
+        };
+        /**
+         * ArenaArt
+         * @description One boss's arena seen from above, drawn in place of the floor's images during that boss's pulls. It covers exactly
+         *     `bounds`, placed by the same formula as a floor's images. An arena that changes shape has one entry per shape.
+         */
+        ArenaArt: {
+            bounds: components["schemas"]["FloorBounds"];
+            /**
+             * Encounter Id
+             * @description WCL's encounter ID of the boss fought in it
+             */
+            encounter_id: number;
+            /**
+             * Phases
+             * @description The phase IDs (`phases` of the pull's timeline) it is drawn in. Null for the boss's background in every phase no other entry names, and before any phase is known.
+             */
+            phases: string[] | null;
+            /**
+             * Uimap Id
+             * @description The `UiMap` ID its bounds lie on, the `map_id` of position samples there
+             */
+            uimap_id: number;
+            /**
+             * Url
+             * @description Path on this API's own origin of the image (a WebP, 16 pixels per yard), ending in `?v=` and a hash of the image
+             */
+            url: string;
         };
         /**
          * BestPull
@@ -1866,9 +1917,14 @@ export interface components {
         };
         /**
          * FloorList
-         * @description Every floor of the raids with encounter files, in `UiMap` order.
+         * @description Every floor of the raids with encounter files, in `UiMap` order, and the arena backgrounds that are uploaded.
          */
         FloorList: {
+            /**
+             * Arenas
+             * @description The arena backgrounds uploaded now, by encounter. A boss without one is drawn on its floor's images.
+             */
+            arenas: components["schemas"]["ArenaArt"][];
             /**
              * Attribution
              * @description The line to show wherever this art is drawn, naming Blizzard as its source
@@ -3683,6 +3739,46 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_arena_image_v1_art_arenas__filename__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image, a WebP */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
+                };
+            };
+            /** @description Not a listed arena background's `<name>.webp`, or not uploaded (art_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_encounter_art_v1_art_encounters_get: {
         parameters: {
             query?: never;

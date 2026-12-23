@@ -1,6 +1,6 @@
 ---
 name: capture-arenas
-description: Render or retune the replay's arena backgrounds from the game client with the patched wow.export copy, or make one for a new boss. Covers setup, writing a config/arenas file, measuring the floor's height, previews, the positions check and full renders. Use when the user asks for an arena background, floor art or map capture for a boss, to change how one looks, or to add backgrounds for a new raid.
+description: Render or retune the replay's arena backgrounds from the game client with the patched wow.export copy, or make one for a new boss. Covers setup, writing a config/arenas file, measuring the floor's height, previews, the positions check, full renders, publishing and uploading. Use when the user asks for an arena background, floor art or map capture for a boss, to change how one looks, or to add backgrounds for a new raid.
 ---
 
 # Capture arena backgrounds
@@ -13,6 +13,7 @@ Limits:
 - Renders, dumps and the wow.export copy stay under `KHADBOT_DATA_DIR`. Images are
   never committed here: once the user has approved one, `capture.py publish` writes it to the private `KhadBot-Art`
   checkout and its hash into the background's file. Commit or push there only when asked, as here.
+- Ask before uploading to a hosted bucket.
 - Stop only the capture copy (`capture.py stop`), never the user's own wow.export.
 - Fetching pulls to check positions spends WCL points: ask first, with an estimate.
 

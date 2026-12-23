@@ -11,6 +11,7 @@ only what the floors index names) are at the end.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from pathlib import Path
@@ -21,8 +22,17 @@ from fastapi.testclient import TestClient
 from helpers.api.apps import build_app
 
 from khadbot.api import openapi_document
+from khadbot.api.arenas import load_arenas
 from khadbot.api.art import ATTRIBUTION, MISSING_LISTED, ArtService, parse_index
-from khadbot.api.art_files import ART_INDEX_KEY, FLOORS_INDEX_KEY, ArtFiles, file_key, floor_key
+from khadbot.api.art_files import (
+    ARENAS_INDEX_KEY,
+    ART_INDEX_KEY,
+    FLOORS_INDEX_KEY,
+    ArtFiles,
+    arena_key,
+    file_key,
+    floor_key,
+)
 from khadbot.api.boss_art import BossArt
 from khadbot.api.floors import Floors, load_floors
 from khadbot.storage import LocalBlobStore
@@ -357,3 +367,66 @@ def test_the_shipped_floor_registry_is_listed(tmp_path):
     client = TestClient(build_app(data_dir=tmp_path, boss_art=REGISTRY, art_files=FILES))
     ids = [f["uimap_id"] for f in client.get("/v1/art/floors").json()["floors"]]
     assert 2610 in ids and 2632 in ids and ids == sorted(ids)
+
+
+# ---------------------------------------------------------------------------
+# Arena backgrounds
+# ---------------------------------------------------------------------------
+
+
+STAGE_THREE = "3492-ulatek_stage_three"
+WEBP_HASH = hashlib.sha256(b"webp").hexdigest()
+
+
+def _arena_client(tmp_path: Path, index: bytes | None) -> TestClient:
+    """Two backgrounds, of which only the stage's own names an image, over a store holding three."""
+    folder = tmp_path / "arenas" / "season"
+    folder.mkdir(parents=True)
+    text = (
+        "encounter_id: 3492\nuimap_id: 2610\nbounds: {min_x: 1395, min_y: -160, max_x: 1715, max_y: 160}\ncapture: {}\n"
+    )
+    (folder / "3492-ulatek.yaml").write_text(text)
+    (folder / f"{STAGE_THREE}.yaml").write_text(text + f"phases: [p3]\nimage: {WEBP_HASH}\n")
+    store = _store(tmp_path)
+    for name in ("3492-ulatek", "9-other", STAGE_THREE):
+        store.put(arena_key(name), b"webp")
+    if index is not None:
+        store.put(ARENAS_INDEX_KEY, index)
+    arenas = load_arenas(tmp_path / "arenas")
+    return TestClient(build_app(data_dir=tmp_path, boss_art=REGISTRY, art_files=FILES, arenas=arenas))
+
+
+def _index(*names: str) -> bytes:
+    return json.dumps(dict.fromkeys(names, WEBP_HASH[:16])).encode()
+
+
+def test_uploaded_arenas_are_listed_and_served(tmp_path):
+    client = _arena_client(tmp_path, _index(STAGE_THREE))
+    (arena,) = client.get("/v1/art/floors").json()["arenas"]
+    assert arena == {
+        "encounter_id": 3492,
+        "uimap_id": 2610,
+        "phases": ["p3"],
+        "bounds": {"min_x": 1395.0, "min_y": -160.0, "max_x": 1715.0, "max_y": 160.0},
+        "url": f"/v1/art/arenas/{STAGE_THREE}.webp?v={WEBP_HASH[:16]}",
+    }
+    response = client.get(arena["url"])
+    assert response.content == b"webp" and response.headers["content-type"] == "image/webp"
+    assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+
+
+@pytest.mark.parametrize(
+    "index",
+    [None, b"not json", b"[]", _index("3492-ulatek", "9-other"), json.dumps({STAGE_THREE: "ab12cd34"}).encode()],
+)
+def test_an_arena_is_only_drawn_with_the_image_its_file_names(tmp_path, index):
+    client = _arena_client(tmp_path, index)
+    assert client.get("/v1/art/floors").json()["arenas"] == []
+    assert client.get(f"/v1/art/arenas/{STAGE_THREE}.webp").status_code == 404
+
+
+@pytest.mark.parametrize("filename", ["3492-ulatek.webp", "9-other.webp", f"{STAGE_THREE}.png", "index.json"])
+def test_no_other_blob_is_served(tmp_path, filename):
+    client = _arena_client(tmp_path, _index("3492-ulatek", "9-other", STAGE_THREE))
+    response = client.get(f"/v1/art/arenas/{filename}")
+    assert response.status_code == 404 and response.json()["code"] == "art_not_found"

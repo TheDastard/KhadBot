@@ -298,8 +298,9 @@ SHA-256), written after the PNGs; only indexed images are served, so a blank min
 fetch is simply absent. A failed floor keeps what an earlier run stored, and the run exits 1. `--no-floors` skips the
 floors. Two public routes in `api/art.py`:
 
-- `GET /v1/art/floors`: `{floors, attribution}`, one entry per registry floor in `UiMap` order: `uimap_id`, `name`,
-  `bounds` (`min_x`, `min_y`, `max_x`, `max_y`, yards), `minimap_url` and `world_map_url`
+- `GET /v1/art/floors`: `{floors, arenas, attribution}`. `arenas` holds the bosses' own backgrounds ([arena
+  backgrounds](../arena-backgrounds/README.md)); `floors` one entry per registry floor in `UiMap` order: `uimap_id`,
+  `name`, `bounds` (`min_x`, `min_y`, `max_x`, `max_y`, yards), `minimap_url` and `world_map_url`
   (`/v1/art/floors/<uimap>-<kind>.png?v=<hash>`), each null until that image is uploaded. Cacheable for an hour.
 - `GET /v1/art/floors/<uimap>-minimap.png` and `-world.png`: the PNG with the year-long immutable cache. A floor
   outside the registry, an image the index does not name or a malformed name is 404 `art_not_found`.
