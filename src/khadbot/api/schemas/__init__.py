@@ -21,6 +21,7 @@ from khadbot.api.schemas.art import (
     ArenaList,
     EncounterArt,
     EncounterArtList,
+    NpcPortraitList,
     SpellIconList,
 )
 from khadbot.api.schemas.budget import AllowanceView, BudgetResponse
@@ -149,6 +150,7 @@ __all__ = [
     "DispelMarker",
     "EncounterArt",
     "EncounterArtList",
+    "NpcPortraitList",
     "EncounterList",
     "EncounterRaid",
     "EncounterSeason",

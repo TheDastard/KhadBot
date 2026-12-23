@@ -13,6 +13,7 @@ and doesn't do with them. The decision behind it is in `docs/decisions/game-data
 | Boss portrait | The journal portrait's client file, fetched from wago.tools and served by the KhadBot API (path in `GET /v1/art/encounters`); nothing is drawn until uploaded | Pull heading (96 by 48), search results' encounter rows (48 by 24) |
 | Boss thumbnail | The client icon file of the boss's Mythic kill achievement, fetched from wago.tools and served by the KhadBot API (path in `GET /v1/art/encounters`); a neutral square without one | Rail group headers (28 px), the opening-a-pull tile (72 px); the night overview when built |
 | Arena background | Rendered from the installed game client, uploaded by `upload_arenas.py` and served by the KhadBot API ([arena backgrounds](arena-backgrounds/README.md)); paths in `GET /v1/art/arenas` | The positions replay's backdrop; a plain grid without one |
+| Boss and minion portrait | Rendered from the installed game client, uploaded by `upload_portraits.py` and served by the KhadBot API by NPC game ID ([NPC portraits](npc-portraits.md)); paths in `GET /v1/art/npcs` | The replay's NPC markers (44 px a boss, 28 px an add); the boss's journal portrait or the add's shape without one |
 | Raid image, class icon | Not drawn; class colours on player names. Blizzard's Game Data API has both (below) | Nowhere |
 | Faction mark | Drawn by KhadBot | Guild results |
 | Logo | KhadBot's own asset | Header |
@@ -182,6 +183,8 @@ the upload index `art/index.json` (file ID to the first 16 hex digits of the PNG
 - `GET /v1/art/files/<fdid>.png`: the stored PNG with `Cache-Control: public, max-age=31536000, immutable`. A name
   that is not digits and `.png`, a file ID the manifest doesn't name, or one not in the blob store is 404
   `art_not_found`, so no visitor can read another blob.
+- `GET /v1/art/npcs` and `GET /v1/art/npcs/<display_id>.webp`: the [NPC portraits](npc-portraits.md) by NPC game ID,
+  from their own index, listed only while the stored image is the one its season's file names.
 
 Each listed URL is a path on the API's own origin, `/v1/art/files/<fdid>.png?v=<hash>`, null (or, for spells, left
 out) until its file is in the index; the hash comes from the index, so a changed image changes the URL. The routes

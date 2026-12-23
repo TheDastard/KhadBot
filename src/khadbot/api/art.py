@@ -15,6 +15,8 @@ blob store as ``art/files/<fdid>.png`` by the upload script:
   Cacheable for an hour.
 - ``GET /v1/art/arenas/{name}.webp``: one arena background with the same immutable cache. Only listed
   ones are served.
+- ``GET /v1/art/npcs``: the NPC portraits (``api/portraits.py``) that are uploaded, by NPC game ID, under the same hash
+  rule, and ``GET /v1/art/npcs/{display_id}.webp``: one of them, served like an arena background.
 - ``GET /v1/art/files/{fdid}.png``: one stored PNG with a year-long immutable cache. Only manifest file IDs are served,
   so no visitor can read an arbitrary blob.
 
@@ -42,11 +44,14 @@ from khadbot.api.arenas import Arenas
 from khadbot.api.art_files import (
     ARENAS_INDEX_KEY,
     ART_INDEX_KEY,
+    NPCS_INDEX_KEY,
     ArtFiles,
     arena_key,
     file_key,
+    npc_key,
 )
 from khadbot.api.boss_art import BossArt
+from khadbot.api.portraits import Portraits
 from khadbot.api.responses import bad_request
 from khadbot.api.schemas import (
     ArenaArt,
@@ -55,6 +60,7 @@ from khadbot.api.schemas import (
     EncounterArt,
     EncounterArtList,
     ErrorBody,
+    NpcPortraitList,
     SpellIconList,
 )
 from khadbot.api.views import ApiError
@@ -125,6 +131,7 @@ class ArtService:
         blobs: BlobStore,
         *,
         arenas: Arenas | None = None,
+        portraits: Portraits | None = None,
         ttl_s: float = HASH_TTL_S,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -132,6 +139,7 @@ class ArtService:
         self.files = files
         self.blobs = blobs
         self.arenas = arenas if arenas is not None else Arenas(by_name={})
+        self.portraits = portraits if portraits is not None else Portraits(by_display={})
         self.file_ids = files.file_ids()
         self._ttl_s = ttl_s
         self._clock = clock
@@ -139,7 +147,7 @@ class ArtService:
         self._index: dict[int, str] = {}
         self._expires: float | None = None
         self._last_read: tuple[dict[int, str] | None] | None = None  # the last index read, boxed; None before any read
-        self._arenas_read: tuple[float, dict[str, str]] | None = None  # (expiry, name -> hash)
+        self._named: dict[str, tuple[float, dict[str, str]]] = {}  # index key -> (expiry, name -> hash)
 
     def index(self) -> Mapping[int, str]:
         """Uploaded file ID -> content hash, re-read from the blob store at most every ``ttl_s``. Blocking."""
@@ -175,26 +183,27 @@ class ArtService:
             more,
         )
 
-    def arenas_index(self) -> Mapping[str, str]:
+    def _named_index(self, key: str) -> Mapping[str, str]:
         """
-        Uploaded background's name -> content hash, re-read at most every ``ttl_s``. A missing or malformed index is
-        empty, and a bad entry is dropped. Blocking.
+        The index of images stored by name (arena backgrounds, NPC portraits): name -> content hash, re-read at most
+        every ``ttl_s``. A missing or malformed index is empty, and a bad entry is dropped. Blocking.
         """
         with self._lock:
             now = self._clock()
-            if self._arenas_read is None or now >= self._arenas_read[0]:
+            read = self._named.get(key)
+            if read is None or now >= read[0]:
                 try:
-                    data = json.loads(self.blobs.get(ARENAS_INDEX_KEY) or b"{}")
+                    data = json.loads(self.blobs.get(key) or b"{}")
                 except (ValueError, UnicodeDecodeError):
                     data = None
                 entries = data.items() if isinstance(data, dict) else ()
                 parsed = {k: v for k, v in entries if isinstance(v, str) and _HASH.match(v)}
-                self._arenas_read = (now + self._ttl_s, parsed)
-            return self._arenas_read[1]
+                read = self._named[key] = (now + self._ttl_s, parsed)
+            return read[1]
 
     def stored_arenas(self) -> dict[str, str]:
         """Each background whose own image is uploaded -> its hash. An index entry for another image doesn't count."""
-        index = self.arenas_index()
+        index = self._named_index(ARENAS_INDEX_KEY)
         wanted = {name: arena.image[:16] for name, arena in self.arenas.by_name.items() if arena.image}
         return {name: version for name, version in wanted.items() if index.get(name) == version}
 
@@ -222,6 +231,27 @@ class ArtService:
         if name == filename or name not in self.stored_arenas():
             return None
         return self.blobs.get(arena_key(name))
+
+    def stored_npcs(self) -> dict[int, str]:
+        """Each portrait whose own image is uploaded -> its hash, by display ID, as for the arenas. Blocking."""
+        index = self._named_index(NPCS_INDEX_KEY)
+        wanted = {display: p.image[:16] for display, p in self.portraits.by_display.items() if p.image}
+        return {display: version for display, version in wanted.items() if index.get(str(display)) == version}
+
+    async def npc_listing(self) -> NpcPortraitList:
+        """The uploaded portrait of every NPC that has one, by game ID."""
+        stored = await run_in_threadpool(self.stored_npcs)
+        portraits = {
+            npc: f"/v1/art/npcs/{display}.webp?v={version}"
+            for display, version in stored.items()
+            for npc in self.portraits.by_display[display].npc_ids
+        }
+        return NpcPortraitList(attribution=ATTRIBUTION, portraits=dict(sorted(portraits.items())))
+
+    def npc_webp(self, filename: str) -> bytes | None:
+        """The stored image for ``<display_id>.webp``: None for one that isn't stored now. Blocking."""
+        name = next((str(d) for d in self.stored_npcs() if f"{d}.webp" == filename), None)
+        return self.blobs.get(npc_key(name)) if name is not None else None
 
     @staticmethod
     def file_url(fdid: int | None, index: Mapping[int, str]) -> str | None:
@@ -335,6 +365,37 @@ def get_arena_image(filename: str, request: Request) -> Response:
     immutable cache: the `v` hash in a listed path changes when the image does.
     """
     data = get_art(request).arena_webp(filename)
+    if data is None:
+        raise ApiError(404, "art_not_found", "No such image.")
+    return Response(content=data, media_type="image/webp", headers={"Cache-Control": FILE_CACHE_CONTROL})
+
+
+@router.get("/npcs", response_model=NpcPortraitList)
+async def list_npc_portraits(request: Request, response: Response) -> NpcPortraitList:
+    """
+    Portrait paths of bosses and minions, by NPC game ID (`game_id` of the actors in a pull's positions), with the
+    attribution line to show beside them. Public. Each value is a path on this API's origin
+    (`GET /v1/art/npcs/{filename}`) of a square, transparent image made to be drawn on a dark disc; an NPC is left out
+    until its portrait is uploaded, and the web app draws its plain marker. Cacheable for an hour.
+    """
+    response.headers["Cache-Control"] = f"public, max-age={LISTING_MAX_AGE_S}"
+    return await get_art(request).npc_listing()
+
+
+@router.get(
+    "/npcs/{filename}",
+    response_class=Response,
+    responses={
+        200: {"content": {"image/webp": {}}, "description": "The image, a WebP"},
+        404: {"model": ErrorBody, "description": "Not a listed portrait's file (art_not_found)"},
+    },
+)
+def get_npc_portrait(filename: str, request: Request) -> Response:
+    """
+    One NPC portrait (as in the paths `GET /v1/art/npcs` lists), a WebP. Public. Served with a year-long immutable
+    cache: the `v` hash in a listed path changes when the image does.
+    """
+    data = get_art(request).npc_webp(filename)
     if data is None:
         raise ApiError(404, "art_not_found", "No such image.")
     return Response(content=data, media_type="image/webp", headers={"Cache-Control": FILE_CACHE_CONTROL})

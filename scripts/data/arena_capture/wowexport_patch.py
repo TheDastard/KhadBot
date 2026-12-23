@@ -69,7 +69,7 @@ APP_EDITS: tuple[Edit, ...] = (
       const mtime = fs.statSync(file).mtimeMs;
       if (mtime === globalThis.__cap_mtime)
         return;
-      globalThis.__cap = new Function("ctx", "require", fs.readFileSync(file, "utf8"))({ core, constants, log, path, require_listfile }, require);
+      globalThis.__cap = new Function("ctx", "require", fs.readFileSync(file, "utf8"))({ core, constants, log, path, require_listfile, require_modules }, require);
       globalThis.__cap_mtime = mtime;
       log.write("capture: loaded %s", file);
     } catch (e) {
@@ -79,6 +79,51 @@ APP_EDITS: tuple[Edit, ...] = (
   globalThis.__cap_load();
   globalThis.__cap?.start?.();
 """,
+    ),
+    # portraits: load one creature display with its skin, geosets and gear, and reach what the tab loaded
+    Edit(
+        """  module2.exports = {
+    register() {
+      this.registerNavButton("Creatures",""",
+        """  globalThis.__cap_creatures = {
+    preview: (creature) => preview_creature(core, creature),
+    renderer: () => active_renderer,
+    display: (id) => DBCreatures.getDisplayInfo(id),
+    model_file: (id) => DBCreatures.getFileDataIDByDisplayID(id),
+    active_file: () => active_file_data_id,
+    is_character: () => is_character_model,
+    equipment: () => equipment_model_renderers,
+    collections: () => collection_model_renderers
+  };
+  module2.exports = {
+    register() {
+      this.registerNavButton("Creatures",""",
+    ),
+    # portraits: the tab's own pick of skin, loaded in the background, must not land over the display's
+    Edit(
+        """"creatureViewerSkinsSelection", async (selection) => {
+        if (!active_renderer""",
+        """"creatureViewerSkinsSelection", async (selection) => {
+        if (globalThis.__capture_portraits || !active_renderer""",
+    ),
+    # portraits: no thumbnail of every texture for the side panel, which took most of a creature's time
+    Edit(
+        "const ribbonSlot = this.useRibbon ? textureRibbon.addSlot() : null;",
+        "const ribbonSlot = this.useRibbon && !globalThis.__capture_portraits ? textureRibbon.addSlot() : null;",
+        count=5,
+    ),
+    # portraits: their own light on the creature preview's shader
+    Edit(
+        """      shader.set_uniform_3f("u_light_dir", light_view_x, light_view_y, light_view_z);
+      shader.set_uniform_1i("u_wireframe", wireframe ? 1 : 0);
+      shader.set_uniform_4f("u_wireframe_color", 1, 1, 1, 1);
+      shader.set_uniform_1f("u_alpha_test", 0.501960814);""",
+        """      shader.set_uniform_3f("u_light_dir", light_view_x, light_view_y, light_view_z);
+      globalThis.__cap?.portrait_light?.(shader);
+      shader.set_uniform_1i("u_wireframe", wireframe ? 1 : 0);
+      shader.set_uniform_4f("u_wireframe_color", 1, 1, 1, 1);
+      shader.set_uniform_1f("u_alpha_test", 0.501960814);""",
+        count=4,  # every creature renderer: M2, M3 and their variants
     ),
     # source select: open the recent local install when a job is waiting
     Edit(
@@ -490,6 +535,20 @@ void main() {
 	} else if (u_capture_liq_clip.z > 0.0 && length(from) > u_capture_liq_clip.z)
 		discard;""",
         ),
+    ),
+    "m2.fragment.shader": (
+        Edit(
+            "uniform int u_apply_lighting;",
+            """uniform int u_apply_lighting;
+uniform vec4 u_capture_rim;    // portraits: rim colour, strength in w
+uniform float u_capture_spec;  // portraits: how much of the model's own shine to add""",
+        ),
+        Edit(
+            "	return ambient + diffuse;",
+            """	float rim = pow(1.0 - clamp(abs(normalize(n).z), 0.0, 1.0), 3.0) * clamp(0.5 + 0.5 * n.y, 0.0, 1.0);
+	return ambient + diffuse + u_capture_rim.rgb * u_capture_rim.w * rim * (0.25 + color);""",
+        ),
+        Edit("	// lit_color += specular;", "	lit_color += specular * u_capture_spec;"),
     ),
     **{name: _terrain(albedo) for name, albedo in TERRAIN_ALBEDO.items()},
     **{name: _terrain("terrain_color") + MORE_TEXTURES for name in FULL_TERRAIN},

@@ -13,7 +13,7 @@ encounter file, and never calls WCL.
 - Health is the ``hp_pct`` of rows that target the unit, the last one in each second.
 - The response is gzipped when the client accepts it. Its ETag is the position table's hash plus a short hash of
   the other two inputs (the pull's event rows and its encounter file, which the debuffs depend on), so a 304 never
-  hides a changed debuff; ``Cache-Control`` is ``private, no-cache`` (revalidate every time, on a report that may be
+  hides a changed debuff, and ``RESPONSE_VERSION``, so a browser never keeps a response of an older shape; ``Cache-Control`` is ``private, no-cache`` (revalidate every time, on a report that may be
   private).
 - Debuffs are only those on a player whose ability a mechanic of the encounter file lists, built from the stored
   ``applydebuff``, ``applydebuffstack`` and ``removedebuff`` rows. No other player aura leaves this module.
@@ -52,6 +52,7 @@ from khadbot.encounter.config_files import EncounterFile, encfile_hash, load_enc
 from khadbot.encounter.models import Actor, PlayerBuild, Pull
 from khadbot.encounter.store import EventStore
 
+RESPONSE_VERSION = 2  # part of the ETag: raise it when the response gains or changes a field
 TRACK_THIN_MS = 200  # a unit's samples are kept this far apart at least
 HEALTH_BUCKET_MS = 1000  # at most one health point per unit per bucket
 
@@ -283,6 +284,7 @@ def build_positions(
                 class_name=known[i].sub_type if kinds[i] == "player" else None,
                 role=roles.role(spec_of.get(i)) if roles is not None and kinds[i] == "player" else None,
                 boss=known[i].kind == "boss",
+                game_id=known[i].game_id if kinds[i] == "npc" else None,
                 death_ms=deaths.get((i, _first_instance(inst)), []) if kinds[i] == "npc" else [],
             )
             for i, inst in sorted(units, key=lambda u: (u[0], -1 if u[1] is None else u[1]))
@@ -320,6 +322,7 @@ def positions_response(
             )
         enc = load_encounter_view(pull.encounter_id, pull.difficulty, ctx.data.enc_root)
         inputs = [
+            RESPONSE_VERSION,
             store.events_hash(pull.pull_key),
             encfile_hash(enc),
             store.builds_hash(pull.pull_key),

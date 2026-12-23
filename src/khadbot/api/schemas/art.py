@@ -5,7 +5,8 @@ api/schemas/art.py
 thumbnail) and the attribution line that goes with it. ``GET /v1/art/spells``: the icon paths of the cooldown spells,
 the dispel spells and the mechanic icon abilities. Every image is a PNG served by ``GET /v1/art/files/{filename}``.
 ``GET /v1/art/arenas``: the arena backgrounds drawn under positions, each a WebP served by
-``GET /v1/art/arenas/{filename}``.
+``GET /v1/art/arenas/{filename}``. ``GET /v1/art/npcs``: the boss and minion portraits drawn on the replay's markers, each
+a WebP served by ``GET /v1/art/npcs/{filename}``.
 """
 
 from __future__ import annotations
@@ -86,3 +87,13 @@ class ArenaList(BaseModel):
 
     attribution: str = Field(description="The line to show wherever this art is drawn, naming Blizzard as its source")
     arenas: list[ArenaArt] = Field(description="By encounter. A boss without one is drawn on a plain grid.")
+
+
+class NpcPortraitList(BaseModel):
+    """Portrait paths of the bosses and minions whose portrait is uploaded now."""
+
+    attribution: str = Field(description="The line to show wherever this art is drawn, naming Blizzard as its source")
+    portraits: dict[int, str] = Field(
+        description="Path on this API's own origin of each NPC's portrait (a 256 by 256 WebP with a transparent "
+        "background), ending in `?v=` and a hash of the image, by the NPC's game ID. NPCs that look the same share one."
+    )

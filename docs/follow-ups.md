@@ -187,6 +187,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   replay's caption.
 - **No background for a broken piece of Ula'tek's platform.** Circling Prey destroys pieces during Stage Three; the
   replay keeps drawing all four.
+- **NPCs without a portrait.** These are in the recorded logs with no known display, so the replay draws their plain
+  marker: Summoner Jawae, Hoji, Useless Junk, Axegrinder, Spectral Coil, Toxin Cloud Stalker, Weakened Doomscale,
+  Mindstinger Egg, Rocky, Worldcore Watcher, [DNT] Forged Bow, Titanstrike Cannon, Gemellus Unbound, The Dark Eclipse.
+  Recipes with empty `npc_ids` (`config/portraits/`) wait for a log that names the creature.
 - **Viewer fixes to offer wow.export.** `scripts/data/arena_capture/` corrects four things in its map viewer that aren't
   about capturing: buildings and their models drawn once per map tile they span, ground chunks with more than eight
   textures, liquids stored in buildings never drawn, and texture-set liquids drawn wrongly.

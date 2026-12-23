@@ -180,6 +180,8 @@ def test_the_boss_is_flagged_and_npcs_carry_their_recorded_deaths(synth_dataset)
     wipe = {a.name: a for a in parsed(synth_dataset.client, "SYNTH01", 1).actors}
     kill = {a.name: a for a in parsed(synth_dataset.client, "SYNTH01", 2).actors}
     assert wipe["Synthetic Boss"].boss and not wipe["Synthetic Add"].boss and not wipe["Tankyboi"].boss
+    # An NPC carries its game ID, which the portraits are listed by.
+    assert wipe["Synthetic Boss"].game_id is not None and wipe["Tankyboi"].game_id is None
     # NPC deaths come from Threat: the add's at 30 s, and the boss's at the kill's last millisecond.
     assert wipe["Synthetic Add"].death_ms == [30_000] and wipe["Synthetic Boss"].death_ms == []
     assert kill["Synthetic Add"].death_ms == [30_000] and kill["Synthetic Boss"].death_ms == [79_999]

@@ -26,6 +26,12 @@ Arena backgrounds (``api/arenas.py``, ``docs/arena-backgrounds/README.md``) are 
 - ``art/arenas/index.json`` (``ARENAS_INDEX_KEY``): a JSON object from the background's name to the first 16 hex digits
   of that WebP's SHA-256, written after the images by ``scripts/data/upload_arenas.py``; only indexed ones are served.
 
+NPC portraits (``api/portraits.py``, ``docs/npc-portraits.md``) likewise, by the display ID they are rendered from:
+
+- ``art/npcs/<display_id>.webp`` (``npc_key``): one WebP per portrait.
+- ``art/npcs/index.json`` (``NPCS_INDEX_KEY``): the same index by display ID, written by
+  ``scripts/data/upload_portraits.py``.
+
 Retention (``jobs/retention.py``) and the bucket lifecycle rules touch only ``records/``, ``raw/`` and ``annotated/``,
 so nothing removes ``art/``.
 """
@@ -53,11 +59,18 @@ ART_FILES_PREFIX = "art/files/"
 ART_INDEX_KEY = "art/index.json"
 ARENAS_PREFIX = "art/arenas/"
 ARENAS_INDEX_KEY = "art/arenas/index.json"
+NPCS_PREFIX = "art/npcs/"
+NPCS_INDEX_KEY = "art/npcs/index.json"
 
 
 def arena_key(name: str) -> str:
     """The blob key of an arena background: ``art/arenas/<name>.webp``."""
     return f"{ARENAS_PREFIX}{name}.webp"
+
+
+def npc_key(name: str) -> str:
+    """The blob key of an NPC portrait, by its display ID: ``art/npcs/<display_id>.webp``."""
+    return f"{NPCS_PREFIX}{name}.webp"
 
 
 def file_key(fdid: int) -> str:
@@ -143,8 +156,11 @@ __all__ = [
     "ART_FILES_PREFIX",
     "ART_INDEX_KEY",
     "DEFAULT_ART_FILES_PATH",
+    "NPCS_INDEX_KEY",
+    "NPCS_PREFIX",
     "ArtFiles",
     "arena_key",
     "file_key",
     "load_art_files",
+    "npc_key",
 ]

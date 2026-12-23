@@ -55,6 +55,7 @@ from khadbot.api.boss_art import BossArt, load_boss_art
 from khadbot.api.deps import ReportDirectory
 from khadbot.api.names import router as names_router
 from khadbot.api.night import SqlSource
+from khadbot.api.portraits import Portraits, load_portraits
 from khadbot.api.raids.encounters import router as encounters_router
 from khadbot.api.request_log import REQUEST_ID_HEADER, RequestLog
 from khadbot.api.routes import router
@@ -89,6 +90,7 @@ def create_app(
     boss_art: Mapping[int, BossArt] | None = None,
     art_files: ArtFiles | None = None,
     arenas: Arenas | None = None,
+    portraits: Portraits | None = None,
     spec_roles: SpecRoles | None = None,
 ) -> FastAPI:
     """
@@ -115,7 +117,7 @@ def create_app(
     The game art routes (``api/art.py``) are always mounted. ``boss_art`` is the registry (default
     ``config/registries/boss_art.yaml``) and ``art_files`` the art manifest (default
     ``config/registries/art_files.yaml``), both loaded here so a malformed file stops the app; the images themselves
-    are read from ``blobs``. ``arenas``, the arena backgrounds (default ``config/arenas/``), and ``spec_roles``, the
+    are read from ``blobs``. ``arenas``, the arena backgrounds (default ``config/arenas/``), ``portraits``, the NPC portraits (default ``config/portraits/``), and ``spec_roles``, the
     specialization registry (default ``config/registries/spec_roles.yaml``) the positions route gives players their
     roles from, are loaded here too, so a malformed file stops the app.
 
@@ -138,6 +140,7 @@ def create_app(
         art_files if art_files is not None else load_art_files(),
         blobs,
         arenas=arenas if arenas is not None else load_arenas(),
+        portraits=portraits if portraits is not None else load_portraits(),
     )
 
     @asynccontextmanager

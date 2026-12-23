@@ -27,11 +27,14 @@ from khadbot.api.art import ATTRIBUTION, MISSING_LISTED, ArtService, parse_index
 from khadbot.api.art_files import (
     ARENAS_INDEX_KEY,
     ART_INDEX_KEY,
+    NPCS_INDEX_KEY,
     ArtFiles,
     arena_key,
     file_key,
+    npc_key,
 )
 from khadbot.api.boss_art import BossArt
+from khadbot.api.portraits import Portrait, Portraits
 from khadbot.storage import LocalBlobStore
 
 PNG_PORTRAIT = b"\x89PNG portrait"
@@ -261,7 +264,7 @@ def test_no_blizzard_client_is_built(tmp_path, monkeypatch):
 
 def test_the_contract_shows_the_art_routes():
     paths = openapi_document()
-    expected = ("/v1/art/encounters", "/v1/art/files/{filename}", "/v1/art/spells", "/v1/art/arenas")
+    expected = ("/v1/art/encounters", "/v1/art/files/{filename}", "/v1/art/spells", "/v1/art/arenas", "/v1/art/npcs")
     assert all(p in paths for p in (*expected, "/v1/art/arenas/{filename}"))
     assert "/v1/art/portraits/{filename}" not in paths
 
@@ -330,3 +333,41 @@ def test_no_other_blob_is_served(tmp_path, filename):
     client = _arena_client(tmp_path, _index("3492-ulatek", "9-other", STAGE_THREE))
     response = client.get(f"/v1/art/arenas/{filename}")
     assert response.status_code == 404 and response.json()["code"] == "art_not_found"
+
+
+# ---------------------------------------------------------------------------
+# NPC portraits
+# ---------------------------------------------------------------------------
+
+
+def _npc_client(tmp_path: Path, index: object) -> TestClient:
+    """Three portraits, two with an image, over a store holding all three and one of nobody's."""
+    portraits = Portraits(
+        by_display={
+            20: Portrait("s", "twins", (7, 5), WEBP_HASH),
+            21: Portrait("s", "other", (6,), WEBP_HASH),
+            22: Portrait("s", "draft", (8,), None),
+        }
+    )
+    store = _store(tmp_path)
+    for name in ("20", "21", "22", "23"):
+        store.put(npc_key(name), b"webp")
+    store.put(NPCS_INDEX_KEY, json.dumps(index).encode())
+    return TestClient(build_app(data_dir=tmp_path, boss_art=REGISTRY, art_files=FILES, portraits=portraits))
+
+
+def test_uploaded_portraits_are_listed_by_npc_and_served(tmp_path):
+    client = _npc_client(tmp_path, {"20": WEBP_HASH[:16], "21": "ab12cd34", "22": WEBP_HASH[:16], "23": WEBP_HASH[:16]})
+    listing = client.get("/v1/art/npcs")
+    assert listing.headers["cache-control"] == "public, max-age=3600"
+    url = f"/v1/art/npcs/20.webp?v={WEBP_HASH[:16]}"
+    assert listing.json() == {"attribution": ATTRIBUTION, "portraits": {"5": url, "7": url}}
+    response = client.get(url)
+    assert response.content == b"webp" and response.headers["content-type"] == "image/webp"
+    assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+    for other in ("21.webp", "22.webp", "23.webp", "20.png", "index.json"):  # another image, a draft, nobody's
+        assert client.get(f"/v1/art/npcs/{other}").status_code == 404
+
+
+def test_a_malformed_portrait_index_lists_nothing(tmp_path):
+    assert _npc_client(tmp_path, ["20"]).get("/v1/art/npcs").json()["portraits"] == {}

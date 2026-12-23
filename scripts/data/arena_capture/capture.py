@@ -308,9 +308,9 @@ class Viewer:
                 handle.seek(0)
                 msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
 
-    def run(self, job: dict[str, Any], run_id: str, tiles: Path, *, restart: bool = False) -> None:
+    def run(self, job: dict[str, Any], run_id: str, tiles: Path, *, restart: bool = False) -> dict[str, Any]:
         """
-        Run one job to the end; the tiles and ``tiles.json`` are then in ``tiles``.
+        Run one job to the end and return the viewer's report; its files are then in ``tiles``.
 
         Raises:
             CaptureError: The job failed, the viewer exited, or it took over an hour.
@@ -332,9 +332,10 @@ class Viewer:
             if waited > JOB_TIMEOUT_S:
                 raise CaptureError(f"{job['id']} took over {JOB_TIMEOUT_S // 60} minutes")
             time.sleep(1)
-        result = json.loads(done.read_text())
+        result: dict[str, Any] = json.loads(done.read_text())
         if not result.get("ok"):
             raise CaptureError(f"{job['id']} failed: {result.get('error')}")
+        return result
 
 
 # ---------------------------------------------------------------------------

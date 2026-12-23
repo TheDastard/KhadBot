@@ -95,6 +95,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/art/npcs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Npc Portraits
+         * @description Portrait paths of bosses and minions, by NPC game ID (`game_id` of the actors in a pull's positions), with the
+         *     attribution line to show beside them. Public. Each value is a path on this API's origin
+         *     (`GET /v1/art/npcs/{filename}`) of a square, transparent image made to be drawn on a dark disc; an NPC is left out
+         *     until its portrait is uploaded, and the web app draws its plain marker. Cacheable for an hour.
+         */
+        get: operations["list_npc_portraits_v1_art_npcs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/art/npcs/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Npc Portrait
+         * @description One NPC portrait (as in the paths `GET /v1/art/npcs` lists), a WebP. Public. Served with a year-long immutable
+         *     cache: the `v` hash in a listed path changes when the image does.
+         */
+        get: operations["get_npc_portrait_v1_art_npcs__filename__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/art/spells": {
         parameters: {
             query?: never;
@@ -2570,6 +2614,24 @@ export interface components {
             /** Wipes */
             wipes: number;
         };
+        /**
+         * NpcPortraitList
+         * @description Portrait paths of the bosses and minions whose portrait is uploaded now.
+         */
+        NpcPortraitList: {
+            /**
+             * Attribution
+             * @description The line to show wherever this art is drawn, naming Blizzard as its source
+             */
+            attribution: string;
+            /**
+             * Portraits
+             * @description Path on this API's own origin of each NPC's portrait (a 256 by 256 WebP with a transparent background), ending in `?v=` and a hash of the image, by the NPC's game ID. NPCs that look the same share one.
+             */
+            portraits: {
+                [key: string]: string;
+            };
+        };
         /** PhaseMarker */
         PhaseMarker: {
             /** End Ms */
@@ -2694,6 +2756,11 @@ export interface components {
              * @description An NPC's recorded deaths, ms from fight start, ascending; empty for players (the timeline has theirs) and for an NPC with no recorded death
              */
             death_ms?: number[];
+            /**
+             * Game Id
+             * @description An NPC's game ID, the key of `GET /v1/art/npcs`; null for players
+             */
+            game_id?: number | null;
             /**
              * Id
              * @description WCL actor ID
@@ -3806,6 +3873,75 @@ export interface operations {
                 };
             };
             /** @description Not `<file ID>.png`, a file ID no art listing names, or not uploaded (art_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_npc_portraits_v1_art_npcs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NpcPortraitList"];
+                };
+            };
+            /** @description Invalid path parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_npc_portrait_v1_art_npcs__filename__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image, a WebP */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
+                };
+            };
+            /** @description Not a listed portrait's file (art_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;

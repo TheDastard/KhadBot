@@ -1,0 +1,143 @@
+# Portraits of Midnight Season 2's bosses and minions. How to add and tune one: docs/npc-portraits.md
+#
+#   name        the image's file name
+#   npc_ids     the NPCs (WCL game IDs) drawn with it; empty: seen in the journal, not in a log yet
+#   display_id  the look's CreatureDisplayInfo ID, from the Dungeon Journal's tables
+#   icon_file   for a display that is only effects: the icon the game shows instead (its PortraitTextureFileDataID)
+#
+# Everything else overrides the shared camera and light (DEFAULTS in scripts/data/arena_capture/portraits.py).
+creatures:
+  # -- Nek'zali the Soulcoiler ---------------------------------------------------------------
+  # his mask is tall and the camera sits on the jaw
+  - {name: nekzali, npc_ids: [259927], display_id: 142077, zoom: 1.5, shift: [0.05, 0.3]}
+  - {name: restless_amani, npc_ids: [261509], display_id: 143089, zoom: 0.8}
+  - {name: latent_cultist, npc_ids: [], display_id: 143999, shift: [0.1, 0]}
+  - {name: echo_of_jawae, npc_ids: [263050], display_id: 143697, zoom: 0.9}
+  - {name: drowned_echo, npc_ids: [268204], display_id: 143588, shift: [0, 0.05]}
+
+  # -- Entombed Sentinels --------------------------------------------------------------------
+  - {name: blood_of_ulatek, npc_ids: [258558], display_id: 143436, zoom: 1.25}
+  - {name: breath_of_ulatek, npc_ids: [258557], display_id: 143437, zoom: 1.25}
+  - {name: venom_coagulation, npc_ids: [260766], display_id: 116611, zoom: 1.2}
+
+  # -- The Lost Explorers --------------------------------------------------------------------
+  - {name: first_mate_nema, npc_ids: [261835], display_id: 142158, zoom: 1.15}
+  - {name: trader_gebbo, npc_ids: [261848], display_id: 143083, zoom: 1.15}
+  - {name: scrollsage_epu, npc_ids: [261843], display_id: 143082, zoom: 1.15}
+  - {name: morzahi, npc_ids: [261584], display_id: 143824}
+  - {name: disgusting_fish, npc_ids: [], display_id: 144920, zoom: 0.95}
+  - {name: bouncy_mushroom, npc_ids: [268045], display_id: 113253, zoom: 0.7}
+
+  # -- Vashnik the Malignant -----------------------------------------------------------------
+  # 266403 is his appearance in the Entombed Sentinels fight
+  - {name: vashnik, npc_ids: [259181, 266403], display_id: 141675}
+  - {name: clotting_venom, npc_ids: [], display_id: 60284, zoom: 1.2}
+  - {name: burning_venom, npc_ids: [260905], display_id: 55846, zoom: 1.2}
+  - {name: shrouded_venom, npc_ids: [260895], display_id: 94300, zoom: 1.2}
+  - {name: malignant_totem, npc_ids: [269430], display_id: 146425, zoom: 0.8, shift: [0, -0.2]}
+
+  # -- Sszorak -------------------------------------------------------------------------------
+  - {name: sszorak, npc_ids: [257347], display_id: 142788, zoom: 1.15}
+
+  # -- The Twin Fangs ------------------------------------------------------------------------
+  - {name: ithraz, npc_ids: [257368], display_id: 141309}
+  - {name: vexhul, npc_ids: [257361], display_id: 140993}
+  - {name: spawn_of_vexhul, npc_ids: [264023], display_id: 143971}
+  - {name: broodling_of_ithraz, npc_ids: [270898], display_id: 146494}
+  - {name: barbed_bulwark, npc_ids: [], display_id: 146937, icon_file: 1392546}
+
+  # -- The Coiled Altar ----------------------------------------------------------------------
+  - {name: hex_lord_malacrass, npc_ids: [259854], display_id: 142140}
+  - {name: zuljan, npc_ids: [257911], display_id: 142472}
+  - {name: manifestation_of_dread, npc_ids: [261218], display_id: 90429}
+  - {name: spiteful_soulcoiler, npc_ids: [261521], display_id: 146558}
+  - {name: fragment_of_malacrass, npc_ids: [], display_id: 147046, zoom: 2.2}
+  - {name: soul_fragment, npc_ids: [], display_id: 100554, zoom: 2.2}
+  - {name: virulent_cyst, npc_ids: [], display_id: 33008}
+
+  # -- Ula'tek -------------------------------------------------------------------------------
+  - {name: ulatek, npc_ids: [257758], display_id: 140369}
+  - {name: gore_rattle, npc_ids: [259555, 267418], display_id: 141466, zoom: 0.9, shift: [0.05, 0.15]}
+  - {name: blightscale_viper, npc_ids: [261915], display_id: 142993, zoom: 0.85, shift: [0, 0.15]}
+  - {name: blightscale_rawling, npc_ids: [261874], display_id: 145471, zoom: 1.12}
+  - {name: doomscale_warden, npc_ids: [264045], display_id: 143901}
+  # small heads on long necks: the camera frames the whole body
+  - {name: blightscale_wretch, npc_ids: [263942], display_id: 145907, zoom: 0.62}
+  - {name: blightscale_shrieker, npc_ids: [273577], display_id: 147462, zoom: 0.72, shift: [-0.05, 0.42]}
+  - {name: ravenous_doomscale, npc_ids: [263900], display_id: 145464, zoom: 0.72, shift: [0.1, 0.05]}
+  - {name: slithering_clutch, npc_ids: [], display_id: 146650, zoom: 1.2}
+  # eggs: no portrait camera, so the whole model
+  - {name: blightscale_spawn, npc_ids: [], display_id: 144566, zoom: 0.95}
+  - {name: blightscale_clutch, npc_ids: [], display_id: 143812, zoom: 0.65}
+  - {name: doomscale_egg, npc_ids: [], display_id: 145392}
+
+  # -- Kith'ix -------------------------------------------------------------------------------
+  - {name: kithix, npc_ids: [267861], display_id: 145178}
+  - {name: venomous_hulk, npc_ids: [268190], display_id: 90723, zoom: 1.15}
+  - {name: voidweaver, npc_ids: [268192], display_id: 92755}
+  - {name: mindstinger, npc_ids: [269351], display_id: 91809}
+  - {name: bomber_beetle, npc_ids: [], display_id: 92904}
+  - {name: lady_liadrin, npc_ids: [], display_id: 136435}
+
+  # -- Nymrissa Wavecaller -------------------------------------------------------------------
+  - {name: nymrissa_wavecaller, npc_ids: [252959], display_id: 137687}
+  - {name: bubblefin_shorerunner, npc_ids: [253032], display_id: 139267, zoom: 1.5}
+  - {name: bubblefin_berserker, npc_ids: [253180], display_id: 86462}
+  - {name: bubblefin_frostscale, npc_ids: [257892], display_id: 117058, zoom: 1.5}
+
+# The finished images' SHA-256, written by portraits.py --publish
+images:
+  nekzali: 47c4ae3554f5284886c31054a1b4150d8a4d2afd0c7a8a786ff9b181fe455e9e
+  restless_amani: 11e00e3bc4792cf81bfc0c1d2fa2a3710acd03d3d2ca5093a9b241c53d95eac3
+  latent_cultist: 2442240d4d980f48260c672caf0702b30439dcda5f7ee6ae02bfcfcb6a1308ec
+  echo_of_jawae: 5d0ed35b033b08536bf6ca30edde56a5bddf80aaafefb5fdb018631e4e184c61
+  drowned_echo: be37bc0562a165ca7b13c02a4a0845fdc4811bac54aa31cdaf4355c1ded539af
+  blood_of_ulatek: 089ea0c443c7b2f0d18f1a49011858eef70e241c918ec06460d85189898acb0c
+  breath_of_ulatek: 723f55a62dcea04feb0304a4f191bcd9849b6575c18dad68f80fe0b3752e8544
+  venom_coagulation: 82c9a44ba1e4254b659eddf6ff4968eda38f2ec0001273577d07045229f3e45b
+  first_mate_nema: c76947edc824b48068408a35349f1b3c4a7a7eb03da7a1bcd1886f18c0508d2d
+  trader_gebbo: 16ce53763c56214d9df2a54c77d757f0f66e682d0e29d87c75ea20dd80870839
+  scrollsage_epu: 136229cc2561a642da8753ca26c8d4d3484e6084399b9dead508b8c91f6f5ad4
+  morzahi: d681f63b008975ce8c1f90f1e268170d43500a9f78cb92785f3b250cacb808b6
+  disgusting_fish: 28d971a1d89838048fa23f8f4f3d37ce7d16930006d5053be1df272f3d06daf8
+  bouncy_mushroom: dabf79ef167f73b8c5d61f529916a08937506465bfdd10d1a174260e04a6857a
+  vashnik: c7ef4e95186af5fbd5221a505c2df731979c3291f03ab16c9030a5b2931a3c24
+  clotting_venom: 8df25fab7c7a7e28bb0c9502ed0d2dc28e347515245615a7985de011ab9bd04f
+  burning_venom: 10efe29a14a096efbd19b4997f7668170d4a44bf460d0779948cb02aa4ca3ea7
+  shrouded_venom: fcfb4d1598bd1739500c62a5792ad7809bc4ec02b9e1f8d50d95d81f2369617c
+  malignant_totem: d7667c31bdd3e09e082d6265cae45fee78d4cc51646e25d118c63b197cf89c40
+  sszorak: 09f2972c55e91ce1f4022ae263f4aadee7416c7043728818b5c2637ab2c6ca59
+  ithraz: 307d5eb666dead89dae1dfe24b19b16c94cd4ad0fbe102322d0b147246208112
+  vexhul: 92d695d9b6cf5cd07f8fc5361cbaecd754ea7c03cd3b367e06e7dedc3cbdc5ed
+  spawn_of_vexhul: f42df1f6b5e1e194ee299bb0fc5bc9520017f701639e8232539a280d70ed9226
+  broodling_of_ithraz: b8a5215df80abbf19cf59afc6f503f25dd4c2e7a3fcbf41931ad24175af7d5aa
+  barbed_bulwark: fb95da63d301671dcf3e1138c220919a6ad3bf9e3071275cb20ef07aaa392932
+  hex_lord_malacrass: a0720ff4021f14432c7e74b821799166ee4fcd7beb3da4a75af0dafae3e54761
+  zuljan: 930ccf83983bbdfc0fea4dd92f0cce7d835dba93a5b064b32b4462129d1eda43
+  manifestation_of_dread: e8a68a2a08c78c885d9391b9f91c7773ec627f7e4406e672a4b15b8ce8cd5de4
+  spiteful_soulcoiler: 0b9e708e80f8faf5281e7c420d1d7bacf45ed69fa7424ab31281f5739f36dff5
+  fragment_of_malacrass: 310f078417b83aa3456ffea27dbd2cd5f9342b0d571016d4509030562bb1e3b8
+  soul_fragment: b7934597975e3981b2f7ab88702e456848603571b7e5c4e9ee528656f1156b91
+  virulent_cyst: f65ea1aa9816c56f9ca8f65a3ef54eff613a5e74068d3c087abcf3d689292d5a
+  ulatek: 0415fbfd555591227648cf57a17bda87654ba23e6ae0ea5d740fb6b694b0f68b
+  gore_rattle: e94246e9fa6d16a8311253c3206baa27d512ea72a53369bf3b36279b4af57372
+  blightscale_viper: 60905e2555771647ab60d15fd24e17311b3e07a8da6483834e2c5c08c7a070d4
+  blightscale_rawling: 6ea58e9e97e25f9887d91e957d92337bea526de649fa02b987488595b2655358
+  doomscale_warden: 0b9f54dae6b14125ffcfe461b0630dea20841561dc09d01ccd737e142211c695
+  blightscale_wretch: 11ec01bb1c1ab704fd44a79e52d4146d2e4f4224a003429106282911eb17cc34
+  blightscale_shrieker: af9b7162af09f5288869c72fce782db2decac4a3ce2c3189186db497d1babe58
+  ravenous_doomscale: 55cd5e5e296f88e60776008616e24c0a500d471b59085a7c10f302fbd0311905
+  slithering_clutch: ff5c4b96467b1d79e27ee1ef2d2c45cc5c5c365abffc5b33fae2753b06af58e6
+  blightscale_spawn: 1f7d7446748ca8a4a401636bd3531edf9aff207534a968db87be03d90e013fc5
+  blightscale_clutch: b202930818f922238c1fbc9c48d51983f06ba41cc6f7841670a1487eceff1a1b
+  doomscale_egg: 45a83f4e5bc114ab6ef655dc3ffdc4dae79265129d7ca7f7eb2bdb087c3d1e3c
+  kithix: d8332bbabb78c576311e10014018eb9a355a102e03cb7a448e71ee3f14cc2c0a
+  venomous_hulk: e6b3f2273635b5ec036bfa283ccc55891a67c359aab2825f95f7359712697ec4
+  voidweaver: 39f1e23d5444527ae2376be97a2a538fb97560a7cddb5f28500980aa6dd6ce9d
+  mindstinger: 465c2befd786848a30621e56606f6daf8c7216311eaf43f1f51d3ded2ef6823f
+  bomber_beetle: 4b4765e624497844006aa4a396066bec8628e35833e9061bdccc91573d992afc
+  lady_liadrin: 4b89b1244cb0a40ed1325122650d818288618a6363bb33282f2bde0ee3a05373
+  nymrissa_wavecaller: 04fcdbb68b4eb9a223be89f6612dd338fbd5d95bbaed82360ecdeb943b24c070
+  bubblefin_shorerunner: 3d004d74e58f714f56441750cad0abadef8343518748544ebcb95e7193067d1c
+  bubblefin_berserker: 48c64152e4bcfe4d585d24cd7a2700b5c94e4dcc07383662d88253a0f1686034
+  bubblefin_frostscale: 3a299a5fdb0a32eb501be99c9c8a1080418bb1dceb03ae26a3bca427ffaa9ebd

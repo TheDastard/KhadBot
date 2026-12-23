@@ -1,0 +1,93 @@
+# Portraits of Midnight Season 3's bosses and minions, from the PTR. The keys: 53-midnight_season_2.yaml
+product: wowxptr
+creatures:
+  # -- Azhemoth ------------------------------------------------------------------------------
+  - {name: azhemoth, npc_ids: [271466], display_id: 144594, zoom: 1.5}
+  - {name: unbound_azerite, npc_ids: [271787], display_id: 143126, zoom: 1.2}
+  - {name: azerite_shardling, npc_ids: [273091], display_id: 83052}
+  - {name: explosive_geode, npc_ids: [278941], display_id: 143251}
+
+  # -- Keth'rezar, Oblivion's Grasp ----------------------------------------------------------
+  # near-black blue all over: lost on a dark disc in the shared light
+  - {name: kethrezar, npc_ids: [266276], display_id: 147708, zoom: 1.15, light: {ambient: [0.75, 0.75, 0.85], diffuse: [1.6, 1.5, 1.4]}}
+
+  # -- Forgewatcher Eccutus ------------------------------------------------------------------
+  # the camera looks at his belt
+  - {name: forgewatcher_eccutus, npc_ids: [266404], display_id: 147749, zoom: 0.5, shift: [0, 1.75]}
+
+  # -- Vixilath ------------------------------------------------------------------------------
+  - {name: vixilath, npc_ids: [266400], display_id: 145383}
+  - {name: winged_horror, npc_ids: [270849, 276341], display_id: 136552}
+  - {name: voidbound_burrower, npc_ids: [270850, 276338], display_id: 125923}
+  - {name: the_oracle_vixilath, npc_ids: [278709], display_id: 149472}
+
+  # -- Gemellus Prime ------------------------------------------------------------------------
+  - {name: gemellus_prime, npc_ids: [266913], display_id: 147714, zoom: 1.2}
+  - {name: gemellus, npc_ids: [275579], display_id: 130546}
+  - {name: gemellus_minoris, npc_ids: [275580], display_id: 130542}
+  - {name: mercurial_gemellus, npc_ids: [278186], display_id: 131404}
+
+  # -- The Oracle ----------------------------------------------------------------------------
+  - {name: the_oracle, npc_ids: [274608], display_id: 146703, zoom: 1.35}
+  # 267793 and 267791 are Turalyon and Arator in the Vixilath fight; Loneliness Manifest (274666) looks like Arator
+  - {name: high_exarch_turalyon, npc_ids: [274613, 267793], display_id: 141146}
+  - {name: arator, npc_ids: [274614, 267791, 274666], display_id: 147070}
+  - {name: fervid_warrior, npc_ids: [274665], display_id: 144927}
+  - {name: lightforged_battlemage, npc_ids: [274620], display_id: 144926}
+  - {name: lightforged_construct, npc_ids: [], display_id: 79811, zoom: 1.6}
+  - {name: devouring_phantasm, npc_ids: [], display_id: 150158}
+  - {name: ravenous_shade, npc_ids: [277657], display_id: 147988}
+
+  # -- Echo of Archaedas ---------------------------------------------------------------------
+  # a see-through hologram, dark in the shared light
+  - {name: echo_of_archaedas, npc_ids: [272770], display_id: 146141, light: {ambient: [1.6, 1.6, 1.7], diffuse: [3.0, 2.9, 2.8]}}
+  - {name: worldcore_warder, npc_ids: [275377], display_id: 148453}
+  - {name: containment_apparatus, npc_ids: [276012], display_id: 148782, zoom: 0.5}
+  - {name: holographic_guardian, npc_ids: [275381], display_id: 148464}
+  - {name: corrupted_custodian, npc_ids: [279109], display_id: 149699}
+
+  # -- Xal'atath -----------------------------------------------------------------------------
+  - {name: xalatath, npc_ids: [], display_id: 147740}
+  - {name: alleria_windrunner, npc_ids: [], display_id: 118072}
+  - {name: dark_recollections, npc_ids: [], display_id: 148447, icon_file: 8592988}
+
+  # -- Noctinaxx -----------------------------------------------------------------------------
+  - {name: noctinaxx, npc_ids: [265255], display_id: 145583, zoom: 1.4}
+  - {name: azerite_crystal, npc_ids: [], display_id: 148921, zoom: 0.65, shift: [0, -0.3]}
+  - {name: living_crystal, npc_ids: [], display_id: 149468, zoom: 0.65, shift: [0, -0.3]}
+
+# The finished images' SHA-256, written by portraits.py --publish
+images:
+  azhemoth: 5d6cf6c2498f1debcb6dcedd45351dce93f9788caa63dfd7dc679e7380ffc82d
+  unbound_azerite: 5a7bae9a10faf78786ccc8a84f3f86f26cdb1d423c7e662606f2afe1acd96ba3
+  azerite_shardling: e17b77642f29c5da4bdcadad0840784863ef41ed2c5714e2743521830c8f0f88
+  explosive_geode: af6cc75fbea54bc63d9c7a28d8f059f60cde25b559d8ed1154a93232304fd2d3
+  kethrezar: f9ba7ec6bd83e2019594da2825f979276fd33354830ff27c682b93f9e9963ebf
+  forgewatcher_eccutus: 65a91448a304982e88215def7a5f055b3438518b5a0aa7b3d650dca2c28ca110
+  vixilath: f3dd44ea9954aba787f2d35d69b3a5e9abc13f4fe6e66bc68e4d1de4b6f806d0
+  winged_horror: 587f003dc073286da4de1f0db57bd90a1aba9d05d2902b7bd1db659f2e6f4133
+  voidbound_burrower: 601fc29d7099b1cf5dbbbe3e9afb77e0f83d0299d7f480d9c09f6d0bb1c9f7b0
+  the_oracle_vixilath: 7eea00601a5246b42c21291489fdb44dfec6afe49fd9ca49b19c615261916c5d
+  gemellus_prime: 1c5a882db7aff2a7af03155746d417b82cae58432b1671c05b8e3657a08e5753
+  gemellus: a5136980c409f99d54cf090858bca9ae6610a7b5de67185684813470905d3e3e
+  gemellus_minoris: 1a9a5c3b421b72548cbacf49a0bc194e8def7f12b7492f54405ade37e59e5abc
+  mercurial_gemellus: 6361870b97fab29ff4e2e07940c6d49c10e2844592e219a404c722c38eb05bc0
+  the_oracle: 5763459a2aee8d1c586b6e8a67d4a6b0dd078542d9a906ef469d107f5d39b4cb
+  high_exarch_turalyon: 3697a796c71f47b9e25d3a810e6e6dd39c37198f2f5d6ad3cb7e26addc35504f
+  arator: 495bff5173220fe41842341e3b79101097794663e8b897d2fad7fd755e3f1a40
+  fervid_warrior: 3a4ca10468c065b36d1bd23946c465e559d5f88195d7b385a31ffe1dbf16b8e5
+  lightforged_battlemage: c793bcf73e3bf12ef1a01d67d4cbc4f39eeeb150080c99ca1584466fea55b9cb
+  lightforged_construct: b726a4906c3d898d6964026be62f0c3b4613abc976193dfbd5985414f8810d07
+  devouring_phantasm: 8dea0e006e71555fe605cd46bbda1dc460ecb8dd314a16fbc3223f41e8f6432b
+  ravenous_shade: 0f5d0632c2575dc0912797977ce3f068530a910d4da44be78e789485085860b4
+  echo_of_archaedas: d94c7cf28df27916fbaf8b9bb9e2f91bfc2ebfc266950912ffffcf54d21e807f
+  worldcore_warder: eadc31f9640a845c7c0f6be359cc9e7319e861e85fb58f65591f1999001c7285
+  containment_apparatus: 1888d85b65679ae562a67c7b8111a4a8f7b3e984e855b04a2fb22fc50247e556
+  holographic_guardian: 14f169e050ef25960afb6f34240e77d4df80234a0b977ed6e204740460aa568f
+  corrupted_custodian: 4e7d3bb3524226c3c54cde01cb568a80c82184ed997c62f876cc15ee8fd05957
+  xalatath: 09dde1ae942ba1d6803d3f67937451715d0ffe46656d5e5eff8c73c6eb6178ed
+  alleria_windrunner: e505c0b31deb56d29fb5b5f97de80f0890264b88ebd51ced0f4044cabd1771b0
+  dark_recollections: 9e3d2be523ac87562e05a28de164c795c1d221e45072cc578f9de7abacda4c96
+  noctinaxx: a7b9be88c1d340b237dba710fa33573c72a969e93d7ce161893c61817675fc8c
+  azerite_crystal: 1c1905f852f2f767207608b059dd857156675253503c08f28e104ced67e56aaa
+  living_crystal: 6e3124a93ce33eb0bb0751ad98cebf6a49e34eddefc608ae2fd905fc031ecab4

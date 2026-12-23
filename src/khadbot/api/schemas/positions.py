@@ -30,6 +30,9 @@ class PositionActor(BaseModel):
     boss: bool = Field(
         default=False, description="True for an NPC the log names as the encounter's boss (WCL subType Boss)"
     )
+    game_id: int | None = Field(
+        default=None, description="An NPC's game ID, the key of `GET /v1/art/npcs`; null for players"
+    )
     death_ms: list[int] = Field(
         default_factory=list,
         description="An NPC's recorded deaths, ms from fight start, ascending; empty for players (the timeline has "

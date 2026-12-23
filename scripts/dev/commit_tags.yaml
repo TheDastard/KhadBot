@@ -258,6 +258,12 @@ tags:
           - src/khadbot/api/arenas.py
           - tests/unit/api/test_arenas.py
           - config/arenas/**
+          - src/khadbot/api/portraits.py
+          - tests/unit/api/test_npc_portraits.py
+          - config/portraits/**
+          - scripts/data/upload_portraits.py
+          - tests/unit/scripts/data/test_upload_portraits.py
+          - docs/npc-portraits.md
           - scripts/data/arena_capture/**
           - tests/unit/scripts/data/arena_capture/**
           - scripts/data/upload_arenas.py

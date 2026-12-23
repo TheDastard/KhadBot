@@ -18,9 +18,10 @@
 //   scene_uniforms(shader)           sets this file's shader uniforms (depth fade, venom)
 //   light_pos(viewer_cam)            point the light lookup uses instead of the camera
 //   light_uniforms(lu)               graded zone light colours
+//   portrait_light(shader)           a portrait's own light on the creature preview
 //   liquid_refresh(renderer, inst)   re-resolves a liquid's type once the LiquidType tables have loaded
 
-const { core, constants, log, require_listfile } = ctx;
+const { core, constants, log, require_listfile, require_modules } = ctx;
 const fs = require("fs");
 const path = require("path");
 
@@ -38,6 +39,8 @@ function start() {
 }
 
 function open_tick() {
+	if (globalThis.__capture_portraits || peek_job()?.portraits)
+		return void portrait_tick();
 	try {
 		if (!core.view.casc || core.view.isBusy || globalThis.__capture_mounted || !fs.existsSync(JOB))
 			return;
@@ -61,6 +64,14 @@ function open_tick() {
 		log.write("capture: opened map viewer on %s", j.open.map_dir);
 	} catch (e) {
 		log.write("capture opener: %s", e.message);
+	}
+}
+
+function peek_job() {
+	try {
+		return JSON.parse(fs.readFileSync(JOB, "utf8"));
+	} catch (e) {
+		return null;
 	}
 }
 
@@ -734,7 +745,219 @@ function liquid_refresh(lr, inst) {
 		lr._texture_load_queue.push({ key, id: fresh.texture_id, path: fresh.texture_path });
 }
 
+// ---------------------------------------------------------------------------
+// Portraits: one creature display through its model's own portrait camera
+// ---------------------------------------------------------------------------
+
+// Opens the Creatures tab once, then runs each job that has `portraits` (a list of {name, display, light, zoom, shift,
+// ...}; portraits.py fills in the defaults).
+async function portrait_tick() {
+	const j = peek_job();
+	if (!j || !core.view.casc || core.view.isBusy || globalThis.__capture_portraits === "running")
+		return;
+	if (!globalThis.__capture_portraits) {
+		globalThis.__capture_portraits = "opening";
+		require_modules().tab_creatures.setActive();
+		return;
+	}
+	if (!core.view.creatureViewerContext?.gl_context)
+		return;
+	globalThis.__capture_portraits = "running";
+	fs.renameSync(JOB, JOB + ".taken");
+	globalThis.__cap_load?.();
+	let result;
+	try {
+		result = { ok: true, id: j.id, portraits: await globalThis.__cap.run_portraits(j) };
+	} catch (e) {
+		result = { ok: false, id: j.id, error: String(e && e.stack || e) };
+	}
+	globalThis.__capture_portrait = null;
+	globalThis.__capture_portraits = "ready";
+	fs.writeFileSync(path.join(DIR, "done-" + j.id + ".json"), JSON.stringify(result, null, 1));
+}
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (a) => a.map((v) => v / (Math.hypot(...a) || 1));
+
+// The model's cameras. The viewer doesn't read them: 116-byte records at 0x110 of the MD20 header, type 0 is the
+// portrait and 1 the character sheet. A track's first key adds to the base position. Points turn from the file's
+// z-up axes to the viewer's y-up ones, as its vertices do.
+function m2_cameras(b) {
+	const o = b.readUInt32LE(0) === 0x3132444d ? 8 : 0;   // "MD21"
+	const u = (at) => b.readUInt32LE(at), f = (at) => b.readFloatLE(at);
+	const key = (track, n) => {
+		const count = u(track + 12), at = u(track + 16);
+		if (!count || !u(o + at) || u(track + 4) === 0)
+			return new Array(n).fill(0);
+		const values = o + u(o + at + 4);
+		return Array.from({ length: n }, (_, i) => values + i * 4 + 4 <= b.length ? f(values + i * 4) : 0);
+	};
+	const point = (base, track) => {
+		const k = key(track, 3), p = [0, 1, 2].map((i) => f(base + i * 4) + k[i]);
+		return [p[0], p[2], -p[1]];
+	};
+	return Array.from({ length: u(o + 0x110) }, (_, i) => {
+		const c = o + u(o + 0x114) + i * 116;
+		return { type: u(c), eye: point(c + 32, c + 12), target: point(c + 64, c + 44), roll: key(c + 76, 1)[0], fov: key(c + 96, 1)[0] };
+	});
+}
+
+function view_from(eye, target) {
+	const z = unit(sub(eye, target)), x = unit(cross([0, 1, 0], z)), y = cross(z, x);
+	return Float32Array.from([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]);
+}
+
+function perspective(fov_y, near, far) {
+	const t = 1 / Math.tan(fov_y / 2);
+	return Float32Array.from([t, 0, 0, 0, 0, t, 0, 0, 0, 0, -(far + near) / (far - near), -1, 0, 0, -2 * far * near / (far - near), 0]);
+}
+
+// light {ambient, diffuse, dir (camera space, the way it shines), rim: [r, g, b, strength], spec}
+function portrait_light(shader) {
+	const l = globalThis.__capture_portrait;
+	shader.set_uniform_4f("u_capture_rim", ...(l?.rim ?? [0, 0, 0, 0]));
+	shader.set_uniform_1f("u_capture_spec", l?.spec ?? 0);
+	if (!l)
+		return;
+	shader.set_uniform_3f("u_ambient_color", ...l.ambient);
+	shader.set_uniform_3f("u_diffuse_color", ...l.diffuse);
+	shader.set_uniform_3f("u_light_dir", ...l.dir);
+}
+
+function draw_creature(view, projection) {
+	const c = globalThis.__cap_creatures, body = c.renderer();
+	body.render(view, projection);
+	for (const slot of c.equipment().values()) {
+		for (const { renderer, attachment_id } of slot.renderers) {
+			const at = body.getAttachmentTransform?.(attachment_id);
+			if (at)
+				renderer.setTransformMatrix(at);
+			renderer.render(view, projection);
+		}
+	}
+	for (const slot of c.collections().values()) {
+		for (const renderer of slot.renderers) {
+			renderer.applyExternalBoneMatrices(body.bone_matrices);
+			renderer.setTransformMatrix(body.model_matrix);
+			renderer.render(view, projection);
+		}
+	}
+}
+
+async function run_portraits(j) {
+	fs.mkdirSync(j.out_dir, { recursive: true });
+	const c = globalThis.__cap_creatures;
+	const out = [];
+	for (const item of j.portraits) {
+		const p = item;
+		try {
+			out.push(await portrait(c, j, p));
+		} catch (e) {
+			out.push({ name: p.name, display: p.display, error: String(e && e.stack || e) });
+		}
+	}
+	return out;
+}
+
+async function portrait(c, j, p) {
+	if (p.icon_file) {   // no model to draw: the icon the game shows instead, as the client stores it
+		const icon = await core.view.casc.getFile(p.icon_file);
+		icon.processAllBlocks?.();
+		fs.writeFileSync(path.join(j.out_dir, p.name + ".blp"), Buffer.from(icon.raw));
+		return { name: p.name, display: p.display, icon: p.icon_file };
+	}
+	const held = globalThis.__capture_held === p.display && c.renderer()?.draw_calls?.length;
+	globalThis.__capture_held = null;
+	if (!held)
+		await load_creature(c, p);
+	globalThis.__capture_held = p.display;
+	const body = c.renderer();
+	const anims = (body.skelLoader || body.m2).animations ?? [];
+	const stand = Math.max(0, anims.findIndex((a) => a.id === (p.animation ?? 0)));
+	await body.playAnimation?.(stand);
+	body.animation_paused = false;
+	body.updateAnimation?.(p.time ?? 0);
+	body.animation_paused = true;
+	return draw_portrait(c, j, p);
+}
+
+// Loads a display with the skin and geosets it has in game.
+async function load_creature(c, p) {
+	await c.preview({ id: p.display, displayID: p.display, name: p.name });
+	const body = c.renderer(), info = c.display(p.display);
+	if (!body?.draw_calls?.length)
+		throw new Error("nothing loaded for display " + p.display);
+	if (!c.is_character()) {
+		const geosets = core.view.creatureViewerGeosets;
+		for (const g of geosets) {
+			if (info.extraGeosets !== undefined)
+				g.checked = g.id > 0 && g.id < 900 ? info.extraGeosets.includes(g.id) : g.checked;
+			else
+				g.checked = /(0|01)$/.test(String(g.id));
+		}
+		if (info.textures.length)
+			await body.applyReplaceableTextures(info);
+		body.updateGeosets();
+	}
+}
+
+// The camera for a model without one of its own: all of it, from the front, turned a little and looking slightly down.
+function whole_view(body) {
+	const v = body.m2?.vertices ?? [];
+	const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+	for (let i = 0; i < v.length; i++) {
+		lo[i % 3] = Math.min(lo[i % 3], v[i]);
+		hi[i % 3] = Math.max(hi[i % 3], v[i]);
+	}
+	const size = Math.hypot(...sub(hi, lo));
+	if (!(size > 0 && size < Infinity))
+		return null;
+	const target = lo.map((a, i) => (a + hi[i]) / 2);
+	const away = size;
+	return { type: null, target, eye: [target[0] + away * 0.85, target[1] + away * 0.3, target[2] + away * 0.43], fov: 0.95 };
+}
+
+async function draw_portrait(c, j, p) {
+	const body = c.renderer();
+	const file = await core.view.casc.getFile(c.active_file());
+	file.processAllBlocks?.();   // the client's files decompress as they are read; the cameras need it all
+	const b = Buffer.from(file.raw);
+	const cameras = m2_cameras(b);
+	const cam = cameras.find((x) => x.type === 0) ?? whole_view(body);
+	const facts = { name: p.name, display: p.display, file: c.active_file(), character: c.is_character(), cameras, draws: body.draw_calls.length, box: body.getBoundingBox?.() };
+	if (!cam)
+		return { ...facts, skipped: "no portrait camera and no size" };
+	const reach = Math.hypot(...sub(cam.eye, cam.target));
+	const fov = (cam.fov || 0.95) / Math.SQRT2 * (p.zoom ?? 1);   // the file's is the diagonal
+	const view = view_from(cam.eye, cam.target), projection = perspective(fov, reach * 0.02, reach * 60);
+	projection[8] = p.shift?.[0] ?? 0;   // slides the frame right and up, in halves of the image
+	projection[9] = p.shift?.[1] ?? 0;
+	const gl_ctx = core.view.creatureViewerContext.gl_context, gl = gl_ctx.gl, S = j.size;
+	gl.canvas.width = S;
+	gl.canvas.height = S;
+	gl_ctx.set_viewport(S, S);
+	// uploading a texture binds it behind the context's back, so what it thinks is bound can be wrong: a creature then
+	// wears its glow map as its skin
+	gl_ctx._bound_textures.fill(null);
+	globalThis.__capture_portrait = p.light;
+	// on black and on white: their difference is the true transparency, glows included
+	for (const [tag, v] of [["b", 0], ["w", 1]]) {
+		gl_ctx.set_clear_color(v, v, v, 1);
+		gl_ctx.set_depth_write?.(true);
+		gl_ctx.clear(true, true);
+		draw_creature(view, projection);
+		const px = new Uint8Array(S * S * 4);
+		gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px);
+		fs.writeFileSync(path.join(j.out_dir, p.name + "." + tag + ".rgba"), Buffer.from(px.buffer));
+	}
+	globalThis.__capture_portrait = null;
+	return { ...facts, fov };
+}
+
 return {
+	portrait_light, run_portraits,
 	start, open_tick, source_select, viewer_ready, run, frame_start, frame_end,
 	unique, skip_wmo, m2_entry, scene_uniforms, light_pos, light_uniforms, liquid_refresh,
 };

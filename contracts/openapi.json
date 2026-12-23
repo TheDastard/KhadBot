@@ -4038,6 +4038,30 @@
         "title": "NightTotals",
         "type": "object"
       },
+      "NpcPortraitList": {
+        "description": "Portrait paths of the bosses and minions whose portrait is uploaded now.",
+        "properties": {
+          "attribution": {
+            "description": "The line to show wherever this art is drawn, naming Blizzard as its source",
+            "title": "Attribution",
+            "type": "string"
+          },
+          "portraits": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Path on this API's own origin of each NPC's portrait (a 256 by 256 WebP with a transparent background), ending in `?v=` and a hash of the image, by the NPC's game ID. NPCs that look the same share one.",
+            "title": "Portraits",
+            "type": "object"
+          }
+        },
+        "required": [
+          "attribution",
+          "portraits"
+        ],
+        "title": "NpcPortraitList",
+        "type": "object"
+      },
       "PhaseMarker": {
         "properties": {
           "end_ms": {
@@ -4302,6 +4326,18 @@
             },
             "title": "Death Ms",
             "type": "array"
+          },
+          "game_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An NPC's game ID, the key of `GET /v1/art/npcs`; null for players",
+            "title": "Game Id"
           },
           "id": {
             "description": "WCL actor ID",
@@ -6653,6 +6689,87 @@
           }
         },
         "summary": "Get Art File",
+        "tags": [
+          "art"
+        ]
+      }
+    },
+    "/v1/art/npcs": {
+      "get": {
+        "description": "Portrait paths of bosses and minions, by NPC game ID (`game_id` of the actors in a pull's positions), with the\nattribution line to show beside them. Public. Each value is a path on this API's origin\n(`GET /v1/art/npcs/{filename}`) of a square, transparent image made to be drawn on a dark disc; an NPC is left out\nuntil its portrait is uploaded, and the web app draws its plain marker. Cacheable for an hour.",
+        "operationId": "list_npc_portraits_v1_art_npcs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NpcPortraitList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path parameter (bad_request)"
+          }
+        },
+        "summary": "List Npc Portraits",
+        "tags": [
+          "art"
+        ]
+      }
+    },
+    "/v1/art/npcs/{filename}": {
+      "get": {
+        "description": "One NPC portrait (as in the paths `GET /v1/art/npcs` lists), a WebP. Public. Served with a year-long immutable\ncache: the `v` hash in a listed path changes when the image does.",
+        "operationId": "get_npc_portrait_v1_art_npcs__filename__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "title": "Filename",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "The image, a WebP"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a listed portrait's file (art_not_found)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path parameter (bad_request)"
+          }
+        },
+        "summary": "Get Npc Portrait",
         "tags": [
           "art"
         ]
