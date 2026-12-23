@@ -8,8 +8,7 @@
 "use client";
 
 import { unwrap, type ApiGet } from "@khadbot/api-client";
-import { keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 
 import { api, healthApi } from "./api";
 
@@ -35,15 +34,16 @@ export function useHealth() {
 }
 
 /**
- * `GET /v1/reports/{code}/pulls/{fight}/timeline`: the timeline's markers, one request per pull. The timeline
- * (components/timeline/) reads it; `usePullDigest` starts it beside the digest, so the chart doesn't wait for the
- * page to render before asking.
+ * `GET /v1/reports/{code}/pulls/{fight}/timeline`: the timeline's markers, one request per pull, started beside the
+ * digest by `usePullDigest`. Never stale to the components that read it: they come and go with the pull's tabs, and a
+ * tab change must not ask again. `usePullDigest`, mounted for as long as the pull is open, decides when it is old.
  */
 export function pullTimelineQuery(code: string, fight: number) {
   return queryOptions({
     queryKey: [...queryKeys.pull(code, fight), "timeline"] as const,
     queryFn: () =>
       unwrap(api().GET("/v1/reports/{code}/pulls/{fight}/timeline", { params: { path: { code, fight } } })),
+    staleTime: Infinity,
     retry: (count, error) => count < 2 && !isClientError(error),
   });
 }
@@ -57,14 +57,15 @@ export function usePullTimeline(code: string, fight: number) {
  * `GET /v1/reports/{code}/pulls/{fight}/digest`: the pull page's main payload. A 404 (`pull_not_found`, or
  * `report_not_found` for a report this server holds nothing of) means the pull isn't loaded here; the pull route
  * shell shows its "not loaded" slot then. Not retried on a 4xx.
+ *
+ * Mount it once per open pull, in the route's layout. It also holds the pull's timeline: requested now rather than
+ * once the digest has rendered a page (for a pull that isn't loaded it answers 404 like the digest, and opening the
+ * pull refetches both), and kept in the cache on tabs that draw none of it. Opening a pull again once its data is
+ * older than the default stale time refetches both; `invalidateQueries(queryKeys.pull(...))` does at once.
  */
 export function usePullDigest(code: string, fight: number, options: { full?: boolean } = {}) {
-  const client = useQueryClient();
-  // The timeline is the page's other large read: start it now rather than once the digest has rendered the page.
-  // For a pull that isn't loaded it answers 404 like the digest, and opening the pull refetches it.
-  useEffect(() => {
-    void client.prefetchQuery(pullTimelineQuery(code, fight));
-  }, [client, code, fight]);
+  const { staleTime: _never, ...timeline } = pullTimelineQuery(code, fight);
+  useQuery({ ...timeline, notifyOnChangeProps: [] });
   return useQuery({
     queryKey: [...queryKeys.digest(code, fight), { full: !!options.full }],
     queryFn: () =>

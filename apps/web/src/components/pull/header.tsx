@@ -2,7 +2,8 @@
 //
 // The pull header: "Encounter · Difficulty · P2", the fight ID, outcome and coverage badges, the stats (duration,
 // fight % left as the primary figure, boss health left, phase reached, deaths), the death-cutoff note and the "Show
-// everything" switch for `?full=1`, and the layout switch (Stacked or Beside, layout-switch.tsx) at the title row's end.
+// everything" switch for `?full=1`, and on Replay the layout switch (Stacked or Beside, layout-switch.tsx) at the title
+// row's end.
 
 "use client";
 
@@ -13,6 +14,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFocusActions, useFocusFull } from "@/lib/focus";
 import { formatClock, formatPct } from "@/lib/format";
+import type { PullTabId } from "@/lib/pull-route";
 import type { PullDigestData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { SplitIcon } from "lucide-react";
@@ -83,11 +85,14 @@ export function PullHeader({
   fight,
   digest,
   context,
+  tab,
 }: {
   code: string;
   fight: number;
   digest: PullDigestData;
   context: PullContext;
+  /** The open tab; null on an address that is no page. */
+  tab: PullTabId | null;
 }) {
   const full = useFocusFull();
   const { setFull } = useFocusActions();
@@ -122,9 +127,11 @@ export function PullHeader({
         />
         {/* Slot: review-button (components/review/): renders only with `features.reviews`. */}
         <ReviewButton code={code} fight={fight} />
-        <span className="ml-auto">
-          <LayoutSwitch />
-        </span>
+        {tab === "replay" ? (
+          <span className="ml-auto">
+            <LayoutSwitch />
+          </span>
+        ) : null}
       </div>
 
       <dl className="m-0 flex flex-wrap gap-x-9 gap-y-3">

@@ -1,13 +1,13 @@
 // apps/web/src/components/shared/evidence-chip.tsx
 //
-// A link to a piece of evidence: it opens the ref's pull page with `?ref=` set (the context panel shows the record),
-// keeping the current `full` setting. The visible label is short ("P2 · death 2"); the full ref is the link's title
-// and the end of its accessible name, which starts with the visible text (WCAG 2.5.3). A plan ref stays on the
-// current page. Every chip is a link: Tab reaches it, Enter follows. A chip for the page it is on changes the focus
-// in place with a shallow history replace (lib/focus.ts), not a router navigation, so the panel opens without a
-// server round trip; a chip for another pull navigates. The chip re-renders only when its href or its selection
-// changes. Other props (a tooltip trigger's handlers, `aria-describedby`, its ref) pass through to the link, so a chip
-// can be a Radix `asChild` trigger.
+// A link to a piece of evidence: it sets `?ref=` on the tab the reader is on (the context panel shows the record), or
+// opens the same tab of the ref's own pull, keeping the current `full` setting. The visible label is short
+// ("P2 · death 2"); the full ref is the link's title and the end of its accessible name, which starts with the visible
+// text (WCAG 2.5.3). A plan ref stays on the current page. Every chip is a link: Tab reaches it, Enter follows. A chip
+// for the page it is on changes the focus in place with a shallow history replace (lib/focus.ts), not a router
+// navigation, so the panel opens without a server round trip; a chip for another pull navigates. The chip re-renders
+// only when its href or its selection changes. Other props (a tooltip trigger's handlers, `aria-describedby`, its ref)
+// pass through to the link, so a chip can be a Radix `asChild` trigger.
 //
 //   <EvidenceChip evidenceRef="ev:H7z1fqDXjRTFnbtg:15:death:2" label="P2 · death 2" />
 
@@ -18,7 +18,8 @@ import { usePathname } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
 
 import { focusHref, replaceFocusHref, useFocusBaseSearch } from "@/lib/focus";
-import { parseRef, pullPath, refShortLabel } from "@/lib/refs";
+import { parsePullPath, pullTabPath } from "@/lib/pull-route";
+import { parseRef, refShortLabel } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 
 export interface EvidenceChipProps extends Omit<ComponentProps<typeof Link>, "href" | "children"> {
@@ -32,10 +33,17 @@ export interface EvidenceChipProps extends Omit<ComponentProps<typeof Link>, "hr
   icon?: ReactNode;
 }
 
-/** The href a chip leads to: the ref's pull page (or the current page for plan refs) with `ref` set, `t` cleared. */
+/**
+ * The href a chip leads to, with `ref` set and `t` cleared: the current page for a ref of the pull it shows and for a
+ * plan ref, else the ref's pull, on the same tab.
+ */
 export function evidenceHref(evidenceRef: string, pathname: string, current: URLSearchParams): string {
   const parsed = parseRef(evidenceRef);
-  const target = (parsed && pullPath(parsed)) ?? pathname;
+  const here = parsePullPath(pathname);
+  const target =
+    !parsed || parsed.kind === "plan" || (here?.code === parsed.report && here.fight === parsed.fight)
+      ? pathname
+      : pullTabPath(parsed.report, parsed.fight, here?.tab ?? "summary");
   const keep = target === pathname ? current : new URLSearchParams(current.get("full") === "1" ? "full=1" : "");
   return focusHref(target, keep, { ref: evidenceRef, t: null });
 }

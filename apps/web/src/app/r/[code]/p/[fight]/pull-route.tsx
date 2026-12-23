@@ -3,7 +3,7 @@
 // The pull route shell: reads the pull's digest and picks what the page shows.
 //
 //   digest loading         a skeleton the size of the pull page
-//   digest written (200)   the pull page: pull-body with pull-timeline inside it
+//   digest written (200)   the pull's frame (components/pull/pull-frame.tsx) around the tab's page (`children`)
 //   not written (404)      pull-not-loaded, when the server can open pulls (`features.ingest_jobs`); otherwise
 //                          "Not available on this server yet"
 //   any other error        an error state with the API's code
@@ -17,7 +17,7 @@ import { isApiError } from "@khadbot/api-client";
 import type { ReactNode } from "react";
 
 import { PullNotLoaded } from "@/components/open-pull/pull-not-loaded";
-import { PullPage } from "@/components/pull/pull-page";
+import { PullFrame } from "@/components/pull/pull-frame";
 import { useRailCollapsed } from "@/components/pull/rail-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { requestLimit } from "@/lib/errors";
@@ -28,8 +28,6 @@ import { useFeature } from "@/lib/capabilities";
 import { useFocusFull } from "@/lib/focus";
 import { usePullDigest } from "@/lib/queries";
 
-import { PullTimelineSlot } from "./slots";
-
 const NOT_LOADED = new Set(["pull_not_found", "report_not_found"]);
 
 /** The fight ID of the route's `[fight]` segment, or null unless it is a whole non-negative number. */
@@ -38,7 +36,7 @@ export function parseFightParam(text: string): number | null {
   return Number(text);
 }
 
-export function PullRoute({ code, fightParam }: { code: string; fightParam: string }) {
+export function PullRoute({ code, fightParam, children }: { code: string; fightParam: string; children: ReactNode }) {
   const fight = parseFightParam(fightParam);
   if (fight === null) {
     return (
@@ -56,10 +54,15 @@ export function PullRoute({ code, fightParam }: { code: string; fightParam: stri
       </>
     );
   }
-  return <PullRouteFor code={code} fight={fight} />;
+  // Keyed so no pull's state or data ever shows under another's address.
+  return (
+    <PullRouteFor key={`${code}:${fight}`} code={code} fight={fight}>
+      {children}
+    </PullRouteFor>
+  );
 }
 
-function PullRouteFor({ code, fight }: { code: string; fight: number }) {
+function PullRouteFor({ code, fight, children }: { code: string; fight: number; children: ReactNode }) {
   const full = useFocusFull();
   const canOpen = useFeature("ingest_jobs");
   const digest = usePullDigest(code, fight, { full });
@@ -126,16 +129,10 @@ function PullRouteFor({ code, fight }: { code: string; fight: number }) {
   return (
     <>
       <TopBar breadcrumb={pullCrumbs} />
-      {/* Slot: pull-body, filled by the pull page (components/pull/), which places `timeline`. */}
-      <PullPage
-        code={code}
-        fight={fight}
-        digest={digest.data}
-        timeline={
-          // Slot: pull-timeline. Replace with the timeline (components/timeline/).
-          <PullTimelineSlot code={code} fight={fight} digest={digest.data} />
-        }
-      />
+      {/* Slot: pull-body, filled by the pull's frame (components/pull/), which places the tab's page. */}
+      <PullFrame code={code} fight={fight} digest={digest.data}>
+        {children}
+      </PullFrame>
     </>
   );
 }

@@ -84,7 +84,7 @@ export function openEvidence(
   replaceFocus(focusAt(ref, c, f));
 }
 
-/** Forget a hold (the window closed, or the ref it was for is no longer selected). */
+/** Forget a hold (the window closed, or another ref is selected). */
 export function releaseHold(): void {
   if (held === null) return;
   held = null;

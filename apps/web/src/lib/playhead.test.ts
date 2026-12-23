@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { commitPlayhead, currentPlayhead, resetPlayheadForTests, setLivePlayhead, subscribePlayhead } from "./playhead";
+import { commitPlayhead, currentPlayhead, dropLivePlayhead, resetPlayheadForTests, setLivePlayhead, subscribePlayhead } from "./playhead";
 import { replaceFocus } from "./focus";
 
 function at(search: string) {
@@ -41,6 +41,26 @@ describe("the shared playhead", () => {
     setLivePlayhead(5000);
     replaceFocus({ playhead: 100 });
     expect(currentPlayhead()).toBe(100);
+  });
+
+  it("belongs to its pull, on every tab of it", () => {
+    at("?t=4200");
+    setLivePlayhead(5000);
+    window.history.pushState(null, "", "/r/X/p/1/deaths?t=4200");
+    expect(currentPlayhead()).toBe(5000);
+    window.history.pushState(null, "", "/r/X/p/2/deaths?t=4200");
+    expect(currentPlayhead()).toBe(4200);
+  });
+
+  it("is forgotten when the replay leaves the page, except inside a window, its only record", () => {
+    at("?t=4200");
+    setLivePlayhead(5000);
+    dropLivePlayhead();
+    expect(currentPlayhead()).toBe(4200);
+    at("?t=1000-11000");
+    setLivePlayhead(5000);
+    dropLivePlayhead();
+    expect(currentPlayhead()).toBe(5000);
   });
 
   it("keeps a window the playhead stops inside, and replaces one it leaves", () => {

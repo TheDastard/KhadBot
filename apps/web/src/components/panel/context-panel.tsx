@@ -12,7 +12,8 @@
 // A mode switch keeps the ref and the Back list. A zoom action in a view (`useZoomTimeline`, frame.ts) pops a dialog
 // out, so the zoomed timeline is visible beside the record. Closing resets the mode and position, and puts focus back
 // on what opened the window (or the page element that last opened a ref into the inspector), or, when that is gone,
-// on an element carrying the ref as `data-ref`: opening another pull's ref remounts the whole page, window too.
+// on an element carrying the ref as `data-ref` (opening another pull's ref remounts the whole page, window too), else on
+// the open tab.
 //
 // `ContextPanel` owns the data: it fetches the record and hands it to its kind's renderer (registry.tsx). Plan refs show
 // "Raid plans aren't available yet" without a request; a ref the API can't resolve shows the API's message. It also
@@ -101,8 +102,9 @@ export function ContextPanel({ code, fight }: { code: string; fight: number }) {
   const held = useHeldRef();
   const ref = focused !== null && focused !== held ? focused : null;
   const openRequest = useOpenRequest();
+  // The hold ends with another ref, not with none: Back to a page before the selection, then Forward, finds it closed.
   useEffect(() => {
-    if (held !== null && focused !== held) releaseHold();
+    if (held !== null && focused !== null && focused !== held) releaseHold();
   }, [focused, held]);
   // An evidence chip or a timeline marker always opens the window, even on the ref held closed.
   useEffect(() => {
@@ -224,7 +226,10 @@ export function windowTitle(ref: ParsedRef, names: Names): string {
   }
 }
 
-/** Focus the element that opened the window, or failing that a chip outside the window for the ref being closed. */
+/**
+ * Focus the element that opened the window, or failing that a chip outside the window for the ref being closed, or the
+ * open tab when the window outlived both (it stays open across tabs).
+ */
 function restoreFocus(opener: HTMLElement | null, closing: string, frame: HTMLElement | null): void {
   if (opener?.isConnected) {
     opener.focus();
@@ -233,7 +238,8 @@ function restoreFocus(opener: HTMLElement | null, closing: string, frame: HTMLEl
   const chip = Array.from(document.querySelectorAll<HTMLElement>("[data-ref]")).find(
     (el) => el.dataset.ref === closing && !frame?.contains(el),
   );
-  chip?.focus();
+  if (chip) chip.focus();
+  else document.querySelector<HTMLElement>('[data-pull-tabs] [aria-current="page"]')?.focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------------------

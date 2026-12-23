@@ -34,7 +34,7 @@ import { SkeletonBlock } from "@/components/shared/skeletons";
 import { requestLimit } from "@/lib/errors";
 import { selectQuietly } from "@/components/panel/open-request";
 import { useFocusActions, useFocusCluster, useFocusFailure, useFocusFollow, useFocusRef } from "@/lib/focus";
-import { commitPlayhead, currentPlayhead, setLivePlayhead, usePlayhead } from "@/lib/playhead";
+import { commitPlayhead, currentPlayhead, dropLivePlayhead, setLivePlayhead, usePlayhead } from "@/lib/playhead";
 import { pullTimelineQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
@@ -228,6 +228,9 @@ function ReplayBody({
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [playing, durationMs]);
+
+  // Leaving Replay stops playback; the page it is left for shows its own `t`.
+  useEffect(() => dropLivePlayhead, []);
 
   const pause = useCallback(() => {
     setPlaying(false);

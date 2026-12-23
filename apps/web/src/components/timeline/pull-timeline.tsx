@@ -34,7 +34,6 @@ import { useFocus } from "@/lib/focus";
 import { formatClock } from "@/lib/format";
 import { commitPlayhead, usePlayhead } from "@/lib/playhead";
 import { cn } from "@/lib/utils";
-import type { PullDigestData } from "@/lib/queries";
 
 import { buildTimeline, type MechanicPlace } from "./markers";
 import { usePullTimeline } from "./queries";
@@ -57,7 +56,6 @@ const TimelineChart = dynamic(loadChart, {
 export interface PullTimelineProps {
   code: string;
   fight: number;
-  digest: PullDigestData;
 }
 
 export function PullTimeline({ code, fight }: PullTimelineProps) {

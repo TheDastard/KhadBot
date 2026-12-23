@@ -112,6 +112,14 @@ describe("evidenceHref", () => {
     );
   });
 
+  it("stays on the tab for the pull it shows, and opens the same tab of another pull", () => {
+    const ref = `ref=${encodeURIComponent(REF)}`;
+    const open = (from: string) => evidenceHref(REF, from, new URLSearchParams("t=5&follow=7"));
+    expect(open("/r/H7z1fqDXjRTFnbtg/p/15/deaths")).toBe(`/r/H7z1fqDXjRTFnbtg/p/15/deaths?follow=7&${ref}`);
+    expect(open("/r/H7z1fqDXjRTFnbtg/p/14/deaths")).toBe(`/r/H7z1fqDXjRTFnbtg/p/15/deaths?${ref}`);
+    expect(open("/r/A/p/1/mechanics/waves")).toBe(`/r/H7z1fqDXjRTFnbtg/p/15/mechanics?${ref}`);
+  });
+
   it("keeps a plan ref on the current page", () => {
     expect(evidenceHref("plan:p:1", "/r/A/p/1", new URLSearchParams())).toBe("/r/A/p/1?ref=plan%3Ap%3A1");
   });

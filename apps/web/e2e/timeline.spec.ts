@@ -16,7 +16,7 @@ import { ensurePullLoaded, LOAD_TIMEOUT_MS } from "./support/pulls";
 
 const CODE = "H7z1fqDXjRTFnbtg";
 const FIGHT = 15;
-const PULL = `/r/${CODE}/p/${FIGHT}`;
+const PULL = `/r/${CODE}/p/${FIGHT}/replay`;
 
 test.use({ user: "alice" });
 // The chart is client-only and draws about 980 markers on this pull; beside the parallel suite on a dev build its first

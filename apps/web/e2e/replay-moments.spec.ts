@@ -2,15 +2,15 @@
 //
 // Moments on the replay's floor, on SYNTH01 fight 1 (the dev loop with WCL replay; generated positions on a plain
 // grid):
-//   - a finding's ref chip moves the replay to its moment and spot, the spot clicked on the floor selects it quietly
-//     (the Moments card), and "Open evidence" opens the record in the inspector;
+//   - a finding's ref chip on Summary moves the playhead, so Replay opens at its moment and spot; the spot clicked on
+//     the floor selects it quietly (the Moments card), and "Open evidence" opens the record in the inspector;
 //   - every placed marker kind opens at its spot: deaths are SYNTH01's own; a cluster with a hit, a failed hit judged
 //     by nearest_carrier blame and an enemy cast are added to its real timeline response here, beside its own
 //     mechanics' markers;
 //   - a failure judged by position writes the distance its record holds;
 //   - the lens dims who the moment doesn't involve, is remembered in the browser and not the URL, and works from the
 //     keyboard; axe passes with a moment selected, in both themes;
-//   - the budget (@budget): ref chip to the replay drawn at its moment.
+//   - the budget (@budget): a ref opened on the page to the replay drawn at its moment.
 //
 // The findings come from a route that answers SYNTH01's findings request with one finding citing a real death:
 // reviews in this suite write and delete findings for SYNTH01 (review.spec.ts), so this spec scripts its own.
@@ -25,7 +25,8 @@ import { expect, test } from "./support/fixtures";
 
 test.use({ user: "alice" });
 
-const SYNTH = "/r/SYNTH01/p/1";
+const SUMMARY = "/r/SYNTH01/p/1";
+const SYNTH = `${SUMMARY}/replay`;
 const DEATH = "ev:SYNTH01:1:death:2"; // Gammadps at 0:23, placed from their latest sample
 const MECH = "ev:SYNTH01:1:mech:e2e_prey";
 const CAST = "ev:SYNTH01:1:mech:e2e_bolt";
@@ -132,18 +133,22 @@ async function clickFloor(page: Page, x: number, y: number) {
 test.describe("SYNTH01", () => {
   test("a finding's ref chip moves the replay to its spot, and the floor leads back to the inspector", async ({ page }) => {
     await withFinding(page);
-    await openReplay(page, `${SYNTH}?t=5000`);
+    await page.goto(`${SUMMARY}?t=5000`);
     const chip = page.getByTestId("section-findings").locator(`a[data-ref="${DEATH}"]`);
     await chip.click();
-    // The chip opens the record, and the replay behind it lands on the death at the player's place.
+    // The chip opens the record over Summary and moves the playhead to the death; popped out, the record stays open
+    // while Replay opens on the death at the player's place.
     await expect(page.getByRole("dialog", { name: "Death 2" })).toBeVisible();
     await expect.poll(() => urlParam(page, "t")).toBe("23000");
+    await page.getByRole("button", { name: "Pop out" }).click();
+    await page.getByRole("navigation", { name: "Pull pages" }).getByRole("link", { name: "Replay" }).click();
+    await expect(page).toHaveURL(/\/p\/1\/replay\?/);
+    await expect(page.getByTestId("context-panel")).toHaveAttribute("data-mode", "inspector");
     await expect(canvas(page)).toHaveAttribute("data-ms", "23000");
     await expect(canvas(page)).toHaveAttribute("data-selection", DEATH);
     const [spot] = await spots(page);
     expect(spot).toMatchObject({ role: "death" });
     // Out to the floor: the inspector leaves the page live.
-    await page.getByRole("button", { name: "Pop out" }).click();
     await page.getByRole("button", { name: "Close" }).click();
     await expect(page.getByTestId("context-panel")).toHaveCount(0);
     // The death's mark, clicked on its ring, selects it quietly: the Moments card, no window.
@@ -249,14 +254,13 @@ test.describe("SYNTH01", () => {
 });
 
 test.describe("budgets", () => {
-  test("ref chip to the replay at its moment", { tag: "@budget" }, async ({ page }, info) => {
-    await withFinding(page);
+  test("a ref opened on the page to the replay at its moment", { tag: "@budget" }, async ({ page }, info) => {
     await openReplay(page, `${SYNTH}?t=5000`);
-    await expect(page.getByTestId("section-findings").locator(`a[data-ref="${DEATH}"]`)).toBeVisible();
-    // Click the chip in the page and time it to the canvas drawing the death's moment with its spot.
+    await expect(page.locator(`[data-marker="${DEATH}"]`)).toBeVisible();
+    // Click the death's timeline marker in the page and time it to the canvas drawing its moment with its spot.
     const times = await page.evaluate(async (ref) => {
       const c = document.querySelector<HTMLCanvasElement>("[data-testid=replay-canvas]")!;
-      const chip = document.querySelector<HTMLAnchorElement>(`[data-testid=section-findings] a[data-ref="${ref}"]`)!;
+      const marker = document.querySelector<HTMLElement>(`[data-marker="${ref}"]`)!;
       const out: number[] = [];
       for (let i = 0; i < 5; i++) {
         // Away from it first: another moment, no ref.
@@ -275,7 +279,7 @@ test.describe("budgets", () => {
           });
           o.observe(c, { attributes: true, attributeFilter: ["data-ms", "data-selection"] });
         });
-        chip.click();
+        marker.click();
         await drawn;
         out.push(performance.now() - start);
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -286,6 +290,6 @@ test.describe("budgets", () => {
     const max = Math.max(...times);
     info.annotations.push({ type: "budget", description: `replay_ref_jump_max_ms=${max.toFixed(2)}` });
     console.log(`BUDGET replay_ref_jump_ms=${times.map((t) => t.toFixed(1)).join(",")} max=${max.toFixed(2)}`);
-    expect(max, "ref chip to the replay drawn at its moment").toBeLessThan(100);
+    expect(max, "a ref to the replay drawn at its moment").toBeLessThan(100);
   });
 });

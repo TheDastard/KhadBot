@@ -12,8 +12,8 @@
 //   full    "1" shows everything after the death cutoff ("Show everything")
 //   follow  the replay's followed player, a WCL actor ID, e.g. &follow=12
 //
-// Every change replaces the current history entry, so Back and Forward move between pages, never between selections
-// on one page. Other query parameters are kept as they are.
+// Every change replaces the current history entry, so Back and Forward move between pages (a pull's tabs are pages:
+// lib/pull-route.ts), never between selections on one page. Other query parameters are kept as they are.
 //
 // A change is a shallow replace (`window.history.replaceState`, which Next.js folds into its router and
 // useSearchParams), not a router navigation, so a focus change never asks the server for the page again. Components read the focus
@@ -212,6 +212,12 @@ export function replaceFocusHref(href: string): void {
   notify();
 }
 
+/** Open an href as a new history entry without a router navigation (a pull's other tab). */
+export function pushFocusHref(href: string): void {
+  window.history.pushState(null, "", href);
+  notify();
+}
+
 /** Apply a change to the current URL in place, adding no history entry. */
 export function replaceFocus(change: FocusChange): void {
   replaceFocusHref(focusHref(window.location.pathname, new URLSearchParams(currentSearch()), change));
@@ -273,6 +279,14 @@ export function useFocusBaseSearch(): string {
     p.delete("f");
     p.delete("t");
     return p.toString();
+  });
+}
+
+/** The query string a tab or rail link is drawn with: `follow` and `full`, never what changes as the page is used. */
+export function useFocusCarried(): string {
+  return useSlice((p) => {
+    const { follow, full } = parseFocus(p);
+    return focusSearch(new URLSearchParams(), { follow, full });
   });
 }
 

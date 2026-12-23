@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+
+import { parsePullPath, PULL_TABS, pullSearch, pullTabPath, tabSearch } from "./pull-route";
+
+const REF = "ev:A:1:mech:waves";
+const get = (search: string) => Object.fromEntries(new URLSearchParams(search));
+
+describe("a pull's addresses", () => {
+  it("reads back every tab's path, Summary being the pull's own", () => {
+    expect(pullTabPath("A", 1, "summary")).toBe("/r/A/p/1");
+    expect(pullTabPath("A", 1, "deaths")).toBe("/r/A/p/1/deaths");
+    for (const { id } of PULL_TABS) {
+      expect(parsePullPath(pullTabPath("A", 1, id))).toEqual({ code: "A", fight: 1, tab: id, subject: null });
+    }
+    expect(parsePullPath("/r/A/p/1/deaths/")?.tab).toBe("deaths");
+  });
+
+  it("reads back a subject whatever its letters", () => {
+    for (const subject of ["waves", "a/b c?d", "100%"]) {
+      const path = pullTabPath("A", 1, "mechanics", subject);
+      expect(parsePullPath(path)).toEqual({ code: "A", fight: 1, tab: "mechanics", subject });
+    }
+    expect(parsePullPath("/r/A/p/1/mechanics/100%")?.subject).toBe("100%");
+  });
+
+  it.each(["players", "summary", "replay/3", "throughput/x", "deaths/1/2"])("knows %s is no page of a pull", (rest) => {
+    expect(parsePullPath(`/r/A/p/1/${rest}`)).toEqual({ code: "A", fight: 1, tab: null, subject: null });
+  });
+
+  it.each(["/", "/r/A", "/r/A/p", "/r/A/p/x", "/account"])("knows %s is no pull's address", (path) => {
+    expect(parsePullPath(path)).toBeNull();
+  });
+});
+
+describe("what a link keeps", () => {
+  const now = new URLSearchParams({ t: "1000-11000", ref: REF, c: "2", follow: "7", full: "1", x: "y" });
+
+  it("another tab: the whole focus, and nothing else", () => {
+    expect(get(tabSearch(now))).toEqual({ t: "1000-11000", ref: REF, c: "2", follow: "7", full: "1" });
+    expect(tabSearch(new URLSearchParams("x=y"))).toBe("");
+  });
+
+  it("another pull: the playhead as one moment, the followed player and full, never the ref", () => {
+    expect(get(pullSearch(now, 4000.4, 60_000))).toEqual({ t: "4000", follow: "7", full: "1" });
+    expect(get(pullSearch(now, 60_000, 60_000)).t).toBe("60000");
+  });
+
+  it("another pull that was over by then: no playhead", () => {
+    expect(get(pullSearch(now, 60_001, 60_000))).toEqual({ follow: "7", full: "1" });
+    expect(pullSearch(new URLSearchParams(), null, 60_000)).toBe("");
+  });
+});

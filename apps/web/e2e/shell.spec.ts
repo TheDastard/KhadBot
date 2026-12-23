@@ -49,6 +49,7 @@ test.describe("signed in", () => {
     // The report code is plain text: the night overview isn't built this round.
     await expect(crumbs.getByRole("link")).toHaveCount(1);
     await expect(page.locator('[data-slot="pull-body"]')).toBeVisible();
+    await page.goto(`${LOADED}/replay`);
     await expect(page.locator('[data-slot="pull-timeline"]')).toBeVisible();
   });
 
@@ -63,11 +64,21 @@ test.describe("signed in", () => {
     await expect(page.getByRole("heading", { name: "This isn't a pull's address" })).toBeVisible();
   });
 
-  test("the pull page passes axe in both themes", async ({ page }) => {
-    await page.goto(LOADED);
-    await expect(page.locator('[data-slot="pull-body"]')).toBeVisible();
-    await expectAccessible(page);
-  });
+  // What each tab of a pull shows once its data is in.
+  for (const [tab, shown] of [
+    ["", "section-findings"],
+    ["/deaths", "section-deaths"],
+    ["/mechanics", "section-mechanics"],
+    ["/throughput", "section-windows"],
+    ["/replay", "replay-canvas"],
+  ] as const) {
+    test(`the pull page${tab} passes axe in both themes`, async ({ page }) => {
+      await page.goto(`${LOADED}${tab}`);
+      const ready = () => expect(page.getByTestId(shown)).toBeVisible({ timeout: 30_000 });
+      await ready();
+      await expectAccessible(page, { ready });
+    });
+  }
 });
 
 test.describe("theme menu", () => {

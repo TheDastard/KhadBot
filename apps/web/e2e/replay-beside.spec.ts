@@ -21,7 +21,7 @@ import { ensurePullLoaded, LOAD_TIMEOUT_MS } from "./support/pulls";
 
 test.use({ user: "alice" });
 
-const SYNTH = "/r/SYNTH01/p/1";
+const SYNTH = "/r/SYNTH01/p/1/replay";
 const CURSE = 900601;
 
 const canvas = (page: Page) => page.getByTestId("replay-canvas");
@@ -212,7 +212,7 @@ test.describe("recorded roles", () => {
   });
 
   test("tanks and healers carry the shield and the cross from their specs", async ({ page }) => {
-    await page.goto(`/r/${LONG.code}/p/${LONG.fight}?t=120000`);
+    await page.goto(`/r/${LONG.code}/p/${LONG.fight}/replay?t=120000`);
     await expect(canvas(page)).toHaveAttribute("data-players", /^[1-9]/, { timeout: 60_000 });
     await page.getByRole("tab", { name: "Raid" }).click();
     const roster = page.getByTestId("replay-roster");

@@ -1,13 +1,13 @@
 // apps/web/e2e/pull-page.spec.ts
 //
-// The pull page on the hosted API (the dev loop with WCL replay): the rail, header, main column sections and the
+// The pull page on the hosted API (the dev loop with WCL replay): the rail, header, each tab's sections and the
 // detail window (`data-testid="context-panel"`, a modal dialog that pops out into a non-modal inspector). Two targets:
 //   - SYNTH01 fight 1 (always seeded): the page renders, the dialog opens and closes, it pops out into the inspector
 //     (the page stays clickable, the grip and title bar move it, a zoom pops it out), axe passes with either open.
 //   - H7z1fqDXjRTFnbtg fight 15 (the longest recorded pull; E2E_REPORTS=SYNTH01,H7z1fqDXjRTFnbtg lets the test users
 //     read it, and the describe's beforeAll loads the pull through replay if it isn't loaded): every section's rows
 //     match the digest response, each chip kind opens its view in the dialog, reload restores it, Back leaves the
-//     page rather than stepping through selections, a mechanic's timeline marker opens the mechanic at its cluster
+//     tab rather than stepping through selections, a mechanic's timeline marker opens the mechanic at its cluster
 //     (and so does a reload of that URL), and the budgets are measured and enforced (they are printed as test
 //     annotations).
 
@@ -29,11 +29,28 @@ async function getJson<T>(request: APIRequestContext, path: string): Promise<T> 
   return (await res.json()) as T;
 }
 
-const pullUrl = (code: string, fight: number, query = "") => `/r/${code}/p/${fight}${query}`;
+type Tab = "summary" | "deaths" | "mechanics" | "throughput" | "replay";
+/** What each tab shows first. */
+const SHOWS: Record<Tab, string> = {
+  summary: "section-findings",
+  deaths: "section-deaths",
+  mechanics: "section-mechanics",
+  throughput: "section-windows",
+  replay: "replay",
+};
 
-async function waitForPage(page: Page) {
+const pullUrl = (code: string, fight: number, tab: Tab = "summary", query = "") =>
+  `/r/${code}/p/${fight}${tab === "summary" ? "" : `/${tab}`}${query}`;
+
+async function waitForPage(page: Page, tab: Tab = "summary") {
   await expect(page.getByTestId("pull-header")).toBeVisible();
-  await expect(page.getByTestId("section-deaths")).toBeVisible();
+  await expect(page.getByTestId(SHOWS[tab])).toBeVisible();
+}
+
+/** Open a tab with its link, as a reader does. */
+async function openTab(page: Page, tab: Tab) {
+  await page.locator(`[data-tab="${tab}"]`).click();
+  await waitForPage(page, tab);
 }
 
 test.describe("SYNTH01", () => {
@@ -55,19 +72,19 @@ test.describe("SYNTH01", () => {
   });
 
   test("an unresolvable ref and a plan ref show their views", async ({ page }) => {
-    await page.goto(pullUrl("SYNTH01", 1, "?ref=ev%3ASYNTH01%3A1%3Adeath%3A999"));
+    await page.goto(pullUrl("SYNTH01", 1, "summary", "?ref=ev%3ASYNTH01%3A1%3Adeath%3A999"));
     await expect(page.getByTestId("context-panel").locator('[data-panel-kind="error"]')).toBeVisible();
     await expect(page.getByTestId("context-panel")).toContainText("unresolvable_ref");
-    await page.goto(pullUrl("SYNTH01", 1, "?ref=plan%3Aabc%3A0"));
+    await page.goto(pullUrl("SYNTH01", 1, "summary", "?ref=plan%3Aabc%3A0"));
     await expect(page.getByTestId("context-panel")).toContainText("Raid plans aren't available yet");
   });
 
   test("the dialog opens over the dimmed page; Escape and a click outside close it", async ({ page }) => {
-    const pullRefUrl = pullUrl("SYNTH01", 1, `?ref=${encodeURIComponent("ev:SYNTH01:1:pull")}`);
+    const pullRefUrl = pullUrl("SYNTH01", 1, "summary", `?ref=${encodeURIComponent("ev:SYNTH01:1:pull")}`);
     for (const width of [1024, 1440]) {
       await page.setViewportSize({ width, height: 800 });
-      await page.goto(pullUrl("SYNTH01", 1));
-      await waitForPage(page);
+      await page.goto(pullUrl("SYNTH01", 1, "deaths"));
+      await waitForPage(page, "deaths");
       const dialog = page.getByRole("dialog");
       await expect(dialog).toHaveCount(0);
       // The sections take the main column's full width.
@@ -102,8 +119,8 @@ test.describe("SYNTH01", () => {
   test("Pop out turns the dialog into an inspector beside the live page", async ({ page }) => {
     const width = 1440;
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(pullUrl("SYNTH01", 1));
-    await waitForPage(page);
+    await page.goto(pullUrl("SYNTH01", 1, "deaths"));
+    await waitForPage(page, "deaths");
     const win = page.getByTestId("context-panel");
     const chips = page.locator('[data-testid^="section-"] a[data-ref^="ev:SYNTH01:1:"]');
     const first = chips.first();
@@ -181,23 +198,29 @@ test.describe("SYNTH01", () => {
     await expect(win).toHaveAttribute("data-mode", "dialog");
   });
 
-  test("a zoom from the dialog pops it out beside the zoomed timeline", async ({ page }) => {
-    await page.goto(pullUrl("SYNTH01", 1));
-    await waitForPage(page);
+  test("a zoom from the dialog opens Replay with the record popped out beside the zoomed timeline", async ({ page }) => {
+    await page.goto(pullUrl("SYNTH01", 1, "deaths"));
+    await waitForPage(page, "deaths");
     const win = page.getByTestId("context-panel");
     await page.getByTestId("section-deaths").locator('a[data-ref*=":death:"]').first().click();
     await expect(win).toHaveAttribute("data-mode", "dialog");
     await win.getByRole("button", { name: "Zoom the timeline to 10 s around this death" }).click();
-    await expect(page).toHaveURL(/[?&]t=\d+-\d+/);
+    await expect(page).toHaveURL(/\/p\/1\/replay\?.*t=\d+-\d+/);
     await expect(win).toHaveAttribute("data-mode", "inspector");
     await expect(win.locator('[data-panel-kind="death"]')).toBeVisible();
+    await expect(page.getByTestId("zoomed-events")).toBeVisible();
+    // Back is the tab the record was opened on.
+    await page.goBack();
+    await waitForPage(page, "deaths");
+    await page.goForward();
+    await waitForPage(page, "replay");
     // A reload with the ref opens the dialog again: the mode is never in the URL.
     await page.reload();
     await expect(win).toHaveAttribute("data-mode", "dialog");
   });
 
   test("passes axe in both themes with the inspector open", async ({ page }) => {
-    await page.goto(pullUrl("SYNTH01", 1, `?ref=${encodeURIComponent("ev:SYNTH01:1:pull")}`));
+    await page.goto(pullUrl("SYNTH01", 1, "summary", `?ref=${encodeURIComponent("ev:SYNTH01:1:pull")}`));
     // Each theme's reload opens a dialog, so pop it out again every time.
     const settled = async () => {
       await waitForPage(page);
@@ -211,7 +234,7 @@ test.describe("SYNTH01", () => {
   });
 
   test("passes axe in both themes with the dialog open", async ({ page }) => {
-    await page.goto(pullUrl("SYNTH01", 1, `?ref=${encodeURIComponent("ev:SYNTH01:1:pull")}`));
+    await page.goto(pullUrl("SYNTH01", 1, "summary", `?ref=${encodeURIComponent("ev:SYNTH01:1:pull")}`));
     const settled = async () => {
       await waitForPage(page);
       await expect(page.getByTestId("context-panel").locator('[data-panel-kind="pull"]')).toBeVisible();
@@ -220,11 +243,6 @@ test.describe("SYNTH01", () => {
     await expectAccessible(page, { ready: settled });
   });
 
-  test("passes axe in both themes", async ({ page }) => {
-    await page.goto(pullUrl("SYNTH01", 1));
-    await waitForPage(page);
-    await expectAccessible(page);
-  });
 });
 
 test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
@@ -236,8 +254,8 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
   const base = `/v1/reports/${LONG.code}/pulls/${LONG.fight}`;
 
   test("Back and Forward in the title bar walk the refs opened in the dialog", async ({ page }) => {
-    await page.goto(pullUrl(LONG.code, LONG.fight));
-    await waitForPage(page);
+    await page.goto(pullUrl(LONG.code, LONG.fight, "deaths"));
+    await waitForPage(page, "deaths");
     const dialog = page.getByRole("dialog");
     // A death whose view links another record on this pull (a mechanic chip) opens it in the same dialog.
     const chips = page.getByTestId("section-deaths").locator('a[data-ref*=":death:"]');
@@ -286,8 +304,11 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     await page.goto(pullUrl(LONG.code, LONG.fight));
     await waitForPage(page);
     const rows = (id: string) => page.getByTestId(id).locator("tbody tr");
+    await openTab(page, "deaths");
     await expect(rows("section-deaths")).toHaveCount(digest.deaths.length);
+    await openTab(page, "mechanics");
     await expect(rows("section-mechanics")).toHaveCount(digest.mechanics.filter((m) => m.hits || m.failures).length);
+    await openTab(page, "throughput");
     await expect(page.getByTestId("section-windows").locator("li")).toHaveCount(digest.coverage_windows.length);
     const cds =
       digest.defensive_cooldowns.length + (digest.offensive_cooldowns?.length ?? 0) + (digest.utility_cooldowns?.length ?? 0);
@@ -295,18 +316,17 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     await expect(page.getByTestId("section-aggro").locator("b")).toHaveCount(digest.aggro?.length ?? 0);
   });
 
-  test("each chip kind opens its view in the dialog; reload restores it and Back leaves the page", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Find a night of raiding" })).toBeVisible();
+  test("each chip kind opens its view in the dialog; reload restores it and Back leaves the tab", async ({ page }) => {
     await page.goto(pullUrl(LONG.code, LONG.fight));
     await waitForPage(page);
     const panel = page.getByTestId("context-panel");
-    for (const [section, kind] of [
-      ["section-deaths", "death"],
-      ["section-mechanics", "mech"],
-      ["section-windows", "win"],
-      ["section-cooldowns", "cd"],
+    for (const [tab, section, kind] of [
+      ["deaths", "section-deaths", "death"],
+      ["mechanics", "section-mechanics", "mech"],
+      ["throughput", "section-windows", "win"],
+      ["throughput", "section-cooldowns", "cd"],
     ] as const) {
+      await openTab(page, tab);
       await page.getByTestId(section).locator(`a[data-ref*=":${kind}:"]`).first().click();
       await expect(panel.locator(`[data-panel-kind="${kind}"]`)).toBeVisible();
       if (kind !== "cd") {
@@ -315,14 +335,15 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
         await expect(panel).toHaveCount(0);
       }
     }
-    // Reload keeps the current focus. Selections add no history entries, so Back returns to the page before the pull
-    // and Forward to the pull with its last selection.
+    // Reload keeps the current focus. Selections add no history entries, so Back returns to the tab before this one and
+    // Forward to this one with its last selection.
     const url = page.url();
     await page.reload();
     await expect(panel.locator('[data-panel-kind="cd"]')).toBeVisible();
     expect(page.url()).toBe(url);
     await page.goBack();
-    await expect(page.getByRole("heading", { name: "Find a night of raiding" })).toBeVisible();
+    await waitForPage(page, "mechanics");
+    await expect(panel).toHaveCount(0);
     await page.goForward();
     await expect(panel.locator('[data-panel-kind="cd"]')).toBeVisible();
     expect(page.url()).toBe(url);
@@ -340,8 +361,8 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
       [...cs].sort((a, b) => a.t_ms - b.t_ms)[1];
     const [ref, clusters] = [...byRef].find(([, cs]) => (secondOf(cs)?.failures ?? 0) > 0)!;
     const second = secondOf(clusters)!;
-    await page.goto(pullUrl(LONG.code, LONG.fight));
-    await waitForPage(page);
+    await page.goto(pullUrl(LONG.code, LONG.fight, "replay"));
+    await waitForPage(page, "replay");
     const marker = page.locator(`[data-marker="${ref}#${second.cluster}"]`);
     // Enter rather than a click: a marker can sit under its neighbours on a long pull.
     await marker.focus();
@@ -362,7 +383,7 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     await expect(page).toHaveURL(/[?&]t=\d+-\d+/);
     await expect(panel).toHaveAttribute("data-mode", "inspector");
     await page.reload();
-    await waitForPage(page);
+    await waitForPage(page, "replay");
     await atCluster();
     test.slow(); // the longest pull, reloaded twice and scanned twice by axe
     await expectAccessible(page, { ready: atCluster });
@@ -370,8 +391,8 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
 
   test("Show everything lists the deaths after the cutoff", async ({ page }) => {
     const full = await getJson<{ deaths: Array<{ after_cutoff: boolean }> }>(page.request, `${base}/digest?full=true`);
-    await page.goto(pullUrl(LONG.code, LONG.fight));
-    await waitForPage(page);
+    await page.goto(pullUrl(LONG.code, LONG.fight, "deaths"));
+    await waitForPage(page, "deaths");
     const rows = page.getByTestId("section-deaths").locator("tbody tr");
     const before = await rows.count();
     await page.getByRole("switch", { name: "Show everything" }).click();
@@ -384,14 +405,16 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
   test("the page does not scroll sideways at 1024 px", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 800 });
     await page.goto(pullUrl(LONG.code, LONG.fight));
-    await waitForPage(page);
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+    for (const tab of Object.keys(SHOWS) as Tab[]) {
+      await openTab(page, tab);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, tab).toBeLessThanOrEqual(0);
+    }
   });
 
   test("measures first paint and chip to dialog", { tag: "@budget" }, async ({ page }, testInfo) => {
     const t0 = Date.now();
-    await page.goto(pullUrl(LONG.code, LONG.fight));
+    await page.goto(pullUrl(LONG.code, LONG.fight, "deaths"));
     await expect(page.getByTestId("pull-header")).toBeVisible();
     const paint = Date.now() - t0;
     await expect(page.getByTestId("section-deaths").locator('a[data-ref*=":death:"]').first()).toBeVisible();
@@ -437,9 +460,9 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
   });
 
   test("passes axe in both themes", async ({ page }) => {
-    await page.goto(pullUrl(LONG.code, LONG.fight, `?ref=${encodeURIComponent(`ev:${LONG.code}:${LONG.fight}:death:2`)}`));
+    await page.goto(pullUrl(LONG.code, LONG.fight, "deaths", `?ref=${encodeURIComponent(`ev:${LONG.code}:${LONG.fight}:death:2`)}`));
     const settled = async () => {
-      await waitForPage(page);
+      await waitForPage(page, "deaths");
       await expect(page.getByTestId("context-panel").locator('[data-panel-kind="death"]')).toBeVisible();
       await expect(page.getByTestId("section-deaths").locator("tbody tr").first()).toBeVisible();
     };

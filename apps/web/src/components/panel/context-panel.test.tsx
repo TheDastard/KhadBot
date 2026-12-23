@@ -364,8 +364,70 @@ describe("ContextPanel inspector", () => {
   });
 });
 
+describe("across the pull's tabs", () => {
+  function Tabs() {
+    return (
+      <nav data-pull-tabs="">
+        <a href="#summary" aria-current="page">
+          Summary
+        </a>
+      </nav>
+    );
+  }
+
+  it("opens Replay with the record popped out for a zoom from another tab, one entry later", () => {
+    window.history.replaceState(null, "", "/r/A/p/1/deaths");
+    const push = vi.spyOn(window.history, "pushState");
+    render(<Page />);
+    openFromChip();
+    press("Zoom");
+    expect(window.location.pathname).toBe("/r/A/p/1/replay");
+    expect(new URLSearchParams(window.location.search).get("t")).toBe("1000-11000");
+    expect(currentRef()).toBe(REF);
+    expect(mode()).toBe("inspector");
+    press("Zoom");
+    expect(push).toHaveBeenCalledOnce();
+    push.mockRestore();
+  });
+
+  it("returns focus to the open tab when the page that opened it is gone", async () => {
+    const tree = (page: boolean) => (
+      <>
+        <Tabs />
+        {page ? (
+          <button type="button" onClick={() => replaceFocus({ ref: REF })}>
+            opener
+          </button>
+        ) : null}
+        <ContextPanel code="A" fight={1} />
+      </>
+    );
+    const { rerender } = render(tree(true));
+    const opener = screen.getByText("opener");
+    act(() => {
+      opener.focus();
+      opener.click();
+    });
+    press("Pop out");
+    rerender(tree(false));
+    press("Close");
+    expect(dialog()).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("link", { name: "Summary" })));
+  });
+});
+
 describe("quiet selection (open-request.ts)", () => {
   afterEach(() => resetOpenRequestForTests());
+
+  it("stays closed for a ref held before an entry without one, until another ref", () => {
+    render(<Page />);
+    act(() => selectQuietly(THIRD, null, null));
+    act(() => replaceFocus({ ref: null }));
+    act(() => replaceFocus({ ref: THIRD }));
+    expect(dialog()).toBeNull();
+    act(() => replaceFocus({ ref: OTHER }));
+    expect(dialog()).not.toBeNull();
+  });
 
   it("selects quietly at a failure outside clusters (`?f`) as at a cluster", () => {
     render(<Page />);

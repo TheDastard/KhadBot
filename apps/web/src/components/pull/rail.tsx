@@ -1,8 +1,10 @@
 // apps/web/src/components/pull/rail.tsx
 //
 // The pull rail: the report's pulls grouped under their encounter and difficulty, kills first, a divider, then wipes
-// in pull order. Each row is a link that opens the pull with no ref selected, so switching pulls never opens the
-// detail window; it keeps `full`. The open pull has aria-current. A group header is the boss's 28 px thumbnail (a
+// in pull order. Each row is a link to the pull on the tab the reader is on, and on the same subject when the tab's
+// subjects mean the same on every pull (a mechanic; pages.tsx shows the list when the pull lacks it). It opens with no
+// ref selected, so switching pulls never opens the detail window, and keeps the moment, `follow` and `full`
+// (lib/pull-route.ts). The open pull has aria-current. A group header is the boss's 28 px thumbnail (a
 // neutral square without one), framed by a 1 px line as the canvas draws it, and name.
 //
 // Open, the rail is 240 px. Collapsed (the toggle at its top, or "[", rail-state.ts) it is a 52 px strip that keeps
@@ -15,21 +17,24 @@
 
 import { CheckIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback } from "react";
 
 import { BossThumbnail, useBossArt } from "@/components/shared/boss-art";
 import { FightPct, FightPctBar } from "@/components/shared/fight-pct";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { focusHref, useFocusFull } from "@/lib/focus";
+import { useFocusCarried } from "@/lib/focus";
+import { parsePullPath, PULL_TABS, pullTabPath } from "@/lib/pull-route";
 import { fightPctDescription } from "@/lib/quality";
-import { pullPagePath } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 
 import { CoverageBadge } from "./coverage-badge";
 import { splitKillsAndWipes } from "./logic";
 import { useReportDetail, type ReportDetailData } from "./queries";
 import { RAIL_SHORTCUT } from "./rail-state";
+import { freshenHref, pullHrefNow, settlePlayhead, withSearch } from "./tab-navigation";
 
 type Group = ReportDetailData["groups"][number];
 type PullSummary = Group["pulls"][number];
@@ -50,13 +55,24 @@ interface RowProps {
   code: string;
   pull: PullSummary;
   current: boolean;
-  full: boolean;
+  /** The pull's page to open. */
+  path: string;
+  /** The query every row is drawn with (`useFocusCarried`). */
+  carried: string;
+  open: (href: string) => void;
 }
 
-function rowLinkProps({ code, pull, current, full }: RowProps) {
+function rowLinkProps({ pull, current, path, carried, open }: RowProps) {
+  const hrefNow = () => pullHrefNow(path, pull.duration_ms);
   return {
-    href: focusHref(pullPagePath(code, pull.fight), new URLSearchParams(), { full }),
+    href: withSearch(path, carried),
     scroll: false,
+    ...freshenHref(hrefNow),
+    onNavigate: (event: { preventDefault: () => void }) => {
+      event.preventDefault();
+      settlePlayhead();
+      open(hrefNow());
+    },
     "aria-current": current ? ("page" as const) : undefined,
     "data-fight": pull.fight,
     // Closing the detail window on this pull's summary falls back to this row when its opener is gone.
@@ -179,7 +195,20 @@ export function PullRail({
   onToggle: (() => void) | null;
 }) {
   const detail = useReportDetail(code);
-  const full = useFocusFull();
+  const carried = useFocusCarried();
+  const router = useRouter();
+  const open = useCallback((href: string) => router.push(href, { scroll: false }), [router]);
+  const address = parsePullPath(usePathname());
+  const tab = PULL_TABS.find((t) => t.id === address?.tab);
+  const subject = tab?.subject === "carries" ? (address?.subject ?? null) : null;
+  const row = (p: PullSummary) => ({
+    code,
+    pull: p,
+    current: p.fight === fight,
+    path: pullTabPath(code, p.fight, tab?.id ?? "summary", subject),
+    carried,
+    open,
+  });
   const RowFor = collapsed ? CompactRow : Row;
   return (
     <aside
@@ -219,13 +248,13 @@ export function PullRail({
             >
               <GroupHeader group={group} compact={collapsed} />
               {kills.map((p) => (
-                <RowFor key={p.fight} code={code} pull={p} current={p.fight === fight} full={full} />
+                <RowFor key={p.fight} {...row(p)} />
               ))}
               {kills.length > 0 && wipes.length > 0 ? (
                 <hr aria-hidden className={cn("my-1 border-0 border-t border-line", collapsed ? "w-6" : "mx-2")} />
               ) : null}
               {wipes.map((p) => (
-                <RowFor key={p.fight} code={code} pull={p} current={p.fight === fight} full={full} />
+                <RowFor key={p.fight} {...row(p)} />
               ))}
               {group.truncated ? (
                 collapsed ? (

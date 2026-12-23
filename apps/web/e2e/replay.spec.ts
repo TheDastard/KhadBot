@@ -22,7 +22,7 @@ import { ensurePullLoaded, LOAD_TIMEOUT_MS } from "./support/pulls";
 
 test.use({ user: "alice" });
 
-const SYNTH = "/r/SYNTH01/p/1";
+const SYNTH = "/r/SYNTH01/p/1/replay";
 
 const canvas = (page: Page) => page.getByTestId("replay-canvas");
 
@@ -202,7 +202,7 @@ test.describe("budgets", () => {
   });
 
   test("first frame, frame time at 4x and scrub", { tag: "@budget" }, async ({ page }, info) => {
-    const url = `/r/${LONG.code}/p/${LONG.fight}`;
+    const url = `/r/${LONG.code}/p/${LONG.fight}/replay`;
     const report = (name: string, value: number) => {
       info.annotations.push({ type: "budget", description: `${name}=${value.toFixed(2)}` });
       console.log(`BUDGET ${name}=${value.toFixed(2)}`);

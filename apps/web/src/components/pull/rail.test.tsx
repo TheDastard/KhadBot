@@ -1,14 +1,31 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 
+import { currentPlayhead, resetPlayheadForTests, setLivePlayhead } from "@/lib/playhead";
+
 import { compactRowLabel, PullRail } from "./rail";
 import { isRailShortcut, RAIL_STORAGE_KEY, useRailCollapsed, useRailShortcut } from "./rail-state";
 
+interface LinkProps {
+  onNavigate: (event: { preventDefault: () => void }) => void;
+  prefetch?: boolean;
+  scroll?: boolean;
+}
+
+// A plain anchor that calls `onNavigate` for a click, as the App Router's link does (e2e/tabs.spec.ts drives the real one).
+vi.mock("next/link", () => ({
+  default: ({ onNavigate, prefetch: _prefetch, scroll: _scroll, ...rest }: Omit<ComponentProps<"a">, "ref"> & LinkProps) => (
+    <a {...rest} onClick={onNavigate} />
+  ),
+}));
+const push = vi.fn();
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/r/A/p/3",
-  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => window.location.pathname,
+  useSearchParams: () => new URLSearchParams(window.location.search),
+  useRouter: () => ({ push }),
 }));
 vi.mock("@/components/shared/boss-art", () => ({
   useBossArt: () => ({ thumbnailSrc: undefined }),
@@ -22,6 +39,7 @@ const pull = (fight: number, label: string, outcome: "kill" | "wipe", boss_pct: 
   outcome,
   boss_pct,
   ref: `pull:A:${fight}`,
+  duration_ms: fight * 100_000,
   coverage: "full",
 });
 
@@ -45,7 +63,12 @@ vi.mock("./queries", () => ({
   }),
 }));
 
-beforeEach(() => window.localStorage.clear());
+beforeEach(() => {
+  window.localStorage.clear();
+  window.history.replaceState(null, "", "/r/A/p/3");
+  resetPlayheadForTests();
+  push.mockClear();
+});
 afterEach(cleanup);
 
 function renderRail(collapsed: boolean, onToggle: (() => void) | null = () => {}) {
@@ -87,6 +110,46 @@ describe("PullRail", () => {
     expect(screen.queryByTestId("rail-toggle")).toBeNull();
     expect(screen.getByTestId("rail-folded").textContent).toBe("Folded beside");
     expect(screen.getAllByRole("link")).toHaveLength(3);
+  });
+});
+
+describe("a rail row", () => {
+  const row = (fight: number) => document.querySelector<HTMLAnchorElement>(`a[data-fight="${fight}"]`)!;
+  const at = (url: string) => window.history.replaceState(null, "", url);
+
+  it.each([
+    ["/r/A/p/3", "/r/A/p/1"],
+    ["/r/A/p/3/deaths", "/r/A/p/1/deaths"],
+    ["/r/A/p/3/replay", "/r/A/p/1/replay"],
+    // A mechanic is the same on every pull; death 2 is another death there.
+    ["/r/A/p/3/mechanics/waves", "/r/A/p/1/mechanics/waves"],
+    ["/r/A/p/3/deaths/2", "/r/A/p/1/deaths"],
+    ["/r/A/p/3/no-such-page", "/r/A/p/1"],
+  ])("on %s leads to %s", (from, to) => {
+    at(from);
+    renderRail(false);
+    expect(row(1).getAttribute("href")).toBe(to);
+  });
+
+  it("opens the pull at the playhead, with the followed player and no ref", () => {
+    at("/r/A/p/3/replay?t=20000-30000&follow=7&full=1&ref=ev:A:3:death:2");
+    renderRail(false);
+    act(() => setLivePlayhead(90_000));
+    expect(row(1).getAttribute("href")).toBe("/r/A/p/1/replay?full=1&follow=7");
+    fireEvent.click(row(1));
+    expect(push).toHaveBeenCalledExactlyOnceWith("/r/A/p/1/replay?follow=7&full=1&t=90000", { scroll: false });
+    // The entry being left holds the playhead too.
+    expect(currentPlayhead()).toBe(90_000);
+    expect(new URLSearchParams(window.location.search).get("t")).toBe("90000");
+  });
+
+  it("leaves out a playhead the other pull never reached", () => {
+    at("/r/A/p/3/replay?t=150000");
+    renderRail(false);
+    fireEvent.pointerDown(row(1));
+    expect(row(1).getAttribute("href")).toBe("/r/A/p/1/replay");
+    fireEvent.pointerDown(row(2));
+    expect(row(2).getAttribute("href")).toBe("/r/A/p/2/replay?t=150000");
   });
 });
 
