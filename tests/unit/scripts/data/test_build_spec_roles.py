@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from helpers.scripts import load_script
 
-from khadbot.api.spec_roles import load_spec_roles
+from khadbot.encounter.spec_roles import load_spec_roles
 
 script = load_script("data", "build_spec_roles")
 

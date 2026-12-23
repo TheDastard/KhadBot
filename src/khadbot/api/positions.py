@@ -18,7 +18,7 @@ encounter file, and never calls WCL.
 - Debuffs are only those on a player whose ability a mechanic of the encounter file lists, built from the stored
   ``applydebuff``, ``applydebuffstack`` and ``removedebuff`` rows. No other player aura leaves this module.
 - A player's role is their specialization's in the pull (the stored build's ``spec_id``), looked up in the
-  specialization registry (``api/spec_roles.py``); the ETag carries the builds' hash and the registry's.
+  specialization registry (``encounter/spec_roles.py``); the ETag carries the builds' hash and the registry's.
 - An NPC is ``boss`` when its actor is the log's boss (WCL subType ``Boss``). Its ``death_ms`` are the stored
   ``death`` rows that target it, which come from the Threat data (normalize keeps NPC deaths there; the friendly
   Deaths data has players only). WCL numbers instances only when several NPCs share an actor, so an instance of
@@ -45,11 +45,11 @@ from khadbot.api.schemas import (
     PullPositions,
     StackPoint,
 )
-from khadbot.api.spec_roles import SpecRoles
 from khadbot.api.views import ApiContext, ApiError
 from khadbot.encounter.analysis.positions import to_world
 from khadbot.encounter.config_files import EncounterFile, encfile_hash, load_encounter_view
 from khadbot.encounter.models import Actor, PlayerBuild, Pull
+from khadbot.encounter.spec_roles import SpecRoles
 from khadbot.encounter.store import EventStore
 
 RESPONSE_VERSION = 2  # part of the ETag: raise it when the response gains or changes a field

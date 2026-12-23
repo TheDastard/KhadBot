@@ -35,7 +35,6 @@ from khadbot.api.schemas import (
     PullTimeline,
     WindowMarker,
 )
-from khadbot.api.spec_roles import SpecRoles
 from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.analysis.dispels import dispels
 from khadbot.encounter.analysis.mechanics import mechanic_clusters, unclustered_failures
@@ -57,6 +56,7 @@ from khadbot.encounter.findings import FindingsStore
 from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.ingest.normalize import parse_report_meta
 from khadbot.encounter.models import BurnWindowUse, PlayerBuild, Pull, PullDigest, make_ref
+from khadbot.encounter.spec_roles import SpecRoles
 from khadbot.encounter.store import empty_positions
 from khadbot.storage import InvalidKeyError
 

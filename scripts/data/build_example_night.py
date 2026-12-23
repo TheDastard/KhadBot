@@ -26,11 +26,11 @@ from pathlib import Path
 import orjson
 import polars as pl
 
-from khadbot.api.spec_roles import load_spec_roles
 from khadbot.encounter.analysis.mechanics import mechanic_clusters, unclustered_failures
 from khadbot.encounter.annotate import type_is
 from khadbot.encounter.digest import PullRecords, build_pull_records
 from khadbot.encounter.records_store import StoredRecords
+from khadbot.encounter.spec_roles import load_spec_roles
 from khadbot.encounter.store import ParquetEventStore
 from khadbot.storage import atomic_write, local_blob_store
 

@@ -1,5 +1,5 @@
 """
-tests/unit/api/test_spec_roles.py
+tests/unit/encounter/test_spec_roles.py
 
 The specialization registry: the loader reads a good file, looks roles up by spec ID (null for none or an unlisted
 one) and raises ``ConfigurationError`` on a malformed file (not YAML, not a mapping, a bad ID, an unknown role, a
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from khadbot.api.spec_roles import DEFAULT_SPEC_ROLES_PATH, load_spec_roles
+from khadbot.encounter.spec_roles import DEFAULT_SPEC_ROLES_PATH, load_spec_roles
 from khadbot.errors import ConfigurationError
 
 GOOD = """\

@@ -60,12 +60,12 @@ from khadbot.api.raids.encounters import router as encounters_router
 from khadbot.api.request_log import REQUEST_ID_HEADER, RequestLog
 from khadbot.api.routes import router
 from khadbot.api.schemas import API_VERSION, Features, RateLimitedBody
-from khadbot.api.spec_roles import SpecRoles, load_spec_roles
 from khadbot.api.views import ApiContext, ApiError
 from khadbot.config import ApiConfig, AuthConfig, EncounterConfig
 from khadbot.encounter.config_files import load_cooldown_specs
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.findings import FindingsStore
+from khadbot.encounter.spec_roles import SpecRoles, load_spec_roles
 from khadbot.storage import BlobStore, local_blob_store
 
 if TYPE_CHECKING:

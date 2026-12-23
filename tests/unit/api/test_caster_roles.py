@@ -10,9 +10,9 @@ from __future__ import annotations
 import pytest
 
 from khadbot.api.caster_roles import caster_roles, healer_only
-from khadbot.api.spec_roles import Spec, SpecRoles, load_spec_roles
 from khadbot.encounter.config_files import CooldownSpecs, load_cooldown_specs, load_cooldowns
 from khadbot.encounter.models import PlayerBuild
+from khadbot.encounter.spec_roles import Spec, SpecRoles, load_spec_roles
 
 HEALS, SHARED, CLASS_WIDE, NO_DATA, UNLISTED = 1, 2, 3, 4, 5
 TANK_SPEC, HEALER_SPEC, DAMAGE_SPEC, UNLISTED_SPEC = 11, 12, 13, 99

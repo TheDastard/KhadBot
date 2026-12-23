@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 
-from khadbot.api.spec_roles import Role, SpecRoles
 from khadbot.encounter.config_files import CooldownSpecs
 from khadbot.encounter.models import PlayerBuild
+from khadbot.encounter.spec_roles import Role, SpecRoles
 
 
 def healer_only(specs: CooldownSpecs, roles: SpecRoles) -> set[int]:

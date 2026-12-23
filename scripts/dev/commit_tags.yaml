@@ -40,8 +40,12 @@ tags:
           - src/khadbot/encounter/config_files.py
           - src/khadbot/encounter/registry_candidates.py
           - config/registries/**
+          - src/khadbot/encounter/spec_roles.py
+          - tests/unit/encounter/test_spec_roles.py
           - scripts/data/build_registries.py
+          - scripts/data/build_spec_roles.py
           - scripts/data/build_cooldown_builds.py
+          - tests/unit/scripts/data/test_build_spec_roles.py
           - tests/unit/scripts/data/test_build_cooldown_builds.py
           - tests/unit/scripts/data/test_build_registries.py
       annotate:
@@ -236,9 +240,6 @@ tags:
     paths:
       - src/khadbot/api/**
       - tests/unit/api/**
-      - config/registries/spec_roles.yaml
-      - scripts/data/build_spec_roles.py
-      - tests/unit/scripts/data/test_build_spec_roles.py
     subtags:
       art:
         description: Boss and spell art, its registry and file manifest, the routes that serve it and the upload
