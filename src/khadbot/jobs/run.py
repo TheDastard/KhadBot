@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -43,9 +44,11 @@ from pydantic import BaseModel
 
 from khadbot import llm_factory, wiring
 from khadbot.auth.errors import WclSignInRequiredError, WclUnavailableError
+from khadbot.encounter.analysis.night import PullNight
 from khadbot.encounter.analyst import ModelMismatchError, UsageCallback, review_pull
 from khadbot.encounter.analyst.graph import STEP_BUDGETS
 from khadbot.encounter.config_files import fetch_filter_inputs, load_all_encounters, load_cooldowns
+from khadbot.encounter.digest import PullRecords
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.findings import FindingsStore
 from khadbot.encounter.ingest import EventsOutcome, fetch_report, process_pull_events
@@ -57,6 +60,8 @@ from khadbot.jobs.progress import JobCancelled, NullProgress, Progress, PullDesc
 from khadbot.jobs.specs import AppAuth, Auth, IngestReport, JobSpec, ProcessPull, ReviewPull, UserAuth
 from khadbot.jobs.usage import UsageLedger, record_llm_usage
 from khadbot.wcl.client import WarcraftLogsClient
+
+log = logging.getLogger(__name__)
 
 __all__ = [
     "JobContext",
@@ -364,7 +369,7 @@ async def run_process_pull(
     projected = False
     if ctx.projector is not None:
         progress.report("project", spec.pull_key, 0.0)
-        await ctx.projector.project(records)
+        await ctx.projector.project(records, await asyncio.to_thread(_night, data, records))
         progress.report("project", spec.pull_key, 1.0)
         projected = True
     return ProcessPullResult(
@@ -373,6 +378,18 @@ async def run_process_pull(
         records_written=_stored_records(data, code) != stored,
         projected=projected,
     )
+
+
+def _night(data: EncounterData, records: PullRecords) -> PullNight | None:
+    """
+    The night view's data for a pull, or None when it can't be worked out: the pull's records and its other read-model
+    rows are not lost to it, and the next projection tries again.
+    """
+    try:
+        return data.night(records)
+    except Exception:
+        log.exception("could not work out the pull's night data")
+        return None
 
 
 def _stored_records(data: EncounterData, code: str) -> set[str]:

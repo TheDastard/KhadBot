@@ -197,7 +197,7 @@ class TestProcessPull:
         seen: list[str] = []
 
         class Projector:
-            async def project(self, records) -> None:
+            async def project(self, records, night=None) -> None:
                 seen.append(records.pull.pull_key)
 
         progress = RecordingProgress()
@@ -213,11 +213,34 @@ class TestProcessPull:
             "project",
         ]
 
+    async def test_projector_gets_the_night_data_and_runs_without_it_when_it_cannot_be_worked_out(
+        self, make_data, monkeypatch, caplog
+    ):
+        seen: list[object] = []
+
+        class Projector:
+            async def project(self, records, night=None) -> None:
+                seen.append(night)
+
+        data = make_data()
+        ctx = JobContext(data=data, projector=Projector())
+        await run_process_pull(ProcessPull(pull_key="SYNTH01:1"), ctx)
+
+        def broken(records):
+            raise RuntimeError("no story")
+
+        monkeypatch.setattr(data, "night", broken)
+        result = await run_process_pull(ProcessPull(pull_key="SYNTH01:1"), ctx)
+
+        assert seen[0] is not None and seen[0].key == data.night_key(data.pull("SYNTH01:1").encounter_id, 5)
+        assert seen[1] is None and result.projected
+        assert "night data" in caplog.text
+
     async def test_projector_runs_on_repeat_runs_too(self, make_data):
         calls: list[int] = []
 
         class Projector:
-            async def project(self, records) -> None:
+            async def project(self, records, night=None) -> None:
                 calls.append(1)
 
         ctx = JobContext(data=make_data(), projector=Projector())
@@ -349,7 +372,8 @@ class TestReadModelHook:
         calls: list[tuple] = []
         pool = object()
 
-        def write(p, records, meta) -> bool:
+        def write(p, records, meta, *, night) -> bool:
+            assert night is not None
             calls.append((p, records.pull.pull_key, meta))
             return len(calls) == 1  # the real writer writes once, then finds the rows current
 

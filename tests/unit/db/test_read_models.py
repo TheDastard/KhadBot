@@ -21,6 +21,8 @@ from khadbot.db.read_models import (
     CooldownRow,
     DeathRow,
     MechanicRow,
+    OccurrenceRow,
+    PlayerRow,
     PullRow,
     ReportRow,
     WindowRow,
@@ -250,6 +252,10 @@ def _create_table_columns(sql: str) -> dict[str, list[str]]:
 
 def test_row_types_match_the_migration():
     tables = _create_table_columns((MIGRATIONS_DIR / "0002_read_models.sql").read_text(encoding="utf-8"))
+    night = (MIGRATIONS_DIR / "0014_night.sql").read_text(encoding="utf-8")
+    assert tables["pulls"].pop() == "projected_at"  # filled by the database
+    tables["pulls"] += re.findall(r"ADD COLUMN (\w+)", night)
+    tables |= _create_table_columns(night)
     expected = {
         "reports": ReportRow,
         "pulls": PullRow,
@@ -257,14 +263,12 @@ def test_row_types_match_the_migration():
         "pull_mechanics": MechanicRow,
         "pull_cooldowns": CooldownRow,
         "pull_windows": WindowRow,
+        "pull_players": PlayerRow,
+        "pull_occurrences": OccurrenceRow,
     }
     assert set(tables) == set(expected)
     for table, row_type in expected.items():
-        cols = tables[table]
-        if table == "pulls":
-            assert cols[-1] == "projected_at"  # filled by the database
-            cols = cols[:-1]
-        assert cols == columns(row_type), table
+        assert tables[table] == columns(row_type), table
 
 
 # ===========================================================================
@@ -352,14 +356,22 @@ def test_writer_replaces_a_new_pull(projected):
 
 def test_writer_skips_a_pull_with_the_same_records(projected):
     report, rows = projected
-    conn = ScriptedConnection(_stored_report(report), (rows.pull.records_hash, READ_MODEL_VERSION))
+    conn = ScriptedConnection(_stored_report(report), (rows.pull.records_hash, READ_MODEL_VERSION, None))
     assert write_pull(conn, report, rows) is False  # type: ignore[arg-type]
     assert not any(v.startswith(("DELETE", "INSERT INTO pull")) for v in conn.verbs())
 
 
+def test_writer_reprojects_when_only_the_night_key_moved(projected):
+    """A new wipe rule or registry changes no record, so the records hash alone would keep the old cause."""
+    report, rows = projected
+    conn = ScriptedConnection(_stored_report(report), (rows.pull.records_hash, READ_MODEL_VERSION, "an older key"))
+    assert write_pull(conn, report, rows) is True  # type: ignore[arg-type]
+    assert "DELETE FROM pulls" in conn.verbs()
+
+
 def test_writer_reprojects_an_older_read_model_version(projected):
     report, rows = projected
-    conn = ScriptedConnection(_stored_report(report), (rows.pull.records_hash, READ_MODEL_VERSION - 1))
+    conn = ScriptedConnection(_stored_report(report), (rows.pull.records_hash, READ_MODEL_VERSION - 1, None))
     assert write_pull(conn, report, rows) is True  # type: ignore[arg-type]
     assert "DELETE FROM pulls" in conn.verbs()
 

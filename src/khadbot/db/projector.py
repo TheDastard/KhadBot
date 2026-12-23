@@ -13,11 +13,12 @@ from typing import Any
 
 from khadbot.db.connect import get_pool
 from khadbot.db.read_models import project_pull
+from khadbot.encounter.analysis.night import PullNight
 from khadbot.encounter.digest import PullRecords
 from khadbot.encounter.ingest.fetch import RawPageCache
 
-# (pool, records, report metadata) -> whether rows were written; ``read_models.project_pull``.
-ReadModelWriter = Callable[[Any, PullRecords, dict | None], bool]
+# (pool, records, report metadata, night=...) -> whether rows were written; ``read_models.project_pull``.
+ReadModelWriter = Callable[..., bool]
 
 
 class PostgresReadModelProjector:
@@ -41,14 +42,14 @@ class PostgresReadModelProjector:
         self._pool = pool or get_pool
         self._write = write or project_pull
 
-    async def project(self, records: PullRecords) -> None:
+    async def project(self, records: PullRecords, night: PullNight | None = None) -> None:
         if self._raw is None:
             if self._raw_factory is None:
                 raise ValueError("PostgresReadModelProjector needs a raw cache or a raw_factory")
             self._raw = self._raw_factory()
         raw, pool, write = self._raw, self._pool, self._write
         meta = await asyncio.to_thread(raw.report_meta, records.pull.report_code)
-        await asyncio.to_thread(write, pool(), records, meta)
+        await asyncio.to_thread(write, pool(), records, meta, night=night)
 
 
 __all__ = ["PostgresReadModelProjector", "ReadModelWriter"]

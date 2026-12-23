@@ -1,12 +1,14 @@
 """
 db/read_models.py
 
-Read models: the per-pull rows behind the night, report and progression views (``0002_read_models.sql``).
+Read models: the per-pull rows behind the night, report and progression views (``0002_read_models.sql``,
+``0014_night.sql``).
 
-``project`` turns one pull's ``PullRecords`` into rows and is pure; ``report_row`` does the same for a report's
-cached metadata. ``project_pull`` is the writer: it replaces one pull's rows in a single transaction, keyed by the
-pull and its records hash, so projecting the same records twice writes nothing the second time. The rows hold what
-the views filter, sort or aggregate on; the full records stay in the records blob (``records_key``).
+``project`` turns one pull's ``PullRecords``, and the night view's data worked out from them
+(``encounter.analysis.night.PullNight``), into rows and is pure; ``report_row`` does the same for a report's cached
+metadata. ``project_pull`` is the writer: it replaces one pull's rows in a single transaction, keyed by the pull, its
+records hash and its night key, so projecting the same twice writes nothing the second time. The rows hold what the
+views filter, sort or aggregate on; the full records stay in the records blob (``records_key``).
 
 Each row type's field names are its table's column names, so the writer and ``db/queries.py`` build their column
 lists from the dataclass.
@@ -19,9 +21,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, LiteralString, cast
 
+from khadbot.encounter.analysis.night import PullNight
+from khadbot.encounter.analysis.occurrences import MechanicOccurrence, PlayerTally
 from khadbot.encounter.digest import PullRecords
 from khadbot.encounter.ingest.fetch import FETCHED_WITH_KEY
-from khadbot.encounter.models import Pull
+from khadbot.encounter.models import Pull, make_ref
 from khadbot.encounter.records_store import records_hash
 from khadbot.storage import join_key
 
@@ -34,11 +38,14 @@ __all__ = [
     "CooldownRow",
     "DeathRow",
     "MechanicRow",
+    "OccurrenceRow",
+    "PlayerRow",
     "PullRow",
     "ReadModelRows",
     "ReportRow",
     "WindowRow",
     "columns",
+    "occurrence_players",
     "project",
     "project_pull",
     "report_row",
@@ -47,7 +54,7 @@ __all__ = [
 
 # Bump when ``project`` changes what it writes for the same records (a new column, a changed value). Stored on each
 # pull row; a row with an older version is re-projected even though its records hash is unchanged.
-READ_MODEL_VERSION = 1
+READ_MODEL_VERSION = 2
 
 # The records store's default prefix: ``records_key`` names the blob a pull's rows came from.
 RECORDS_PREFIX = "records"
@@ -102,6 +109,13 @@ class PullRow:
     records_key: str
     records_version: int
     read_model_version: int
+    # What ended it, for lists (``0014_night.sql``); null when its night data was never worked out.
+    night_key: str | None = None
+    cause_short: str | None = None
+    cause_basis: str | None = None
+    cause_sure: bool | None = None
+    cause_id: str | None = None
+    cause_sources: list[str] | None = None  # "<kind>:<id>"
 
 
 @dataclass(frozen=True)
@@ -171,6 +185,54 @@ class WindowRow:
 
 
 @dataclass(frozen=True)
+class PlayerRow:
+    """``pull_players``: the pull's players."""
+
+    report_code: str
+    fight_id: int
+    actor_id: int
+    name: str
+    class_name: str | None
+    role: str | None
+
+
+@dataclass(frozen=True)
+class OccurrenceRow:
+    """
+    ``pull_occurrences``: one occurrence of a mechanic (``analysis.occurrences.MechanicOccurrence``), its players as
+    parallel arrays. An ``*_after`` array is null when nothing in it came after the pull was decided.
+    """
+
+    report_code: str
+    fight_id: int
+    mechanic_id: str
+    part: str
+    n: int
+    rule: str
+    ref: str
+    t_ms: int
+    end_ms: int
+    phase_id: str | None
+    outcome: str
+    after_wipe: bool
+    failures: int
+    damage: int
+    started: int | None
+    measured: float | None
+    actor_ids: list[int]
+    hits: list[int]
+    damage_by: list[int]
+    damage_after: list[int] | None
+    failures_by: list[int]
+    failures_after: list[int] | None
+    failed_damage: list[int]
+    failed_damage_after: list[int] | None
+    could: list[bool]
+    measured_by: list[float | None] | None
+    dist_by: list[float | None] | None
+
+
+@dataclass(frozen=True)
 class ReadModelRows:
     """Every row one pull projects to."""
 
@@ -179,6 +241,8 @@ class ReadModelRows:
     mechanics: list[MechanicRow]
     cooldowns: list[CooldownRow]
     windows: list[WindowRow]
+    players: list[PlayerRow] = dataclasses.field(default_factory=list)
+    occurrences: list[OccurrenceRow] = dataclasses.field(default_factory=list)
 
 
 def columns(row_type: type) -> list[str]:
@@ -222,9 +286,74 @@ def report_row(code: str, meta: dict[str, Any] | None, *, fetched_at: datetime |
     )
 
 
-def project(pull: Pull, records: PullRecords) -> ReadModelRows:
+def _some[T](values: list[T]) -> list[T] | None:
+    """``values``, or None when every one is zero."""
+    return values if any(values) else None
+
+
+def _numbers(values: list[float | None]) -> list[float | None] | None:
+    return values if any(v is not None for v in values) else None
+
+
+def _occurrence_row(code: str, fight: int, pull_key: str, o: MechanicOccurrence) -> OccurrenceRow:
+    ps = o.players
+    return OccurrenceRow(
+        report_code=code,
+        fight_id=fight,
+        mechanic_id=o.mechanic_id,
+        part=o.part,
+        n=o.n,
+        rule=o.rule,
+        ref=make_ref(pull_key, "event", o.seq),
+        t_ms=o.t_ms,
+        end_ms=o.end_ms,
+        phase_id=o.phase_id,
+        outcome=o.outcome,
+        after_wipe=o.after_wipe,
+        failures=o.failures,
+        damage=o.damage,
+        started=o.started,
+        measured=None if o.measured is None else float(o.measured),
+        actor_ids=[p.actor_id for p in ps],
+        hits=[p.hits for p in ps],
+        damage_by=[p.damage for p in ps],
+        damage_after=_some([p.damage_after for p in ps]),
+        failures_by=[p.failures for p in ps],
+        failures_after=_some([p.failures_after for p in ps]),
+        failed_damage=[p.failed_damage for p in ps],
+        failed_damage_after=_some([p.failed_damage_after for p in ps]),
+        could=[p.could for p in ps],
+        measured_by=_numbers([None if p.measured is None else float(p.measured) for p in ps]),
+        dist_by=_numbers([p.dist_yd for p in ps]),
+    )
+
+
+def occurrence_players(row: OccurrenceRow) -> list[PlayerTally]:
+    """An occurrence row's arrays as one ``PlayerTally`` per player."""
+    n = len(row.actor_ids)
+    zeros, none = [0] * n, [None] * n
+    return [
+        PlayerTally(*values)
+        for values in zip(
+            row.actor_ids,
+            row.hits,
+            row.damage_by,
+            row.damage_after or zeros,
+            row.failures_by,
+            row.failures_after or zeros,
+            row.failed_damage,
+            row.failed_damage_after or zeros,
+            row.could,
+            row.measured_by or none,
+            row.dist_by or none,
+            strict=True,
+        )
+    ]
+
+
+def project(pull: Pull, records: PullRecords, night: PullNight | None = None) -> ReadModelRows:
     """
-    The rows for one pull's records. Pure: reads nothing but its arguments.
+    The rows for one pull's records and night data. Pure: reads nothing but its arguments.
 
     Raises:
         ValueError: ``records`` belong to another pull.
@@ -267,6 +396,12 @@ def project(pull: Pull, records: PullRecords) -> ReadModelRows:
         records_key=join_key(RECORDS_PREFIX, code, f"{fight}__{rhash}.json"),
         records_version=int(inputs.get("records_version", "0")),
         read_model_version=READ_MODEL_VERSION,
+        night_key=night.key if night else None,
+        cause_short=night.cause.short if night else None,
+        cause_basis=night.cause.basis if night else None,
+        cause_sure=night.cause.sure if night else None,
+        cause_id=night.cause.cause if night else None,
+        cause_sources=[f"{kind}:{source}" for kind, source in night.cause.sources] if night else None,
     )
     deaths = [
         DeathRow(
@@ -330,7 +465,11 @@ def project(pull: Pull, records: PullRecords) -> ReadModelRows:
         )
         for w in records.windows
     ]
-    return ReadModelRows(pull_row, deaths, mechanics, cooldowns, windows)
+    players = [
+        PlayerRow(code, fight, p.actor_id, p.name, p.class_name, p.role) for p in (night.players if night else ())
+    ]
+    occurrences = [_occurrence_row(code, fight, pull.pull_key, o) for o in (night.occurrences if night else ())]
+    return ReadModelRows(pull_row, deaths, mechanics, cooldowns, windows, players, occurrences)
 
 
 # ---------------------------------------------------------------------------
@@ -354,6 +493,8 @@ _CHILDREN: tuple[tuple[str, str, type], ...] = (
     ("mechanics", "pull_mechanics", MechanicRow),
     ("cooldowns", "pull_cooldowns", CooldownRow),
     ("windows", "pull_windows", WindowRow),
+    ("players", "pull_players", PlayerRow),
+    ("occurrences", "pull_occurrences", OccurrenceRow),
 )
 
 
@@ -386,8 +527,8 @@ def write_pull(conn: Connection[Any], report: ReportRow, rows: ReadModelRows, *,
     """
     Replace one pull's rows inside the caller's transaction.
 
-    The pull's rows are left as they are when they already hold this records hash at this ``READ_MODEL_VERSION``;
-    otherwise every row of the pull (in all five tables) is deleted and written again.
+    The pull's rows are left as they are when they already hold this records hash and night key at this
+    ``READ_MODEL_VERSION``; otherwise every row of the pull (in all seven tables) is deleted and written again.
 
     Args:
         conn: A connection in a transaction; the caller commits.
@@ -407,10 +548,10 @@ def write_pull(conn: Connection[Any], report: ReportRow, rows: ReadModelRows, *,
         raise ValueError(f"pull {p.pull_key} is not in report {report.code}")
     _upsert_report(conn, report, update=update_report)
     current = conn.execute(
-        "SELECT records_hash, read_model_version FROM pulls WHERE report_code = %s AND fight_id = %s",
+        "SELECT records_hash, read_model_version, night_key FROM pulls WHERE report_code = %s AND fight_id = %s",
         (p.report_code, p.fight_id),
     ).fetchone()
-    if current is not None and tuple(current) == (p.records_hash, p.read_model_version):
+    if current is not None and tuple(current) == (p.records_hash, p.read_model_version, p.night_key):
         return False
     # Children go with the pull row (ON DELETE CASCADE).
     conn.execute("DELETE FROM pulls WHERE report_code = %s AND fight_id = %s", (p.report_code, p.fight_id))
@@ -429,23 +570,25 @@ def project_pull(
     report_meta: dict[str, Any] | None,
     *,
     fetched_at: datetime | None = None,
+    night: PullNight | None = None,
 ) -> bool:
     """
     Project one pull's records into the read-model tables, in one transaction. The entry point for callers that
     have just built or loaded a pull's records.
 
     Args:
-        pool: Pool for a database migrated to at least ``0002_read_models``.
+        pool: Pool for a database migrated to at least ``0014_night``.
         records: The pull's records (``EncounterData.records``).
         report_meta: The report's cached ``report.json`` (``RawPageCache.report_meta``), or None when there is none;
             then a missing report row is created empty and an existing one is left alone.
         fetched_at: When the report was fetched, if the caller knows; fills ``reports.fetched_at``.
+        night: The night view's data for the pull (``EncounterData.night``), when it could be worked out.
 
     Returns:
-        True if the pull's rows were written, False if they already held these records.
+        True if the pull's rows were written, False if they already held these records and night data.
     """
     pull = records.pull
     report = report_row(pull.report_code, report_meta, fetched_at=fetched_at)
-    rows = project(pull, records)
+    rows = project(pull, records, night)
     with pool.connection() as conn, conn.transaction():
         return write_pull(conn, report, rows, update_report=report_meta is not None)

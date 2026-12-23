@@ -25,6 +25,7 @@ from typing import Protocol
 import orjson
 from pydantic import BaseModel, ValidationError
 
+from khadbot.encounter.analysis.night import PullNight
 from khadbot.encounter.annotate import AnnotationCache, annotate_pull
 from khadbot.encounter.config_files import EncounterFile
 from khadbot.encounter.digest import PullRecords
@@ -44,7 +45,9 @@ __all__ = ["ReadModelIndex", "ReadModelProjector", "RecordsStore", "StoredRecord
 class ReadModelProjector(Protocol):
     """Writes one pull's read-model rows (hosted mode). Must be idempotent: the same records twice change nothing."""
 
-    async def project(self, records: PullRecords) -> None: ...
+    async def project(self, records: PullRecords, night: PullNight | None = None) -> None:
+        """``night`` is the night view's data for the pull; without it the pull has none until projected again."""
+        ...
 
 
 class ReadModelIndex(Protocol):

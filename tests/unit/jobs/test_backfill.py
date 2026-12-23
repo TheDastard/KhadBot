@@ -43,7 +43,7 @@ class RecordingProjector:
     def __init__(self) -> None:
         self.versions: list[str] = []
 
-    async def project(self, records) -> None:
+    async def project(self, records, night=None) -> None:
         self.versions.append(records.digest.produced_from["records_version"])
 
 

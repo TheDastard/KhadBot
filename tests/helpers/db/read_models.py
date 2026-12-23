@@ -24,10 +24,13 @@ import pytest
 
 from khadbot.api.night import SqlSource
 from khadbot.db import queries
-from khadbot.db.read_models import ReadModelRows, ReportRow, project, report_row
+from khadbot.db.read_models import OccurrenceRow, PlayerRow, ReadModelRows, ReportRow, project, report_row
+from khadbot.encounter.analysis.night import PullNight
+from khadbot.encounter.digest import PullRecords
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.findings import FindingsStore
 from khadbot.encounter.ingest.fetch import RawPageCache
+from khadbot.encounter.models import Pull
 
 
 @dataclass
@@ -41,12 +44,18 @@ class Projected:
         return [rows for per_report in self.pulls.values() for rows in per_report]
 
 
+def project_night(pull: Pull, records: PullRecords, night: PullNight) -> ReadModelRows:
+    """One pull's rows with night data of the test's own, for builders that take read-model rows."""
+    return project(pull, records, night)
+
+
 def project_reports(data: EncounterData, raw: RawPageCache | None, codes: list[str]) -> Projected:
     """Every stored pull of ``codes``, projected from the records ``data`` serves."""
     out = Projected()
     for code in codes:
         out.reports[code] = report_row(code, raw.report_meta(code) if raw is not None else None)
-        out.pulls[code] = [project(p, data.records(p.pull_key)) for p in data.store.pulls(code)]
+        pairs = [(p, data.records(p.pull_key)) for p in data.store.pulls(code)]
+        out.pulls[code] = [project(p, r, data.night(r)) for p, r in pairs]
     return out
 
 
@@ -71,6 +80,7 @@ class InMemoryQueries:
     def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(queries, "report", self.report)
         monkeypatch.setattr(queries, "report_rows", self.report_rows)
+        monkeypatch.setattr(queries, "night_rows", self.night_rows)
         monkeypatch.setattr(queries, "findings_hashes", self.findings_hashes)
 
     def report(self, conn: object, code: str) -> ReportRow | None:
@@ -85,6 +95,14 @@ class InMemoryQueries:
             key=lambda m: (m.fight_id, m.mechanic_id),
         )
         return queries.ReportRows(self.report(conn, code), pulls, deaths, mechanics)
+
+    def night_rows(self, conn: object, code: str, fights: list[int]) -> tuple[list[PlayerRow], list[OccurrenceRow]]:
+        rows = [r for r in self.projected.pulls.get(code, []) if r.pull.fight_id in fights]
+        players = sorted((p for r in rows for p in r.players), key=lambda p: (p.fight_id, p.actor_id))
+        occurrences = sorted(
+            (o for r in rows for o in r.occurrences), key=lambda o: (o.fight_id, o.mechanic_id, o.part, o.n)
+        )
+        return players, occurrences
 
     def findings_hashes(self, conn: object, pull_keys: list[str]) -> list[queries.FindingsHashes]:
         if self.findings is None:
@@ -114,6 +132,9 @@ class RecordsQueries(InMemoryQueries):
 
     def report_rows(self, conn: object, code: str) -> queries.ReportRows:
         return self._project(code).report_rows(conn, code)
+
+    def night_rows(self, conn: object, code: str, fights: list[int]) -> tuple[list[PlayerRow], list[OccurrenceRow]]:
+        return self._project(code).night_rows(conn, code, fights)
 
 
 def records_source(data: EncounterData, raw: RawPageCache | None, findings: FindingsStore | None) -> SqlSource:

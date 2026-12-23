@@ -1,8 +1,8 @@
 """
 db/queries.py
 
-Reads over the read-model tables (``0002_read_models.sql``): the inputs of the API's report detail and night
-summary, and a progression query for one encounter and difficulty across nights (one report is one night).
+Reads over the read-model tables (``0002_read_models.sql``, ``0014_night.sql``): the inputs of the API's report
+detail, night summary and boss mechanics, and a progression query for one encounter and difficulty across nights (one report is one night).
 
 The report and night queries return the rows ``db/read_models.py`` defines, so the same code turns projected rows
 and stored rows into the API's inputs (``api/night.py``); aggregation happens there, not in SQL, so both sources
@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, LiteralString, cast
 
 from psycopg.rows import class_row
 
-from khadbot.db.read_models import DeathRow, MechanicRow, PullRow, ReportRow, columns
+from khadbot.db.read_models import DeathRow, MechanicRow, OccurrenceRow, PlayerRow, PullRow, ReportRow, columns
 
 if TYPE_CHECKING:
     from psycopg import Connection
@@ -35,6 +35,7 @@ __all__ = [
     "UserReports",
     "backfill_pull_keys",
     "findings_hashes",
+    "night_rows",
     "progression",
     "report",
     "referenced_records_keys",
@@ -86,6 +87,20 @@ def report_rows(conn: Connection[Any], code: str) -> ReportRows:
             (code,),
         ).fetchall()
     return ReportRows(report(conn, code), pulls, deaths, mechanics)
+
+
+def night_rows(conn: Connection[Any], code: str, fights: Sequence[int]) -> tuple[list[PlayerRow], list[OccurrenceRow]]:
+    """The player and occurrence rows of ``fights`` of report ``code``, each in primary key order."""
+    where = " WHERE report_code = %s AND fight_id = ANY(%s) ORDER BY "
+    with conn.cursor(row_factory=class_row(PlayerRow)) as cur:
+        players = cur.execute(
+            _select(PlayerRow, "pull_players") + where + "fight_id, actor_id", (code, list(fights))
+        ).fetchall()
+    with conn.cursor(row_factory=class_row(OccurrenceRow)) as cur:
+        occurrences = cur.execute(
+            _select(OccurrenceRow, "pull_occurrences") + where + "fight_id, mechanic_id, part, n", (code, list(fights))
+        ).fetchall()
+    return players, occurrences
 
 
 @dataclass(frozen=True)
