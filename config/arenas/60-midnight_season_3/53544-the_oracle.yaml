@@ -1,0 +1,19 @@
+# The Oracle's platform.
+# How it was tuned: docs/arena-backgrounds/midnight-season-3.md
+encounter_id: 53544
+uimap_id: 2709
+bounds: {min_x: -5710, min_y: 592, max_x: -5570, max_y: 712}
+image: b502f864d4544da1fddc74669f84ffe4439988afb5914a84f339adecf2f5e7df
+
+capture:
+  map: {map_dir: '3051', map_id: 3051, map_name: 'The Worldcore', product: wowxptr}
+  cam_z: -8
+  plane_z: -50
+  light_pos: [-5640, 651, -45]
+  ambient: {mul: [0.45, 0.45, 0.5], direct: 0}
+  local_lights: {gain: 1.8, max_reach: 60, source_gain: 1, core: 1.5, core_radius: 0.6}
+  # flat fog, glow and marker effects
+  skip_models: '6920322|6920324|argus_void|blackdust|karesh_grounddecal|6074146|taskbeacon|fogground|purpleglow|blueglow'
+  depth_fade: {top: -58, range: 90, strength: 0.7, color: [0.02, 0.016, 0.014], outside: 1}
+  # no liquid
+  liquid_clip: [0, 0, 1]

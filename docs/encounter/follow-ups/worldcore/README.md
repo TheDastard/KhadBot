@@ -20,7 +20,8 @@ as for `docs/follow-ups.md` (`.claude/rules/docs.md`).
 - **PTR zone and encounter IDs.** The files use what WCL gives the PTR reports: zone 60, "The Worldcore (PTR)",
   and encounter IDs 53540 to 53543. The journal's encounter IDs are 3540 to 3543, likely the live ones. When the raid
   goes live, move the files to the live zone and IDs and update the `worldcore` tag's path in
-  `scripts/dev/commit_tags.yaml`.
+  `scripts/dev/commit_tags.yaml`. Rename the arena backgrounds (`config/arenas/60-midnight_season_3/` and their images
+  in `KhadBot-Art`) to match, and render them again from the live client.
 - **Stored pulls.** The 34 Heroic pulls of `26GPx4n7ChL9K8Tp` are stored under encounter IDs 53540 to 53543, so
   they digest with these files.
 - **More stored pulls.** The 42 Heroic pulls of `mzYRfPraFW94Xh2N` are stored under encounter IDs 53544 to 53546
@@ -45,6 +46,10 @@ as for `docs/follow-ups.md` (`.claude/rules/docs.md`).
   (Gemellus Prime), so failure counts on Mythic need the cap lifted.
 - **Xal'atath has no encounter file.** She (journal encounter 3547) was not tested on the PTR, so no logs exist to
   draft her from. Draft her file from the first logs that include her, live or PTR.
+- **Xal'atath's background is unchecked and has one form.** It was rendered without a pull: check its floor (2711),
+  bounds and positions against the first one recorded. Her platform breaks in the last phase; the broken platform's
+  models haven't been found in the client. Once her encounter file has phase IDs, give that form its own file with
+  `phases`.
 - **Journal text.** The full journal text is kept under `KHADBOT_DATA_DIR/journal/12.2.0.71269/` and
   `.../12.2.0.71371/` while the files are drafted (`docs/game-art.md`, "Game client data and Blizzard's terms");
   delete it once they are.

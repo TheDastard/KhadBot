@@ -11,7 +11,7 @@ repository. They live in the private repository `KhadBot-Art`, under the same na
 image's SHA-256 (`image`). `scripts/dev/setup.ps1` clones it beside the main checkout for an account that
 can read it.
 
-Tuning notes per season: [Midnight Season 2](midnight-season-2.md).
+Tuning notes per season: [Midnight Season 2](midnight-season-2.md), [Midnight Season 3](midnight-season-3.md).
 
 ## Setup
 
@@ -69,7 +69,8 @@ a plain grid.
   `-100 * Y, 100 * X` ([positions](../wcl/positions.md)). `bounds` is the rectangle the image covers, exactly.
 - **Perspective** (`plane_z` set): one eye 276 yards above the floor's height, over the centre of the bounds. The world
   matches the image exactly at `plane_z`; something `d` yards higher or lower is drawn off by about `d / 276` of its distance
-  from the centre. Walls lean outward and show their faces. The default.
+  from the centre. Walls lean outward and show their faces. The default. `eye_z` moves the eye: a higher one shifts
+  other heights less and shows less of the walls, for a room with two floors.
 - **Orthographic** (no `plane_z`): every height lines up and walls show no faces. For an arena fought on at several
   heights.
 - **`cam_z`** is the cut: nothing above it is drawn. Set it below the ceiling and above the walls worth showing.
@@ -87,9 +88,9 @@ Everything under `capture:` in a file. `capture.py`'s `DEFAULTS` holds the share
 |---|---|
 | `map` | `map_dir`, `map_id` and `map_name` of the client map; `product: wowxptr` reads the PTR client from the same install |
 | `ppy`, `gamma` | Pixels per yard (16) and the final brightness curve (0.7; lower is brighter) |
-| `ambient` | `mul` and `add` on the zone's room light, RGB. Below 1 lets the coloured lights dominate |
+| `ambient` | `mul` and `add` on the zone's room light, RGB. Below 1 lets the coloured lights dominate. `direct` scales the zone's sun, which the viewer shines on indoor floors too: 0 in a closed room |
 | `light_pos` | World point the zone light is read at; a point in the room, since the eye is above it |
-| `local_lights` | The client's own lights. `gain` scales a building's, `source_gain` a model's; `core` and `core_radius` the glow right at a flame; `limit` caps piled-up light; `glow` gives light to models, by name, that look lit but carry none (`end` is its reach in yards) |
+| `local_lights` | The client's own lights. `gain` scales a building's, `source_gain` a model's; `range` scales how far they reach; `core` and `core_radius` the glow right at a flame; `limit` caps piled-up light; `max_reach` leaves out lights reaching further than that many yards, which shine through walls from other rooms; `glow` gives light to models, by name, that look lit but carry none (`end` is its reach in yards) |
 | `depth_fade` | Room fog. Nothing at height `top`, `strength` at `range` yards below; `color` RGB; `wisps` breaks it up (`size` in yards, `contrast`, `light` it picks up); `outside` is the share natural ground gets |
 | `venom` | How texture-set liquids are drawn: two layers at scales `uv1` and `uv2`, `gain`, `alpha`, `tint`, and a brighter edge (`shore_*`) where shallow |
 | `post` | Venom's light, added after the render: `shore` brightens its edge, `spill` lights the stone beside it, over `yards` |
@@ -99,14 +100,15 @@ Everything under `capture:` in a file. `capture.py`'s `DEFAULTS` holds the share
 | `skip_models` | Models left out: a pattern on the file name |
 | `tint_models`, `tint_names` | A colour and strength for one model by file ID, or for models by name pattern |
 | `lift_models` | Models drawn that many yards lower, to bring one under the cut |
-| `room` | `outline`, points on the image in world X, Y; everything outside fades to black over `feather` yards |
+| `room` | `outline`, points on the image in world X, Y; everything outside fades to black over `feather` yards, or to `outside`, a share of its brightness, where the surroundings belong to the picture |
 
 ## Tuning a background
 
 1. Bounds from recorded positions plus room for the walls, `plane_z` from the geometry, `cam_z` under the ceiling.
    Preview, and check positions.
-2. Light: dark rooms lit by their own coloured lights, as in the game. Lower `ambient` (0.7) before raising `gain`. A
-   lamp's surroundings should take its colour and the lamp itself not burn out.
+2. Light: dark rooms lit by their own coloured lights, as in the game. A pale, flat room has the zone's sun
+   (`ambient.direct`) or another room's lights (`max_reach`) on it: `lights.json` lists every light drawn. Lower
+   `ambient` (0.7) before raising `gain`. A lamp's surroundings should take its colour and the lamp itself not burn out.
 3. Venom: start from the values the raid's other rooms share.
 4. Fog: `top` a few yards below the fighting floor, so the floor stays clear; the colour from the building's own fog
    records, darkened; faint enough that walls stay readable through it.

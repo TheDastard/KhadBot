@@ -372,7 +372,8 @@ function m2_lights(b) {
 	return out;
 }
 
-// local_lights {gain, source_gain, range, core, core_radius, glow}: lights every WMO and M2 light reaching the bounds.
+// local_lights {gain, source_gain, range, max_reach, core, core_radius, glow}: lights every WMO and M2 light reaching the
+// bounds. max_reach leaves out lights that reach further than that many yards: they shine through walls from other rooms.
 // glow [{match, color, end, start, intensity, height}]: M2s that look lit but carry no light cast this one.
 async function build_lights(vm, gl, j) {
 	const cache = (globalThis.__capture_light_files ??= new Map());
@@ -405,6 +406,8 @@ async function build_lights(vm, gl, j) {
 				const scale = Math.hypot(m[0], m[1], m[2]);
 				for (const l of own) {
 					const p = place(m, l.pos, 1), end = l.end * scale * range, start = Math.min(l.start * scale * range, end * 0.95);
+					if (q.max_reach && end > q.max_reach)
+						continue;
 					if (p[0] + end < j.min_y || p[0] - end > j.max_y || p[2] + end < j.min_x || p[2] - end > j.max_x)
 						continue;
 					const d = place(m, l.dir, 0), dl = Math.hypot(...d) || 1;
@@ -702,14 +705,16 @@ function light_pos(viewer_cam) {
 	return lp ? [lp[1], lp[2], lp[0]] : undefined;
 }
 
-// ambient {mul: [r, g, b], add: [r, g, b]}: scales and lifts the zone's ambient colours.
+// ambient {mul: [r, g, b], add: [r, g, b], direct: 0..1}: scales and lifts the zone's ambient colours, and scales its
+// sun, which the viewer shines on indoor floors too.
 function light_uniforms(lu) {
 	const amb = job()?.ambient;
 	if (!amb || !lu)
 		return lu;
-	const m = amb.mul ?? [1, 1, 1], a = amb.add ?? [0, 0, 0];
+	const m = amb.mul ?? [1, 1, 1], a = amb.add ?? [0, 0, 0], sun = amb.direct ?? 1;
 	const g = (c) => c && Float32Array.from([0, 1, 2].map((i) => c[i] * m[i] + a[i]));
-	return { ...lu, ambient_color: g(lu.ambient_color), horizon_ambient_color: g(lu.horizon_ambient_color), ground_ambient_color: g(lu.ground_ambient_color) };
+	return { ...lu, ambient_color: g(lu.ambient_color), horizon_ambient_color: g(lu.horizon_ambient_color), ground_ambient_color: g(lu.ground_ambient_color),
+		direct_color: lu.direct_color && Float32Array.from(lu.direct_color, (c) => c * sun) };
 }
 
 // Liquid tiles that load before the LiquidType tables keep a generic definition; resolve it again at draw time and

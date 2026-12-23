@@ -1,0 +1,19 @@
+# Gemellus Prime's platform, the Oracle's mirrored.
+# How it was tuned: docs/arena-backgrounds/midnight-season-3.md
+encounter_id: 53545
+uimap_id: 2709
+bounds: {min_x: -5711, min_y: 821, max_x: -5571, max_y: 941}
+image: 18407149363720bb0fed14e77e67d34c9ff3ccd39d72ad0205e38914279aca42
+
+capture:
+  map: {map_dir: '3051', map_id: 3051, map_name: 'The Worldcore', product: wowxptr}
+  cam_z: -8
+  plane_z: -50
+  light_pos: [-5641, 882, -45]
+  ambient: {mul: [0.45, 0.45, 0.55], direct: 0}
+  local_lights: {gain: 1.8, max_reach: 60, source_gain: 1, core: 1.5, core_radius: 0.6}
+  # flat fog, glow and marker effects
+  skip_models: '6920322|6920324|argus_void|blackdust|karesh_grounddecal|6074146|taskbeacon|fogground|purpleglow|blueglow'
+  depth_fade: {top: -58, range: 90, strength: 0.7, color: [0.018, 0.012, 0.024], outside: 1}
+  # no liquid
+  liquid_clip: [0, 0, 1]

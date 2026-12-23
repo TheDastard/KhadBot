@@ -1,0 +1,25 @@
+# Noctinaxx's platform.
+# How it was tuned: docs/arena-backgrounds/midnight-season-3.md
+encounter_id: 53549
+uimap_id: 2698
+bounds: {min_x: 1116, min_y: -1152, max_x: 1276, max_y: -992}
+image: 5940099ba71e00e4621646d8146404daf29e8c931d6921aabaf91e602bbd6c7c
+
+capture:
+  map: {map_dir: '3086', map_id: 3086, map_name: 'The Gearhold', product: wowxptr}
+  cam_z: 230
+  plane_z: 103
+  light_pos: [1196, -1072, 108]
+  ambient: {mul: [0.7, 0.7, 0.7], direct: 0}
+  local_lights: {gain: 1, source_gain: 1, core: 1.5, core_radius: 0.6}
+  depth_fade:
+    top: 95
+    range: 85
+    strength: 0.75
+    color: [0.012, 0.045, 0.21]
+    wisps: {size: 28, contrast: 0.75, light: 0.25}
+    outside: 1
+  # no liquid
+  liquid_clip: [0, 0, 1]
+  # light shafts and fog sheets seen from above
+  skip_models: 'light_?(ray|shaft)|waterfog|earthen_cards|kvaldircove'

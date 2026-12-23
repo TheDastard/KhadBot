@@ -1,0 +1,15 @@
+# Vixilath's hall.
+# How it was tuned: docs/arena-backgrounds/midnight-season-3.md
+encounter_id: 53543
+uimap_id: 2707
+bounds: {min_x: -6096, min_y: 690, max_x: -5856, max_y: 850}
+image: c75338709385dad80e5a0f1b6a059c4fcd759d40dd812ef38f4ac3ca414aee1c
+
+capture:
+  map: {map_dir: '3051', map_id: 3051, map_name: 'The Worldcore', product: wowxptr}
+  cam_z: 120
+  plane_z: -29
+  light_pos: [-5976, 770, -24]
+  ambient: {mul: [1.0, 0.92, 0.8], direct: 0.35}
+  local_lights: {gain: 1.7, source_gain: 1, core: 1.5, core_radius: 0.6}
+  depth_fade: {top: -60, range: 160, strength: 0.6, color: [0.02, 0.013, 0.006], outside: 1}

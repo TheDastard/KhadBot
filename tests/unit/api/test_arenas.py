@@ -76,11 +76,15 @@ def test_a_malformed_or_clashing_file_raises(tmp_path, files):
 # ---------------------------------------------------------------------------
 
 SHIPPED = load_arenas().by_name
+NO_ENCOUNTER_FILE = {53547}  # Xal'atath: no logs to draft her encounter file from yet
 
 
 @pytest.mark.parametrize("name", SHIPPED)
 def test_a_shipped_background_names_what_exists(name):
     arena = SHIPPED[name]
+    if arena.encounter_id in NO_ENCOUNTER_FILE:
+        assert arena.phases is None and arena.encounter_id not in load_all_encounters()
+        return
     encounter = load_all_encounters()[arena.encounter_id]
     assert set(arena.phases or []) <= {phase.id for phase in encounter.phases}
 
@@ -94,9 +98,9 @@ def test_a_shipped_background_has_settings_the_tool_knows(name):
     assert SHIPPED[name].image is not None  # published, so the upload can check it
 
 
-def test_every_season_2_boss_has_a_background_for_every_phase():
-    bosses = {i for i, e in load_all_encounters().items() if e.zone.id == 53}
-    assert bosses == {a.encounter_id for a in SHIPPED.values() if a.phases is None}
+def test_every_boss_of_both_seasons_has_a_background_for_every_phase():
+    bosses = {i for i, e in load_all_encounters().items() if e.zone.id in (53, 60)}
+    assert bosses | NO_ENCOUNTER_FILE == {a.encounter_id for a in SHIPPED.values() if a.phases is None}
     assert SHIPPED["3492-ulatek_stage_three"].phases == ["p3"]
 
 

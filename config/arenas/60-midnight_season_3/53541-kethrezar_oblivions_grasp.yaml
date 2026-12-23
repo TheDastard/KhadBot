@@ -1,0 +1,17 @@
+# Keth'rezar's room.
+# How it was tuned: docs/arena-backgrounds/midnight-season-3.md
+encounter_id: 53541
+uimap_id: 2706
+bounds: {min_x: -5977, min_y: 1135, max_x: -5817, max_y: 1295}
+image: ef8e882dbaa5af24d001579c9a2816b530ad044fb44cbd3c62e3db5ddda88b22
+
+capture:
+  map: {map_dir: '3051', map_id: 3051, map_name: 'The Worldcore', product: wowxptr}
+  cam_z: 200
+  # the inner ring
+  plane_z: 23
+  light_pos: [-5897, 1215, 28]
+  ambient: {mul: [0.6, 0.6, 0.75], direct: 0.2}
+  local_lights: {gain: 1.2, max_reach: 120, source_gain: 1, core: 1.5, core_radius: 0.6}
+  # dark effects and markers that draw as flat patches
+  skip_models: '6920322|6920324|argus_void|blackdust|karesh_grounddecal|6074146|taskbeacon'

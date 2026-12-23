@@ -57,6 +57,8 @@ def test_outside_the_room_is_black():
     room = {"outline": [[0, 0], [10, 0], [10, 10], [0, 10]], "feather": 0.5}  # world Y 0 to 10: the right half
     out = steps.room_only(img, BOUNDS, 10, room)
     assert out.getpixel((30, 50)) == (0, 0, 0) and out.getpixel((150, 50)) == (100, 100, 100)
+    dimmed = steps.room_only(img, BOUNDS, 10, {**room, "outside": 0.4})
+    assert dimmed.getpixel((30, 50)) == (40, 40, 40) and dimmed.getpixel((150, 50)) == (100, 100, 100)
 
 
 def test_positions_land_where_the_floor_formula_puts_them():

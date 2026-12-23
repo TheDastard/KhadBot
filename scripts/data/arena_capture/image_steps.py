@@ -104,14 +104,14 @@ def to_pixel(bounds: Mapping[str, float], ppy: float, x: float, y: float) -> tup
 
 def room_only(img: Image.Image, bounds: Mapping[str, float], ppy: float, room: Mapping[str, Any]) -> Image.Image:
     """
-    Fade everything outside the room to black.
+    Fade everything outside the room to black, or to a share of its brightness.
 
-    ``room`` is {outline: [[world X, world Y], ...], feather: yards}. The outline lies on the image, so a wall that
+    ``room`` is {outline: [[world X, world Y], ...], feather: yards, outside: 0 to 1 (0)}. The outline lies on the image, so a wall that
     leans outward in perspective is outlined where it is drawn.
     """
     small = 4  # the mask is drawn at a quarter size: it is blurred anyway
     size = (img.width // small + 1, img.height // small + 1)
-    mask = Image.new("L", size, 0)
+    mask = Image.new("L", size, round(255 * room.get("outside", 0)))
     ImageDraw.Draw(mask).polygon([to_pixel(bounds, ppy / small, x, y) for x, y in room["outline"]], fill=255)
     mask = mask.filter(ImageFilter.GaussianBlur(room.get("feather", 2) * ppy / small / 2))
     mask = mask.resize((size[0] * small, size[1] * small), Image.Resampling.BILINEAR).crop((0, 0, *img.size))

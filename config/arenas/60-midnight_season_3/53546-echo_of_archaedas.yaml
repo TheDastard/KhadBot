@@ -1,0 +1,51 @@
+# Echo of Archaedas' room.
+# How it was tuned: docs/arena-backgrounds/midnight-season-3.md
+encounter_id: 53546
+uimap_id: 2710
+bounds: {min_x: -5732, min_y: 679, max_x: -5548, max_y: 863}
+image: b7a7b49f76f203198a73d4e99a5c6f48df93adbcacf226eff940b802660b504f
+
+capture:
+  map: {map_dir: '3051', map_id: 3051, map_name: 'The Worldcore', product: wowxptr}
+  cam_z: 68
+  plane_z: 24
+  light_pos: [-5640, 771, 29]
+  ambient: {mul: [0.9, 0.95, 0.9], direct: 0}
+  local_lights: {gain: 1.35, max_reach: 80, range: 1.3, source_gain: 1, core: 1.5, core_radius: 0.6}
+  # 8487645 and 8557973 draw a pale ring around the floor
+  skip_models: '8487645|8557973|soulcradle|taskbeacon|blueglow'
+  room:
+    feather: 14
+    outline:
+      - [-5534.0, 771.0]
+      - [-5536.0, 791.7]
+      - [-5542.1, 811.6]
+      - [-5551.9, 829.9]
+      - [-5565.0, 846.0]
+      - [-5581.1, 859.1]
+      - [-5599.4, 868.9]
+      - [-5619.3, 875.0]
+      - [-5640.0, 877.0]
+      - [-5660.7, 875.0]
+      - [-5680.6, 868.9]
+      - [-5698.9, 859.1]
+      - [-5715.0, 846.0]
+      - [-5728.1, 829.9]
+      - [-5737.9, 811.6]
+      - [-5744.0, 791.7]
+      - [-5746.0, 771.0]
+      - [-5744.0, 750.3]
+      - [-5737.9, 730.4]
+      - [-5728.1, 712.1]
+      - [-5715.0, 696.0]
+      - [-5698.9, 682.9]
+      - [-5680.6, 673.1]
+      - [-5660.7, 667.0]
+      - [-5640.0, 665.0]
+      - [-5619.3, 667.0]
+      - [-5599.4, 673.1]
+      - [-5581.1, 682.9]
+      - [-5565.0, 696.0]
+      - [-5551.9, 712.1]
+      - [-5542.1, 730.4]
+      - [-5536.0, 750.3]
