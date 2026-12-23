@@ -26,9 +26,9 @@ const preset = (page: Page, name: string) =>
 const rows = (page: Page) =>
   page.locator("[data-label-channel]").evaluateAll((els) => els.map((el) => el.getAttribute("data-label-channel")));
 
-async function openFromDeaths(page: Page) {
+async function openFromDeaths(page: Page, own = OWN) {
   await page.goto(DEATHS);
-  await page.evaluate(([key, own]) => window.localStorage.setItem(key!, own!), [KEY, OWN]);
+  await page.evaluate(([key, own]) => window.localStorage.setItem(key!, own!), [KEY, own]);
   await page.getByTestId("section-deaths").locator('a[data-ref*=":death:"]').first().click();
   await page.getByTestId("context-panel").getByRole("button", { name: "Open in timeline" }).click();
   await expect(line(page)).toContainText("Showing Survival, from Deaths. Your own layout is untouched.");
@@ -118,7 +118,14 @@ test("another pull keeps the preset, another tab ends the visit", async ({ page 
   expect(await stored(page)).toBe(OWN);
 });
 
-test("the line passes axe in both themes", async ({ page }) => {
-  await openFromDeaths(page);
-  await expectAccessible(page, { ready: () => expect(line(page)).toBeVisible() });
+test("the line, and the channel list beside the chart, pass axe in both themes", async ({ page }) => {
+  // With the labels at their narrowest the list fits beside the chart.
+  await openFromDeaths(page, OWN.replace('"labelWidth":210', '"labelWidth":150'));
+  await expectAccessible(page, {
+    ready: async () => {
+      await expect(line(page)).toBeVisible();
+      await page.getByRole("button", { name: /^Channels/ }).click();
+      await expect(page.getByRole("region", { name: "Channels" })).toBeVisible();
+    },
+  });
 });

@@ -1,19 +1,21 @@
 // apps/web/src/components/timeline/channels-menu.tsx
 //
 // The timeline's channel controls: the preset buttons (Mechanics, Survival, Damage, Everything, Custom) and the
-// Channels popover, which lists every channel top to bottom with a drag handle, a checkbox, its name and a one-line
+// Channels list, beside the chart where there is room for it and in a popover where there isn't: every channel top to bottom with a drag handle, a checkbox, its name and a one-line
 // note (pull-specific counts from the chart, a fixed fallback otherwise), and up and down buttons. Rows reorder by
 // dragging the handle (native pointer events) or by keyboard: the buttons, or Alt+↑ / Alt+↓ on a row's checkbox.
 // The settings live in channels.ts and use-timeline-layout.ts; these components only show them and call the actions.
 
 "use client";
 
-import { ChevronDownIcon, ChevronUpIcon, GripVerticalIcon, SlidersHorizontalIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, GripVerticalIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
 import {
   memo,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentProps,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
@@ -75,7 +77,7 @@ export function PresetButtons({ preset, onPick }: { preset: PresetId; onPick: (i
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The channel list (the popover's body)
+// The channel list (the panel's and the popover's body)
 // ---------------------------------------------------------------------------------------------------------------------
 
 type Drag = { id: ChannelId; target: number };
@@ -170,7 +172,7 @@ export function ChannelList({
   };
 
   return (
-    <div className="w-[360px] py-2" onKeyDown={onListKeyDown}>
+    <div className="w-full py-2" onKeyDown={onListKeyDown}>
       <div
         id="channel-list-heading"
         className="px-3.5 pt-1.5 pb-2 font-mono text-[10.5px] leading-none font-medium tracking-[.08em] text-mut uppercase"
@@ -284,43 +286,117 @@ function MoveButton({
 // The controls the chart mounts
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** The preset buttons and the Channels popover; picking Custom opens the popover. */
+/** The panel's width, and the gap between it and the chart, px. */
+export const PANEL_PX = 300;
+export const PANEL_GAP_PX = 16;
+const PANEL_ID = "timeline-channels";
+
+/**
+ * The preset buttons and the Channels button, which opens the list beside the chart (`ChannelsPanel`, drawn by the
+ * chart) or, with no room for that, in a popover. Picking Custom opens it.
+ */
 export const ChannelControls = memo(function ChannelControls({
   settings,
   actions,
   notes,
   saved = true,
+  open,
+  onOpenChange,
+  beside,
 }: {
   settings: ChannelSettings;
   actions: ChannelActions;
   notes?: ChannelNotes;
   saved?: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Whether the chart has room for the list beside it. */
+  beside: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const shown = settings.enabled.length;
+  const label = (
+    <>
+      <SlidersHorizontalIcon className="size-3.5 text-mut" aria-hidden />
+      Channels
+      <span className="font-mono text-[11px] text-mut">
+        {settings.enabled.length} of {SELECTABLE_CHANNELS.length}
+      </span>
+    </>
+  );
   return (
     <div className="flex flex-wrap items-center gap-2">
       <PresetButtons
         preset={settings.preset}
         onPick={(id) => {
           actions.pickPreset(id);
-          if (id === "custom") setOpen(true);
+          if (id === "custom") onOpenChange(true);
         }}
       />
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button type="button" variant="secondary" size="sm">
-            <SlidersHorizontalIcon className="size-3.5 text-mut" aria-hidden />
-            Channels
-            <span className="font-mono text-[11px] text-mut">
-              {shown} of {SELECTABLE_CHANNELS.length}
-            </span>
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="start" aria-label="Channels" className="p-0">
-          <ChannelList settings={settings} actions={actions} notes={notes} saved={saved} />
-        </PopoverContent>
-      </Popover>
+      {beside ? (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          aria-expanded={open}
+          aria-controls={open ? PANEL_ID : undefined}
+          data-channels-button=""
+          onClick={() => onOpenChange(!open)}
+        >
+          {label}
+        </Button>
+      ) : (
+        <Popover open={open} onOpenChange={onOpenChange}>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="secondary" size="sm">
+              {label}
+            </Button>
+          </PopoverTrigger>
+          {/* As tall as the window leaves it: the button can sit halfway down the screen. */}
+          <PopoverContent
+            align="start"
+            aria-label="Channels"
+            className="max-h-(--radix-popover-content-available-height) w-[360px] overflow-y-auto p-0"
+          >
+            <ChannelList settings={settings} actions={actions} notes={notes} saved={saved} />
+          </PopoverContent>
+        </Popover>
+      )}
     </div>
   );
 });
+
+/**
+ * The channel list beside the chart, so the rows it changes stay in sight. It takes focus as it opens; Escape and Close
+ * give it back to the Channels button.
+ */
+export function ChannelsPanel({ onClose, ...list }: ComponentProps<typeof ChannelList> & { onClose: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>("input:enabled")?.focus({ preventScroll: true });
+  }, []);
+  const close = () => {
+    onClose();
+    document.querySelector<HTMLElement>("[data-channels-button]")?.focus({ preventScroll: true });
+  };
+  return (
+    <section
+      ref={ref}
+      id={PANEL_ID}
+      aria-label="Channels"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") close();
+      }}
+      className="sticky top-4 shrink-0 self-start rounded-sm border border-line bg-s1"
+      style={{ width: PANEL_PX }}
+    >
+      <button
+        type="button"
+        aria-label="Close channels"
+        onClick={close}
+        className="absolute top-1.5 right-2.5 z-10 flex size-6 cursor-pointer items-center justify-center rounded-sm text-mut hover:bg-s3 hover:text-ink"
+      >
+        <XIcon className="size-3.5" aria-hidden />
+      </button>
+      <ChannelList {...list} />
+    </section>
+  );
+}

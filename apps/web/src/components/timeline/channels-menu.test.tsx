@@ -15,7 +15,7 @@ import {
   type ChannelSettings,
 } from "./channels";
 import { useTimelineLayout } from "./use-timeline-layout";
-import { ChannelControls, ChannelList, channelNote, dropIndex } from "./channels-menu";
+import { ChannelControls, ChannelList, ChannelsPanel, channelNote, dropIndex } from "./channels-menu";
 
 /** The list over plain state, so a test reads the order it produces. */
 function Harness({ onChange }: { onChange?: (settings: ChannelSettings) => void }) {
@@ -164,9 +164,16 @@ describe("ChannelControls", () => {
     resetChannelStoreForTests();
   });
 
-  function Controls() {
+  function Controls({ beside = false }: { beside?: boolean }) {
     const { settings, actions } = useTimelineLayout();
-    return <ChannelControls settings={settings} actions={actions} />;
+    const [open, setOpen] = useState(false);
+    const list = { settings, actions };
+    return (
+      <>
+        <ChannelControls {...list} open={open} onOpenChange={setOpen} beside={beside} />
+        {beside && open && <ChannelsPanel {...list} onClose={() => setOpen(false)} />}
+      </>
+    );
   }
 
   it("presses the current preset and counts the channels on", () => {
@@ -200,5 +207,26 @@ describe("ChannelControls", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset to Mechanics" }));
     expect(within(group).getByRole("button", { name: "Mechanics" }).getAttribute("aria-pressed")).toBe("true");
     expect(pickPreset(DEFAULT_SETTINGS, "mechanics")).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it("beside the chart, the list takes focus and gives it back on Escape and Close", () => {
+    render(<Controls beside />);
+    const button = screen.getByRole("button", { name: /^Channels/ });
+    const panel = () => screen.queryByRole("region", { name: "Channels" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    for (const close of [
+      () => fireEvent.keyDown(document.activeElement!, { key: "Escape" }),
+      () => fireEvent.click(screen.getByRole("button", { name: "Close channels" })),
+    ]) {
+      fireEvent.click(button);
+      expect(button.getAttribute("aria-expanded")).toBe("true");
+      expect(document.activeElement).toBe(screen.getByRole("checkbox", { name: /^Mechanics/ }));
+      fireEvent.click(screen.getByLabelText(/^Utility/));
+      act(close);
+      expect(panel()).toBeNull();
+      expect(document.activeElement).toBe(button);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Custom" }));
+    expect(panel()).not.toBeNull();
   });
 });

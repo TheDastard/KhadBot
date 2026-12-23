@@ -100,7 +100,7 @@ import { H_PHASE, H_PLAYER_ROW, H_TICKS, channelNotes, layoutChannels, type Char
 import type { MechanicsView } from "./channel-mechanics";
 import { type WipeToggle } from "./channel-deaths";
 import { visibleChannels, type ChannelId } from "./channels";
-import { ChannelControls } from "./channels-menu";
+import { ChannelControls, ChannelsPanel, PANEL_GAP_PX, PANEL_PX } from "./channels-menu";
 import { Legend, ViewToggle } from "./chart-legend";
 import { MarkerLayer, RowBackgrounds, RowLabels } from "./chart-rows";
 import { ChartSvg, type Phase } from "./chart-svg";
@@ -142,6 +142,8 @@ interface GestureLike extends Event {
 }
 
 const EMPTY: never[] = [];
+/** The chart's least width beyond the label column, px: the gap and the track's least (the grid's min-w below). */
+const CHART_MIN_PX = 610;
 
 // ---------------------------------------------------------------------------
 // The chart
@@ -509,6 +511,10 @@ function TimelineChart(props: TimelineChartProps) {
     if (nearest) focusMarker(groupRef.current, nearest.id, { preventScroll: true });
   });
   const controlsRef = useRef<HTMLDivElement>(null);
+  // The channel list opens beside the chart when that leaves the track its least width; Beside follows in half a page.
+  const [channelsOpen, setChannelsOpen] = useState(false);
+  const rootWidth = useElementWidth(rootRef);
+  const beside = followMs === null && rootWidth >= settings.labelWidth + CHART_MIN_PX + PANEL_GAP_PX + PANEL_PX;
 
   const top = maxZoom(durationMs);
   const shade = <T,>(id: ChannelId, list: readonly T[]): readonly T[] => (drawn.has(id) ? list : EMPTY);
@@ -526,7 +532,15 @@ function TimelineChart(props: TimelineChartProps) {
     >
       <VisitLine visit={visit} controls={controlsRef} />
       <div ref={controlsRef} className="flex flex-wrap items-center justify-between gap-2">
-        <ChannelControls settings={settings} actions={channelActions} notes={notes} saved={visit === null} />
+        <ChannelControls
+          settings={settings}
+          actions={channelActions}
+          notes={notes}
+          saved={visit === null}
+          open={channelsOpen}
+          onOpenChange={setChannelsOpen}
+          beside={beside}
+        />
         {/* Above the chart, so the whole-pull strip a zoom opens appears just below the button pressed. */}
         <div role="group" aria-label="Time axis zoom" className={cn("flex items-center gap-1", followMs !== null && "hidden")}>
           <Button type="button" variant="secondary" size="sm" onClick={() => zoomBy(-1)} disabled={axisZoom <= 1}>
@@ -540,136 +554,149 @@ function TimelineChart(props: TimelineChartProps) {
           </Button>
         </div>
       </div>
-      {baseLayout.rows.length === 0 && (
-        <p className="m-0 text-xs text-mut" data-testid="no-channels">
-          None of the channels turned on has anything on this pull. Pick a preset or turn more on in Channels.
-        </p>
-      )}
-      {/* The label column's width is one variable both grids read; the chart's least width keeps the track at least
-          TRACK_MIN_PX (markers.ts), the width every label and row is packed for, however wide the labels are. */}
-      <div className="overflow-x-auto" style={{ [LABEL_COL_VAR]: `${labelWidth}px` } as React.CSSProperties}>
-        {followMs === null && (
-          <WholePullStrip
-            ref={stripRef}
-            model={baseModel}
-            durationMs={durationMs}
-            phases={phases}
-            view={view}
-            zoomed={axisZoom > 1}
-            onMove={moveView}
-          />
-        )}
-        <div
-          ref={labelGridRef}
-          className="relative grid min-w-[calc(var(--label-col)_+_610px)] grid-cols-[var(--label-col)_minmax(0,1fr)] gap-x-2.5"
-        >
-          <LabelColumnHandle width={labelWidth} onChange={setDragLabelWidth} onCommit={commitLabelWidth} fit={fitLabels} />
-          <RowLabels
-            crosshair={crosshair}
-            layout={layout}
-            rows={drawnRows}
-            model={model}
-            code={code}
-            offensiveByCaster={offensiveByCaster}
-            personalPlayers={personalPlayers}
-            mechanics={mechanics}
-            mechanicsView={mechanicsView}
-          />
-          <div
-            ref={viewportRef}
-            data-testid="timeline-viewport"
-            data-zoom={axisZoom}
-            onScroll={onScroll}
-            {...gestures.handlers}
-            className={cn(
-              "relative min-w-0 overflow-x-auto overflow-y-hidden select-none",
-              axisZoom > 1 ? "cursor-grab" : "cursor-crosshair",
-              "data-[gesture=pan]:cursor-grabbing data-[gesture=brush]:cursor-col-resize",
+      <div className="flex" style={{ gap: PANEL_GAP_PX }}>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          {baseLayout.rows.length === 0 && (
+            <p className="m-0 text-xs text-mut" data-testid="no-channels">
+              None of the channels turned on has anything on this pull. Pick a preset or turn more on in Channels.
+            </p>
+          )}
+          {/* The label column's width is one variable both grids read; the chart's least width keeps the track at least
+              TRACK_MIN_PX (markers.ts), the width every label and row is packed for, however wide the labels are. */}
+          <div className="overflow-x-auto" style={{ [LABEL_COL_VAR]: `${labelWidth}px` } as React.CSSProperties}>
+            {followMs === null && (
+              <WholePullStrip
+                ref={stripRef}
+                model={baseModel}
+                durationMs={durationMs}
+                phases={phases}
+                view={view}
+                zoomed={axisZoom > 1}
+                onMove={moveView}
+              />
             )}
-          >
             <div
-              ref={trackRef}
-              // The height follows the rows; the width is the zoom, so it never transitions.
-              className={cn("relative", HEIGHT_MOTION)}
-              style={{ height: layout.total, width: `${axisZoom * 100}%` }}
+              ref={labelGridRef}
+              className="relative grid min-w-[calc(var(--label-col)_+_610px)] grid-cols-[var(--label-col)_minmax(0,1fr)] gap-x-2.5"
             >
-              <RowBackgrounds layout={layout} rows={drawnRows} />
-              {width > 0 && (
-                <ChartSvg
-                  width={width}
-                  layout={layout}
-                  scale={scale}
-                  tickStep={tickStepMs(durationMs / layoutZoom)}
-                  durationMs={durationMs}
-                  cutoffMs={cutoffMs}
-                  phases={phases}
-                  bands={shade("raid-buffs", model.bands)}
-                  windows={shade("damage-windows", model.windows)}
-                  burns={shade("burn-windows", model.burns)}
-                  zoom={zoom}
-                />
-              )}
-              <BrushBox boxRef={brushRef} height={layout.ticks} />
+              <LabelColumnHandle width={labelWidth} onChange={setDragLabelWidth} onCommit={commitLabelWidth} fit={fitLabels} />
+              <RowLabels
+                crosshair={crosshair}
+                layout={layout}
+                rows={drawnRows}
+                model={model}
+                code={code}
+                offensiveByCaster={offensiveByCaster}
+                personalPlayers={personalPlayers}
+                mechanics={mechanics}
+                mechanicsView={mechanicsView}
+              />
               <div
-                ref={groupRef}
-                role="group"
-                aria-label="Timeline markers"
-                aria-describedby="timeline-keys"
-                onKeyDown={onKeyDown}
-                data-linking={linked ? "" : undefined}
-                // Clipped sideways: a marker or label at the pull's end would otherwise widen the scroll box.
-                className={cn("pointer-events-none absolute inset-0 overflow-x-clip", DIM_UNLINKED)}
+                ref={viewportRef}
+                data-testid="timeline-viewport"
+                data-zoom={axisZoom}
+                onScroll={onScroll}
+                {...gestures.handlers}
+                className={cn(
+                  "relative min-w-0 overflow-x-auto overflow-y-hidden select-none",
+                  axisZoom > 1 ? "cursor-grab" : "cursor-crosshair",
+                  "data-[gesture=pan]:cursor-grabbing data-[gesture=brush]:cursor-col-resize",
+                )}
               >
-                <MarkerLayer
-                  rows={drawnRows}
-                  model={model}
-                  scale={pctScale}
-                  actions={actions}
-                  icons={icons}
-                  offensiveByCaster={offensiveByCaster}
-                  mechanicsView={mechanicsView}
-                  wipe={wipe}
-                />
-                <PersonalLayer
-                  model={model}
-                  players={personalPlayers}
-                  top={layout.personal}
-                  scale={pctScale}
-                  actions={actions}
-                  icons={icons}
+                <div
+                  ref={trackRef}
+                  // The height follows the rows; the width is the zoom, so it never transitions.
+                  className={cn("relative", HEIGHT_MOTION)}
+                  style={{ height: layout.total, width: `${axisZoom * 100}%` }}
+                >
+                  <RowBackgrounds layout={layout} rows={drawnRows} />
+                  {width > 0 && (
+                    <ChartSvg
+                      width={width}
+                      layout={layout}
+                      scale={scale}
+                      tickStep={tickStepMs(durationMs / layoutZoom)}
+                      durationMs={durationMs}
+                      cutoffMs={cutoffMs}
+                      phases={phases}
+                      bands={shade("raid-buffs", model.bands)}
+                      windows={shade("damage-windows", model.windows)}
+                      burns={shade("burn-windows", model.burns)}
+                      zoom={zoom}
+                    />
+                  )}
+                  <BrushBox boxRef={brushRef} height={layout.ticks} />
+                  <div
+                    ref={groupRef}
+                    role="group"
+                    aria-label="Timeline markers"
+                    aria-describedby="timeline-keys"
+                    onKeyDown={onKeyDown}
+                    data-linking={linked ? "" : undefined}
+                    // Clipped sideways: a marker or label at the pull's end would otherwise widen the scroll box.
+                    className={cn("pointer-events-none absolute inset-0 overflow-x-clip", DIM_UNLINKED)}
+                  >
+                    <MarkerLayer
+                      rows={drawnRows}
+                      model={model}
+                      scale={pctScale}
+                      actions={actions}
+                      icons={icons}
+                      offensiveByCaster={offensiveByCaster}
+                      mechanicsView={mechanicsView}
+                      wipe={wipe}
+                    />
+                    <PersonalLayer
+                      model={model}
+                      players={personalPlayers}
+                      top={layout.personal}
+                      scale={pctScale}
+                      actions={actions}
+                      icons={icons}
+                    />
+                  </div>
+                  <PlayheadLine durationMs={durationMs} top={H_PHASE} axis={layout.ticks} />
+                  <Crosshair store={crosshair} durationMs={durationMs} top={H_PHASE} axis={layout.ticks} />
+                </div>
+              </div>
+            </div>
+            {followMs !== null && (
+              <div className="mt-2" data-testid="follow-strip">
+                <WholePullStrip
+                  model={baseModel}
+                  durationMs={durationMs}
+                  phases={phases}
+                  view={view}
+                  zoomed={axisZoom > 1}
+                  onMove={moveFollowed}
                 />
               </div>
-              <PlayheadLine durationMs={durationMs} top={H_PHASE} axis={layout.ticks} />
-              <Crosshair store={crosshair} durationMs={durationMs} top={H_PHASE} axis={layout.ticks} />
-            </div>
+            )}
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {drawn.has("offensives") && (
+              <ViewToggle pressed={offensiveByCaster} onChange={setOffensiveByCaster}>
+                Offensives per player
+              </ViewToggle>
+            )}
+            <ViewToggle pressed={allPersonals} onChange={setAllPersonals}>
+              Every player&apos;s personals
+            </ViewToggle>
+            <span className="text-xs text-mut">Select a death to show that player&apos;s personals.</span>
+          </div>
+          <Legend drawn={drawn} />
+          <MarkerList ordered={ordered} model={model} store={store} />
         </div>
-        {followMs !== null && (
-          <div className="mt-2" data-testid="follow-strip">
-            <WholePullStrip
-              model={baseModel}
-              durationMs={durationMs}
-              phases={phases}
-              view={view}
-              zoomed={axisZoom > 1}
-              onMove={moveFollowed}
-            />
-          </div>
+        {beside && channelsOpen && (
+          <ChannelsPanel
+            settings={settings}
+            actions={channelActions}
+            notes={notes}
+            saved={visit === null}
+            onClose={() => setChannelsOpen(false)}
+          />
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {drawn.has("offensives") && (
-          <ViewToggle pressed={offensiveByCaster} onChange={setOffensiveByCaster}>
-            Offensives per player
-          </ViewToggle>
-        )}
-        <ViewToggle pressed={allPersonals} onChange={setAllPersonals}>
-          Every player&apos;s personals
-        </ViewToggle>
-        <span className="text-xs text-mut">Select a death to show that player&apos;s personals.</span>
-      </div>
-      <Legend drawn={drawn} />
-      <MarkerList ordered={ordered} model={model} store={store} />
       <MarkerTooltip store={store} model={model} code={code} phases={phases} mechanics={mechanics} />
     </div>
   );

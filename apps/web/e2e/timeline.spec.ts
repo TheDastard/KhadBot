@@ -447,7 +447,10 @@ test("presets pick the rows, the menu says what the pull lacks, and the choice s
   await expect(page.locator("[role='group'][aria-label='Timeline markers'] [data-marker][tabindex='0']")).toHaveCount(1);
 
   await page.getByRole("button", { name: /^Channels/ }).click();
-  const menu = page.getByRole("dialog", { name: "Channels" });
+  // At this width the list is beside the chart, not over it.
+  const menu = page.getByRole("region", { name: "Channels" });
+  const [list, track] = await Promise.all([menu.boundingBox(), page.getByTestId("timeline-viewport").boundingBox()]);
+  expect(track!.x + track!.width).toBeLessThan(list!.x);
   if (!body.burns.length) await expect(menu.locator("li[data-channel='burn-windows']")).toContainText("Not in this pull");
   await expect(menu.locator("li[data-channel='deaths']")).toContainText(
     `${body.deaths.length} death${body.deaths.length === 1 ? "" : "s"}`,
