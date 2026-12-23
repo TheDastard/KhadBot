@@ -39,18 +39,24 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from khadbot.config import EncounterConfig
 from khadbot.encounter.analysis.mechanics import blame_reach_yd, mechanic_clusters, mechanic_failures
+from khadbot.encounter.analysis.night import PullNight, night_key, pull_night
 from khadbot.encounter.annotate import AnnotationCache
+from khadbot.encounter.annotate.frame import ANNOTATION_VERSION
 from khadbot.encounter.config_files import (
     CooldownBuilds,
     CooldownRegistry,
     EncounterFile,
     FriendlyDamageRegistry,
+    cooldown_builds_hash,
+    cooldowns_hash,
+    encfile_hash,
+    friendly_damage_hash,
     load_cooldown_builds,
     load_cooldowns,
     load_encounter_view,
     load_friendly_damage,
 )
-from khadbot.encounter.digest import PullRecords, build_pull_records, records_inputs
+from khadbot.encounter.digest import RECORDS_VERSION, PullRecords, build_pull_records, records_inputs
 from khadbot.encounter.models import (
     AggroSummary,
     BurnWindowUse,
@@ -69,6 +75,7 @@ from khadbot.encounter.models import (
     make_ref,
 )
 from khadbot.encounter.records_store import RecordsStore
+from khadbot.encounter.spec_roles import load_spec_roles
 from khadbot.encounter.store import EventStore, StoredPull, split_pull_key
 
 __all__ = [
@@ -442,6 +449,45 @@ class EncounterData:
         fraction = EncounterConfig().cutoff_fraction if self.cutoff_fraction is None else self.cutoff_fraction
         inputs = records_inputs(stored, enc, defensive, offensive, utility, friendly, fraction, builds)
         return _Inputs(enc, defensive, offensive, utility, friendly, builds, fraction, inputs)
+
+    # -- the night view -----------------------------------------------------------
+
+    def night_key(self, encounter_id: int, difficulty: int | None) -> str:
+        """
+        What a ``PullNight`` of this encounter and difficulty is worked out with now: the encounter file, the
+        registries, the cooldown builds, the specialization registry, the code versions and the cutoff. A pull's own
+        stored events, positions and builds are in its records hash, not here. Reads config only, none of this object's
+        per-pull caches, so unlike the other methods it needs no lock.
+        """
+        defensive, offensive, utility = self.cooldown_registries()
+        enc = load_encounter_view(encounter_id, difficulty, self.encounter_root_for(encounter_id))
+        fraction = EncounterConfig().cutoff_fraction if self.cutoff_fraction is None else self.cutoff_fraction
+        return night_key(
+            encfile_hash(enc),
+            friendly_damage_hash(self.friendly_registry()),
+            cooldowns_hash(defensive),
+            cooldowns_hash(offensive),
+            cooldowns_hash(utility),
+            cooldown_builds_hash(self._cooldown_builds or load_cooldown_builds()),
+            load_spec_roles().digest,
+            str(ANNOTATION_VERSION),
+            str(RECORDS_VERSION),
+            repr(fraction),
+        )
+
+    def night(self, records: PullRecords) -> PullNight:
+        """The night view's data for one pull, from its records and its stored builds and positions."""
+        pull = records.pull
+        defensive, _, _ = self.cooldown_registries()
+        return pull_night(
+            records,
+            self.night_key(pull.encounter_id, pull.difficulty),
+            friendly=self.friendly_registry(),
+            defensive=defensive,
+            builds=self.store.builds(pull.pull_key) or (),
+            roles=load_spec_roles(),
+            positions=self.store.positions(pull.pull_key),
+        )
 
     def records_stored(self, pull_key: str) -> bool:
         """

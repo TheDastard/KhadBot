@@ -59,7 +59,7 @@ def test_the_builds_roles_say_who_tanks(synth_dataset, monkeypatch):
         asked.append(kw["roles"])
         return pull_facts(r, friendly, **kw)
 
-    monkeypatch.setattr("khadbot.api.story.pull_facts", spy)
+    monkeypatch.setattr("khadbot.encounter.analysis.night.pull_facts", spy)
     told(synth_dataset.client, "SYNTH01", 1)
     assert asked == [synth_dataset.client.app.state.spec_roles]
 

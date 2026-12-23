@@ -103,7 +103,7 @@ def _nearest(me: Sample, others: Iterable[Sample | None]) -> tuple[float, Sample
 
 class Carriers:
     """
-    Who carried a set of auras when, from their spans (``failures._aura_spans``: player -> ``(start, end)``): from
+    Who carried a set of auras when, from their spans (``failures.carried_spans``: player -> ``(start, end)``): from
     ``min_age_ms`` after a span opens to ``grace_ms`` after it closes.
     """
 

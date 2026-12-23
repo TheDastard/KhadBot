@@ -88,7 +88,7 @@ def _aggro_holder(events: pl.DataFrame, npc_ids: set[int], t_ms: int, ms: int) -
     return recent["player_id"][-1] if recent.height else None  # null after the NPC's death
 
 
-def _aura_spans(frame: pl.DataFrame, aura_ids: list[int], duration_ms: int) -> dict[int, list[tuple[int, int]]]:
+def carried_spans(frame: pl.DataFrame, aura_ids: list[int], duration_ms: int) -> dict[int, list[tuple[int, int]]]:
     """
     Friendly target -> ``(start_ms, end_ms)`` spans during which it carried any of ``aura_ids``, both ends
     inclusive. A span opens on an apply (or a refresh or stack row with no open span) and closes on the
@@ -166,7 +166,7 @@ def mechanic_carriers(frame: pl.DataFrame, mech: Mechanic, duration_ms: int) -> 
     # An aura rule's own tolerances say who carries an aura for that rule; otherwise the carrier defaults apply.
     grace = CARRIER_GRACE_MS if rule is None or rule.grace_ms is None else rule.grace_ms
     min_age = 0 if rule is None or rule.min_age_ms is None else rule.min_age_ms
-    return Carriers(_aura_spans(frame, aura_ids, duration_ms), grace_ms=grace, min_age_ms=min_age)
+    return Carriers(carried_spans(frame, aura_ids, duration_ms), grace_ms=grace, min_age_ms=min_age)
 
 
 def _carrier_blame(
@@ -373,7 +373,7 @@ def _rule_failures(
         # failure with one active (hit_while_aura) or with none active (hit_without_aura).
         # An aura counts from `min_age_ms` after it opened to `grace_ms` after it closed.
         assert rule.aura_ids is not None  # enforced by FailureRule
-        spans = _aura_spans(frame, rule.aura_ids, duration_ms)
+        spans = carried_spans(frame, rule.aura_ids, duration_ms)
         want = rule.rule == "hit_while_aura"
         age, grace = rule.min_age_ms or 0, rule.grace_ms or 0
         return {

@@ -261,6 +261,35 @@ How often it is right:
 - **Players** are named only where a failure is charged to them or they died, never in what to do.
 - What it leaves out or cuts short is counted ("and 4 more"). `StoryLimits` holds how much is told.
 
+## Mechanic occurrences
+
+`analysis/occurrences.py` lists, per pull, each time the log shows a mechanic's failure rule being put to the raid:
+
+| Rule judges | One occurrence is | Clean ones in the log |
+|---|---|---|
+| hits | one cluster of hits, as the timeline draws it | all but `any_hit`, `per_cluster` and `hits_per_cluster_gt` 0 |
+| casts | the casts begun within `cluster_window_ms` of each other | yes |
+| auras | the applications within `cluster_window_ms`; a later removal or stack failure is its application's | all but `aura_applied` and `enemy_aura_applied` |
+
+- Where the log records no clean one, a view says how often it failed and never "N of M" (`basis`). A soak nobody
+  takes leaves no hit, so no row: `soak_count_lt` is judged only where somebody stood in it.
+- **A chance** is an occurrence a player could have failed: they were alive, and the rule could have charged them
+  (they carried the aura, were not who the hit was meant for, could be placed for a `range`). Rules that charge
+  nobody, and failures-only ones, have no chances and no rate.
+- **Casts.** One still going when the pull ends is `unresolved`, neither clean nor failed: unfinished, its caster
+  not dead or interrupted, begun within the longest completed cast's time of the end (with none completed, any
+  time). Under `cast_completed`, a unit that begins again within the window of its own completed cast and never
+  finishes adds no occurrence.
+- Each failure, hit and point of damage in the pull's mechanic records is in exactly one row; the hits of a cast or
+  aura mechanic share one `damage` row per pull.
+- **After the wipe.** Every figure keeps the part after the cutoff beside the total. A wipe counts as failed by a
+  mechanic only for a failure before the cutoff; wipes with failures only after it are counted apart.
+
+`analysis/night.py` puts a pull's occurrences, its players and its story's `short` cause together for the night view,
+under a key over everything that decides them (`night_key`): the encounter file, the registries, the cooldown builds,
+the specialization registry, the cutoff, the code versions and the wipe rule's limits. Bump `NIGHT_VERSION` when the
+wipe rule, `short`'s wording or the rules above change. The cause is the story's own; no view words it again.
+
 ## Phases and anomalies
 
 - `GET_REPORT_META` requests `report.phases`, and each `Pull` carries its encounter's `wcl_phases` (id, name,
