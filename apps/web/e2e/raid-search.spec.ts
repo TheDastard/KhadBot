@@ -8,7 +8,7 @@ import type { components } from "@khadbot/api-client";
 import type { Page } from "@playwright/test";
 
 import { expectAccessible } from "./support/axe";
-import { HOSTED_API } from "./support/env";
+import { HOSTED_API, WEB_URL } from "./support/env";
 import { expect, setTheme, test } from "./support/fixtures";
 
 type GuildSearch = components["schemas"]["GuildSearch"];
@@ -16,7 +16,7 @@ type CharacterSearch = components["schemas"]["CharacterSearch"];
 
 const GUILD = { region: "us", server: "skullcrusher", name: "Death and Destruction" };
 const CHARACTER = { region: "us", server: "skullcrusher", name: "Dastard" };
-const CORS = { "access-control-allow-origin": "http://localhost:3000", "access-control-allow-credentials": "true" };
+const CORS = { "access-control-allow-origin": new URL(WEB_URL).origin, "access-control-allow-credentials": "true" };
 
 const pullsOf = (nights: GuildSearch["nights"]) => nights.reduce((n, night) => n + night.groups.reduce((m, g) => m + g.pulls.length, 0), 0);
 

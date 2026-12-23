@@ -10,7 +10,7 @@
 import type { components } from "@khadbot/api-client";
 
 import { expectAccessible } from "./support/axe";
-import { HOSTED_API } from "./support/env";
+import { HOSTED_API, WEB_URL } from "./support/env";
 import { expect, test } from "./support/fixtures";
 
 type Lookup = components["schemas"]["ReportLookup"];
@@ -161,7 +161,7 @@ test.describe("errors", () => {
         await route.fulfill({
           status: 429,
           contentType: "application/json",
-          headers: { "access-control-allow-origin": "http://localhost:3000", "access-control-allow-credentials": "true" },
+          headers: { "access-control-allow-origin": new URL(WEB_URL).origin, "access-control-allow-credentials": "true" },
           body: JSON.stringify({ code: "budget_exhausted", message: "No points", wait_s: 3 }),
         });
       } else {
@@ -182,7 +182,7 @@ test.describe("errors", () => {
       route.fulfill({
         status: 503,
         contentType: "application/json",
-        headers: { "access-control-allow-origin": "http://localhost:3000", "access-control-allow-credentials": "true" },
+        headers: { "access-control-allow-origin": new URL(WEB_URL).origin, "access-control-allow-credentials": "true" },
         body: JSON.stringify({ code: "wcl_unavailable", message: "down" }),
       }),
     );
@@ -197,7 +197,7 @@ test.describe("errors", () => {
         status: 503,
         contentType: "application/json",
         headers: {
-          "access-control-allow-origin": "http://localhost:3000",
+          "access-control-allow-origin": new URL(WEB_URL).origin,
           "access-control-allow-credentials": "true",
           "access-control-expose-headers": "X-Request-ID",
           "x-request-id": "7f3a9c0e5b2d4e61",

@@ -8,9 +8,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { components } from "@khadbot/api-client";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { expectAccessible } from "./support/axe";
+import { expectAccessible, finishAnimations } from "./support/axe";
 import { AUTH_DIR, E2E_REPORTS, HOSTED_API } from "./support/env";
 import { expect, test } from "./support/fixtures";
 import { startSession } from "./support/sessions";
@@ -29,6 +30,7 @@ async function expectMenuAccessible(page: Page): Promise<void> {
     await expect(page.locator("html.dark")).toHaveCount(theme === "dark" ? 1 : 0);
     await page.getByTestId("account-button").click();
     await expect(page.getByRole("dialog", { name: "Account" })).toBeVisible();
+    await finishAnimations(page);
     const { violations } = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
       .analyze();
@@ -119,10 +121,17 @@ test.describe("signed in", () => {
   });
 });
 
-// Bob's session is the one these tests end, so they run one after another and alice's stay valid.
+// The Sign out test ends its session, so these tests sign in a user no other spec uses, with a new session for each
+// test: a shared user's session would be gone for every later spec that needs it.
 test.describe("signed in, a followed log and signing out", () => {
-  test.use({ user: "bob" });
   test.describe.configure({ mode: "serial" });
+
+  test.beforeEach(async ({ context }, testInfo) => {
+    const file = path.join(AUTH_DIR, `erin-${testInfo.parallelIndex}.json`);
+    startSession("erin", file, E2E_REPORTS);
+    const state = JSON.parse(readFileSync(file, "utf8")) as { cookies: Parameters<BrowserContext["addCookies"]>[0] };
+    await context.addCookies(state.cookies);
+  });
 
   test("a followed log shows with Stop, and Stop ends it", async ({ page }) => {
     const me = (await (await page.request.get(`${HOSTED_API}/v1/me`)).json()) as { id: string };

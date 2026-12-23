@@ -28,6 +28,21 @@ export interface A11yOptions {
 
 const SERIOUS = new Set(["serious", "critical"]);
 
+/**
+ * Waits for every running CSS animation and transition that ends. A window that has just opened or changed form is
+ * still fading in, and axe would read its text half blended with the background and report a contrast failure.
+ * Endless ones (a spinner, a pulse) are not waited for.
+ */
+export async function finishAnimations(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const ending = document
+      .getAnimations()
+      .filter((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime));
+    // A cancelled one (its element was removed) rejects, and has nothing left to wait for.
+    await Promise.allSettled(ending.map((a) => a.finished));
+  });
+}
+
 async function applyTheme(page: Page, theme: "light" | "dark"): Promise<void> {
   await page.evaluate((value) => window.localStorage.setItem("khadbot-theme", value), theme);
   await page.reload();
@@ -40,6 +55,7 @@ export async function expectAccessible(page: Page, options: A11yOptions = {}): P
   for (const theme of options.themes ?? ["light", "dark"]) {
     await applyTheme(page, theme);
     await options.ready?.();
+    await finishAnimations(page);
     let builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]);
     if (options.include) builder = builder.include(options.include);
     if (options.disableRules?.length) builder = builder.disableRules(options.disableRules);

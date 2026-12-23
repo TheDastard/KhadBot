@@ -7,7 +7,7 @@
 // test starts from "not reviewed" (`resetReviews`). The specs in this file share the one pull, so they run in order
 // on one worker.
 
-import type { Page } from "@playwright/test";
+import type { APIResponse, Page, Route } from "@playwright/test";
 
 import { expectAccessible } from "./support/axe";
 import { HOSTED_API, USERS } from "./support/env";
@@ -32,6 +32,32 @@ test.afterAll(() => {
 
 const slot = (page: Page) => page.locator('[data-slot="review-button"]');
 
+/**
+ * Keeps answering with the first running review the page is told about, so the screen stays "running" for as long as a
+ * check takes: the accessibility check reloads the page twice, which can outlast the fake model. Call the result to
+ * let the page see the review's real state again.
+ */
+async function holdRunning(page: Page): Promise<() => Promise<void>> {
+  const active = (job: { state: string } | null | undefined) => !!job && job.state !== "done" && job.state !== "failed";
+  const held = new Map<string, APIResponse>();
+  const answer = async (route: Route) => {
+    const request = route.request();
+    if (request.method() !== "GET") return route.fallback();
+    const key = request.url();
+    const response = held.get(key) ?? (await route.fetch());
+    if (response.ok()) {
+      const body = await response.json();
+      if (active(key === REVIEW_API ? body.job : body)) held.set(key, response);
+    }
+    await route.fulfill({ response });
+  };
+  const urls = [REVIEW_API, `${HOSTED_API}/v1/jobs/*`];
+  for (const url of urls) await page.route(url, answer);
+  return async () => {
+    for (const url of urls) await page.unroute(url, answer);
+  };
+}
+
 async function userId(page: Page): Promise<string> {
   return ((await (await page.request.get(`${HOSTED_API}/v1/me`)).json()) as { id: string }).id;
 }
@@ -47,12 +73,14 @@ test.describe("signed in as alice", () => {
     await expect(page.getByTestId("section-findings")).toContainText("No cached findings for this pull.");
     await expectAccessible(page, { ready: () => expect(button).toBeVisible() });
 
+    const release = await holdRunning(page);
     await button.click();
     await expect(slot(page).locator('[data-review="running"]')).toBeVisible();
     await expect(slot(page).getByRole("progressbar", { name: "Review progress" })).toBeVisible();
     await expectAccessible(page, { ready: () => expect(slot(page).locator('[data-review="running"]')).toBeVisible() });
 
-    // The fake model's delay keeps it running for a few seconds; then the findings arrive without a reload.
+    // Then the findings arrive without a reload.
+    await release();
     await expect(slot(page).locator('[data-review="cached"]')).toBeVisible({ timeout: REVIEW_TIMEOUT_MS });
     await expect(slot(page)).toContainText("Reviewed");
     const findings = page.getByTestId("section-findings");
