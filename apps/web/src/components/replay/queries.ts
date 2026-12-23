@@ -4,7 +4,7 @@
 // them with the digest:
 //   GET /v1/reports/{code}/pulls/{fight}/positions   the tracks, health and encounter debuffs (404
 //                                                    `positions_unavailable` for a pull stored before positions)
-//   GET /v1/art/floors                               the floor art listing, once per session (`useFloorList`)
+//   GET /v1/art/arenas                               the arena backgrounds, once per session (`useArenaList`)
 
 "use client";
 
@@ -15,7 +15,7 @@ import { artUrl } from "@/components/shared/boss-art";
 import { api, apiBase } from "@/lib/api";
 import { queryKeys } from "@/lib/queries";
 
-import type { FloorList } from "./floor";
+import type { ArenaList } from "./floor";
 import type { PullPositionsData } from "./tracks";
 
 function isClientError(error: unknown): boolean {
@@ -40,31 +40,23 @@ export function isPositionsUnavailable(error: unknown): boolean {
 }
 
 /** The listing with its image paths made absolute; a module function, so the selection is computed once per read. */
-function absoluteFloors(list: FloorList): FloorList {
+function absoluteArenas(list: ArenaList): ArenaList {
   const base = apiBase();
-  return {
-    ...list,
-    floors: list.floors.map((f) => ({
-      ...f,
-      minimap_url: artUrl(f.minimap_url, base) ?? null,
-      world_map_url: artUrl(f.world_map_url, base) ?? null,
-    })),
-    arenas: list.arenas.map((a) => ({ ...a, url: artUrl(a.url, base) ?? a.url })),
-  };
+  return { ...list, arenas: list.arenas.map((a) => ({ ...a, url: artUrl(a.url, base) ?? a.url })) };
 }
 
 /**
- * The floor art listing (`GET /v1/art/floors`), read once per session like the boss art listing, its image paths made
- * absolute on the API's origin. A failed read leaves every floor a plain grid, so it is not retried and never shown
+ * The arena backgrounds (`GET /v1/art/arenas`), read once per session like the boss art listing, its image paths made
+ * absolute on the API's origin. A failed read leaves every arena a plain grid, so it is not retried and never shown
  * as an error.
  */
-export function useFloorList(): FloorList | undefined {
+export function useArenaList(): ArenaList | undefined {
   return useQuery({
-    queryKey: ["art", "floors"],
-    queryFn: () => unwrap(api().GET("/v1/art/floors")),
+    queryKey: ["art", "arenas"],
+    queryFn: () => unwrap(api().GET("/v1/art/arenas")),
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,
-    select: absoluteFloors,
+    select: absoluteArenas,
   }).data;
 }

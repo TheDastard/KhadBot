@@ -13,8 +13,7 @@ local data directory, or with ``KHADBOT_STORAGE=s3`` the bucket.
 
     uv run python scripts/data/upload_arenas.py [<name> ...] [--dry-run] [--art-dir <checkout>]
 
-``--dry-run`` checks but writes nothing. Exits 1 when a background was refused; the replay keeps the floor's other art
-for it.
+``--dry-run`` checks but writes nothing. Exits 1 when a background was refused; the replay draws a plain grid for it.
 """
 
 from __future__ import annotations

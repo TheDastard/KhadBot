@@ -20,15 +20,7 @@ script and the routes that serve them:
   16 hex digits of its PNG's SHA-256, e.g. ``{"524354": "3f2a9c0d1b2e4f56"}``. The upload script writes it after the
   PNGs; the routes read it to know what is stored and to version image URLs.
 
-Stitched floor images (``docs/game-art.md``, "Floor art") live beside them, not by file ID:
-
-- ``art/floors/<uimap>-minimap.png`` and ``art/floors/<uimap>-world.png`` (``floor_key``): one PNG per floor and kind,
-  both cropped to the floor's bounds. A floor whose minimap is blank has no minimap object.
-- ``art/floors/index.json`` (``FLOORS_INDEX_KEY``): a JSON object from ``"<uimap>-<kind>"`` to the first 16 hex digits
-  of that PNG's SHA-256, e.g. ``{"2610-world": "3f2a9c0d1b2e4f56"}``, written after the PNGs; only indexed images
-  are served.
-
-Arena backgrounds (``api/arenas.py``, ``docs/arena-backgrounds/README.md``) are stored the same way, by name:
+Arena backgrounds (``api/arenas.py``, ``docs/arena-backgrounds/README.md``) are stored beside them, by name:
 
 - ``art/arenas/<name>.webp`` (``arena_key``): one WebP per background.
 - ``art/arenas/index.json`` (``ARENAS_INDEX_KEY``): a JSON object from the background's name to the first 16 hex digits
@@ -59,21 +51,8 @@ DEFAULT_ART_FILES_PATH = Path(__file__).resolve().parents[3] / "config" / "regis
 
 ART_FILES_PREFIX = "art/files/"
 ART_INDEX_KEY = "art/index.json"
-FLOORS_PREFIX = "art/floors/"
-FLOORS_INDEX_KEY = "art/floors/index.json"
-FLOOR_KINDS = ("minimap", "world")
 ARENAS_PREFIX = "art/arenas/"
 ARENAS_INDEX_KEY = "art/arenas/index.json"
-
-
-def floor_name(ui_map_id: int, kind: str) -> str:
-    """A floor image's name, ``<uimap>-<kind>``, as in the floors index and the image URL (before ``.png``)."""
-    return f"{ui_map_id}-{kind}"
-
-
-def floor_key(ui_map_id: int, kind: str) -> str:
-    """The blob key of a stitched floor image: ``art/floors/<uimap>-<kind>.png``."""
-    return f"{FLOORS_PREFIX}{floor_name(ui_map_id, kind)}.png"
 
 
 def arena_key(name: str) -> str:
@@ -164,13 +143,8 @@ __all__ = [
     "ART_FILES_PREFIX",
     "ART_INDEX_KEY",
     "DEFAULT_ART_FILES_PATH",
-    "FLOORS_INDEX_KEY",
-    "FLOORS_PREFIX",
-    "FLOOR_KINDS",
     "ArtFiles",
     "arena_key",
     "file_key",
-    "floor_key",
-    "floor_name",
     "load_art_files",
 ]

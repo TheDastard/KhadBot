@@ -45,7 +45,7 @@ import { LensSwitch } from "./lens-switch";
 import { lensKeeps } from "./lenses";
 import { useReplayLens } from "./lens-setting";
 import { MomentCard } from "./moment-card";
-import { isPositionsUnavailable, useFloorList, usePullPositions } from "./queries";
+import { isPositionsUnavailable, useArenaList, usePullPositions } from "./queries";
 import { momentOf } from "./selection";
 import { useReplayLayers } from "./settings";
 import { RaidFrames } from "./raid-frames";
@@ -158,7 +158,7 @@ function ReplayBody({
   const [linkedKey, setLinkedKey] = useState<string | null>(null);
   const beside = useReplayLayout().layout === "beside";
   const findings = usePullFindings(code, fight);
-  const floors = useFloorList();
+  const arenas = useArenaList();
   const { layers, toggle } = useReplayLayers();
   const { setFollow } = useFocusActions();
   const followId = useFocusFollow();
@@ -298,15 +298,14 @@ function ReplayBody({
   const encounterId = group?.encounter_id;
   const sourcesAt = useCallback(
     (uimapId: number | null, ms: number) =>
-      floorSources(floors, uimapId, { encounterId, phaseId: phaseIdAt(timeline.phases, ms) }),
-    [floors, encounterId, timeline.phases],
+      floorSources(arenas, uimapId, { encounterId, phaseId: phaseIdAt(timeline.phases, ms) }),
+    [arenas, encounterId, timeline.phases],
   );
   const phaseStarts = useMemo(() => [0, ...timeline.phases.map((p) => p.start_ms)], [timeline.phases]);
   const [sourceKind, setSourceKind] = useState<FloorSource["kind"]>("grid");
-  const floorName = floors?.floors.find((f) => f.uimap_id === floor)?.name ?? null;
   const floorNote =
     positions.uimap_ids.length > 1
-      ? `${positions.uimap_ids.length} floors · drawing ${floorName ?? `floor ${floor ?? "?"}`}`
+      ? `${positions.uimap_ids.length} floors · drawing floor ${floor ?? "?"}`
       : null;
   const phases = useMemo(
     () => timeline.phases.map((p) => ({ ...p, name: p.name ?? names.phase(p.id) ?? p.id })),
@@ -365,7 +364,7 @@ function ReplayBody({
             markTimes={markTimes}
             floor={floor}
             sourceKind={sourceKind}
-            attribution={floors?.attribution ?? null}
+            attribution={arenas?.attribution ?? null}
             bossArt={!!portraitSrc}
           />
           <ReplayControls
@@ -455,7 +454,7 @@ function FloorCaption({
     if (!at.dead) alive += 1;
   }
   const unplaced = unplacedHits(activeMarks(marks, markTimes, ms));
-  const art = sourceKind !== "grid" && sourceKind !== "not-uploaded";
+  const art = sourceKind === "arena";
   return (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-line px-3.5 py-1.5 text-xs text-mut" data-testid="replay-caption">
       <span>
@@ -469,11 +468,9 @@ function FloorCaption({
       <span className="ml-auto">
         {art
           ? `Floor: game client art${attribution ? ` · ${attribution}` : ""}`
-          : sourceKind === "not-uploaded"
-            ? "Plain grid: this floor's art isn't uploaded yet"
-            : floor === null
-              ? "No samples to draw"
-              : "Plain grid: no art for this floor yet"}
+          : floor === null
+            ? "No samples to draw"
+            : "Plain grid: no arena background for this boss yet"}
         {!art && bossArt && artAttribution ? ` · Boss portrait: ${artAttribution}` : ""}
       </span>
     </div>

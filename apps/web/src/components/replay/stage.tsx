@@ -12,7 +12,7 @@
 // the player pointed at on either side). The boss's portrait (`bossPortraitSrc`) is drawn in its disc once loaded. The zoom buttons and + - 0 on the focused floor do the same from the keyboard. Over the frame it rings the
 // selected moment's spots (draw-selection.ts) and dims the players the lens doesn't keep (lenses.ts), and reports both
 // on the canvas for tests (`data-selection`, `data-spots`, `data-distance`, `data-dimmed`, `data-linked`,
-// `data-npc-states`, `data-initials`, `data-boss-art`, `data-floor-art`: the image's path, or the kind of grid).
+// `data-npc-states`, `data-initials`, `data-boss-art`, `data-floor-art`: the image's path, or `grid`).
 
 "use client";
 
@@ -75,7 +75,7 @@ export interface StageProps {
   durationMs: number;
   /** What can be drawn under a floor at a moment, best first (floor.ts, `floorSources`). */
   sourcesAt: (uimapId: number | null, ms: number) => readonly FloorSource[];
-  /** When the floor's art can change: the pull's start and each phase's. Every image is loaded ahead. */
+  /** When the arena can change: the pull's start and each phase's. Every image is loaded ahead. */
   phaseStarts: readonly number[];
   onSelectMark: (mark: Mark) => void;
   onFollow: (unit: Unit) => void;
@@ -238,7 +238,7 @@ export function ReplayStage(props: StageProps) {
     return subscribePlayhead(draw);
   }, [draw]);
 
-  // Floor art: load the image every phase draws on this floor, once each, so a change of phase never shows the grid.
+  // Arena backgrounds: load the image every phase draws on this floor, once each, so a change of phase never shows the grid.
   // One that fails gives way to the next best.
   const requested = useRef(new Set<string>());
   useEffect(() => {

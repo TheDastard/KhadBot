@@ -12,8 +12,7 @@ and doesn't do with them. The decision behind it is in `docs/decisions/game-data
 | Ability icon name | WCL's `ReportAbility.icon` (`GET /v1/reports/{code}/abilities`) | Anywhere that wants an icon without the script |
 | Boss portrait | The journal portrait's client file, fetched from wago.tools and served by the KhadBot API (path in `GET /v1/art/encounters`); nothing is drawn until uploaded | Pull heading (96 by 48), search results' encounter rows (48 by 24) |
 | Boss thumbnail | The client icon file of the boss's Mythic kill achievement, fetched from wago.tools and served by the KhadBot API (path in `GET /v1/art/encounters`); a neutral square without one | Rail group headers (28 px), the opening-a-pull tile (72 px); the night overview when built |
-| Arena background | Rendered from the installed game client, uploaded by `upload_arenas.py` and served by the KhadBot API ([arena backgrounds](arena-backgrounds/README.md)); paths in `GET /v1/art/floors` | The positions replay's backdrop, where the boss has one |
-| Floor map, minimap | The floor registry's client tiles stitched by `upload_art.py` and served by the KhadBot API (paths in `GET /v1/art/floors`); the world map where the minimap is blank | The same backdrop, for a boss without one |
+| Arena background | Rendered from the installed game client, uploaded by `upload_arenas.py` and served by the KhadBot API ([arena backgrounds](arena-backgrounds/README.md)); paths in `GET /v1/art/arenas` | The positions replay's backdrop; a plain grid without one |
 | Raid image, class icon | Not drawn; class colours on player names. Blizzard's Game Data API has both (below) | Nowhere |
 | Faction mark | Drawn by KhadBot | Guild results |
 | Logo | KhadBot's own asset | Header |
@@ -292,13 +291,6 @@ the image: journal encounter ID to portrait, achievement ID to icon (the boss th
 an ID no build has a file for. It holds IDs only; the images never go in git. `khadbot.api.art_files.load_art_files`
 loads it and fails at load on a malformed file; the same module defines the blob keys converted files go under
 (`art/files/<fdid>.png`) and the index of uploaded files (`art/index.json`).
-
-The same script writes the floor registry, `config/registries/floors.yaml`: for each floor (`UiMap`) of the raids with
-encounter files, its world bounds, the 12 file IDs of its world map art and the file IDs of the minimap textures under
-the bounds ([wcl/positions.md](wcl/positions.md), "Map coordinates and floor art"). `khadbot.api.floors.load_floors`
-loads it, the API app loads it at startup, and a floor without bounds or a minimap tile outside them fails the load.
-Floors are found by the raid's name; Nymrissa Wavecaller's floor, "The Tidebound Grotto" (`UiMap` 2632), has another
-name and is listed by ID in the script. `upload_art.py` stitches the floors' images ([Floor art](wcl/positions.md#floor-art)).
 
 ### Source
 

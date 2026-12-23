@@ -4,9 +4,8 @@ api/schemas/art.py
 ``GET /v1/art/encounters``: each raid boss's art, as the web app draws it (a journal portrait and a kill-achievement
 thumbnail) and the attribution line that goes with it. ``GET /v1/art/spells``: the icon paths of the cooldown spells,
 the dispel spells and the mechanic icon abilities. Every image is a PNG served by ``GET /v1/art/files/{filename}``.
-``GET /v1/art/floors``: the floors of the raids, each with its world bounds and the paths of its stitched images
-(``GET /v1/art/floors/{filename}``), and the arena backgrounds drawn in place of them
-(``GET /v1/art/arenas/{filename}``).
+``GET /v1/art/arenas``: the arena backgrounds drawn under positions, each a WebP served by
+``GET /v1/art/arenas/{filename}``.
 """
 
 from __future__ import annotations
@@ -50,8 +49,8 @@ class SpellIconList(BaseModel):
     )
 
 
-class FloorBounds(BaseModel):
-    """A floor's world rectangle in yards. World X is north and world Y is west."""
+class ArenaBounds(BaseModel):
+    """A world rectangle in yards. World X is north and world Y is west."""
 
     min_x: float
     min_y: float
@@ -59,35 +58,14 @@ class FloorBounds(BaseModel):
     max_y: float
 
 
-class FloorArt(BaseModel):
-    """
-    One floor of a raid (a `UiMap`, the `map_id` of its position samples) and the images drawn under its positions.
-
-    Both images cover exactly `bounds`, so one placement serves either: with world X = `wcl_y / 100` and world Y =
-    `-wcl_x / 100`, `u = (max_y - Y) / (max_y - min_y)` is the fraction from the left edge and
-    `v = (max_x - X) / (max_x - min_x)` the fraction from the top.
-    """
-
-    uimap_id: int = Field(description="The floor's `UiMap` ID, the `map_id` of position samples on it")
-    name: str = Field(description="The floor's name as the game client spells it (several floors can share one)")
-    bounds: FloorBounds
-    minimap_url: str | None = Field(
-        default=None,
-        description="Path on this API's own origin of the floor's minimap, a top-down render of the real geometry, "
-        "ending in `?v=` and a hash of the image. Null when it is not uploaded or is blank (nothing drawn where "
-        "the floor is); draw `world_map_url` then.",
-    )
-    world_map_url: str | None = Field(
-        default=None,
-        description="Path on this API's own origin of the floor's hand-painted world map (a 1002 by 668 PNG), ending "
-        "in `?v=` and a hash of the image. Null when it is not uploaded.",
-    )
-
-
 class ArenaArt(BaseModel):
     """
-    One boss's arena seen from above, drawn in place of the floor's images during that boss's pulls. It covers exactly
-    `bounds`, placed by the same formula as a floor's images. An arena that changes shape has one entry per shape.
+    One boss's arena seen from above, drawn under positions in that boss's pulls. An arena that changes shape has one
+    entry per shape.
+
+    The image covers exactly `bounds`: with world X = `wcl_y / 100` and world Y = `-wcl_x / 100`,
+    `u = (max_y - Y) / (max_y - min_y)` is the fraction from the left edge and `v = (max_x - X) / (max_x - min_x)` the
+    fraction from the top.
     """
 
     encounter_id: int = Field(description="WCL's encounter ID of the boss fought in it")
@@ -96,18 +74,15 @@ class ArenaArt(BaseModel):
         description="The phase IDs (`phases` of the pull's timeline) it is drawn in. Null for the boss's background in "
         "every phase no other entry names, and before any phase is known."
     )
-    bounds: FloorBounds
+    bounds: ArenaBounds
     url: str = Field(
         description="Path on this API's own origin of the image (a WebP, 16 pixels per yard), ending in `?v=` and a "
         "hash of the image"
     )
 
 
-class FloorList(BaseModel):
-    """Every floor of the raids with encounter files, in `UiMap` order, and the arena backgrounds that are uploaded."""
+class ArenaList(BaseModel):
+    """The arena backgrounds that are uploaded now."""
 
     attribution: str = Field(description="The line to show wherever this art is drawn, naming Blizzard as its source")
-    floors: list[FloorArt]
-    arenas: list[ArenaArt] = Field(
-        description="The arena backgrounds uploaded now, by encounter. A boss without one is drawn on its floor's images."
-    )
+    arenas: list[ArenaArt] = Field(description="By encounter. A boss without one is drawn on a plain grid.")

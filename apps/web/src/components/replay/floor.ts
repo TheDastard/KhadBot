@@ -8,10 +8,10 @@
 //     X falls (`makeView`); one yard is the same number of pixels both ways;
 //   - the reader zooms (1x to `MAX_ZOOM`, around the pointer) and pans; the pan is clamped so the floor never leaves;
 //   - the grid's step and the yard scale's length are round numbers of yards (`gridStepYd`, `scaleBarYd`);
-//   - floor art (`GET /v1/art/floors`) is an image cropped to its floor's bounds and placed by `artUv`/`artRect`:
-//     u = (max_y - Y) / (max_y - min_y) left to right, v = (max_x - X) / (max_x - min_x) top to bottom. The boss's own
-//     arena background comes first (the one for the phase, in an arena that changes shape), then the minimap, the world
-//     map where the minimap is missing, and a plain grid where none is uploaded (`floorSources`).
+//   - an arena background (`GET /v1/art/arenas`) is an image of the boss's room that covers its bounds exactly, placed
+//     by `artUv`/`artRect`: u = (max_y - Y) / (max_y - min_y) left to right, v = (max_x - X) / (max_x - min_x) top to
+//     bottom. The one for the phase comes first, in an arena that changes shape; a boss without one gets a plain grid
+//     (`floorSources`).
 //
 // Pure functions, tested in floor.test.ts.
 
@@ -154,19 +154,17 @@ export function scaleBarYd(pxPerYd: number, maxPx = 100): number {
 }
 
 // ---------------------------------------------------------------------------
-// Floor art
+// Arena backgrounds
 // ---------------------------------------------------------------------------
 
-/** One floor of `GET /v1/art/floors`, its image paths relative to the API's origin. */
-export type FloorArt = Schema<"FloorArt">;
+/** One background of `GET /v1/art/arenas`, its image path relative to the API's origin. */
+export type ArenaArt = Schema<"ArenaArt">;
 
-/** `GET /v1/art/floors`. */
-export type FloorList = ApiGet<"/v1/art/floors">;
+/** `GET /v1/art/arenas`. */
+export type ArenaList = ApiGet<"/v1/art/arenas">;
 
-/** What the floor shows: an image and the world bounds it covers, or a plain grid (`not-uploaded`: a known floor). */
-export type FloorSource =
-  | { kind: "arena" | "minimap" | "world-map"; url: string; bounds: FloorArt["bounds"] }
-  | { kind: "not-uploaded" | "grid" };
+/** What the floor shows: the boss's arena and the world bounds it covers, or a plain grid. */
+export type FloorSource = { kind: "arena"; url: string; bounds: ArenaArt["bounds"] } | { kind: "grid" };
 
 /** Whose arena background a floor shows: the pull's boss, and the phase at the moment drawn. */
 export interface ArenaMoment {
@@ -175,24 +173,20 @@ export interface ArenaMoment {
 }
 
 /**
- * What can be drawn for `uimapId`, best first: the boss's arena background for the phase (else its one for every other
- * phase), the minimap, the world map. The last entry is always a grid, so an image that fails has something after it.
+ * What can be drawn for `uimapId`, best first: the boss's arena background for the phase, its one for every other phase,
+ * a plain grid. The last entry is always a grid, so an image that fails has something after it.
  */
 export function floorSources(
-  list: FloorList | null | undefined,
+  list: ArenaList | null | undefined,
   uimapId: number | null,
   { encounterId, phaseId }: ArenaMoment,
 ): FloorSource[] {
-  if (!list || uimapId === null) return [{ kind: "grid" }];
-  const sources: FloorSource[] = [];
-  const arenas = list.arenas.filter((a) => a.encounter_id === encounterId && a.uimap_id === uimapId);
-  const arena = arenas.find((a) => phaseId !== null && a.phases?.includes(phaseId)) ?? arenas.find((a) => !a.phases);
-  if (arena) sources.push({ kind: "arena", url: arena.url, bounds: arena.bounds });
-  const art = list.floors.find((f) => f.uimap_id === uimapId);
-  if (art?.minimap_url) sources.push({ kind: "minimap", url: art.minimap_url, bounds: art.bounds });
-  if (art?.world_map_url) sources.push({ kind: "world-map", url: art.world_map_url, bounds: art.bounds });
-  sources.push({ kind: art && !sources.length ? "not-uploaded" : "grid" });
-  return sources;
+  const arenas = list?.arenas.filter((a) => a.encounter_id === encounterId && a.uimap_id === uimapId) ?? [];
+  const best = [arenas.find((a) => phaseId !== null && a.phases?.includes(phaseId)), arenas.find((a) => !a.phases)];
+  return [
+    ...best.flatMap((a): FloorSource[] => (a ? [{ kind: "arena", url: a.url, bounds: a.bounds }] : [])),
+    { kind: "grid" },
+  ];
 }
 
 /** The first of `sources` whose image hasn't failed; the grid at their end never does. */
@@ -208,12 +202,12 @@ export function phaseIdAt(phases: readonly { id: string; start_ms: number }[], m
 }
 
 /** Where world (X, Y) falls on an image cropped to `bounds`: u left to right, v top to bottom, 0 to 1 inside. */
-export function artUv(bounds: FloorArt["bounds"], x: number, y: number): [number, number] {
+export function artUv(bounds: ArenaArt["bounds"], x: number, y: number): [number, number] {
   return [(bounds.max_y - y) / (bounds.max_y - bounds.min_y), (bounds.max_x - x) / (bounds.max_x - bounds.min_x)];
 }
 
 /** The canvas rectangle an image cropped to `bounds` covers in `view`. */
-export function artRect(bounds: FloorArt["bounds"], view: View): { x: number; y: number; w: number; h: number } {
+export function artRect(bounds: ArenaArt["bounds"], view: View): { x: number; y: number; w: number; h: number } {
   const [x0, y0] = view.toScreen(bounds.max_x, bounds.max_y);
   const [x1, y1] = view.toScreen(bounds.min_x, bounds.min_y);
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };

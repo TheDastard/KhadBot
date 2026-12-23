@@ -20,20 +20,11 @@ ID neither has stays in the manifest as null. The tables are downloaded once per
     uv run python scripts/data/build_art_manifest.py [--live-build 12.1.7.71401] [--ptr-build 12.2.0.71371]
 
 Without a build flag it takes each product's newest build. It prints the counts and every ID left without a file.
-
-It also writes the floor registry, ``config/registries/floors.yaml`` (loaded by ``khadbot.api.floors``): every floor
-(``UiMap``) of the raids that have encounter files, found by the raid's name, with its world bounds
-(``UiMapAssignment``), its 12 world map tiles (``UiMapXMapArt``, ``UiMapArtTile``) and the minimap textures under the
-bounds, read from the ``MAID`` chunk of the raid map's WDT file (``Map.WdtFileDataID``), fetched from wago.tools into
-``KHADBOT_DATA_DIR/wago/wdt/``. A floor is taken from the live build, else the PTR. ``docs/wcl/positions.md``,
-"Map coordinates and floor art", explains the tables.
 """
 
 from __future__ import annotations
 
 import argparse
-import re
-import struct
 import sys
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
@@ -43,12 +34,8 @@ from dotenv import load_dotenv
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling module: wago.py
 from wago import Row, builds, client, download, rows  # noqa: E402
 
-from khadbot.api.floors import GRID, WORLD_MAP_TILES, tile_span  # noqa: E402
-from khadbot.errors import ConfigurationError  # noqa: E402
-
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO / "config" / "registries" / "art_files.yaml"
-DEFAULT_FLOORS_OUT = REPO / "config" / "registries" / "floors.yaml"
 REGENERATE = "uv run python scripts/data/build_art_manifest.py"
 
 SECTIONS = ("portraits", "achievements", "spells")
@@ -195,173 +182,6 @@ def render(manifest: Manifest, live_build: str, ptr_build: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Floors
-# ---------------------------------------------------------------------------
-
-# Floors a raid's bosses are fought on that the raid's name does not find: Nymrissa Wavecaller's pull (encounter 3379)
-# is recorded on UiMap 2632, "The Tidebound Grotto". The ID is the ``mapID`` of those recorded position samples;
-# everything else about the floor is read from the client tables like the rest.
-EXTRA_FLOORS = (2632,)
-
-Source = Callable[[str], Iterable[Row]]
-FetchFile = Callable[[int], bytes]
-
-
-def _float(value: str | None) -> float:
-    return float(value) if value else 0.0
-
-
-def _num(value: float) -> int | float:
-    """A whole number as an int, so ``980.0`` is written ``980``."""
-    return int(value) if value == int(value) else value
-
-
-def raid_names(zone_names: Iterable[str]) -> list[str]:
-    """The raids' in-game names from WCL zone names: a trailing ``(PTR)`` and the like is dropped."""
-    return sorted({re.sub(r"\s*\([^)]*\)\s*$", "", n) for n in zone_names})
-
-
-def maid_minimaps(wdt: bytes) -> dict[tuple[int, int], int]:
-    """
-    (row, col) -> minimap file ID of every terrain tile with a minimap, from a WDT file's ``MAID`` chunk.
-
-    ``MAID`` holds eight file IDs per tile of the 64 x 64 grid, row-major; the eighth is the minimap texture, 0 for
-    a tile without one.
-
-    Raises:
-        ConfigurationError: The file has no ``MAID`` chunk of the right size.
-    """
-    pos = 0
-    while pos + 8 <= len(wdt):
-        tag = wdt[pos : pos + 4][::-1]
-        (size,) = struct.unpack_from("<I", wdt, pos + 4)
-        if tag == b"MAID":
-            if size != GRID * GRID * 8 * 4 or pos + 8 + size > len(wdt):
-                raise ConfigurationError(f"WDT MAID chunk has {size} bytes, expected {GRID * GRID * 32}")
-            ids = struct.unpack_from(f"<{GRID * GRID * 8}I", wdt, pos + 8)
-            return {(i // GRID, i % GRID): ids[i * 8 + 7] for i in range(GRID * GRID) if ids[i * 8 + 7]}
-        pos += 8 + size
-    raise ConfigurationError("WDT file has no MAID chunk")
-
-
-def floors_from(
-    source: Source, names: Iterable[str], fetch: FetchFile, skip: Iterable[int] = (), extra: Iterable[int] = ()
-) -> dict[int, dict]:
-    """
-    The floors of the raids called ``names`` in one build's tables, by ``UiMap`` ID, without those in ``skip``.
-
-    A floor is a ``UiMap`` named after the raid that has a ``UiMapAssignment``, or one of the ``extra`` IDs (floors a
-    raid's bosses are fought on that carry another name). Its bounds and ``MapID`` come from the
-    assignment with the lowest ``OrderIndex`` (a floor's other assignments repeat it); its world map tiles are the 12
-    ``UiMapArtTile`` rows of its ``UiMapXMapArt`` art, row-major; its minimap tiles are the map's WDT minimaps that
-    overlap the bounds.
-
-    Raises:
-        ConfigurationError: A floor has no art, not 12 tiles, or an assignment on a map other than its first's.
-    """
-    wanted_names, skipped, extras = set(names), set(skip), set(extra)
-    ui_maps = {
-        _int(r["ID"]): r["Name_lang"]
-        for r in source("UiMap")
-        if r["Name_lang"] in wanted_names or _int(r["ID"]) in extras
-    }
-    ui_maps = {i: n for i, n in ui_maps.items() if i not in skipped}
-    if not ui_maps:
-        return {}
-    first: dict[int, tuple[int, Row]] = {}
-    for r in source("UiMapAssignment"):
-        ui = _int(r["UiMapID"])
-        if ui in ui_maps:
-            order = _int(r["OrderIndex"])
-            if ui in first and _int(r["MapID"]) != _int(first[ui][1]["MapID"]):
-                raise ConfigurationError(f"UiMap {ui} is assigned to more than one map")
-            if ui not in first or order < first[ui][0]:
-                first[ui] = (order, r)
-    art = {_int(r["UiMapID"]): _int(r["UiMapArtID"]) for r in source("UiMapXMapArt") if _int(r["UiMapID"]) in first}
-    art_ids = set(art.values())
-    tiles: dict[int, dict[tuple[int, int], int]] = {}
-    for r in source("UiMapArtTile"):
-        if _int(r["UiMapArtID"]) in art_ids and _int(r["LayerIndex"]) == 0:
-            tiles.setdefault(_int(r["UiMapArtID"]), {})[(_int(r["RowIndex"]), _int(r["ColIndex"]))] = _int(
-                r["FileDataID"]
-            )
-    wdts = {_int(r["ID"]): _int(r["WdtFileDataID"]) for r in source("Map")}
-    minimaps: dict[int, dict[tuple[int, int], int]] = {}
-
-    out: dict[int, dict] = {}
-    for ui in sorted(first):
-        row = first[ui][1]
-        map_id = _int(row["MapID"])
-        grid = tiles.get(art.get(ui, -1), {})
-        if sorted(grid) != [(r, c) for r in range(3) for c in range(4)] or not all(grid.values()):
-            raise ConfigurationError(f"UiMap {ui} ({ui_maps[ui]}) has no complete 3 x 4 world map ({len(grid)} tiles)")
-        if map_id not in minimaps:
-            if not wdts.get(map_id):
-                raise ConfigurationError(f"Map {map_id} has no WDT file")
-            minimaps[map_id] = maid_minimaps(fetch(wdts[map_id]))
-        b = {
-            "min_x": _num(_float(row["Region_0"])),
-            "min_y": _num(_float(row["Region_1"])),
-            "max_x": _num(_float(row["Region_3"])),
-            "max_y": _num(_float(row["Region_4"])),
-        }
-        under = []
-        for (r, c), fdid in sorted(minimaps[map_id].items()):
-            lo_x, lo_y, hi_x, hi_y = tile_span(r, c)
-            if lo_x < b["max_x"] and hi_x > b["min_x"] and lo_y < b["max_y"] and hi_y > b["min_y"]:
-                under.append({"row": r, "col": c, "fdid": fdid})
-        out[ui] = {
-            "name": ui_maps[ui],
-            "map_id": map_id,
-            "bounds": b,
-            "world_map_tiles": [grid[(r, c)] for r in range(3) for c in range(4)],
-            "minimap_tiles": under,
-        }
-    assert all(len(f["world_map_tiles"]) == WORLD_MAP_TILES for f in out.values())
-    return out
-
-
-def resolve_floors(
-    names: Iterable[str], sources: Iterable[Source], fetch: FetchFile, extra: Iterable[int] = ()
-) -> dict[int, dict]:
-    """Every floor of the raids, each taken from the first build (live, then PTR) that has it, sorted by ID."""
-    names = list(names)
-    found: dict[int, dict] = {}
-    for source in sources:
-        found.update(floors_from(source, names, fetch, skip=found, extra=extra))
-    missing_raids = [n for n in names if not any(f["name"] == n for f in found.values())]
-    missing_raids += [f"UiMap {i}" for i in extra if i not in found]
-    if missing_raids:
-        raise ConfigurationError(f"no floors found for: {', '.join(missing_raids)}")
-    return dict(sorted(found.items()))
-
-
-def render_floors(floors: Mapping[int, dict], live_build: str, ptr_build: str) -> str:
-    """The floor registry as YAML text, floors by ID, so a rerun on the same builds gives no diff."""
-    lines = [
-        f"# Generated by scripts/data/build_art_manifest.py; do not edit. Regenerate: {REGENERATE}",
-        "# Every floor (UiMap) of the raids with encounter files, from the game client's tables",
-        '# (docs/wcl/positions.md, "Map coordinates and floor art"). Loaded by khadbot.api.floors.load_floors.',
-        f"# Builds: wow {live_build}, then wowxptr {ptr_build} for floors live has none of.",
-        "# bounds: world yards (X north, Y west). world_map_tiles: 12 file IDs, 3 rows of 4, row-major.",
-        "# minimap_tiles: WDT MAID minimap file IDs by terrain tile (row, col) overlapping the bounds.",
-    ]
-    for ui, f in floors.items():
-        b = f["bounds"]
-        lines += [
-            "",
-            f"{ui}:",
-            f"  name: {f['name']}",
-            f"  map_id: {f['map_id']}",
-            "  bounds: {" + ", ".join(f"{k}: {b[k]}" for k in ("min_x", "min_y", "max_x", "max_y")) + "}",
-            f"  world_map_tiles: [{', '.join(map(str, f['world_map_tiles']))}]",
-            "  minimap_tiles:",
-        ]
-        lines += [f"    - {{row: {t['row']}, col: {t['col']}, fdid: {t['fdid']}}}" for t in f["minimap_tiles"]]
-    return "\n".join(lines) + "\n"
-
-
-# ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
 
@@ -372,16 +192,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ptr-build", help="wowxptr build, e.g. 12.2.0.71371 (default: the newest)")
     p.add_argument("--cache", type=Path, help="table cache folder (default: KHADBOT_DATA_DIR/wago)")
     p.add_argument("--out", type=Path, default=DEFAULT_OUT, help="manifest to write (default: the shipped one)")
-    p.add_argument("--floors-out", type=Path, default=DEFAULT_FLOORS_OUT, help="floor registry to write")
     args = p.parse_args(argv)
     load_dotenv()
     from khadbot.config import EncounterConfig
 
     cache = args.cache or Path(EncounterConfig().data_dir) / "wago"
     ids = wanted()
-    from khadbot.encounter.config_files import load_all_encounters
-
-    raids = raid_names(enc.zone.name for enc in load_all_encounters().values())
     with client() as http:
         live = args.live_build or builds(http, "wow")[0]
         ptr = args.ptr_build or builds(http, "wowxptr")[0]
@@ -395,24 +211,6 @@ def main(argv: list[str] | None = None) -> int:
 
         manifest = resolve(ids, [source(live), source(ptr)])
 
-        def fetch_wdt(fdid: int) -> bytes:
-            from upload_art import download as download_file
-
-            path = cache / "wdt" / f"{fdid}.wdt"
-            if not path.is_file():
-                path.parent.mkdir(parents=True, exist_ok=True)
-                data = download_file(http, fdid)
-                tmp = path.with_suffix(".wdt.tmp")
-                tmp.write_bytes(data)
-                tmp.replace(path)
-            return path.read_bytes()
-
-        floors = resolve_floors(raids, [source(live), source(ptr)], fetch_wdt, EXTRA_FLOORS)
-    args.floors_out.write_text(render_floors(floors, live, ptr), encoding="utf-8", newline="\n")
-    for ui, f in floors.items():
-        print(
-            f"floor {ui} {f['name']}: {len(f['world_map_tiles'])} world map tiles, {len(f['minimap_tiles'])} minimap tiles"
-        )
     args.out.write_text(render(manifest, live, ptr), encoding="utf-8", newline="\n")
 
     for section in SECTIONS:

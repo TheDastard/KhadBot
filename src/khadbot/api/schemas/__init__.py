@@ -17,11 +17,10 @@ from __future__ import annotations
 from khadbot.api.schemas.abilities import AbilityIcon, ReportAbilities
 from khadbot.api.schemas.art import (
     ArenaArt,
+    ArenaBounds,
+    ArenaList,
     EncounterArt,
     EncounterArtList,
-    FloorArt,
-    FloorBounds,
-    FloorList,
     SpellIconList,
 )
 from khadbot.api.schemas.budget import AllowanceView, BudgetResponse
@@ -125,6 +124,8 @@ from khadbot.api.schemas.watch import WatchList, WatchStatus
 
 __all__ = [
     "ArenaArt",
+    "ArenaBounds",
+    "ArenaList",
     "API_VERSION",
     "AbilityIcon",
     "AllowanceView",
@@ -148,9 +149,6 @@ __all__ = [
     "DispelMarker",
     "EncounterArt",
     "EncounterArtList",
-    "FloorArt",
-    "FloorBounds",
-    "FloorList",
     "EncounterList",
     "EncounterRaid",
     "EncounterSeason",

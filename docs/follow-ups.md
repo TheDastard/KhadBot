@@ -166,15 +166,13 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Game art uploads are manual.** Each environment's bucket is filled by running `scripts/data/upload_art.py`
   by hand (`docs/game-art.md`). A deploy step could run it, since it skips unchanged files, but it would need
   Pillow outside the `dev` group and would make a deploy reach wago.tools, so a wago outage must only warn.
-- **Minimaps of unrecorded floors are unchecked against samples.** The floors' minimaps are stitched by the documented
-  tile geometry, and only 2610 and 2632 have recorded samples to confirm it (`tests/unit/scripts/data/test_floor_art.py`);
-  the filler-grey colour in the blank rule was seen on the Venomous Abyss floors only. Check each new floor's minimap
-  against a recorded pull, and the Worldcore floors 2711 and 2713 (all black) against the in-game map.
-- **Client data isn't read from the install yet.** The art manifest, floor registry, floor tiles and journal dump all
-  read published copies. DATA-8 now allows extracting from the maintainer's install; move them to a local extraction
-  step (a CASC reader in `scripts/data/`) so an outage or a lag on a new build no longer blocks them.
-- **Two boss floors aren't in the floor registry.** Kith'ix's 2669 and Noctinaxx's 2698 (map 3086) are on maps
-  `scripts/data/build_art_manifest.py` doesn't read, so without an arena background their replays draw a plain grid.
+- **Client data isn't read from the install yet.** The art manifest, the art files, the spec roles and the journal
+  dump all read published copies. DATA-8 now allows extracting from the maintainer's install; move them to a local
+  extraction step (a CASC reader in `scripts/data/`) so an outage or a lag on a new build no longer blocks them.
+- **No placeholder for a boss without an arena background.** Its replay draws a plain grid until its room is captured,
+  as every boss of a new raid does at first. Add one fallback image for all of them: a neutral floor that can't be
+  taken for a real room, sized to the pull's own samples since it has no bounds, and named as a placeholder in the
+  replay's caption.
 - **No background for a broken piece of Ula'tek's platform.** Circling Prey destroys pieces during Stage Three; the
   replay keeps drawing all four.
 - **Viewer fixes to offer wow.export.** `scripts/data/arena_capture/` corrects four things in its map viewer that aren't
@@ -185,12 +183,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   lookups driven by report data.
 
 ## Web dashboard
-
-- **Floors without recorded positions.** `config/registries/floors.yaml` has every floor of the Venomous Abyss and the
-  Worldcore, but the recordings hold position samples on `UiMap` 2610 and 2632 only, so the other floors' bounds are
-  untested against samples (`tests/unit/api/test_floors.py`). Record a pull on each floor, and check whether a
-  Worldcore boss is fought on a floor named differently from the raid (the Venomous Abyss's first boss is:
-  `EXTRA_FLOORS` in `scripts/data/build_art_manifest.py`).
 
 - **Replay gaps** (`apps/web/src/components/replay/`): enemy casts are drawn only for failures on cast rows, since the
   timeline carries no list of every enemy cast; the floor's image loads without CORS, so a canvas with art can't be

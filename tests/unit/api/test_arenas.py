@@ -16,7 +16,6 @@ from helpers.encounter.real_fixtures import REAL_REPORTS
 from helpers.scripts import load_script
 
 from khadbot.api.arenas import load_arenas
-from khadbot.api.floors import load_floors
 from khadbot.encounter.analysis.positions import to_world
 from khadbot.encounter.config_files import load_all_encounters
 from khadbot.encounter.store import ParquetEventStore
@@ -77,7 +76,6 @@ def test_a_malformed_or_clashing_file_raises(tmp_path, files):
 # ---------------------------------------------------------------------------
 
 SHIPPED = load_arenas().by_name
-UNREGISTERED_FLOORS = {2669}  # Kith'ix's cave: the background is its only floor art
 
 
 @pytest.mark.parametrize("name", SHIPPED)
@@ -85,10 +83,6 @@ def test_a_shipped_background_names_what_exists(name):
     arena = SHIPPED[name]
     encounter = load_all_encounters()[arena.encounter_id]
     assert set(arena.phases or []) <= {phase.id for phase in encounter.phases}
-    floor = load_floors().get(arena.uimap_id)
-    b = arena.bounds
-    assert (floor is None) == (arena.uimap_id in UNREGISTERED_FLOORS)
-    assert floor is None or floor.bounds.overlaps((b.min_x, b.min_y, b.max_x, b.max_y))
 
 
 @pytest.mark.parametrize("name", SHIPPED)

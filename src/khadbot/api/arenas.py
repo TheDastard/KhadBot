@@ -3,10 +3,12 @@ api/arenas.py
 
 The arena backgrounds: one file per background in ``config/arenas/<season>/<encounter_id>-<slug>.yaml``, a render of the
 room a boss is fought in, seen from above (``docs/arena-backgrounds/README.md``). The file's name without ``.yaml`` is
-the background's name. An entry holds:
+the background's name. It is the only art drawn under a boss's positions; without one the replay draws a plain grid. An
+entry holds:
 
 - ``encounter_id`` and ``uimap_id``: WCL's encounter ID and the floor (``UiMap`` ID) its samples are on;
-- ``bounds``: the world rectangle in yards the image covers exactly, on the axes of a floor's bounds (``api/floors.py``);
+- ``bounds``: the world rectangle in yards the image covers exactly, X north and Y west (a WCL sample's
+  ``x, y`` are ``Y * -100, X * 100``, see ``khadbot.encounter.analysis.positions.to_world``);
 - ``phases``: the encounter file's phase IDs this background is for; left out, it is the encounter's background in every
   phase no other one names. An arena that changes shape has one file per shape;
 - ``image``: the SHA-256 of its finished image, which lies outside this repository (``KhadBot-Art``); left out until
@@ -14,8 +16,8 @@ the background's name. An entry holds:
 - ``capture``: the settings ``scripts/data/arena_capture/`` renders it with. The API never reads them; the capture tool
   checks them.
 
-``load_arenas`` loads and checks every file; a malformed one stops the caller (``ConfigurationError``), as the floor
-registry does.
+``load_arenas`` loads and checks every file; a malformed one stops the caller (``ConfigurationError``), as the art
+manifest does.
 """
 
 from __future__ import annotations
@@ -30,7 +32,6 @@ from typing import Annotated, Any
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from khadbot.api.floors import Bounds
 from khadbot.errors import ConfigurationError
 
 DEFAULT_ARENAS_DIR = Path(__file__).resolve().parents[3] / "config" / "arenas"
@@ -42,6 +43,27 @@ ARENA_NAME = re.compile(r"^([0-9]{1,12})-[a-z0-9_]{1,64}$")  # goes into blob ke
 # ---------------------------------------------------------------------------
 
 _Id = Annotated[int, Field(gt=0)]
+
+
+class Bounds(BaseModel):
+    """A world rectangle in yards."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    min_x: float
+    min_y: float
+    max_x: float
+    max_y: float
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Bounds:
+        if not (self.min_x < self.max_x and self.min_y < self.max_y):
+            raise ValueError("bounds must have min_x < max_x and min_y < max_y")
+        return self
+
+    def contains(self, x: float, y: float) -> bool:
+        """Whether the world point ``(x, y)`` is inside the bounds, edges included."""
+        return self.min_x <= x <= self.max_x and self.min_y <= y <= self.max_y
 
 
 class Arena(BaseModel):
@@ -134,4 +156,4 @@ def load_arenas(folder: Path | str = DEFAULT_ARENAS_DIR) -> Arenas:
     return Arenas(by_name=MappingProxyType(arenas))
 
 
-__all__ = ["ARENA_NAME", "DEFAULT_ARENAS_DIR", "Arena", "Arenas", "load_arena", "load_arenas"]
+__all__ = ["ARENA_NAME", "DEFAULT_ARENAS_DIR", "Arena", "Arenas", "Bounds", "load_arena", "load_arenas"]

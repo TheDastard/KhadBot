@@ -53,7 +53,6 @@ from khadbot.api.art import router as art_router
 from khadbot.api.art_files import ArtFiles, load_art_files
 from khadbot.api.boss_art import BossArt, load_boss_art
 from khadbot.api.deps import ReportDirectory
-from khadbot.api.floors import Floors, load_floors
 from khadbot.api.names import router as names_router
 from khadbot.api.night import SqlSource
 from khadbot.api.raids.encounters import router as encounters_router
@@ -89,7 +88,6 @@ def create_app(
     budget: BudgetManager | None = None,
     boss_art: Mapping[int, BossArt] | None = None,
     art_files: ArtFiles | None = None,
-    floors: Floors | None = None,
     arenas: Arenas | None = None,
     spec_roles: SpecRoles | None = None,
 ) -> FastAPI:
@@ -117,10 +115,9 @@ def create_app(
     The game art routes (``api/art.py``) are always mounted. ``boss_art`` is the registry (default
     ``config/registries/boss_art.yaml``) and ``art_files`` the art manifest (default
     ``config/registries/art_files.yaml``), both loaded here so a malformed file stops the app; the images themselves
-    are read from ``blobs``. ``floors`` is the floor registry (default ``config/registries/floors.yaml``), loaded
-    here too so a malformed file stops the app, as are ``arenas``, the arena backgrounds (default ``config/arenas/``),
-    and ``spec_roles``, the specialization registry (default ``config/registries/spec_roles.yaml``) the positions
-    route gives players their roles from.
+    are read from ``blobs``. ``arenas``, the arena backgrounds (default ``config/arenas/``), and ``spec_roles``, the
+    specialization registry (default ``config/registries/spec_roles.yaml``) the positions route gives players their
+    roles from, are loaded here too, so a malformed file stops the app.
 
     Raises:
         ValueError: ``jobs``, ``reports`` or ``budget`` without ``auth``: only the hosted API has users to own them.
@@ -135,13 +132,11 @@ def create_app(
     if findings is None:
         findings = wiring.local_findings_store(root)
 
-    floors = floors if floors is not None else load_floors()
     spec_roles = spec_roles if spec_roles is not None else load_spec_roles()
     art = ArtService(
         boss_art if boss_art is not None else load_boss_art(),
         art_files if art_files is not None else load_art_files(),
         blobs,
-        floors=floors,
         arenas=arenas if arenas is not None else load_arenas(),
     )
 
@@ -171,7 +166,6 @@ def create_app(
     )
     app.state.directory = reports
     app.state.art = art
-    app.state.floors = floors
     app.state.spec_roles = spec_roles
     if budget is not None:
         app.state.budget = budget
