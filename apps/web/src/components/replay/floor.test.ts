@@ -4,7 +4,9 @@ import {
   artRect,
   artUv,
   clampView,
-  floorSource,
+  floorSources,
+  phaseIdAt,
+  usableSource,
   gridStepYd,
   makeView,
   samplesBounds,
@@ -12,6 +14,7 @@ import {
   zoomAt,
   type Bounds,
   type FloorArt,
+  type FloorList,
 } from "./floor";
 
 const bounds: Bounds = { minX: 0, maxX: 100, minY: 0, maxY: 200 };
@@ -93,13 +96,51 @@ describe("floor art", () => {
   it("covers the image's bounds on the canvas", () => {
     expect(artRect(art.bounds, makeView(bounds, 400, 400))).toEqual({ x: 0, y: 100, w: 400, h: 200 });
   });
-  it("prefers the minimap, then the world map, then a grid", () => {
-    expect(floorSource(null, 7)).toEqual({ kind: "grid" });
-    const list = (floor: FloorArt) => ({ floors: [floor], arenas: [], attribution: "Art: the game client" });
-    expect(floorSource(list(art), 8)).toEqual({ kind: "grid" });
-    expect(floorSource(list(art), 7)).toMatchObject({ kind: "world-map", url: "/art/w.png" });
-    expect(floorSource(list({ ...art, minimap_url: "/m.png" }), 7)).toMatchObject({ kind: "minimap", url: "/m.png" });
-    expect(floorSource(list({ ...art, world_map_url: null }), 7)).toMatchObject({ kind: "not-uploaded" });
-    expect(floorSource(list({ ...art, world_map_url: undefined }), 7)).toMatchObject({ kind: "not-uploaded" });
+  const list = (floor: FloorArt, arenas: FloorList["arenas"] = []): FloorList => ({
+    floors: [floor],
+    arenas,
+    attribution: "Art: the game client",
+  });
+  const boss = { encounterId: 3492, phaseId: null };
+  const kinds = (l: FloorList | null, uimapId: number | null, at = boss) => floorSources(l, uimapId, at).map((s) => s.kind);
+
+  it("prefers the minimap, then the world map, and always ends in a grid", () => {
+    expect(kinds(null, 7)).toEqual(["grid"]);
+    expect(kinds(list(art), null)).toEqual(["grid"]);
+    expect(kinds(list(art), 8)).toEqual(["grid"]);
+    expect(floorSources(list(art), 7, boss)[0]).toEqual({ kind: "world-map", url: "/art/w.png", bounds: art.bounds });
+    expect(kinds(list({ ...art, minimap_url: "/m.png" }), 7)).toEqual(["minimap", "world-map", "grid"]);
+    expect(kinds(list({ ...art, world_map_url: null }), 7)).toEqual(["not-uploaded"]);
+    expect(kinds(list({ ...art, world_map_url: undefined }), 7)).toEqual(["not-uploaded"]);
+  });
+
+  it("puts the boss's arena background first, the one for the phase where there is one", () => {
+    const arena = { encounter_id: 3492, uimap_id: 7, phases: null, bounds: art.bounds, url: "/whole.webp" };
+    const arenas = [arena, { ...arena, phases: ["p3"], url: "/broken.webp" }, { ...arena, encounter_id: 1, url: "/other.webp" }];
+    const first = (phaseId: string | null, encounterId: number | undefined = 3492, uimapId = 7) =>
+      floorSources(list(art, arenas), uimapId, { encounterId, phaseId })[0];
+    expect(first(null)).toMatchObject({ kind: "arena", url: "/whole.webp" });
+    expect(first("p1")).toMatchObject({ url: "/whole.webp" });
+    expect(first("p3")).toMatchObject({ url: "/broken.webp" });
+    expect(first("p1", 2)).toMatchObject({ kind: "world-map" });
+    expect(floorSources(list(art, arenas), 8, boss)).toEqual([{ kind: "grid" }]);
+    expect(kinds(list(art, arenas), 7)).toEqual(["arena", "world-map", "grid"]);
+  });
+
+  it("draws a boss's arena on a floor the registry doesn't list", () => {
+    const arena = { encounter_id: 3513, uimap_id: 2669, phases: null, bounds: art.bounds, url: "/cave.webp" };
+    expect(kinds(list(art, [arena]), 2669, { encounterId: 3513, phaseId: null })).toEqual(["arena", "grid"]);
+  });
+
+  it("skips an image that failed", () => {
+    const sources = floorSources(list({ ...art, minimap_url: "/m.png" }), 7, boss);
+    expect(usableSource(sources, () => false)).toMatchObject({ kind: "minimap" });
+    expect(usableSource(sources, (url) => url === "/m.png")).toMatchObject({ kind: "world-map" });
+    expect(usableSource(sources, () => true)).toEqual({ kind: "grid" });
+  });
+
+  it("finds the phase of a moment, the last one's end included", () => {
+    const phases = [{ id: "p1", start_ms: 0 }, { id: "p3", start_ms: 5000 }];
+    expect([-1, 0, 4999, 5000, 9e9].map((ms) => phaseIdAt(phases, ms))).toEqual([null, "p1", "p1", "p3", "p3"]);
   });
 });

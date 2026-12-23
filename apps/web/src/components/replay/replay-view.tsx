@@ -39,7 +39,7 @@ import { pullTimelineQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { ReplayControls, type Speed } from "./controls";
-import { floorSource } from "./floor";
+import { floorSources, phaseIdAt, type FloorSource } from "./floor";
 import { activeMarks, buildMarks, buildMoments, momentMatches, stepMoment, unplacedHits, type Mark, type Moment, type MomentFilter, type PullTimelineData } from "./marks";
 import { LensSwitch } from "./lens-switch";
 import { lensKeeps } from "./lenses";
@@ -295,9 +295,15 @@ function ReplayBody({
 
   // ---- The floor ----------------------------------------------------------
   const [floor, setFloor] = useState<number | null>(null);
-  const sourceFor = useCallback((uimapId: number | null) => floorSource(floors, uimapId), [floors]);
-  const source = sourceFor(floor);
-  const floorName = source.kind === "grid" ? null : source.art.name;
+  const encounterId = group?.encounter_id;
+  const sourcesAt = useCallback(
+    (uimapId: number | null, ms: number) =>
+      floorSources(floors, uimapId, { encounterId, phaseId: phaseIdAt(timeline.phases, ms) }),
+    [floors, encounterId, timeline.phases],
+  );
+  const phaseStarts = useMemo(() => [0, ...timeline.phases.map((p) => p.start_ms)], [timeline.phases]);
+  const [sourceKind, setSourceKind] = useState<FloorSource["kind"]>("grid");
+  const floorName = floors?.floors.find((f) => f.uimap_id === floor)?.name ?? null;
   const floorNote =
     positions.uimap_ids.length > 1
       ? `${positions.uimap_ids.length} floors · drawing ${floorName ?? `floor ${floor ?? "?"}`}`
@@ -341,10 +347,12 @@ function ReplayBody({
             layers={layers}
             followKey={followKey}
             durationMs={durationMs}
-            sourceFor={sourceFor}
+            sourcesAt={sourcesAt}
+            phaseStarts={phaseStarts}
             onSelectMark={selectMark}
             onFollow={follow}
             onFloor={setFloor}
+            onSource={setSourceKind}
             selection={selection}
             lens={lens}
             linkedKey={linkedKey}
@@ -356,7 +364,7 @@ function ReplayBody({
             marks={marks}
             markTimes={markTimes}
             floor={floor}
-            sourceKind={source.kind}
+            sourceKind={sourceKind}
             attribution={floors?.attribution ?? null}
             bossArt={!!portraitSrc}
           />
@@ -430,7 +438,7 @@ function FloorCaption({
   marks: readonly Mark[];
   markTimes: readonly number[];
   floor: number | null;
-  sourceKind: ReturnType<typeof floorSource>["kind"];
+  sourceKind: FloorSource["kind"];
   attribution: string | null;
   /** The boss's portrait is drawn in its disc: its attribution is shown when the floor's isn't. */
   bossArt: boolean;
@@ -447,7 +455,7 @@ function FloorCaption({
     if (!at.dead) alive += 1;
   }
   const unplaced = unplacedHits(activeMarks(marks, markTimes, ms));
-  const art = sourceKind === "minimap" || sourceKind === "world-map";
+  const art = sourceKind !== "grid" && sourceKind !== "not-uploaded";
   return (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-line px-3.5 py-1.5 text-xs text-mut" data-testid="replay-caption">
       <span>

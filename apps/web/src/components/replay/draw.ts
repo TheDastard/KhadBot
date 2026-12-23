@@ -149,10 +149,13 @@ function paintFloor(
 ) {
   ctx.fillStyle = p.bg;
   ctx.fillRect(0, 0, view.width, view.height);
-  if (image && (source.kind === "minimap" || source.kind === "world-map")) {
-    // Toned down over the background, so the dots and marks stay the brightest things on the floor.
-    const r = artRect(source.art.bounds, view);
-    ctx.globalAlpha = 0.7;
+  if (image && "url" in source) {
+    const r = artRect(source.bounds, view);
+    ctx.imageSmoothingQuality = "high"; // an arena background is drawn at a fraction of its size
+    // An arena is dark already, and its corner's colour carries on past its edges. Other art is toned down over the
+    // background, so the dots and marks stay the brightest things on the floor.
+    if (source.kind === "arena") ctx.drawImage(image, 0, 0, 1, 1, 0, 0, view.width, view.height);
+    else ctx.globalAlpha = 0.7;
     ctx.drawImage(image, r.x, r.y, r.w, r.h);
     ctx.globalAlpha = 1;
   } else {

@@ -1,9 +1,10 @@
 # Arena backgrounds
 
-A boss's room seen from above, rendered from the game client's own geometry, models and lights. Each background is one
-file, `config/arenas/<season>/<encounter_id>-<slug>.yaml`, holding which boss, floor, bounds and phases it covers
-(`src/khadbot/api/arenas.py`) and the settings it was rendered with, so anyone can render it again and change one
-thing. A season's folder is `<WCL zone ID>-<season>` and holds the bosses of all its raids.
+The replay's floor for a boss with one: the room seen from above, rendered from the game client's own geometry, models
+and lights. Each background is one file, `config/arenas/<season>/<encounter_id>-<slug>.yaml`, holding which boss,
+floor, bounds and phases it covers (`src/khadbot/api/arenas.py`) and the settings it was rendered with, so anyone can
+render it again and change one thing. A season's folder is `<WCL zone ID>-<season>` and holds the bosses of all its
+raids.
 
 The finished images are Blizzard's art on the terms in [game-art.md](../game-art.md#terms), so they never enter this
 repository. They live in the private repository `KhadBot-Art`, under the same names, and each file here holds its
@@ -59,8 +60,8 @@ would lie wrongly under the positions. Publish finished images only; previews an
 then stores the images in the blob store the environment picks (`wiring.blob_store()`), as `art/arenas/<name>.webp` with
 an index the API reads; `--dry-run` only checks. It refuses an image whose hash isn't the one its file names. Upload to
 a bucket the way [game-art.md](../game-art.md#uploading-to-the-dev-loops-bucket) says for the other art, before or
-after deploying the changed file: until both agree, `GET /v1/art/floors` leaves the background out and its boss is drawn
-on the floor's own art.
+after deploying the changed file: until both agree, `GET /v1/art/floors` leaves the background out and the replay draws
+the floor's own art ([Floor art](../wcl/positions.md#floor-art)).
 
 ## The camera
 

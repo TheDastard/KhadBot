@@ -9,9 +9,9 @@
 //   - the reader zooms (1x to `MAX_ZOOM`, around the pointer) and pans; the pan is clamped so the floor never leaves;
 //   - the grid's step and the yard scale's length are round numbers of yards (`gridStepYd`, `scaleBarYd`);
 //   - floor art (`GET /v1/art/floors`) is an image cropped to its floor's bounds and placed by `artUv`/`artRect`:
-//     u = (max_y - Y) / (max_y - min_y) left to right, v = (max_x - X) / (max_x - min_x) top to bottom. The minimap
-//     comes first, the world map where the minimap is missing, and a plain grid where neither is uploaded or the floor
-//     isn't listed (`floorSource`).
+//     u = (max_y - Y) / (max_y - min_y) left to right, v = (max_x - X) / (max_x - min_x) top to bottom. The boss's own
+//     arena background comes first (the one for the phase, in an arena that changes shape), then the minimap, the world
+//     map where the minimap is missing, and a plain grid where none is uploaded (`floorSources`).
 //
 // Pure functions, tested in floor.test.ts.
 
@@ -163,19 +163,48 @@ export type FloorArt = Schema<"FloorArt">;
 /** `GET /v1/art/floors`. */
 export type FloorList = ApiGet<"/v1/art/floors">;
 
-/** What the floor shows: an image (minimap first, then world map), or a plain grid and why. */
+/** What the floor shows: an image and the world bounds it covers, or a plain grid (`not-uploaded`: a known floor). */
 export type FloorSource =
-  | { kind: "minimap" | "world-map"; url: string; art: FloorArt }
-  | { kind: "not-uploaded"; art: FloorArt }
-  | { kind: "grid" };
+  | { kind: "arena" | "minimap" | "world-map"; url: string; bounds: FloorArt["bounds"] }
+  | { kind: "not-uploaded" | "grid" };
 
-/** The floor art to draw for `uimapId`: the minimap, else the world map, else a grid. */
-export function floorSource(list: FloorList | null | undefined, uimapId: number | null): FloorSource {
-  const art = uimapId === null ? undefined : list?.floors.find((f) => f.uimap_id === uimapId);
-  if (!art) return { kind: "grid" };
-  if (art.minimap_url) return { kind: "minimap", url: art.minimap_url, art };
-  if (art.world_map_url) return { kind: "world-map", url: art.world_map_url, art };
-  return { kind: "not-uploaded", art };
+/** Whose arena background a floor shows: the pull's boss, and the phase at the moment drawn. */
+export interface ArenaMoment {
+  encounterId: number | null | undefined;
+  phaseId: string | null;
+}
+
+/**
+ * What can be drawn for `uimapId`, best first: the boss's arena background for the phase (else its one for every other
+ * phase), the minimap, the world map. The last entry is always a grid, so an image that fails has something after it.
+ */
+export function floorSources(
+  list: FloorList | null | undefined,
+  uimapId: number | null,
+  { encounterId, phaseId }: ArenaMoment,
+): FloorSource[] {
+  if (!list || uimapId === null) return [{ kind: "grid" }];
+  const sources: FloorSource[] = [];
+  const arenas = list.arenas.filter((a) => a.encounter_id === encounterId && a.uimap_id === uimapId);
+  const arena = arenas.find((a) => phaseId !== null && a.phases?.includes(phaseId)) ?? arenas.find((a) => !a.phases);
+  if (arena) sources.push({ kind: "arena", url: arena.url, bounds: arena.bounds });
+  const art = list.floors.find((f) => f.uimap_id === uimapId);
+  if (art?.minimap_url) sources.push({ kind: "minimap", url: art.minimap_url, bounds: art.bounds });
+  if (art?.world_map_url) sources.push({ kind: "world-map", url: art.world_map_url, bounds: art.bounds });
+  sources.push({ kind: art && !sources.length ? "not-uploaded" : "grid" });
+  return sources;
+}
+
+/** The first of `sources` whose image hasn't failed; the grid at their end never does. */
+export function usableSource(sources: readonly FloorSource[], failed: (url: string) => boolean): FloorSource {
+  return sources.find((s) => !("url" in s) || !failed(s.url)) ?? { kind: "grid" };
+}
+
+/** The phase a moment falls in: the last one that has started. Null before the first. */
+export function phaseIdAt(phases: readonly { id: string; start_ms: number }[], ms: number): string | null {
+  let id: string | null = null;
+  for (const p of phases) if (p.start_ms <= ms) id = p.id;
+  return id;
 }
 
 /** Where world (X, Y) falls on an image cropped to `bounds`: u left to right, v top to bottom, 0 to 1 inside. */

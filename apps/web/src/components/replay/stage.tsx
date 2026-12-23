@@ -12,7 +12,7 @@
 // the player pointed at on either side). The boss's portrait (`bossPortraitSrc`) is drawn in its disc once loaded. The zoom buttons and + - 0 on the focused floor do the same from the keyboard. Over the frame it rings the
 // selected moment's spots (draw-selection.ts) and dims the players the lens doesn't keep (lenses.ts), and reports both
 // on the canvas for tests (`data-selection`, `data-spots`, `data-distance`, `data-dimmed`, `data-linked`,
-// `data-npc-states`, `data-initials`, `data-boss-art`).
+// `data-npc-states`, `data-initials`, `data-boss-art`, `data-floor-art`: the image's path, or the kind of grid).
 
 "use client";
 
@@ -22,7 +22,7 @@ import { formatClock } from "@/lib/format";
 import { currentPlayhead, subscribePlayhead } from "@/lib/playhead";
 
 import { buildFrame, drawScene, FloorCache, hitTest, INITIALS_ZOOM, readPalette, type Frame, type Palette } from "./draw";
-import { clampView, makeView, RESET_VIEW, samplesBounds, zoomAt, type Bounds, type FloorSource, type ViewState } from "./floor";
+import { clampView, makeView, RESET_VIEW, samplesBounds, usableSource, zoomAt, type Bounds, type FloorSource, type ViewState } from "./floor";
 import { describeDistance, describePlaced, drawSelection, placeSelection } from "./draw-selection";
 import { lensKeeps, type LensId } from "./lenses";
 import { activeMarks, type Mark } from "./marks";
@@ -73,12 +73,16 @@ export interface StageProps {
   layers: Layers;
   followKey: string | null;
   durationMs: number;
-  /** The floor's art (or grid) for a floor, and its loaded image if any. */
-  sourceFor: (uimapId: number | null) => FloorSource;
+  /** What can be drawn under a floor at a moment, best first (floor.ts, `floorSources`). */
+  sourcesAt: (uimapId: number | null, ms: number) => readonly FloorSource[];
+  /** When the floor's art can change: the pull's start and each phase's. Every image is loaded ahead. */
+  phaseStarts: readonly number[];
   onSelectMark: (mark: Mark) => void;
   onFollow: (unit: Unit) => void;
   /** The floor drawn changed (several floors in one pull). */
   onFloor: (uimapId: number | null) => void;
+  /** What the floor is drawn from changed. */
+  onSource: (kind: FloorSource["kind"]) => void;
   /** The selected moment, drawn at its spots (draw-selection.ts); null without one. */
   selection?: Selection | null;
   /** Which players stay bright (lenses.ts). */
@@ -92,7 +96,7 @@ export interface StageProps {
 }
 
 export function ReplayStage(props: StageProps) {
-  const { units, marks, markTimes, layers, followKey, sourceFor, onFloor, durationMs, selection = null, lens = "everyone" } = props;
+  const { units, marks, markTimes, layers, followKey, sourcesAt, phaseStarts, onFloor, onSource, durationMs, selection = null, lens = "everyone" } = props;
   const { linkedKey = null, bossPortraitSrc } = props;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -104,6 +108,7 @@ export function ReplayStage(props: StageProps) {
   const [floorCache] = useState(() => new FloorCache());
   const frameRef = useRef<{ frame: Frame; floor: number; marks: ReturnType<typeof activeMarks> } | null>(null);
   const floorRef = useRef<number | null>(null);
+  const sourceRef = useRef<FloorSource["kind"] | null>(null);
   const [floor, setFloor] = useState<number | null>(null);
   const [images, setImages] = useState<Record<string, HTMLImageElement | "failed">>({});
 
@@ -172,8 +177,12 @@ export function ReplayStage(props: StageProps) {
       return;
     }
     const v = makeView(bounds, size.w, size.h, clampView(view, bounds, size.w, size.h));
-    const source = sourceFor(floor);
-    const url = source.kind === "minimap" || source.kind === "world-map" ? source.url : null;
+    const source = usableSource(sourcesAt(floor, ms), (url) => images[url] === "failed");
+    if (source.kind !== sourceRef.current) {
+      sourceRef.current = source.kind;
+      onSource(source.kind);
+    }
+    const url = "url" in source ? source.url : null;
     const image = url && images[url] instanceof HTMLImageElement ? (images[url] as HTMLImageElement) : null;
     const key = [floor, size.w, size.h, dpr, view.zoom, view.panX, view.panY, themeKey, url, !!image].join("|");
     floorCache.draw(ctx, key, v, dpr, bounds, source, image, palette);
@@ -198,6 +207,7 @@ export function ReplayStage(props: StageProps) {
     });
     const placed = placeSelection(selection, ms, floor, v, layers.judged);
     drawSelection(ctx, placed, palette);
+    canvas.dataset.floorArt = image && url ? new URL(url, window.location.href).pathname : source.kind;
     canvas.dataset.selection = selection?.ref ?? "";
     canvas.dataset.spots = describePlaced(placed);
     canvas.dataset.distance = describeDistance(placed);
@@ -212,7 +222,7 @@ export function ReplayStage(props: StageProps) {
     canvas.dataset.initials = view.zoom >= INITIALS_ZOOM ? "on" : "off";
     canvas.dataset.bossArt = portrait ? "image" : "fallback";
     canvas.setAttribute("aria-label", `The raid's positions at ${formatClock(ms)}`);
-  }, [durationMs, palette, size, units, playerUnits, boundsByFloor, view, sourceFor, images, themeKey, floorCache, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, selection, lens, linkedKey, enemyMarks, portrait]);
+  }, [durationMs, palette, size, units, playerUnits, boundsByFloor, view, sourcesAt, images, themeKey, floorCache, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, onSource, selection, lens, linkedKey, enemyMarks, portrait]);
 
   // The backing store follows the size and the screen's pixel ratio.
   useLayoutEffect(() => {
@@ -228,16 +238,21 @@ export function ReplayStage(props: StageProps) {
     return subscribePlayhead(draw);
   }, [draw]);
 
-  // Floor art: load the drawn floor's image once; a failed image leaves the grid.
-  const wanted = sourceFor(floor);
-  const wantedUrl = wanted.kind === "minimap" || wanted.kind === "world-map" ? wanted.url : null;
+  // Floor art: load the image every phase draws on this floor, once each, so a change of phase never shows the grid.
+  // One that fails gives way to the next best.
+  const requested = useRef(new Set<string>());
   useEffect(() => {
-    if (!wantedUrl || images[wantedUrl]) return;
-    const img = new Image();
-    img.onload = () => setImages((m) => ({ ...m, [wantedUrl]: img }));
-    img.onerror = () => setImages((m) => ({ ...m, [wantedUrl]: "failed" }));
-    img.src = wantedUrl;
-  }, [wantedUrl, images]);
+    for (const ms of phaseStarts) {
+      const source = usableSource(sourcesAt(floor, ms), (url) => images[url] === "failed");
+      if (!("url" in source) || requested.current.has(source.url)) continue;
+      const { url } = source;
+      requested.current.add(url);
+      const img = new Image();
+      img.onload = () => setImages((m) => ({ ...m, [url]: img }));
+      img.onerror = () => setImages((m) => ({ ...m, [url]: "failed" }));
+      img.src = url;
+    }
+  }, [floor, phaseStarts, sourcesAt, images]);
 
   // ---- The pointer -------------------------------------------------------
   const press = useRef<{ x: number; y: number; panX: number; panY: number; dragging: boolean; id: number } | null>(null);

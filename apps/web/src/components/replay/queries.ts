@@ -49,6 +49,7 @@ function absoluteFloors(list: FloorList): FloorList {
       minimap_url: artUrl(f.minimap_url, base) ?? null,
       world_map_url: artUrl(f.world_map_url, base) ?? null,
     })),
+    arenas: list.arenas.map((a) => ({ ...a, url: artUrl(a.url, base) ?? a.url })),
   };
 }
 
