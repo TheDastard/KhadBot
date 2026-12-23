@@ -67,6 +67,8 @@ export interface Unit {
   role?: Role | null;
   /** True for an NPC the log names as the encounter's boss. */
   boss?: boolean;
+  /** An NPC's game ID, which its portrait is listed by; null or absent for a player. */
+  gameId?: number | null;
   track: Track;
   /** Health in percent at its sample times (at most one a second); empty without a series. */
   health: { t_ms: readonly number[]; pct: readonly number[] };
@@ -325,6 +327,7 @@ export function buildUnits(data: PullPositionsData, deaths: readonly { name: str
       className: actor.class_name,
       role: actor.kind === "player" ? (actor.role ?? null) : null,
       boss: actor.kind === "npc" && (actor.boss ?? false),
+      gameId: actor.kind === "npc" ? (actor.game_id ?? null) : null,
       track,
       health: h ? { t_ms: h.t_ms, pct: h.pct } : { t_ms: [], pct: [] },
       deaths:

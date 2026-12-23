@@ -137,6 +137,17 @@ describe("hitTest on the boss", () => {
   });
 });
 
+describe("hitTest on a portrait", () => {
+  it("uses the portrait's larger disc, and only for the NPC that has one", () => {
+    const frame = buildFrame([unit("9", "npc", 50, 90)], 100, 1, view, true);
+    const at = (npcPortraits?: ReadonlyMap<string, HTMLImageElement>) =>
+      hitTest({ view, frame, marks: [], layers: DEFAULT_LAYERS, floor: 1, ...(npcPortraits ? { npcPortraits } : {}) }, 40, 215);
+    expect(at()).toBeNull();
+    expect(at(new Map([["9", {} as HTMLImageElement]]))).toMatchObject({ kind: "npc" });
+    expect(at(new Map([["8", {} as HTMLImageElement]]))).toBeNull();
+  });
+});
+
 describe("layer settings", () => {
   it("round-trip and fall back to the defaults", () => {
     expect(parseLayers(serializeLayers({ ...DEFAULT_LAYERS, names: true }))).toEqual({ ...DEFAULT_LAYERS, names: true });

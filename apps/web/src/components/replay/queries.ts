@@ -5,10 +5,11 @@
 //   GET /v1/reports/{code}/pulls/{fight}/positions   the tracks, health and encounter debuffs (404
 //                                                    `positions_unavailable` for a pull stored before positions)
 //   GET /v1/art/arenas                               the arena backgrounds, once per session (`useArenaList`)
+//   GET /v1/art/npcs                                 the boss and minion portraits, once per session
 
 "use client";
 
-import { isApiError, unwrap } from "@khadbot/api-client";
+import { isApiError, unwrap, type ApiGet } from "@khadbot/api-client";
 import { useQuery } from "@tanstack/react-query";
 
 import { artUrl } from "@/components/shared/boss-art";
@@ -58,5 +59,27 @@ export function useArenaList(): ArenaList | undefined {
     gcTime: Infinity,
     retry: false,
     select: absoluteArenas,
+  }).data;
+}
+
+export type NpcPortraitList = ApiGet<"/v1/art/npcs">;
+
+function absolutePortraits(list: NpcPortraitList): NpcPortraitList {
+  const base = apiBase();
+  return { ...list, portraits: Object.fromEntries(Object.entries(list.portraits).map(([npc, path]) => [npc, artUrl(path, base) ?? path])) };
+}
+
+/**
+ * The boss and minion portraits by NPC game ID (`GET /v1/art/npcs`), read and made absolute like the arenas. A failed
+ * read leaves every NPC its plain marker, so it is not retried and never shown as an error.
+ */
+export function useNpcPortraitList(): NpcPortraitList | undefined {
+  return useQuery({
+    queryKey: ["art", "npcs"],
+    queryFn: () => unwrap(api().GET("/v1/art/npcs")),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+    select: absolutePortraits,
   }).data;
 }

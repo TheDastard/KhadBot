@@ -45,7 +45,8 @@ import { LensSwitch } from "./lens-switch";
 import { lensKeeps } from "./lenses";
 import { useReplayLens } from "./lens-setting";
 import { MomentCard } from "./moment-card";
-import { isPositionsUnavailable, useArenaList, usePullPositions } from "./queries";
+import { isPositionsUnavailable, useArenaList, useNpcPortraitList, usePullPositions } from "./queries";
+import { portraitUrls } from "./portraits";
 import { momentOf } from "./selection";
 import { useReplayLayers } from "./settings";
 import { RaidFrames } from "./raid-frames";
@@ -439,11 +440,14 @@ function FloorCaption({
   floor: number | null;
   sourceKind: FloorSource["kind"];
   attribution: string | null;
-  /** The boss's portrait is drawn in its disc: its attribution is shown when the floor's isn't. */
+  /** The boss's journal portrait is there to draw: like the NPCs' own, it is attributed when the floor isn't. */
   bossArt: boolean;
 }) {
   const ms = usePlayhead(250) ?? 0;
-  const artAttribution = useArtAttribution();
+  const bossAttribution = useArtAttribution();
+  const portraits = useNpcPortraitList();
+  const npcArt = useMemo(() => portraitUrls(units, portraits?.portraits).size > 0, [units, portraits]);
+  const artAttribution = npcArt ? portraits?.attribution : bossArt ? bossAttribution : null;
   let alive = 0;
   let seen = 0;
   for (const u of units) {
@@ -471,7 +475,7 @@ function FloorCaption({
           : floor === null
             ? "No samples to draw"
             : "Plain grid: no arena background for this boss yet"}
-        {!art && bossArt && artAttribution ? ` · Boss portrait: ${artAttribution}` : ""}
+        {!art && artAttribution ? ` · Portraits: ${artAttribution}` : ""}
       </span>
     </div>
   );

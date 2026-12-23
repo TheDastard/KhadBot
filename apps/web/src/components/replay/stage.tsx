@@ -9,10 +9,11 @@
 // click selects the hit, failed hit, death or enemy cast mark under it (`onSelectMark`: its `?ref` and `?c`, as the
 // timeline's marker sets them) or follows the player marker under it (`onFollow`); hovering an NPC writes how old its
 // sample is, or when it died; hovering a player links them to their raid frame (`onLinkPlayer`, and `linkedKey` rings
-// the player pointed at on either side). The boss's portrait (`bossPortraitSrc`) is drawn in its disc once loaded. The zoom buttons and + - 0 on the focused floor do the same from the keyboard. Over the frame it rings the
+// the player pointed at on either side). Bosses and adds are drawn with their portraits
+// (portraits.ts) once loaded; a boss without one gets its journal portrait (`bossPortraitSrc`). The zoom buttons and + - 0 on the focused floor do the same from the keyboard. Over the frame it rings the
 // selected moment's spots (draw-selection.ts) and dims the players the lens doesn't keep (lenses.ts), and reports both
 // on the canvas for tests (`data-selection`, `data-spots`, `data-distance`, `data-dimmed`, `data-linked`,
-// `data-npc-states`, `data-initials`, `data-boss-art`, `data-floor-art`: the image's path, or `grid`).
+// `data-npc-states`, `data-initials`, `data-npc-art`: how many NPCs have their portrait, `data-boss-art`, `data-floor-art`: the image's path, or `grid`).
 
 "use client";
 
@@ -26,6 +27,7 @@ import { clampView, makeView, RESET_VIEW, samplesBounds, usableSource, zoomAt, t
 import { describeDistance, describePlaced, drawSelection, placeSelection } from "./draw-selection";
 import { lensKeeps, type LensId } from "./lenses";
 import { activeMarks, type Mark } from "./marks";
+import { useNpcPortraits } from "./portraits";
 import type { Selection } from "./selection";
 import type { Layers } from "./settings";
 import { floorAt, npcMarks, type Unit } from "./tracks";
@@ -91,7 +93,7 @@ export interface StageProps {
   linkedKey?: string | null;
   /** The pointer moved onto a player marker (their key) or off every one (null). */
   onLinkPlayer?: (key: string | null) => void;
-  /** The boss's journal portrait, drawn in its disc; absent or failing, the plain disc. */
+  /** The boss's journal portrait, for a boss without its own (portraits.ts); absent or failing, the plain disc. */
   bossPortraitSrc?: string;
 }
 
@@ -133,6 +135,7 @@ export function ReplayStage(props: StageProps) {
   const boundsByFloor = useCallback((floor: number) => boundsMap.get(floor) ?? null, [boundsMap]);
   const playerUnits = useMemo(() => units.filter((u) => u.kind === "player"), [units]);
   const enemyMarks = useMemo(() => npcMarks(units), [units]);
+  const npcPortraits = useNpcPortraits(units);
   const [bossImage, setBossImage] = useState<HTMLImageElement | null>(null);
   useEffect(() => {
     if (!bossPortraitSrc) return;
@@ -203,6 +206,7 @@ export function ReplayStage(props: StageProps) {
       zoom: view.zoom,
       linkedKey,
       npcMarks: enemyMarks,
+      npcPortraits,
       bossImage: portrait,
     });
     const placed = placeSelection(selection, ms, floor, v, layers.judged);
@@ -220,9 +224,10 @@ export function ReplayStage(props: StageProps) {
     canvas.dataset.npcStates = describeNpcStates(frame);
     canvas.dataset.linked = linkedKey && frame.players.some((pl) => pl.unit.key === linkedKey) ? linkedKey : "";
     canvas.dataset.initials = view.zoom >= INITIALS_ZOOM ? "on" : "off";
+    canvas.dataset.npcArt = String(frame.npcs.filter((n) => npcPortraits.has(n.unit.key)).length);
     canvas.dataset.bossArt = portrait ? "image" : "fallback";
     canvas.setAttribute("aria-label", `The raid's positions at ${formatClock(ms)}`);
-  }, [durationMs, palette, size, units, playerUnits, boundsByFloor, view, sourcesAt, images, themeKey, floorCache, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, onSource, selection, lens, linkedKey, enemyMarks, portrait]);
+  }, [durationMs, palette, size, units, playerUnits, boundsByFloor, view, sourcesAt, images, themeKey, floorCache, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, onSource, selection, lens, linkedKey, enemyMarks, npcPortraits, portrait]);
 
   // The backing store follows the size and the screen's pixel ratio.
   useLayoutEffect(() => {
@@ -322,7 +327,7 @@ export function ReplayStage(props: StageProps) {
     const f = frameRef.current;
     if (!f) return;
     const [x, y] = local(e);
-    const hit = hitTest({ view: makeView(boundsByFloor(f.floor)!, size.w, size.h, view), frame: f.frame, marks: f.marks, layers, floor: f.floor, reducedMotion }, x, y);
+    const hit = hitTest({ view: makeView(boundsByFloor(f.floor)!, size.w, size.h, view), frame: f.frame, marks: f.marks, layers, floor: f.floor, npcPortraits, reducedMotion }, x, y);
     e.currentTarget.style.cursor = hit && hit.kind !== "npc" ? "pointer" : view.zoom > 1 ? "grab" : "default";
     setHoverKey(hit?.kind === "npc" ? hit.placed.unit.key : null);
     linkPlayer(hit?.kind === "player" ? hit.placed.unit.key : null);
@@ -336,7 +341,7 @@ export function ReplayStage(props: StageProps) {
     const bounds = boundsByFloor(f.floor);
     if (!bounds) return;
     const [x, y] = local(e);
-    const hit = hitTest({ view: makeView(bounds, size.w, size.h, clampView(view, bounds, size.w, size.h)), frame: f.frame, marks: f.marks, layers, floor: f.floor, reducedMotion }, x, y);
+    const hit = hitTest({ view: makeView(bounds, size.w, size.h, clampView(view, bounds, size.w, size.h)), frame: f.frame, marks: f.marks, layers, floor: f.floor, npcPortraits, reducedMotion }, x, y);
     if (hit?.kind === "mark") latest.current.props.onSelectMark(hit.mark);
     else if (hit?.kind === "player") latest.current.props.onFollow(hit.placed.unit);
   };

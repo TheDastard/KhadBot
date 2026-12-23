@@ -3,7 +3,7 @@
 // Drawing one frame of the replay on a 2D canvas, with no rendering library. `buildFrame` places every unit on the
 // drawn floor at the playhead (tracks.ts); `drawFrame` paints the floor (from a cache: `FloorCache` redraws the grid or
 // art only when the view, size, floor or theme changes, never per frame), then the cast rings, the followed player's
-// trail, the hit and death marks, the NPCs (boss portrait, add shapes and numbers, fresh, stale or dead) and the players
+// trail, the hit and death marks, the NPCs (portraits, add shapes and numbers, fresh, stale or dead) and the players
 // (role shapes, labels, the linked ring); `hitTest` finds what is under the pointer from the frame
 // just drawn. Colours are the dashboard's tokens read from CSS (`readPalette`), so both themes work and no colour is
 // written here.
@@ -31,6 +31,8 @@ import {
 
 export interface Palette {
   bg: string;
+  /** The disc behind an NPC's portrait, dark in both themes. */
+  portrait: string;
   s1: string;
   s2: string;
   s3: string;
@@ -56,6 +58,7 @@ export function readPalette(el: Element): Palette {
   const v = (name: string) => css.getPropertyValue(`--${name}`).trim();
   return {
     bg: v("bg"),
+    portrait: v("portrait"),
     s1: v("s1"),
     s2: v("s2"),
     s3: v("s3"),
@@ -213,6 +216,9 @@ const HIT_R = 13;
 export const ADD_R = 10;
 /** The boss's disc. */
 export const BOSS_R = 18;
+/** The discs of an add and a boss drawn with their own portrait, large enough to recognise it. */
+export const ADD_PORTRAIT_R = 14;
+export const BOSS_PORTRAIT_R = 22;
 const CAST_R = 22;
 /** At or above this zoom, every player without a name label gets their name's first two letters under the marker. */
 export const INITIALS_ZOOM = 2;
@@ -236,7 +242,9 @@ export interface SceneOptions {
   linkedKey?: string | null;
   /** How each NPC is marked (tracks.ts `npcMarks`); an NPC missing from it is drawn as a plain add. */
   npcMarks?: ReadonlyMap<string, NpcMark>;
-  /** The boss's portrait, drawn inside its disc; null or absent: the plain disc. */
+  /** The portrait of each NPC that has one, by unit key (portraits.ts), drawn in a disc instead of its shape. */
+  npcPortraits?: ReadonlyMap<string, HTMLImageElement>;
+  /** The boss's journal portrait, drawn inside its disc when it has none in `npcPortraits`; null or absent: the plain disc. */
   bossImage?: HTMLImageElement | null;
 }
 
@@ -348,7 +356,8 @@ function crossOut(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
 }
 
 /** An NPC's marker radius, for drawing, labels and hit-testing. */
-function npcRadius(n: Placed): number {
+function npcRadius(n: Placed, portraits: SceneOptions["npcPortraits"]): number {
+  if (portraits?.has(n.unit.key)) return n.unit.boss ? BOSS_PORTRAIT_R : ADD_PORTRAIT_R;
   return n.unit.boss ? BOSS_R : ADD_R;
 }
 
@@ -445,8 +454,9 @@ export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
 }
 
 /**
- * Boss and adds at their latest sample (WEB-70, WEB-73): the boss a larger disc with its portrait, adds in their
- * name's shape and accent with their number. Fresh is solid, stale dashed, dead crossed out. The dead go under the
+ * Boss and adds at their latest sample (WEB-70, WEB-73): each in a disc with its portrait, the boss's
+ * larger, ringed in its name's accent with an add's number at its edge; without one, the boss a plain disc and an add
+ * its name's shape around its number. Fresh is solid, stale dashed, dead crossed out. The dead go under the
  * living and the boss over the adds.
  */
 function drawNpcs(ctx: CanvasRenderingContext2D, o: SceneOptions) {
@@ -458,20 +468,22 @@ function drawNpcs(ctx: CanvasRenderingContext2D, o: SceneOptions) {
     const { sx, sy, at } = n;
     const mark = o.npcMarks?.get(n.unit.key);
     const stale = !at.dead && at.ageMs > NPC_FRESH_MS;
-    const r = npcRadius(n);
+    const own = o.npcPortraits?.get(n.unit.key);
+    const r = npcRadius(n, o.npcPortraits);
     const accent = at.dead ? p.mut : n.unit.boss ? p.bad : mark?.accent ? p[mark.accent] : p.bad;
     ctx.setLineDash(stale ? [3, 3] : []);
-    if (n.unit.boss) {
+    if (own || n.unit.boss) {
       ctx.beginPath();
       ctx.arc(sx, sy, r, 0, Math.PI * 2);
       ctx.globalAlpha = at.dead ? 0.5 : stale ? 0.6 : 1;
-      ctx.fillStyle = p.s3;
+      ctx.fillStyle = own ? p.portrait : p.s3;
       ctx.fill();
-      const img = o.bossImage;
+      const img = own ?? o.bossImage;
       if (img && img.naturalWidth > 0) {
-        // The 2:1 journal portrait, its middle filling the disc.
+        // A square portrait fills the disc; of the 2:1 journal portrait, its middle does.
         ctx.save();
         ctx.clip();
+        ctx.imageSmoothingQuality = "high"; // drawn at a fraction of its size
         const h = r * 2;
         const w = (img.naturalWidth / img.naturalHeight) * h;
         ctx.drawImage(img, sx - w / 2, sy - r, w, h);
@@ -481,7 +493,7 @@ function drawNpcs(ctx: CanvasRenderingContext2D, o: SceneOptions) {
       }
       ctx.globalAlpha = 1;
       ctx.strokeStyle = accent;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = n.unit.boss ? 2.5 : 2;
       ctx.stroke();
     } else {
       addPath(ctx, mark?.shape ?? "diamond", sx, sy, r);
@@ -492,18 +504,19 @@ function drawNpcs(ctx: CanvasRenderingContext2D, o: SceneOptions) {
       ctx.strokeStyle = accent;
       ctx.lineWidth = stale ? 1.5 : 2;
       ctx.stroke();
-      if (mark?.number != null && !at.dead) {
-        ctx.font = "600 9px 'IBM Plex Mono', monospace";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = p.bg;
-        ctx.strokeText(String(mark.number), sx, sy + 0.5);
-        ctx.fillStyle = p.ink;
-        ctx.fillText(String(mark.number), sx, sy + 0.5);
-      }
     }
     ctx.setLineDash([]);
+    if (mark?.number != null && !at.dead) {
+      const off = own ? r * 0.75 : 0; // at the portrait's lower right edge, or in the shape's middle
+      ctx.font = "600 9px 'IBM Plex Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = p.bg;
+      ctx.strokeText(String(mark.number), sx + off, sy + off + 0.5);
+      ctx.fillStyle = p.ink;
+      ctx.fillText(String(mark.number), sx + off, sy + off + 0.5);
+    }
     if (at.dead) crossOut(ctx, sx, sy, r * 0.55, p.mut);
 
     const hovered = o.hoverKey === n.unit.key;
@@ -599,7 +612,7 @@ export type Hit =
  * the nearest player dot, then an NPC; null for the floor.
  */
 export function hitTest(
-  o: Pick<SceneOptions, "view" | "frame" | "marks" | "layers" | "floor"> & { reducedMotion?: boolean },
+  o: Pick<SceneOptions, "view" | "frame" | "marks" | "layers" | "floor" | "npcPortraits"> & { reducedMotion?: boolean },
   sx: number,
   sy: number,
 ): Hit | null {
@@ -630,6 +643,6 @@ export function hitTest(
     if (Math.abs(d - r) <= 4 || (!best && d <= r)) return { kind: "mark", mark };
   }
   if (best) return best;
-  for (const n of o.frame.npcs) if (near(n.sx, n.sy, npcRadius(n) + 2)) return { kind: "npc", placed: n };
+  for (const n of o.frame.npcs) if (near(n.sx, n.sy, npcRadius(n, o.npcPortraits) + 2)) return { kind: "npc", placed: n };
   return null;
 }

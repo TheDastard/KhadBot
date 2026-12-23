@@ -29,6 +29,7 @@
   --s1: #ffffff;
   --s2: #f5f6f8;
   --s3: #e9ecf1;
+  --portrait: #0a0c14; /* behind NPC portraits, which are lit for a dark disc in both themes */
   --ink: #1b2230;
   --mut: #5a6374;
   --line: #d9dde4;
