@@ -14,7 +14,15 @@ import { cn } from "@/lib/utils";
 import { foldedDeaths, hiddenMarkers, orderMarkers, type Marker, type TimelineModel } from "./markers";
 import { ACTIVE, SELECTED, useMarkerFlags, type MarkerUiStore } from "./marker-store";
 
-export function MarkerList({ ordered, model, store }: { ordered: Marker[]; model: TimelineModel; store: MarkerUiStore }) {
+export const MarkerList = memo(function MarkerList({
+  ordered,
+  model,
+  store,
+}: {
+  ordered: Marker[];
+  model: TimelineModel;
+  store: MarkerUiStore;
+}) {
   const [open, setOpen] = useState(false);
   const hidden = useMemo(
     () => (open ? orderMarkers<Marker>([...hiddenMarkers(model, ordered), ...foldedDeaths(model)]) : []),
@@ -44,7 +52,7 @@ export function MarkerList({ ordered, model, store }: { ordered: Marker[]; model
       )}
     </details>
   );
-}
+});
 
 const MarkerListItem = memo(function MarkerListItem({ m, store }: { m: Marker; store: MarkerUiStore }) {
   const flags = useMarkerFlags(store, m);

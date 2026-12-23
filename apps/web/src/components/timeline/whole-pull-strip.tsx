@@ -66,7 +66,15 @@ export function revealStrip(el: HTMLElement | null): void {
   );
 }
 
-export function WholePullStrip({ model, durationMs, phases, view, zoomed, onMove, ref }: WholePullStripProps) {
+export const WholePullStrip = memo(function WholePullStrip({
+  model,
+  durationMs,
+  phases,
+  view,
+  zoomed,
+  onMove,
+  ref,
+}: WholePullStripProps) {
   return (
     <div
       ref={ref}
@@ -92,7 +100,7 @@ export function WholePullStrip({ model, durationMs, phases, view, zoomed, onMove
       </div>
     </div>
   );
-}
+});
 
 function StripTrack({ model, durationMs, phases, view, onMove }: Omit<WholePullStripProps, "zoomed" | "ref">) {
   const ref = useRef<HTMLDivElement>(null);

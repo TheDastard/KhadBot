@@ -10,6 +10,7 @@
 
 import { ChevronDownIcon, ChevronUpIcon, GripVerticalIcon, SlidersHorizontalIcon } from "lucide-react";
 import {
+  memo,
   useLayoutEffect,
   useRef,
   useState,
@@ -281,7 +282,7 @@ function MoveButton({
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** The preset buttons and the Channels popover; picking Custom opens the popover. */
-export function ChannelControls({
+export const ChannelControls = memo(function ChannelControls({
   settings,
   actions,
   notes,
@@ -317,4 +318,4 @@ export function ChannelControls({
       </Popover>
     </div>
   );
-}
+});

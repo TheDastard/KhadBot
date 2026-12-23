@@ -569,13 +569,19 @@ test("budgets: first render, hover, click and step", { tag: "@budget" }, async (
   await death.hover();
   const hover = await hoverP;
 
-  const clickP = measure("click");
-  await page.waitForTimeout(100); // let the listener arm before the input
-  await death.click();
-  const click = await clickP;
-  // The click opened the detail dialog, which is modal: close it before stepping on the timeline.
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("context-panel")).toHaveCount(0);
+  // Five clicks, judged by their median: a click also opens the detail window, and on a dev server the first one after
+  // a load runs code no other has, so a single click swings by half its time from run to run.
+  const clicks: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    const clickP = measure("click");
+    await page.waitForTimeout(100); // let the listener arm before the input
+    await death.click();
+    clicks.push(await clickP);
+    // The click opened the detail dialog, which is modal: close it before the next click, or stepping on the timeline.
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("context-panel")).toHaveCount(0);
+  }
+  const click = clicks.toSorted((a, b) => a - b)[2]!;
 
   await death.focus();
   await page.evaluate(() => {
@@ -587,7 +593,7 @@ test("budgets: first render, hover, click and step", { tag: "@budget" }, async (
   const step = await stepP;
 
   const fixed = (n: number) => Math.round(n);
-  console.log(`BUDGET first_render_ms=${fixed(first)} hover_ms=${fixed(hover)} click_ms=${fixed(click)} step_ms=${fixed(step)}`);
+  console.log(`BUDGET first_render_ms=${fixed(first)} hover_ms=${fixed(hover)} click_ms=${fixed(click)} (of ${clicks.map(fixed).join(", ")}) step_ms=${fixed(step)}`);
   expect(first).toBeLessThan(1500);
   expect(hover).toBeLessThan(100);
   expect(click).toBeLessThan(100);

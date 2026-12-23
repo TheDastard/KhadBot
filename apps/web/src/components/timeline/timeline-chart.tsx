@@ -19,11 +19,14 @@
 //   1. the row backgrounds and the SVG (chart-svg.tsx:
 //      phases, each drawn span's shading across every row, ticks, cutoff, the zoomed window);
 //   2. one marker group over every row: real <button>s placed by percentage, inside a box per row. The group is one
-//      tab stop: arrow keys move focus between the drawn markers in time order across rows (ties by row order, top to
+//      tab stop (use-marker-group.ts): arrow keys move focus between the drawn markers in time order across rows (ties by row order, top to
 //      bottom; `visibleMarkers` in markers.ts), Enter or a click selects (`onSelect`, with a mechanic's cluster
 //      number), Escape clears, Z zooms to 10 s;
 //   3. one tooltip for the marker under the pointer or with keyboard focus (marker-tooltip.tsx), the legend and the
 //      marker list (marker-list.tsx), which names every cast the chart doesn't draw.
+//
+// The parts that draw rows render alone, so other pages can use them: the backgrounds, labels and markers
+// (chart-rows.tsx) and the marker group's keys, focus and selection (use-marker-group.ts).
 //
 // Selecting a window, a death or a cast dims every marker it doesn't link to (`linkedIds` in markers.ts). The dim is
 // one CSS rule on the group (`data-linking`) over the markers not flagged `data-linked`, so a selection re-renders
@@ -82,7 +85,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
 } from "react";
 
 import { followWindow } from "@/components/replay/layout-state";
@@ -93,29 +95,26 @@ import type { TimeWindow } from "@/lib/focus";
 import { currentPlayhead, subscribePlayhead } from "@/lib/playhead";
 import { cn } from "@/lib/utils";
 
-import { PersonalLabels, PersonalLayer } from "./channel-casts";
+import { PersonalLayer } from "./channel-casts";
 import { H_PHASE, H_PLAYER_ROW, H_TICKS, channelNotes, layoutChannels, type ChartLayout } from "./channel-layout";
 import type { MechanicsView } from "./channel-mechanics";
 import { type WipeToggle } from "./channel-deaths";
-import { ChannelLabel, ChannelMarkers } from "./channel-rows";
 import { useChannelSettings, visibleChannels, type ChannelId } from "./channels";
 import { ChannelControls } from "./channels-menu";
 import { Legend, ViewToggle } from "./chart-legend";
+import { MarkerLayer, RowBackgrounds, RowLabels } from "./chart-rows";
 import { ChartSvg, type Phase } from "./chart-svg";
 import { BrushBox, Crosshair, PlayheadLine } from "./crosshair";
 import { CrosshairStore, ViewStore } from "./crosshair-store";
 import { fitLabelWidth, LABEL_COL_VAR, LabelColumnHandle } from "./label-column";
 import { MarkerList } from "./marker-list";
-import { DIM_UNLINKED, MarkerUiStore, type MarkerActions } from "./marker-store";
+import { DIM_UNLINKED } from "./marker-store";
 import { MarkerTooltip } from "./marker-tooltip";
 import {
   densityBins,
-  indexOfRef,
-  isStepKey,
   linkedIds,
   foldWipe,
   personalPlayersFor,
-  stepIndex,
   visibleMarkers,
   zoomModel,
   type TimelineModel,
@@ -123,29 +122,14 @@ import {
   type MechanicPlace,
 } from "./markers";
 import { layoutMechanics } from "./mechanics-channel";
-import { ENTER_FADE, HEIGHT_MOTION, MOTION_OFF, ROW_MOTION, atY, settleMotion } from "./motion";
+import { HEIGHT_MOTION, MOTION_OFF, settleMotion } from "./motion";
 import { scrollForStart, visibleWindow } from "./pan";
-import { useLeavingRows, type DrawnRow } from "./row-presence";
-import { anchoredScroll, makeTimeScale, maxZoom, stepZoom, tickStepMs, PINCH_STEP_PX, WHEEL_STEP_PX, type TimeScale } from "./scale";
+import { useLeavingRows } from "./row-presence";
+import { anchoredScroll, makeTimeScale, maxZoom, stepZoom, tickStepMs, PINCH_STEP_PX, WHEEL_STEP_PX } from "./scale";
 import { useTrackGestures } from "./track-gestures";
+import { useElementWidth } from "./use-element-width";
+import { useMarkerGroup } from "./use-marker-group";
 import { WholePullStrip, revealStrip } from "./whole-pull-strip";
-
-function useElementWidth(ref: React.RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setWidth(Math.round(el.getBoundingClientRect().width));
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => {
-      const w = Math.round(entries[0]?.contentRect.width ?? 0);
-      setWidth((prev) => (prev === w ? prev : w));
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref]);
-  return width;
-}
 
 /** Safari's GestureEvent, which the DOM types don't include: the pinch's factor since it began, and where it is. */
 interface GestureLike extends Event {
@@ -182,7 +166,10 @@ export interface TimelineChartProps {
   followMs?: number | null;
 }
 
-export default function TimelineChart(props: TimelineChartProps) {
+/** Memoized: the page re-renders its timeline section for every change of the URL's time, the chart for its own props. */
+export default memo(TimelineChart);
+
+function TimelineChart(props: TimelineChartProps) {
   const icons = useSpellIconUrls();
   const { code, model: baseModel, durationMs, cutoffMs, phases, selectedRef: urlRef, zoom, onZoom, mechanics } = props;
   const followMs = props.followMs ?? null;
@@ -272,13 +259,11 @@ export default function TimelineChart(props: TimelineChartProps) {
   const settle = useCallback(() => settleMotion(rootRef.current), []);
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
-  const groupRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(trackRef);
   const scale = useMemo(() => makeTimeScale(durationMs, width), [durationMs, width]);
   // Markers are placed by percentage, which doesn't depend on the measured width, so they don't re-render for it.
   const pctScale = useMemo(() => makeTimeScale(durationMs, 100), [durationMs]);
 
-  const [store] = useState(() => new MarkerUiStore());
   const [crosshair] = useState(() => new CrosshairStore());
   const [view] = useState(() => new ViewStore(durationMs));
   const brushRef = useRef<HTMLDivElement>(null);
@@ -316,24 +301,12 @@ export default function TimelineChart(props: TimelineChartProps) {
     [syncView, durationMs],
   );
   useLayoutEffect(syncView, [syncView, width]);
-  const selectedIndex = indexOfRef(ordered, selectedRef);
-  const defaultTabId = ordered[Math.max(0, selectedIndex)]?.id ?? null;
 
-  // The latest props and selection, for the stable marker actions below.
-  const latest = useRef({ props });
+  // The latest props, for the stable callbacks below.
+  const latest = useRef(props);
   useLayoutEffect(() => {
-    latest.current = { props };
+    latest.current = props;
   });
-
-  useLayoutEffect(() => {
-    store.set({ selectedRef, defaultTabId, linked });
-  }, [store, selectedRef, defaultTabId, linked]);
-
-  // A toggle, a channel or a selection can hide the marker that was the tab stop: fall back to the default one.
-  useLayoutEffect(() => {
-    const { activeId } = store.get();
-    if (activeId && !ordered.some((m) => m.id === activeId)) store.set({ activeId: null });
-  }, [store, ordered]);
 
   // The zoom as of the last change (state lags a render behind), and the scroll a change must keep anchored: the
   // zoom and scroll before the first change not yet drawn, and the point under the pointer.
@@ -391,7 +364,7 @@ export default function TimelineChart(props: TimelineChartProps) {
   const moveFollowed = useCallback(
     (startMs: number) => {
       if (followMs === null) return;
-      latest.current.props.onScrub?.(Math.min(durationMs, Math.max(0, startMs + followMs / 2)));
+      latest.current.onScrub?.(Math.min(durationMs, Math.max(0, startMs + followMs / 2)));
     },
     [followMs, durationMs],
   );
@@ -455,6 +428,45 @@ export default function TimelineChart(props: TimelineChartProps) {
     };
   }, [zoomTo, durationMs]);
 
+  const chooseRef = (value: string | null, place?: MechanicPlace) => {
+    setLocal({ from: urlRef, value });
+    store.set({ selectedRef: value });
+    if (place === undefined) props.onSelect(value);
+    else props.onSelect(value, place);
+  };
+  const { store, actions, selectedIndex, groupRef, onKeyDown } = useMarkerGroup({
+    ordered,
+    selectedRef,
+    linked,
+    // A mechanic marker selects its mechanic at its cluster, or at its failure outside clusters.
+    onPress: (m) => chooseRef(m.ref, m.lane === "mechanic" ? mechanicPlace(m) : undefined),
+    // Keyboard focus moves the crosshair to the marker; a pointer over the track keeps it.
+    onFocus: (m) => {
+      if (!pointerOver()) crosshair.set(m ? m.tMs : null);
+    },
+    onKey: (event, at) => {
+      if (event.key === "Escape") {
+        store.set({ tip: null });
+        chooseRef(null);
+      } else if (event.key === "z" || event.key === "Z") {
+        if (!at) return;
+        event.preventDefault();
+        props.onZoomAround(at.tMs);
+      } else if (followMs !== null) {
+        // Following the playhead: the window's control sets the zoom.
+      } else if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        zoomBy(1);
+      } else if (event.key === "-") {
+        event.preventDefault();
+        zoomBy(-1);
+      } else if (event.key === "0") {
+        event.preventDefault();
+        zoomTo(1);
+      }
+    },
+  });
+
   // Scrolling the track moves the markers out from under their tooltip, the strip's box with it, and another time
   // under the crosshair.
   const onScroll = useCallback(() => {
@@ -474,76 +486,8 @@ export default function TimelineChart(props: TimelineChartProps) {
     }
     if (groupRef.current?.contains(document.activeElement)) return;
     store.set({ activeId: ordered[selectedIndex]!.id });
-  }, [store, selectedRef, selectedIndex, ordered, durationMs]);
+  }, [store, groupRef, selectedRef, selectedIndex, ordered, durationMs]);
 
-  const chooseRef = useCallback(
-    (value: string | null, place?: MechanicPlace) => {
-      const { props: p } = latest.current;
-      setLocal({ from: p.selectedRef, value });
-      store.set({ selectedRef: value });
-      if (place === undefined) p.onSelect(value);
-      else p.onSelect(value, place);
-    },
-    [store],
-  );
-
-  const actions = useMemo<MarkerActions>(
-    () => ({
-      store,
-      select: (m) => {
-        store.set({ activeId: m.id });
-        // A mechanic marker selects its mechanic at its cluster, or at its failure outside clusters.
-        chooseRef(m.ref, m.lane === "mechanic" ? mechanicPlace(m) : undefined);
-      },
-      focus: (m, el) => {
-        store.set({ activeId: m.id, tip: { id: m.id, anchor: el } });
-        // Keyboard focus moves the crosshair to the marker; a pointer over the track keeps it.
-        if (!pointerOver()) crosshair.set(m.tMs);
-      },
-      blur: (m) => {
-        if (store.get().tip?.id === m.id) store.set({ tip: null });
-        if (!pointerOver()) crosshair.set(null);
-      },
-      hover: (m, el) => store.set({ tip: { id: m.id, anchor: el } }),
-      leave: (m) => {
-        const tip = store.get().tip;
-        // Keyboard focus keeps its tooltip when the pointer moves off another marker.
-        if (tip?.id === m.id && document.activeElement !== tip.anchor) store.set({ tip: null });
-      },
-    }),
-    [store, chooseRef, crosshair, pointerOver],
-  );
-
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const { activeId } = store.get();
-    const activeIndex = activeId ? ordered.findIndex((m) => m.id === activeId) : -1;
-    if (isStepKey(event.key)) {
-      event.preventDefault();
-      const next = ordered[stepIndex(ordered.length, activeIndex, event.key)];
-      if (next) focusMarker(groupRef.current, next.id);
-    } else if (event.key === "Escape") {
-      store.set({ tip: null });
-      chooseRef(null);
-    } else if (event.key === "z" || event.key === "Z") {
-      const at = ordered[activeIndex];
-      if (at) {
-        event.preventDefault();
-        latest.current.props.onZoomAround(at.tMs);
-      }
-    } else if (followRef.current !== null && (event.key === "+" || event.key === "=" || event.key === "-" || event.key === "0")) {
-      // Following the playhead: the window's control sets the zoom.
-    } else if (event.key === "+" || event.key === "=") {
-      event.preventDefault();
-      zoomBy(1);
-    } else if (event.key === "-") {
-      event.preventDefault();
-      zoomBy(-1);
-    } else if (event.key === "0") {
-      event.preventDefault();
-      zoomTo(1);
-    }
-  };
   const top = maxZoom(durationMs);
   const shade = <T,>(id: ChannelId, list: readonly T[]): readonly T[] => (drawn.has(id) ? list : EMPTY);
 
@@ -707,146 +651,3 @@ export default function TimelineChart(props: TimelineChartProps) {
     </div>
   );
 }
-
-/** Focus a marker by id (the buttons carry it as data-marker). */
-function focusMarker(group: HTMLElement | null, id: string) {
-  group?.querySelectorAll<HTMLElement>("[data-marker]").forEach((el) => {
-    if (el.dataset.marker === id) el.focus();
-  });
-}
-
-/** Every channel's markers, each in a box at its row's top, rendered once per model, rows and view. */
-const MarkerLayer = memo(function MarkerLayer({
-  rows,
-  model,
-  scale,
-  actions,
-  icons,
-  offensiveByCaster,
-  mechanicsView,
-  wipe,
-}: {
-  rows: readonly DrawnRow[];
-  model: TimelineModel;
-  scale: TimeScale;
-  actions: MarkerActions;
-  /** Cooldown spell icon URLs by spell ID (`GET /v1/art/spells`); undefined until read. */
-  icons: Record<string, string> | undefined;
-  offensiveByCaster: boolean;
-  mechanicsView: MechanicsView;
-  wipe: WipeToggle;
-}) {
-  return (
-    <>
-      {rows.map((row) => (
-        <div
-          key={row.id}
-          {...rowAttrs(row, "data-row-channel")}
-          className={cn("absolute inset-x-0", ROW_MOTION, ENTER_FADE, row.leaving && "opacity-0")}
-          style={{ ...atY(row.top), height: row.height }}
-        >
-          <ChannelMarkers
-            row={row}
-            model={model}
-            scale={scale}
-            actions={actions}
-            icons={icons}
-            offensiveByCaster={offensiveByCaster}
-            mechanicsView={mechanicsView}
-            wipe={wipe}
-          />
-        </div>
-      ))}
-    </>
-  );
-});
-
-/**
- * A row's channel attribute (`data-row-channel`, `data-label-channel`), or `data-leaving-channel` while it collapses on
- * its way out; a leaving row is inert and hidden from assistive tech.
- */
-function rowAttrs(row: DrawnRow, name: "data-row-channel" | "data-label-channel") {
-  return row.leaving
-    ? { "data-leaving-channel": row.id, inert: true, "aria-hidden": true as const }
-    : { [name]: row.id };
-}
-
-/**
- * Each row's background under the SVG: one shade for every channel, a separator under each, the personal rows
- * warn-tinted. Not alternating: an alternation by place would swap shades the moment a row above leaves, while the
- * rows are still sliding, and the window blocks (`bg-s2`) would vanish on every other row.
- */
-const RowBackgrounds = memo(function RowBackgrounds({ layout, rows }: { layout: ChartLayout; rows: readonly DrawnRow[] }) {
-  return (
-    <div aria-hidden className="absolute inset-0">
-      {rows.map((row) => (
-        <div
-          key={row.id}
-          className={cn(
-            "absolute inset-x-0 border-b border-line bg-s1",
-            ROW_MOTION,
-            ENTER_FADE,
-            row.leaving && "opacity-0",
-          )}
-          style={{ ...atY(row.top), height: row.height }}
-        />
-      ))}
-      {Array.from({ length: layout.personalRows }, (_, i) => (
-        <div
-          key={`personal-${i}`}
-          className={cn("absolute inset-x-0 border-b border-line bg-warnt", ROW_MOTION, ENTER_FADE)}
-          style={{ ...atY(layout.personal + i * H_PLAYER_ROW), height: H_PLAYER_ROW }}
-        />
-      ))}
-    </div>
-  );
-});
-
-const RowLabels = memo(function RowLabels({
-  layout,
-  rows,
-  model,
-  code,
-  offensiveByCaster,
-  personalPlayers,
-  mechanics,
-  mechanicsView,
-  crosshair,
-}: {
-  layout: ChartLayout;
-  rows: readonly DrawnRow[];
-  model: TimelineModel;
-  code: string;
-  offensiveByCaster: boolean;
-  personalPlayers: readonly string[];
-  mechanics?: (id: string) => MechanicFacts;
-  mechanicsView: MechanicsView;
-  crosshair: CrosshairStore;
-}) {
-  return (
-    <div className={cn("flex flex-col", HEIGHT_MOTION)} style={{ height: layout.total }}>
-      <span className="flex shrink-0 items-center text-xs text-mut" style={{ height: H_PHASE }}>
-        Phases
-      </span>
-      {rows.map((row) => (
-        <div
-          key={row.id}
-          {...rowAttrs(row, "data-label-channel")}
-          className={cn("flex shrink-0 flex-col overflow-hidden", ROW_MOTION, ENTER_FADE, row.leaving && "opacity-0")}
-          style={{ height: row.height }}
-        >
-          <ChannelLabel
-            row={row}
-            model={model}
-            code={code}
-            mechanics={mechanics}
-            offensiveByCaster={offensiveByCaster}
-            mechanicsView={mechanicsView}
-            crosshair={crosshair}
-          />
-        </div>
-      ))}
-      <PersonalLabels players={personalPlayers} code={code} />
-    </div>
-  );
-});
