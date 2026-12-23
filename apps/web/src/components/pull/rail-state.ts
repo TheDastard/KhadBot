@@ -54,6 +54,25 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** Below this window width the rail is held folded: open, it would leave the page a column too narrow to read. */
+const NARROW = "(max-width: 767px)";
+
+function subscribeNarrow(listener: () => void): () => void {
+  if (typeof window.matchMedia !== "function") return () => {};
+  const mq = window.matchMedia(NARROW);
+  mq.addEventListener("change", listener);
+  return () => mq.removeEventListener("change", listener);
+}
+
+/** Whether the window is too narrow for the open rail; false on the server. */
+export function useNarrowWindow(): boolean {
+  return useSyncExternalStore(
+    subscribeNarrow,
+    () => typeof window.matchMedia === "function" && window.matchMedia(NARROW).matches,
+    () => false,
+  );
+}
+
 /** Whether the rail is collapsed, and setters that remember the choice. Open on the server and by default. */
 export function useRailCollapsed(): {
   collapsed: boolean;

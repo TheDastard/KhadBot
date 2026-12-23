@@ -32,7 +32,7 @@ async function getJson<T>(request: APIRequestContext, path: string): Promise<T> 
 type Tab = "summary" | "deaths" | "mechanics" | "throughput" | "replay";
 /** What each tab shows first. */
 const SHOWS: Record<Tab, string> = {
-  summary: "section-findings",
+  summary: "summary-verdict",
   deaths: "section-deaths",
   mechanics: "section-mechanics",
   throughput: "section-windows",

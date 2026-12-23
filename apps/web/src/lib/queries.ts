@@ -62,11 +62,12 @@ export function usePullTimeline(code: string, fight: number) {
  * once the digest has rendered a page (for a pull that isn't loaded it answers 404 like the digest, and opening the
  * pull refetches both), and kept in the cache on tabs that draw none of it. Opening a pull again once its data is
  * older than the default stale time refetches both; `invalidateQueries(queryKeys.pull(...))` does at once.
+ *
+ * `timelineAfter` starts the timeline once the digest is in, for a page whose first content is another request
+ * (Summary's story): the API works a pull's answers out one at a time, and the timeline is the slowest.
  */
-export function usePullDigest(code: string, fight: number, options: { full?: boolean } = {}) {
-  const { staleTime: _never, ...timeline } = pullTimelineQuery(code, fight);
-  useQuery({ ...timeline, notifyOnChangeProps: [] });
-  return useQuery({
+export function usePullDigest(code: string, fight: number, options: { full?: boolean; timelineAfter?: boolean } = {}) {
+  const digest = useQuery({
     queryKey: [...queryKeys.digest(code, fight), { full: !!options.full }],
     queryFn: () =>
       unwrap(
@@ -79,6 +80,9 @@ export function usePullDigest(code: string, fight: number, options: { full?: boo
     // rather than swapping the whole pull page for its skeleton.
     placeholderData: keepPreviousData,
   });
+  const { staleTime: _never, ...timeline } = pullTimelineQuery(code, fight);
+  useQuery({ ...timeline, enabled: !options.timelineAfter || digest.isSuccess, notifyOnChangeProps: [] });
+  return digest;
 }
 
 /** `GET /v1/reports/{code}/players`: the report's players and their classes (PlayerName colours). */

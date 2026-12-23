@@ -299,6 +299,7 @@ tags:
         paths:
           - apps/web/src/app/r/**
           - apps/web/src/components/pull/**
+          - apps/web/src/components/summary/**
           - apps/web/src/components/panel/**
           - apps/web/src/components/open-pull/**
           - apps/web/src/components/events/**

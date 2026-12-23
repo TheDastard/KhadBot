@@ -9,7 +9,7 @@
 // On Replay in the Beside layout (the reader's choice, remembered in this browser, with the narrow-window fallback:
 // replay/layout-state.ts) the rail is folded to its strip of pull numbers and can't be opened, so the replay and the
 // timeline share the width; every other tab, and Stacked, has the reader's own rail setting. Tables and the timeline
-// scroll in their own boxes, so the page itself never scrolls sideways, down to about 1024 px. Collapsing the rail
+// scroll in their own boxes, so the page itself never scrolls sideways. A phone-wide window holds the rail folded. Collapsing the rail
 // (rail-state.ts) gives the main column its 188 px. The width animates only after a toggle on this page, so a reader
 // who keeps the rail collapsed never sees it slide shut as the page loads.
 
@@ -31,7 +31,7 @@ import { PullHeader } from "./header";
 import { PullProvider, type PullValue } from "./pull-context";
 import { PullStrip } from "./pull-strip";
 import { PullRail } from "./rail";
-import { useRailCollapsed, useRailShortcut } from "./rail-state";
+import { useNarrowWindow, useRailCollapsed, useRailShortcut } from "./rail-state";
 import { PullTabs } from "./tabs";
 import { usePullContext } from "./use-pull-context";
 
@@ -62,13 +62,15 @@ export function PullFrame({
   const tab = parsePullPath(usePathname())?.tab ?? null;
   const { collapsed: railSetting, toggle } = useRailCollapsed();
   const beside = useEffectiveLayout() === "beside" && tab === "replay";
-  const collapsed = railSetting || beside;
+  const narrow = useNarrowWindow();
+  const held = beside || narrow;
+  const collapsed = railSetting || held;
   const [animate, setAnimate] = useState(false);
   const toggleRail = useCallback(() => {
     setAnimate(true);
     toggle();
   }, [toggle]);
-  useRailShortcut(beside ? null : toggleRail);
+  useRailShortcut(held ? null : toggleRail);
 
   return (
     <div
@@ -84,9 +86,9 @@ export function PullFrame({
       <RememberedFocus code={code} />
       {/* The replay moves the playhead to a selected ref itself; on the other tabs this does. */}
       {tab === "replay" ? null : <SelectionPlayhead code={code} fight={fight} nameOf={names.mechanic} />}
-      <PullRail code={code} fight={fight} collapsed={collapsed} onToggle={beside ? null : toggleRail} />
-      <main className="flex min-w-0 flex-col gap-4 px-7 pt-6 pb-16">
-        <div className="-mx-7 -mt-6 flex flex-col border-b border-line">
+      <PullRail code={code} fight={fight} collapsed={collapsed} onToggle={held ? null : toggleRail} heldNote={beside ? "Folded beside" : null} />
+      <main className="flex min-w-0 flex-col gap-4 px-4 pt-6 pb-16 md:px-7">
+        <div className="-mx-4 -mt-6 flex flex-col border-b border-line md:-mx-7">
           <PullHeader code={code} fight={fight} digest={digest} context={context} />
           <PullTabs
             code={code}

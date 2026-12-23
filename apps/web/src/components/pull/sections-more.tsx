@@ -1,6 +1,6 @@
 // apps/web/src/components/pull/sections-more.tsx
 //
-// The rest of the main column: Aggro and the pull's cached findings with their confidence and "Out of date" (review answer 12).
+// Aggro (Throughput) and the pull's review on Summary: its cached findings with their confidence and "Out of date" (review answer 12).
 
 "use client";
 
@@ -60,14 +60,11 @@ export function AggroSection({ code, digest }: { code: string; digest: PullDiges
 // Findings
 // ---------------------------------------------------------------------------
 
-export function FindingsSection({ findings, loading }: { findings: FindingsData | undefined; loading: boolean }) {
-  const entries = (findings?.findings ?? []).filter((f) => f.findings.length > 0);
+export function FindingsSection({ findings }: { findings: FindingsData }) {
+  const entries = findings.findings.filter((f) => f.findings.length > 0);
   return (
-    <SectionCard title="Findings" testId="section-findings">
-      {entries.length === 0 ? (
-        <p className="m-0 text-[13px] text-mut">{loading ? "Looking for cached findings…" : "No cached findings for this pull."}</p>
-      ) : (
-        entries.map((entry) => (
+    <SectionCard title="Review" testId="section-findings">
+      {entries.map((entry) => (
           <div key={entry.cache_key} className="flex flex-col gap-2">
             {entry.stale ? (
               <p className="m-0 flex flex-wrap items-center gap-2 text-[13px] text-mut">
@@ -97,8 +94,7 @@ export function FindingsSection({ findings, loading }: { findings: FindingsData 
               <p className="m-0 text-xs text-mut">Not known: {entry.unknowns.join(" · ")}</p>
             ) : null}
           </div>
-        ))
-      )}
+        ))}
     </SectionCard>
   );
 }

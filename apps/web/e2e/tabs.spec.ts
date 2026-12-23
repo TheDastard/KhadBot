@@ -27,7 +27,7 @@ const OTHER_PULL = "/r/SYNTH01/p/2";
 
 /** Each tab's segment and what it shows once its data is in. */
 const TABS = {
-  summary: { path: "", shows: "section-findings" },
+  summary: { path: "", shows: "summary-verdict" },
   deaths: { path: "/deaths", shows: "section-deaths" },
   mechanics: { path: "/mechanics", shows: "section-mechanics" },
   throughput: { path: "/throughput", shows: "section-windows" },

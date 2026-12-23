@@ -40,7 +40,9 @@ const pull = (fight: number, label: string, outcome: "kill" | "wipe", boss_pct: 
   boss_pct,
   ref: `pull:A:${fight}`,
   duration_ms: fight * 100_000,
-  coverage: "full",
+  coverage: "full" as const,
+  cause: { short: "Malignance", basis: "cause" as const, sure: true, cause: "mechanic", sources: [] },
+  cause_state: "ready" as const,
 });
 
 vi.mock("./queries", () => ({
@@ -56,7 +58,7 @@ vi.mock("./queries", () => ({
           difficulty_name: "heroic",
           truncated: false,
           total: 3,
-          pulls: [pull(1, "P1", "wipe", 82), pull(3, "P3", "kill", 0), pull(2, "P2", "wipe", 21)],
+          pulls: [pull(1, "P1", "wipe", 82), pull(3, "P3", "kill", 0), { ...pull(2, "P2", "wipe", 21), cause: null, cause_state: "pending" }],
         },
       ],
     },
@@ -86,8 +88,8 @@ describe("PullRail", () => {
     const links = within(rail).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("aria-label"))).toEqual([
       "P3 · Kill",
-      "P1 · Wipe with 82.0% of the fight left",
-      "P2 · Wipe with 21.0% of the fight left",
+      "P1 · Wipe with 82.0% of the fight left · Malignance",
+      "P2 · Wipe with 21.0% of the fight left · Cause not worked out yet",
     ]);
     expect(within(rail).getByRole("link", { name: "P3 · Kill" }).getAttribute("aria-current")).toBe("page");
     expect(within(rail).getByText("Nymrissa Wavecaller · Heroic")).toBeTruthy();
@@ -153,10 +155,20 @@ describe("a rail row", () => {
   });
 });
 
+it("says on each row what ended the pull", () => {
+  const { container } = renderRail(false);
+  const ended = [...container.querySelectorAll("[data-ended]")].map((e) => [e.textContent, e.getAttribute("data-ended")]);
+  expect(ended).toEqual([
+    ["Killed in 5:00", "known"],
+    ["Malignance", "known"],
+    ["Cause not worked out yet", "pending"],
+  ]);
+});
+
 describe("compactRowLabel", () => {
   it("treats a missing fight % as the whole fight left", () => {
-    expect(compactRowLabel({ label: "P4", outcome: "wipe", boss_pct: null })).toBe(
-      "P4 · Wipe with 100.0% of the fight left",
+    expect(compactRowLabel({ ...pull(4, "P4", "wipe", 0), boss_pct: null })).toBe(
+      "P4 · Wipe with 100.0% of the fight left · Malignance",
     );
   });
 });

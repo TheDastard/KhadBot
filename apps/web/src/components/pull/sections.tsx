@@ -34,10 +34,10 @@ interface SectionProps {
 }
 
 /** The focus player's rows: an accent bar, clear of the selected row's tint. */
-const FOCUS_BAR = "shadow-[inset_3px_0_0_var(--acc)]";
+export const FOCUS_BAR = "shadow-[inset_3px_0_0_var(--acc)]";
 
 /** The bar, in words, for a screen reader. */
-function FocusNote() {
+export function FocusNote() {
   return <span className="sr-only"> (your focus player)</span>;
 }
 

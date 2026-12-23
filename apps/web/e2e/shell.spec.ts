@@ -66,7 +66,7 @@ test.describe("signed in", () => {
 
   // What each tab of a pull shows once its data is in.
   for (const [tab, shown] of [
-    ["", "section-findings"],
+    ["", "summary-chart"],
     ["/deaths", "section-deaths"],
     ["/mechanics", "section-mechanics"],
     ["/throughput", "section-windows"],

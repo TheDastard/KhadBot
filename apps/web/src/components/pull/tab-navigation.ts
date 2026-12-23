@@ -34,13 +34,13 @@ export function settlePlayhead(): void {
 let startAtTop: string | null = null;
 
 /**
- * Open a tab of the pull on screen, adding a history entry; `add` is what its address holds besides what every tab
- * keeps. Nothing happens on the tab already shown.
+ * Open a tab of the pull on screen, or one subject's page on it, adding a history entry; `add` is what its address
+ * holds besides what every tab keeps. Nothing happens on the page already shown.
  */
-export function openTab(tab: PullTabId, add: Record<string, string> = {}): void {
+export function openTab(tab: PullTabId, add: Record<string, string> = {}, subject: string | null = null): void {
   const here = parsePullPath(window.location.pathname);
   if (!here) return;
-  const path = pullTabPath(here.code, here.fight, tab);
+  const path = pullTabPath(here.code, here.fight, tab, subject);
   if (path === window.location.pathname) return;
   settlePlayhead();
   startAtTop = path;

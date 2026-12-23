@@ -25,6 +25,7 @@ export const STATUSES = {
   // Outcome of a pull
   kill: { label: "Kill", tone: "ok", icon: "check" },
   wipe: { label: "Wipe", tone: "mut", frame: "line" },
+  reset: { label: "Reset", tone: "mut", frame: "line" },
   // Mechanic coverage of a pull
   "coverage-full": { label: "Full", tone: "ok" },
   "coverage-partial": { label: "Partial", tone: "warn" },

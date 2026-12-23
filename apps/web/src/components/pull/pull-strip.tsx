@@ -87,7 +87,7 @@ export const PullStrip = memo(function PullStrip({ code, fight, digest, names }:
   };
 
   return (
-    <div className="px-7" data-testid="pull-strip">
+    <div className="px-4 md:px-7" data-testid="pull-strip">
       <div
         ref={slider}
         role="slider"

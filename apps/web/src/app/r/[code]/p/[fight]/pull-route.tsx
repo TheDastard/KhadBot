@@ -14,18 +14,22 @@
 "use client";
 
 import { isApiError } from "@khadbot/api-client";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { PullNotLoaded } from "@/components/open-pull/pull-not-loaded";
 import { PullFrame } from "@/components/pull/pull-frame";
-import { useRailCollapsed } from "@/components/pull/rail-state";
+import { useNarrowWindow, useRailCollapsed } from "@/components/pull/rail-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { requestLimit } from "@/lib/errors";
 import { NotAvailable } from "@/components/shared/not-available";
 import { SkeletonBlock, SkeletonCard } from "@/components/shared/skeletons";
 import { Breadcrumb, PageColumn, TopBar } from "@/components/shared/top-bar";
+import { usePullStoryEarly } from "@/components/summary/queries";
+import { SummarySkeleton } from "@/components/summary/summary-skeleton";
 import { useFeature } from "@/lib/capabilities";
 import { useFocusFull } from "@/lib/focus";
+import { parsePullPath } from "@/lib/pull-route";
 import { usePullDigest } from "@/lib/queries";
 
 const NOT_LOADED = new Set(["pull_not_found", "report_not_found"]);
@@ -65,13 +69,15 @@ export function PullRoute({ code, fightParam, children }: { code: string; fightP
 function PullRouteFor({ code, fight, children }: { code: string; fight: number; children: ReactNode }) {
   const full = useFocusFull();
   const canOpen = useFeature("ingest_jobs");
-  const digest = usePullDigest(code, fight, { full });
+  const summary = parsePullPath(usePathname())?.tab === "summary";
+  const digest = usePullDigest(code, fight, { full, timelineAfter: summary });
+  usePullStoryEarly(code, fight, summary);
 
   const pullCrumbs = (
     <Breadcrumb items={[{ label: "Raids", href: "/" }, { label: code, mono: true }, { label: `fight ${fight}` }]} />
   );
 
-  if (digest.isPending) return <PullRouteSkeleton breadcrumb={pullCrumbs} />;
+  if (digest.isPending) return <PullRouteSkeleton breadcrumb={pullCrumbs} summary={summary} />;
 
   if (digest.isError) {
     const error = digest.error;
@@ -137,9 +143,10 @@ function PullRouteFor({ code, fight, children }: { code: string; fight: number; 
   );
 }
 
-/** The pull page's shape while its digest loads: rail, header, timeline, sections. */
-export function PullRouteSkeleton({ breadcrumb }: { breadcrumb?: ReactNode }) {
-  const { collapsed } = useRailCollapsed();
+/** The pull page's shape while its digest loads: rail, header, then the Summary's shape or a timeline and sections. */
+export function PullRouteSkeleton({ breadcrumb, summary = false }: { breadcrumb?: ReactNode; summary?: boolean }) {
+  const { collapsed: railSetting } = useRailCollapsed();
+  const collapsed = useNarrowWindow() || railSetting;
   return (
     <>
       <TopBar breadcrumb={breadcrumb} />
@@ -156,10 +163,16 @@ export function PullRouteSkeleton({ breadcrumb }: { breadcrumb?: ReactNode }) {
             <SkeletonBlock key={i} height={collapsed ? 28 : 44} width={collapsed ? 40 : "100%"} />
           ))}
         </div>
-        <div className="flex min-w-0 flex-col gap-4 px-7 pt-6">
+        <div className="flex min-w-0 flex-col gap-4 px-4 pt-6 md:px-7">
           <SkeletonCard height={140} />
-          <SkeletonBlock height={420} />
-          <SkeletonCard height={300} />
+          {summary ? (
+            <SummarySkeleton />
+          ) : (
+            <>
+              <SkeletonBlock height={420} />
+              <SkeletonCard height={300} />
+            </>
+          )}
         </div>
       </div>
     </>

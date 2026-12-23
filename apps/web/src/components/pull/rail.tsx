@@ -5,7 +5,8 @@
 // subjects mean the same on every pull (a mechanic; pages.tsx shows the list when the pull lacks it). It opens with no
 // ref selected, so switching pulls never opens the detail window, and keeps the moment, `follow` and `full`
 // (lib/pull-route.ts). The open pull has aria-current. A group header is the boss's 28 px thumbnail (a
-// neutral square without one), framed by a 1 px line as the canvas draws it, and name.
+// neutral square without one), framed by a 1 px line as the canvas draws it, and name. A row's second line says what
+// ended the pull, as its story does (cause.ts), or that this isn't worked out.
 //
 // Open, the rail is 240 px. Collapsed (the toggle at its top, or "[", rail-state.ts) it is a 52 px strip that keeps
 // every pull: its label, a check for a kill, and a 3 px fight % bar, each row's full description in its tooltip and
@@ -23,13 +24,13 @@ import { useCallback } from "react";
 import { BossThumbnail, useBossArt } from "@/components/shared/boss-art";
 import { FightPct, FightPctBar } from "@/components/shared/fight-pct";
 import { SkeletonBlock } from "@/components/shared/skeletons";
-import { StatusBadge } from "@/components/shared/status-badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFocusCarried } from "@/lib/focus";
 import { parsePullPath, PULL_TABS, pullTabPath } from "@/lib/pull-route";
 import { fightPctDescription } from "@/lib/quality";
 import { cn } from "@/lib/utils";
 
+import { endedLine } from "./cause";
 import { CoverageBadge } from "./coverage-badge";
 import { splitKillsAndWipes } from "./logic";
 import { useReportDetail, type ReportDetailData } from "./queries";
@@ -46,9 +47,13 @@ export function difficultyLabel(group: Pick<Group, "difficulty" | "difficulty_na
   return group.difficulty === null ? "" : `Difficulty ${group.difficulty}`;
 }
 
-/** What a collapsed row says in its tooltip and accessible name: "P7 · Wipe with 21.0% of the fight left". */
-export function compactRowLabel(pull: Pick<PullSummary, "label" | "boss_pct" | "outcome">): string {
-  return `${pull.label} · ${fightPctDescription(pull.boss_pct ?? 100, pull.outcome === "kill")}`;
+/** A collapsed row's tooltip and accessible name: "P7 · Wipe with 21.0% of the fight left · Malignance". */
+export function compactRowLabel(
+  pull: Pick<PullSummary, "label" | "boss_pct" | "outcome" | "duration_ms" | "cause" | "cause_state">,
+): string {
+  const kill = pull.outcome === "kill";
+  const label = `${pull.label} · ${fightPctDescription(pull.boss_pct ?? 100, kill)}`;
+  return kill ? label : `${label} · ${endedLine(pull).text}`;
 }
 
 interface RowProps {
@@ -83,6 +88,7 @@ function rowLinkProps({ pull, current, path, carried, open }: RowProps) {
 function Row(props: RowProps) {
   const { code, pull, current } = props;
   const kill = pull.outcome === "kill";
+  const ended = endedLine(pull);
   return (
     <Link
       {...rowLinkProps(props)}
@@ -96,9 +102,15 @@ function Row(props: RowProps) {
       <span className="text-right text-[13px]">
         <FightPct pct={pull.boss_pct ?? 100} kill={kill} />
       </span>
-      <span className="col-span-2 col-start-2 flex items-center gap-1.5 text-xs">
-        <StatusBadge status={kill ? "kill" : "wipe"} />
-        <CoverageBadge code={code} fight={pull.fight} coverage={pull.coverage} />
+      <span className="col-span-2 col-start-2 flex items-center justify-between gap-1.5 text-xs leading-tight">
+        <span
+          data-ended={ended.state}
+          title={ended.why}
+          className={cn("min-w-0", current && ended.state === "known" ? "text-ink" : "text-mut")}
+        >
+          {ended.text}
+        </span>
+        {pull.coverage === "full" ? null : <CoverageBadge code={code} fight={pull.fight} coverage={pull.coverage} />}
       </span>
     </Link>
   );
@@ -187,12 +199,15 @@ export function PullRail({
   fight,
   collapsed,
   onToggle,
+  heldNote = "Folded beside",
 }: {
   code: string;
   fight: number;
   collapsed: boolean;
-  /** Null while the rail is held folded (the Beside layout). */
+  /** Null while the rail is held folded (the Beside layout, a phone-wide window). */
   onToggle: (() => void) | null;
+  /** Said in the toggle's place while it is held; null says nothing. */
+  heldNote?: string | null;
 }) {
   const detail = useReportDetail(code);
   const carried = useFocusCarried();
@@ -223,9 +238,9 @@ export function PullRail({
       <div className={cn("flex items-center", collapsed ? "justify-center" : "justify-end")}>
         {onToggle ? (
           <RailToggle collapsed={collapsed} onToggle={onToggle} />
-        ) : (
+        ) : heldNote === null ? null : (
           <span className="px-0.5 text-center text-[10px] leading-tight text-mut" data-testid="rail-folded">
-            Folded beside
+            {heldNote}
           </span>
         )}
       </div>

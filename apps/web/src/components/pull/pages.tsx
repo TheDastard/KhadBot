@@ -1,6 +1,7 @@
 // apps/web/src/components/pull/pages.tsx
 //
-// The pages of a pull, one per tab, each a composition of sections: Summary (findings), Deaths, Mechanics, Throughput
+// The pages of a pull, one per tab, each a composition of sections: Summary (what ended the
+// pull: components/summary/), Deaths, Mechanics, Throughput
 // (a slice of the timeline on damage taken, damage windows, cooldown uses, aggro) and Replay (the replay and the
 // timeline with its zoomed events, in the reader's layout: components/replay/layout.tsx). Each reads the pull from its
 // frame (`usePull`).
@@ -17,17 +18,10 @@ import { TimelineSlice } from "@/components/timeline/slice";
 
 import { LayoutSwitch } from "./layout-switch";
 import { usePull } from "./pull-context";
-import { usePullFindings } from "./queries";
 import { CooldownsSection, DeathsSection, MechanicsSection, WindowsSection } from "./sections";
-import { AggroSection, FindingsSection } from "./sections-more";
+import { AggroSection } from "./sections-more";
 import { SectionCard } from "./section-card";
 import { SubjectPage } from "./subject";
-
-export function SummaryPage() {
-  const { code, fight } = usePull();
-  const findings = usePullFindings(code, fight);
-  return <FindingsSection findings={findings.data} loading={findings.isPending} />;
-}
 
 export function DeathsPage({ subject }: { subject: string | null }) {
   const { summary, full, ...section } = usePull();

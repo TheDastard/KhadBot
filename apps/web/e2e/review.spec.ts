@@ -70,7 +70,7 @@ test.describe("signed in as alice", () => {
     const button = slot(page).getByRole("button", { name: "Review this pull" });
     await expect(button).toBeVisible();
     await expect(slot(page)).toContainText(new RegExp(`About [\\d.]+k? tokens · ${REVIEWS_PER_DAY} of ${REVIEWS_PER_DAY} reviews left`));
-    await expect(page.getByTestId("section-findings")).toContainText("No cached findings for this pull.");
+    await expect(page.getByTestId("section-findings")).toContainText("No review yet.");
     await expectAccessible(page, { ready: () => expect(button).toBeVisible() });
 
     const release = await holdRunning(page);
@@ -85,7 +85,7 @@ test.describe("signed in as alice", () => {
     await expect(slot(page)).toContainText("Reviewed");
     const findings = page.getByTestId("section-findings");
     await expect(findings.locator("article").first()).toBeVisible();
-    await expect(findings).not.toContainText("No cached findings");
+    await expect(findings).not.toContainText("No review yet");
     await expect(findings.locator("[data-ref]").first()).toBeVisible(); // evidence chips
     await expectAccessible(page, { ready: () => expect(slot(page).locator('[data-review="cached"]')).toBeVisible() });
   });

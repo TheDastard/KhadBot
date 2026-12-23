@@ -16,7 +16,7 @@ import { estimateLine, quotaLine, type ReviewView } from "./logic";
 import { useReview } from "./use-review";
 
 /** A small line hung under the control, ending where it ends. */
-const UNDER = "absolute top-full right-0 m-0 text-[11px] leading-[14px] whitespace-nowrap text-mut";
+const UNDER = "absolute top-full right-0 m-0 max-md:right-auto max-md:left-0 text-[11px] leading-[14px] whitespace-nowrap text-mut";
 
 /** The control for one view state. Separate from the hook so each state renders in a test. */
 export function ReviewControl({ view, onStart }: { view: ReviewView; onStart: () => void }) {

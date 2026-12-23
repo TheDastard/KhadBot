@@ -1,6 +1,6 @@
 // apps/web/src/components/pull/header.tsx
 //
-// The pull header, one row: the boss's portrait, "Encounter" with "Difficulty · P2", Kill or Wipe, fight % left (the
+// The pull header, one row: the boss's portrait, "Encounter" with "Difficulty · P2", Kill, Wipe or Reset, fight % left (the
 // primary figure), length, phase (only on a fight with phases) and deaths; at the right the focus player, Copy link,
 // the review state and Pull details (pull-details.tsx), which holds the rest. A warning that changes how far the page
 // can be trusted stands in the row itself: partial or no mechanic coverage, and events that are missing or cut short.
@@ -19,6 +19,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { formatClock } from "@/lib/format";
 import { usePullTimeline, type PullDigestData } from "@/lib/queries";
 
+import { isReset } from "./cause";
 import { CoverageBadge } from "./coverage-badge";
 import { CopyLinkButton } from "./copy-link";
 import { FocusPlayer } from "./focus-player";
@@ -53,14 +54,18 @@ export function PullHeader({
   const phase = phases > 1 ? names.phaseShort(digest.phase_reached) : null;
 
   return (
-    <div className="px-7">
+    <div className="px-4 md:px-7">
       <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-1" data-testid="pull-header">
         <BossPortrait src={portraitSrc} width={64} />
         <h1 className="m-0 flex items-baseline gap-2 text-[22px] leading-tight">
           {name}
           {where ? <span className="font-sans text-sm font-normal text-mut">{where}</span> : null}
         </h1>
-        <StatusBadge status={kill ? "kill" : "wipe"} />
+        {summary?.cause && isReset(summary.cause) ? (
+          <StatusBadge status="reset">{summary.cause.short}</StatusBadge>
+        ) : (
+          <StatusBadge status={kill ? "kill" : "wipe"} />
+        )}
         {digest.boss_pct !== null && !kill ? (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -101,7 +106,7 @@ export function PullHeader({
           </button>
         ) : null}
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <FocusPlayer code={code} />
           <CopyLinkButton />
           {/* Slot: review-button (components/review/): renders only with `features.reviews`. */}
