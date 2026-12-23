@@ -10,6 +10,7 @@ import {
   H_STRIP,
   H_TICKS,
   NOT_IN_PULL,
+  NO_KNOWN_HEALERS,
   SPAN_PAD,
   channelHeight,
   channelNotes,
@@ -17,6 +18,7 @@ import {
   layoutChannels,
 } from "./channel-layout";
 import { DEFAULT_ORDER, presetSettings, visibleChannels } from "./channels";
+import { splitHealers } from "./healer-lanes";
 import { buildTimeline, MAX_CAST_ROWS } from "./markers";
 import { H_MECH_STRIP, layoutMechanics } from "./mechanics-channel";
 import type { PullTimelineData } from "./queries";
@@ -71,8 +73,8 @@ describe("layoutChannels", () => {
 
   it("follows the preset's channels", () => {
     const survival = layoutChannels(visibleChannels(presetSettings("survival")), model, view);
-    // Survival: damage windows, raid defensives, externals, deaths, damage taken vs healing, dispels, mechanics; the
-    // pull has no externals and no damage taken or healing.
+    // Survival: damage windows, healer cooldowns, raid defensives, externals, deaths, damage taken vs healing, dispels, mechanics; the
+    // pull has no cast known to be a healer's, no externals and no damage taken or healing.
     expect(survival.rows.map((r) => r.id)).toEqual(["damage-windows", "raid-defensives", "deaths", "dispels", "mechanics"]);
   });
 
@@ -141,6 +143,37 @@ describe("layoutChannels", () => {
     const m = buildTimeline(crowded);
     expect(channelHeight("raid-defensives", m, view)).toBe(MAX_CAST_ROWS * H_CAST_ROW + 2 * CAST_PAD);
     expect(m.lanes["raid-defensives"].hidden).toBe(8 - MAX_CAST_ROWS);
+  });
+});
+
+describe("Healer cooldowns", () => {
+  /** The raid cast of `data`, with two of a healer's spells beside it when `others` is set. */
+  const healed = (others: boolean) => {
+    const d = data();
+    const [raid] = d.cooldowns;
+    const by = (spell_id: number, t_ms: number) => ({ ...raid!, caster: "Heals", caster_role: "healer" as const, spell_id, t_ms, ref: `${R}:cd:${spell_id}:1` });
+    d.cooldowns = [...(others ? d.cooldowns : []), by(5, 41_000), by(6, 42_000)];
+    return buildTimeline(d);
+  };
+
+  it("has a row per healer and spell, over the raid defensives left", () => {
+    const layout = layoutChannels(["healer-cooldowns", "raid-defensives"], splitHealers(healed(true), 100_000), view);
+    expect(layout.rows.map((r) => [r.id, r.height])).toEqual([
+      ["healer-cooldowns", 2 * H_CAST_ROW + 2 * CAST_PAD],
+      ["raid-defensives", H_CAST_ROW + 2 * CAST_PAD],
+    ]);
+    const alone = layoutChannels(["healer-cooldowns", "raid-defensives"], splitHealers(healed(false), 100_000), view);
+    expect(alone.rows.map((r) => r.id)).toEqual(["healer-cooldowns"]);
+  });
+
+  it("counts what each of the two channels draws, on and off", () => {
+    expect(channelNotes(healed(true))).toMatchObject({ "healer-cooldowns": "2 casts by 1 healer", "raid-defensives": "3 casts" });
+    expect(channelNotes(healed(true), true)["raid-defensives"]).toBe("1 cast, not known to be healers'");
+    expect(channelNotes(healed(false), true)["raid-defensives"]).toBe("Every cast is a healer's");
+    expect(channelNotes(buildTimeline(data()), true)["healer-cooldowns"]).toBe(NO_KNOWN_HEALERS);
+    const none = data();
+    none.cooldowns = [];
+    expect(channelNotes(buildTimeline(none), true)["healer-cooldowns"]).toBe(NOT_IN_PULL);
   });
 });
 

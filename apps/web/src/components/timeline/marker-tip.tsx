@@ -430,6 +430,7 @@ const GROUP_TEXT: Record<CooldownMark["group"], string> = {
   band: "Raid-wide offensive cooldown",
   buff: "Offensive cooldown on another player",
   raid: "Raid defensive",
+  healer: "Healer's raid cooldown",
   external: "External defensive",
   rez: "Battle resurrection",
   offensive: "Offensive cooldown",

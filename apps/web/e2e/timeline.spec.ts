@@ -289,7 +289,8 @@ test("the cooldown lanes draw each group, the toggles add rows, and nothing runs
   const is = (category: string, target: string) => (c: TimelineCast) => c.category === category && c.target === target;
   await openEverything(page);
   // Each lane draws at most four rows; what they can't hold is counted in "+N more".
-  const raid = await page.locator("[data-group='raid']").count();
+  // Raid defensives are in two channels: those by known healers in lanes that fold nothing, the rest here.
+  const raid = await page.locator("[data-group='raid'], [data-group='healer']").count();
   expect(raid + (await moreIn(page, "raid-defensives"))).toBe(body.cooldowns.filter(is("defensive", "raid")).length);
   const raidRows = await page
     .locator("[data-group='raid']")

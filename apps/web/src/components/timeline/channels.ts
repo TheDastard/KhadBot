@@ -23,6 +23,7 @@ export type ChannelKind =
   | "series"
   | "dispels"
   | "windows"
+  | "healers"
   | "casts"
   | "burns"
   | "strip"
@@ -45,6 +46,7 @@ export const CHANNELS = [
   { id: "taken-vs-healing", name: "Damage taken vs healing", kind: "series", note: "Per second, 5 s average" },
   { id: "dispels", name: "Dispels", kind: "dispels", note: "Each dispel and how long it waited" },
   { id: "damage-windows", name: "Damage windows", kind: "windows", note: "Raid damage and its cover" },
+  { id: "healer-cooldowns", name: "Healer cooldowns", kind: "healers", note: "Healers' raid cooldowns, a lane each" },
   { id: "raid-defensives", name: "Raid defensives", kind: "casts", note: "Raid cooldown casts" },
   { id: "externals", name: "Externals", kind: "casts", note: "Cooldowns cast on others" },
   { id: "burn-windows", name: "Burn windows", kind: "burns", note: "Windows to spend offensives in" },
@@ -105,8 +107,17 @@ export const PRESETS: readonly PresetDef[] = [
     id: "survival",
     name: "Survival",
     description:
-      "Damage windows, raid defensives, externals, deaths, damage taken vs healing, dispels, mechanics folded",
-    enabled: ["damage-windows", "raid-defensives", "externals", "deaths", "taken-vs-healing", "dispels", "mechanics"],
+      "Damage windows, healer cooldowns, raid defensives, externals, deaths, damage taken vs healing, dispels, mechanics folded",
+    enabled: [
+      "damage-windows",
+      "healer-cooldowns",
+      "raid-defensives",
+      "externals",
+      "deaths",
+      "taken-vs-healing",
+      "dispels",
+      "mechanics",
+    ],
     mechanicsOpen: false,
   },
   {

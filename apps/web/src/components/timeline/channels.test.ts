@@ -39,6 +39,7 @@ describe("presets", () => {
     expect(survival.preset).toBe("survival");
     expect(visibleChannels(survival)).toEqual([
       "damage-windows",
+      "healer-cooldowns",
       "raid-defensives",
       "externals",
       "deaths",
@@ -200,6 +201,42 @@ describe("storage format", () => {
       damageSourcesOpen: true,
     });
     expect(parseSettings(raw)).toEqual({ ...DEFAULT_SETTINGS, mechanicsOpen: false, damageSourcesOpen: true });
+  });
+});
+
+describe("layouts saved before the Healer cooldowns channel", () => {
+  // Exactly what the browser stored then, one per preset.
+  const SAVED = {
+    mechanics:
+      '{"v":1,"preset":"mechanics","enabled":["mechanics","deaths","taken-vs-healing","dispels"],"order":["mechanics","deaths","taken-vs-healing","dispels","damage-windows","raid-defensives","externals","burn-windows","raid-buffs","offensives","utility","damage-done"],"mechanicsOpen":true,"damageSourcesOpen":false,"labelWidth":150}',
+    survival:
+      '{"v":1,"preset":"survival","enabled":["damage-windows","raid-defensives","externals","deaths","taken-vs-healing","dispels","mechanics"],"order":["damage-windows","raid-defensives","externals","deaths","taken-vs-healing","dispels","mechanics","burn-windows","raid-buffs","offensives","utility","damage-done"],"mechanicsOpen":false,"damageSourcesOpen":false,"labelWidth":150}',
+    damage:
+      '{"v":1,"preset":"damage","enabled":["burn-windows","raid-buffs","offensives","deaths"],"order":["burn-windows","raid-buffs","offensives","deaths","mechanics","taken-vs-healing","dispels","damage-windows","raid-defensives","externals","utility","damage-done"],"mechanicsOpen":false,"damageSourcesOpen":false,"labelWidth":150}',
+    everything:
+      '{"v":1,"preset":"everything","enabled":["mechanics","deaths","taken-vs-healing","dispels","damage-windows","raid-defensives","externals","burn-windows","raid-buffs","offensives","utility"],"order":["mechanics","deaths","taken-vs-healing","dispels","damage-windows","raid-defensives","externals","burn-windows","raid-buffs","offensives","utility","damage-done"],"mechanicsOpen":false,"damageSourcesOpen":false,"labelWidth":150}',
+    custom:
+      '{"v":1,"preset":"custom","enabled":["damage-windows","raid-defensives","deaths","taken-vs-healing","dispels","mechanics","utility"],"order":["deaths","damage-windows","raid-defensives","externals","taken-vs-healing","dispels","mechanics","burn-windows","raid-buffs","offensives","utility","damage-done"],"mechanicsOpen":false,"damageSourcesOpen":true,"labelWidth":210}',
+  };
+
+  it.each(["mechanics", "survival", "damage", "everything"] as const)("%s loads as the preset is now", (preset) => {
+    const settings = parseSettings(SAVED[preset]);
+    expect(settings).toEqual(presetSettings(preset));
+    expect(settings.enabled.includes("healer-cooldowns")).toBe(preset === "survival" || preset === "everything");
+  });
+
+  it("Custom keeps its rows, order, folds and width, with the new channel off after Damage windows", () => {
+    const before = JSON.parse(SAVED.custom);
+    const settings = parseSettings(SAVED.custom);
+    expect(settings).toEqual({
+      preset: "custom",
+      enabled: before.enabled,
+      order: before.order.toSpliced(2, 0, "healer-cooldowns"),
+      mechanicsOpen: false,
+      damageSourcesOpen: true,
+      labelWidth: 210,
+    });
+    expect(visibleChannels(settings)).toEqual(before.order.filter((id: string) => before.enabled.includes(id)));
   });
 });
 

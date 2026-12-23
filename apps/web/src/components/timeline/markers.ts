@@ -7,7 +7,8 @@
 // Every marker belongs to one channel (channels.ts; `channelOf`): mechanics (a marker per cluster and per failure
 // outside clusters, `loose`; the channel draws the failing ones, mechanics-channel.ts lays it out), deaths (stacked
 // into rows where they crowd), damage windows and burn windows (spans, packed into rows), raid defensives (defensive,
-// `target: raid`), externals (defensive, `target: external`, and battle rezzes), raid buffs & Power Infusion
+// `target: raid`; while the Healer cooldowns channel is on, those by known healers move to its lanes, healer-lanes.ts),
+// externals (defensive, `target: external`, and battle rezzes), raid buffs & Power Infusion
 // (offensive casts with `target: raid`, also shaded across every row, and those with `target: external`), offensives
 // (every other offensive cast: a density strip, or one row per caster), utility (every other utility or defensive
 // cast) and dispels (each dispel, packed like a cast lane). Personals (defensive, `target: personal`) are no channel:
@@ -43,9 +44,10 @@ export type Lane = "mechanic" | "death" | "window" | "cooldown" | "burn" | "disp
 
 /**
  * Which kind of cast a cast is, from its file's category and target: `band` (raid-wide offensive, Bloodlust and its
- * kin), `buff` (offensive cast on another player, Power Infusion), and the rest by name.
+ * kin), `buff` (offensive cast on another player, Power Infusion), and the rest by name. `healer` is a `raid` cast in
+ * the Healer cooldowns lanes (healer-lanes.ts).
  */
-export type CastGroup = "band" | "buff" | "raid" | "external" | "rez" | "offensive" | "personal" | "utility";
+export type CastGroup = "band" | "buff" | "raid" | "healer" | "external" | "rez" | "offensive" | "personal" | "utility";
 
 /** Where a span's label sits: inside its block, after it, or before it where after would run past the pull's end. */
 export type LabelSide = "inside" | "after" | "before";
@@ -116,6 +118,8 @@ export interface CooldownMark extends MarkerBase {
   spellId: number;
   spell: string;
   caster: string;
+  /** The caster's role; null when nothing in the pull shows it. */
+  casterRole: "tank" | "healer" | "damage" | null;
   category: "defensive" | "offensive" | "utility";
   /** Whether the payload knew when the effect ended; without it `endMs` is `tMs` and the marker has no tail. */
   hasEnd: boolean;
@@ -239,6 +243,14 @@ export interface CastLane {
   hidden: number;
 }
 
+/** One healer's casts of one raid cooldown, in time order; each cast's `row` is its lane's index. */
+export interface HealerLane {
+  key: string;
+  caster: string;
+  spell: string;
+  marks: CooldownMark[];
+}
+
 export interface TimelineModel {
   /** Every marker in time order, drawn or not. */
   ordered: Marker[];
@@ -263,6 +275,8 @@ export interface TimelineModel {
   bands: CooldownMark[];
   /** The packed cast lanes, by channel. */
   lanes: Record<CastChannel, CastLane>;
+  /** The Healer cooldowns lanes; empty until `splitHealers` fills them. */
+  healers: HealerLane[];
   offensive: CooldownMark[];
   /** The casters with offensive casts, by name; an offensive cast's `row` is its caster's index here. */
   offensiveCasters: string[];
@@ -315,6 +329,7 @@ const CHANNEL_OF_GROUP: Record<CastGroup, MarkerChannel> = {
   band: "raid-buffs",
   buff: "raid-buffs",
   raid: "raid-defensives",
+  healer: "healer-cooldowns",
   external: "externals",
   rez: "externals",
   offensive: "offensives",
@@ -533,11 +548,11 @@ function packSpans(marks: Array<WindowMark | BurnMark>, durationMs: number, zoom
 }
 
 /**
- * The text drawn after a cast's icon: the spell for a personal (its row already names the player), the caster for a
- * raid defensive, and the caster and recipient for a cast on another player.
+ * The text drawn after a cast's icon: the spell for a personal or in a healer's lane (the row names the player), the
+ * caster for a raid defensive, and the caster and recipient for a cast on another player.
  */
 export function castText(c: Pick<CooldownMark, "group" | "caster" | "recipient" | "spell">): string {
-  if (c.group === "personal") return c.spell;
+  if (c.group === "personal" || c.group === "healer") return c.spell;
   const onOther = c.group === "external" || c.group === "rez" || c.group === "buff" || c.group === "utility";
   return onOther && c.recipient && c.recipient !== c.caster ? `${c.caster} → ${c.recipient}` : c.caster;
 }
@@ -608,6 +623,7 @@ function castMark(c: CastIn, group: CastGroup, useN: number, useOf: number): Coo
     spellId: c.spell_id,
     spell: c.spell,
     caster: c.caster,
+    casterRole: c.caster_role ?? null,
     category: c.category,
     recipient: c.recipient,
     reached,
@@ -635,7 +651,7 @@ export function fitLabels(marks: readonly CooldownMark[], durationMs: number, zo
 }
 
 /** Packs one cast lane (casts in time order) on icon, tail and label, up to `MAX_CAST_ROWS`; the rest are hidden. */
-function packLane(marks: CooldownMark[], durationMs: number, zoom = 1): CastLane {
+export function packLane(marks: CooldownMark[], durationMs: number, zoom = 1): CastLane {
   const gap = PACK_GAP_PX * msPerPx(durationMs, zoom);
   const rows = packRows(
     marks.map((m) => ({ start: m.tMs, end: castExtentEnd(m, durationMs, zoom) + gap })),
@@ -959,6 +975,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
     cooldowns,
     bands: cooldowns.filter((c) => c.group === "band"),
     lanes,
+    healers: [],
     offensive,
     offensiveCasters,
     density: offensiveDensity(offensive, durationMs),
@@ -1113,7 +1130,9 @@ export function windowOfDeath(windows: readonly WindowMark[], d: DeathMark): Win
 export function castsForWindow(model: TimelineModel, w: WindowMark): CooldownMark[] {
   const out = new Set(model.cooldowns.filter((c) => activeAt(c, w.tMs)));
   for (const spellId of w.defensiveActive) {
-    const latest = model.lanes["raid-defensives"].marks.filter((c) => c.spellId === spellId && c.tMs <= w.tMs).at(-1);
+    const latest = model.cooldowns
+      .filter((c) => (c.group === "raid" || c.group === "healer") && c.spellId === spellId && c.tMs <= w.tMs)
+      .at(-1);
     if (latest) out.add(latest);
   }
   return [...out];

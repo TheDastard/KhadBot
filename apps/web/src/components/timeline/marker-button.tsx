@@ -2,7 +2,7 @@
 //
 // What every marker button shares, whichever channel draws it: the props (`MarkerProps`: the marker, its top within
 // its row, the percentage scale, the shared actions), the roving tabindex, name, selection and handlers
-// (`useMarkerButton`), the rings, and the cast button used by every cast row (raid defensives, externals, raid buffs,
+// (`useMarkerButton`), the rings, and the cast button used by every cast row (raid defensives, healer cooldowns, externals, raid buffs,
 // utility, offensives per caster, personals): its spell's icon from `GET /v1/art/spells` (the initials without one, or
 // when it fails to load), a tail as long as the effect lasted, and a text after it when given.
 
@@ -75,6 +75,7 @@ const CAST_TONE: Record<CastGroup, { tail: string; icon: string }> = {
   band: { tail: "bg-acc/15", icon: "border-acc" },
   buff: { tail: "bg-acc/25", icon: "border-acc" },
   raid: { tail: "bg-info/25", icon: "border-info" },
+  healer: { tail: "bg-mut/25", icon: "border-mut" },
   external: { tail: "bg-q-epic/25", icon: "border-q-epic" },
   rez: { tail: "bg-ok/25", icon: "border-ok" },
   offensive: { tail: "bg-acc/25", icon: "border-acc" },

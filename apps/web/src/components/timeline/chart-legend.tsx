@@ -15,7 +15,9 @@ import type { ChannelId } from "./channels";
 
 export const Legend = memo(function Legend({ drawn }: { drawn: ReadonlySet<ChannelId> }) {
   const item = "inline-flex items-center gap-1.5";
-  const casts = drawn.has("raid-defensives") || drawn.has("externals") || drawn.has("utility") || drawn.has("raid-buffs");
+  const casts = (["healer-cooldowns", "raid-defensives", "externals", "utility", "raid-buffs"] as const).some((id) =>
+    drawn.has(id),
+  );
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-mut">
       {drawn.has("mechanics") && (

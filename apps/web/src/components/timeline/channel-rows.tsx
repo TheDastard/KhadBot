@@ -12,7 +12,8 @@
 //
 // The damage taken vs healing channel (`series`, channel-series.tsx) draws a plot rather than markers; its label reads
 // out both lines at the crosshair's second (`CrosshairSeriesLabel`, given the chart's crosshair store; the peak while
-// it is hidden). The Dispels channel (channel-dispels.tsx) is a packed cast lane. The Mechanics channel
+// it is hidden). The Dispels channel (channel-dispels.tsx) is a packed cast lane. Healer cooldowns (channel-healers.tsx) has a
+// lane per healer and spell; beside it the Raid defensives label says "Other". The Mechanics channel
 // (channel-mechanics.tsx) gets its layout and folds (`mechanicsView`, built by the chart from mechanics-channel.ts).
 
 "use client";
@@ -24,6 +25,7 @@ import { CHANNEL_BY_ID } from "./channels";
 import type { CrosshairStore } from "./crosshair-store";
 import { castChannel, type ChannelRow } from "./channel-layout";
 import { CastLaneMarkers, OffensiveLabel, OffensiveMarkers, moreText } from "./channel-casts";
+import { HealerLabels, HealerMarkers } from "./channel-healers";
 import { DeathsMarkers, type WipeToggle } from "./channel-deaths";
 import { DispelsLabel, DispelsMarkers } from "./channel-dispels";
 import { MechanicsLabel, MechanicsMarkers, type MechanicsView } from "./channel-mechanics";
@@ -58,6 +60,8 @@ export function ChannelMarkers(props: ChannelMarkersProps) {
       return <WindowsMarkers model={model} scale={scale} actions={actions} />;
     case "burns":
       return <BurnsMarkers model={model} scale={scale} actions={actions} />;
+    case "healers":
+      return <HealerMarkers lanes={model.healers} scale={scale} actions={actions} icons={icons} />;
     case "casts": {
       const lane = castChannel(row.id);
       return lane ? <CastLaneMarkers lane={model.lanes[lane]} scale={scale} actions={actions} icons={icons} /> : null;
@@ -103,12 +107,13 @@ export function ChannelLabel({
   if (row.kind === "series")
     return crosshair ? <CrosshairSeriesLabel model={model} crosshair={crosshair} /> : <SeriesLabel model={model} />;
   if (row.kind === "dispels") return <DispelsLabel model={model} />;
+  if (row.kind === "healers") return <HealerLabels lanes={model.healers} code={code} />;
   const lane = castChannel(row.id);
   const more = lane ? moreText(model.lanes[lane].hidden) : null;
   return (
     <span className="flex h-full min-w-0 flex-col justify-center text-xs">
       <span className={cn("truncate", STRONG.has(row.id) ? "font-medium text-ink" : "text-mut")}>
-        {CHANNEL_BY_ID[row.id].name}
+        {row.id === "raid-defensives" && model.healers.length ? "Other raid defensives" : CHANNEL_BY_ID[row.id].name}
       </span>
       {more ? (
         <span data-more={model.lanes[lane!].hidden} className="truncate text-[11px] text-mut">

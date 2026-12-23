@@ -106,6 +106,7 @@ import { MarkerLayer, RowBackgrounds, RowLabels } from "./chart-rows";
 import { ChartSvg, type Phase } from "./chart-svg";
 import { BrushBox, Crosshair, PlayheadLine } from "./crosshair";
 import { CrosshairStore, ViewStore } from "./crosshair-store";
+import { splitHealers } from "./healer-lanes";
 import { fitLabelWidth, LABEL_COL_VAR, LabelColumnHandle } from "./label-column";
 import { MarkerList } from "./marker-list";
 import { DIM_UNLINKED } from "./marker-store";
@@ -199,12 +200,17 @@ function TimelineChart(props: TimelineChartProps) {
   );
   const fitLabels = useCallback(() => fitLabelWidth(labelGridRef.current, labelWidth), [labelWidth]);
   const channels = useMemo(() => visibleChannels(settings), [settings]);
-  const notes = useMemo(() => channelNotes(baseModel), [baseModel]);
+  // On, healers' raid casts leave Raid defensives for lanes of their own (healer-lanes.ts).
+  const healersOn = channels.includes("healer-cooldowns");
+  const notes = useMemo(() => channelNotes(baseModel, healersOn), [baseModel, healersOn]);
   // The axis zoom: the track is `axisZoom` times its box. The markers' layout follows a moment later (`layoutZoom`).
   const [opening] = useState(() => (props.openOn && followMs === null ? visitView(props.openOn, durationMs) : null));
   const [axisZoom, setAxisZoom] = useState(opening?.zoom ?? 1);
   const layoutZoom = useDeferredValue(axisZoom);
-  const zoomed = useMemo(() => zoomModel(baseModel, durationMs, layoutZoom), [baseModel, durationMs, layoutZoom]);
+  const zoomed = useMemo(() => {
+    const laidOut = zoomModel(baseModel, durationMs, layoutZoom);
+    return healersOn ? splitHealers(laidOut, durationMs, layoutZoom) : laidOut;
+  }, [baseModel, durationMs, layoutZoom, healersOn]);
   const { mechanicsOpen, damageSourcesOpen } = settings;
   const mechLayout = useMemo(
     () =>

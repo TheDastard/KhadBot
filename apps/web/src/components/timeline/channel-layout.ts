@@ -7,13 +7,14 @@
 //
 // Heights by channel kind (`ChannelKind`): mechanics, its layout's (mechanics-channel.ts: the strip, and open, a row
 // per failing and dispel mechanic, the clean line and the damage sources); deaths, one tall row or a short row per
-// stacked row; windows and burns, a row per packed row of spans; casts, a row per packed row (at most
-// `MAX_CAST_ROWS`); strip, the density strip or one row per caster; series, one row with a `SERIES_PLOT` px plot
+// stacked row; windows and burns, a row per packed row of spans; healers, a row per healer and spell; casts, a row per
+// packed row (at most `MAX_CAST_ROWS`); strip, the density strip or one row per caster; series, one row with a `SERIES_PLOT` px plot
 // (shown only when some second has damage taken or healing); dispels, a row per packed row like a cast lane. `pending`
 // (damage done) is locked: a later channel gives its kind a height here and a component in channel-rows.tsx.
 
 import { CHANNEL_BY_ID, type ChannelId, type ChannelKind } from "./channels";
 import type { ChannelNotes } from "./channels-menu";
+import { isHealerCast } from "./healer-lanes";
 import { countText, type CastChannel, type TimelineModel } from "./markers";
 import { H_MECH_STRIP, type MechanicsLayout } from "./mechanics-channel";
 import { seriesHasData } from "./series";
@@ -81,6 +82,8 @@ export function channelPresent(id: ChannelId, model: TimelineModel): boolean {
       return model.windows.length > 0;
     case "burns":
       return model.burns.length > 0;
+    case "healers":
+      return model.cooldowns.some(isHealerCast);
     case "casts": {
       const lane = castChannel(id);
       return !!lane && model.lanes[lane].marks.length > 0;
@@ -105,6 +108,8 @@ export function channelHeight(id: ChannelId, model: TimelineModel, view: LayoutV
       return packedHeight(model.windowRows, H_SPAN_ROW, SPAN_PAD);
     case "burns":
       return packedHeight(model.burnRows, H_SPAN_ROW, SPAN_PAD);
+    case "healers":
+      return packedHeight(model.healers.length, H_CAST_ROW, CAST_PAD);
     case "casts":
       return packedHeight(model.lanes[castChannel(id)!].rows, H_CAST_ROW, CAST_PAD);
     case "strip":
@@ -167,15 +172,22 @@ export function layoutChannels(
 
 export const NOT_IN_PULL = "Not in this pull";
 
-/** The Channels menu's one-line note per channel for this pull: counts, or "Not in this pull". */
-export function channelNotes(model: TimelineModel): ChannelNotes {
+/** The Healer cooldowns channel's note when no raid cast is known to be a healer's; Raid defensives has them all. */
+export const NO_KNOWN_HEALERS = "No cast known to be a healer's";
+
+/**
+ * The Channels menu's one-line note per channel for this pull: counts, or "Not in this pull". `healersOn`: the Healer
+ * cooldowns channel is on, so Raid defensives draws only the casts it leaves.
+ */
+export function channelNotes(model: TimelineModel, healersOn = false): ChannelNotes {
   const notes: ChannelNotes = {};
   const casts = (n: number) => countText(n, "cast");
+  const healers = model.cooldowns.filter(isHealerCast);
   for (const channel of Object.values(CHANNEL_BY_ID)) {
     const id = channel.id as ChannelId;
     if (channel.locked) continue;
     if (!channelPresent(id, model)) {
-      notes[id] = NOT_IN_PULL;
+      notes[id] = id === "healer-cooldowns" && channelPresent("raid-defensives", model) ? NO_KNOWN_HEALERS : NOT_IN_PULL;
       continue;
     }
     switch (channel.kind) {
@@ -200,9 +212,16 @@ export function channelNotes(model: TimelineModel): ChannelNotes {
         notes[id] = `${countText(model.burns.length, "window")} · ${held} with holds`;
         break;
       }
-      case "casts":
-        notes[id] = casts(model.lanes[castChannel(id)!].marks.length);
+      case "healers":
+        notes[id] = `${casts(healers.length)} by ${countText(new Set(healers.map((c) => c.caster)).size, "healer")}`;
         break;
+      case "casts": {
+        const n = model.lanes[castChannel(id)!].marks.length;
+        if (id !== "raid-defensives" || !healersOn) notes[id] = casts(n);
+        else if (n > healers.length) notes[id] = `${casts(n - healers.length)}, not known to be healers'`;
+        else notes[id] = "Every cast is a healer's";
+        break;
+      }
       case "strip":
         notes[id] = `${casts(model.offensive.length)} by ${countText(model.offensiveCasters.length, "player")}`;
         break;
