@@ -91,6 +91,19 @@ def test_a_cast_of_their_own_shows_a_player_alive_again():
     assert [s.alive for s in seconds(pull(rows, players=[1], duration_ms=2_999))] == [0, 0, 1]
 
 
+def test_the_living_players_average_leaves_out_the_dead():
+    rows = [hit(100, 1, 80), hit(100, 2, 50), {"t_ms": 1_200, "type": "death", "target_id": 2}]
+    rows += [{"t_ms": 2_200, "type": "death", "target_id": 1}]
+    a = pull(rows, players=[1, 2], duration_ms=2_999)
+    assert [(s.avg_pct, s.living_pct) for s in seconds(a)] == [(65.0, 65.0), (40.0, 80.0), (0.0, None)]
+
+
+def test_when_a_player_was_next_seen_alive():
+    lives = Lives({1: [1_000, 5_000]}, {1: [900, 1_000, 3_000, 4_000]})
+    assert [lives.back_at(1, t) for t in (1_000, 5_000)] == [3_000, None]
+    assert lives.back_at(2, 1_000) is None
+
+
 def test_a_death_at_the_pulls_start_counts_as_zero_from_the_first_second():
     a = pull([{"t_ms": 0, "type": "death", "target_id": 2}, hit(10, 1, 90)], players=[1, 2], duration_ms=1_999)
     assert [(s.avg_pct, s.alive) for s in seconds(a)] == [(45.0, 1)] * 2

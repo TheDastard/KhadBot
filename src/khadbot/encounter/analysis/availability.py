@@ -245,6 +245,12 @@ class Lives:
         j = bisect_right(again, died)
         return j < len(again) and again[j] < t
 
+    def back_at(self, player: int, died: int) -> int | None:
+        """When the player was next seen alive after a death at ``died``; None if they never were."""
+        again = self._alive_again.get(player, [])
+        i = bisect_right(again, died)
+        return again[i] if i < len(again) else None
+
     def deaths_of(self, player: int) -> list[int]:
         return self._deaths.get(player, [])
 

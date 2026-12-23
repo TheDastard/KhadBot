@@ -27,7 +27,9 @@ import orjson
 import polars as pl
 
 from khadbot.encounter.analysis.mechanics import mechanic_clusters, unclustered_failures
+from khadbot.encounter.analysis.pull_facts import pull_facts
 from khadbot.encounter.annotate import type_is
+from khadbot.encounter.config_files import FriendlyDamageRegistry, load_friendly_damage
 from khadbot.encounter.digest import PullRecords, build_pull_records
 from khadbot.encounter.records_store import StoredRecords
 from khadbot.encounter.spec_roles import load_spec_roles
@@ -41,6 +43,7 @@ from helpers.encounter.example_night import (  # noqa: E402
     CLUSTER_FIELDS,
     EXAMPLE_NIGHT_CODE,
     EXAMPLE_NIGHT_DIR,
+    NightFacts,
     NightFailure,
     NightHealth,
     NightLife,
@@ -175,6 +178,46 @@ def occurrences(r: PullRecords) -> list[NightOccurrences]:
 
 
 # ---------------------------------------------------------------------------
+# What the wipe rule reads
+# ---------------------------------------------------------------------------
+
+
+def cause_facts(r: PullRecords, friendly: FriendlyDamageRegistry) -> NightFacts:
+    """The part of ``pull_facts`` that only the events hold. Without positions, so no death is off the platform."""
+    f = pull_facts(r, friendly)
+    if f.boss_gains:
+        raise SystemExit(f"{r.pull.pull_key} has bosses gaining {sorted(f.boss_gains)}, which NightFacts leaves out")
+    used = {
+        *(k for d in f.deaths for k in (d.killer, *d.fatal, *d.last)),
+        *(x.source for x in (*f.failures, *f.windows)),
+        *(k for x in f.stretches for k in x),
+    }
+    return NightFacts(
+        tanks=sorted(f.tanks),
+        sources=[
+            (s.key, s.name, s.mechanic_id, s.window_id, list(s.ability_ids))
+            for s in f.sources.values()
+            if s.key in used
+        ],
+        window_sources={w.window_id: w.source for w in f.windows},
+        deaths=[(d.killer, dict(d.fatal), dict(d.last), d.unexplained) for d in f.deaths],
+        failures=[
+            (
+                x.source,
+                x.t_ms,
+                [int(ref.rsplit(":", 1)[1]) for ref in x.refs],
+                sorted(x.blamed),
+                x.raid,
+                sorted(x.hit),
+                round(x.mean_pct, 1),
+            )
+            for x in f.failures
+        ],  # fmt: skip
+        stretches=[{k: round(v, 2) for k, v in sorted(x.items())} for x in f.stretches],
+    )
+
+
+# ---------------------------------------------------------------------------
 # Build
 # ---------------------------------------------------------------------------
 
@@ -194,6 +237,7 @@ def build(data_dir: Path) -> list[NightPull]:
     healing = [healing_on_others(r) for r in night]
     tanks = top_shares(sum((boss_swings(r) for r in night), Counter()))
     healers = top_shares(sum(healing, Counter()))
+    friendly = load_friendly_damage()
     out = []
     for r, healed in zip(night, healing, strict=True):
         builds = store.builds(r.pull.pull_key) or []
@@ -208,6 +252,7 @@ def build(data_dir: Path) -> list[NightPull]:
                 failures=[NightFailure(**f._asdict()) for f in unclustered_failures(r.annotated, r.actors)],
                 lives=lives(r),
                 health=health(r),
+                cause_facts=cause_facts(r, friendly),
             )
         )
     return out

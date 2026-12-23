@@ -13,9 +13,16 @@ from functools import cache
 from pathlib import Path
 from typing import Literal
 
+import polars as pl
 from pydantic import BaseModel, ConfigDict
 
-from khadbot.encounter.models import MechanicCluster, Pull, make_ref
+from khadbot.encounter.analysis.availability import Lives
+from khadbot.encounter.analysis.health import raid_seconds
+from khadbot.encounter.analysis.pull_facts import Death, Failure, PullFacts, Source, window_of
+from khadbot.encounter.annotate import Annotated
+from khadbot.encounter.config_files import EncounterFile, load_encounter_view
+from khadbot.encounter.digest import PullRecords
+from khadbot.encounter.models import Actor, MechanicCluster, Pull, make_ref
 from khadbot.encounter.records_store import StoredRecords
 
 EXAMPLE_NIGHT_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "encounter" / "example_night"
@@ -77,6 +84,23 @@ class NightOccurrences(_Model):
     rows: list[tuple[int, int, int, int, str | None, int, int, int, int, list[str]]]
 
 
+class NightFacts(_Model):
+    """
+    What ``analysis.pull_facts`` read from the events, where the rest of the pull doesn't hold it: ``NightPull.facts``
+    puts the whole together again. Each death's and each stretch's figures are percent of full health by source key.
+    """
+
+    tanks: list[int]
+    sources: list[tuple[str, str, str | None, str | None, list[int]]]  # ``Source``'s fields
+    window_sources: dict[str, str]  # by window ID
+    # Per death, in the records' order: killer, health lost in the last ten and three seconds, and whether no hit
+    # explains it.
+    deaths: list[tuple[str | None, dict[str, float], dict[str, float], bool]]
+    # Source, time, the failure rows' ``seq``s, players charged, whether the raid is, players hit, mean damage.
+    failures: list[tuple[str, int, list[int], list[int], bool, list[int], float]]
+    stretches: list[dict[str, float]]
+
+
 class NightPull(_Model):
     pull: Pull
     players: list[NightPlayer]
@@ -85,6 +109,7 @@ class NightPull(_Model):
     failures: list[NightFailure]
     lives: list[NightLife]
     health: list[NightHealth]
+    cause_facts: NightFacts
 
     def clusters(self, mechanic_id: str) -> list[MechanicCluster]:
         """One mechanic's clusters, as ``analysis.mechanics.mechanic_clusters`` returned them."""
@@ -96,6 +121,73 @@ class NightPull(_Model):
             )
             for cluster, seq, *rest in found
         ]
+
+    def facts(self) -> PullFacts:
+        """What the wipe rule reads, as ``pull_facts`` gathers it without positions."""
+        found, key = self.cause_facts, self.pull.pull_key
+        enc = self._encounter()
+        back = [min((t for t in (x.resurrected_ms, x.acted_ms) if t is not None), default=None) for x in self.lives]
+        again: dict[int, list[int]] = {}
+        died: dict[int, list[int]] = {}
+        for x, t in zip(self.lives, back, strict=True):
+            died.setdefault(x.actor_id, []).append(x.died_ms)
+            again.setdefault(x.actor_id, []).extend([t] if t is not None else [])
+        return PullFacts(
+            duration_ms=self.pull.duration_ms,
+            players=tuple(self.pull.friendly_player_ids),
+            tanks=frozenset(found.tanks),
+            deaths=tuple(
+                Death(d.ref, d.t_ms, d.actor_id, d.name, killer, fatal, last, unexplained, back_ms=t)
+                for d, (killer, fatal, last, unexplained), t in zip(
+                    self.records.deaths, found.deaths, back, strict=True
+                )
+            ),
+            seconds=tuple(raid_seconds({h.actor_id: h.low_pct for h in self.health}, Lives(died, again))),
+            stretches=tuple(found.stretches),
+            failures=tuple(
+                Failure(
+                    source, t, tuple(make_ref(key, "event", s) for s in seqs), frozenset(who), raid, frozenset(hit), pct
+                )
+                for source, t, seqs, who, raid, hit, pct in found.failures
+            ),
+            windows=tuple(window_of(found.window_sources[w.window_id], w) for w in self.records.windows),
+            mechanics={m.id: m for m in enc.mechanics} if enc else {},
+            sources={k: Source(k, name, m, w, tuple(ids)) for k, name, m, w, ids in found.sources},
+        )
+
+    def pull_records(self) -> PullRecords:
+        """The pull's records. Its events aren't here, so reading ``annotated.frame`` raises."""
+
+        def no_events() -> pl.DataFrame:
+            raise AssertionError(f"the example night holds no events for {self.pull.pull_key}")
+
+        r = self.records
+        return PullRecords(
+            pull=self.pull,
+            annotated=Annotated.lazy(self.pull, no_events, [], None, ""),
+            enc=self._encounter(),
+            actors=[
+                Actor(
+                    actor_id=p.actor_id,
+                    name=p.name,
+                    kind="player",
+                    wcl_type="Player",
+                    sub_type=p.class_name,
+                    owner_id=None,
+                    game_id=None,
+                )
+                for p in self.players
+            ],
+            abilities={},
+            deaths=r.deaths,
+            mechanics=r.mechanics,
+            cooldowns=r.cooldowns,
+            windows=r.windows,
+            digest=r.digest,
+        )
+
+    def _encounter(self) -> EncounterFile | None:
+        return load_encounter_view(self.pull.encounter_id, self.pull.difficulty)
 
 
 # ---------------------------------------------------------------------------

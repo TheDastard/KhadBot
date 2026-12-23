@@ -57,15 +57,16 @@ def second_lows(readings: pl.DataFrame, players: Sequence[int], duration_ms: int
 
 @dataclass(frozen=True)
 class RaidSecond:
-    avg_pct: float | None  # None when no player's health is known
+    avg_pct: float | None  # the dead as 0; None when no player's health is known
     alive: int
+    living_pct: float | None = None  # the same without the dead; None when no living player's health is known
 
 
 def raid_seconds(lows: dict[int, list[float | None]], lives: Lives) -> list[RaidSecond]:
     """
     The raid in each second of ``lows`` (``second_lows``). A player is alive in a second when they are alive at its
     end. A dead player counts as 0 in the average. A living player with no reading in the second keeps their last one,
-    however old, unless they died since; with none yet, they are left out of the average (still counted alive).
+    however old, unless they died since; with none yet, they are left out of the averages (still counted alive).
     """
     seconds = max((len(v) for v in lows.values()), default=0)
     last: dict[int, float] = {}
@@ -83,7 +84,8 @@ def raid_seconds(lows: dict[int, list[float | None]], lives: Lives) -> list[Raid
             if player in last:
                 total += last[player]
                 known += 1
-        out.append(RaidSecond(round(total / known, 1) if known else None, alive))
+        average = round(total / known, 1) if known else None
+        out.append(RaidSecond(average, alive, round(total / len(last), 1) if last else None))
     return out
 
 

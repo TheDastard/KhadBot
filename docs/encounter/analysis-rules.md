@@ -1,8 +1,8 @@
 # Encounter analysis rules
 
 How annotation and analysis read a pull: what the encounter file declares, what counts as a hit, a failure and an
-anomaly, who a failure is charged to, how aggro and positions feed that, when a cooldown counts as ready and how player health is read. The stages around them are in
-`pipeline.md`; what the recorded nights showed is in `recorded-nights.md`.
+anomaly, who a failure is charged to, how aggro and positions feed that, when a cooldown counts as ready, how
+player health is read and what ended a pull. The stages around them are in `pipeline.md`; what the recorded nights showed is in `recorded-nights.md`.
 
 ## Encounter files
 
@@ -181,6 +181,65 @@ nothing is filled in between readings. `GET /v1/reports/{code}/pulls/{fight}/hea
   at the death; one dead throughout is at 0 with no time. With no reading in it, their last one before it since any
   death, whose time is then earlier than the window.
 - **One player's readings** in such a window are every row, unreduced.
+
+## What ended a pull
+
+`encounter/analysis/pull_cause.py` names what a wipe's collapse began with, or says why it can't. It reads
+`pull_facts.py` (deaths, damage by source, failures, windows, enrages) and keeps every number in one frozen
+`CauseLimits` (`cause_limits.py`), an argument with defaults. It is computed for each request beside the records: it is
+in no record, hash or cached review.
+
+The idea: take the players whose deaths lost the pull, count the health each lost in their last ten seconds by source,
+and leave out what the same sources do to everyone all fight long. A failed mechanic counts for more than damage that
+was always coming.
+
+- **A source** is a mechanic, a damage window or an ability neither names. Abilities with one name are one source, and
+  an ability named like a mechanic or window belongs to it. The friendly-damage registry's abilities and Falling are
+  none. Melee and mechanics of `low` severity are weighed but never named.
+- **Health lost** is in percent of the player's full health, which the log doesn't give: it is the median, over their
+  hits, of the damage over how far their health fell.
+- **Lost** means half the raid was dead at once: a player brought back is alive again, so one who died twice counts
+  once. Later deaths count only if they came with that point.
+- **The collapse** is the biggest run of deaths no more than 15 s apart that a hit explains. When none holds a quarter
+  of the raid, the deaths added up one by one (`spread`).
+- **A death no hit explains** had a health reading well above what the hits since then took, and no overkill.
+- **Tanks** come from stored builds, else from who took a tenth of the bosses' melee swings in the pull.
+
+It asks, in order, and the first answer stands:
+
+| Step | Answer |
+|---|---|
+| Under 30 s and half the raid lived | none: `short` |
+| Most of the deaths were off the platform, each just after the living were moved as one faster than players run | `off` |
+| The last deaths have no hit to explain them, and too few others do | none: `called` |
+| Too few died to lose it | none: `stopped` |
+| A boss gained its enrage before the deaths, or the enrage did half the killing | `enrage` |
+| A tank died, then melee hits did much of the killing, and the raid outright failed nothing that would be the cause | `tanks` |
+| One source did enough alone | `failed` (charged to no one), `mistakes` (charged to players), `window` (fewer raid cooldowns up than it needs), `heavy` (nobody failed it) or `spread` |
+| Two sources did enough together | `pair` |
+| The living were below 80% for 15 s before anyone died | `healing` |
+| Otherwise | none: `mixed` |
+
+- **Stated or `Probably`.** One source is stated from a score of 0.5: half its share of the damage and half its share
+  of the killing blows, times 1.5 when it was failed. Enrages and pushes are always stated; the rest never are.
+- **A short pull lost all the same** can only be an enrage, a failed mechanic or a dead tank: in the opening seconds,
+  damage nobody failed kills only a raid that wasn't fighting.
+- **Off the platform** is judged against where the living stood in the pull, never a boss's floor plan: a player last
+  seen where the living hardly ever were. That alone doesn't tell a push from a jump after a called wipe. The living
+  being moved together at 10 yards a second or more does: on the stored pulls only Sszorak's winds do it (up to 11),
+  and the most elsewhere is 6.9. Without positions such a pull reads as `called`.
+- **An enrage** is an `unavoidable` mechanic of `high` severity with an `enemy_aura_applied` rule, and only
+  a gain that rule counts. Two bosses' files give theirs no rule, so an ID with `enrage` or `berserk` in it counts too.
+- **A damage window** needs `expected_defensive_cooldowns` raid cooldowns up at its first hit (one, or two on some).
+  With fewer, one of two included, it can be the `window` cause.
+
+How often it is right:
+
+- **Blind.** The rule as first written was tested on 60 wipes set aside and read without sight of its answers. It named
+  52: 47 right, 3 a contributing cause, 2 wrong. The later changes (short pulls, off the platform, half the raid dead
+  at once, how damage windows and enrages are read) weren't part of that test.
+- **Fitting.** On the 139 wipes the limits were set on, as the rule is now, it names 112: 99 right, 11 half right (one
+  of two causes, or a later one) and 2 wrong.
 
 ## Phases and anomalies
 
