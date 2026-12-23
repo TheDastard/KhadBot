@@ -241,6 +241,26 @@ How often it is right:
 - **Fitting.** On the 139 wipes the limits were set on, as the rule is now, it names 112: 99 right, 11 half right (one
   of two causes, or a later one) and 2 wrong.
 
+### How it is told
+
+`encounter/analysis/pull_story.py` words the answer; `GET /v1/reports/{code}/pulls/{fight}/story` serves it.
+
+- **A sentence is parts and refs**, never a bare string: each name, time, count and health figure is a part with its
+  ID, time or value, and the sentence carries the refs of the records it rests on. One with neither a ref nor a health
+  or alive figure can't be built.
+- **Times** to a tenth are a record's own; a time to the second is a health reading's.
+- **A wipe** gets a verdict, at most five steps and at most three things to do. A mechanic's comes from its `fix` line
+  or its rule's default; an uncovered damage window's from which raid cooldowns were up. A cooldown the log can't say
+  was back is asked about (`check`), never stated. When deaths added up, the cause's step is at its failure or hit.
+- **A damage window short of raid cooldowns** is told by what was up: "no raid cooldown up" only when none was, else
+  "with only Rewind up; it needs 2".
+- **An enrage** quotes the first sentence of its mechanic's description for what brings it on. The log can't choose
+  between several ways to let one happen, so none is chosen.
+- **A kill** gets its closest calls (the living raid under 40%, or three deaths together) and what to clean up.
+- **With no encounter file** it names abilities, claims no failure and suggests nothing.
+- **Players** are named only where a failure is charged to them or they died, never in what to do.
+- What it leaves out or cuts short is counted ("and 4 more"). `StoryLimits` holds how much is told.
+
 ## Phases and anomalies
 
 - `GET_REPORT_META` requests `report.phases`, and each `Pull` carries its encounter's `wcl_phases` (id, name,

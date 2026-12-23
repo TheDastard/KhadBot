@@ -239,6 +239,13 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Damage done row** (the Damage done channel, locked in the Channels menu as "Needs a new WCL fetch"): the fetch
   exists (damage taken by NPCs, `docs/wcl/report-data.md`); it needs per-second damage done in the timeline payload,
   a row of its own beside damage taken vs healing, and the channel unlocked.
+- **What ended a pull, where the encounter files say too little** ([rule](encounter/analysis-rules.md#what-ended-a-pull)).
+  - No field says a mechanic is meant to happen in a phase, so its damage there can be named as the cause: Sszorak's
+    Viscous Cyst has to be popped in the Howling Maelstrom intermission. Its failure rule can be limited to phases, its
+    weight can't. A field such as `not_a_cause: {phases: [...]}`, outside `encfile_hash`, would do it.
+  - No field says a phase or mechanic pushes players, so a push shows only in how fast the raid moved, and the story
+    can't say what to do about it.
+  - Ula'tek's and Forgewatcher Eccutus's enrages have no failure rule, so they are found by `enrage` in their IDs.
 - **Focusing the timeline on one player**: no way to draw only one player's mechanics, deaths, dispels and casts;
   the personal rows follow a selected death only.
 - **Timeline on touch**: panning is native scrolling and the brush (`?t`) is mouse and pen only, since the chart
