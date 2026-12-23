@@ -12,18 +12,22 @@ from typing import get_args
 
 import orjson
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 from helpers.api.apps import build_app
+from helpers.api.datasets import build_synth
 from helpers.encounter.real_fixtures import WCL_FIXTURES
 
 from khadbot.api.names import cooldowns_response, failure_summary, short_phase_name
 from khadbot.api.schemas import PlayerClass
 from khadbot.encounter.config_files import (
+    WCL_DIFFICULTY,
     FailureRule,
     load_all_encounters,
     load_cooldowns,
     load_encounter_view,
 )
+from khadbot.encounter.fix_lines import default_fix, fix_line
 
 ULATEK, HEROIC = 3492, 4
 KITHIX, NORMAL = 3513, 3  # Kith'ix's file covers Heroic and Mythic only
@@ -45,6 +49,11 @@ def _registries(ds):
 # ---------------------------------------------------------------------------
 
 
+def _fix(mechanic) -> dict | None:
+    line = fix_line(mechanic)
+    return {"text": line[0], "authored": line[1]} if line else None
+
+
 def _info(enc) -> dict:
     if enc is None:
         return {}
@@ -55,6 +64,7 @@ def _info(enc) -> dict:
             "kind": x.kind,
             "severity": x.severity,
             "failure_summary": failure_summary(x.failure),
+            "fix": _fix(x),
         }
         for x in enc.mechanics
     }
@@ -124,6 +134,27 @@ def test_names_for_ulatek_heroic(real_dataset):
         info = body["mechanic_info"][x.id]
         assert info["icon_ability_id"] in info["ability_ids"]
         assert (info["failure_summary"] is None) == (x.failure is None)
+
+
+def test_names_serve_an_authored_fix_line_and_the_default_without_one(tmp_path):
+    ds = build_synth(tmp_path)  # its own copy: this test edits the encounter file
+    path = next(ds.enc_root.rglob("*.yaml"))
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    ruled = [m for m in data["mechanics"] if m.get("failure")]
+    ruled[0]["fix"] = "Move out early."
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    difficulty = next(c for c, name in WCL_DIFFICULTY.items() if name in ruled[0]["difficulties"])
+    enc = load_encounter_view(data["encounter_id"], difficulty, ds.enc_root)
+    assert enc is not None
+
+    url = f"/v1/encounters/{data['encounter_id']}/names?difficulty={difficulty}"
+    lines = {i: info["fix"] for i, info in ds.client.get(url).json()["mechanic_info"].items()}
+
+    assert lines[ruled[0]["id"]] == {"text": "Move out early.", "authored": True}
+    for m in enc.mechanics:
+        if m.id != ruled[0]["id"]:
+            expected = {"text": default_fix(m.name, m.failure), "authored": False} if m.failure else None
+            assert lines[m.id] == expected, m.id
 
 
 def test_a_difficulty_without_an_encounter_file_is_an_empty_lookup(real_dataset):

@@ -34,6 +34,7 @@ const names = buildNames(
         kind: "avoidable",
         severity: "medium",
         failure_summary: "Every hit is a failure, charged to the player hit.",
+        fix: null,
       },
     },
     damage_windows: {},

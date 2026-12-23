@@ -720,6 +720,8 @@ class FailureRule(_Strict):
 
 
 MECHANIC_DESCRIPTION_MAX_CHARS = 300
+# One line on the pull summary's card and two on the replay's.
+MECHANIC_FIX_MAX_CHARS = 70
 
 
 class Mechanic(_Entry):
@@ -727,14 +729,16 @@ class Mechanic(_Entry):
     One mechanic. ``description`` says in plain text what the mechanic does and, when it has a ``failure`` rule, what
     a failure means (who failed and how). It is shown to people and to the analyst, so a mechanic with a failure rule
     requires one. ``icon_ability_id`` picks which of its ``ability_ids`` stands for it as an icon (``icon_id``: the
-    first ability ID when unset). ``verified`` is true only once a person has inspected the entry (IDs, rule,
-    threshold, blame and description) against the logs; the dashboard tags unverified mechanics. It is left out of
-    ``encfile_hash``, since analysis never reads it.
+    first ability ID when unset). ``fix`` says what to do differently on the next pull; without one a mechanic with
+    a ``failure`` rule gets its rule's default line (``fix_lines``). ``verified`` is true only once a person has
+    inspected the entry (IDs, rule, threshold, blame and description) against the logs; the dashboard tags unverified
+    mechanics. Neither ``fix`` nor ``verified`` is in ``encfile_hash``, since analysis never reads them.
     """
 
     id: str
     name: str
     description: str | None = Field(None, min_length=1, max_length=MECHANIC_DESCRIPTION_MAX_CHARS)
+    fix: str | None = Field(None, min_length=1, max_length=MECHANIC_FIX_MAX_CHARS)
     ability_ids: list[int] = Field(min_length=1)
     icon_ability_id: int | None = None
     kind: MechanicKind
@@ -760,6 +764,8 @@ class Mechanic(_Entry):
                 raise ValueError(
                     f"mechanic '{self.id}': 'description' must be one line of plain text with no surrounding spaces"
                 )
+        if self.fix is not None and (self.fix != self.fix.strip() or self.fix.splitlines() != [self.fix]):
+            raise ValueError(f"mechanic '{self.id}': 'fix' must be one line of plain text with no surrounding spaces")
         if self.icon_ability_id is not None and self.icon_ability_id not in self.ability_ids:
             raise ValueError(f"mechanic '{self.id}': 'icon_ability_id' must be one of its 'ability_ids'")
         return self
@@ -768,7 +774,7 @@ class Mechanic(_Entry):
     def _drop_unset_optionals(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         # Leaving an unset description, icon or cluster_per_source out keeps the content hash of mechanics without them.
         data: dict[str, Any] = handler(self)
-        for key in ("description", "icon_ability_id"):
+        for key in ("description", "fix", "icon_ability_id"):
             if data.get(key) is None:
                 data.pop(key, None)
         if not data.get("cluster_per_source"):
@@ -1312,12 +1318,13 @@ def _content_hash(model: BaseModel, exclude: dict[str, Any] | None = None) -> st
 
 def encfile_hash(enc: EncounterFile | None) -> str:
     """
-    The content hash of an encounter file or view. A mechanic's ``verified`` flag is left out: it records a person's
-    review, which analysis never reads, so flipping it keeps annotations, digests and findings cached.
+    The content hash of an encounter file or view. A mechanic's ``verified`` flag and ``fix`` line are left out: they
+    are for readers and analysis never reads them, so changing either keeps annotations, digests and findings
+    cached.
     """
     if enc is None:
         return "none"
-    return _content_hash(enc, exclude={"mechanics": {"__all__": {"verified"}}})
+    return _content_hash(enc, exclude={"mechanics": {"__all__": {"fix", "verified"}}})
 
 
 def cooldowns_hash(registry: CooldownRegistry) -> str:

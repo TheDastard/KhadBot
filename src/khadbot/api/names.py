@@ -4,7 +4,7 @@ api/names.py
 Lookups the pull page uses to show what records carry only as IDs:
 
 - ``GET /v1/encounters/{encounter_id}/names?difficulty=``: phase (with a short name), mechanic (with descriptions,
-  verified, abilities, icon ability and a plain-words failure summary) and damage-window names from the
+  verified, abilities, icon ability, a plain-words failure summary and the what-to-do line) and damage-window names from the
   encounter file's view for that difficulty. The digest stays as it is; the client joins on IDs. Encounter files
   are authored config, not report data, so the route needs no report access.
 - ``GET /v1/cooldowns``: every cooldown file entry by spell ID (name, the file's category, verified). It depends on no
@@ -30,6 +30,7 @@ from khadbot.api.schemas import (
     CooldownList,
     CooldownName,
     EncounterNames,
+    FixLine,
     MechanicInfo,
     PhaseName,
     Player,
@@ -46,6 +47,7 @@ from khadbot.encounter.config_files import (
     cooldowns_hash,
     load_encounter_view,
 )
+from khadbot.encounter.fix_lines import fix_line
 
 _CLASSES: frozenset[str] = frozenset(get_args(PlayerClass))
 
@@ -178,12 +180,14 @@ def _rule_words(rule: FailureRule) -> str:
 
 def mechanic_info(m: Mechanic) -> MechanicInfo:
     """The names route's facts about one mechanic beyond its name and description."""
+    line = fix_line(m)
     return MechanicInfo(
         ability_ids=m.ability_ids,
         icon_ability_id=m.icon_id,
         kind=m.kind,
         severity=m.severity,
         failure_summary=failure_summary(m.failure),
+        fix=FixLine(text=line[0], authored=line[1]) if line else None,
     )
 
 
@@ -196,8 +200,8 @@ def get_names(
     """
     Display names for the encounter's phase, mechanic and damage-window IDs at one difficulty; each phase also has a
     short name for tight spaces, each mechanic that has one its plain-text description, every mechanic whether a
-    person has verified it, and its abilities, icon ability, kind, severity and failure rule in plain words
-    (`mechanic_info`). An encounter or difficulty without an encounter file answers an empty lookup, not an
+    person has verified it, and its abilities, icon ability, kind, severity, failure rule in plain words and
+    what to do about it next pull (`mechanic_info`). An encounter or difficulty without an encounter file answers an empty lookup, not an
     error. Cooldown names are ``GET /v1/cooldowns``.
     """
     enc = load_encounter_view(encounter_id, difficulty, ctx.data.enc_root)

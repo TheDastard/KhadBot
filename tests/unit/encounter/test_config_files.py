@@ -28,6 +28,7 @@ from khadbot.encounter.config_files import (
     DEFAULT_DEFENSIVE_COOLDOWNS_PATH,
     DEFAULT_DISPEL_SPELLS_PATH,
     DEFAULT_FRIENDLY_DAMAGE_PATH,
+    MECHANIC_FIX_MAX_CHARS,
     EncounterFile,
     check_cooldown_ids,
     clear_config_cache,
@@ -973,6 +974,34 @@ class TestEncounterFile:
         assert reviewed.mechanics[0].verified is True
         assert encfile_hash(reviewed) == encfile_hash(unset)
         assert encfile_hash(reviewed.for_difficulty("heroic")) == encfile_hash(unset.for_difficulty("heroic"))
+
+    def test_fix_is_optional_and_stays_out_of_the_hash(self, enc_data):
+        enc_data["mechanics"][0].pop("fix", None)
+        unset = parse_encounter(enc_data)
+        assert unset.mechanics[0].fix is None
+        assert "fix" not in unset.mechanics[0].model_dump()
+        for text in ("Step out of the swirl.", "Stay out of every swirl."):
+            enc_data["mechanics"][0]["fix"] = text
+            fixed = parse_encounter(enc_data)
+            assert fixed.mechanics[0].fix == text
+            assert encfile_hash(fixed) == encfile_hash(unset)
+            difficulty = fixed.mechanics[0].difficulties[0]
+            view = fixed.for_difficulty(difficulty)
+            assert view.mechanics[0].fix == text
+            assert encfile_hash(view) == encfile_hash(unset.for_difficulty(difficulty))
+
+    def test_fix_has_a_length_limit(self, enc_data):
+        enc_data["mechanics"][0]["fix"] = "x" * MECHANIC_FIX_MAX_CHARS
+        assert parse_encounter(enc_data).mechanics[0].fix
+        enc_data["mechanics"][0]["fix"] += "x"
+        with pytest.raises(ConfigurationError, match="fix"):
+            parse_encounter(enc_data)
+
+    @pytest.mark.parametrize("text", ["", "Move.\nThen wait.", "Move.\n", "Move.\r", "Move.\u2028Wait.", " Move."])
+    def test_fix_must_be_one_line(self, enc_data, text):
+        enc_data["mechanics"][0]["fix"] = text
+        with pytest.raises(ConfigurationError, match="fix"):
+            parse_encounter(enc_data)
 
     def test_icon_ability_defaults_to_the_first_ability(self, enc_data):
         mech = parse_encounter(enc_data).mechanics[0]

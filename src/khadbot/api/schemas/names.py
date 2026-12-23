@@ -53,6 +53,15 @@ class PhaseName(BaseModel):
     short_name: str  # "Stage Three: Ula'tek's Ascension" -> "Stage Three"
 
 
+class FixLine(BaseModel):
+    """What to do about a mechanic on the next pull, in one line."""
+
+    text: str
+    authored: bool = Field(
+        description="Whether the encounter file says it; false for the default line of the mechanic's failure rule"
+    )
+
+
 class MechanicInfo(BaseModel):
     """What the pull page shows about a mechanic beside its name: its abilities, icon, kind, severity and rule."""
 
@@ -70,6 +79,9 @@ class MechanicInfo(BaseModel):
             "How the mechanic's failure rule counts failures and who they are charged to, in plain words built from "
             "the rule and its parameters; null for a mechanic without a failure rule"
         )
+    )
+    fix: FixLine | None = Field(
+        description="What to do next pull; null for a mechanic with neither an authored line nor a failure rule"
     )
 
 

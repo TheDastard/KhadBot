@@ -323,8 +323,8 @@ export interface paths {
          * Get Names
          * @description Display names for the encounter's phase, mechanic and damage-window IDs at one difficulty; each phase also has a
          *     short name for tight spaces, each mechanic that has one its plain-text description, every mechanic whether a
-         *     person has verified it, and its abilities, icon ability, kind, severity and failure rule in plain words
-         *     (`mechanic_info`). An encounter or difficulty without an encounter file answers an empty lookup, not an
+         *     person has verified it, and its abilities, icon ability, kind, severity, failure rule in plain words and
+         *     what to do about it next pull (`mechanic_info`). An encounter or difficulty without an encounter file answers an empty lookup, not an
          *     error. Cooldown names are ``GET /v1/cooldowns``.
          */
         get: operations["get_names_v1_encounters__encounter_id__names_get"];
@@ -1950,6 +1950,19 @@ export interface components {
             refs: string[];
         };
         /**
+         * FixLine
+         * @description What to do about a mechanic on the next pull, in one line.
+         */
+        FixLine: {
+            /**
+             * Authored
+             * @description Whether the encounter file says it; false for the default line of the mechanic's failure rule
+             */
+            authored: boolean;
+            /** Text */
+            text: string;
+        };
+        /**
          * FriendlyDamage
          * @description Damage players took from their own side: friendly-damage registry abilities (whatever the source) and any
          *     other friendly-source damage the encounter file doesn't name. None of it counts toward the unregistered share.
@@ -2470,6 +2483,8 @@ export interface components {
              * @description How the mechanic's failure rule counts failures and who they are charged to, in plain words built from the rule and its parameters; null for a mechanic without a failure rule
              */
             failure_summary: string | null;
+            /** @description What to do next pull; null for a mechanic with neither an authored line nor a failure rule */
+            fix: components["schemas"]["FixLine"] | null;
             /**
              * Icon Ability Id
              * @description The one of `ability_ids` that stands for the mechanic as an icon: the encounter file's `icon_ability_id`, else the first ability ID

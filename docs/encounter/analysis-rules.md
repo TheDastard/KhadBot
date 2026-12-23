@@ -29,6 +29,12 @@ anomaly, who a failure is charged to, how aggro and positions feed that, when a 
   files write it explicitly. It is left out of `encfile_hash`, so flipping it rebuilds no annotation, digest or
   finding; analysis and the analyst never read it. `GET /v1/encounters/{id}/names` serves it (`mechanic_verified`)
   and the dashboard tags unverified mechanics in the Mechanics section, the mechanic panel and the death panel.
+- **What-to-do lines.** `fix` (optional, any mechanic) is one line saying what to do differently on the next pull,
+  at most 70 characters (`MECHANIC_FIX_MAX_CHARS`); a longer one, or one with a line break, fails at load. A mechanic
+  with a failure rule and no `fix` gets its rule's default (`encounter/fix_lines.py`), which fills in only the name
+  and the rule's own numbers, and may run longer. `mechanic_info` on the names route serves the line and whether it
+  is `authored`. It is left out of `encfile_hash`, so editing it rebuilds nothing; analysis and the analyst never
+  read it.
 - **Mechanic icons.** `icon_ability_id` (optional) names which of the mechanic's `ability_ids` stands for it as an
   icon; one outside them fails at load. Unset, it is the first ability ID (`Mechanic.icon_id`). It is in
   `encfile_hash` only when set. `GET /v1/encounters/{id}/names` serves the resolved ID in `mechanic_info`, beside
