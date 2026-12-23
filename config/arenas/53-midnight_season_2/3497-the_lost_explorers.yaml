@@ -1,0 +1,40 @@
+# The Lost Explorers' room, with the chasm around it.
+# How it was tuned: docs/arena-backgrounds/midnight-season-2.md
+encounter_id: 3497
+uimap_id: 2609
+bounds: {min_x: 560, min_y: 310, max_x: 850, max_y: 630}
+image: 1834c004556c819481b27c0ce9c788f50638dfbf38894292e0a409538be55be5
+
+capture:
+  map: {map_dir: '3004', map_id: 3004, map_name: 'The Venomous Abyss'}
+  cam_z: 500
+  # the fighting floor
+  plane_z: 452
+  light_pos: [705, 470, 450]
+  ambient: {mul: [0.7, 0.7, 0.7]}
+  local_lights:
+    gain: 1
+    source_gain: 1
+    core: 1.5
+    core_radius: 0.6
+  depth_fade:
+    top: 420
+    range: 110
+    strength: 0.6
+    color: [0.074, 0.141, 0.342]
+    wisps: {size: 28, contrast: 0.75, light: 0.25}
+    outside: 0.3
+  # nightmarerays and 6194799 are the orb and its arcs above the room
+  skip_models: 'nightmarerays|6194799|itk_fog'
+  tint_names:
+    - {match: 'fog|mist', rgba: [0.2, 0.32, 0.55, 0.5]}
+  room:
+    feather: 2
+    outline:
+      - [856.5, 636.5]
+      - [856.5, 303.5]
+      - [627, 303.5]
+      - [554.2, 377.9]
+      - [554.2, 542.1]
+      - [647, 617.7]
+      - [656.1, 636.5]

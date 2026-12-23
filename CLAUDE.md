@@ -18,7 +18,7 @@ Every store has a local and a hosted implementation behind one interface; `khadb
 ## Where things are
 
 - `src/khadbot/`: `main.py` (subcommands), `wiring.py`, `config.py`, `llm_factory.py`, `llm_fake.py` (the `fake` model provider), and the packages `encounter/` (`ingest/`, `annotate/`, `analysis/`, `analyst/`), `storage/`, `db/`, `jobs/`, `auth/`, `wcl/`, `simc/`, `blizzard/`, `cli/`, `api/`.
-- `config/`: encounter files (`encounters/<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml`), registries, model prices.
+- `config/`: encounter files (`encounters/<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml`), arena backgrounds (`arenas/`, `docs/arena-backgrounds/`), registries, model prices.
 - `apps/web/` (Next.js dashboard) and `packages/api-client/` (generated from `contracts/openapi.json`) form a pnpm workspace.
 - `deploy/` (image, compose stack), `scripts/` (`dev/`, `data/`, `wcl/`), `tests/` (`unit/`, `integration/`, `eval/`, `fixtures/`, `golden/`, `helpers/`).
 - Docs: `docs/decisions/` (decisions and why, by subject), `docs/follow-ups.md` (open work; per-raid encounter items in `docs/encounter/follow-ups/`), and the reference docs `docs/encounter/`, `docs/hosting/`, `docs/wcl/`, `docs/game-art.md`.

@@ -1,0 +1,51 @@
+# Ula'tek's four broken pieces: Stage Three (WCL phase 4). A piece destroyed during the stage still shows.
+# How it was tuned: docs/arena-backgrounds/midnight-season-2.md
+encounter_id: 3492
+uimap_id: 2610
+phases: [p3]
+bounds: {min_x: 1395, min_y: -160, max_x: 1715, max_y: 160}
+image: 707cb2cf19ebe213ee9844e3d9780f3f2d3ee34a671e98005b2b9883d14ad396
+
+capture:
+  map: {map_dir: '3004', map_id: 3004, map_name: 'The Venomous Abyss'}
+  # no plane_z: orthographic, like the whole platform
+  cam_z: 450
+  ambient: {mul: [0.85, 0.75, 0.45], add: [0.01, 0.015, 0]}
+  local_lights:
+    gain: 0.7
+    source_gain: 1
+    core: 1.5
+    core_radius: 0.6
+    limit: 0.6
+  depth_fade:
+    top: 430
+    range: 60
+    strength: 0.3
+    color: [0.222, 0.187, 0.06]
+    wisps: {size: 30, contrast: 0.75, light: 0.25}
+    outside: 0.3
+  venom:
+    uv1: 0.2
+    uv2: 0.13
+    gain: 0.95
+    alpha: 0.92
+    tint: [0.76, 0.89, 0.65]
+    shore_color: [0.85, 1, 0.25]
+    shore_strength: 0.8
+    shore_depth: 0.35
+  post:
+    shore: {yards: 5, strength: 0.45, color: [165, 215, 60]}
+    spill: {yards: 18, strength: 0.8, color: [91, 139, 38]}
+  # a circle around the platform
+  liquid_clip: [1555, 0, 144]
+  # the whole platform
+  skip_wmos: [7549724]
+  skip_models: 'fog'
+  # the waterfall, matched to the pool
+  tint_models:
+    7710149: [0.42, 0.52, 0.42, 1]
+  # the statues' glowing eyes, lowered under the cut
+  lift_models:
+    7324759: 25
+    7324760: 25
+  m2_render_distance: 300

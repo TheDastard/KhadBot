@@ -1,0 +1,37 @@
+# Nymrissa Wavecaller's grotto.
+# How it was tuned: docs/arena-backgrounds/midnight-season-2.md
+encounter_id: 3379
+uimap_id: 2632
+bounds: {min_x: 4625, min_y: -12225, max_x: 4885, max_y: -11955}
+image: 060601f963cdd3dd822f2341e563e8806772fba27841c671ba071b27511c93bb
+
+capture:
+  map: {map_dir: '2987', map_id: 2987, map_name: 'The Tidebound Grotto'}
+  cam_z: 28
+  # measured from the terrain under recorded positions
+  plane_z: 2.2
+  light_pos: [4755, -12090, 18]
+  ambient: {mul: [0.3, 0.5, 0.85], add: [0, 0.015, 0.05]}
+  # glow: braziers, eggs and plants that look lit but carry no light
+  local_lights:
+    gain: 1
+    source_gain: 1
+    core: 0.5
+    core_radius: 0.5
+    limit: 0.8
+    glow:
+      - {match: 'murloc_(brazier|torch)', color: [1, 0.55, 0.2], end: 20, start: 2, intensity: 1.8, height: 4}
+      - {match: 'nazjatar_(egg|pearl)', color: [0.15, 0.6, 1], end: 12, start: 1, intensity: 0.5, height: 1.5}
+      - {match: 'tubeworms|filterfan', color: [0.2, 0.8, 0.9], end: 14, start: 1, intensity: 0.9, height: 3}
+  # covers the ground itself: the underwater look
+  depth_fade:
+    top: 28
+    range: 26
+    strength: 0.45
+    color: [0.03, 0.11, 0.27]
+    wisps: {size: 34, contrast: 0.5, light: 0.35}
+    outside: 1
+  # the cave's roof
+  skip_wmos: [5017152, 5017153, 5017155, 5017156, 5017157, 5017160, 4864065, 5387834]
+  tint_names:
+    - {match: 'fog|mist', rgba: [0.12, 0.3, 0.42, 0.35]}

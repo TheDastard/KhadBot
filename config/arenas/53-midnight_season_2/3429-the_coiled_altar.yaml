@@ -1,0 +1,48 @@
+# The Coiled Altar.
+# How it was tuned: docs/arena-backgrounds/midnight-season-2.md
+encounter_id: 3429
+uimap_id: 2610
+bounds: {min_x: 1005, min_y: -150, max_x: 1285, max_y: 150}
+image: 67fd70a6c4632360cd289c64db3d46bfa4690d8e6617aa3319a02a102e134adb
+
+capture:
+  map: {map_dir: '3004', map_id: 3004, map_name: 'The Venomous Abyss'}
+  cam_z: 485
+  # the fighting floor
+  plane_z: 447
+  light_pos: [1145, 0, 463]
+  local_lights:
+    gain: 1
+    source_gain: 1
+    core: 1.5
+    core_radius: 0.6
+  depth_fade:
+    top: 444
+    range: 110
+    strength: 0.5
+    color: [0.135, 0.138, 0.003]
+    wisps: {size: 28, contrast: 0.75, light: 0.25}
+    outside: 0.3
+  venom:
+    uv1: 0.2
+    uv2: 0.13
+    gain: 0.95
+    alpha: 0.92
+    tint: [0.76, 0.89, 0.65]
+    shore_color: [0.85, 1, 0.25]
+    shore_strength: 0.8
+    shore_depth: 0.35
+  post:
+    shore: {yards: 5, strength: 0.45, color: [165, 215, 60]}
+    spill: {yards: 18, strength: 0.8, color: [91, 139, 38]}
+  skip_models: 'itk_fog'
+  # olive: the blue the other rooms use shows as a patch on this pit
+  tint_names:
+    - {match: 'fog|mist', rgba: [0.4, 0.45, 0.12, 0.8]}
+  room:
+    feather: 2
+    outline:
+      - [1291.1, 156.1]
+      - [1291.1, -156.1]
+      - [1028.6, -156.1]
+      - [1028.6, 156.1]

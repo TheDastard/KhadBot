@@ -1,0 +1,44 @@
+# Sszorak's room.
+# How it was tuned: docs/arena-backgrounds/midnight-season-2.md
+encounter_id: 3420
+uimap_id: 2609
+bounds: {min_x: 258, min_y: 289, max_x: 508, max_y: 539}
+image: 41d62078a4b3b51529ca7b1b71193200fa5dd6f80edf7a8b0b860498ba816e3c
+
+capture:
+  map: {map_dir: '3004', map_id: 3004, map_name: 'The Venomous Abyss'}
+  cam_z: 565
+  # the fighting floor
+  plane_z: 528
+  light_pos: [383, 414, 544]
+  local_lights:
+    gain: 1
+    source_gain: 1
+    core: 1.5
+    core_radius: 0.6
+    limit: 0.8
+  depth_fade:
+    top: 525
+    range: 120
+    strength: 0.5
+    color: [0.11, 0.173, 0.264]
+    wisps: {size: 28, contrast: 0.75, light: 0.25}
+    outside: 0.3
+  venom:
+    uv1: 0.2
+    uv2: 0.13
+    gain: 0.95
+    alpha: 0.92
+    tint: [0.76, 0.89, 0.65]
+    shore_color: [0.85, 1, 0.25]
+    shore_strength: 0.8
+    shore_depth: 0.35
+  post:
+    shore: {yards: 5, strength: 0.45, color: [165, 215, 60]}
+    spill: {yards: 18, strength: 0.8, color: [91, 139, 38]}
+  skip_models: 'itk_fog'
+  # the venom streams, calmed
+  tint_models:
+    7704403: [0.7, 0.7, 0.7, 1]
+  tint_names:
+    - {match: 'fog|mist', rgba: [0.2, 0.32, 0.55, 1.5]}

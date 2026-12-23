@@ -173,6 +173,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Client data isn't read from the install yet.** The art manifest, floor registry, floor tiles and journal dump all
   read published copies. DATA-8 now allows extracting from the maintainer's install; move them to a local extraction
   step (a CASC reader in `scripts/data/`) so an outage or a lag on a new build no longer blocks them.
+- **Two boss floors aren't in the floor registry.** Kith'ix's 2669 and Noctinaxx's 2698 (map 3086) are on maps
+  `scripts/data/build_art_manifest.py` doesn't read, so without an arena background their replays draw a plain grid.
+- **No background for a broken piece of Ula'tek's platform.** Circling Prey destroys pieces during Stage Three; the
+  replay keeps drawing all four.
 - **Viewer fixes to offer wow.export.** `scripts/data/arena_capture/` corrects four things in its map viewer that aren't
   about capturing: buildings and their models drawn once per map tile they span, ground chunks with more than eight
   textures, liquids stored in buildings never drawn, and texture-set liquids drawn wrongly.

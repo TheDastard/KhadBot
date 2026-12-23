@@ -5,7 +5,7 @@ description: Render or retune the replay's arena backgrounds from the game clien
 
 # Capture arena backgrounds
 
-`docs/arena-backgrounds/README.md` has the setup, every setting and the tuning order; the raid's file beside it says how
+`docs/arena-backgrounds/README.md` has the setup, every setting and the tuning order; the season's file beside it says how
 each existing background was set. Read both first. The tool is `scripts/data/arena_capture/capture.py`.
 
 Limits:
@@ -22,7 +22,7 @@ Limits:
 2. Open `small.png` and `check.png`. Compare with the previous run at true brightness; never brighten a preview to
    show it, or say that you did.
 3. Repeat until it is right, show the user, then render full size without `--preview` (in the background).
-4. Update the raid's doc when the reason for a setting changed.
+4. Update the season's doc when the reason for a setting changed.
 
 ## A new boss
 
@@ -33,4 +33,4 @@ Limits:
    floor under the positions and set `plane_z`, then `cam_z`. Remove the dump settings.
 4. Check whether positions per phase stand on different ground: an arena that changes shape needs one file per shape,
    with `phases`.
-5. Tune in the README's order, one change per preview, then add the boss to the raid's doc.
+5. Tune in the README's order, one change per preview, then add the boss to the season's doc.

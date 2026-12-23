@@ -1,0 +1,62 @@
+# The Entombed Sentinels' room.
+# How it was tuned: docs/arena-backgrounds/midnight-season-2.md
+encounter_id: 3445
+uimap_id: 2608
+bounds: {min_x: 575, min_y: -505, max_x: 835, max_y: -245}
+image: c3f2ff3b8fb188188ce6bf487e57a4eaa2494216cf285b16eac5eb677f37153c
+
+capture:
+  map: {map_dir: '3004', map_id: 3004, map_name: 'The Venomous Abyss'}
+  cam_z: 495
+  # the fighting floor
+  plane_z: 458
+  light_pos: [705, -375, 474]
+  local_lights:
+    gain: 1
+    source_gain: 1
+    core: 1.5
+    core_radius: 0.6
+  depth_fade:
+    top: 455
+    range: 40
+    strength: 0.4
+    color: [0.171, 0.192, 0]
+    wisps: {size: 28, contrast: 0.75, light: 0.25}
+    outside: 0.3
+  venom:
+    uv1: 0.2
+    uv2: 0.13
+    gain: 0.95
+    alpha: 0.92
+    tint: [0.76, 0.89, 0.65]
+    shore_color: [0.85, 1, 0.25]
+    shore_strength: 0.8
+    shore_depth: 0.35
+  post:
+    shore: {yards: 5, strength: 0.45, color: [165, 215, 60]}
+    spill: {yards: 18, strength: 0.8, color: [91, 139, 38]}
+  # a box turned 30 degrees, on the room's angled walls: the pool runs on under them
+  liquid_clip: [707.6, -364, 80, 98, 30]
+  skip_models: 'itk_fog'
+  tint_names:
+    - {match: 'fog|mist', rgba: [0.2, 0.32, 0.55, 1.5]}
+  room:
+    feather: 2
+    outline:
+      - [837.6, -335.6]
+      - [793, -308]
+      - [775.9, -293.6]
+      - [766.2, -271.8]
+      - [729.9, -270.7]
+      - [711.6, -263.4]
+      - [680.1, -239.7]
+      - [656.4, -239.7]
+      - [622.8, -310.7]
+      - [577.1, -386]
+      - [650.6, -428.8]
+      - [673.5, -440.7]
+      - [707.1, -464.8]
+      - [757.5, -491.3]
+      - [800.3, -418.3]
+      - [829.2, -371.1]
+      - [837.6, -350.1]

@@ -10,6 +10,8 @@ repository. They live in the private repository `KhadBot-Art`, under the same na
 image's SHA-256 (`image`). `scripts/dev/setup.ps1` clones it beside the main checkout for an account that
 can read it.
 
+Tuning notes per season: [Midnight Season 2](midnight-season-2.md).
+
 ## Setup
 
 Needs Windows, the game, and [wow.export](https://www.kruithne.net/wow.export/) (MIT), opened once on the game install

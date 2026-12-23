@@ -1,0 +1,67 @@
+# Vash'nik the Malignant's room.
+# How it was tuned: docs/arena-backgrounds/midnight-season-2.md
+encounter_id: 3455
+uimap_id: 2608
+bounds: {min_x: 338, min_y: -400, max_x: 568, max_y: -100}
+image: 51e22a9196396019d5813a33b87bce8699616f1320d70345f7b6f70cd7c0395f
+
+capture:
+  map: {map_dir: '3004', map_id: 3004, map_name: 'The Venomous Abyss'}
+  cam_z: 585
+  # the fighting floor
+  plane_z: 557
+  light_pos: [434, -307, 571]
+  local_lights:
+    gain: 1
+    source_gain: 1
+    core: 1.5
+    core_radius: 0.6
+  depth_fade:
+    top: 553
+    range: 60
+    strength: 0.5
+    color: [0.045, 0.16, 0.289]
+    wisps: {size: 25, contrast: 0.75, light: 0.25}
+    outside: 0.3
+  venom:
+    uv1: 0.2
+    uv2: 0.13
+    gain: 0.95
+    alpha: 0.92
+    tint: [0.76, 0.89, 0.65]
+    shore_color: [0.85, 1, 0.25]
+    shore_strength: 0.8
+    shore_depth: 0.35
+  post:
+    shore: {yards: 5, strength: 0.45, color: [165, 215, 60]}
+    spill: {yards: 18, strength: 0.8, color: [91, 139, 38]}
+  # neighbouring rooms' pools
+  skip_pools: [18, 59]
+  skip_models: 'itk_fog'
+  tint_names:
+    - {match: 'fog|mist', rgba: [0.2, 0.32, 0.55, 1.5]}
+  room:
+    feather: 2
+    outline:
+      - [580.1, -228.8]
+      - [580.1, -309.1]
+      - [522.5, -309.1]
+      - [513.5, -351.5]
+      - [481.6, -375.2]
+      - [455.9, -375.2]
+      - [436.2, -385.5]
+      - [420.1, -374.2]
+      - [390.7, -372.7]
+      - [382.5, -356.1]
+      - [358.3, -350]
+      - [354.4, -312.1]
+      - [350.4, -293.9]
+      - [358.3, -251.5]
+      - [373.5, -221.2]
+      - [366.5, -203]
+      - [377.1, -164.2]
+      - [399.8, -150]
+      - [431.6, -144.2]
+      - [439.2, -151.5]
+      - [497.7, -187.3]
+      - [534.7, -208.5]

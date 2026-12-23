@@ -1,0 +1,50 @@
+# Nek'zali the Soulcoiler's room.
+# How it was tuned: docs/arena-backgrounds/midnight-season-2.md
+encounter_id: 3470
+uimap_id: 2606
+bounds: {min_x: 88, min_y: -112, max_x: 332, max_y: 112}
+image: 007dd9f96b6038cc2ce934e6cf76def6342bac8d421ee0d714e4df283ff2df66
+
+capture:
+  map: {map_dir: '3004', map_id: 3004, map_name: 'The Venomous Abyss'}
+  cam_z: 550
+  # the fighting floor
+  plane_z: 522
+  light_pos: [210, 0, 540]
+  ambient: {mul: [0.7, 0.7, 0.7]}
+  local_lights:
+    gain: 1
+    source_gain: 1
+    core: 1.5
+    core_radius: 0.6
+  depth_fade:
+    top: 522
+    range: 30
+    strength: 0.35
+    color: [0.045, 0.16, 0.289]
+    wisps: {size: 20, contrast: 0.75, light: 0.25}
+    outside: 0.3
+  # the neighbouring room's pool at the top edge
+  skip_pools: [85]
+  skip_models: 'itk_fog'
+  tint_names:
+    - {match: 'fog|mist', rgba: [0.2, 0.32, 0.55, 1.5]}
+  room:
+    feather: 2
+    outline:
+      - [253.1, 116.9]
+      - [314.3, 61.5]
+      - [307.8, 50.4]
+      - [290.1, 40.5]
+      - [279.7, 29.4]
+      - [279.7, -29.7]
+      - [290.1, -40.8]
+      - [307.8, -50.7]
+      - [314.3, -61.8]
+      - [253.1, -117.2]
+      - [161.9, -117.2]
+      - [103.3, -65.5]
+      - [115.1, -39.6]
+      - [115.1, 39.3]
+      - [103.3, 66.4]
+      - [161.9, 116.9]

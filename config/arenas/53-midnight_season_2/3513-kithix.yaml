@@ -1,0 +1,27 @@
+# Kith'ix's cave.
+# How it was tuned: docs/arena-backgrounds/midnight-season-2.md
+encounter_id: 3513
+uimap_id: 2669
+bounds: {min_x: 1700, min_y: -150, max_x: 1970, max_y: 130}
+image: 1f02b658a2a9ef1f94d366430b12c487a748764cb0e1751f331493da0079f696
+
+capture:
+  map: {map_dir: '3095', map_id: 3095, map_name: 'The Unbinding of Kith''ix'}
+  # the Ula'tek tomb, whose hanging pillars cover the pools
+  skip_wmos: [7831518]
+  cam_z: 190
+  # measured from the terrain under recorded positions
+  plane_z: 99.1
+  light_pos: [1835, -10, 115]
+  ambient: {mul: [0.55, 0.42, 0.75], add: [0.01, 0, 0.02]}
+  # glow: plants and orbs that look lit but carry no light
+  local_lights:
+    gain: 1
+    source_gain: 1.4
+    core: 0.8
+    core_radius: 0.6
+    limit: 0.9
+    glow:
+      - {match: 'glowheart', color: [1, 0.3, 0.4], end: 26, start: 2, intensity: 1.6, height: 5}
+      - {match: 'insectoidyelloworb', color: [1, 0.65, 0.25], end: 26, start: 2, intensity: 1.6, height: 4}
+      - {match: 'firecrest|mushroom', color: [0.75, 0.35, 1], end: 22, start: 2, intensity: 1.2, height: 4}

@@ -1,0 +1,59 @@
+# The Twin Fangs' room.
+# How it was tuned: docs/arena-backgrounds/midnight-season-2.md
+encounter_id: 3421
+uimap_id: 2607
+bounds: {min_x: 497, min_y: -160, max_x: 757, max_y: 160}
+image: ebdc14faf9df93777b23d1f3368cf26e77d7a9a02efe7fc028e6287c61dbca6a
+
+capture:
+  map: {map_dir: '3004', map_id: 3004, map_name: 'The Venomous Abyss'}
+  # above the channels the two falls pour from
+  cam_z: 540
+  # the fighting floor
+  plane_z: 468
+  light_pos: [627, 0, 482]
+  local_lights:
+    gain: 1
+    source_gain: 1
+    core: 1.5
+    core_radius: 0.6
+  depth_fade:
+    top: 466
+    range: 40
+    strength: 0.4
+    color: [0.144, 0.261, 0.144]
+    wisps: {size: 30, contrast: 0.75, light: 0.25}
+    outside: 0.3
+  venom:
+    uv1: 0.2
+    uv2: 0.13
+    gain: 0.95
+    alpha: 0.92
+    tint: [0.76, 0.89, 0.65]
+    shore_color: [0.85, 1, 0.25]
+    shore_strength: 0.8
+    shore_depth: 0.35
+  post:
+    shore: {yards: 5, strength: 0.45, color: [165, 215, 60]}
+    spill: {yards: 18, strength: 0.8, color: [91, 139, 38]}
+  # 7725583 and 7725585 are flat models lying over the pool; 6988564 the spouts that draw as solid yellow squares
+  skip_models: 'itk_fog|7725583|7725585|6988564'
+  tint_names:
+    - {match: 'fog|mist', rgba: [0.2, 0.32, 0.55, 1.5]}
+  room:
+    feather: 2
+    outline:
+      - [762.9, 105.3]
+      - [715.5, 111.1]
+      - [702.3, 121.9]
+      - [666.6, 129.7]
+      - [648.5, 126.8]
+      - [593.3, 165.9]
+      - [490.7, 165.9]
+      - [490.7, -165.9]
+      - [593.3, -165.9]
+      - [648.5, -124.8]
+      - [666.6, -130.2]
+      - [702.3, -121.9]
+      - [715.5, -110.2]
+      - [762.9, -103.8]
