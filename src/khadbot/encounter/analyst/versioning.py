@@ -20,7 +20,7 @@ from langchain_core.tools import BaseTool
 from pydantic import BaseModel
 
 GRAPH_VERSION = "1"
-VERIFY_RULES_VERSION = 2
+VERIFY_RULES_VERSION = 3
 
 
 def tool_fingerprint(tool: BaseTool) -> dict:

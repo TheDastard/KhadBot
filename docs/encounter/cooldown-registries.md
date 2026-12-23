@@ -12,6 +12,21 @@ Both scripts read SimulationCraft's generated client tables, pinned to a SimC co
 [game-data.md](../decisions/game-data.md)); `src/khadbot/simc/fetch.py` downloads them into
 `$KHADBOT_DATA_DIR/simc/<commit>/`.
 
+`build_registries.py` proposes defensives from 60 s up; pass `--min-cooldown 15` to see the shorter ones.
+
+## Short cooldowns
+
+A defensive with a base `cooldown_s` under 60 (`CooldownEntry.short`: the mage barriers, Feint, Crimson Vial, Spell
+Reflection, Frenzied Regeneration, Demoralizing Shout) is ready most of the time, so being ready says little. It is
+kept apart wherever cooldowns are listed:
+
+- a death lists it in `short_personals_ready`, not `personals_ready`;
+- the digest leaves it out of its defensive section, its availability lines and its `cooldown_unverified` anomalies,
+  and `cooldown_timeline` leaves out its casts;
+- `PullRecords.cooldowns`, the dashboard's timeline and a death's active defensives treat it like any other.
+
+The defensive file's header lists the spells left out and why.
+
 ## Cooldown builds
 
 Regenerate after a cooldown file changes or to move to a newer SimC commit:
@@ -89,7 +104,7 @@ makes a cooldown a prompt.
 source triggers, one from a source with a duration (a temporary buff), and one from a talent with more than one
 rank, since the data gives one value whatever the rank.
 
-At commit `920d7abf`: 161 spells, 654 modifiers, 168 static and 486 proc (463 by description); 43 spells have no
+At commit `920d7abf`: 173 spells, 704 modifiers, 181 static and 523 proc (495 by description); 44 spells have no
 proc modifier.
 
 ## Open questions

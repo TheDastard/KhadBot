@@ -22,7 +22,19 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 ## Cooldown registries
 
 - **Scripted cooldowns the data can't classify.** The review file's `scripted` list (63 spells) needs a person:
-  Survival Instincts, Lichborne, Healing Tide Totem, Vampiric Embrace, Stasis (370537), Time Spiral and others.
+  Vampiric Embrace, Stasis (370537), Time Spiral and others.
+- **Defensives an entry can't express** (left out, `defensive_cooldowns.yaml` header).
+  - Defensive only with a talent: Fade (Translucent Image, node 103835), Mirror Image (Refractive Images, 137842),
+    Evasion (Elusiveness, 112632, or Bait and Switch, 126029). Add a required-talent field to the entry, resolve it to
+    node entries in the builds file, and have `known_by` and the cast list check it.
+  - On cooldown without a cast: Alter Time, which Temporal Realignment (1244090) triggers at low health (its heal is
+    on 246 of 480 stored pulls); count heal 1244092 as a use. Holy Bulwark (432459) shares two charges with Sacred
+    Weapon (432472); 324 of 327 casts name the caster as the target.
+  - Greater Invisibility's aura 113862 still carries 60% damage reduction in SimC, but no spell applies it: check a
+    log's Buffs for it (points).
+  - Consumption (1263824) and Demolish (436358), found at `--min-cooldown 15`: undecided.
+- **Defensive Buffs of stored pulls to fetch again** (points; ask first). The filter is now `34a542229c22`. Pulls
+  ingested before it show no aura of the spells added with it until they are ingested again.
 - **Offensive file scope.**
   - Damage abilities and enemy debuffs on long cooldowns (Frostwyrm's Fury, The Hunt, Fury of Elune, Execution
     Sentence, Divine Toll, Touch of the Magi, Reaper's Mark, Touch of Death): decide whether the file takes them.
@@ -40,7 +52,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   Windlord (392983), Wake of Ashes (255937) and Sundering (197214).
 - **Cooldown builds' blind spots** ([cooldown-registries.md](encounter/cooldown-registries.md#open-questions)): a
   ranked talent's value per rank, category-mask recharge auras, and whether the description match flags too many
-  procs (463 of 654 modifiers), which makes most "spent before" items prompts.
+  procs (495 of 704 modifiers), which makes most "spent before" items prompts.
 - **Utility cooldowns SimC can't find.** Add by hand: the battle resurrections, Mana Tide Totem, Symbol of Hope,
   Wind Rush Totem, Time Spiral and Rescue.
 - **Friendly damage nobody has classed.** Price of Progress (1233429), Guardian's Hide (1272097), Fiery Rush

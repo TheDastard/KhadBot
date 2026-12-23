@@ -153,7 +153,18 @@ export function DeathView({ record: d, evidenceRef, code, fight, names }: ViewPr
           {d.active_defensives.length ? d.active_defensives.map((id) => names.spell(id)).join(", ") : "None"}
         </Row>
       </Rows>
-      <PersonalsReady items={d.personals_ready ?? []} />
+      <PersonalsReady
+        title="Personals ready, not used"
+        why="Known, off cooldown at the death and not cast in its window."
+        name="personals-ready"
+        items={d.personals_ready ?? []}
+      />
+      <PersonalsReady
+        title="Short cooldowns ready, not used"
+        why="Personals with a cooldown under 60 s, which are ready at most deaths."
+        name="short-personals-ready"
+        items={d.short_personals_ready ?? []}
+      />
       {d.top_hits.length ? (
         <div className="flex flex-col gap-1">
           <Muted>Top hits</Muted>
@@ -687,15 +698,19 @@ export function SpentLists({
 }
 
 /** A player's personal defensives ready at their death and not used: spell, how they know it. */
-function PersonalsReady({ items }: { items: readonly PersonalItem[] }) {
+function PersonalsReady({
+  title,
+  why,
+  name,
+  items,
+}: {
+  title: string;
+  why: string;
+  name: string;
+  items: readonly PersonalItem[];
+}) {
   return (
-    <ListSection
-      title="Personals ready, not used"
-      count={items.length}
-      why="Known, off cooldown at the death and not cast in its window."
-      mark={<ReadyMark />}
-      name="personals-ready"
-    >
+    <ListSection title={title} count={items.length} why={why} mark={<ReadyMark />} name={name}>
       {items.map((r) => (
         <ListRow key={r.spell_id} columns="minmax(0,1fr) auto">
           <span className="min-w-0">

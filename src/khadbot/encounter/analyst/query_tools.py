@@ -286,7 +286,8 @@ def cooldown_timeline_result(scope: AnalystScope, pull: str, phase: str | None =
     r = _records(scope, pull)
     if isinstance(r, ToolResult):
         return r
-    uses = r.cooldowns
+    short = scope.data.cooldown_registries()[0].short_ids()
+    uses = [c for c in r.cooldowns if c.spell_id not in short]
     windows = r.windows
     burns = r.burns
     if phase:
@@ -390,7 +391,8 @@ def query_deaths(
 
     Each record has the killing ability, overkill, time to die from 90% health, damage and healing in
     the 10 s before death, the top hits, the mechanics involved, the defensives active and the personal
-    defensives the player had ready and did not use in that window (personals_ready). Deaths after
+    defensives the player had ready and did not use in that window (personals_ready; those with a cooldown
+    under 60 s, such as Feint, are apart in short_personals_ready). Deaths after
     the wipe cutoff (when half the raid was already dead) are hidden unless asked for, because they
     rarely explain a wipe.
 
@@ -453,7 +455,8 @@ def cooldown_timeline(pull: str, phase: str | None = None, *, config: RunnableCo
 
     Cooldown rows say who cast which registry cooldown when; their category is "defensive" (keeps players
     alive), "offensive" (raises damage done, such as Bloodlust) or "utility" (moves, frees or restores
-    allies, or stuns, slows or knocks back enemies, such as Stampeding Roar). Damage-window rows say, for each
+    allies, or stuns, slows or knocks back enemies, such as Stampeding Roar). Defensives with a cooldown under
+    60 s (Feint, a mage's barrier) are left out; query_events shows their casts. Damage-window rows say, for each
     occurrence of a raid-wide damage event, which defensive raid cooldowns were active at its first hit and
     whether that met the expected number (defensive_cooldowns_active, covered); offensive and utility
     cooldowns never count toward it. Their defensive_cooldowns_late lists defensive raid cooldowns started

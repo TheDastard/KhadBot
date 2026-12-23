@@ -265,6 +265,15 @@ def test_cooldown_timeline(scope, synth_data):
     assert not qt.cooldown_timeline_result(scope, "SYNTH01:1", phase="p7").ok
 
 
+def test_cooldown_timeline_leaves_out_short_defensives(scope, synth_data, monkeypatch):
+    defensive, offensive, utility = synth_data.cooldown_registries()
+    guardian = defensive.get(900302).model_copy(update={"cooldown_s": 30})
+    short = defensive.model_copy(update={"cooldowns": [defensive.get(900301), guardian]})
+    monkeypatch.setattr(synth_data, "cooldown_registries", lambda: (short, offensive, utility))
+    refs = [r["ref"] for r in qt.cooldown_timeline_result(scope, "SYNTH01:1").data]
+    assert "ev:SYNTH01:1:cd:900301:1" in refs and "ev:SYNTH01:1:cd:900302:1" not in refs
+
+
 @pytest.mark.parametrize(("stakes", "held"), [("critical", "held, missed:"), ("optimal", "held?:")])
 def test_cooldown_timeline_and_digest_carry_burn_windows(scope, synth_data, synth_enc_root, stakes, held):
     # The synthetic file plus a burn window on Synth Cataclysm (900201): one occurrence per Cataclysm.

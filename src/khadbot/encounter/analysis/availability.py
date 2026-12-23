@@ -450,19 +450,26 @@ def window_availability(av: Availability, windows: list[WindowCoverage]) -> list
 
 
 def death_availability(av: Availability, deaths: list[DeathRecord]) -> list[DeathRecord]:
-    """``deaths`` with ``personals_ready``: personal defensives ready at the death and unused in its window."""
+    """
+    ``deaths`` with the personal defensives ready at the death and unused in its window: ``personals_ready``, and
+    ``short_personals_ready`` for those with a short cooldown (``CooldownEntry.short``).
+    """
     spells = av.spell_ids("defensive", ("personal",))
     out = []
     for d in deaths:
         earlier = [t for t in av.deaths_of(d.actor_id) if t < d.t_ms]
         start = max(d.t_ms - d.window_ms, earlier[-1] + 1) if earlier else d.t_ms - d.window_ms
-        ready = []
+        ready: list[ReadyCooldown] = []
+        short: list[ReadyCooldown] = []
         for s in spells:
             if av.used_in(d.actor_id, s, start, d.t_ms):
                 continue
             if (known := av.ready(d.actor_id, s, d.t_ms)) is not None:
-                ready.append(ReadyCooldown(spell_id=s, spell_name=av.spells[s].entry.name, known_by=known))
-        out.append(d.model_copy(update={"personals_ready": ready}))
+                entry = av.spells[s].entry
+                (short if entry.short else ready).append(
+                    ReadyCooldown(spell_id=s, spell_name=entry.name, known_by=known)
+                )
+        out.append(d.model_copy(update={"personals_ready": ready, "short_personals_ready": short}))
     return out
 
 

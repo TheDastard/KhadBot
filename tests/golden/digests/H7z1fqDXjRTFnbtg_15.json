@@ -57,6 +57,7 @@
     "cooldown_unverified:48792",
     "cooldown_unverified:51052",
     "cooldown_unverified:51271",
+    "cooldown_unverified:61336",
     "cooldown_unverified:64843",
     "cooldown_unverified:97462",
     "cooldown_unverified:98008",
@@ -778,7 +779,12 @@
     {
       "covered": false,
       "defensive_cooldowns_active": [],
-      "defensive_cooldowns_late": [],
+      "defensive_cooldowns_late": [
+        {
+          "late_ms": 1674,
+          "spell_id": 114052
+        }
+      ],
       "end_ms": 304574,
       "expected_defensive_cooldowns": 1,
       "occurrence": 2,
@@ -927,7 +933,16 @@
     {
       "covered": false,
       "defensive_cooldowns_active": [],
-      "defensive_cooldowns_late": [],
+      "defensive_cooldowns_late": [
+        {
+          "late_ms": 680,
+          "spell_id": 97462
+        },
+        {
+          "late_ms": 15478,
+          "spell_id": 64843
+        }
+      ],
       "end_ms": 593747,
       "expected_defensive_cooldowns": 1,
       "occurrence": 3,
@@ -1047,6 +1062,7 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:15:death:1",
+      "short_personals_ready": [],
       "t_ms": 423094,
       "time_to_die_ms": 6375,
       "top_hits": [
@@ -1109,6 +1125,7 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:15:death:2",
+      "short_personals_ready": [],
       "t_ms": 425341,
       "time_to_die_ms": 4724,
       "top_hits": [
@@ -1173,6 +1190,18 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:15:death:3",
+      "short_personals_ready": [
+        {
+          "known_by": "cast",
+          "spell_id": 1160,
+          "spell_name": "Demoralizing Shout"
+        },
+        {
+          "known_by": "talent",
+          "spell_id": 23920,
+          "spell_name": "Spell Reflection"
+        }
+      ],
       "t_ms": 425801,
       "time_to_die_ms": 13349,
       "top_hits": [
@@ -1236,6 +1265,7 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:15:death:4",
+      "short_personals_ready": [],
       "t_ms": 479149,
       "time_to_die_ms": 2345,
       "top_hits": [
@@ -1299,6 +1329,18 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:15:death:5",
+      "short_personals_ready": [
+        {
+          "known_by": "cast",
+          "spell_id": 185311,
+          "spell_name": "Crimson Vial"
+        },
+        {
+          "known_by": "baseline",
+          "spell_id": 1966,
+          "spell_name": "Feint"
+        }
+      ],
       "t_ms": 480482,
       "time_to_die_ms": 5456,
       "top_hits": [
@@ -1370,6 +1412,7 @@
       ],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:15:death:6",
+      "short_personals_ready": [],
       "t_ms": 482058,
       "time_to_die_ms": 13776,
       "top_hits": [
@@ -1441,6 +1484,7 @@
       ],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:15:death:7",
+      "short_personals_ready": [],
       "t_ms": 485379,
       "time_to_die_ms": 8558,
       "top_hits": [
@@ -1511,6 +1555,7 @@
       ],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:15:death:8",
+      "short_personals_ready": [],
       "t_ms": 485782,
       "time_to_die_ms": 7750,
       "top_hits": [
@@ -1574,6 +1619,7 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:15:death:9",
+      "short_personals_ready": [],
       "t_ms": 529797,
       "time_to_die_ms": 14320,
       "top_hits": [
@@ -1637,6 +1683,7 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:15:death:10",
+      "short_personals_ready": [],
       "t_ms": 577772,
       "time_to_die_ms": 4064,
       "top_hits": [
@@ -1828,6 +1875,15 @@
       "t_ms": 110169
     },
     {
+      "caster": "Shinrael",
+      "category": "defensive",
+      "phase_id": "p1",
+      "ref": "ev:H7z1fqDXjRTFnbtg:15:cd:61336:1",
+      "spell_id": 61336,
+      "spell_name": "Survival Instincts",
+      "t_ms": 119081
+    },
+    {
       "caster": "Hugedonut",
       "category": "defensive",
       "phase_id": "p1",
@@ -1943,15 +1999,6 @@
       "spell_id": 22812,
       "spell_name": "Barkskin",
       "t_ms": 184663
-    },
-    {
-      "caster": "Palanth",
-      "category": "defensive",
-      "phase_id": "p2",
-      "ref": "ev:H7z1fqDXjRTFnbtg:15:cd:403876:3",
-      "spell_id": 403876,
-      "spell_name": "Divine Protection",
-      "t_ms": 187249
     }
   ],
   "duration_ms": 618026,
@@ -2275,16 +2322,16 @@
   "produced_from": {
     "annotation_version": "13",
     "builds_hash": "e0d07b1991b79bbd8fb07f16dbf8f675d07ccda87efc125adf7af715da11f41a",
-    "cooldown_builds_hash": "de0772abcfb5",
+    "cooldown_builds_hash": "639080492eda",
     "cutoff_fraction": "0.5",
-    "defensive_cooldowns_hash": "14555dc29384",
+    "defensive_cooldowns_hash": "4dd8ec5e3356",
     "encfile_hash": "86bb3f4f933a",
     "events_hash": "9a4811603ca21d6d2ab70bb8da4c0f05374d9b20f43d49804f10602aca3610b8",
     "friendly_damage_hash": "9937b022415a",
     "offensive_cooldowns_hash": "2ace2cb3c5fd",
     "positions_hash": "c22958c4f30e9ba9a0d72e92c22ec8215806cac08c5ecdd235d2f9d4de06d236",
     "pull_hash": "21ecef411be93cb9",
-    "records_version": "10",
+    "records_version": "11",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "H7z1fqDXjRTFnbtg:15",

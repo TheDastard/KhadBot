@@ -93,7 +93,7 @@ class DeathMarker(BaseModel):
     ref: str
     personals_ready: list[ReadyCooldown] = Field(
         description="The player's personal defensives ready at the death (known, off cooldown) and not used in its "
-        "window"
+        "window, except those with a cooldown under 60 s, which the death record lists"
     )
     place: Place | None = Field(
         default=None,

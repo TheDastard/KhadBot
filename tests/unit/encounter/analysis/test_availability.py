@@ -29,7 +29,7 @@ from khadbot.encounter.models import Actor, AuraAtStart, BurnWindowSpan, PlayerB
 # Fixtures: five players, fake spells
 # ---------------------------------------------------------------------------
 
-WALL, SHIELD, BARRIER, GUARD, RAGE, LUST, SURGE = 910, 911, 912, 913, 920, 921, 922
+WALL, SHIELD, BARRIER, GUARD, DODGE, RAGE, LUST, SURGE = 910, 911, 912, 913, 914, 920, 921, 922
 TANK, HEALER, ALPHA, BETA, GAMMA = 1, 2, 3, 4, 5
 CLASSES = {TANK: "Warrior", HEALER: "Priest", ALPHA: "DeathKnight", BETA: "Warrior", GAMMA: "Mage"}
 NAMES = {TANK: "Tank", HEALER: "Healer", ALPHA: "Alpha", BETA: "Beta", GAMMA: "Gamma"}
@@ -46,6 +46,14 @@ DEFENSIVE = CooldownRegistry.model_validate(
             {"spell_id": SHIELD, "name": "Shield", "class": "Death Knight", "target": "personal", "duration_s": 5},
             {"spell_id": BARRIER, "name": "Barrier", "class": "Priest", "target": "raid", "duration_s": 10},
             {"spell_id": GUARD, "name": "Guard", "class": "Priest", "target": "external", "duration_s": 8},
+            {
+                "spell_id": DODGE,
+                "name": "Dodge",
+                "class": "Death Knight",
+                "target": "personal",
+                "cooldown_s": 15,
+                "duration_s": 6,
+            },
         ],
     }
 )
@@ -128,6 +136,7 @@ BUILDS = CooldownBuilds.model_validate(
                 baseline_spec_ids=[256],
             ),
             _spell(GUARD, "Guard", "defensive", "Priest", 120_000, talents=[2000]),
+            _spell(DODGE, "Dodge", "defensive", "Death Knight", 15_000, talents=[1003]),
             _spell(RAGE, "Rage", "offensive", "Warrior", 90_000, talents=[4000], hasted=None),
             _spell(LUST, "Lust", "offensive", "Mage", 300_000, baseline_spec_ids=[]),
             _spell(SURGE, "Surge", "offensive", "Mage", 120_000, talents=[6000]),
@@ -354,6 +363,13 @@ class TestRecords:
         first, second = death_availability(av, death_records(av.a, ACTORS, DEFENSIVE))
         assert [(x.spell_name, x.known_by) for x in first.personals_ready] == [("Shield", "cast")]
         assert second.personals_ready == []  # used in the window
+
+    def test_death_lists_short_personals_apart(self):
+        rows = [cast(10_000, ALPHA, SHIELD), cast(20_000, ALPHA, DODGE), death(90_000, ALPHA)]
+        av = availability(rows)
+        (d,) = death_availability(av, death_records(av.a, ACTORS, DEFENSIVE))
+        assert [x.spell_name for x in d.personals_ready] == ["Shield"]
+        assert [(x.spell_name, x.known_by) for x in d.short_personals_ready] == [("Dodge", "cast")]
 
     def test_burn_window_used_held_and_spent(self):
         rows = [

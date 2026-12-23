@@ -76,6 +76,10 @@ anomaly, who a failure is charged to, how aggro and positions feed that, and whe
   `damage_taken`, and the death window all use hits. Damage figures use WCL `amount` (after absorbs and overkill).
 - **Window coverage counts `target: raid` cooldowns only.** A damage window is raid-wide damage; an external on one
   player does not cover it. A `WindowCoverage` spans its occurrence's first hit (`t_ms`) to its last (`end_ms`).
+- **A raid cooldown is active while its aura is up**, or, when the pull has no row of its aura at all, for its
+  registry duration from each cast. On 480 stored pulls no row of Darkness's or Invoke Chi-Ji's aura was ever logged,
+  and Healing Tide Totem heals from the totem (its pulses, 114942, last 10.0 s from the cast); every other raid
+  cooldown with a duration logs its aura on each pull it was cast on.
 - **`time_to_die_ms`** is None when the actor had no reading at 90% HP or more in that life. A second death's
   window and time-to-die are clipped to after the previous death (battle res).
 - **Death rows take the killing blow.** WCL Deaths rows carry `abilityGameID: 0` and `sourceID: -1`, so normalize
@@ -138,7 +142,8 @@ cooldown state, so every claim is a bound that holds for every value the player'
   the first hit because of an earlier cast whose effect ended before the window, with the cast's `cd:` ref and
   `before_ms`.
 - **Deaths** (`DeathRecord.personals_ready`): personal defensives ready at the death and not used in its window
-  (clipped to the previous death).
+  (clipped to the previous death). Those with a cooldown under 60 s are in `short_personals_ready` instead, which the
+  digest leaves out ([cooldown-registries.md](cooldown-registries.md#short-cooldowns)).
 - **Burn windows** (`BurnWindowUse`, the `burn:` ref): `offensives_used` (casts whose effect covers part of the
   window), `held` (personal and external offensives ready at the start, not used, their player alive throughout)
   and `spent_before` (offensives of any target on cooldown at the start). Raid offensives are never `held`:

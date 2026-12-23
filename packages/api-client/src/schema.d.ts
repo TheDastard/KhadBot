@@ -1324,7 +1324,7 @@ export interface components {
             name: string;
             /**
              * Personals Ready
-             * @description The player's personal defensives ready at the death (known, off cooldown) and not used in its window
+             * @description The player's personal defensives ready at the death (known, off cooldown) and not used in its window, except those with a cooldown under 60 s, which the death record lists
              */
             personals_ready: components["schemas"]["ReadyCooldown"][];
             /** @description Where the player was: their latest position sample at or before the death, at most 1,000 ms old (death rows carry none); null when there is no such sample */
@@ -1362,6 +1362,8 @@ export interface components {
             phase_id: string | null;
             /** Ref */
             ref: string;
+            /** Short Personals Ready */
+            short_personals_ready?: components["schemas"]["ReadyCooldown"][];
             /** T Ms */
             t_ms: number;
             /** Time To Die Ms */

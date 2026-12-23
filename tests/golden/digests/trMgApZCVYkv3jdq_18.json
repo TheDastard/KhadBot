@@ -63,6 +63,7 @@
     "cooldown_unverified:48792",
     "cooldown_unverified:51052",
     "cooldown_unverified:51271",
+    "cooldown_unverified:61336",
     "cooldown_unverified:64843",
     "cooldown_unverified:97462",
     "cooldown_unverified:98008",
@@ -809,6 +810,18 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:1",
+      "short_personals_ready": [
+        {
+          "known_by": "baseline",
+          "spell_id": 185311,
+          "spell_name": "Crimson Vial"
+        },
+        {
+          "known_by": "cast",
+          "spell_id": 1966,
+          "spell_name": "Feint"
+        }
+      ],
       "t_ms": 393763,
       "time_to_die_ms": 1761,
       "top_hits": [
@@ -878,6 +891,7 @@
       ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:2",
+      "short_personals_ready": [],
       "t_ms": 395043,
       "time_to_die_ms": 1575,
       "top_hits": [
@@ -947,6 +961,7 @@
       ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:3",
+      "short_personals_ready": [],
       "t_ms": 395072,
       "time_to_die_ms": 1738,
       "top_hits": [
@@ -1017,6 +1032,7 @@
       ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:4",
+      "short_personals_ready": [],
       "t_ms": 395074,
       "time_to_die_ms": 1609,
       "top_hits": [
@@ -1086,6 +1102,7 @@
       ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:5",
+      "short_personals_ready": [],
       "t_ms": 395075,
       "time_to_die_ms": 1571,
       "top_hits": [
@@ -1149,6 +1166,7 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:6",
+      "short_personals_ready": [],
       "t_ms": 395076,
       "time_to_die_ms": 1573,
       "top_hits": [
@@ -1218,6 +1236,7 @@
       ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:7",
+      "short_personals_ready": [],
       "t_ms": 395077,
       "time_to_die_ms": 1743,
       "top_hits": [
@@ -1287,6 +1306,7 @@
       ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:8",
+      "short_personals_ready": [],
       "t_ms": 395078,
       "time_to_die_ms": 1909,
       "top_hits": [
@@ -1360,6 +1380,7 @@
       ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:9",
+      "short_personals_ready": [],
       "t_ms": 395078,
       "time_to_die_ms": 1576,
       "top_hits": [
@@ -1430,6 +1451,13 @@
       ],
       "phase_id": "p3",
       "ref": "ev:trMgApZCVYkv3jdq:18:death:10",
+      "short_personals_ready": [
+        {
+          "known_by": "cast",
+          "spell_id": 22842,
+          "spell_name": "Frenzied Regeneration"
+        }
+      ],
       "t_ms": 395080,
       "time_to_die_ms": 1871,
       "top_hits": [
@@ -1585,6 +1613,15 @@
       "t_ms": 95507
     },
     {
+      "caster": "Shinrael",
+      "category": "defensive",
+      "phase_id": "p1",
+      "ref": "ev:trMgApZCVYkv3jdq:18:cd:61336:1",
+      "spell_id": 61336,
+      "spell_name": "Survival Instincts",
+      "t_ms": 116390
+    },
+    {
       "caster": "Verrydis",
       "category": "defensive",
       "phase_id": "p1",
@@ -1736,15 +1773,6 @@
       "spell_id": 51052,
       "spell_name": "Anti-Magic Zone",
       "t_ms": 193956
-    },
-    {
-      "caster": "Hugedonut",
-      "category": "defensive",
-      "phase_id": "p2",
-      "ref": "ev:trMgApZCVYkv3jdq:18:cd:198589:4",
-      "spell_id": 198589,
-      "spell_name": "Blur",
-      "t_ms": 194398
     }
   ],
   "duration_ms": 398030,
@@ -2070,16 +2098,16 @@
   "produced_from": {
     "annotation_version": "13",
     "builds_hash": "a670655b0a4d147463dfd1b3af2d3b6fc2cf5cdb259e2460d16a3ad79cd7a038",
-    "cooldown_builds_hash": "de0772abcfb5",
+    "cooldown_builds_hash": "639080492eda",
     "cutoff_fraction": "0.5",
-    "defensive_cooldowns_hash": "14555dc29384",
+    "defensive_cooldowns_hash": "4dd8ec5e3356",
     "encfile_hash": "86bb3f4f933a",
     "events_hash": "ca92de74db8493a76f76a12c07826dc55562e240080a58f8d23783faeb85d083",
     "friendly_damage_hash": "9937b022415a",
     "offensive_cooldowns_hash": "2ace2cb3c5fd",
     "positions_hash": "e06eac37cb279ae0dcc5479c3c212c06ae4dc4100b971b90c256883bd07ef78e",
     "pull_hash": "d536447964cc6027",
-    "records_version": "10",
+    "records_version": "11",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "trMgApZCVYkv3jdq:18",

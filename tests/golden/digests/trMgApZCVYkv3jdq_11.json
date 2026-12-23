@@ -56,6 +56,7 @@
     "cooldown_unverified:48792",
     "cooldown_unverified:51052",
     "cooldown_unverified:51271",
+    "cooldown_unverified:61336",
     "cooldown_unverified:64843",
     "cooldown_unverified:97462",
     "cooldown_unverified:98008",
@@ -421,7 +422,9 @@
   "cutoff_ms": 232071,
   "deaths": [
     {
-      "active_defensives": [],
+      "active_defensives": [
+        235450
+      ],
       "actor_id": 33,
       "after_cutoff": false,
       "killer_id": 100,
@@ -439,6 +442,7 @@
       "personals_ready": [],
       "phase_id": "p1",
       "ref": "ev:trMgApZCVYkv3jdq:11:death:1",
+      "short_personals_ready": [],
       "t_ms": 128632,
       "time_to_die_ms": 10296,
       "top_hits": [
@@ -506,6 +510,7 @@
       ],
       "phase_id": "p2",
       "ref": "ev:trMgApZCVYkv3jdq:11:death:2",
+      "short_personals_ready": [],
       "t_ms": 204052,
       "time_to_die_ms": 8588,
       "top_hits": [
@@ -579,6 +584,7 @@
       ],
       "phase_id": "p2",
       "ref": "ev:trMgApZCVYkv3jdq:11:death:3",
+      "short_personals_ready": [],
       "t_ms": 204054,
       "time_to_die_ms": 8499,
       "top_hits": [
@@ -647,6 +653,7 @@
       ],
       "phase_id": "p2",
       "ref": "ev:trMgApZCVYkv3jdq:11:death:4",
+      "short_personals_ready": [],
       "t_ms": 219054,
       "time_to_die_ms": 7422,
       "top_hits": [
@@ -709,6 +716,7 @@
       "personals_ready": [],
       "phase_id": "p2",
       "ref": "ev:trMgApZCVYkv3jdq:11:death:5",
+      "short_personals_ready": [],
       "t_ms": 220034,
       "time_to_die_ms": 18214,
       "top_hits": [
@@ -771,6 +779,18 @@
       "personals_ready": [],
       "phase_id": "p2",
       "ref": "ev:trMgApZCVYkv3jdq:11:death:6",
+      "short_personals_ready": [
+        {
+          "known_by": "baseline",
+          "spell_id": 185311,
+          "spell_name": "Crimson Vial"
+        },
+        {
+          "known_by": "baseline",
+          "spell_id": 1966,
+          "spell_name": "Feint"
+        }
+      ],
       "t_ms": 227038,
       "time_to_die_ms": 332,
       "top_hits": [
@@ -839,6 +859,7 @@
       ],
       "phase_id": "p2",
       "ref": "ev:trMgApZCVYkv3jdq:11:death:7",
+      "short_personals_ready": [],
       "t_ms": 228070,
       "time_to_die_ms": 15939,
       "top_hits": [
@@ -902,6 +923,18 @@
       "personals_ready": [],
       "phase_id": "p2",
       "ref": "ev:trMgApZCVYkv3jdq:11:death:8",
+      "short_personals_ready": [
+        {
+          "known_by": "cast",
+          "spell_id": 1160,
+          "spell_name": "Demoralizing Shout"
+        },
+        {
+          "known_by": "talent",
+          "spell_id": 23920,
+          "spell_name": "Spell Reflection"
+        }
+      ],
       "t_ms": 229959,
       "time_to_die_ms": 42,
       "top_hits": [
@@ -964,6 +997,7 @@
       "personals_ready": [],
       "phase_id": "p2",
       "ref": "ev:trMgApZCVYkv3jdq:11:death:9",
+      "short_personals_ready": [],
       "t_ms": 230078,
       "time_to_die_ms": 8179,
       "top_hits": [
@@ -1026,6 +1060,7 @@
       "personals_ready": [],
       "phase_id": "p2",
       "ref": "ev:trMgApZCVYkv3jdq:11:death:10",
+      "short_personals_ready": [],
       "t_ms": 231858,
       "time_to_die_ms": 19726,
       "top_hits": [
@@ -1217,6 +1252,15 @@
       "t_ms": 110515
     },
     {
+      "caster": "Shinrael",
+      "category": "defensive",
+      "phase_id": "p1",
+      "ref": "ev:trMgApZCVYkv3jdq:11:cd:61336:1",
+      "spell_id": 61336,
+      "spell_name": "Survival Instincts",
+      "t_ms": 116730
+    },
+    {
       "caster": "Verrydis",
       "category": "defensive",
       "phase_id": "p1",
@@ -1332,15 +1376,6 @@
       "spell_id": 108271,
       "spell_name": "Astral Shift",
       "t_ms": 192878
-    },
-    {
-      "caster": "Widowmaker",
-      "category": "defensive",
-      "phase_id": "p2",
-      "ref": "ev:trMgApZCVYkv3jdq:11:cd:51052:1",
-      "spell_id": 51052,
-      "spell_name": "Anti-Magic Zone",
-      "t_ms": 194479
     }
   ],
   "duration_ms": 244025,
@@ -1640,16 +1675,16 @@
   "produced_from": {
     "annotation_version": "13",
     "builds_hash": "4e5f33689c6d3f7d1c80a31bc80907d7e99bd1d834584a37f92bfa2834d5e271",
-    "cooldown_builds_hash": "de0772abcfb5",
+    "cooldown_builds_hash": "639080492eda",
     "cutoff_fraction": "0.5",
-    "defensive_cooldowns_hash": "14555dc29384",
+    "defensive_cooldowns_hash": "4dd8ec5e3356",
     "encfile_hash": "86bb3f4f933a",
     "events_hash": "62296173864570fade3711d00e3d2ab1c64cc7aef2e89eca4f351ed14fa8a241",
     "friendly_damage_hash": "9937b022415a",
     "offensive_cooldowns_hash": "2ace2cb3c5fd",
     "positions_hash": "04b50106a9fef475f3a63c2d6ed1094fe0861ab1ef384588b4db85b296f00b36",
     "pull_hash": "e87b8fcdb6a3be6d",
-    "records_version": "10",
+    "records_version": "11",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "trMgApZCVYkv3jdq:11",

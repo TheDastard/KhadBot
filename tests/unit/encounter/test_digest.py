@@ -93,6 +93,30 @@ def test_golden(digest_of, update_goldens, fight):
 # ===========================================================================
 
 
+def test_short_defensives_stay_out_of_the_digest(
+    synth_ingested, enc_root, synth_defensive, synth_offensive, synth_utility, synth_cooldown_builds
+):
+    def records(cooldown_s):
+        guardian = synth_defensive.get(900302).model_copy(update={"cooldown_s": cooldown_s})
+        registry = synth_defensive.model_copy(update={"cooldowns": [synth_defensive.get(900301), guardian]})
+        return build_pull_records(
+            "SYNTH01:1",
+            synth_ingested,
+            enc_root,
+            registry,
+            offensive=synth_offensive,
+            utility=synth_utility,
+            cooldown_builds=synth_cooldown_builds,
+        )
+
+    short, minute = records(59), records(60)
+    assert [c.spell_id for c in minute.digest.defensive_cooldowns] == [900301, 900302]
+    assert [c.spell_id for c in short.digest.defensive_cooldowns] == [900301]
+    assert "cooldown_unverified:900302" in minute.digest.anomalies
+    assert "cooldown_unverified:900302" not in short.digest.anomalies
+    assert short.cooldowns == minute.cooldowns  # every cast stays in the records
+
+
 def test_wipe_summary(
     digest_of, synth_ingested, synth_defensive, synth_offensive, synth_utility, synth_cooldown_builds
 ):

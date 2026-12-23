@@ -526,6 +526,38 @@ spells:
     via: description
     kind: other
     proc: true
+- spell_id: 1160
+  name: Demoralizing Shout
+  category: defensive
+  class: Warrior
+  cooldown_ms: 45000
+  charge_cooldown_ms: 0
+  charges: 1
+  hasted: false
+  talents:
+  - 112159
+  replaced_by: []
+  baseline_spec_ids: null
+  modifiers:
+  - spell_id: 385840
+    name: Thunderlord
+    source: talent
+    node_entry: 112162
+    spec_ids:
+    - 73
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 456270
+    name: Snap Induction
+    source: talent
+    node_entry: 118833
+    spec_ids:
+    - 72
+    - 73
+    via: description
+    kind: other
+    proc: true
 - spell_id: 1719
   name: Recklessness
   category: offensive
@@ -618,6 +650,36 @@ spells:
   - 103275
   baseline_spec_ids: []
   modifiers: []
+- spell_id: 1966
+  name: Feint
+  category: defensive
+  class: Rogue
+  cooldown_ms: 1000
+  charge_cooldown_ms: 15000
+  charges: 1
+  hasted: false
+  talents: []
+  replaced_by: []
+  baseline_spec_ids: []
+  modifiers:
+  - spell_id: 423647
+    name: Graceful Guile
+    source: talent
+    node_entry: 112646
+    via: category
+    kind: charges
+    value: 1
+    proc: false
+  - spell_id: 441359
+    name: Flickerstrike
+    source: talent
+    node_entry: 120131
+    spec_ids:
+    - 260
+    - 261
+    via: description
+    kind: other
+    proc: true
 - spell_id: 2094
   name: Blind
   category: utility
@@ -975,6 +1037,48 @@ spells:
     via: description
     kind: other
     proc: true
+- spell_id: 11426
+  name: Ice Barrier
+  category: defensive
+  class: Mage
+  cooldown_ms: 0
+  charge_cooldown_ms: 30000
+  charges: 1
+  hasted: false
+  talents:
+  - 80176
+  replaced_by: []
+  baseline_spec_ids: null
+  modifiers:
+  - spell_id: 431066
+    name: Imbued Warding
+    source: talent
+    node_entry: 117245
+    spec_ids:
+    - 63
+    - 64
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 235219
+    name: Cold Snap
+    source: talent
+    node_entry: 134181
+    spec_ids:
+    - 64
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 1244069
+    name: Improved Ice Barrier
+    source: talent
+    node_entry: 134185
+    spec_ids:
+    - 64
+    via: category
+    kind: charges
+    value: 1
+    proc: false
 - spell_id: 12051
   name: Evocation
   category: utility
@@ -1410,6 +1514,186 @@ spells:
     via: family
     kind: cooldown_flat_ms
     value: -15000
+    proc: false
+- spell_id: 22842
+  name: Frenzied Regeneration
+  category: defensive
+  class: Druid
+  cooldown_ms: 1000
+  charge_cooldown_ms: 36000
+  charges: 1
+  hasted: false
+  talents:
+  - 103298
+  replaced_by: []
+  baseline_spec_ids: null
+  modifiers:
+  - spell_id: 426784
+    name: Call of the Elder Druid
+    source: talent
+    node_entry: 103123
+    spec_ids:
+    - 105
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 102558
+    name: 'Incarnation: Guardian of Ursoc'
+    source: talent
+    node_entry: 103201
+    spec_ids:
+    - 104
+    via: category
+    kind: charge_cooldown_pct
+    value: -100
+    proc: true
+  - spell_id: 102558
+    name: 'Incarnation: Guardian of Ursoc'
+    source: talent
+    node_entry: 103201
+    spec_ids:
+    - 104
+    via: family
+    kind: cooldown_pct
+    value: -50
+    proc: true
+  - spell_id: 50334
+    name: Berserk
+    source: talent
+    node_entry: 103216
+    spec_ids:
+    - 104
+    via: category
+    kind: charge_cooldown_pct
+    value: -100
+    proc: true
+  - spell_id: 50334
+    name: Berserk
+    source: talent
+    node_entry: 103216
+    spec_ids:
+    - 104
+    via: family
+    kind: cooldown_pct
+    value: -100
+    proc: true
+  - spell_id: 50334
+    name: Berserk
+    source: talent
+    node_entry: 103216
+    spec_ids:
+    - 104
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 1278789
+    name: Natural Resilience
+    source: talent
+    node_entry: 103225
+    spec_ids:
+    - 104
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 372945
+    name: Reinvigoration
+    source: talent
+    node_entry: 103226
+    ranks: 2
+    spec_ids:
+    - 104
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 377811
+    name: Innate Resolve
+    source: talent
+    node_entry: 103229
+    spec_ids:
+    - 104
+    via: category
+    kind: charges
+    value: 1
+    proc: false
+  - spell_id: 377847
+    name: Well-Honed Instincts
+    source: talent
+    node_entry: 103313
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 441678
+    name: Wildshape Mastery
+    source: talent
+    node_entry: 117207
+    spec_ids:
+    - 103
+    - 104
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 155578
+    name: Guardian of Elune
+    source: talent
+    node_entry: 135569
+    spec_ids:
+    - 104
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 137010
+    name: Guardian Druid
+    source: baseline
+    spec_ids:
+    - 104
+    via: category
+    kind: charge_cooldown_flat_ms
+    value: -10000
+    proc: false
+- spell_id: 23920
+  name: Spell Reflection
+  category: defensive
+  class: Warrior
+  cooldown_ms: 1000
+  charge_cooldown_ms: 25000
+  charges: 1
+  hasted: false
+  talents:
+  - 112253
+  replaced_by: []
+  baseline_spec_ids: null
+  modifiers:
+  - spell_id: 391271
+    name: Honed Reflexes
+    source: talent
+    node_entry: 118850
+    via: category
+    kind: charge_cooldown_pct
+    value: -10
+    proc: false
+  - spell_id: 391271
+    name: Honed Reflexes
+    source: talent
+    node_entry: 118850
+    via: family
+    kind: cooldown_pct
+    value: -10
+    proc: false
+  - spell_id: 391271
+    name: Honed Reflexes
+    source: talent
+    node_entry: 118850
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 71
+    name: Vanguard
+    source: baseline
+    spec_ids:
+    - 73
+    via: category
+    kind: charge_cooldown_flat_ms
+    value: -5000
     proc: false
 - spell_id: 29166
   name: Innervate
@@ -2432,6 +2716,106 @@ spells:
     via: description
     kind: other
     proc: true
+- spell_id: 49028
+  name: Dancing Rune Weapon
+  category: defensive
+  class: Death Knight
+  cooldown_ms: 120000
+  charge_cooldown_ms: 0
+  charges: 1
+  hasted: false
+  talents:
+  - 96269
+  replaced_by: []
+  baseline_spec_ids: null
+  modifiers:
+  - spell_id: 1263743
+    name: Blood Mist
+    source: talent
+    node_entry: 96259
+    spec_ids:
+    - 250
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 377637
+    name: Insatiable Blade
+    source: talent
+    node_entry: 96260
+    spec_ids:
+    - 250
+    via: family
+    kind: cooldown_flat_ms
+    value: -30000
+    proc: false
+  - spell_id: 434260
+    name: The Blood is Life
+    source: talent
+    node_entry: 117643
+    spec_ids:
+    - 250
+    - 252
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 434152
+    name: Gift of the San'layn
+    source: talent
+    node_entry: 117650
+    spec_ids:
+    - 250
+    - 252
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 1265855
+    name: Echoing Fury
+    source: talent
+    node_entry: 135991
+    spec_ids:
+    - 250
+    - 251
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 1264351
+    name: Dance of Midnight
+    source: talent
+    node_entry: 136915
+    spec_ids:
+    - 250
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 1264506
+    name: Dance of Midnight
+    source: talent
+    node_entry: 136917
+    spec_ids:
+    - 250
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 364399
+    name: Endless Rune Waltz
+    source: set
+    set_id: 1500
+    pieces: 2
+    spec_ids:
+    - 250
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 363590
+    name: Endless Rune Waltz
+    source: set
+    set_id: 1500
+    pieces: 4
+    spec_ids:
+    - 250
+    via: description
+    kind: other
+    proc: true
 - spell_id: 50334
   name: Berserk
   category: offensive
@@ -2773,6 +3157,58 @@ spells:
   replaced_by: []
   baseline_spec_ids: null
   modifiers: []
+- spell_id: 61336
+  name: Survival Instincts
+  category: defensive
+  class: Druid
+  cooldown_ms: 6000
+  charge_cooldown_ms: 180000
+  charges: 1
+  hasted: false
+  talents:
+  - 103180
+  - 103193
+  replaced_by: []
+  baseline_spec_ids: null
+  modifiers:
+  - spell_id: 203965
+    name: Survival of the Fittest
+    source: talent
+    node_entry: 103210
+    ranks: 2
+    spec_ids:
+    - 104
+    via: category
+    kind: charge_cooldown_pct
+    value: -12
+    proc: true
+  - spell_id: 385786
+    name: Matted Fur
+    source: talent
+    node_entry: 123796
+    ranks: 2
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 1215986
+    name: Druid Guardian 11.1 Class Set 2pc
+    source: set
+    set_id: 1869
+    pieces: 2
+    spec_ids:
+    - 104
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 137010
+    name: Guardian Druid
+    source: baseline
+    spec_ids:
+    - 104
+    via: category
+    kind: charges
+    value: 1
+    proc: false
 - spell_id: 62618
   name: 'Power Word: Barrier'
   category: defensive
@@ -3603,6 +4039,79 @@ spells:
     kind: cooldown_flat_ms
     value: -30000
     proc: false
+- spell_id: 108280
+  name: Healing Tide Totem
+  category: defensive
+  class: Shaman
+  cooldown_ms: 180000
+  charge_cooldown_ms: 0
+  charges: 1
+  hasted: false
+  talents:
+  - 135486
+  replaced_by: []
+  baseline_spec_ids: null
+  modifiers:
+  - spell_id: 462440
+    name: First Ascendant
+    source: talent
+    node_entry: 101913
+    spec_ids:
+    - 264
+    via: family
+    kind: cooldown_flat_ms
+    value: -60000
+    proc: false
+  - spell_id: 445034
+    name: Lively Totems
+    source: talent
+    node_entry: 117479
+    spec_ids:
+    - 263
+    - 264
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 445030
+    name: Oversurge
+    source: talent
+    node_entry: 125823
+    spec_ids:
+    - 263
+    - 264
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 462440
+    name: First Ascendant
+    source: talent
+    node_entry: 127921
+    spec_ids:
+    - 262
+    via: family
+    kind: cooldown_flat_ms
+    value: -60000
+    proc: false
+  - spell_id: 1260874
+    name: Primal Catalyst
+    source: talent
+    node_entry: 135982
+    spec_ids:
+    - 263
+    - 264
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 363672
+    name: Heal the Soul
+    source: set
+    set_id: 1499
+    pieces: 4
+    spec_ids:
+    - 264
+    via: description
+    kind: other
+    proc: true
 - spell_id: 108416
   name: Dark Pact
   category: defensive
@@ -4776,6 +5285,25 @@ spells:
     node_entry: 136890
     spec_ids:
     - 72
+    via: description
+    kind: other
+    proc: true
+- spell_id: 185311
+  name: Crimson Vial
+  category: defensive
+  class: Rogue
+  cooldown_ms: 30000
+  charge_cooldown_ms: 0
+  charges: 1
+  hasted: false
+  talents: []
+  replaced_by: []
+  baseline_spec_ids: []
+  modifiers:
+  - spell_id: 1293135
+    name: Sanguine Vial
+    source: talent
+    node_entry: 137380
     via: description
     kind: other
     proc: true
@@ -6285,6 +6813,81 @@ spells:
     via: description
     kind: other
     proc: true
+- spell_id: 235313
+  name: Blazing Barrier
+  category: defensive
+  class: Mage
+  cooldown_ms: 0
+  charge_cooldown_ms: 30000
+  charges: 1
+  hasted: false
+  talents:
+  - 80178
+  replaced_by: []
+  baseline_spec_ids: null
+  modifiers:
+  - spell_id: 431066
+    name: Imbued Warding
+    source: talent
+    node_entry: 117245
+    spec_ids:
+    - 63
+    - 64
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 431131
+    name: Meltdown
+    source: talent
+    node_entry: 117776
+    spec_ids:
+    - 63
+    - 64
+    via: description
+    kind: other
+    proc: true
+  - spell_id: 321708
+    name: Improved Blazing Barrier
+    source: talent
+    node_entry: 134186
+    spec_ids:
+    - 63
+    via: category
+    kind: charges
+    value: 1
+    proc: false
+  - spell_id: 321708
+    name: Improved Blazing Barrier
+    source: talent
+    node_entry: 134186
+    spec_ids:
+    - 63
+    via: description
+    kind: other
+    proc: true
+- spell_id: 235450
+  name: Prismatic Barrier
+  category: defensive
+  class: Mage
+  cooldown_ms: 0
+  charge_cooldown_ms: 30000
+  charges: 1
+  hasted: false
+  talents:
+  - 80180
+  replaced_by: []
+  baseline_spec_ids: null
+  modifiers:
+  - spell_id: 321745
+    name: Improved Prismatic Barrier
+    source: talent
+    node_entry: 134194
+    spec_ids:
+    - 62
+    via: category
+    kind: charges
+    value: 1
+    proc: false
 - spell_id: 252216
   name: Tiger Dash
   category: utility

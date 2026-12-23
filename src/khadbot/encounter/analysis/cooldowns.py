@@ -309,6 +309,24 @@ def cast_spans(a: Annotated, registries: Sequence[CooldownRegistry], actors: lis
     return out
 
 
+def _raid_intervals(a: Annotated, defensive: CooldownRegistry) -> list[AuraInterval]:
+    """
+    When each raid defensive was active: its aura's intervals, or, for one with no aura row on the whole pull, each
+    cast plus the registry's ``duration_s``, on its caster. The log shows none for a few on any
+    stored pull (Darkness, Invoke Chi-Ji; Healing Tide Totem's aura was never fetched, and its totem does the
+    healing); the others with a duration log one on every stored pull they were cast on.
+    """
+    intervals = aura_intervals(
+        a.frame, defensive.aura_ids(["raid"]), a.pull.duration_ms, defensive.aura_durations_ms(["raid"])
+    )
+    logged = {i.spell_id for i in intervals}
+    for c in _casts(a, [defensive], ()):
+        if c.entry.target == "raid" and c.entry.duration_s is not None and c.entry.spell_id not in logged:
+            end = min(c.t_ms + round(c.entry.duration_s * 1000), a.pull.duration_ms)
+            intervals.append(AuraInterval(c.source_id, c.entry.spell_id, c.t_ms, end))
+    return intervals
+
+
 def window_coverage(a: Annotated, enc: EncounterFile | None, defensive: CooldownRegistry) -> list[WindowCoverage]:
     """
     One row per damage-window occurrence, from its first hit (``t_ms``) to its last (``end_ms``): which defensive
@@ -316,16 +334,14 @@ def window_coverage(a: Annotated, enc: EncounterFile | None, defensive: Cooldown
 
     Only ``target: raid`` defensive cooldowns count. A damage window is raid-wide damage, and an external on
     one player does not cover it; offensive cooldowns never do. ``covered`` judges the first hit only against
-    the window's ``expected_defensive_cooldowns``. A defensive raid cooldown whose aura
+    the window's ``expected_defensive_cooldowns``. A defensive raid cooldown whose effect (``_raid_intervals``)
     started after the first hit, up to the occurrence's last hit or ``LATE_GRACE_MS`` after the first
     hit (whichever is later), is listed as late with how late it started: used earlier, it would have
     covered the first hit.
     """
     if enc is None or not enc.damage_windows:
         return []
-    intervals = aura_intervals(
-        a.frame, defensive.aura_ids(["raid"]), a.pull.duration_ms, defensive.aura_durations_ms(["raid"])
-    )
+    intervals = _raid_intervals(a, defensive)
     spans = (
         a.frame.filter(is_hit() & pl.col("window_id").is_not_null())
         .group_by("window_id", "window_occurrence")

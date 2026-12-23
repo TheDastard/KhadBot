@@ -97,6 +97,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:1",
+      "short_personals_ready": [],
       "t_ms": 94038,
       "time_to_die_ms": 6939,
       "top_hits": [
@@ -165,6 +166,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:2",
+      "short_personals_ready": [],
       "t_ms": 94039,
       "time_to_die_ms": 7021,
       "top_hits": [
@@ -233,6 +235,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:3",
+      "short_personals_ready": [],
       "t_ms": 97347,
       "time_to_die_ms": 10329,
       "top_hits": [
@@ -293,9 +296,22 @@
       ],
       "name": "Shinrael",
       "overkill": 50514,
-      "personals_ready": [],
+      "personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 61336,
+          "spell_name": "Survival Instincts"
+        }
+      ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:4",
+      "short_personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 22842,
+          "spell_name": "Frenzied Regeneration"
+        }
+      ],
       "t_ms": 97959,
       "time_to_die_ms": 4020,
       "top_hits": [
@@ -365,6 +381,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:5",
+      "short_personals_ready": [],
       "t_ms": 97960,
       "time_to_die_ms": 8082,
       "top_hits": [
@@ -434,6 +451,13 @@
       ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:6",
+      "short_personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 22842,
+          "spell_name": "Frenzied Regeneration"
+        }
+      ],
       "t_ms": 97963,
       "time_to_die_ms": 4024,
       "top_hits": [
@@ -502,6 +526,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:7",
+      "short_personals_ready": [],
       "t_ms": 97967,
       "time_to_die_ms": 4264,
       "top_hits": [
@@ -576,6 +601,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:8",
+      "short_personals_ready": [],
       "t_ms": 98012,
       "time_to_die_ms": 5751,
       "top_hits": [
@@ -645,6 +671,13 @@
       ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:9",
+      "short_personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 235450,
+          "spell_name": "Prismatic Barrier"
+        }
+      ],
       "t_ms": 98013,
       "time_to_die_ms": 4307,
       "top_hits": [
@@ -714,6 +747,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:QkVa6GHRK8yfrTbw:14:death:10",
+      "short_personals_ready": [],
       "t_ms": 98014,
       "time_to_die_ms": 4311,
       "top_hits": [
@@ -1186,16 +1220,16 @@
   "produced_from": {
     "annotation_version": "13",
     "builds_hash": "2d22c32059c684602fcec06b8c9a5d737d86304d2b0a19117fa14741d44e9a49",
-    "cooldown_builds_hash": "de0772abcfb5",
+    "cooldown_builds_hash": "639080492eda",
     "cutoff_fraction": "0.5",
-    "defensive_cooldowns_hash": "14555dc29384",
+    "defensive_cooldowns_hash": "4dd8ec5e3356",
     "encfile_hash": "86bb3f4f933a",
     "events_hash": "154747d23fe4d52611a78879df69e708e766bc768785218367134210c363f51a",
     "friendly_damage_hash": "9937b022415a",
     "offensive_cooldowns_hash": "2ace2cb3c5fd",
     "positions_hash": "008b5f0be7b4c6ff7c4e2a1d59b46cc0c23f0e559f2812c1bda583e3f754fb1d",
     "pull_hash": "708eef03c7353c26",
-    "records_version": "10",
+    "records_version": "11",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "QkVa6GHRK8yfrTbw:14",

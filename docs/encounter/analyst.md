@@ -19,7 +19,7 @@ section 6 of the [design plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE
   the `event:` ref of its row, the player charged and the target; `query_mechanic` leaves them out); `event:<seq>` →
   the annotated event with actor and ability names instead of actor IDs, nulls dropped, `hp_pct` rounded to 0.1;
   `win:` → the `WindowCoverage` with its `ready_unused` and `spent_before`; `death:` → the `DeathRecord` with its
-  `personals_ready`; `burn:` → the `BurnWindowUse` (span, stakes, offensives used, held, spent before), from
+  `personals_ready` and `short_personals_ready`; `burn:` → the `BurnWindowUse` (span, stakes, offensives used, held, spent before), from
   `PullRecords.burns` (`analysis-rules.md`, "Cooldown availability").
   Query tools return exactly these dicts, so verify checks claims against what the model saw. `plan:` refs parse
   but do not resolve until raid plans exist.
@@ -48,7 +48,7 @@ section 6 of the [design plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE
   coincidence; definitions that are not recorded values (the 90% time-to-die threshold) are rejected. A claim that
   says a cooldown was ready, unused, held, spent, available or (off) cooldown and names defensive or offensive
   registry cooldowns (whole name or spell ID) must cite a record whose `ready_unused`, `spent_before`,
-  `personals_ready` or `held` list holds one of them (`analyst/verify.py`, rule 3).
+  `personals_ready`, `short_personals_ready` or `held` list holds one of them (`analyst/verify.py`, rule 3).
 - **Prompt items are questions.** The system prompt tells the analyst that a `spent_before` item with
   `certainty: prompt` (`?` in the digest) may have come back through a proc or haste the log doesn't show, so a
   finding words it as a question and never counts it against the player.

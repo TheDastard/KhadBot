@@ -24,8 +24,8 @@ from khadbot.encounter.analysis.cooldowns import (
 from khadbot.encounter.analysis.deaths import death_records
 from khadbot.encounter.analysis.friendly_damage import friendly_damage
 from khadbot.encounter.analysis.mechanics import mechanic_clusters, mechanic_stats, unplaced_mechanics
-from khadbot.encounter.annotate import annotate, annotate_pull
-from khadbot.encounter.config_files import parse_cooldowns, parse_encounter, parse_friendly_damage
+from khadbot.encounter.annotate import annotate, annotate_pull, type_is
+from khadbot.encounter.config_files import load_cooldowns, parse_cooldowns, parse_encounter, parse_friendly_damage
 from khadbot.encounter.models import Actor, FriendlyDamage
 
 ACTORS = make_actors()
@@ -579,6 +579,39 @@ class TestCooldowns:
         assert (second.covered, second.defensive_cooldowns_active) == (False, [])
         assert [(c.spell_id, c.late_ms) for c in second.defensive_cooldowns_late] == [(900301, 1_000)]
         assert all(w.defensive_cooldowns_late == [] for w in window_coverage(a, synth_enc, synth_defensive))
+
+    @pytest.mark.parametrize(
+        ("cast_at", "covered", "late"),
+        [
+            (39_000, True, []),
+            (31_000, True, []),
+            (29_000, False, []),  # its 10 s ended before the 40 s Cataclysm
+            (41_000, False, [(108280, 1_000)]),
+        ],
+    )
+    def test_raid_cooldown_without_an_aura_counts_from_its_cast(self, synth, synth_enc, cast_at, covered, late):
+        # Healing Tide Totem logs no aura on players, so its cast plus its registry duration covers the window.
+        get, _ = synth
+        a, _ = get(1)
+        totem = a.frame.filter(type_is("cast") & pl.col("source_friendly")).head(1)
+        totem = totem.with_columns(
+            pl.lit(cast_at, a.frame.schema["t_ms"]).alias("t_ms"),
+            pl.lit(108280, a.frame.schema["ability_id"]).alias("ability_id"),
+        )
+        rows = window_coverage(a.replace(frame=pl.concat([a.frame, totem])), synth_enc, load_cooldowns("defensive"))
+        assert rows[1].t_ms == 40_000
+        assert rows[1].defensive_cooldowns_active == ([108280] if covered else [])
+        assert [(c.spell_id, c.late_ms) for c in rows[1].defensive_cooldowns_late] == late
+
+    def test_a_logged_aura_wins_over_the_cast(self, synth, synth_defensive, synth_enc):
+        # Link Totem's aura is on the log, so a cast of it that buffed no one covers nothing.
+        get, _ = synth
+        a, _ = get(1)
+        link = a.frame.filter(type_is("cast") & (pl.col("ability_id") == 900301)).head(1)
+        assert link.height == 1
+        again = link.with_columns(pl.lit(39_000, a.frame.schema["t_ms"]).alias("t_ms"))
+        rows = window_coverage(a.replace(frame=pl.concat([a.frame, again])), synth_enc, synth_defensive)
+        assert rows[1].defensive_cooldowns_active == []
 
     def test_no_windows_without_encounter_file(self, synth, synth_defensive):
         get, _ = synth

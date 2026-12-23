@@ -10,7 +10,7 @@ Verify rules for analyst findings (``VERIFY_RULES_VERSION`` in versioning.py; bu
    so "3 players died" citing three death refs passes. Otherwise ``unsupported number <n>``.
 3. A claim that says a cooldown was ready, unused, held, spent or (off) cooldown, and names defensive or offensive
    registry cooldowns (by name or spell ID), must cite a record whose availability lists (``ready_unused``,
-   ``spent_before``, ``personals_ready``, ``held``) hold at least one of them. Otherwise
+   ``spent_before``, ``personals_ready``, ``short_personals_ready``, ``held``) hold at least one of them. Otherwise
    ``availability claim cites no record listing <names>``.
 
 Pure functions over ``EncounterData``: the analyst graph applies them before accepting a report.
@@ -39,7 +39,7 @@ from khadbot.encounter.models import (
 # Words that make a claim about a cooldown's availability (rule 3).
 _AVAILABILITY_WORDS = re.compile(r"\b(?:ready|unused|held|spent|available|(?:on|off) cooldown)\b", re.IGNORECASE)
 # The record fields that list a cooldown's availability.
-_AVAILABILITY_LISTS = ("ready_unused", "spent_before", "personals_ready", "held")
+_AVAILABILITY_LISTS = ("ready_unused", "spent_before", "personals_ready", "short_personals_ready", "held")
 
 
 def _named_cooldowns(claim: str, data: EncounterData) -> dict[int, str]:

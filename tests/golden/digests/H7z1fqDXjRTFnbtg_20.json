@@ -58,6 +58,7 @@
     "cooldown_unverified:48792",
     "cooldown_unverified:51052",
     "cooldown_unverified:51271",
+    "cooldown_unverified:61336",
     "cooldown_unverified:64843",
     "cooldown_unverified:97462",
     "cooldown_unverified:98008",
@@ -806,7 +807,12 @@
     {
       "covered": false,
       "defensive_cooldowns_active": [],
-      "defensive_cooldowns_late": [],
+      "defensive_cooldowns_late": [
+        {
+          "late_ms": 19658,
+          "spell_id": 98008
+        }
+      ],
       "end_ms": 304538,
       "expected_defensive_cooldowns": 1,
       "occurrence": 2,
@@ -939,7 +945,12 @@
     {
       "covered": false,
       "defensive_cooldowns_active": [],
-      "defensive_cooldowns_late": [],
+      "defensive_cooldowns_late": [
+        {
+          "late_ms": 883,
+          "spell_id": 196718
+        }
+      ],
       "end_ms": 577751,
       "expected_defensive_cooldowns": 1,
       "occurrence": 3,
@@ -1067,6 +1078,7 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:20:death:1",
+      "short_personals_ready": [],
       "t_ms": 424467,
       "time_to_die_ms": 16773,
       "top_hits": [
@@ -1131,6 +1143,7 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:20:death:2",
+      "short_personals_ready": [],
       "t_ms": 477443,
       "time_to_die_ms": 12603,
       "top_hits": [
@@ -1204,6 +1217,7 @@
       ],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:20:death:3",
+      "short_personals_ready": [],
       "t_ms": 524260,
       "time_to_die_ms": 10599,
       "top_hits": [
@@ -1267,6 +1281,7 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:20:death:4",
+      "short_personals_ready": [],
       "t_ms": 529900,
       "time_to_die_ms": 7846,
       "top_hits": [
@@ -1330,6 +1345,7 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:20:death:5",
+      "short_personals_ready": [],
       "t_ms": 534047,
       "time_to_die_ms": 20353,
       "top_hits": [
@@ -1392,6 +1408,7 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:20:death:6",
+      "short_personals_ready": [],
       "t_ms": 574257,
       "time_to_die_ms": 661,
       "top_hits": [
@@ -1464,6 +1481,7 @@
       ],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:20:death:7",
+      "short_personals_ready": [],
       "t_ms": 576846,
       "time_to_die_ms": 262,
       "top_hits": [
@@ -1526,6 +1544,7 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:20:death:8",
+      "short_personals_ready": [],
       "t_ms": 576846,
       "time_to_die_ms": 262,
       "top_hits": [
@@ -1587,6 +1606,18 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:20:death:9",
+      "short_personals_ready": [
+        {
+          "known_by": "baseline",
+          "spell_id": 185311,
+          "spell_name": "Crimson Vial"
+        },
+        {
+          "known_by": "cast",
+          "spell_id": 1966,
+          "spell_name": "Feint"
+        }
+      ],
       "t_ms": 577769,
       "time_to_die_ms": 4444,
       "top_hits": [
@@ -1648,6 +1679,7 @@
       "personals_ready": [],
       "phase_id": "p3",
       "ref": "ev:H7z1fqDXjRTFnbtg:20:death:10",
+      "short_personals_ready": [],
       "t_ms": 577770,
       "time_to_die_ms": 4367,
       "top_hits": [
@@ -1821,6 +1853,15 @@
       "t_ms": 118301
     },
     {
+      "caster": "Shinrael",
+      "category": "defensive",
+      "phase_id": "p1",
+      "ref": "ev:H7z1fqDXjRTFnbtg:20:cd:61336:1",
+      "spell_id": 61336,
+      "spell_name": "Survival Instincts",
+      "t_ms": 118505
+    },
+    {
       "caster": "Kouw",
       "category": "defensive",
       "phase_id": "p1",
@@ -1954,15 +1995,6 @@
       "spell_id": 108271,
       "spell_name": "Astral Shift",
       "t_ms": 194265
-    },
-    {
-      "caster": "Shinrael",
-      "category": "defensive",
-      "phase_id": "p2",
-      "ref": "ev:H7z1fqDXjRTFnbtg:20:cd:22812:4",
-      "spell_id": 22812,
-      "spell_name": "Barkskin",
-      "t_ms": 194681
     }
   ],
   "duration_ms": 579174,
@@ -2292,16 +2324,16 @@
   "produced_from": {
     "annotation_version": "13",
     "builds_hash": "89aef3f91f5549fdcead04a769fbf23fd48ee3ad80bde5bb75c4ff4c6cda848a",
-    "cooldown_builds_hash": "de0772abcfb5",
+    "cooldown_builds_hash": "639080492eda",
     "cutoff_fraction": "0.5",
-    "defensive_cooldowns_hash": "14555dc29384",
+    "defensive_cooldowns_hash": "4dd8ec5e3356",
     "encfile_hash": "86bb3f4f933a",
     "events_hash": "988e49a1d38d998a871b11aa21e6a60224205c9d48f8c9f6928ca5eb6eb1f7be",
     "friendly_damage_hash": "9937b022415a",
     "offensive_cooldowns_hash": "2ace2cb3c5fd",
     "positions_hash": "a15313407a917bd98ee8b7c2361ade20cf3a82e0a158287390052d0bcd867deb",
     "pull_hash": "4e84c41650aec139",
-    "records_version": "10",
+    "records_version": "11",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "H7z1fqDXjRTFnbtg:20",

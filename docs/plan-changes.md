@@ -126,3 +126,15 @@ every row as a `DamageTaken` event (friendly source, NPC target, the NPC's `hp_p
 from each row. Kill targets (6.2) read these rows; there is no `absorbed` field on them." `FetchSpec.data_type`
 needs no `DamageDone`. In 6.2's kill-target text, read "Only DamageDone rows count" as "Only `DamageTaken` rows on an
 NPC target count".
+
+## encounter/missing-defensives
+
+### Refactor plan 6.1: death records
+
+Add to `DeathRecord`: "`short_personals_ready: list[ReadyCooldown]`: as `personals_ready`, for personal defensives
+with a base cooldown under 60 s. The digest text leaves them out." In the verify rules, add `short_personals_ready` to
+the lists that support an availability claim.
+
+### Refactor plan 6.2: window coverage
+
+Add: "A raid defensive with no aura row on the pull is active for its registry duration from each cast."

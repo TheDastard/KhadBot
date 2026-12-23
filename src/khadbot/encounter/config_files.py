@@ -79,6 +79,8 @@ CooldownCategory = Literal["defensive", "offensive", "utility"]
 # cooldowns also one enemy or the enemies in an area.
 CooldownTarget = Literal["raid", "external", "personal", "enemy", "enemies"]
 ENEMY_TARGETS: frozenset[str] = frozenset({"enemy", "enemies"})
+# A cooldown under this many seconds is short: ready most of the time, so being ready says little.
+SHORT_COOLDOWN_S = 60.0
 # What a utility cooldown does: on allies, speed (movement), mana, a battle resurrection, root and snare immunity
 # (freedom) or moving an ally (reposition); on enemies, a stun, an incapacitate, a knockback, a grip, a root or a
 # slow.
@@ -121,6 +123,11 @@ class CooldownEntry(_Strict):
     def logged_cast_ids(self) -> list[int]:
         """The IDs the logs show this cooldown's casts under: ``cast_spell_ids``, else ``spell_id``."""
         return self.cast_spell_ids or [self.spell_id]
+
+    @property
+    def short(self) -> bool:
+        """Whether the base cooldown is under ``SHORT_COOLDOWN_S``; an unknown cooldown is not short."""
+        return self.cooldown_s is not None and self.cooldown_s < SHORT_COOLDOWN_S
 
     @model_serializer(mode="wrap")
     def _drop_unset_fields(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
@@ -176,6 +183,10 @@ class CooldownRegistry(_Strict):
     def spell_ids(self, targets: Sequence[CooldownTarget] | None = None) -> list[int]:
         """Spell IDs of the entries with these ``targets`` (all entries when None)."""
         return [c.spell_id for c in self.cooldowns if targets is None or c.target in targets]
+
+    def short_ids(self) -> set[int]:
+        """Spell IDs of the entries with a short cooldown (``CooldownEntry.short``)."""
+        return {c.spell_id for c in self.cooldowns if c.short}
 
     def cast_ids(self) -> dict[int, CooldownEntry]:
         """Every ID a cast row of these entries is logged under (``logged_cast_ids``) -> its entry."""

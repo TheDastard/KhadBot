@@ -433,6 +433,13 @@ describe("DeathView personals", () => {
     expect(section.textContent).toContain("cast this pull");
   });
 
+  it("lists short cooldowns apart from the other personals", () => {
+    const record = { ...DEATH, short_personals_ready: [{ spell_id: 1966, spell_name: "Feint", known_by: "baseline" as const }] };
+    renderIn(<DeathView record={record} evidenceRef={record.ref} code="A" fight={1} names={names} />);
+    expect(screen.getByRole("region", { name: "Short cooldowns ready, not used" }).textContent).toContain("Feint");
+    expect(screen.queryByRole("region", { name: "Personals ready, not used" })).toBeNull();
+  });
+
   it("leaves the section out when nothing was ready", () => {
     renderIn(<DeathView record={DEATH} evidenceRef={DEATH.ref} code="A" fight={1} names={names} />);
     expect(screen.queryByRole("region", { name: "Personals ready, not used" })).toBeNull();

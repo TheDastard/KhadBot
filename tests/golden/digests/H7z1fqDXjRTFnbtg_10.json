@@ -89,6 +89,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:10:death:1",
+      "short_personals_ready": [],
       "t_ms": 15422,
       "time_to_die_ms": 2786,
       "top_hits": [
@@ -158,6 +159,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:10:death:2",
+      "short_personals_ready": [],
       "t_ms": 15806,
       "time_to_die_ms": 3170,
       "top_hits": [
@@ -231,6 +233,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:10:death:3",
+      "short_personals_ready": [],
       "t_ms": 15806,
       "time_to_die_ms": 3327,
       "top_hits": [
@@ -299,6 +302,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:10:death:4",
+      "short_personals_ready": [],
       "t_ms": 15808,
       "time_to_die_ms": 3430,
       "top_hits": [
@@ -367,6 +371,13 @@
       ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:10:death:5",
+      "short_personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 235450,
+          "spell_name": "Prismatic Barrier"
+        }
+      ],
       "t_ms": 15809,
       "time_to_die_ms": 3388,
       "top_hits": [
@@ -440,6 +451,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:10:death:6",
+      "short_personals_ready": [],
       "t_ms": 15810,
       "time_to_die_ms": 3589,
       "top_hits": [
@@ -508,6 +520,13 @@
       ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:10:death:7",
+      "short_personals_ready": [
+        {
+          "known_by": "talent",
+          "spell_id": 22842,
+          "spell_name": "Frenzied Regeneration"
+        }
+      ],
       "t_ms": 15811,
       "time_to_die_ms": 3206,
       "top_hits": [
@@ -581,6 +600,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:10:death:8",
+      "short_personals_ready": [],
       "t_ms": 15812,
       "time_to_die_ms": 773,
       "top_hits": [
@@ -649,6 +669,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:10:death:9",
+      "short_personals_ready": [],
       "t_ms": 15813,
       "time_to_die_ms": 3191,
       "top_hits": [
@@ -718,6 +739,7 @@
       ],
       "phase_id": "p1",
       "ref": "ev:H7z1fqDXjRTFnbtg:10:death:10",
+      "short_personals_ready": [],
       "t_ms": 16139,
       "time_to_die_ms": 3761,
       "top_hits": [
@@ -1032,16 +1054,16 @@
   "produced_from": {
     "annotation_version": "13",
     "builds_hash": "0bf813ce62712e4e3aa5ca645a2007bee5d040b4adee9f89a297cc105930c04c",
-    "cooldown_builds_hash": "de0772abcfb5",
+    "cooldown_builds_hash": "639080492eda",
     "cutoff_fraction": "0.5",
-    "defensive_cooldowns_hash": "14555dc29384",
+    "defensive_cooldowns_hash": "4dd8ec5e3356",
     "encfile_hash": "86bb3f4f933a",
     "events_hash": "1afb3c1730c798931e2919f2e8fc4c43a7e650c7614a6b81f0d22e6b7bc59f40",
     "friendly_damage_hash": "9937b022415a",
     "offensive_cooldowns_hash": "2ace2cb3c5fd",
     "positions_hash": "ae386e10c0a8af0a9a3f960805c2ff71091109a016eb7aca44ef5b35da7b2670",
     "pull_hash": "314587a68049c63a",
-    "records_version": "10",
+    "records_version": "11",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "H7z1fqDXjRTFnbtg:10",

@@ -101,6 +101,7 @@
       "personals_ready": [],
       "phase_id": "p2",
       "ref": "ev:SYNTH01:2:death:1",
+      "short_personals_ready": [],
       "t_ms": 55000,
       "time_to_die_ms": 10900,
       "top_hits": [
@@ -210,7 +211,7 @@
     "offensive_cooldowns_hash": "bee16b79e5c1",
     "positions_hash": "cdc4602357330479e1e395d7f4082350a6f3953fe7e5fdab3864d88190eadbca",
     "pull_hash": "82035c6b73514e13",
-    "records_version": "10",
+    "records_version": "11",
     "utility_cooldowns_hash": "ee9c7763e587"
   },
   "pull_key": "SYNTH01:2",

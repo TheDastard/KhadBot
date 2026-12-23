@@ -247,11 +247,23 @@ class TestRegistry:
 
     def test_default_registry_values_come_from_game_data(self):
         reg = load_cooldowns("defensive")
-        assert len(reg.cooldowns) == 62
+        assert len(reg.cooldowns) == 73
         # Offensive cooldowns stay out: Power Infusion, and the three the SimC heuristic once misread.
         assert not {10060, 19574, 107574, 191427} & set(reg.spell_ids())
         assert 29166 not in reg.spell_ids()  # Innervate is in the utility file
-        assert all(c.cooldown_s is not None and c.cooldown_s >= 60 for c in reg.cooldowns)
+        assert all(c.cooldown_s is not None for c in reg.cooldowns)
+        # The short cooldowns, which the digest leaves out; every one is the caster's own.
+        assert {c.name for c in reg.cooldowns if c.short} == {
+            "Frenzied Regeneration",
+            "Blazing Barrier",
+            "Ice Barrier",
+            "Prismatic Barrier",
+            "Crimson Vial",
+            "Feint",
+            "Demoralizing Shout",
+            "Spell Reflection",
+        }
+        assert reg.short_ids() <= set(reg.spell_ids(["personal"]))
         assert not any(c.verified for c in reg.cooldowns)
         # Instant heals have no duration; everything else lasts.
         no_duration = {c.name for c in reg.cooldowns if c.duration_s is None}
@@ -276,6 +288,7 @@ class TestRegistry:
         assert auras[97463] == 97462  # Rallying Cry
         assert auras[145629] == 51052  # Anti-Magic Zone
         assert auras[98007] == 98008  # Spirit Link Totem
+        assert auras[108280] == 108280  # Healing Tide Totem, a raid cooldown with no aura of its own
         assert auras[81782] == 62618  # Power Word: Barrier
 
     @pytest.mark.parametrize("aura", [900302, 900301, 900311])

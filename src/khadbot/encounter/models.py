@@ -274,6 +274,9 @@ class DeathRecord(BaseModel):
     after_cutoff: bool
     # Personal defensives ready at the death and not used in its window (``analysis/availability.py``).
     personals_ready: list[ReadyCooldown] = Field(default_factory=list)
+    # The same for personal defensives with a cooldown under 60 s (Feint), which are ready at most deaths; the digest
+    # text leaves them out.
+    short_personals_ready: list[ReadyCooldown] = Field(default_factory=list)
 
 
 # Where the player a ``per_cluster`` failure is charged to was when the occurrence's first hit landed

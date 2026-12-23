@@ -69,7 +69,7 @@ from khadbot.encounter.store import EventStore, StoredPull
 # Bump when analysis or record-building code changes what PullRecords or the digest hold for the same inputs
 # (anything under encounter/analysis/, build_pull_records, caps, record models). It joins ``produced_from``, so
 # the in-process records key and every cached finding miss. Annotation code has ANNOTATION_VERSION instead.
-RECORDS_VERSION = 10
+RECORDS_VERSION = 11
 
 DEATH_CAP = 10
 MECHANIC_CAP = 8
@@ -327,12 +327,14 @@ def build_pull_records(
         anomalies += [f"phase_trigger_unmatched:{p}" for p in unmatched_phases(pull, a.phases, enc)]
         anomalies += [f"unplaced_hits:{m}" for m in unplaced_mechanics(a)]
     # Utility casts are left out: nothing reads a utility entry's cooldown or duration, and a pull casts a dozen
-    # different ones.
+    # different ones. Short defensives are left out too, since the digest lists none of them.
+    short = defensive.short_ids()
     unverified = sorted(
         {
             c.spell_id
             for c in cooldowns
             if c.category != "utility"
+            and c.spell_id not in short
             and (not (e := defensive.get(c.spell_id) or offensive.get(c.spell_id)) or not e.verified)
         }
     )
@@ -357,7 +359,10 @@ def build_pull_records(
         deaths=sorted(deaths, key=lambda d: (d.after_cutoff, d.t_ms))[:DEATH_CAP],
         mechanics=active_mechanics[:MECHANIC_CAP],
         # Each category has its own cap, so a raid's many offensive casts never push defensives out.
-        defensive_cooldowns=[c for c in cooldowns if c.category == "defensive"][:DEFENSIVE_COOLDOWN_CAP],
+        # Short defensives (a barrier every 30 s) would fill the defensive cap by themselves.
+        defensive_cooldowns=[c for c in cooldowns if c.category == "defensive" and c.spell_id not in short][
+            :DEFENSIVE_COOLDOWN_CAP
+        ],
         offensive_cooldowns=capped_offensive([c for c in cooldowns if c.category == "offensive"], offensive),
         utility_cooldowns=capped_utility([c for c in cooldowns if c.category == "utility"], utility),
         coverage_windows=windows,

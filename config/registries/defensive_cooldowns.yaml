@@ -4,8 +4,9 @@
 # absorbs, immunities and healing cooldowns (Power Infusion is in offensive_cooldowns.yaml, Innervate in
 # utility_cooldowns.yaml). Damage-window coverage and death-window defensives read only this file.
 # Spell IDs, names, `target`, `cooldown_s` and `duration_s` come from game client data (SimC tables for
-# WoW build 12.1.7.71401) via the review file of scripts/data/build_registries.py; Aura Mastery, which the
-# data can't classify, was ported from the old MAJOR_COOLDOWN_IDS list. Cooldowns and durations are base
+# WoW build 12.1.7.71401) via the review file of scripts/data/build_registries.py. It can't classify scripted
+# spells: Aura Mastery was ported from the old MAJOR_COOLDOWN_IDS list, and Healing Tide Totem, Survival Instincts,
+# Dancing Rune Weapon and Demoralizing Shout were read from the tables by hand. Cooldowns and durations are base
 # values before talents. Every entry is unverified until a person checks it in game; analysis lists used,
 # unverified cooldowns as digest anomalies.
 #
@@ -13,6 +14,18 @@
 #
 # `aura_spell_ids` lists the spells a cooldown's aura is applied under when they differ from the
 # cast; the Buffs filter fetches them and their intervals count as the cooldown.
+#
+# An entry with a cooldown under 60 s is a short cooldown (`CooldownEntry.short`): it is ready most of the time, so
+# deaths list it apart from the rest (`short_personals_ready`) and the digest and cooldown_timeline leave it out.
+#
+# Left out, checked against the same data and 480 stored pulls:
+#   - Defensive only with a talent, which an entry can't say yet: Fade (Translucent Image), Mirror Image
+#     (Refractive Images), Evasion (Elusiveness or Bait and Switch; dodge alone otherwise).
+#   - On cooldown without a cast the log shows: Alter Time (Temporal Realignment triggers it), Holy Bulwark
+#     (shares its two charges with Sacred Weapon, which replaces it after each use).
+#   - The cast applies no damage reduction, absorb or heal in the data: Lichborne (leech), Greater Invisibility.
+#   - Rotational: Demon Spikes, Shield Block, Purifying Brew, Ignore Pain, Expel Harm.
+#   - Never cast on the stored pulls: Last Stand, Healing Elixir, Arms' Ignore Pain, Fortitude of the Bear.
 #
 # Entries are sorted by class, then name.
 category: defensive
@@ -31,6 +44,14 @@ cooldowns:
     cooldown_s: 240.0
     duration_s: 6.0
     aura_spell_ids: [50461, 145629, 332831, 396883, 397303, 397304, 397305]
+    verified: false
+  - spell_id: 49028
+    name: Dancing Rune Weapon
+    class: Death Knight
+    target: personal
+    cooldown_s: 120.0
+    duration_s: 8.0
+    aura_spell_ids: [81256]
     verified: false
   - spell_id: 48743
     name: Death Pact
@@ -91,12 +112,27 @@ cooldowns:
     cooldown_s: 60.0
     duration_s: 8.0
     verified: false
+  - spell_id: 22842
+    name: Frenzied Regeneration
+    class: Druid
+    target: personal
+    cooldown_s: 36.0
+    duration_s: 3.0
+    verified: false
   - spell_id: 102342
     name: Ironbark
     class: Druid
     target: external
     cooldown_s: 90.0
     duration_s: 12.0
+    verified: false
+  - spell_id: 61336
+    name: Survival Instincts
+    class: Druid
+    target: personal
+    cooldown_s: 180.0
+    duration_s: 6.0
+    aura_spell_ids: [50322]
     verified: false
   - spell_id: 740
     name: Tranquility
@@ -169,6 +205,20 @@ cooldowns:
     cooldown_s: 90.0
     duration_s: 6.0
     verified: false
+  - spell_id: 235313
+    name: Blazing Barrier
+    class: Mage
+    target: personal
+    cooldown_s: 30.0
+    duration_s: 60.0
+    verified: false
+  - spell_id: 11426
+    name: Ice Barrier
+    class: Mage
+    target: personal
+    cooldown_s: 30.0
+    duration_s: 60.0
+    verified: false
   - spell_id: 45438
     name: Ice Block
     class: Mage
@@ -182,6 +232,13 @@ cooldowns:
     target: personal
     cooldown_s: 240.0
     duration_s: 6.0
+    verified: false
+  - spell_id: 235450
+    name: Prismatic Barrier
+    class: Mage
+    target: personal
+    cooldown_s: 30.0
+    duration_s: 60.0
     verified: false
   - spell_id: 322507
     name: Celestial Brew
@@ -398,6 +455,20 @@ cooldowns:
     duration_s: 1.0
     aura_spell_ids: [35729]
     verified: false
+  - spell_id: 185311
+    name: Crimson Vial
+    class: Rogue
+    target: personal
+    cooldown_s: 30.0
+    duration_s: 4.0
+    verified: false
+  - spell_id: 1966
+    name: Feint
+    class: Rogue
+    target: personal
+    cooldown_s: 15.0
+    duration_s: 6.0
+    verified: false
   - spell_id: 114052
     name: Ascendance
     class: Shaman
@@ -412,6 +483,13 @@ cooldowns:
     target: personal
     cooldown_s: 120.0
     duration_s: 12.0
+    verified: false
+  - spell_id: 108280
+    name: Healing Tide Totem
+    class: Shaman
+    target: raid
+    cooldown_s: 180.0
+    duration_s: 10.0
     verified: false
   - spell_id: 98008
     name: Spirit Link Totem
@@ -433,6 +511,13 @@ cooldowns:
     class: Warlock
     target: personal
     cooldown_s: 180.0
+    duration_s: 8.0
+    verified: false
+  - spell_id: 1160
+    name: Demoralizing Shout
+    class: Warrior
+    target: personal
+    cooldown_s: 45.0
     duration_s: 8.0
     verified: false
   - spell_id: 118038
@@ -463,4 +548,12 @@ cooldowns:
     target: personal
     cooldown_s: 180.0
     duration_s: 8.0
+    verified: false
+  - spell_id: 23920
+    name: Spell Reflection
+    class: Warrior
+    target: personal
+    cooldown_s: 25.0
+    duration_s: 5.0
+    aura_spell_ids: [385391]
     verified: false

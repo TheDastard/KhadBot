@@ -102,8 +102,8 @@ other data type without a filter are unfiltered (`none`). The filtered specs are
   `Casts` unfiltered, no offensive or enemy `Buffs`. Fixture ingest through WCL replay (unit tests, goldens, the
   stack seed, `build_fixture_data.py`; `ingest_recording` in `tests/helpers/encounter/real_fixtures.py`) asks for
   these, through `RECORDED_FILTERS`, so editing a registry or encounter file never changes them.
-- **Current** (recorded 2026-12-04 with `scripts/data/record_wcl_fixture.py`): defensive `Buffs` (`02b7a01829d3`),
-  offensive `Buffs` (`82ec3b96d801`, recorded 2026-12-20), enemy `Buffs` (`none`) and enemy `Casts` filtered to the encounter file
+- **Current** (recorded 2026-12-04 with `scripts/data/record_wcl_fixture.py`): defensive `Buffs` (`34a542229c22`,
+  recorded 2026-12-22), offensive `Buffs` (`82ec3b96d801`, recorded 2026-12-20), enemy `Buffs` (`none`) and enemy `Casts` filtered to the encounter file
   (`ca3cd3a332a0` for Ula'tek, `6f1318a83d96` for Nymrissa): what a stock ingest job asks for, which WCL replay
   serves. `CombatantInfo` (unfiltered, `none`) was recorded 2026-12-12 for every real pull, and
   damage taken by NPCs (`DamageTaken-Enemies`, `none`) 2026-12-22. Both have no filter to pin, so fixture ingest
