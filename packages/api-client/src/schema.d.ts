@@ -735,6 +735,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/{code}/pulls/{fight}/story": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Story
+         * @description What ended the pull, how it got there and what to change, as sentences that each carry the evidence refs they rest
+         *     on. A wipe names its cause as stated or `Probably`; one with no clear cause says what happened and claims nothing.
+         *     A kill gives its closest calls. A pull whose encounter has no file names abilities and claims no failure.
+         */
+        get: operations["get_story_v1_reports__code__pulls__fight__story_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/{code}/pulls/{fight}/timeline": {
         parameters: {
             query?: never;
@@ -3120,6 +3142,61 @@ export interface components {
             unregistered: components["schemas"]["UnregisteredAbility"][];
         };
         /**
+         * PullStory
+         * @description What ended a pull, in a few sentences, each with the records behind it.
+         */
+        PullStory: {
+            /**
+             * After
+             * @description What came after the deaths that lost the pull
+             */
+            after?: components["schemas"]["Sentence"][];
+            /**
+             * Basis
+             * @description `cause`: a wipe whose cause is named. `facts`: a wipe with no clear cause, so what happened. `short`: a pull over before it began. `kill`: a kill and its closest calls
+             * @enum {string}
+             */
+            basis: "cause" | "facts" | "short" | "kill";
+            /**
+             * Cause
+             * @description The kind of cause; null when none is named
+             */
+            cause?: string | null;
+            /**
+             * Changes
+             * @description What to do differently, most useful first
+             */
+            changes?: components["schemas"]["StoryChange"][];
+            /** Detail */
+            detail?: components["schemas"]["Sentence"][];
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "wipe" | "kill";
+            /** Pull Key */
+            pull_key: string;
+            /**
+             * Short
+             * @description The cause in a few words, for a list of pulls
+             */
+            short: string;
+            /**
+             * Sources
+             * @description The mechanics, windows or abilities named as the cause, main one first
+             */
+            sources?: components["schemas"]["StorySubject"][];
+            /** Steps */
+            steps?: components["schemas"]["StoryStep"][];
+            /**
+             * Sure
+             * @description The cause is stated, not `Probably`
+             * @default false
+             */
+            sure: boolean;
+            verdict: components["schemas"]["Sentence"];
+        };
+        /**
          * PullSummary
          * @description One pull in a report group. Every value is in the record its ``ref`` (a ``pull`` ref) resolves to.
          */
@@ -3545,6 +3622,16 @@ export interface components {
             /** Server Slug */
             server_slug: string;
         };
+        /** Sentence */
+        Sentence: {
+            /** Parts */
+            parts: components["schemas"]["StoryPart"][];
+            /**
+             * Refs
+             * @description Evidence refs of the records the sentence rests on
+             */
+            refs: string[];
+        };
         /** ServerEntry */
         ServerEntry: {
             /**
@@ -3663,6 +3750,94 @@ export interface components {
          * @enum {string}
          */
         StepState: "waiting" | "running" | "done" | "failed" | "skipped";
+        /**
+         * StoryChange
+         * @description One thing to do differently.
+         */
+        StoryChange: {
+            /**
+             * Authored
+             * @description Written for this mechanic in its encounter file, not filled in from its rule
+             */
+            authored: boolean;
+            /** @description A question the log can't answer, such as whether a cooldown was back; never a finding */
+            check?: components["schemas"]["Sentence"] | null;
+            /** Mechanic Id */
+            mechanic_id?: string | null;
+            /**
+             * Text
+             * @description What to do, as an instruction
+             */
+            text: string;
+            why: components["schemas"]["Sentence"];
+            /** Window Id */
+            window_id?: string | null;
+        };
+        /**
+         * StoryPart
+         * @description A piece of a sentence. The sentence is its parts' ``text`` joined as they are.
+         */
+        StoryPart: {
+            /**
+             * Id
+             * @description What the part names: a mechanic, window or phase ID, a player's actor ID, or a spell or ability ID. Null for a time or a number
+             */
+            id?: string | null;
+            /**
+             * Kind
+             * @default text
+             * @enum {string}
+             */
+            kind: "text" | "time" | "player" | "mechanic" | "ability" | "window" | "cooldown" | "phase" | "count" | "health" | "alive";
+            /**
+             * T Ms
+             * @description ms from fight start. On a `time` part, that time. On a `health` part, the start of the second it was read in: the figure is the health route's `avg_pct`, or the living players' own average where the sentence says so. On an `alive` part, when they were counted
+             */
+            t_ms?: number | null;
+            /** Text */
+            text: string;
+            /**
+             * Value
+             * @description The number a `count`, `health` or `alive` part shows
+             */
+            value?: number | null;
+        };
+        /**
+         * StoryStep
+         * @description One step of how the pull was lost, or one of a kill's closest calls.
+         */
+        StoryStep: {
+            /**
+             * Group
+             * @description `before` led up to the cause, `cause` is it, `followed` is what else hurt those players or went wrong once it had begun, `end` is the deaths that lost the pull; `closest` is a kill's close call
+             * @enum {string}
+             */
+            group: "before" | "cause" | "followed" | "end" | "closest";
+            /** Sentences */
+            sentences: components["schemas"]["Sentence"][];
+            subject: components["schemas"]["StorySubject"];
+            /**
+             * T Ms
+             * @description When, ms from fight start
+             */
+            t_ms: number;
+        };
+        /**
+         * StorySubject
+         * @description What a step is about.
+         */
+        StorySubject: {
+            /**
+             * Id
+             * @description The mechanic, window or ability ID; null for deaths or a moment
+             */
+            id?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "mechanic" | "ability" | "window" | "deaths" | "moment";
+        };
         /** TrendRow */
         TrendRow: {
             /** Boss Hp Pct */
@@ -5715,6 +5890,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuotaExceededBody"];
+                };
+            };
+            /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_story_v1_reports__code__pulls__fight__story_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                fight: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullStory"];
+                };
+            };
+            /** @description Report or pull not ingested, or a report the caller cannot read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path or query parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No WCL points free to check access to the report now (budget_exhausted); see wait_s */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetWaitBody"];
                 };
             };
             /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */

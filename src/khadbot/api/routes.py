@@ -34,10 +34,12 @@ from khadbot.api.schemas import (
     NightSummary,
     PullHealth,
     PullPositions,
+    PullStory,
     PullTimeline,
     ReportDetail,
     ReportList,
 )
+from khadbot.api.story import build_story
 from khadbot.api.views import (
     ApiError,
     cached_findings,
@@ -180,6 +182,22 @@ def get_pull_health(
     changes with the pull's stored events.
     """
     return health_response(ctx, request, code, fight, t_from_ms=t_from_ms, t_to_ms=t_to_ms, actor=actor)
+
+
+@router.get(
+    "/reports/{code}/pulls/{fight}/story",
+    response_model=PullStory,
+    responses=_NOT_FOUND,
+    tags=["pulls"],
+    dependencies=_GATE,
+)
+def get_story(code: str, fight: int, ctx: Ctx, request: Request) -> PullStory:
+    """
+    What ended the pull, how it got there and what to change, as sentences that each carry the evidence refs they rest
+    on. A wipe names its cause as stated or `Probably`; one with no clear cause says what happened and claims nothing.
+    A kill gives its closest calls. A pull whose encounter has no file names abilities and claims no failure.
+    """
+    return build_story(ctx, code, fight, getattr(request.app.state, "spec_roles", None))
 
 
 @router.get(

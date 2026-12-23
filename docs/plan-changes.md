@@ -138,3 +138,11 @@ the lists that support an availability claim.
 ### Refactor plan 6.2: window coverage
 
 Add: "A raid defensive with no aura row on the pull is active for its registry duration from each cast."
+
+## pull-story
+
+### Web portal plan 4.2: API surface, new route
+
+Add the row `GET /v1/reports/{code}/pulls/{fight}/story`, returning `PullStory`: "what ended the pull (`cause`, `sure`,
+`sources`, `short`), a `verdict` and `detail`, up to five `steps`, what came `after`, and up to three `changes`. Every
+sentence is `{parts: {text, kind, id, t_ms, value}[], refs}`. Computed per request, never stored."

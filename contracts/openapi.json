@@ -5142,6 +5142,107 @@
         "title": "PullRecord",
         "type": "object"
       },
+      "PullStory": {
+        "description": "What ended a pull, in a few sentences, each with the records behind it.",
+        "properties": {
+          "after": {
+            "description": "What came after the deaths that lost the pull",
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "title": "After",
+            "type": "array"
+          },
+          "basis": {
+            "description": "`cause`: a wipe whose cause is named. `facts`: a wipe with no clear cause, so what happened. `short`: a pull over before it began. `kill`: a kill and its closest calls",
+            "enum": [
+              "cause",
+              "facts",
+              "short",
+              "kill"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of cause; null when none is named",
+            "title": "Cause"
+          },
+          "changes": {
+            "description": "What to do differently, most useful first",
+            "items": {
+              "$ref": "#/components/schemas/StoryChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "title": "Detail",
+            "type": "array"
+          },
+          "outcome": {
+            "enum": [
+              "wipe",
+              "kill"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "pull_key": {
+            "title": "Pull Key",
+            "type": "string"
+          },
+          "short": {
+            "description": "The cause in a few words, for a list of pulls",
+            "title": "Short",
+            "type": "string"
+          },
+          "sources": {
+            "description": "The mechanics, windows or abilities named as the cause, main one first",
+            "items": {
+              "$ref": "#/components/schemas/StorySubject"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StoryStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "sure": {
+            "default": false,
+            "description": "The cause is stated, not `Probably`",
+            "title": "Sure",
+            "type": "boolean"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Sentence"
+          }
+        },
+        "required": [
+          "pull_key",
+          "outcome",
+          "basis",
+          "short",
+          "verdict"
+        ],
+        "title": "PullStory",
+        "type": "object"
+      },
       "PullSummary": {
         "description": "One pull in a report group. Every value is in the record its ``ref`` (a ``pull`` ref) resolves to.",
         "properties": {
@@ -6077,6 +6178,32 @@
         "title": "SearchGuild",
         "type": "object"
       },
+      "Sentence": {
+        "properties": {
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/StoryPart"
+            },
+            "minItems": 1,
+            "title": "Parts",
+            "type": "array"
+          },
+          "refs": {
+            "description": "Evidence refs of the records the sentence rests on",
+            "items": {
+              "type": "string"
+            },
+            "title": "Refs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "parts",
+          "refs"
+        ],
+        "title": "Sentence",
+        "type": "object"
+      },
       "ServerEntry": {
         "properties": {
           "match": {
@@ -6268,6 +6395,206 @@
         ],
         "title": "StepState",
         "type": "string"
+      },
+      "StoryChange": {
+        "description": "One thing to do differently.",
+        "properties": {
+          "authored": {
+            "description": "Written for this mechanic in its encounter file, not filled in from its rule",
+            "title": "Authored",
+            "type": "boolean"
+          },
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sentence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A question the log can't answer, such as whether a cooldown was back; never a finding"
+          },
+          "mechanic_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mechanic Id"
+          },
+          "text": {
+            "description": "What to do, as an instruction",
+            "title": "Text",
+            "type": "string"
+          },
+          "why": {
+            "$ref": "#/components/schemas/Sentence"
+          },
+          "window_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Id"
+          }
+        },
+        "required": [
+          "text",
+          "authored",
+          "why"
+        ],
+        "title": "StoryChange",
+        "type": "object"
+      },
+      "StoryPart": {
+        "description": "A piece of a sentence. The sentence is its parts' ``text`` joined as they are.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the part names: a mechanic, window or phase ID, a player's actor ID, or a spell or ability ID. Null for a time or a number",
+            "title": "Id"
+          },
+          "kind": {
+            "default": "text",
+            "enum": [
+              "text",
+              "time",
+              "player",
+              "mechanic",
+              "ability",
+              "window",
+              "cooldown",
+              "phase",
+              "count",
+              "health",
+              "alive"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "t_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ms from fight start. On a `time` part, that time. On a `health` part, the start of the second it was read in: the figure is the health route's `avg_pct`, or the living players' own average where the sentence says so. On an `alive` part, when they were counted",
+            "title": "T Ms"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The number a `count`, `health` or `alive` part shows",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "StoryPart",
+        "type": "object"
+      },
+      "StoryStep": {
+        "description": "One step of how the pull was lost, or one of a kill's closest calls.",
+        "properties": {
+          "group": {
+            "description": "`before` led up to the cause, `cause` is it, `followed` is what else hurt those players or went wrong once it had begun, `end` is the deaths that lost the pull; `closest` is a kill's close call",
+            "enum": [
+              "before",
+              "cause",
+              "followed",
+              "end",
+              "closest"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "sentences": {
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "minItems": 1,
+            "title": "Sentences",
+            "type": "array"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/StorySubject"
+          },
+          "t_ms": {
+            "description": "When, ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t_ms",
+          "group",
+          "subject",
+          "sentences"
+        ],
+        "title": "StoryStep",
+        "type": "object"
+      },
+      "StorySubject": {
+        "description": "What a step is about.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mechanic, window or ability ID; null for deaths or a moment",
+            "title": "Id"
+          },
+          "kind": {
+            "enum": [
+              "mechanic",
+              "ability",
+              "window",
+              "deaths",
+              "moment"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "StorySubject",
+        "type": "object"
       },
       "TrendRow": {
         "properties": {
@@ -9231,6 +9558,88 @@
         "summary": "Start Review",
         "tags": [
           "reviews"
+        ]
+      }
+    },
+    "/v1/reports/{code}/pulls/{fight}/story": {
+      "get": {
+        "description": "What ended the pull, how it got there and what to change, as sentences that each carry the evidence refs they rest\non. A wipe names its cause as stated or `Probably`; one with no clear cause says what happened and claims nothing.\nA kill gives its closest calls. A pull whose encounter has no file names abilities and claims no failure.",
+        "operationId": "get_story_v1_reports__code__pulls__fight__story_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fight",
+            "required": true,
+            "schema": {
+              "title": "Fight",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullStory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Report or pull not ingested, or a report the caller cannot read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path or query parameter (bad_request)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetWaitBody"
+                }
+              }
+            },
+            "description": "No WCL points free to check access to the report now (budget_exhausted); see wait_s"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"
+          }
+        },
+        "summary": "Get Story",
+        "tags": [
+          "pulls"
         ]
       }
     },
