@@ -4,6 +4,7 @@ import {
   artRect,
   artUv,
   clampView,
+  cropBounds,
   floorSources,
   phaseIdAt,
   usableSource,
@@ -32,6 +33,26 @@ describe("samplesBounds", () => {
   });
   it("is null for a floor with no samples", () => {
     expect(samplesBounds(tracks, 3)).toBeNull();
+  });
+});
+
+describe("cropBounds", () => {
+  const unit = (kind: "player" | "npc", t: number[], x: number[], map = t.map(() => 1)) => ({
+    kind,
+    track: { t_ms: t, x, y: x.map(() => 0), uimap_id: map },
+  });
+  it("is where the players stood between two times, from the sample they move from", () => {
+    const moving = unit("player", [0, 9_500, 12_000, 30_000], [900, 0, 50, 900]);
+    const box = cropBounds([moving, unit("npc", [11_000], [500])], 1, [10_000, 15_000])!;
+    expect([box.minX, box.maxX]).toEqual([-6, 56]);
+  });
+  it("ignores players with no sample in it, and is null when none has one on the floor", () => {
+    const dead = unit("player", [1_000], [400]);
+    const alive = unit("player", [10_000], [0]);
+    const box = cropBounds([dead, alive], 1, [10_000, 15_000])!;
+    expect([box.minX, box.maxX]).toEqual([-15, 15]);
+    expect(cropBounds([dead], 1, [10_000, 15_000])).toBeNull();
+    expect(cropBounds([alive], 2, [10_000, 15_000])).toBeNull();
   });
 });
 

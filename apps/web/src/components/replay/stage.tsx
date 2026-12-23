@@ -1,9 +1,13 @@
 // apps/web/src/components/replay/stage.tsx
 //
 // The replay's floor: one 2D canvas, sized by a ResizeObserver, drawn by draw.ts. It never runs its own loop: it
-// redraws once on every playhead change (`subscribePlayhead`; while playing, the playback loop moves the playhead
-// once per animation frame, so this is one draw per frame) and once when anything else it draws changes (layers,
-// the followed player, the view, the size, the theme).
+// redraws once on every change of its clock (clock.ts: the page's playhead, or a loop of its own; while playing, one
+// change and one draw per animation frame) and once when anything else it draws changes (layers, the followed player,
+// the view, the size, the theme).
+//
+// Two sizes of it. On the Replay tab it takes the column's width and a height in proportion, and the pointer and keys
+// below work. In the pop-up window (mini-replay.tsx, `still`) it fills its box, is one picture with a fixed label (no
+// pointer, keys or zoom), and shows only the part of the floor the raid used in `cropMs`.
 //
 // The pointer: the wheel zooms around the pointer (1x to 4x; wheeling out at 1x scrolls the page), a drag pans, a
 // click selects the hit, failed hit, death or enemy cast mark under it (`onSelectMark`: its `?ref` and `?c`, as the
@@ -20,10 +24,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { formatClock } from "@/lib/format";
-import { currentPlayhead, subscribePlayhead } from "@/lib/playhead";
 
+import { PAGE_CLOCK, type Clock } from "./clock";
 import { buildFrame, drawScene, FloorCache, hitTest, INITIALS_ZOOM, readPalette, type Frame, type Palette } from "./draw";
-import { clampView, makeView, RESET_VIEW, samplesBounds, usableSource, zoomAt, type Bounds, type FloorSource, type ViewState } from "./floor";
+import { clampView, cropBounds, makeView, RESET_VIEW, samplesBounds, usableSource, zoomAt, type Bounds, type FloorSource, type ViewState } from "./floor";
 import { describeDistance, describePlaced, drawSelection, placeSelection } from "./draw-selection";
 import { lensKeeps, type LensId } from "./lenses";
 import { activeMarks, type Mark } from "./marks";
@@ -79,12 +83,12 @@ export interface StageProps {
   sourcesAt: (uimapId: number | null, ms: number) => readonly FloorSource[];
   /** When the arena can change: the pull's start and each phase's. Every image is loaded ahead. */
   phaseStarts: readonly number[];
-  onSelectMark: (mark: Mark) => void;
-  onFollow: (unit: Unit) => void;
+  onSelectMark?: (mark: Mark) => void;
+  onFollow?: (unit: Unit) => void;
   /** The floor drawn changed (several floors in one pull). */
-  onFloor: (uimapId: number | null) => void;
+  onFloor?: (uimapId: number | null) => void;
   /** What the floor is drawn from changed. */
-  onSource: (kind: FloorSource["kind"]) => void;
+  onSource?: (kind: FloorSource["kind"]) => void;
   /** The selected moment, drawn at its spots (draw-selection.ts); null without one. */
   selection?: Selection | null;
   /** Which players stay bright (lenses.ts). */
@@ -95,11 +99,20 @@ export interface StageProps {
   onLinkPlayer?: (key: string | null) => void;
   /** The boss's journal portrait, for a boss without its own (portraits.ts); absent or failing, the plain disc. */
   bossPortraitSrc?: string;
+  /** What it draws the moment from: the page's playhead unless given. */
+  clock?: Clock;
+  /** A picture that fills its box, read out as this label. */
+  still?: string;
+  /** Players ringed and named for as long as they are drawn, by unit key. */
+  ringed?: ReadonlySet<string> | null;
+  /** Show the part of the floor the players used between these times, not the whole pull's. */
+  cropMs?: readonly [number, number] | null;
 }
 
 export function ReplayStage(props: StageProps) {
   const { units, marks, markTimes, layers, followKey, sourcesAt, phaseStarts, onFloor, onSource, durationMs, selection = null, lens = "everyone" } = props;
-  const { linkedKey = null, bossPortraitSrc } = props;
+  const { linkedKey = null, bossPortraitSrc, clock = PAGE_CLOCK, still, ringed = null, cropMs = null } = props;
+  const fills = still !== undefined;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -114,24 +127,26 @@ export function ReplayStage(props: StageProps) {
   const [floor, setFloor] = useState<number | null>(null);
   const [images, setImages] = useState<Record<string, HTMLImageElement | "failed">>({});
 
-  // Size: the column's width, and a height in proportion (320 to 560 px).
+  // Size: the column's width, and a height in proportion (320 to 560 px); or the box it fills.
   useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const measure = (w: number) => setSize({ w: Math.round(w), h: Math.round(Math.min(560, Math.max(320, w * 0.62))) });
-    measure(el.getBoundingClientRect().width);
+    const measure = ({ width: w, height }: { width: number; height: number }) =>
+      setSize({ w: Math.round(w), h: Math.round(fills ? height : Math.min(560, Math.max(320, w * 0.62))) });
+    measure(el.getBoundingClientRect());
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => measure(entries[0]?.contentRect.width ?? 0));
+    const observer = new ResizeObserver((entries) => measure(entries[0]?.contentRect ?? { width: 0, height: 0 }));
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [fills]);
 
   // The crop of every floor the pull's samples are on, worked out once.
   const boundsMap = useMemo(() => {
     const tracks = units.map((u) => u.track);
     const floors = new Set(tracks.flatMap((t) => t.uimap_id));
-    return new Map<number, Bounds | null>([...floors].map((f) => [f, samplesBounds(tracks, f)]));
-  }, [units]);
+    const crop = (f: number) => (cropMs && cropBounds(units, f, cropMs)) || samplesBounds(tracks, f);
+    return new Map<number, Bounds | null>([...floors].map((f) => [f, crop(f)]));
+  }, [units, cropMs]);
   const boundsByFloor = useCallback((floor: number) => boundsMap.get(floor) ?? null, [boundsMap]);
   const playerUnits = useMemo(() => units.filter((u) => u.kind === "player"), [units]);
   const enemyMarks = useMemo(() => npcMarks(units), [units]);
@@ -162,12 +177,12 @@ export function ReplayStage(props: StageProps) {
     const started = performance.now();
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const ms = Math.min(durationMs, Math.max(0, currentPlayhead() ?? 0));
+    const ms = Math.min(durationMs, Math.max(0, clock.now() ?? 0));
     const floor = floorAt(units, ms);
     if (floor !== floorRef.current) {
       floorRef.current = floor;
       setFloor(floor);
-      onFloor(floor);
+      onFloor?.(floor);
     }
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -183,7 +198,7 @@ export function ReplayStage(props: StageProps) {
     const source = usableSource(sourcesAt(floor, ms), (url) => images[url] === "failed");
     if (source.kind !== sourceRef.current) {
       sourceRef.current = source.kind;
-      onSource(source.kind);
+      onSource?.(source.kind);
     }
     const url = "url" in source ? source.url : null;
     const image = url && images[url] instanceof HTMLImageElement ? (images[url] as HTMLImageElement) : null;
@@ -205,6 +220,7 @@ export function ReplayStage(props: StageProps) {
       keeps,
       zoom: view.zoom,
       linkedKey,
+      ringed,
       npcMarks: enemyMarks,
       npcPortraits,
       bossImage: portrait,
@@ -226,8 +242,9 @@ export function ReplayStage(props: StageProps) {
     canvas.dataset.initials = view.zoom >= INITIALS_ZOOM ? "on" : "off";
     canvas.dataset.npcArt = String(frame.npcs.filter((n) => npcPortraits.has(n.unit.key)).length);
     canvas.dataset.bossArt = portrait ? "image" : "fallback";
-    canvas.setAttribute("aria-label", `The raid's positions at ${formatClock(ms)}`);
-  }, [durationMs, palette, size, units, playerUnits, boundsByFloor, view, sourcesAt, images, themeKey, floorCache, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, onSource, selection, lens, linkedKey, enemyMarks, npcPortraits, portrait]);
+    // A picture that plays by itself keeps one label, so it isn't read out again and again.
+    canvas.setAttribute("aria-label", still ?? `The raid's positions at ${formatClock(ms)}`);
+  }, [clock, still, ringed, durationMs, palette, size, units, playerUnits, boundsByFloor, view, sourcesAt, images, themeKey, floorCache, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, onSource, selection, lens, linkedKey, enemyMarks, npcPortraits, portrait]);
 
   // The backing store follows the size and the screen's pixel ratio.
   useLayoutEffect(() => {
@@ -240,8 +257,8 @@ export function ReplayStage(props: StageProps) {
 
   useLayoutEffect(() => {
     draw();
-    return subscribePlayhead(draw);
-  }, [draw]);
+    return clock.subscribe(draw);
+  }, [draw, clock]);
 
   // Arena backgrounds: load the image every phase draws on this floor, once each, so a change of phase never shows the grid.
   // One that fails gives way to the next best.
@@ -284,7 +301,7 @@ export function ReplayStage(props: StageProps) {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || fills) return;
     const onWheel = (event: WheelEvent) => {
       if (event.deltaY === 0) return;
       const out = event.deltaY > 0;
@@ -294,7 +311,7 @@ export function ReplayStage(props: StageProps) {
     };
     canvas.addEventListener("wheel", onWheel, { passive: false });
     return () => canvas.removeEventListener("wheel", onWheel);
-  }, [zoomBy]);
+  }, [zoomBy, fills]);
 
   // The player under the pointer, told to the raid frames only when it changes.
   const pointedAt = useRef<string | null>(null);
@@ -342,8 +359,8 @@ export function ReplayStage(props: StageProps) {
     if (!bounds) return;
     const [x, y] = local(e);
     const hit = hitTest({ view: makeView(bounds, size.w, size.h, clampView(view, bounds, size.w, size.h)), frame: f.frame, marks: f.marks, layers, floor: f.floor, npcPortraits, zoom: view.zoom, reducedMotion }, x, y);
-    if (hit?.kind === "mark") latest.current.props.onSelectMark(hit.mark);
-    else if (hit?.kind === "player") latest.current.props.onFollow(hit.placed.unit);
+    if (hit?.kind === "mark") latest.current.props.onSelectMark?.(hit.mark);
+    else if (hit?.kind === "player") latest.current.props.onFollow?.(hit.placed.unit);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -360,6 +377,13 @@ export function ReplayStage(props: StageProps) {
     }
   };
 
+  if (fills) {
+    return (
+      <div className="relative size-full min-w-0 overflow-hidden bg-bg" ref={wrapRef}>
+        <canvas ref={canvasRef} role="img" aria-label={still} data-testid="replay-canvas" className="absolute inset-0 block" style={{ width: size.w, height: size.h }} />
+      </div>
+    );
+  }
   return (
     <div className="relative min-w-0 bg-bg" ref={wrapRef}>
       <div

@@ -28,7 +28,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 
 import { usePullFindings } from "@/components/pull/queries";
 import { usePullContext } from "@/components/pull/use-pull-context";
-import { useArtAttribution, useBossArt } from "@/components/shared/boss-art";
+import { useArtAttribution } from "@/components/shared/boss-art";
 import { ErrorState } from "@/components/shared/error-state";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { requestLimit } from "@/lib/errors";
@@ -39,13 +39,13 @@ import { pullTimelineQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { ReplayControls, type Speed } from "./controls";
-import { floorSources, phaseIdAt, type FloorSource } from "./floor";
-import { activeMarks, buildMarks, buildMoments, momentMatches, stepMoment, unplacedHits, type Mark, type Moment, type MomentFilter, type PullTimelineData } from "./marks";
+import type { FloorSource } from "./floor";
+import { activeMarks, buildMoments, momentMatches, stepMoment, unplacedHits, type Mark, type Moment, type MomentFilter, type PullTimelineData } from "./marks";
 import { LensSwitch } from "./lens-switch";
 import { lensKeeps } from "./lenses";
 import { useReplayLens } from "./lens-setting";
 import { MomentCard } from "./moment-card";
-import { isPositionsUnavailable, useArenaList, useNpcPortraitList, usePullPositions } from "./queries";
+import { isPositionsUnavailable, useNpcPortraitList, usePullPositions } from "./queries";
 import { portraitUrls } from "./portraits";
 import { momentOf } from "./selection";
 import { useReplayLayers } from "./settings";
@@ -53,7 +53,8 @@ import { RaidFrames } from "./raid-frames";
 import { ReplaySidePanel } from "./side-panel";
 import { ReplayStage } from "./stage";
 import { useReplayLayout } from "./layout";
-import { buildUnits, deathAt, playerAt, type PullPositionsData, type Unit } from "./tracks";
+import { deathAt, playerAt, type PullPositionsData, type Unit } from "./tracks";
+import { useScene } from "./use-scene";
 import { useReplaySelection } from "./use-selection";
 
 const STAGE_HEIGHT = 460;
@@ -154,21 +155,16 @@ function ReplayBody({
   positions: PullPositionsData;
   timeline: PullTimelineData;
 }) {
-  const { names, group } = usePullContext(code, fight);
-  const { portraitSrc } = useBossArt(group?.encounter_id);
+  const { names } = usePullContext(code, fight);
+  const { units, players, marks, markTimes, sourcesAt, phaseStarts, arenas, portraitSrc } = useScene(code, fight, positions, timeline);
   const [linkedKey, setLinkedKey] = useState<string | null>(null);
   const beside = useReplayLayout().layout === "beside";
   const findings = usePullFindings(code, fight);
-  const arenas = useArenaList();
   const { layers, toggle } = useReplayLayers();
   const { setFollow } = useFocusActions();
   const followId = useFocusFollow();
   const durationMs = timeline.duration_ms;
 
-  const units = useMemo(() => buildUnits(positions, timeline.deaths), [positions, timeline.deaths]);
-  const players = useMemo(() => units.filter((u) => u.kind === "player"), [units]);
-  const marks = useMemo(() => buildMarks(timeline, names.mechanic), [timeline, names.mechanic]);
-  const markTimes = useMemo(() => marks.map((m) => m.tMs), [marks]);
   const findingList = useMemo(
     () => (findings.data?.findings ?? []).flatMap((entry) => entry.findings),
     [findings.data],
@@ -299,13 +295,6 @@ function ReplayBody({
 
   // ---- The floor ----------------------------------------------------------
   const [floor, setFloor] = useState<number | null>(null);
-  const encounterId = group?.encounter_id;
-  const sourcesAt = useCallback(
-    (uimapId: number | null, ms: number) =>
-      floorSources(arenas, uimapId, { encounterId, phaseId: phaseIdAt(timeline.phases, ms) }),
-    [arenas, encounterId, timeline.phases],
-  );
-  const phaseStarts = useMemo(() => [0, ...timeline.phases.map((p) => p.start_ms)], [timeline.phases]);
   const [sourceKind, setSourceKind] = useState<FloorSource["kind"]>("grid");
   const floorNote =
     positions.uimap_ids.length > 1

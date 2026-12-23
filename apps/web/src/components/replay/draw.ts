@@ -244,6 +244,8 @@ export interface SceneOptions {
   zoom?: number;
   /** The player pointed at on the floor or on their raid frame, ringed and named. */
   linkedKey?: string | null;
+  /** Players ringed like the followed one and named, by unit key. */
+  ringed?: ReadonlySet<string> | null;
   /** How each NPC is marked (tracks.ts `npcMarks`); an NPC missing from it is drawn as a plain add. */
   npcMarks?: ReadonlyMap<string, NpcMark>;
   /** The portrait of each NPC that has one, by unit key (portraits.ts), drawn in a disc instead of its shape. */
@@ -285,11 +287,11 @@ export interface PlayerLabel {
  */
 export function playerLabel(
   pl: Pick<Placed, "unit" | "at">,
-  o: Pick<SceneOptions, "layers" | "followKey" | "keeps" | "zoom" | "linkedKey">,
+  o: Pick<SceneOptions, "layers" | "followKey" | "keeps" | "zoom" | "linkedKey" | "ringed">,
 ): PlayerLabel | null {
   const { unit, at } = pl;
   if (at.dead) return { text: `${unit.name} · dead`, tone: "mut" };
-  const full = o.layers.names || unit.key === o.followKey || unit.key === o.linkedKey || (o.keeps?.has(unit.key) ?? false);
+  const full = o.layers.names || unit.key === o.followKey || unit.key === o.linkedKey || (o.keeps?.has(unit.key) ?? false) || (o.ringed?.has(unit.key) ?? false);
   if (full) return { text: unit.name, tone: "ink" };
   if ((o.zoom ?? 1) >= INITIALS_ZOOM) return { text: initials(unit.name), tone: "class" };
   return null;
@@ -563,7 +565,7 @@ function healthRing(ctx: CanvasRenderingContext2D, { sx, sy, health }: Placed, p
 
 /**
  * Players (WEB-61): the role's shape (a tank's shield, a healer's cross, everyone else's dot) in class colour inside a
- * health ring; the dead a grey cross; held markers dimmed; the followed player ringed in the accent and the linked
+ * health ring; the dead a grey cross; held markers dimmed; the followed player (and `ringed` ones) ringed in the accent and the linked
  * one (pointed at here or on their raid frame, WEB-72) in info.
  *
  * Drawn in three passes: the health `rings`, which go under the living NPCs, the `dots` over them, and on `top`, whole,
@@ -573,7 +575,7 @@ function drawPlayers(ctx: CanvasRenderingContext2D, o: SceneOptions, pass: "ring
   const { frame, palette: p } = o;
   for (const pl of frame.players) {
     const { sx, sy, at } = pl;
-    const isFollowed = pl.unit.key === o.followKey;
+    const isFollowed = pl.unit.key === o.followKey || (o.ringed?.has(pl.unit.key) ?? false);
     const isLinked = pl.unit.key === o.linkedKey;
     const looked = isFollowed || isLinked || (o.keeps?.has(pl.unit.key) ?? false);
     if (looked !== (pass === "top") || (pass === "rings" && at.dead)) continue;

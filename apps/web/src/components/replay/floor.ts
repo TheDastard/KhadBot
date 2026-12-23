@@ -6,6 +6,7 @@
 //     whole floor, because several bosses share one;
 //   - world X runs north (up the screen) and world Y west (left), so screen x grows as Y falls and screen y grows as
 //     X falls (`makeView`); one yard is the same number of pixels both ways;
+//   - a few seconds of the pull (the pop-up replay) show only where the players stood in them (`cropBounds`);
 //   - the reader zooms (1x to `MAX_ZOOM`, around the pointer) and pans; the pan is clamped so the floor never leaves;
 //   - the grid's step and the yard scale's length are round numbers of yards (`gridStepYd`, `scaleBarYd`);
 //   - an arena background (`GET /v1/art/arenas`) is an image of the boss's room that covers its bounds exactly, placed
@@ -16,6 +17,8 @@
 // Pure functions, tested in floor.test.ts.
 
 import type { ApiGet, Schema } from "@khadbot/api-client";
+
+import { indexAtOrBefore, MAX_GAP_MS, type Track } from "./tracks";
 
 /** Floor bounds in world yards. */
 export interface Bounds {
@@ -64,6 +67,32 @@ export function samplesBounds(
   const [x0, x1] = grow(minX, maxX);
   const [y0, y1] = grow(minY, maxY);
   return { minX: x0, maxX: x1, minY: y0, maxY: y1 };
+}
+
+/** Room around the raid when only a few seconds are shown, yards. */
+const CROP_MARGIN_YD = 6;
+/** The smallest span a few seconds are drawn at, yards. */
+const CROP_SPAN_YD = 30;
+
+/**
+ * The box around where the players stood on `uimapId` between two times; null when none did. Those with no sample in
+ * them (dead since before, say) don't widen it.
+ */
+export function cropBounds(
+  units: readonly { kind: "player" | "npc"; track: Track }[],
+  uimapId: number,
+  [startMs, endMs]: readonly [number, number],
+): Bounds | null {
+  const tracks = units
+    .filter((u) => u.kind === "player")
+    .map(({ track }) => {
+      // From the sample before the start: a player moves from it.
+      const first = indexAtOrBefore(track.t_ms, startMs);
+      const from = first >= 0 && startMs - track.t_ms[first]! <= MAX_GAP_MS ? first : first + 1;
+      const to = indexAtOrBefore(track.t_ms, endMs) + 1;
+      return { x: track.x.slice(from, to), y: track.y.slice(from, to), uimap_id: track.uimap_id.slice(from, to) };
+    });
+  return samplesBounds(tracks, uimapId, CROP_MARGIN_YD, CROP_SPAN_YD);
 }
 
 // ---------------------------------------------------------------------------
