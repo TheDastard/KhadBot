@@ -164,6 +164,8 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Storage and read models
 
+- **A registry or version change needs a backfill run for every boss** (`main.py backfill --encounter`). Until a
+  boss's run, its pulls show no cause or mechanic figures (`stale`); nothing lists the bosses or queues them all.
 - **Read-model equality runs on SYNTH01 only in CI** (no LFS in the `hosted` job).
 
 ## Hosted API

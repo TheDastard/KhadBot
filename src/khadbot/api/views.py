@@ -89,9 +89,9 @@ class ApiContext:
     What the endpoints read from.
 
     ``lock`` serializes every use of ``data`` (``records``, ``pulls``, ``data.*``) and the cached-findings reads
-    made with it, because the ``EncounterData`` LRU is not thread-safe. ``read_source`` (Postgres through a
-    connection pool) and ``raw`` (blob reads, as ``report_meta`` and ``ordinals`` make) need no lock, so routes that read
-    only those don't take it.
+    made with it, because the ``EncounterData`` LRU is not thread-safe (``data.night_key`` reads none of it).
+    ``read_source`` (Postgres through a connection pool) and ``raw`` (blob reads, as ``report_meta`` and ``ordinals``
+    make) need no lock, so routes that read only those don't take it.
     """
 
     data: EncounterData

@@ -9,6 +9,7 @@ every checkout has it. ``scripts/data/build_example_night.py`` writes the files 
 
 from __future__ import annotations
 
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
 from typing import Literal
@@ -30,6 +31,22 @@ EXAMPLE_NIGHT_CODE = "PXtykQ9xrwgJ81h3"
 
 # A ``NightOccurrences`` row: these fields, with the ``seq`` of the cluster's ``event_ref`` after the first.
 CLUSTER_FIELDS = ("cluster", "t_ms", "end_ms", "phase_id", "hits", "players", "damage", "failures", "failed_players")
+
+# A ``NightPull.casts`` row, as these event columns.
+CAST_SCHEMA = {
+    "seq": pl.UInt32,
+    "t_ms": pl.Int32,
+    "type": pl.String,
+    "mechanic_id": pl.String,
+    "source_id": pl.Int32,
+    "source_instance": pl.Int32,
+    "target_id": pl.Int32,
+    "target_instance": pl.Int32,
+    "extra_ability_id": pl.Int32,
+    "is_failure": pl.Boolean,
+    "phase_id": pl.String,
+}
+CastRow = tuple[int, int, str, str | None, int | None, int | None, int | None, int | None, int | None, bool, str | None]
 
 # ---------------------------------------------------------------------------
 # Models
@@ -110,6 +127,18 @@ class NightPull(_Model):
     lives: list[NightLife]
     health: list[NightHealth]
     cause_facts: NightFacts
+    # Malignance's casts, and the rows that stop one (``CAST_SCHEMA``'s columns).
+    casts: list[CastRow]
+
+    def cast_records(self) -> PullRecords:
+        """
+        ``pull_records()`` whose events are ``casts`` alone: enough for what Malignance did, and nothing else.
+        """
+        frame = pl.DataFrame(self.casts, schema=CAST_SCHEMA, orient="row").with_columns(
+            source_friendly=pl.lit(False), target_friendly=pl.lit(False), ability_id=pl.lit(None, pl.Int32)
+        )
+        annotated = Annotated.lazy(self.pull, lambda: frame, [], self.records.digest.cutoff_ms, "")
+        return replace(self.pull_records(), annotated=annotated)
 
     def clusters(self, mechanic_id: str) -> list[MechanicCluster]:
         """One mechanic's clusters, as ``analysis.mechanics.mechanic_clusters`` returned them."""

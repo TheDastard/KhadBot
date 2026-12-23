@@ -23,9 +23,11 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from khadbot.api.deps import Caller, Ctx, Directory, readable_ref, readable_report
 from khadbot.api.health_series import health_response
 from khadbot.api.night import build_night, build_report_detail
+from khadbot.api.night_mechanics import boss_mechanics_response
 from khadbot.api.positions import positions_response
 from khadbot.api.responses import bad_request, behind_access_check
 from khadbot.api.schemas import (
+    BossMechanics,
     ErrorBody,
     EventsPage,
     Evidence,
@@ -83,8 +85,34 @@ def list_reports(directory: Directory, user: Caller) -> ReportList:
 
 @router.get("/reports/{code}", response_model=ReportDetail, responses=_NOT_FOUND, tags=["reports"], dependencies=_GATE)
 def get_report(code: str, ctx: Ctx) -> ReportDetail:
-    """The report's groups in the order first pulled, each with its pull summaries in time order."""
-    return build_report_detail(ctx.read_source, code, ctx.ordinals(code))
+    """
+    The report's groups in the order first pulled, each with its pull summaries in time order. A summary carries the
+    pull's first death and, once worked out, what ended it, in the words of the pull's story.
+    """
+    # No lock: night_key reads config only, and the report answers while another request builds records.
+    return build_report_detail(ctx.read_source, code, ctx.data.night_key, ctx.ordinals(code))
+
+
+@router.get(
+    "/reports/{code}/encounters/{encounter_id}/{difficulty}/mechanics",
+    response_model=BossMechanics,
+    responses={
+        404: {
+            "model": ErrorBody,
+            "description": "Report not ingested or one the caller cannot read (`report_not_found`), or no loaded pull "
+            "of that encounter and difficulty in it (`encounter_not_found`)",
+        }
+    },
+    tags=["reports"],
+    dependencies=_GATE,
+)
+def get_boss_mechanics(code: str, encounter_id: int, difficulty: int, ctx: Ctx, request: Request) -> Response:
+    """
+    Every mechanic of one boss with a failure rule, over the report's pulls of it: each occurrence (clean or failed,
+    who was charged and hit), and per player failures, damage and the occurrences they could have failed, each split at
+    the moment the pull was decided. Only pulls whose `state` is `ready` are counted. Gzipped when accepted.
+    """
+    return boss_mechanics_response(ctx, request, code, encounter_id, difficulty)
 
 
 @router.get(

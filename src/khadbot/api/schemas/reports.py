@@ -9,6 +9,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from khadbot.api.schemas.common import Coverage, DifficultyName, Outcome
+from khadbot.api.schemas.night_mechanics import NightState, PullCauseBrief, PullFirstDeath
 
 
 class GroupInfo(BaseModel):
@@ -40,7 +41,10 @@ class ReportList(BaseModel):
 
 
 class PullSummary(BaseModel):
-    """One pull in a report group. Every value is in the record its ``ref`` (a ``pull`` ref) resolves to."""
+    """
+    One pull in a report group. Its fields are in the record its ``ref`` (a ``pull`` ref) resolves to, apart from
+    ``first_death``, which has its own ref, and ``cause``, which the pull's story words.
+    """
 
     fight: int
     ordinal: int  # 1-based among every pull of the encounter and difficulty in the report (as the lookup numbers it)
@@ -55,6 +59,15 @@ class PullSummary(BaseModel):
     coverage: Coverage
     anomalies: list[str]
     ref: str
+    first_death: PullFirstDeath | None = Field(description="The earliest death; null when nobody died")
+    cause: PullCauseBrief | None = Field(
+        description="What ended the pull, as its story says; null unless `cause_state` is `ready`. A wipe with no clear "
+        "cause is `ready` and says so in `short`"
+    )
+    cause_state: NightState = Field(
+        description="`ready`: `cause` is current; `pending`: not worked out yet; `stale`: worked out under rules, an "
+        "encounter file or registries that have since changed"
+    )
 
 
 class ReportGroup(BaseModel):

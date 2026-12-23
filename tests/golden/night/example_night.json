@@ -1,0 +1,129 @@
+{
+  "night_version": 1,
+  "pulls": {
+    "1": {
+      "cause": "Malignance",
+      "malignance": [
+        "failed 1/23",
+        "unresolved 0/24"
+      ]
+    },
+    "2": {
+      "cause": "Malignance",
+      "malignance": [
+        "failed 1/24",
+        "failed 2/24 after",
+        "unresolved 0/24 after"
+      ]
+    },
+    "6": {
+      "cause": "Reset",
+      "malignance": []
+    },
+    "7": {
+      "cause": "Malignance",
+      "malignance": [
+        "clean 0/24",
+        "failed 2/24",
+        "unresolved 0/24"
+      ]
+    },
+    "9": {
+      "cause": "Malignance",
+      "malignance": [
+        "failed 1/23",
+        "unresolved 0/24 after"
+      ]
+    },
+    "11": {
+      "cause": "Malignance",
+      "malignance": [
+        "failed 1/24",
+        "unresolved 0/24 after"
+      ]
+    },
+    "16": {
+      "cause": "Caustic Explosion",
+      "malignance": [
+        "clean 0/24",
+        "unresolved 0/24 after"
+      ]
+    },
+    "18": {
+      "cause": "Imbibe",
+      "malignance": [
+        "clean 0/24",
+        "clean 0/24",
+        "failed 1/24",
+        "failed 2/24 after",
+        "unresolved 0/24 after"
+      ]
+    },
+    "21": {
+      "cause": "Malignance",
+      "malignance": [
+        "clean 0/24",
+        "clean 0/24",
+        "failed 2/24",
+        "unresolved 0/24"
+      ]
+    },
+    "22": {
+      "cause": "Malignance",
+      "malignance": [
+        "failed 1/23",
+        "unresolved 0/24 after"
+      ]
+    },
+    "23": {
+      "cause": "No clear cause",
+      "malignance": [
+        "clean 0/24",
+        "unresolved 0/24"
+      ]
+    },
+    "24": {
+      "cause": "Plague Wave",
+      "malignance": [
+        "unresolved 0/24 after"
+      ]
+    },
+    "26": {
+      "cause": "Plague Froth",
+      "malignance": [
+        "clean 0/24",
+        "unresolved 0/24 after"
+      ]
+    },
+    "27": {
+      "cause": "Catalytic Bile (unsoaked)",
+      "malignance": [
+        "unresolved 0/24"
+      ]
+    },
+    "28": {
+      "cause": "Malignance",
+      "malignance": [
+        "failed 1/24",
+        "unresolved 0/24"
+      ]
+    },
+    "29": {
+      "cause": "Malignance",
+      "malignance": [
+        "failed 2/24",
+        "unresolved 0/24"
+      ]
+    },
+    "30": {
+      "cause": "Killed",
+      "malignance": [
+        "clean 0/24",
+        "clean 0/24",
+        "clean 0/24",
+        "clean 0/24",
+        "unresolved 0/24"
+      ]
+    }
+  }
+}

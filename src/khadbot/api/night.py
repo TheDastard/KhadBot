@@ -15,10 +15,11 @@ the analyst's verify step does (``analyst/verify.check_finding``): "on N of M pu
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
+from khadbot.api.night_mechanics import cause_brief, night_state
 from khadbot.api.schemas import (
     BestPull,
     BriefingLine,
@@ -29,6 +30,7 @@ from khadbot.api.schemas import (
     NightSection,
     NightSummary,
     NightTotals,
+    PullFirstDeath,
     PullSummary,
     ReportDetail,
     ReportGroup,
@@ -47,7 +49,7 @@ from khadbot.encounter.models import make_ref
 if TYPE_CHECKING:
     from psycopg_pool import ConnectionPool
 
-    from khadbot.db.read_models import DeathRow, MechanicRow, PullRow
+    from khadbot.db.read_models import DeathRow, MechanicRow, OccurrenceRow, PlayerRow, PullRow
 
 # ---------------------------------------------------------------------------
 # Briefing templates
@@ -191,6 +193,12 @@ class SqlSource:
             mechanics.setdefault(m.fight_id, []).append(m)
         return [facts_from_rows(p, deaths.get(p.fight_id, []), mechanics.get(p.fight_id, [])) for p in rows.pulls]
 
+    def night_rows(self, code: str, fights: Sequence[int]) -> tuple[list[PlayerRow], list[OccurrenceRow]]:
+        """The player and mechanic occurrence rows of ``fights``."""
+        with self.pool.connection() as conn:
+            players, occurrences = self.queries.night_rows(conn, code, fights)
+        return players, occurrences
+
     def findings(self, pulls: Sequence[PullFacts]) -> dict[str, FindingsState]:
         """The cached-findings state of each of ``pulls``, by pull key."""
         with self.pool.connection() as conn:
@@ -209,9 +217,17 @@ class SqlSource:
 # ---------------------------------------------------------------------------
 
 
-def summarize_pull(f: PullFacts, ordinal: int) -> PullSummary:
-    """A pull's row in its group: the fields of what its ``pull`` ref resolves to, plus fight and ordinal."""
+def summarize_pull(f: PullFacts, ordinal: int, night_key: str) -> PullSummary:
+    """
+    A pull's row in its group: the fields of what its ``pull`` ref resolves to, plus fight, ordinal, the first death
+    and, when the pull's night data was worked out under ``night_key``, what ended it.
+    """
+    state = night_state(f.pull, night_key)
+    death = f.first_death
     return PullSummary(
+        cause_state=state,
+        cause=cause_brief(f.pull, state),
+        first_death=None if death is None else PullFirstDeath(t_ms=death.t_ms, name=death.name, ref=death.ref),
         fight=f.fight_id,
         ordinal=ordinal,
         label=f"P{ordinal}",
@@ -238,22 +254,31 @@ def numbered[P: PullFacts](members: list[P], ordinals: dict[int, int] | None) ->
     return list(enumerate(members, start=1))
 
 
-def build_report_detail(source: SqlSource, code: str, ordinals: dict[int, int] | None = None) -> ReportDetail:
+def build_report_detail(
+    source: SqlSource,
+    code: str,
+    night_key: Callable[[int, int | None], str],
+    ordinals: dict[int, int] | None = None,
+) -> ReportDetail:
     """
     The report's groups in the order first pulled, each with its pull summaries in time order. ``ordinals`` (fight to
     ordinal within its group, from the report's cached metadata) keeps each pull's label the log search's.
+    ``night_key`` (encounter, difficulty) is the key a pull's night data would be worked out under now
+    (``EncounterData.night_key``).
     """
+    grouped = group_pulls(source.pulls(code))
+    keys = {group: night_key(*group) for group, _ in grouped}
     groups = [
         ReportGroup(
             encounter_id=eid,
             encounter_name=members[0].pull.encounter_name,
             difficulty=diff,
             difficulty_name=difficulty_name(diff),
-            pulls=[summarize_pull(f, i) for i, f in numbered(members, ordinals)[:PULL_CAP]],
+            pulls=[summarize_pull(f, i, keys[eid, diff]) for i, f in numbered(members, ordinals)[:PULL_CAP]],
             truncated=len(members) > PULL_CAP,
             total=len(members),
         )
-        for (eid, diff), members in group_pulls(source.pulls(code))
+        for (eid, diff), members in grouped
     ]
     return ReportDetail(code=code, title=source.title(code), groups=groups, truncated=False, total=len(groups))
 

@@ -524,7 +524,8 @@ export interface paths {
         };
         /**
          * Get Report
-         * @description The report's groups in the order first pulled, each with its pull summaries in time order.
+         * @description The report's groups in the order first pulled, each with its pull summaries in time order. A summary carries the
+         *     pull's first death and, once worked out, what ended it, in the words of the pull's story.
          */
         get: operations["get_report_v1_reports__code__get"];
         put?: never;
@@ -548,6 +549,28 @@ export interface paths {
          *     before the report query asked for it (the recorded fixtures).
          */
         get: operations["get_abilities_v1_reports__code__abilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/{code}/encounters/{encounter_id}/{difficulty}/mechanics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Boss Mechanics
+         * @description Every mechanic of one boss with a failure rule, over the report's pulls of it: each occurrence (clean or failed,
+         *     who was charged and hit), and per player failures, damage and the occurrences they could have failed, each split at
+         *     the moment the pull was decided. Only pulls whose `state` is `ready` are counted. Gzipped when accepted.
+         */
+        get: operations["get_boss_mechanics_v1_reports__code__encounters__encounter_id___difficulty__mechanics_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1047,6 +1070,307 @@ export interface components {
             phase_reached: string | null;
             /** Ref */
             ref: string;
+        };
+        /** BossMechanic */
+        BossMechanic: {
+            /**
+             * Basis
+             * @description `failures_only`: the log records an occurrence only when somebody got it wrong, so no `N of M`
+             * @enum {string}
+             */
+            basis: "all" | "failures_only";
+            /**
+             * Charges
+             * @description Whether the rule charges a player
+             */
+            charges: boolean;
+            /**
+             * Kills Failed
+             * @description Kills with a failure
+             */
+            kills_failed: number;
+            /**
+             * Kind
+             * @description The encounter file's kind (avoidable, soak, dispel and so on)
+             */
+            kind: string;
+            /** Mechanic Id */
+            mechanic_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Occurrences
+             * @description By pull, then time
+             */
+            occurrences: components["schemas"]["BossOccurrence"][];
+            /**
+             * Occurrences Failed
+             * @description Failed occurrences before their pull was decided
+             */
+            occurrences_failed: number;
+            /**
+             * Occurrences Failed After Wipe
+             * @description Failed occurrences after the pull was decided (the wipe cutoff); not in the field without `_after_wipe`
+             */
+            occurrences_failed_after_wipe: number;
+            /**
+             * Occurrences Judged
+             * @description Clean and failed occurrences before their pull was decided
+             */
+            occurrences_judged: number;
+            /**
+             * Occurrences Judged After Wipe
+             * @description Clean and failed occurrences after the pull was decided (the wipe cutoff); not in the field without `_after_wipe`
+             */
+            occurrences_judged_after_wipe: number;
+            /**
+             * Players
+             * @description Every player hit, charged or able to fail it, by actor ID
+             */
+            players: components["schemas"]["BossTally"][];
+            /**
+             * Rule
+             * @description The failure rule's type
+             */
+            rule: string;
+            /**
+             * Wipes Failed
+             * @description Wipes with a failure before the pull was decided
+             */
+            wipes_failed: number;
+            /**
+             * Wipes Failed After Wipe
+             * @description Other wipes, with failures only after it was decided
+             */
+            wipes_failed_after_wipe: number;
+        };
+        /**
+         * BossMechanics
+         * @description One encounter and difficulty of a report: every mechanic with a failure rule, over its pulls.
+         */
+        BossMechanics: {
+            /** Difficulty */
+            difficulty: number;
+            /** Difficulty Name */
+            difficulty_name: ("lfr" | "normal" | "heroic" | "mythic") | null;
+            /** Encounter Id */
+            encounter_id: number;
+            /** Encounter Name */
+            encounter_name: string;
+            /**
+             * Mechanics
+             * @description In the encounter file's order; empty when the encounter has no file
+             */
+            mechanics: components["schemas"]["BossMechanic"][];
+            /**
+             * Players
+             * @description The players of the ready pulls, by actor ID
+             */
+            players: components["schemas"]["BossPlayer"][];
+            /**
+             * Pulls
+             * @description In time order; figures cover those whose `state` is `ready`
+             */
+            pulls: components["schemas"]["BossPull"][];
+        };
+        /**
+         * BossOccurrence
+         * @description One time the mechanic's rule was put to the raid.
+         */
+        BossOccurrence: {
+            /**
+             * After Wipe
+             * @description Its failure, or a clean one's settling, came after the pull was decided
+             */
+            after_wipe: boolean;
+            /**
+             * Damage
+             * @description Damage its hits did
+             */
+            damage: number;
+            /**
+             * End Ms
+             * @description ms from fight start of its last row; for casts, when the last was settled
+             */
+            end_ms: number;
+            /**
+             * Failures
+             * @description Failure rows, charged or not
+             */
+            failures: number;
+            /** Fight */
+            fight: number;
+            /**
+             * Hit
+             * @description Actor IDs of the players hit
+             */
+            hit: number[];
+            /**
+             * Measured
+             * @description Players soaking, casts completed, or ms an enemy kept the aura; null for other rules
+             */
+            measured: number | null;
+            /**
+             * N
+             * @description 1-based in time order among the pull's occurrences of this mechanic
+             */
+            n: number;
+            /**
+             * Outcome
+             * @description `unresolved`: the pull ended while a cast could still finish, so neither clean nor failed
+             * @enum {string}
+             */
+            outcome: "clean" | "failed" | "unresolved";
+            /**
+             * Players
+             * @description Players charged, and players with a measured number or distance
+             */
+            players: components["schemas"]["BossReading"][];
+            /**
+             * Ref
+             * @description The `event` ref of its first row
+             */
+            ref: string;
+            /**
+             * Started
+             * @description Casts begun, for cast rules
+             */
+            started: number | null;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+        };
+        /** BossPlayer */
+        BossPlayer: {
+            /** Actor Id */
+            actor_id: number;
+            /** Class Name */
+            class_name: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @description From the player's specialization; without a stored build, `tank` for who took the boss's swings, else null
+             */
+            role: ("tank" | "healer" | "damage") | null;
+        };
+        /** BossPull */
+        BossPull: {
+            /**
+             * Decided Ms
+             * @description When the pull was decided, ms from fight start; null on a kill or none
+             */
+            decided_ms: number | null;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Fight */
+            fight: number;
+            /** Label */
+            label: string;
+            /**
+             * Ordinal
+             * @description 1-based among the report's pulls of this encounter and difficulty
+             */
+            ordinal: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "kill" | "wipe";
+            /**
+             * State
+             * @description `ready`: worked out with the current rules; `pending`: not worked out yet; `stale`: worked out with rules, an encounter file or registries that have since changed. Neither of the last two is served any figure
+             * @enum {string}
+             */
+            state: "ready" | "pending" | "stale";
+        };
+        /**
+         * BossReading
+         * @description One player in one occurrence: who was charged, and the number the rule judged them by.
+         */
+        BossReading: {
+            /** Actor Id */
+            actor_id: number;
+            /**
+             * Dist Yd
+             * @description The distance the rule used, in yards; null when it used none
+             */
+            dist_yd: number | null;
+            /**
+             * Failures
+             * @description Failures charged to them before the pull was decided
+             */
+            failures: number;
+            /**
+             * Failures After Wipe
+             * @description Failures charged to them after the pull was decided (the wipe cutoff); not in the field without `_after_wipe`
+             */
+            failures_after_wipe: number;
+            /**
+             * Measured
+             * @description The number the rule judged them by: hit size before absorbs, highest stacks, or the debuff's or gap's ms; null when the rule has none
+             */
+            measured: number | null;
+        };
+        /**
+         * BossTally
+         * @description One player's figures for one mechanic over the night's ready pulls.
+         */
+        BossTally: {
+            /** Actor Id */
+            actor_id: number;
+            /**
+             * Chances
+             * @description Occurrences they could have failed, before the pull was decided; null where the log can't say
+             */
+            chances: number | null;
+            /**
+             * Chances After Wipe
+             * @description Occurrences they could have failed after the pull was decided (the wipe cutoff); not in the field without `_after_wipe`
+             */
+            chances_after_wipe: number | null;
+            /**
+             * Damage Taken
+             * @description The mechanic's damage to them before the pull was decided
+             */
+            damage_taken: number;
+            /**
+             * Damage Taken After Wipe
+             * @description The mechanic's damage to them after the pull was decided (the wipe cutoff); not in the field without `_after_wipe`
+             */
+            damage_taken_after_wipe: number;
+            /**
+             * Failed Chances
+             * @description Of `chances`, those they failed; null with it
+             */
+            failed_chances: number | null;
+            /**
+             * Failed Chances After Wipe
+             * @description Of `chances_after_wipe`, those they failed
+             */
+            failed_chances_after_wipe: number | null;
+            /**
+             * Failed Damage
+             * @description Damage of the hits that are their failures, before the pull was decided
+             */
+            failed_damage: number;
+            /**
+             * Failed Damage After Wipe
+             * @description Damage of the hits that are their failures, after the pull was decided (the wipe cutoff); not in the field without `_after_wipe`
+             */
+            failed_damage_after_wipe: number;
+            /**
+             * Failures
+             * @description Failures charged to them before their pull was decided
+             */
+            failures: number;
+            /**
+             * Failures After Wipe
+             * @description Failures charged to them after the pull was decided (the wipe cutoff); not in the field without `_after_wipe`
+             */
+            failures_after_wipe: number;
         };
         /**
          * BriefingLine
@@ -2983,6 +3307,38 @@ export interface components {
             /** Prompt Version */
             prompt_version: string;
         };
+        /**
+         * PullCauseBrief
+         * @description What the pull's story says ended it, as short as a list shows it.
+         */
+        PullCauseBrief: {
+            /**
+             * Basis
+             * @description The story's `basis`
+             * @enum {string}
+             */
+            basis: "cause" | "facts" | "short" | "kill";
+            /**
+             * Cause
+             * @description The named cause's mechanic or ability ID, or null
+             */
+            cause: string | null;
+            /**
+             * Short
+             * @description What ended it in a word or two, as the pull's story has it (`Killed` on a kill)
+             */
+            short: string;
+            /**
+             * Sources
+             * @description What the cause was, the main one first
+             */
+            sources: components["schemas"]["StorySubject"][];
+            /**
+             * Sure
+             * @description The cause is stated; false for a probable one or none
+             */
+            sure: boolean;
+        };
         /** PullDigest */
         PullDigest: {
             /**
@@ -3060,6 +3416,21 @@ export interface components {
             record: components["schemas"]["PullRecord"];
             /** Ref */
             ref: string;
+        };
+        /** PullFirstDeath */
+        PullFirstDeath: {
+            /** Name */
+            name: string;
+            /**
+             * Ref
+             * @description The `death` ref
+             */
+            ref: string;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
         };
         /**
          * PullHealth
@@ -3198,7 +3569,8 @@ export interface components {
         };
         /**
          * PullSummary
-         * @description One pull in a report group. Every value is in the record its ``ref`` (a ``pull`` ref) resolves to.
+         * @description One pull in a report group. Its fields are in the record its ``ref`` (a ``pull`` ref) resolves to, apart from
+         *     ``first_death``, which has its own ref, and ``cause``, which the pull's story words.
          */
         PullSummary: {
             /** Anomalies */
@@ -3207,6 +3579,14 @@ export interface components {
             boss_hp_pct: number | null;
             /** Boss Pct */
             boss_pct: number | null;
+            /** @description What ended the pull, as its story says; null unless `cause_state` is `ready`. A wipe with no clear cause is `ready` and says so in `short` */
+            cause: components["schemas"]["PullCauseBrief"] | null;
+            /**
+             * Cause State
+             * @description `ready`: `cause` is current; `pending`: not worked out yet; `stale`: worked out under rules, an encounter file or registries that have since changed
+             * @enum {string}
+             */
+            cause_state: "ready" | "pending" | "stale";
             /**
              * Coverage
              * @enum {string}
@@ -3220,6 +3600,8 @@ export interface components {
             duration_ms: number;
             /** Fight */
             fight: number;
+            /** @description The earliest death; null when nobody died */
+            first_death: components["schemas"]["PullFirstDeath"] | null;
             /** Label */
             label: string;
             /** Ordinal */
@@ -5295,6 +5677,48 @@ export interface operations {
             };
             /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_boss_mechanics_v1_reports__code__encounters__encounter_id___difficulty__mechanics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                encounter_id: number;
+                difficulty: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BossMechanics"];
+                };
+            };
+            /** @description Report not ingested or one the caller cannot read (`report_not_found`), or no loaded pull of that encounter and difficulty in it (`encounter_not_found`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path or query parameter (bad_request) */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

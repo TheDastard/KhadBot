@@ -40,9 +40,11 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tests"))  # the files' models live with their loader
 
 from helpers.encounter.example_night import (  # noqa: E402
+    CAST_SCHEMA,
     CLUSTER_FIELDS,
     EXAMPLE_NIGHT_CODE,
     EXAMPLE_NIGHT_DIR,
+    CastRow,
     NightFacts,
     NightFailure,
     NightHealth,
@@ -55,6 +57,7 @@ from helpers.encounter.example_night import (  # noqa: E402
 
 FIGHTS = (1, 2, 6, 7, 9, 11, 16, 18, 21, 22, 23, 24, 26, 27, 28, 29, 30)
 ROLE_SHARE = 0.1
+CAST_MECHANICS = ("malignance",)  # whose casts the night keeps
 
 # ---------------------------------------------------------------------------
 # Roles
@@ -178,6 +181,31 @@ def occurrences(r: PullRecords) -> list[NightOccurrences]:
 
 
 # ---------------------------------------------------------------------------
+# Casts
+# ---------------------------------------------------------------------------
+
+
+def casts(r: PullRecords) -> list[CastRow]:
+    """
+    The casts of ``CAST_MECHANICS``, and the deaths, removals and interrupts of the units casting them: what says
+    whether a cast completed, was stopped or was still going.
+    """
+    frame = r.annotated.frame.sort("seq")
+    cast_rows = frame.filter(
+        type_is("begincast", "cast") & ~pl.col("source_friendly") & pl.col("mechanic_id").is_in(CAST_MECHANICS)
+    )
+    units = cast_rows.select(target_id="source_id", unit=pl.col("source_instance").fill_null(1)).unique()
+    stops = (
+        frame.filter(type_is("death", "destroy", "interrupt") & ~pl.col("target_friendly"))
+        .with_columns(unit=pl.col("target_instance").fill_null(1))
+        .join(units, on=["target_id", "unit"], how="semi")
+        .drop("unit")
+    )
+    rows = pl.concat([cast_rows, stops]).sort("seq")
+    return rows.select(pl.col(name).cast(kind) for name, kind in CAST_SCHEMA.items()).rows()
+
+
+# ---------------------------------------------------------------------------
 # What the wipe rule reads
 # ---------------------------------------------------------------------------
 
@@ -253,6 +281,7 @@ def build(data_dir: Path) -> list[NightPull]:
                 lives=lives(r),
                 health=health(r),
                 cause_facts=cause_facts(r, friendly),
+                casts=casts(r),
             )
         )
     return out

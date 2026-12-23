@@ -330,6 +330,556 @@
         "title": "BestPull",
         "type": "object"
       },
+      "BossMechanic": {
+        "properties": {
+          "basis": {
+            "description": "`failures_only`: the log records an occurrence only when somebody got it wrong, so no `N of M`",
+            "enum": [
+              "all",
+              "failures_only"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "charges": {
+            "description": "Whether the rule charges a player",
+            "title": "Charges",
+            "type": "boolean"
+          },
+          "kills_failed": {
+            "description": "Kills with a failure",
+            "title": "Kills Failed",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "The encounter file's kind (avoidable, soak, dispel and so on)",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "occurrences": {
+            "description": "By pull, then time",
+            "items": {
+              "$ref": "#/components/schemas/BossOccurrence"
+            },
+            "title": "Occurrences",
+            "type": "array"
+          },
+          "occurrences_failed": {
+            "description": "Failed occurrences before their pull was decided",
+            "title": "Occurrences Failed",
+            "type": "integer"
+          },
+          "occurrences_failed_after_wipe": {
+            "description": "Failed occurrences after the pull was decided (the wipe cutoff); not in the field without `_after_wipe`",
+            "title": "Occurrences Failed After Wipe",
+            "type": "integer"
+          },
+          "occurrences_judged": {
+            "description": "Clean and failed occurrences before their pull was decided",
+            "title": "Occurrences Judged",
+            "type": "integer"
+          },
+          "occurrences_judged_after_wipe": {
+            "description": "Clean and failed occurrences after the pull was decided (the wipe cutoff); not in the field without `_after_wipe`",
+            "title": "Occurrences Judged After Wipe",
+            "type": "integer"
+          },
+          "players": {
+            "description": "Every player hit, charged or able to fail it, by actor ID",
+            "items": {
+              "$ref": "#/components/schemas/BossTally"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "rule": {
+            "description": "The failure rule's type",
+            "title": "Rule",
+            "type": "string"
+          },
+          "wipes_failed": {
+            "description": "Wipes with a failure before the pull was decided",
+            "title": "Wipes Failed",
+            "type": "integer"
+          },
+          "wipes_failed_after_wipe": {
+            "description": "Other wipes, with failures only after it was decided",
+            "title": "Wipes Failed After Wipe",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mechanic_id",
+          "name",
+          "kind",
+          "rule",
+          "basis",
+          "charges",
+          "wipes_failed",
+          "wipes_failed_after_wipe",
+          "kills_failed",
+          "occurrences_judged",
+          "occurrences_judged_after_wipe",
+          "occurrences_failed",
+          "occurrences_failed_after_wipe",
+          "occurrences",
+          "players"
+        ],
+        "title": "BossMechanic",
+        "type": "object"
+      },
+      "BossMechanics": {
+        "description": "One encounter and difficulty of a report: every mechanic with a failure rule, over its pulls.",
+        "properties": {
+          "difficulty": {
+            "title": "Difficulty",
+            "type": "integer"
+          },
+          "difficulty_name": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lfr",
+                  "normal",
+                  "heroic",
+                  "mythic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difficulty Name"
+          },
+          "encounter_id": {
+            "title": "Encounter Id",
+            "type": "integer"
+          },
+          "encounter_name": {
+            "title": "Encounter Name",
+            "type": "string"
+          },
+          "mechanics": {
+            "description": "In the encounter file's order; empty when the encounter has no file",
+            "items": {
+              "$ref": "#/components/schemas/BossMechanic"
+            },
+            "title": "Mechanics",
+            "type": "array"
+          },
+          "players": {
+            "description": "The players of the ready pulls, by actor ID",
+            "items": {
+              "$ref": "#/components/schemas/BossPlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "pulls": {
+            "description": "In time order; figures cover those whose `state` is `ready`",
+            "items": {
+              "$ref": "#/components/schemas/BossPull"
+            },
+            "title": "Pulls",
+            "type": "array"
+          }
+        },
+        "required": [
+          "encounter_id",
+          "encounter_name",
+          "difficulty",
+          "difficulty_name",
+          "pulls",
+          "players",
+          "mechanics"
+        ],
+        "title": "BossMechanics",
+        "type": "object"
+      },
+      "BossOccurrence": {
+        "description": "One time the mechanic's rule was put to the raid.",
+        "properties": {
+          "after_wipe": {
+            "description": "Its failure, or a clean one's settling, came after the pull was decided",
+            "title": "After Wipe",
+            "type": "boolean"
+          },
+          "damage": {
+            "description": "Damage its hits did",
+            "title": "Damage",
+            "type": "integer"
+          },
+          "end_ms": {
+            "description": "ms from fight start of its last row; for casts, when the last was settled",
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "failures": {
+            "description": "Failure rows, charged or not",
+            "title": "Failures",
+            "type": "integer"
+          },
+          "fight": {
+            "title": "Fight",
+            "type": "integer"
+          },
+          "hit": {
+            "description": "Actor IDs of the players hit",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Hit",
+            "type": "array"
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Players soaking, casts completed, or ms an enemy kept the aura; null for other rules",
+            "title": "Measured"
+          },
+          "n": {
+            "description": "1-based in time order among the pull's occurrences of this mechanic",
+            "title": "N",
+            "type": "integer"
+          },
+          "outcome": {
+            "description": "`unresolved`: the pull ended while a cast could still finish, so neither clean nor failed",
+            "enum": [
+              "clean",
+              "failed",
+              "unresolved"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "players": {
+            "description": "Players charged, and players with a measured number or distance",
+            "items": {
+              "$ref": "#/components/schemas/BossReading"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "ref": {
+            "description": "The `event` ref of its first row",
+            "title": "Ref",
+            "type": "string"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Casts begun, for cast rules",
+            "title": "Started"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fight",
+          "n",
+          "ref",
+          "t_ms",
+          "end_ms",
+          "outcome",
+          "after_wipe",
+          "failures",
+          "measured",
+          "started",
+          "damage",
+          "hit",
+          "players"
+        ],
+        "title": "BossOccurrence",
+        "type": "object"
+      },
+      "BossPlayer": {
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class Name"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tank",
+                  "healer",
+                  "damage"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the player's specialization; without a stored build, `tank` for who took the boss's swings, else null",
+            "title": "Role"
+          }
+        },
+        "required": [
+          "actor_id",
+          "name",
+          "class_name",
+          "role"
+        ],
+        "title": "BossPlayer",
+        "type": "object"
+      },
+      "BossPull": {
+        "properties": {
+          "decided_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the pull was decided, ms from fight start; null on a kill or none",
+            "title": "Decided Ms"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "fight": {
+            "title": "Fight",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "ordinal": {
+            "description": "1-based among the report's pulls of this encounter and difficulty",
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "kill",
+              "wipe"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "state": {
+            "description": "`ready`: worked out with the current rules; `pending`: not worked out yet; `stale`: worked out with rules, an encounter file or registries that have since changed. Neither of the last two is served any figure",
+            "enum": [
+              "ready",
+              "pending",
+              "stale"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fight",
+          "ordinal",
+          "label",
+          "outcome",
+          "duration_ms",
+          "decided_ms",
+          "state"
+        ],
+        "title": "BossPull",
+        "type": "object"
+      },
+      "BossReading": {
+        "description": "One player in one occurrence: who was charged, and the number the rule judged them by.",
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "dist_yd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The distance the rule used, in yards; null when it used none",
+            "title": "Dist Yd"
+          },
+          "failures": {
+            "description": "Failures charged to them before the pull was decided",
+            "title": "Failures",
+            "type": "integer"
+          },
+          "failures_after_wipe": {
+            "description": "Failures charged to them after the pull was decided (the wipe cutoff); not in the field without `_after_wipe`",
+            "title": "Failures After Wipe",
+            "type": "integer"
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The number the rule judged them by: hit size before absorbs, highest stacks, or the debuff's or gap's ms; null when the rule has none",
+            "title": "Measured"
+          }
+        },
+        "required": [
+          "actor_id",
+          "failures",
+          "failures_after_wipe",
+          "measured",
+          "dist_yd"
+        ],
+        "title": "BossReading",
+        "type": "object"
+      },
+      "BossTally": {
+        "description": "One player's figures for one mechanic over the night's ready pulls.",
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "chances": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Occurrences they could have failed, before the pull was decided; null where the log can't say",
+            "title": "Chances"
+          },
+          "chances_after_wipe": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Occurrences they could have failed after the pull was decided (the wipe cutoff); not in the field without `_after_wipe`",
+            "title": "Chances After Wipe"
+          },
+          "damage_taken": {
+            "description": "The mechanic's damage to them before the pull was decided",
+            "title": "Damage Taken",
+            "type": "integer"
+          },
+          "damage_taken_after_wipe": {
+            "description": "The mechanic's damage to them after the pull was decided (the wipe cutoff); not in the field without `_after_wipe`",
+            "title": "Damage Taken After Wipe",
+            "type": "integer"
+          },
+          "failed_chances": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of `chances`, those they failed; null with it",
+            "title": "Failed Chances"
+          },
+          "failed_chances_after_wipe": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of `chances_after_wipe`, those they failed",
+            "title": "Failed Chances After Wipe"
+          },
+          "failed_damage": {
+            "description": "Damage of the hits that are their failures, before the pull was decided",
+            "title": "Failed Damage",
+            "type": "integer"
+          },
+          "failed_damage_after_wipe": {
+            "description": "Damage of the hits that are their failures, after the pull was decided (the wipe cutoff); not in the field without `_after_wipe`",
+            "title": "Failed Damage After Wipe",
+            "type": "integer"
+          },
+          "failures": {
+            "description": "Failures charged to them before their pull was decided",
+            "title": "Failures",
+            "type": "integer"
+          },
+          "failures_after_wipe": {
+            "description": "Failures charged to them after the pull was decided (the wipe cutoff); not in the field without `_after_wipe`",
+            "title": "Failures After Wipe",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "actor_id",
+          "failures",
+          "failures_after_wipe",
+          "damage_taken",
+          "damage_taken_after_wipe",
+          "failed_damage",
+          "failed_damage_after_wipe",
+          "chances",
+          "chances_after_wipe",
+          "failed_chances",
+          "failed_chances_after_wipe"
+        ],
+        "title": "BossTally",
+        "type": "object"
+      },
       "BriefingLine": {
         "description": "A fixed-template sentence; every number in ``text`` appears in the records its ``refs`` resolve to.",
         "properties": {
@@ -4717,6 +5267,61 @@
         "title": "ProducedBy",
         "type": "object"
       },
+      "PullCauseBrief": {
+        "description": "What the pull's story says ended it, as short as a list shows it.",
+        "properties": {
+          "basis": {
+            "description": "The story's `basis`",
+            "enum": [
+              "cause",
+              "facts",
+              "short",
+              "kill"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The named cause's mechanic or ability ID, or null",
+            "title": "Cause"
+          },
+          "short": {
+            "description": "What ended it in a word or two, as the pull's story has it (`Killed` on a kill)",
+            "title": "Short",
+            "type": "string"
+          },
+          "sources": {
+            "description": "What the cause was, the main one first",
+            "items": {
+              "$ref": "#/components/schemas/StorySubject"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "sure": {
+            "description": "The cause is stated; false for a probable one or none",
+            "title": "Sure",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "short",
+          "basis",
+          "sure",
+          "cause",
+          "sources"
+        ],
+        "title": "PullCauseBrief",
+        "type": "object"
+      },
       "PullDigest": {
         "properties": {
           "aggro": {
@@ -4919,6 +5524,31 @@
           "record"
         ],
         "title": "PullEvidence",
+        "type": "object"
+      },
+      "PullFirstDeath": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ref": {
+            "description": "The `death` ref",
+            "title": "Ref",
+            "type": "string"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t_ms",
+          "name",
+          "ref"
+        ],
+        "title": "PullFirstDeath",
         "type": "object"
       },
       "PullHealth": {
@@ -5244,7 +5874,7 @@
         "type": "object"
       },
       "PullSummary": {
-        "description": "One pull in a report group. Every value is in the record its ``ref`` (a ``pull`` ref) resolves to.",
+        "description": "One pull in a report group. Its fields are in the record its ``ref`` (a ``pull`` ref) resolves to, apart from\n``first_death``, which has its own ref, and ``cause``, which the pull's story words.",
         "properties": {
           "anomalies": {
             "items": {
@@ -5275,6 +5905,27 @@
             ],
             "title": "Boss Pct"
           },
+          "cause": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PullCauseBrief"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What ended the pull, as its story says; null unless `cause_state` is `ready`. A wipe with no clear cause is `ready` and says so in `short`"
+          },
+          "cause_state": {
+            "description": "`ready`: `cause` is current; `pending`: not worked out yet; `stale`: worked out under rules, an encounter file or registries that have since changed",
+            "enum": [
+              "ready",
+              "pending",
+              "stale"
+            ],
+            "title": "Cause State",
+            "type": "string"
+          },
           "coverage": {
             "enum": [
               "full",
@@ -5299,6 +5950,17 @@
           "fight": {
             "title": "Fight",
             "type": "integer"
+          },
+          "first_death": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PullFirstDeath"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The earliest death; null when nobody died"
           },
           "label": {
             "title": "Label",
@@ -5345,7 +6007,10 @@
           "deaths_before_cutoff",
           "coverage",
           "anomalies",
-          "ref"
+          "ref",
+          "first_death",
+          "cause",
+          "cause_state"
         ],
         "title": "PullSummary",
         "type": "object"
@@ -8483,7 +9148,7 @@
     },
     "/v1/reports/{code}": {
       "get": {
-        "description": "The report's groups in the order first pulled, each with its pull summaries in time order.",
+        "description": "The report's groups in the order first pulled, each with its pull summaries in time order. A summary carries the\npull's first death and, once worked out, what ended it, in the words of the pull's story.",
         "operationId": "get_report_v1_reports__code__get",
         "parameters": [
           {
@@ -8622,6 +9287,77 @@
           }
         },
         "summary": "Get Abilities",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/v1/reports/{code}/encounters/{encounter_id}/{difficulty}/mechanics": {
+      "get": {
+        "description": "Every mechanic of one boss with a failure rule, over the report's pulls of it: each occurrence (clean or failed,\nwho was charged and hit), and per player failures, damage and the occurrences they could have failed, each split at\nthe moment the pull was decided. Only pulls whose `state` is `ready` are counted. Gzipped when accepted.",
+        "operationId": "get_boss_mechanics_v1_reports__code__encounters__encounter_id___difficulty__mechanics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "encounter_id",
+            "required": true,
+            "schema": {
+              "title": "Encounter Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "difficulty",
+            "required": true,
+            "schema": {
+              "title": "Difficulty",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BossMechanics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Report not ingested or one the caller cannot read (`report_not_found`), or no loaded pull of that encounter and difficulty in it (`encounter_not_found`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path or query parameter (bad_request)"
+          }
+        },
+        "summary": "Get Boss Mechanics",
         "tags": [
           "reports"
         ]

@@ -21,8 +21,9 @@ mechanic's occurrences. Read it with `example_night()` or `example_pull(fight_id
 | `lives` | Each death, with the player's next resurrection and next own cast, for counting who is alive |
 | `health` | Each player's lowest health reading per second, null where a second has none |
 | `cause_facts` | What the wipe rule reads that only the events hold: tanks, the damage that killed each player, every failure, usual damage per 10 s |
+| `casts` | Malignance's casts and the deaths of the totems casting it; `cast_records()` reads them as events |
 
-Left out: the events themselves, positions, enemy casts and healing amounts.
+Left out: the other events, positions, other enemy casts and healing amounts.
 
 Fight 6 is a 19-second reset with no deaths, and fight 30 is the kill.
 

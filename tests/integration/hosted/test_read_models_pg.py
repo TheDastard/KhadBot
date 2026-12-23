@@ -28,7 +28,16 @@ from khadbot.db.read_models import project_pull
 from khadbot.encounter.findings import SqliteFindingsStore
 from khadbot.encounter.models import ProducedBy
 
-TABLES = ("reports", "pulls", "pull_deaths", "pull_mechanics", "pull_cooldowns", "pull_windows")
+TABLES = (
+    "reports",
+    "pulls",
+    "pull_deaths",
+    "pull_mechanics",
+    "pull_cooldowns",
+    "pull_windows",
+    "pull_players",
+    "pull_occurrences",
+)
 
 
 @pytest.fixture
@@ -42,12 +51,13 @@ def codes(ds) -> list[str]:
 
 
 def project_all(pool, ds) -> list[bool]:
-    """Project every stored pull of ``ds``; what ``project_pull`` returned for each."""
-    return [
-        project_pull(pool, ds.ctx.data.records(p.pull_key), ds.ctx.raw.report_meta(code))
-        for code in codes(ds)
-        for p in ds.store.pulls(code)
-    ]
+    """Project every stored pull of ``ds`` as the process job does; what ``project_pull`` returned for each."""
+    out = []
+    for code in codes(ds):
+        for p in ds.store.pulls(code):
+            r = ds.ctx.data.records(p.pull_key)
+            out.append(project_pull(pool, r, ds.ctx.raw.report_meta(code), night=ds.ctx.data.night(r)))
+    return out
 
 
 def snapshot(pool) -> dict[str, list[tuple]]:
@@ -77,8 +87,23 @@ def test_sql_night_and_report_detail_equal_the_in_memory_read_models(db, dataset
     sql, memory = SqlSource(db), records_source(dataset.ctx.data, dataset.ctx.raw, None)
     for code in codes(dataset):
         assert build_night(sql, code) == build_night(memory, code)
-        assert build_report_detail(sql, code) == build_report_detail(memory, code)
+        key = dataset.ctx.data.night_key
+        assert build_report_detail(sql, code, key) == build_report_detail(memory, code, key)
         assert sql.title(code) == report_title(dataset.ctx, code)
+
+
+def test_sql_night_rows_equal_the_in_memory_read_models(db, dataset):
+    """The rows the boss mechanics are counted from: the same values back from Postgres, arrays and nulls included."""
+    project_all(db, dataset)
+    sql, memory = SqlSource(db), records_source(dataset.ctx.data, dataset.ctx.raw, None)
+    seen = 0
+    for code in codes(dataset):
+        fights = [p.fight_id for p in dataset.store.pulls(code)]
+        players, occurrences = sql.night_rows(code, fights)
+        assert (players, occurrences) == memory.night_rows(code, fights)
+        assert sql.night_rows(code, fights[:1]) == memory.night_rows(code, fights[:1])
+        seen += len(occurrences)
+    assert seen
 
 
 def test_unknown_report_is_not_found(db, synth_dataset):
@@ -93,8 +118,11 @@ def test_rows_hold_every_pull(db, dataset):
     for code in codes(dataset):
         for p in dataset.store.pulls(code):
             r = dataset.ctx.data.records(p.pull_key)
+            night = dataset.ctx.data.night(r)
             assert counts(db, code, p.fight_id) == {
                 "pulls": 1,
+                "pull_players": len(night.players),
+                "pull_occurrences": len(night.occurrences),
                 "pull_deaths": len(r.deaths),
                 "pull_mechanics": len(r.mechanics),
                 "pull_cooldowns": len(r.cooldowns),
@@ -125,7 +153,8 @@ def test_changed_records_replace_the_pulls_rows(db, synth_dataset):
     changed = dataclasses.replace(
         r, deaths=r.deaths[:1], digest=r.digest.model_copy(update={"produced_from": produced})
     )
-    assert project_pull(db, changed, ds.ctx.raw.report_meta(code)) is True
+    night = ds.ctx.data.night(r)
+    assert project_pull(db, changed, ds.ctx.raw.report_meta(code), night=night) is True
     assert counts(db, code, fight) == {**before, "pull_deaths": 1}
     with db.connection() as conn:
         (version,) = conn.execute(
@@ -133,8 +162,12 @@ def test_changed_records_replace_the_pulls_rows(db, synth_dataset):
         ).fetchone()
     assert version == 999
 
-    assert project_pull(db, r, ds.ctx.raw.report_meta(code)) is True  # and back
+    assert project_pull(db, r, ds.ctx.raw.report_meta(code), night=night) is True  # and back
     assert counts(db, code, fight) == before
+
+    stale = dataclasses.replace(night, key="an older key")
+    assert project_pull(db, r, ds.ctx.raw.report_meta(code), night=stale) is True  # the same records, older rules
+    assert project_pull(db, r, ds.ctx.raw.report_meta(code), night=stale) is False
 
 
 def test_concurrent_projections_of_one_pull_write_once(db, synth_dataset):
