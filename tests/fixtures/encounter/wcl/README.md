@@ -105,7 +105,9 @@ other data type without a filter are unfiltered (`none`). The filtered specs are
 - **Current** (recorded 2026-12-04 with `scripts/data/record_wcl_fixture.py`): defensive `Buffs` (`02b7a01829d3`),
   offensive `Buffs` (`82ec3b96d801`, recorded 2026-12-20), enemy `Buffs` (`none`) and enemy `Casts` filtered to the encounter file
   (`ca3cd3a332a0` for Ula'tek, `6f1318a83d96` for Nymrissa): what a stock ingest job asks for, which WCL replay
-  serves. `CombatantInfo` (unfiltered, `none`) was recorded 2026-12-12 for every real pull. `H7z1fqDXjRTFnbtg/batch/`
+  serves. `CombatantInfo` (unfiltered, `none`) was recorded 2026-12-12 for every real pull, and
+  damage taken by NPCs (`DamageTaken-Enemies`, `none`) 2026-12-22. Both have no filter to pin, so fixture ingest
+  reads them too: NPC damage is 40 to 50% of a pull's normalized rows and 150 MB of the pages. `H7z1fqDXjRTFnbtg/batch/`
 holds the ten batched specs' streams for fights 10 and 15 together. A
   registry or encounter-file edit changes these hashes; record the pulls again (`--dry-run` first lists what is
   missing).

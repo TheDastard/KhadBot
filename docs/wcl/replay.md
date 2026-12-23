@@ -25,8 +25,8 @@ name. How each request maps to the recording (a directory laid out like the raw 
   refused page names it, so a filter no recording holds is visible at once.
 - **A spec newer than the recordings** (`OFFLINE_OPTIONAL_SPEC_KEYS` in `encounter/ingest/fetch.py`: enemy Buffs,
   CombatantInfo, damage taken by NPCs) that replay refuses for a pull with none of its pages cached is left out of
-  that pull's fetch and manifest, as offline ingest leaves it out; any other refusal fails the pull. Damage taken by
-  NPCs is recorded only for SYNTH01, so a replayed ingest of a real fixture has no dense NPC positions.
+  that pull's fetch and manifest, as offline ingest leaves it out; any other refusal fails the pull.
+  Every recorded pull, the real ones and SYNTH01, has all three.
 - Pages keep their recorded boundaries whatever `limit` the request sends. The recordings were made with 10,000.
 - Which requests arrive is decided above replay, and ingest asks for production's shape: the filters the cooldown
   registries and encounter files give, with the small specs of several pulls batched. The recorded fixtures hold

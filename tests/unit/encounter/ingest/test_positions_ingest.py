@@ -233,7 +233,7 @@ def test_recorded_pull_has_positions(tmp_path):
     key = f"{REAL}:10"
     pos = store.positions(key)
 
-    assert pos.height == 2_409
+    assert pos.height == 4_094
     assert not pos.select(KEY).is_duplicated().any()
     assert pos.equals(pos.sort(["actor_id", "instance", "t_ms", "x", "y", "map_id"]))
     assert store.positions_hash(key) == positions_hash(pos)

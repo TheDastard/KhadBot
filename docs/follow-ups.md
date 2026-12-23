@@ -69,8 +69,8 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   for 20% fewer points; there is no `absorbed` field, so amounts are `amount` only); (2) done: ingest fetches it
   and keeps every row as a `DamageTaken` event on an NPC target; (3) add `kill_targets`, an
   `off_target_share_gt` rule, a `KILL TARGETS` digest section and a `kill:<id>` ref; (4) author Ula'tek's Venomous
-  Heart entry. The same fetch places every NPC the raid hits in the replay (WEB-70). The real fixtures have no pages
-  of it (replay leaves it out, `docs/wcl/replay.md`): record it to test kill targets on a real pull.
+  Heart entry. The same fetch places every NPC the raid hits in the replay (WEB-70). Every real fixture
+  has its pages, so kill targets can be tested on a real pull.
 - **Other uses of positions.** Only per_cluster blame and the replay use them. Not built: who stood in Volatile Purge
   or a soak, formation checks (stacking, splits, subgroups from a raid plan), an analyst position tool. The positions
   route leaves pets out.
@@ -210,7 +210,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   host in `connect-src`.
 - **"So busy nights mean less waiting"** is left out of the sign-in copy until WCL's user points are on; restore it
   then.
-- **The long-pull e2e tests don't run in CI** (`H7z1fqDXjRTFnbtg:15` is 126 MB of LFS). Fetch it in CI or record a
+- **The long-pull e2e tests don't run in CI** (`H7z1fqDXjRTFnbtg:15` is about 105 MB of LFS). Fetch it in CI or record a
   smaller pull with deaths past the cutoff.
 - **The pull rail lists only loaded pulls** until the night overview exists.
 - **Timeline cooldown lanes** (`apps/web/src/components/timeline/`): one caster's overlapping offensives share their

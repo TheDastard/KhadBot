@@ -22,7 +22,7 @@ test.use({ user: "alice" });
 // The chart is client-only and draws about 980 markers on this pull; beside the parallel suite on a dev build its first
 // render can take far longer than when the spec runs alone, so the waits for it and the tests' timeout are longer.
 test.describe.configure({ timeout: 90_000 });
-// The report is 126 MB of Git LFS pages that CI does not pull: without it in E2E_REPORTS the whole file skips, and the
+// The report is 230 MB of Git LFS pages that CI does not pull: without it in E2E_REPORTS the whole file skips, and the
 // beforeAll below does not run.
 test.skip(!E2E_REPORTS.includes(CODE), `needs E2E_REPORTS to include ${CODE}`);
 
@@ -34,8 +34,9 @@ test.beforeAll(async ({ browser }) => {
 async function open(page: import("@playwright/test").Page) {
   await page.goto(PULL);
   await expect(page.locator("[data-marker]").first()).toBeVisible({ timeout: 30_000 });
-  // The replay sits above the timeline: bring the chart's top to the top of the window, so the tests' pointer
-  // coordinates land on it.
+  // The replay sits above the timeline and pushes it down once its positions load: wait for that, then bring the
+  // chart's top to the top of the window, so the tests' pointer coordinates land on it.
+  await expect(page.locator("canvas[data-ms]")).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("timeline-viewport").evaluate((el) => el.scrollIntoView({ block: "start" }));
 }
 
@@ -95,7 +96,7 @@ test("Z zooms to 10 s and the events table matches the events response", async (
   );
   expect(api.status()).toBe(200);
   const body = (await api.json()) as { rows: unknown[]; total: number };
-  await expect(region.getByTestId("row-count")).toHaveText(`${body.rows.length} of ${body.total} row${body.total === 1 ? "" : "s"}`);
+  await expect(region.getByTestId("row-count")).toHaveText(`${body.rows.length} of ${body.total.toLocaleString("en-US")} row${body.total === 1 ? "" : "s"}`);
   await expect(region.locator("tbody tr")).toHaveCount(body.rows.length);
 
   await region.getByRole("button", { name: "Clear zoom" }).click();

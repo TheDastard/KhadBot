@@ -25,7 +25,7 @@ The seed also provisions the test user `smoke` (see [Test sessions](#test-sessio
 
 `stack:seed` runs `scripts/data/seed_stack.py` in the image with the fixtures mounted read-only from the repository. For each report it ingests the pulls into the bucket through WCL replay (`docs/wcl/replay.md`, "Fixture ingest"), stores the report metadata, then runs the same process job the queue runs: annotate, build and store the records, project the read-model tables. A second run changes nothing.
 
-It seeds the synthetic report `SYNTH01` and every real recorded report whose pages are present (`git lfs pull`). The real reports are large (about 200 MB of pages); for a quick seed pass the report code:
+It seeds the synthetic report `SYNTH01` and every real recorded report whose pages are present (`git lfs pull`). The real reports are large (about 360 MB of pages); for a quick seed pass the report code:
 
     docker compose -f deploy/compose.yaml --profile seed run --rm seed --only SYNTH01
 
@@ -100,7 +100,7 @@ The browser loads one third-party script, Wowhead's tooltips (`docs/game-art.md`
 
 Its setup signs in the test users `e2e-alice`, `e2e-bob` and `e2e-carol` with `test-session --storage-state` (files in `apps/web/e2e/.auth/`, gitignored: they hold live cookies), each able to read the seeded reports. `open-pull.spec.ts` opens real pulls through replay and so needs `E2E_REPORTS=SYNTH01,H7z1fqDXjRTFnbtg` with the second report readable but not seeded, on a stack where its pulls are not loaded yet (`mise run stack:reset`); without that those three tests skip and its mocked state screens still run. `open-pull-signed-out.spec.ts` opens a pull of the public `QkVa6GHRK8yfrTbw` signed out (a fight replay has pages for; it skips once each of those is loaded), and the Raids spec looks the same report up. `timeline.spec.ts` needs `H7z1fqDXjRTFnbtg` in `E2E_REPORTS` and skips without it, as the long-fixture tests of `pull-page.spec.ts` do. It runs in two passes (`apps/web/e2e/run.mjs`): the functional tests on `E2E_WORKERS` parallel workers (default 4; the web CI workflow sets 2), then the tests that measure latency (tagged `@budget`) on a single worker so load from other tests cannot skew them. Every worker shares one web dev server and one API, so Playwright's own default (half the logical CPUs) overloads them and tests time out; raise `E2E_WORKERS` only on a machine that stays green with it. Before the tests, the setup opens each route once so `next dev` has compiled it. Put a report that tests look up as public outside `E2E_REPORTS`: the setup marks every listed report not public. It reuses the web dev server on :3000, or starts one. No test reaches a host other than this machine: the fixture aborts any other request.
 
-The `web` CI workflow (`.github/workflows/web.yml`) runs `check:web` on Linux and Windows, and the suite on Linux against the dev loop with SYNTH01. The job checks out without LFS and pulls `QkVa6GHRK8yfrTbw/**` (about 10 MB) and every `*/report.json` (about 3 MB: the guild and character searches list nights from each report's metadata); specs that need another report's pages skip.
+The `web` CI workflow (`.github/workflows/web.yml`) runs `check:web` on Linux and Windows, and the suite on Linux against the dev loop with SYNTH01. The job checks out without LFS and pulls `QkVa6GHRK8yfrTbw/**` (about 18 MB) and every `*/report.json` (about 3 MB: the guild and character searches list nights from each report's metadata); specs that need another report's pages skip.
 
 ## Test sessions
 

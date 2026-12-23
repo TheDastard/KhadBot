@@ -1,6 +1,6 @@
 # Lint, typecheck and unit tests.
 #
-# The real WCL fixtures live in Git LFS (about 200 MB) and GitHub's free tier allows 1 GB of LFS bandwidth a
+# The real WCL fixtures live in Git LFS (about 360 MB) and GitHub's free tier allows 1 GB of LFS bandwidth a
 # month, so the `check` job never downloads them: the tests that need them see pointer files and skip. The
 # `real-fixtures` job downloads them and only runs when started by hand from the Actions tab.
 #

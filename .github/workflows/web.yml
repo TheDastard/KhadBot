@@ -8,8 +8,8 @@
 #   services), the hosted API and worker natively with WCL replay and test sessions, seeded with the synthetic
 #   SYNTH01 report. No WCL credentials or points.
 #   The checkout skips LFS and the job pulls only what the suite reads: QkVa6GHRK8yfrTbw (the public report the Raids,
-#   signed-out and boss art specs use, about 10 MB) and every report's metadata file (about 3 MB), which the
-#   guild and character searches need to list their nights. Specs that need the 126 MB H7z1fqDXjRTFnbtg skip
+#   signed-out and boss art specs use, about 18 MB) and every report's metadata file (about 3 MB), which the
+#   guild and character searches need to list their nights. Specs that need the 230 MB H7z1fqDXjRTFnbtg skip
 #   because it is not in E2E_REPORTS.
 
 name: web

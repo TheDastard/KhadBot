@@ -216,7 +216,7 @@ if ((Test-Path $lfsPrePush) -and (Select-String -Path $lfsPrePush -SimpleMatch -
 $meta = Join-Path $cloneRoot "tests/fixtures/encounter/wcl/H7z1fqDXjRTFnbtg/report.json"
 if ((Test-Path $meta) -and ((Get-Content $meta -TotalCount 1) -like "version https://git-lfs*")) {
     if ($SkipInstall) { Problem "recorded fixtures are LFS pointer files (run: git lfs pull)" }
-    else { git -C $cloneRoot lfs pull; Did "downloaded the recorded fixtures (about 200 MB)" }
+    else { git -C $cloneRoot lfs pull; Did "downloaded the recorded fixtures (about 360 MB)" }
 } else {
     Ok "recorded fixtures are present"
 }
