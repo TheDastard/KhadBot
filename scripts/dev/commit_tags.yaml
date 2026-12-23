@@ -260,6 +260,13 @@ tags:
           - scripts/data/floor_art.py
           - tests/unit/scripts/data/test_floor_art.py
           - tests/unit/scripts/data/test_upload_art.py
+          - src/khadbot/api/arenas.py
+          - tests/unit/api/test_arenas.py
+          - config/arenas/**
+          - scripts/data/arena_capture/**
+          - tests/unit/scripts/data/arena_capture/**
+          - docs/arena-backgrounds/**
+          - .claude/skills/capture-arenas/**
       raids:
         description: Report lookup, the server list, and guild and character search (api/raids/)
         paths:

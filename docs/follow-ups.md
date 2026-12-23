@@ -173,6 +173,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Client data isn't read from the install yet.** The art manifest, floor registry, floor tiles and journal dump all
   read published copies. DATA-8 now allows extracting from the maintainer's install; move them to a local extraction
   step (a CASC reader in `scripts/data/`) so an outage or a lag on a new build no longer blocks them.
+- **Viewer fixes to offer wow.export.** `scripts/data/arena_capture/` corrects four things in its map viewer that aren't
+  about capturing: buildings and their models drawn once per map tile they span, ground chunks with more than eight
+  textures, liquids stored in buildings never drawn, and texture-set liquids drawn wrongly.
 - **Icons cover only cooldowns, dispels and mechanics.** The art manifest takes cooldown spells, dispel spells and
   mechanic icon abilities; other report abilities draw no stored icon (Wowhead's links show theirs). More would need
   lookups driven by report data.

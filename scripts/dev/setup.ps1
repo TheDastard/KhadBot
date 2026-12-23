@@ -20,6 +20,9 @@
 #      already exist are compared with their examples by name (scripts/dev/check_env.py), never by value.
 #   6. The Postgres and SeaweedFS images the dev loop and the local stack run, pulled when Docker's engine is
 #      running, so the first `mise run dev:all` doesn't stop to download them.
+#   7. Optional: the private KhadBot-Art repository (finished arena backgrounds, docs/arena-backgrounds/), cloned beside
+#      the main clone when `gh` is signed in to an account that can read it. Skipped otherwise, never a problem: only
+#      publishing and uploading backgrounds need it.
 #
 # Only developer machines run this. A hosted deployment needs none of it: it runs the image built from
 # deploy/Dockerfile with the platform's Postgres, bucket and environment (docs/hosting/).
@@ -298,6 +301,35 @@ try {
     }
 } finally {
     Pop-Location
+}
+
+# ── 7. Arena images (optional) ──────────────────────────────────────────────
+Step "Arena images (optional)"
+
+$artRepo = "TheDastard/KhadBot-Art"
+$artRoot = (Join-Path (Split-Path -Parent $cloneRoot) "KhadBot-Art") -replace "\\", "/"
+if (-not (Test-Path (Join-Path $artRoot ".git"))) {
+    # Through cmd, because Windows PowerShell turns a native command's redirected stderr into a terminating error.
+    $canRead = $false
+    if (Has gh) {
+        cmd /c "gh repo view $artRepo --json name >nul 2>nul"
+        $canRead = $LASTEXITCODE -eq 0
+    }
+    if (-not $canRead) {
+        Write-Host "  note  skipped: gh isn't installed or signed in to an account that can read $artRepo"
+    } elseif ($SkipInstall) {
+        Write-Host "  note  not cloned (run: gh repo clone $artRepo $artRoot)"
+    } else {
+        gh repo clone $artRepo $artRoot -- --quiet
+        if ($LASTEXITCODE -ne 0) { Write-Host "  note  could not clone $artRepo; rerun, or clone it to $artRoot by hand" }
+        else { Did "cloned $artRepo to $artRoot" }
+    }
+}
+if (Test-Path (Join-Path $artRoot ".git")) {
+    # Its commit rules are checked by a hook that a new clone has to turn on.
+    if ((git -C $artRoot config --get core.hooksPath) -eq ".githooks") { Ok "$artRoot, with its commit hook on" }
+    elseif ($SkipInstall) { Write-Host "  note  its commit hook is off (run: git -C $artRoot config core.hooksPath .githooks)" }
+    else { git -C $artRoot config core.hooksPath .githooks; Did "turned on the commit hook in $artRoot" }
 }
 
 # ── Summary ─────────────────────────────────────────────────────────────────

@@ -70,7 +70,7 @@ def _clusters(
     if hits.is_empty():
         return pl.DataFrame(schema={"seq": pl.UInt32(), out_col: pl.Int32()})
     split = pl.col(group_col).is_in(list(per_source))
-    keys = [
+    keys: list[str | pl.Expr] = [
         group_col,
         pl.when(split).then(pl.col("source_id")).alias("_src"),
         pl.when(split).then(pl.col("source_instance")).alias("_inst"),

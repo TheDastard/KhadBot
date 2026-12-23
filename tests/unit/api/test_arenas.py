@@ -1,0 +1,64 @@
+"""
+tests/unit/api/test_arenas.py
+
+The arena backgrounds: the loader reads good files and raises ``ConfigurationError`` on malformed ones, a name that
+doesn't match its encounter, and two backgrounds claiming the same phase.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from khadbot.api.arenas import load_arenas
+from khadbot.errors import ConfigurationError
+
+GOOD = """
+encounter_id: 3492
+uimap_id: 2610
+bounds: {min_x: 0, min_y: -10, max_x: 20, max_y: 10}
+capture: {cam_z: 5}
+"""
+
+
+def _write(folder: Path, files: dict[str, str]) -> Path:
+    for name, text in files.items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return folder
+
+
+def test_files_load_by_name(tmp_path):
+    folder = _write(tmp_path, {"53-raid/3492-a.yaml": GOOD, "53-raid/3492-b.yaml": GOOD + "phases: [p3]\n"})
+    arenas = load_arenas(folder).by_name
+    assert list(arenas) == ["3492-a", "3492-b"]
+    assert arenas["3492-a"].phases is None and arenas["3492-b"].phases == ["p3"]
+    assert arenas["3492-a"].bounds.max_x == 20 and arenas["3492-a"].capture == {"cam_z": 5}
+
+
+def test_no_folder_holds_no_backgrounds(tmp_path):
+    assert load_arenas(tmp_path / "missing").by_name == {}
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {"z/3492-a.yaml": ": not: yaml: ["},
+        {"z/3492-a.yaml": ""},
+        {"z/3492-a.yaml": GOOD.replace("uimap_id: 2610", "")},
+        {"z/3492-a.yaml": GOOD.replace("max_x: 20", "max_x: 0")},
+        {"z/3492-a.yaml": GOOD + "ppy: 16\n"},  # a capture setting outside `capture`
+        {"z/3492-a.yaml": GOOD + "phases: []\n"},
+        {"z/3492-a.yaml": GOOD + "phases: [p1, p1]\n"},
+        {"z/9999-a.yaml": GOOD},  # another encounter's ID
+        {"z/3492-A b.yaml": GOOD},  # not fit for a URL
+        {"y/3492-a.yaml": GOOD, "z/3492-a.yaml": GOOD},  # one name twice
+        {"z/3492-a.yaml": GOOD, "z/3492-b.yaml": GOOD},  # both for every phase
+        {"z/3492-a.yaml": GOOD + "phases: [p1, p2]\n", "z/3492-b.yaml": GOOD + "phases: [p2]\n"},
+    ],
+)
+def test_a_malformed_or_clashing_file_raises(tmp_path, files):
+    with pytest.raises(ConfigurationError):
+        load_arenas(_write(tmp_path, files))
