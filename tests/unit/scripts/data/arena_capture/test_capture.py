@@ -56,6 +56,12 @@ def test_a_preview_is_small_and_one_tile():
     assert job["ppy"] == capture.PREVIEW_PPY and job["tile_px"] == 1024
 
 
+def test_a_tile_never_exceeds_the_viewers_drawing_surface():
+    assert capture.build_job("a", _arena(ppy=19))["tile_px"] == capture.MAX_TILE  # 5,700 px; the next step is over
+    with pytest.raises(ConfigurationError):
+        capture.build_job("a", _arena(ppy=20))
+
+
 @pytest.mark.parametrize("settings", [{"ambiant": {}}, {"cam_z": 1, "map": None}])
 def test_an_unknown_or_missing_setting_is_refused(settings):
     arena = _arena(**settings)

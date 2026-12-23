@@ -46,10 +46,9 @@ as for `docs/follow-ups.md` (`.claude/rules/docs.md`).
   (Gemellus Prime), so failure counts on Mythic need the cap lifted.
 - **Xal'atath has no encounter file.** She (journal encounter 3547) was not tested on the PTR, so no logs exist to
   draft her from. Draft her file from the first logs that include her, live or PTR.
-- **Xal'atath's background is unchecked and has one form.** It was rendered without a pull: check its floor (2711),
-  bounds and positions against the first one recorded. Her platform breaks in the last phase; the broken platform's
-  models haven't been found in the client. Once her encounter file has phase IDs, give that form its own file with
-  `phases`.
+- **Xal'atath's backgrounds are unchecked.** Both were rendered without a pull: check their floors (2711, and 2713
+  for the last phase), bounds and positions against the first one recorded, that the replay changes background with the
+  floor, and whether players stand on the broken walkway, which perspective draws off its true place.
 - **Journal text.** The full journal text is kept under `KHADBOT_DATA_DIR/journal/12.2.0.71269/` and
   `.../12.2.0.71371/` while the files are drafted (`docs/game-art.md`, "Game client data and Blizzard's terms");
   delete it once they are.

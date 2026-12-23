@@ -1,0 +1,46 @@
+# Xal'atath's arena in her final phase: the broken platform, on a floor of its own.
+# How it was tuned: docs/arena-backgrounds/midnight-season-3.md
+encounter_id: 53547
+uimap_id: 2713
+bounds: {min_x: -5960, min_y: 235, max_x: -5560, max_y: 595}
+image: 3d5f6cfd2c93761663dda79359d6865351b88ca3964ebf23fdcb70ca2d6f7045
+
+capture:
+  map: {map_dir: '3051', map_id: 3051, map_name: 'The Worldcore', product: wowxptr}
+  # 16 would be over the viewer's largest surface
+  ppy: 14
+  cam_z: 1600
+  # the round platform; the walkway pieces float up to 45 yards higher
+  plane_z: 1514
+  floor_z: 1100
+  light_pos: [-5765, 400, 1520]
+  ambient: {mul: [0.7, 0.65, 0.95], direct: 0}
+  local_lights: {gain: 1.2, source_gain: 1.2, core: 1.5, core_radius: 0.6}
+  # flat cards and brown haze
+  skip_models: '6920322|6920324|argus_void_decal|blackdust|karesh_grounddecal|6074146|taskbeacon'
+  depth_fade:
+    top: 1495
+    range: 200
+    strength: 0.7
+    color: [0.01, 0.035, 0.24]
+    wisps: {size: 45, contrast: 0.8, light: 0.2}
+    outside: 1
+  # the mist, which the viewer draws grey
+  tint_names:
+    - {match: '757015[245]|6885670', rgba: [0.08, 0.2, 1.0, 1.0]}
+  room:
+    feather: 14
+    outline:
+      - [-5535.8, 472.5]
+      - [-5660.2, 457.6]
+      - [-5692.7, 487.3]
+      - [-5716.4, 519.8]
+      - [-5772.7, 534.7]
+      - [-5826.0, 528.7]
+      - [-5855.6, 552.4]
+      - [-5862.9, 590.7]
+      - [-5894.3, 569.3]
+      - [-5928.6, 545.0]
+      - [-5971.4, 527.9]
+      - [-5997.8, 194.1]
+      - [-5535.8, 194.1]

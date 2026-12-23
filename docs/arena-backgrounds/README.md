@@ -78,7 +78,7 @@ a plain grid.
   (natural ground) and read the height of the surface under recorded positions. Position samples have no height.
 
 One square tile covers the whole arena: animated surfaces differ between frames, so joined tiles show seams. It is at
-most the graphics card's largest drawing surface; `tile_px` overrides it.
+most 5760 pixels, the viewer's largest drawing surface: a larger arena needs a lower `ppy`. `tile_px` overrides it.
 
 ## Settings
 

@@ -49,11 +49,25 @@ wall lamps reach the floor. The soft circle keeps the side rooms.
 
 ### Xal'atath
 
-A round platform at 275.2 and a curved walkway around it at 283.7 to 290.7. The shared eye would draw the walkway's
-outer edge 5 yards off; `eye_z` puts it 600 yards up, which leaves 1 yard at worst on the platform and 2.3 on the
-walkway, and still shows the machinery around them. `room.outside` 0.4 dims that machinery so the platform stands out.
-No pull has been recorded, so floor 2711, the bounds and the positions are unchecked. The platform's broken form in the
-last phase is missing.
+Two backgrounds, one per floor. The replay picks by the floor a sample is on, so neither file names phases.
+
+| File | Building | Floor |
+|---|---|---|
+| `53547-xalatath` | The whole platform and its walkway (7738563) | 2711 |
+| `53547-xalatath_final_phase` | The broken platform of the last phase (7938666, `darkeclipse01`), about 1,240 yards higher | 2713 |
+
+No pull has been recorded, so both floors, bounds and the positions are unchecked.
+
+**The whole platform.** A round platform at 275.2 and a curved walkway around it at 283.7 to 290.7. The shared eye would
+draw the walkway's outer edge 5 yards off; `eye_z` puts it 600 yards up, which leaves 1 yard at worst on the platform
+and 2.3 on the walkway, and still shows the machinery around them. `room.outside` 0.4 dims that machinery so the
+platform stands out.
+
+**The final phase.** The round platform is at 1514 and the broken walkway floats up to 45 yards above it, so players on
+the walkway would be drawn off; the shared eye is right for the platform. The void decals draw as white cards and are
+skipped. The mist (7570152, 7570154, 7570155, 6885670) draws grey, so `tint_names` makes it blue. `ppy` is 14 because
+the frame holds every broken piece and 16 would be over the viewer's largest surface. The outline only hides the sky's
+hard edge on the left.
 
 ## The Gearhold
 

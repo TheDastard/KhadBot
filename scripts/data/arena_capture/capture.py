@@ -57,6 +57,7 @@ CAPTURE_JS = HERE / "capture.js"
 
 EYE_HEIGHT = 276  # yards from the floor to the eye: the perspective every room shares
 TILE_STEP = 256
+MAX_TILE = 5760  # pixels: the viewer's largest square drawing surface; anything beyond it stays blank
 PREVIEW_PPY = 3.2
 CHECK_POINTS = 30_000  # recorded positions drawn on the check image
 JOB_TIMEOUT_S = 3600
@@ -128,6 +129,9 @@ def build_job(name: str, arena: Arena, *, preview: bool = False) -> dict[str, An
 
     ``plane_z`` makes it a perspective capture with the eye ``EYE_HEIGHT`` above the floor; without it the capture is
     orthographic. The tile is one square covering the whole arena, because animated surfaces don't match across joins.
+
+    Raises:
+        ConfigurationError: A setting is unknown or missing, or the image is larger than the viewer can draw.
     """
     merged = settings(name, arena)
     job = {k: v for k, v in merged.items() if k not in RUNNER_KEYS}
@@ -139,7 +143,9 @@ def build_job(name: str, arena: Arena, *, preview: bool = False) -> dict[str, An
         job.setdefault("eye_z", round(job["plane_z"] + EYE_HEIGHT, 3))
     if preview or "tile_px" not in job:
         side = max(image_steps.image_size(job, job["ppy"]))
-        job["tile_px"] = math.ceil(side / TILE_STEP) * TILE_STEP
+        if side > MAX_TILE:
+            raise ConfigurationError(f"{name}: {side} px is over the viewer's {MAX_TILE}; lower ppy or the bounds")
+        job["tile_px"] = min(math.ceil(side / TILE_STEP) * TILE_STEP, MAX_TILE)
     return job
 
 
