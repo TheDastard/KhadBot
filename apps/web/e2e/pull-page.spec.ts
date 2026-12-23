@@ -389,13 +389,13 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     await expectAccessible(page, { ready: atCluster });
   });
 
-  test("Show everything lists the deaths after the cutoff", async ({ page }) => {
+  test("Include after the wipe lists the deaths after the cutoff", async ({ page }) => {
     const full = await getJson<{ deaths: Array<{ after_cutoff: boolean }> }>(page.request, `${base}/digest?full=true`);
     await page.goto(pullUrl(LONG.code, LONG.fight, "deaths"));
     await waitForPage(page, "deaths");
     const rows = page.getByTestId("section-deaths").locator("tbody tr");
     const before = await rows.count();
-    await page.getByRole("switch", { name: "Show everything" }).click();
+    await page.getByRole("switch", { name: "Include after the wipe" }).click();
     await expect(page).toHaveURL(/full=1/);
     await expect(rows).toHaveCount(full.deaths.length);
     expect(full.deaths.length).toBeGreaterThan(before);

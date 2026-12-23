@@ -9,7 +9,7 @@
 //   t       the time: a zoomed window, fight-relative milliseconds "start-end", e.g. ?t=420341-430341, or one moment,
 //           "ms", e.g. ?t=420341. Either is the playhead the replay and the timeline share (a window's is its start);
 //           setting the playhead writes the moment, which replaces a window
-//   full    "1" shows everything after the death cutoff ("Show everything")
+//   full    "1" also shows what came after the death cutoff ("Include after the wipe")
 //   follow  the replay's followed player, a WCL actor ID, e.g. &follow=12
 //
 // Every change replaces the current history entry, so Back and Forward move between pages (a pull's tabs are pages:
@@ -247,7 +247,7 @@ export function useIsFocusedRef(evidenceRef: string): boolean {
   return useSlice((p) => parseFocus(p).ref === evidenceRef);
 }
 
-/** "Show everything" (`?full=1`). */
+/** "Include after the wipe" (`?full=1`). */
 export function useFocusFull(): boolean {
   return useSlice((p) => parseFocus(p).full);
 }

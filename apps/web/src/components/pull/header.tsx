@@ -1,9 +1,9 @@
 // apps/web/src/components/pull/header.tsx
 //
 // The pull header: "Encounter · Difficulty · P2", the fight ID, outcome and coverage badges, the stats (duration,
-// fight % left as the primary figure, boss health left, phase reached, deaths), the death-cutoff note and the "Show
-// everything" switch for `?full=1`, and on Replay the layout switch (Stacked or Beside, layout-switch.tsx) at the title
-// row's end.
+// fight % left as the primary figure, boss health left, phase reached, deaths), the death-cutoff note and the
+// "Include after the wipe" switch for `?full=1`, and on Replay the layout switch (Stacked or Beside, layout-switch.tsx)
+// at the title row's end.
 
 "use client";
 
@@ -50,15 +50,15 @@ function Stat({ label, children, help }: { label: React.ReactNode; children: Rea
   );
 }
 
-/** The "Show everything" switch (`?full=1`). */
-export function ShowEverythingSwitch({ checked, onChange }: { checked: boolean; onChange: (on: boolean) => void }) {
+/** The "Include after the wipe" switch (`?full=1`): the deaths and events past the death cutoff too. */
+export function AfterWipeSwitch({ checked, onChange }: { checked: boolean; onChange: (on: boolean) => void }) {
   return (
     <span className="inline-flex min-h-8 items-center gap-2.5 text-sm">
       <button
         type="button"
         role="switch"
         aria-checked={checked}
-        aria-label="Show everything"
+        aria-label="Include after the wipe"
         onClick={() => onChange(!checked)}
         className={cn(
           "relative inline-block h-[22px] w-[38px] shrink-0 cursor-pointer rounded-sm",
@@ -74,7 +74,7 @@ export function ShowEverythingSwitch({ checked, onChange }: { checked: boolean; 
         />
       </button>
       <span aria-hidden className="cursor-pointer" onClick={() => onChange(!checked)}>
-        Show everything
+        Include after the wipe
       </span>
     </span>
   );
@@ -172,7 +172,7 @@ export function PullHeader({
               : "This pull has no death cutoff: every death is analysed."}
           </span>
         </span>
-        <ShowEverythingSwitch checked={full} onChange={setFull} />
+        <AfterWipeSwitch checked={full} onChange={setFull} />
       </div>
     </div>
   );

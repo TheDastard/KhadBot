@@ -75,7 +75,7 @@ export function usePullDigest(code: string, fight: number, options: { full?: boo
         }),
       ),
     retry: (count, error) => count < 2 && !isClientError(error),
-    // "Show everything" changes the key: keep the page on screen (the capped digest) while the full one loads,
+    // "Include after the wipe" changes the key: keep the page on screen (the capped digest) while the full one loads,
     // rather than swapping the whole pull page for its skeleton.
     placeholderData: keepPreviousData,
   });
