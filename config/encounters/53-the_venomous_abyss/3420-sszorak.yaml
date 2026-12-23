@@ -69,6 +69,7 @@ mechanics:
       Glob left where each Venomous Surge expires; popping it knocks every player away and gives them a stacking
       DoT. The raid pops them in and just after each intermission; a pop before the first intermission is a
       failure, charged to no one.
+    fix: Save Cysts for intermissions; pop the right one, knockback lined up.
     # A glob left where each Venomous Surge expires. Popping it (contact, or after 2 min) knocks every
     # player away and hits them with a stacking DoT on the same ID. The raid pops three on purpose in each
     # intermission and the spare just after it. The most killing blows of any ability (71), most of them from
@@ -92,6 +93,7 @@ mechanics:
     description: >-
       Sszorak's tank frontal. Anyone hit other than the cast's target stood in front of the boss: a failure
       charged to that player.
+    fix: Only Ravage's target should be in front of Sszorak when it lands.
     # Tank frontal: the cast (1277002, no target) and a second cast row naming the target, on the same ID as
     # the hit (1277101). Anyone hit other than that target stood in front of the boss. The hit lands 0 to
     # 85 ms after the targeted cast row, and the next Apex Predator cast comes 4 s later. Normal: the same rows;
@@ -110,6 +112,7 @@ mechanics:
     description: >-
       Debuff from Ravage making the next Ravage deal 600% more damage for 25 s; the tanks swap between the two
       Ravages of a combo. A second stack means one tank took both: one failure per such stack, charged to no one.
+    fix: Swap tanks between the two Ravages of each combo.
     # 600% more damage taken from Ravage for 25 s. The two Ravages of a combo come 4 to 17 s apart, so the
     # tanks swap between them; a second stack means one tank took both. One failure per such stack,
     # charged to no one. Normal: the same 25 s debuff, the Ravages 12.5 s apart; 6 second stacks in 4 pulls.
@@ -147,6 +150,7 @@ mechanics:
       Debuff and DoT on everyone a Mutilate hit, raising the next Mutilate's damage by 500%, so soak groups take
       every other one. A soaker who takes the next one too has the debuff refreshed past 23 s: a failure charged
       to that player.
+    fix: If you have Mutilated Gash, stay out of the next Mutilate.
     # Debuff (1277051) and DoT (1285998) on everyone a Mutilate hit, for 22 s; it raises the next Mutilate's
     # damage by 500%, so each soak group takes every other Mutilate. A soaker who takes the next one too has
     # the debuff refreshed, so it lasts over 23 s; the failure row is the first apply. hit_while_aura with
@@ -179,6 +183,7 @@ mechanics:
     description: >-
       Roaming tornadoes; each contact hits and applies a stacking DoT and slow. Each new debuff is a failure
       charged to the player hit; a contact while the debuff is up adds a stack but is not counted again.
+    fix: Keep clear of the roaming Tempest tornadoes.
     # Tornadoes (cast 1287072) that roam the arena; each contact hits and applies a stacking DoT and slow
     # (1287083, one ID for both). Each new debuff is a failure charged to the player: a contact while the
     # debuff is already up adds a stack and isn't counted again. The second most killing blows (42).
@@ -223,6 +228,7 @@ mechanics:
     description: >-
       Toxin flung around the boss with Venomous Surge, a heavy hit to players within 6 yd of each impact. Every
       hit is a failure, charged to the player hit.
+    fix: Move away from the Caustic Claws impacts during Venomous Surge.
     # No Normal pull has a hit. Mythic: hits in 12 of 13 pulls, and 3 killing blows.
     difficulties: [heroic, mythic]
     ability_ids: [1305998]
@@ -236,6 +242,7 @@ mechanics:
     description: >-
       Acid pool left by each Caustic Claws impact that raises damage taken by 30% and ticks each second. Each
       player counts one failure per stay in a pool, charged to that player.
+    fix: Stay out of the acid pools Caustic Claws leaves.
     # No Normal pull has a hit. Mythic: hits in 12 of 13 pulls.
     difficulties: [heroic, mythic]
     ability_ids: [1296667]
@@ -252,6 +259,7 @@ mechanics:
       Eight players are marked, four with each direction; 8 s later the marks expire, hitting and launching the
       marked players and anyone within 6 yd. A player hit without a mark stood too close to one: a failure
       charged to that player.
+    fix: If you aren't marked, get away from marked players before the launch.
     # The Altar's cast (1285419), then eight players marked 4 with each direction (cast and debuff 1285425
     # and 1285453), their DoT (1312219) and the hit when the marks expire 8 s later (1285616), which lands
     # on the marked players and on anyone within 6 yd and launches them all. The hit lands up to 200 ms after
@@ -270,6 +278,7 @@ mechanics:
       Twelve players are marked, six with each direction; 8 s later the marks expire, hitting and launching the
       marked players and anyone near them. A player hit without a mark stood too close to one: a failure charged
       to that player.
+    fix: If you aren't marked, get away from marked players before the launch.
     # Normal: the same IDs and 8 s, but twelve players marked, 6 with each direction (1285425 and 1285453),
     # in every Crosswinds of the 4 pulls but those cut short by a wipe or the kill. Hits land up to 200 ms after
     # the mark ends, as on Heroic. 38 failures in 4 pulls (4 to 12), 18 of them in the Crosswinds about 116 s in
@@ -288,6 +297,7 @@ mechanics:
       Eight players are marked, two with each of four directions; 8 s later the marks expire, hitting and launching
       the marked players and anyone near them. A player hit without a mark stood too close to one: a failure
       charged to that player.
+    fix: If you aren't marked, get away from marked players before the launch.
     # Mythic: the same cast, DoT and hit, but eight players marked 2 with each of four directions (cast and
     # debuff 1285425, 1285453, 1297096 and 1297111), in 39 of 40 Crosswinds; the other was cut short by a wipe.
     # 258 of 317 hits land 0 to 34 ms after the mark ends and none 100 to 1,500 ms after, so grace_ms 200.
@@ -305,6 +315,7 @@ mechanics:
     description: >-
       Slow fall on every player the Crosswinds launch; colliding with another launched player removes it. A debuff
       lasting over 4 s means the player met no one and drifted: a failure charged to that player.
+    fix: Collide with another launched player to clear Turbulent Gusts.
     # Slow fall on every player the Crosswinds launch; colliding with another launched player removes it.
     # Of 566 debuffs, 440 ended within 2 s (409 within 1 s: the marked pairs met in the air) and 110 lasted
     # 4 to 10 s: the player met no one and drifted. A debuff over 4 s is a failure, charged to the player.
@@ -340,6 +351,7 @@ mechanics:
     description: >-
       Sszorak enrages at 100 energy when the raid misses a Serpent's Fury charge, and kills the raid within
       seconds. Each enrage is a failure, charged to no one.
+    fix: Stack on every Serpent's Fury mark so Sszorak charges and resets.
     # A buff on the boss (1296898) from the enemy Buffs data, never removed; enemy casts of the ID return no
     # rows. 4 in 4 of 13 pulls: at 153 s in GdVf3jn4K6QJwFqh fight 10, where the third charge never came, and
     # at 280 s in GdVf3jn4K6QJwFqh fights 16 and 20 and hKBA9V87fwDbY6pP fight 26, where the fifth didn't (the
@@ -371,6 +383,7 @@ mechanics:
       Lines bursting from each Virulence as it ends. Anyone hit stood in a line, or was still in the stack when a
       Virulence ended early, and is infected in turn, which can chain. Every hit is a failure, charged to the player
       hit.
+    fix: After To the Slaughter, spread at once and avoid Virulence's lines.
     # The burst (1300089): 0 to 2 hits in 11 pulls, but chains of 24 and 32 hits killed 12 and 13 players within
     # 0.5 s in GdVf3jn4K6QJwFqh fights 12 and 15. Both began within 1.6 s of the fourth charge, about 203 s in,
     # when one Virulence ended early (a carrier's death and a dispel in fight 12) while the raid was still

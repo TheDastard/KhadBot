@@ -89,6 +89,7 @@ mechanics:
       The channel that wipes the raid, begun when Mor'zahi's energy fills 60 s after he starts gathering; a
       Disgusting Fish thrown before its 5 s cast finishes stops it. Each channel that runs is a failure, charged
       to no one: the fish came too late, or none was left to throw.
+    fix: Keep a Disgusting Fish to throw before Final Ascension finishes.
     # Mythic logs the channel's raid damage too (1292780, every 0.5 s). The cast began in 12 of the 29
     # pulls and finished in 6, each time putting the channel on Mor'zahi as an enemy buff (1292779), and
     # the stacking damage buff (1292778) 1.0 s later. The rule counts a channel kept past 1 s: 5, the
@@ -107,6 +108,7 @@ mechanics:
     description: >-
       Creepy Statues fire at marked spots around each feed, and players should step out of them. Every hit is a
       failure, charged to the player hit.
+    fix: Step out of the spots the Creepy Statues mark around each feed.
     # Creepy Statues (NPC 264706) fire at marked spots around each feed; step out of them. Normal: 34
     # and 18 hits. A second ID, 1292758, hit one immune player three times for nothing on Normal.
     # Mythic: 128 hits in 24 pulls (3 and 10 in the kills), 5 killing blows; 1292758 is the statues'
@@ -124,6 +126,7 @@ mechanics:
     description: >-
       Nema throws three shells in a cone at a player, stunning each player a shell touches for 4 s. Every stun is
       a failure charged to the stunned player, the cast's own target included.
+    fix: Dodge the shells Nema throws, even when they're aimed at you.
     # Three shells thrown in a cone at a player (cast 1296062); each player a shell touches is stunned
     # for 4 s (debuff 1291918). Every stun is a failure, the cast's own target included: of the 32 casts
     # 2 stunned nobody and 12 stunned one player. The target was stunned on 7 of them (4, 0, 2 and 1 a
@@ -174,6 +177,7 @@ mechanics:
     description: >-
       Quaking ground left at each Mighty Thud impact, ticking once a second on players inside it. Each player hit
       in an occurrence counts one failure, charged to that player.
+    fix: Stay off the quaking ground each Mighty Thud leaves.
     # Quaking ground left at each Mighty Thud impact, ticking once a second on players inside it. Soakers
     # are knocked out of it by the leap; the first tick lands 1.1 s after the impact. Neither Normal
     # kill has it (no debuff or damage on 1310500 after 12 leaps), so it stays Heroic. Mythic has it:
@@ -224,6 +228,7 @@ mechanics:
       Channel of seven shards at Epu's target, each adding a stack that raises the next shard's damage; the tanks
       swap so it falls off. A stack past 7 means a second channel hit a tank still debuffed: one failure per
       channel, charged to no one.
+    fix: Swap tanks after each Shredding Shards so the stacks fall off.
     # Channel at Epu's target: seven shards (cast and damage 1310616, started by 1295854), each adding a
     # stack of a debuff (1295858) that raises the next shard's damage; the tanks swap so it falls off. 11
     # of 13 debuffs ended at 7 stacks, one channel. A stack past 7 means a second channel landed on a tank
@@ -270,6 +275,7 @@ mechanics:
       Fire missiles from Epu's Frostfire Volley hit players within 10 yd of each target and give Burning Flames. A
       fire missile that hits a player carrying Piercing Frost sets off Elemental Explosion: a failure charged to
       that player.
+    fix: Clear Piercing Frost in a Fire Patch before the next fire missiles.
     # The cast (1295891) and the fire missiles' damage.
     difficulties: [normal, heroic, mythic]
     ability_ids: [1295891, 1295893]
@@ -285,6 +291,7 @@ mechanics:
       Frost missiles from Epu's Frostfire Volley land 0.5 s after the fire ones, hit players within 10 yd and give
       Piercing Frost. One that hits a player carrying Burning Flames sets off Elemental Explosion: a failure
       charged to that player.
+    fix: Clear Burning Flames in a Frost Patch before the next frost missiles.
     difficulties: [normal, heroic, mythic]
     ability_ids: [1295985]
     kind: unavoidable
@@ -349,6 +356,7 @@ mechanics:
     description: >-
       Gebbo throws crates at marked spots in bursts. Every hit is a failure, charged to the player standing where
       a crate landed.
+    fix: Step off the marked spots before Gebbo's crates land.
     # Crates thrown at marked spots, every 4 s in bursts (casts 1291933, and 1306145 with damage 1306127
     # for the variant thrown two or three times a kill). Standing where one lands is a failure: 69 hits in the
     # kills, one a killing blow. Normal: 31 and 22 hits, none a killing blow. Mythic: 122 hits in 28
@@ -398,6 +406,7 @@ mechanics:
     description: >-
       A crate left unstomped ruptures 10 s later and hits the whole raid. Each rupture that hits the raid is one
       failure, charged to no one, since nobody in particular is at fault.
+    fix: Stomp every crate before it ruptures.
     # A crate left unstomped starts to rupture (cast 1310028 by the crate) and 10 s later hits the whole
     # raid (1310027). 21 crates began to rupture and 4 times the raid was hit (20 to 25 players each, 93
     # hits). One failure per occurrence, charged to no one: nobody in particular is at fault, and crate
@@ -460,6 +469,7 @@ mechanics:
     description: >-
       Ring that spreads from Gebbo's bomb 10 s after it lands, a large hit plus a DoT; players bounce or teleport
       over it. Each player it touches is a failure, charged to that player.
+    fix: Bounce on a mushroom or teleport over the Blast Wave ring.
     # Ring that spreads from the bomb 10 s after it lands: a hit of up to 1.2M before mitigation and a
     # DoT on the same ID. Bounce or teleport over it. Each player it touches is a failure. One wave in
     # the logs: 11 players hit, 6 killed. Normal: two waves, 10 and 11 players hit, none killed.

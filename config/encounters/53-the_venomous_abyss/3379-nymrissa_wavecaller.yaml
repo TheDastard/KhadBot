@@ -84,6 +84,7 @@ mechanics:
       Murlocs that reached the bubble rise as Bubblefin Berserkers at the Pop!, each pulsing raid-wide damage
       every 3 s until killed. Each Berserker that pulses counts one failure, charged to no one: the whole raid
       let the murlocs through.
+    fix: Stop every murloc before it reaches the bubble.
     # Mythic: Bubblefin Berserker NPC 253180; cast 1258894 as each rises, damage 1271380 (375k a pulse before
     # mitigation). Each Berserker clusters its own pulses, which come every 3 s, so the 3.5 s window keeps one
     # Berserker in one occurrence. Waves at 120 s (fight 12), 231 s (fights 13 and 15) and 341 s (fights 19 and
@@ -102,6 +103,7 @@ mechanics:
     description: >-
       Whirlpools surge toward the bubble before each Pop!, leaving one gap to stand in, and hit players in their
       path. Each player hit by a whirlpool counts one failure, charged to that player.
+    fix: Stand in the gap between the whirlpools before each Pop!
     # Cast (1258673) 9 s before each Pop!; hits (1258677) are logged with the environment as their source.
     # 1 failure in the kill (618k before mitigation, at 339 s).
     # Normal: the same cast and timing; 286k a hit before mitigation. 41 hits on 18 players in 6xHB fight 1
@@ -121,6 +123,7 @@ mechanics:
     description: >-
       A Shark bites a player the Pop! knocked into the water, leaving a 20 s DoT. Each bite is a failure,
       charged to the player bitten.
+    fix: Don't let the Pop! knock you into the water, where the Shark bites.
     # Shark NPC 275082. One ID for the debuff and the damage, about 150k a second before mitigation. 3 bites in
     # the kill, all within 3.3 s of a Pop! (two at 123 s, one a tank, and one at 343 s).
     # Normal: the same Shark, ID and 20 s DoT (149k a second). 4 bites in 6xHB fight 1, all within 3 s of a Pop!
@@ -137,6 +140,7 @@ mechanics:
     description: >-
       A Shark bites players in the water, mostly those the Pop! knocked in, leaving a DoT that stacks with
       further bites. Each bitten player counts one failure per bite that opens the DoT, charged to that player.
+    fix: Stay out of the water, most of all at the Pop!; a Shark bites there.
     # Mythic: the same Shark, ID and 148k a tick before mitigation, but further bites add stacks (up to 4) or
     # refresh instead of opening a new debuff, so aura_applied counts bitten players rather than bites. 7
     # debuffs opened in the kill, all within 3.5 s of a Pop! (six at 233 s, one at 343 s). Wipes have bites away from
@@ -217,6 +221,7 @@ mechanics:
       Orbs to soak in turn: a touch clings to the player as a stacking DoT and sets off a raid-wide Frost Burst.
       A touch less than 1 s after another player's doubles the Burst: one failure, charged to the later soaker.
       An orb left untouched is judged as Shatter.
+    fix: Soak Frost Orbs one player at a time, with a short pause between.
     # Mythic: the same ID and stacking debuff as Heroic. 56 touches in the kill (28 applies, 28 stacks), with
     # soakers up to 5 stacks; one wipe (fight 15) reached 6. Stack rows above 3 come up in 8 of the 12 pulls.
     # Each touch is an apply or stack row. Gaps between touches by different players run evenly from 1 ms up,
@@ -248,6 +253,7 @@ mechanics:
     description: >-
       An orb nobody soaked in time explodes for a heavy raid-wide hit and a 30 s DoT. Each Shatter counts one
       failure, charged to no one: the soak was the raid's job.
+    fix: Soak every Frost Orb before it Shatters.
     # Mythic: 1313456 for the hit, the debuff and its DoT ticks every 2 s. The hit is 1.09M to 1.24M before
     # mitigation. Fight 15 at 303 s (19 players hit, 13 deaths, the wipe) and fight 20 at 130 s (one player
     # hit, after the wipe); none in the kill. The 3 s window keeps a Shatter and its DoT ticks one occurrence.
@@ -298,6 +304,7 @@ mechanics:
     description: >-
       Stacking debuff from each Iceblade Flurry hit, 6 stacks a cast; the tanks swap on each cast. A 7th stack
       means a tank took two casts in a row: one failure per missed swap, charged to no one.
+    fix: Swap tanks on every Iceblade Flurry cast.
     # Debuff 1282947, lasting 40 s; casts come 22 s apart. 1 failure in the kill (the 205 s cast, which took
     # one tank to 12 stacks).
     # Normal: the same debuff, 6 stacks a cast and 40 s. 4 failures in 6xHB fight 1 (73, 95, 183 and 271 s;
@@ -315,6 +322,7 @@ mechanics:
     description: >-
       Frontal on the tank Nymrissa marks, hitting every second for 5 to 6 s. The marked tank takes it as
       intended; anyone else standing in the jet counts one failure per cast, charged to that player.
+    fix: Stay out of the Water Jet unless you are the marked tank.
     # Mythic only, in place of Iceblade Flurry. Cast 1281951 (no target logged) every 22 s outside the
     # whirlpools, 16 casts in the kill; debuff 1258901 marks the tank for 6 s, and hits 1271458 (424k to 529k
     # before mitigation on the tank, 567k on others) land each second from 1 s after the cast. Each player is
@@ -334,6 +342,7 @@ mechanics:
     description: >-
       Stacking debuff from each Water Jet hit, 5 or 6 stacks a cast; the tanks swap on each cast. A 7th stack
       means a tank took two casts in a row: one failure per missed swap, charged to no one.
+    fix: Swap tanks on every Water Jet cast.
     # Mythic only: debuff 1260637, lasting about 35 s after the last stack; casts come 22 s apart, so a tank on
     # alternate casts drops to 0 between them. Players hit by the jet by mistake take stacks too.
     difficulties: [mythic]

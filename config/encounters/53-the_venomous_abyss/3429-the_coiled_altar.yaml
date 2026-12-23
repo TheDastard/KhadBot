@@ -76,6 +76,7 @@ mechanics:
     description: >-
       Hits a few players on some Toxic Deluge casts, read as the venom globules landing. Every hit is a failure charged
       to the player hit; no guide describes it, so the rule is a first reading.
+    fix: Step away from where Toxic Deluge's globules land.
     # Hits 1 to 8 players on some Toxic Deluge casts (57 hits over 19 pulls, 136 casts), so it reads as the
     # globules' landing. No guide describes it; the rule is a first reading (follow-ups).
     # Normal: 18 hits over 8 pulls (48 casts), 18 failures.
@@ -92,6 +93,7 @@ mechanics:
     description: >-
       Hits a player on some Toxic Deluge casts, read as the globules landing. Every hit is a failure charged to the
       player hit; no guide describes it, so the rule is a first reading.
+    fix: Step away from where Toxic Deluge's globules land.
     # Mythic: 1300137 hits 9 times (up to 3 players at once) and 1309279 (Mythic only) 9 times, one player each,
     # about 3 s after the first or third Deluge (5 and 90 s). 18 failures over 9 pulls (1 to 5 a pull).
     difficulties: [mythic]
@@ -108,6 +110,7 @@ mechanics:
       A player carrying a venom globule pulses damage on players nearby, then drops a fresh globule. A player hit while
       carrying none is a bystander the carrier failed to keep clear of: one failure per occurrence, charged to the
       player hit.
+    fix: If you aren't carrying a venom globule, stay away from those who are.
     # A player carrying a globule (debuff 1282419, 5 s) pulses damage (1282288) on players nearby, then
     # drops a fresh globule. A player hit while carrying none is a bystander the carrier failed to keep clear
     # of: 1,644 of 7,083 hits, 701 failures once each player is judged once per cluster at their first hit.
@@ -127,6 +130,7 @@ mechanics:
       A player carrying a Virulent Mutation pulses heavy damage on players within 8 yards, and touching other globules
       sets off a chain of Venom Ruptures. A player hit while carrying none is a bystander the carrier failed to keep
       clear of: one failure per occurrence, charged to the player hit.
+    fix: If you have no Virulent Mutation, keep clear of players carrying one.
     # Mythic only: some Deluge globules are Virulent Mutations (NPC 271982); picking one up gives Mutagenic Venom
     # (debuff 1310498, 5 s; 157 over 10 pulls), which pulses 1310691 on players nearby: 1,021 hits, 840 of them on
     # carriers, 3 killing blows. 65 failures (0 to 15 a pull), none on a carrier or within 1 s of its debuff ending.
@@ -176,6 +180,7 @@ mechanics:
     description: >-
       Puddles from the altar's mouths during Fangs of the Coiled Altar. One tick is allowed for stepping out; a player
       hit more than once in an occurrence fails, charged to that player.
+    fix: Leave Noxious Ground puddles before they tick a second time.
     # Puddles from the altar's mouths during Fangs of the Coiled Altar. One ID is the cast on the player,
     # the debuff and the tick. One tick is allowed for stepping out: of 450 debuffs, 142 ended before a
     # tick and 115 after one.
@@ -195,6 +200,7 @@ mechanics:
     description: >-
       Axes Zul'jan throws, which then wander the room and hit whoever they touch. Each player hit in an occurrence
       counts one failure, charged to that player.
+    fix: Watch for the axes wandering the room and stay out of their path.
     # Zul'jan throws axes (cast 1283832, hit 1283840) that then wander the room (Axegrinder, NPC 260474,
     # cast 1283841) and hit whoever they touch (damage and a sub-second debuff, 1285017).
     # Normal: 1,710 hits, 337 failures (15 to 58 a pull).
@@ -347,6 +353,7 @@ mechanics:
     description: >-
       Zul'jan's frontal, aimed at his tank. Anyone it hits other than the player holding Zul'jan's aggro fails, once per
       cast, charged to the player hit.
+    fix: Only Zul'jan's tank should stand in front of him for Sever.
     # Zul'jan's frontal; one ID for the cast and the hit. 173 casts hit one player 156 times.
     # Normal: 50 casts hit 82 times, 36 killing blows; 38 failures.
     # Mythic: 63 casts hit 67 times, 2 killing blows; 6 failures.
@@ -363,6 +370,7 @@ mechanics:
     description: >-
       Debuff on each player Sever hits that raises Sever damage taken for 45 s. A second stack means the tanks did not
       swap or a player stood in two: one failure per occurrence, charged to no one.
+    fix: Swap tanks after each Sever, and keep everyone else out of it.
     # Debuff on each player hit: more Sever damage taken for 45 s. A second stack means the tanks did not
     # swap, or a player stood in two.
     # Normal: 16 failures, all in report 6xHBTkhGXbL3CdMD, where the first stack outlasts the third Sever (38 s
@@ -381,6 +389,7 @@ mechanics:
     description: >-
       Stage Three's Shadow Sever, which also applies Gravebound. Anyone it hits other than the aggro holder of the boss
       that cast it fails, once per cast, charged to the player hit.
+    fix: Only the tank of the boss casting Blighted Sever should be hit.
     # Stage Three's Sever (Shadow); also applies Gravebound. Every cast in the logs is Zul'jan's.
     # Normal: 14 casts hit 19 times, 7 failures.
     # Mythic: 11 casts hit 11 times, no failure.
@@ -395,6 +404,7 @@ mechanics:
     name: Blighted Sever (stacks)
     verified: false
     description: "Stacking debuff from Blighted Sever. A second stack is one failure per occurrence, charged to no one."
+    fix: Swap tanks after each Blighted Sever, and keep everyone else out.
     # Mythic: 1 failure (Q2NkYbBfyg7c9x6F 13).
     difficulties: [heroic, normal, mythic]
     ability_ids: [1307403]
@@ -425,6 +435,7 @@ mechanics:
     name: Soul Sever (stacks)
     verified: false
     description: "Stacking debuff from Soul Sever. A second stack is one failure per occurrence, charged to no one."
+    fix: Swap tanks after each Soul Sever, and keep everyone else out.
     # Mythic: 28 debuffs, 2 failures (Q2NkYbBfyg7c9x6F 12).
     difficulties: [heroic, normal, mythic]
     ability_ids: [1307959]
@@ -516,6 +527,7 @@ mechanics:
     description: >-
       Two Manifestations of Dread touching each other hurt both players they are fixated on until they part.
       Each debuff is one failure, charged to that player for letting their ghost reach another.
+    fix: Keep the ghost fixated on you away from other players' ghosts.
     # Mythic only: two ghosts touching put a debuff (1310744) on both fixated players and hit them (1312132) every
     # second until they part. Twice, two players each (Q2NkYbBfyg7c9x6F 9 at 326.6 s, 15 at 322.6 s): 15 hits, 1 killing
     # blow; 4 failures.
@@ -531,6 +543,7 @@ mechanics:
     description: >-
       Damage a Manifestation of Dread deals to the player it is fixated on once it reaches them. Each player hit in an
       occurrence is one failure, charged to that player, who let the ghost reach them.
+    fix: Watch the ghost fixated on you; it moves only while unwatched.
     # Normal only: 252 hits from Manifestations of Dread over 8 pulls, 250 of them on a player carrying
     # Unnerving Fixation, 11 killing blows. Its casts are not in the ingest filter, so only the damage is read.
     difficulties: [normal]
@@ -546,6 +559,7 @@ mechanics:
     description: >-
       Three players explode for 15 yards and take Gravebound, and so does every other player the blast hits. A player
       hit without carrying a bomb stood too close to a carrier: one failure per cast, charged to that player.
+    fix: If you have no Gloombomb, stay well clear of players who do.
     # Three players (cast 1310882, debuff 1310881, 5 s) explode for 15 yards (1310883) and take Gravebound.
     # The blast lands 0 to 86 ms after the carrier's debuff is removed (216 hits; none 100 to 1,500 ms after), so
     # a 200 ms grace keeps carriers safe. 70 of 330 hits landed on players without the debuff, every one of whom
@@ -583,6 +597,7 @@ mechanics:
     description: >-
       The lethal hit when Gravebound runs out with soul fragments uncollected. Every hit is a failure, charged to the
       player hit.
+    fix: Collect all your soul fragments before Gravebound runs out.
     # The lethal hit when Gravebound runs out with fragments uncollected: all 46 hits killed.
     # Normal: 39 hits, all killing blows.
     # Mythic: 3 hits, all killing blows: one in Q2NkYbBfyg7c9x6F 12, and a tank and a healer at 500 s in 15, both from
@@ -634,6 +649,7 @@ mechanics:
     description: >-
       Two-stack shield on each Spiteful Soulcoiler, broken by Gloombomb carriers exploding on it. A shield kept longer
       than 15 s means a bomb missed the add: one failure, charged to no one.
+    fix: Explode two Gloombombs on each Soulcoiler to break its shield.
     # Mythic only: every Soulcoiler spawns with the shield (enemy buff 1309105; 32 over 12 pulls). Each stack ends
     # within 1 ms of a Gloombomb blast, at 7.5, 9.2 or 11.5 s after the spawn in every pull, the kill included. Twice
     # a blast missed and one stack stayed: Q2NkYbBfyg7c9x6F 14 (37.2 s; the add lived 55.8 s and gained Consumed by
@@ -650,6 +666,7 @@ mechanics:
     description: >-
       Malacrass shields himself and channels, and Suffocating Darkness absorbs healing while the shield holds; breaking
       it within 15 s stops the channel. Each channel that goes through is a failure, charged to no one.
+    fix: Break Malacrass's shield in time to stop Eternal Nightfall.
     # Malacrass shields himself and channels; breaking the shield within 15 s stops it (logged as an
     # interrupt, 25 times). The cast row marks a channel that went through: 9 times, 95 killing blows.
     # Suffocating Darkness (1286947) absorbs healing while the shield holds.
@@ -726,6 +743,7 @@ mechanics:
     description: >-
       Ground from the altar during Defilement that absorbs healing. Each debuff is a step into it, a failure charged to
       that player.
+    fix: Stay off the Defiled Ground the altar spreads during Defilement.
     # Normal: 67 debuffs over 3 pulls (37, 23 and 7).
     difficulties: [heroic, normal]
     ability_ids: [1298591]
@@ -740,6 +758,7 @@ mechanics:
       Ground from the altar during Defilement that absorbs healing. A debuff kept longer than 3 s is a player who stayed
       in it: one failure, charged to that player. Brief touches are not counted, as the second Defilement's ground
       reaches most of the raid.
+    fix: If Defiled Ground catches you, get out of it at once.
     # Mythic: the second Defilement (474 and 476 s, in the kill and Q2NkYbBfyg7c9x6F 15) puts the debuff on 18 to 20
     # players (41 and 39 debuffs), most for 2 s or less, so aura_applied would charge everyone. Of 85 debuffs over 4
     # pulls, 15 lasted more than 3 s: 6 in the kill, 7 in 15, 2 in 13.

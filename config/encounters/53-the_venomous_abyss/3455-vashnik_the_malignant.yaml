@@ -89,6 +89,7 @@ mechanics:
     description: >-
       A Catalytic Bile impact that hit no player hits the whole raid instead. Each one is a failure, charged to
       no one because nobody's soak assignment is in the logs.
+    fix: Get at least one player into every Catalytic Bile impact.
     # Separate ID (1282616). 2 failures, both on the first Catalyst of the pull (42 s; 20 and 23 players hit
     # in AQpRY9VNDrCGXtBF 15 and xJqFwTPH73CXMkBV 16). Mythic: 176 hits in 9 of the 18 pulls, none in the kill;
     # several wipes end with one as the raid dies.
@@ -139,6 +140,7 @@ mechanics:
     description: >-
       Bite on Vashnik's target with a 32 s DoT and Physical damage taken debuff; the tanks swap on each bite. A
       second stack means a tank took two bites in a row: one failure, charged to no one.
+    fix: Swap tanks on every Dripping Fangs bite.
     # Cast and hit 1280935, debuff 1280934. Bites come about 28 s apart. 3 failures, one in each kill. Mythic:
     # the same rows and 32 s debuff.
     difficulties: [heroic, normal, mythic]
@@ -155,6 +157,7 @@ mechanics:
       Debuff on 6 or 7 players that ticks on everyone within 4.5 yards of them once a second for 6 s. Carriers
       take their own ticks; a player without the debuff who is hit stood next to a carrier and fails once per
       cast, charged to that player.
+    fix: If you don't have Plague Froth, stay away from players who do.
     # Debuff 1281913 (8 s; 1281910 is applied and removed in the same millisecond) and ticks 1281925. Normal:
     # 7 carriers every cast, 1281913 lasts 6 s, same IDs.
     difficulties: [heroic, normal]
@@ -171,6 +174,7 @@ mechanics:
       Debuff on 5 players that ticks on everyone within 4.5 yards of them once a second for 6 s. Carriers take
       their own ticks; a player without the debuff who is hit stood next to a carrier and fails once per cast,
       charged to that player.
+    fix: If you don't have Plague Froth, stay away from players who do.
     # Mythic: the same IDs; 5 carriers every cast (13, 54, 87, 138 s in and so on), and 1281913 lasts 6 s.
     # A carrier's last tick lands 1 to 51 ms after the debuff ends, but inside the cast's cluster, where each
     # player is judged at their first hit, so it is never charged (no grace_ms needed). 256 of the 371
@@ -188,6 +192,7 @@ mechanics:
     description: >-
       Waves that erupt in the cardinal directions from each Plague Froth carrier when the debuff expires. Every
       hit is a failure, one per player per eruption, charged to the player hit.
+    fix: As Plague Froth ends, get out of the cardinal lines from each carrier.
     # The waves land over the 2 s after the debuff expires. Mythic: the waves also clear the Malignant Totems
     # (totem deaths follow each Froth's expiry), so carriers aim them; a player hit still counts.
     difficulties: [heroic, normal, mythic]
@@ -229,6 +234,7 @@ mechanics:
     description: >-
       Eruptions every 1.5 s from players with Stygian Infection, hitting everyone within 6 yards. A player hit
       without the infection stood in someone else's burst: one failure per burst, charged to that player.
+    fix: If you have no Stygian Infection, keep clear of players who do.
     # A carrier's last eruption hits them 1 ms after their infection ends (once on Mythic, once on Heroic), so
     # grace_ms 100 keeps them a carrier; the next hits on former carriers come 114 ms to 1.5 s later, from
     # someone else's burst, and count. The carrier who didn't spread out may share the blame: 20 of the 72
@@ -347,6 +353,7 @@ mechanics:
     description: >-
       Shadow venom sprayed where a Shrouded Venom dies, hitting players within 3 yards of an impact. Every hit
       is a failure, one per player per spray, charged to the player hit.
+    fix: Step away from a Shrouded Venom as it dies.
     # Mythic: 20 hits over the 18 pulls.
     difficulties: [heroic, normal, mythic]
     ability_ids: [1286737]
@@ -363,6 +370,7 @@ mechanics:
       Malignant Totems appear after each Imbibe and must be cleared with Plague Waves; each one still standing
       at the next Imbibe finishes Malignance, a raid-wide DoT every 2 s for up to 60 s that stacks. Each
       completed cast is a failure, charged to no one.
+    fix: Clear every Malignant Totem with Plague Waves before the next Imbibe.
     # Mythic only. Totems (NPC 269430, two actor IDs, 24 instances per Imbibe) begin casting 1304459 about 3 s
     # after each Imbibe; a totem left standing completes the cast about 4 s after the next Imbibe, then hit and
     # debuff 1304459 tick on the raid every 2 s. Nothing can interrupt the cast, so every completed one counts.
@@ -381,6 +389,7 @@ mechanics:
     description: >-
       A Shrouded or Burning Venom left alive too long casts it and dies: a raid-wide hit and a stacking DoT every
       3 s. Each completed cast is a failure, charged to no one: the add was not killed in time.
+    fix: Kill Shrouded and Burning Venoms quickly before they reach the center.
     # Mythic only so far. 1.5 s begincast and cast 1280189 from the add, which dies as it lands; the same ID is
     # the hit, the debuff and its ticks. 15 casts: PXtykQ9xrwgJ81h3 fights 16 (2), 18 (1), 21 (10) and 22 (2),
     # by adds 15 to 46 s after they first appear in the log (no fixed timer); none in the kill. Their enemy
@@ -399,6 +408,7 @@ mechanics:
     description: >-
       The raid's venom from the environment, ticking once a second on players standing in it. Each player hit
       in an occurrence counts one failure, charged to that player.
+    fix: Don't stand in the Deadly Venom.
     # Mythic only so far: 1297338 (the same ID as on Ula'tek, Entombed Sentinels and The Twin Fangs) on up to 8
     # players a pull in 12 wipes; none in the kill. All 46 failures come 3 to 26 s before the pull ends (one at
     # 66 s) and every player hit died, most within 13 s: players leaving a lost pull. The hits sit in one patch

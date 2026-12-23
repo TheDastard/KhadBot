@@ -73,6 +73,7 @@ mechanics:
     description: >-
       Raid-wide shockwave; Light's Embrace from Lady Liadrin's motes cuts it by 90% and is used up by the hit. A player
       hit without Light's Embrace fails, once per shockwave, charged to that player.
+    fix: Get Light's Embrace from Liadrin's motes before each Extinguish.
     # Raid-wide shockwave (one ID for the cast and the hit). Lady Liadrin's motes give Light's Embrace
     # (debuff 1304526), which cuts the hit by 90%; the hit then removes it. 56 of 356 hits landed on a
     # player without Light's Embrace: 11 of those killed, none of the other 300 did. Each player is judged
@@ -120,6 +121,7 @@ mechanics:
     description: >-
       Cast on Kith'ix's current target, then Shadow and Physical hits on everyone within 15 yards of them. Anyone hit
       other than the cast's target stood too close: a failure charged to the player hit.
+    fix: Stay well away from the player Dark Devastation targets.
     # Cast (1304930) on Kith'ix's current target, then a Shadow (1304946) and a Physical (1304947) hit on
     # everyone within 15 yards of them. Anyone hit other than the cast's target stood too close: 4 such
     # players over 28 casts, and all 4 died to it. The target comes from the completed cast row, not the
@@ -140,6 +142,7 @@ mechanics:
     description: >-
       Debuff from Dark Devastation that raises damage taken for 25 s; the tanks swap on each cast. A second stack means
       a tank took two in a row: one failure, charged to no one.
+    fix: Swap tanks on every Dark Devastation.
     # Debuff from Dark Devastation: more damage taken for 25 s. Casts come 20 s apart, so the tanks swap on
     # each one; a second stack means a tank took two in a row. One failure per second stack, charged to no
     # one. Mythic: 52 applications, never a second stack.
@@ -155,6 +158,7 @@ mechanics:
     description: >-
       Pool left where Dark Devastation landed that damages and knocks back on contact. Each player hit counts one
       failure per contact, charged to that player; tank hits as the pool forms are still under review.
+    fix: Don't touch the pools Dark Devastation leaves.
     # Pool left where Dark Devastation landed; contact damages and knocks back. The source is the
     # environment. One failure per player per contact. 30 of the 48 hits are on the two tanks, 16 of them
     # on the Dark Devastation's target within 3.5 s of its impact, so a reviewer should decide whether a
@@ -172,6 +176,7 @@ mechanics:
     description: >-
       Stage Two debuff on Kith'ix's target that the tank removes by touching a Null Gate; left to run its 8 s, it
       explodes. A Negation lasting over 7.9 s is a failure charged to the tank who carried it.
+    fix: Touch a Null Gate to clear Negation before it explodes.
     # Stage Two debuff on Kith'ix's current target (one ID for the cast and the debuff). The tank removes it
     # by touching a Null Gate; left to run its 8 s, it explodes (1320010). Both Negations that ran out in
     # the kill lasted 7.9 and 8.0 s and killed their tank. No pull shows one removed early, so the limit
@@ -188,6 +193,7 @@ mechanics:
     description: >-
       Stage Two debuff on Kith'ix's target with three stacks; the tank removes one per Null Gate touched and must
       clear all three before it runs out. A Negation lasting over 11.9 s is a failure charged to its tank.
+    fix: Touch a Null Gate for each stack of Negation before it runs out.
     # Mythic: applied with three stacks; each Null Gate touched removes one and sets off Explosive
     # Restabilization. In the kill the tanks cleared all three in 7.1 and 4.0 s, so none ran out and the
     # expiry explosion is unseen (Heroic's 1320010 is left off until a Mythic pull shows it). The 12 s
@@ -204,6 +210,7 @@ mechanics:
     description: >-
       Mythic burst each time the Negation tank touches a Null Gate, hitting players near the tank. Anyone hit who
       isn't carrying Negation stood too close: a failure charged to the player hit.
+    fix: Keep away from the tank clearing Negation at the Null Gates.
     # Mythic: a Shadow (1318472) and a Physical (1318473) hit at each stack removal of Negation. All ten hits
     # (five of each) in the kill landed on the two Negation tanks themselves, 0 to 3 ms after a stack
     # removal; the last of each Negation lands 0 ms after the debuff's removal, and it gave the killing
@@ -223,6 +230,7 @@ mechanics:
     description: >-
       Tentacles that slap a marked area 3 s after they appear. Each player hit counts one failure per slap, charged to
       that player.
+    fix: Get out of the marked area before a Twisted Appendage slaps it.
     # Mythic: 92 hits, 70 failures, 19 killing blows over 10 of the 11 pulls.
     difficulties: [heroic, mythic]
     ability_ids: [1303685]
@@ -237,6 +245,7 @@ mechanics:
     description: >-
       Intermission debuff and damage on a player outside Liadrin's Refulgent Bulwark. Each application is a failure
       charged to that player, including a player dragged out by an unhealed Abyssal Grasp.
+    fix: Stay in the Refulgent Bulwark, and heal Abyssal Grasps off in time.
     # Debuff and damage on a player outside Liadrin's Refulgent Bulwark during the intermission. Each
     # application is a failure. A player dragged out by an Abyssal Grasp nobody healed gets one too, so
     # that miss is counted here and under abyssal_grasp: 9 of the 21 applications (follow-ups). Mythic:
@@ -324,6 +333,7 @@ mechanics:
     verified: false
     description: >-
       The hit that kills a player whose Nullify reached its limit. Every hit is a failure, charged to the player hit.
+    fix: Dodge the Nullshards, so Nullify never reaches its lethal stack.
     # The hit that kills a player whose Nullify reached its limit. The debuff rows show 4 stacks on most
     # of the players it killed and 5 on two; guides give 4, 5 or 6 for Heroic. Mythic kill: 13 hits on 12
     # players and 10 killing blows; the debuff rows show 2 stacks before 9 of the hits and 3 before 4,
@@ -353,6 +363,7 @@ mechanics:
     description: >-
       Fear that screams when it ends or is dispelled, hitting the raid for less the farther away the player is; dispel
       it once the player is out of the group. A fear that runs its full 6 s is a failure charged to the feared player.
+    fix: Leave the group once marked, so your fear can be dispelled in time.
     # Fear (debuff 1304046) that screams when it ends or is dispelled, hitting the raid for less the
     # farther away the player is (1304047). Dispel it once the player is out of the group. A fear that ran
     # its full 6 s was never dispelled: 7 of 47 did, the other 40 ended within 3.5 s. Whether the player
@@ -371,6 +382,7 @@ mechanics:
     description: >-
       Intermission heal absorb on seven players at a time; left for its full 8 s, it drags the player into the darkness.
       Each one that runs its course is a failure charged to the player grabbed, though the miss is the healers'.
+    fix: Get every Abyssal Grasp healed off before it runs out.
     # Intermission heal absorb on seven players at a time. Healed off, it ends early; left for its full
     # 8 s, it drags the player into the darkness. 15 of 112 ran the full 7.95 to 8.01 s (none in the kill);
     # the longest that was healed off lasted 7.6 s. Charged to the player grabbed, though the miss is the
@@ -404,6 +416,7 @@ mechanics:
     description: >-
       Raid-wide DoT each time an Eclipse Fragment reaches Liadrin, which also shrinks her bulwark. Every occurrence is
       one failure, charged to no one.
+    fix: Intercept every Eclipse Fragment before it reaches Liadrin.
     # Raid-wide DoT each time an Eclipse Fragment reaches Liadrin, which also shrinks her bulwark: three
     # times in two of the wipes, never in the kill. Every occurrence is one failure, charged to no one: 3 failures (fight 5 once,
     # fight 8 twice). Not on Mythic yet: no Mythic pull logs it, so its ID is unchecked there.
@@ -421,6 +434,7 @@ mechanics:
     description: >-
       Venomous Hulk frontal cone with a knockback. Anyone hit other than the Hulk's aggro holder fails, once per cone,
       charged to the player hit.
+    fix: Only its tank should stand in front of a Venomous Hulk.
     # Venomous Hulk (NPC 268190) frontal cone with a knockback: cast (1302884), then two hits (1302914,
     # 1302917). Anyone hit other than the Hulk's aggro holder fails, once per cone. Mythic: 7 failures over
     # 47 casts, 3 killing blows.
@@ -481,6 +495,7 @@ mechanics:
     description: >-
       Raid-wide stacking DoT each time a Bomber Beetle explodes; beetles should explode one at a time. Each add set that
       takes the raid past 3 stacks is one failure, charged to no one.
+    fix: Let the Bomber Beetles explode one at a time.
     # Raid-wide stacking DoT each time a Bomber Beetle (NPC 268194) explodes; one ID for the damage and
     # the debuff. The largest source of damage in every pull. Beetles should explode one at a time. Each
     # add set that takes the raid past 3 stacks is one failure, charged to no one. The limit of 3 comes
@@ -531,6 +546,7 @@ mechanics:
     description: >-
       Mindstinger Egg cast; eggs drop when a Hulk, Voidweaver or Bomber Beetle dies and must die before it finishes.
       Each completed cast is an egg that hatched: one failure, charged to no one.
+    fix: Kill every Mindstinger Egg before it hatches.
     # Mythic: Bomber Beetles drop eggs too (casts begin at 15 to 19 s, as the first beetles burst). Eggs
     # can't be interrupted, so every completed cast is a failure: 12 of 237 completed, in fights 3 (5),
     # 5 (3), 7 (1) and 11 (3), all after an intermission, and a Mindstinger reached a player within 3 s
@@ -559,6 +575,7 @@ mechanics:
     description: >-
       Buff Kith'ix gives each add still alive when Suffocating Darkness begins; 1 s later the add hits the raid. Each
       add that keeps it past 1 s is one failure, charged to no one.
+    fix: Kill every add before Suffocating Darkness begins.
     # Mythic: Kith'ix applies the buff (1303260) to every Venomous Hulk, Voidweaver and Mindstinger alive
     # at the Suffocating Darkness cast; each buffed add hits the raid (1303261) 1.01 to 1.03 s later and
     # loses the buff about 0.15 s after that. Judged per add, as each one alive is a miss: fight 3 had

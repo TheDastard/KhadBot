@@ -75,6 +75,7 @@ mechanics:
     description: >-
       Debuff from every Soulcoil Rite that makes the next Rites hit harder. Each run of Rites that takes the raid past 5
       stacks is one failure, charged to no one: Restless Amani reached the well or players died in it.
+    fix: Keep Restless Amani out of the well, and don't die in it.
     # Debuff from every Soulcoil Rite: the next Rites hit 15% harder per stack for a minute. The boss
     # "casts" it on each player with every Rite. An Ignition alone leaves 5 stacks, and the Invokes of the
     # three kills took the raid to 4. Each run of Rites that takes the raid past 5 stacks is one failure,
@@ -134,6 +135,7 @@ mechanics:
     description: >-
       Nek'zali's enrage at 100 energy, raising her damage and attack speed. Each time she gains it is one failure,
       charged to no one.
+    fix: Keep Amani out of the well and damage high to beat her 100 energy.
     # Enrage at 100 energy: 500% damage, 150% attack speed. Cast once, in the one Stage Two wipe, after
     # six Restless Amani reached the well. Never cast in the two Normal kills. Mythic: cast in two wipes,
     # each after a Vessel of Awakening wipe-out (252 and 370 s), never in the kills. The same ID is the buff
@@ -175,6 +177,7 @@ mechanics:
     description: >-
       Each melee swing stacks a DoT and reduced healing and absorption on the tank; the tanks swap on each Possession
       Barrage. Each run past 15 stacks is one failure, charged to no one.
+    fix: Swap tanks on every Possession Barrage to drop Hollowing Strikes.
     # Each melee swing adds a stack on the tank: a DoT and 5% less healing and absorption per stack for
     # 15 s (one ID for the damage and the debuff). The tanks swap on each Possession Barrage, which leaves
     # the debuff at 6 to 14 stacks. Each run past 15 stacks is one failure, charged to no one: 8 runs did
@@ -197,6 +200,7 @@ mechanics:
     description: >-
       Permanent puddle left where an Essence Rend ended that damages and slows on contact; the puddles move around the
       well after each Invoke. Each player hit counts one failure per contact, charged to that player.
+    fix: Don't touch the Latent Cultist puddles; they move after each Invoke.
     # Permanent puddle left where an Essence Rend ended; contact damages and slows (one ID for the damage
     # and the debuff). After each Invoke the puddles move around the well. One failure per player per
     # contact. Part of the count comes from raids running into the well and the puddles to end a lost pull.
@@ -229,6 +233,7 @@ mechanics:
     description: >-
       Impact circles that rain out of the well during Soulcoil Ignition. Every hit is a failure, charged to the player
       hit.
+    fix: Dodge the circles that rain from the well during Soulcoil Ignition.
     difficulties: [normal, heroic, mythic]
     ability_ids: [1294846]
     kind: avoidable
@@ -241,6 +246,7 @@ mechanics:
     description: >-
       Standing in the well in the middle of the room; a player who dies in it causes a Soulcoil Rite. Each player hit
       counts one failure per visit, charged to that player.
+    fix: Stay out of the Soulcoil Well unless you're killing a Drowned Echo.
     # Standing in the well in the middle of the room. A player who dies in it causes a Soulcoil Rite. One
     # failure per player per visit. Almost all of the hits are in the last seconds of three wipes, where
     # the raid went into the well to end the pull (follow-ups). Normal: no wipes, so the hits are
@@ -260,6 +266,7 @@ mechanics:
     description: >-
       Intermission: Summoner Jawae and Nek'zali channel into one side of the room while an Echo of Jawae forms, and the
       blast at the end hits anyone still in the beam. Every hit is a failure, charged to the player hit.
+    fix: Get out of the beam before Soul Transfer ends.
     # Intermission: Summoner Jawae (1293211) and Nek'zali (1289902) channel into one side of the room and
     # an Echo of Jawae (1292248) forms over 15 s; the blast at the end hits anyone still in the beam
     # (1295085). Normal: the same IDs; 25 hits, on 9 players in each kill. Mythic: 10 hits on 9 players,
@@ -376,6 +383,7 @@ mechanics:
     description: >-
       A Restless Amani corpse not burned by a Pyre or a Cremation is repossessed in the intermission and pulses raid-
       wide damage. Every repossessed Amani is one failure, charged to no one.
+    fix: Burn every Amani corpse with a Pyre or Cremation before intermission.
     # Heroic: a dead Restless Amani leaves a corpse, and a corpse not burned by a Pyre or a Cremation is
     # repossessed during the intermission; the reawakened Amani pulses raid-wide damage (1297630) every
     # second for 5 s. Seen in two of the five intermissions: one Amani in one, and four at once in the
@@ -409,6 +417,7 @@ mechanics:
     description: >-
       Raid-wide DoT that stacks while a Drowned Echo lives in the well and pulls players toward it. Each Echo
       that lives past 35 s (the debuff past 7 stacks) is one failure, charged to no one.
+    fix: Kill each Drowned Echo quickly so Grasping Depths stops stacking.
     # One ID for the damage and the stacking debuff, on every player while a Drowned Echo lives: the Soulcoil
     # Well carries Grasping Depths (1293212) and Immortal Coil (1300514) as buffs for exactly the Echo's life,
     # and the debuff gains a stack every 5.0 s of it, so its stacks clock the Echo. 27 Echoes over the five
@@ -429,6 +438,7 @@ mechanics:
     description: >-
       Damage on players inside the well while a Drowned Echo lives. Entering with Soul Exhaustion, from leaving
       the well earlier, is a failure, once per player per Echo, charged to that player.
+    fix: Don't go back into the well while you have Soul Exhaustion.
     # Ticks every second on the players in the well (8 to 13 per pull, the teams sent to kill the Echo). The
     # well's own damage (1290390) rarely ticks on them meanwhile. Soul Exhaustion (1300235) triples it, so
     # a player who re-enters while carrying it fails: 3 failures over the five pulls (1 in a wipe, 2 in a
@@ -449,6 +459,7 @@ mechanics:
     description: >-
       Spirits circling inside the well put a stacking 5 s DoT on anyone they touch. Each new DoT is a failure,
       charged to the player touched.
+    fix: Inside the well, keep clear of the circling spirits.
     # One ID for the damage and the debuff, only on players in the well. 86 applications on 4 to 11 players
     # per pull; touches while the DoT is up add stacks (5 at most) and count no further failure. A touch is
     # a mistake, not the cost of the job: per Echo, 0 to 5 of the 2 to 6 players in the well were touched
@@ -510,6 +521,7 @@ mechanics:
     description: >-
       Invoke interrupts every spell being cast and silences the caster for 3 s. Each player silenced is a
       failure, charged to that player.
+    fix: Stop casting before Invoke finishes.
     # Debuff 1299722 on players caught casting as Invoke (1299673) completes, removed 3 s later: 5 players over
     # four Invokes in one kill and 3 over three in the other; none in the wipes (one Invoke each).
     difficulties: [mythic]

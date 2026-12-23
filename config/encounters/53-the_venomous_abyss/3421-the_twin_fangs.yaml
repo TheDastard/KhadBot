@@ -101,6 +101,7 @@ mechanics:
     description: >-
       Channel on Vexhul's tank with acid splashes around them, each adding an Eternal Venom stack and leaving a
       Caustic Globule. A splash that hits anyone but the cast's target is that player's failure, once per Deluge.
+    fix: Stay clear of the tank taking Caustic Deluge.
     # Cast on Vexhul's tank (1289192, cast and debuff), the 5 s channel on that tank (1289237), and the acid
     # splashes around them (1289994, a cast and its damage), each of which adds a stack and leaves a Caustic
     # Globule. A splash that hits anyone but the cast's target is that player's failure, once per Deluge.
@@ -119,6 +120,7 @@ mechanics:
     description: >-
       Stacking debuff each Caustic Deluge tick puts on its target for 90 s; the tanks swap between Deluges. More
       than 11 stacks means a tank took two Deluges in a row: one failure, charged to no one.
+    fix: Swap tanks on Vexhul between Caustic Deluges.
     # Stacking debuff each Caustic Deluge tick puts on its target (cast and debuff, one ID), lasting 90 s.
     # A Deluge gives at most 11 stacks and the tanks swap Vexhul between Deluges (about 68 s apart), so more
     # than 11 means a tank took two Deluges in a row: one failure, charged to no one (1 over the 12 pulls).
@@ -154,6 +156,7 @@ mechanics:
     description: >-
       A globule nobody touched ruptures on the whole raid, giving everyone an Eternal Venom stack. One failure per
       rupture, charged to no one, since nobody owns a globule.
+    fix: Soak every Caustic Globule before it ruptures.
     # Normal: ruptures in RzFgvG7xV1AHLXh6 9 and 10 and 1DaN32nvrTFZKBqx 28. Mythic: 177 hits in 11 of the 17
     # pulls, most of them as wipes ended.
     difficulties: [heroic, normal, mythic]
@@ -184,6 +187,7 @@ mechanics:
       Shield around each Deluge globule that hurts and knocks back a player who touches the globule before a
       crowd-control effect breaks it. A hit on anyone but the Deluge's target is a failure, charged to the player
       hit.
+    fix: Break the Barbed Bulwark with crowd control before touching a globule.
     # Mythic only: dealt by the Barbed Bulwark NPC (269194), 29 hits in 12 of the 17 pulls, 3.7 to 12.0 s after a
     # Deluge, 0.03 to 0.42 M each; two were killing blows (MPa2Tn4mhQZzRAqL 5 and 12). 3 of the hits, 4.0 to 4.4 s
     # after the cast, were on the Deluge's own target, who stands among the globules: each carried the Caustic
@@ -214,6 +218,7 @@ mechanics:
     description: >-
       A Spawn of Vexhul marks a player and spits a line at them. Anyone else in the line takes an Eternal Venom
       stack: a failure charged to that player.
+    fix: Stay out of a Spawn's line, even behind the player it marks.
     # A Spawn of Vexhul marks a player (debuff 1293979), then spits a line at them (cast 1291478, which names
     # the marked player; damage 1293295) 30 to 85 ms before the hit. Anyone else in the line takes a stack:
     # their failure. Spits are at least 938 ms apart, so each spit is its own occurrence. Normal: hits 0 to
@@ -232,6 +237,7 @@ mechanics:
     description: >-
       Waves rolling across the platform during Stir the Depths, each hit adding an Eternal Venom stack. Any hit is
       a failure charged to the player hit, once per wave.
+    fix: Dodge every wave during Stir the Depths.
     # Mythic: 7 hits in 5 of the 17 pulls.
     difficulties: [heroic, normal, mythic]
     ability_ids: [1292807]
@@ -246,6 +252,7 @@ mechanics:
     description: >-
       Vexhul's attack on her target when they are out of her reach. Every hit is a failure charged to the player
       hit, usually a tank, or a player she turned to as the raid died.
+    fix: If Vexhul is on you, stay within her reach.
     # Vexhul's attack on her target when they are out of her reach: 17 hits, 10 of them on a tank (2 fatal),
     # the rest on players she turned to as the raid died (6 fatal). Normal: 26 hits, 4 fatal, mostly in wipes.
     # Mythic: 26 hits in 11 pulls; one killed a player 4.5 s into MPa2Tn4mhQZzRAqL 2.
@@ -262,6 +269,7 @@ mechanics:
     description: >-
       Ithraz's three strikes, each split among players within 14 yd; a soak removes one stack and gives Feasted,
       800% more Feast damage for 8 s. A player hit by more than one strike of a Feast fails, once per Feast.
+    fix: Never soak two strikes of one Ravenous Feast without an immunity.
     # Three strikes about 2 s and 3.5 s after the cast (1290516), each split among the players within 14 yd
     # (1290662); a soak removes one stack and applies Feasted (1310096, 800% more Feast damage for 8 s). One
     # soak group per strike: a player hit by more than one strike of a Feast fails, once per Feast. The rule
@@ -297,6 +305,7 @@ mechanics:
       Ithraz's three strikes, each split among the players in it; a soak removes one Eternal Venom stack and gives
       Feasted for 8 s, so the raid soaks in three groups. A player hit by more than one strike of a Feast fails,
       once per Feast.
+    fix: Soak only your group's strike of each Ravenous Feast.
     # Mythic: the same IDs and strikes (0, 2 and 3.5 s after the cast). Every soaker gets Feasted (8 s); each
     # strike hit 4 to 8 players and no player was hit by two strikes of one Feast in the 39 Feasts, so the rule
     # never fired. No strike hit the whole raid (the undersoak punishment guides describe).
@@ -343,6 +352,7 @@ mechanics:
     description: >-
       Each Broodling of Ithraz casts a raid-wide hit with a stacking DoT, again every 5 s, until it is interrupted.
       Each cast that is not interrupted is a failure, charged to no one, so a Broodling left alone fails each time.
+    fix: Interrupt every Broodling; one left alone recasts Visceral Burst.
     # Mythic only: the cast (1308385, also named by interrupts); the hit, debuff and DoT tick share 1308386.
     # 523 casts begun over the 17 pulls, 38 completed: 1 to 5 in 14 of the 16 wipes, none in the kill or in
     # MPa2Tn4mhQZzRAqL 12. A Broodling left alone recasts every 5 s (up to 3 completed casts), and each completed
@@ -363,6 +373,7 @@ mechanics:
       Ithraz's three slams 3 s apart, each adding a stacking debuff that raises Stone Breaker damage; the tanks
       take alternate sets. A debuff past 3 stacks means one tank took two sets running: one failure, charged to no
       one.
+    fix: Alternate tanks between sets of Stone Breaker slams.
     # Three slams 3 s apart (cast 1288538); each names the players it strikes (cast 1289092, also their
     # stacking debuff, 33% more Stone Breaker damage for 90 s) and hits them (1310371). The tanks take
     # alternate sets, so a debuff past 3 stacks means one tank took two sets running: one failure, charged
@@ -381,6 +392,7 @@ mechanics:
       Ithraz's three slams 3.5 s apart, each adding a stacking debuff that raises Stone Breaker damage; the tanks
       take alternate sets. A debuff past 3 stacks means one tank took two sets running: one failure, charged to no
       one.
+    fix: Alternate tanks between sets of Stone Breaker slams.
     # Normal: the same IDs and debuff, slams 3.5 s apart and sets about 76 s apart; 1 failure (4 stacks in
     # 1DaN32nvrTFZKBqx).
     difficulties: [normal]
@@ -396,6 +408,7 @@ mechanics:
     description: >-
       A Stone Breaker slam that strikes nobody hits the whole raid instead. One failure per slam, charged to no
       one: the logs don't say whose turn it was.
+    fix: Have a tank back in place after the roar for every Stone Breaker slam.
     # Normal: 14 unsoaked slams over the 7 pulls (none on the 1DaN32nvrTFZKBqx kill), most hitting 19 to 24.
     # Mythic: 38 hits from 3 slams, one each in MPa2Tn4mhQZzRAqL 2, 5 and 6.
     difficulties: [heroic, normal, mythic]
@@ -431,6 +444,7 @@ mechanics:
     description: >-
       Pools left where Coiling Ichor expires that tick on and slow players in them. A single tick is a player
       crossing a pool; a second tick in one occurrence is a failure, charged to that player.
+    fix: Get out of Congealed Gore pools before they tick again.
     # Pools left where Coiling Ichor expires, for 2 min; one ID covers the tick and the slow. A single tick is
     # a player crossing a pool (157 of 212 runs of ticks), so a second tick in one occurrence is the failure.
     # Mythic: 73 ticks in 13 pulls.
@@ -447,6 +461,7 @@ mechanics:
     description: >-
       Ithraz's attack on his target when they are out of his reach. Every hit is a failure charged to the player
       hit, usually a tank, or a player he turned to as the raid died.
+    fix: If Ithraz is on you, stay within his reach.
     # Ithraz's attack on his target when they are out of his reach; as Concentrated Spittle (19 hits, 13 of
     # them on a tank, 1 fatal; 6 on other players, 5 fatal). Normal: 18 hits, 4 fatal, mostly in wipes.
     # Mythic: 6 hits; one killed a player 5.2 s into MPa2Tn4mhQZzRAqL 2.
@@ -463,6 +478,7 @@ mechanics:
     description: >-
       Vexhul's sweeping beam during Submerge, hitting every 0.5 s while a player stands in it, each hit adding a
       stack. Any hit is a failure charged to that player, once per sweep.
+    fix: Stay out of Vexhul's sweeping beam during Submerge.
     # Vexhul's sweeping beam during Submerge: cast (1294293) and the hit and debuff (1294605), every 0.5 s
     # while a player stands in it, each adding a stack. Any hit is the player's failure, once per sweep.
     # Mythic: cast 4 s after Sanguine Storm; 42 hits in 10 pulls.
@@ -479,6 +495,7 @@ mechanics:
     description: >-
       Ithraz's gore impacts during Submerge, hitting players within 4 yd. Every hit is a failure, charged to the
       player hit.
+    fix: Step clear of each Sanguine Storm impact during Submerge.
     # Ithraz's gore impacts during Submerge: cast (1306872) and the hit on players within 4 yd (1306876).
     # Mythic: 107 hits in 10 pulls.
     difficulties: [heroic, normal, mythic]
@@ -493,6 +510,7 @@ mechanics:
     description: >-
       Short pools Sanguine Storm leaves that tick on and slow players in them. A second tick in one occurrence is
       a failure, charged to that player.
+    fix: Get out of the pools Sanguine Storm leaves before they tick again.
     # The short pools Sanguine Storm leaves (1306925, tick and slow); as Congealed Gore, a second tick in one
     # occurrence is the failure. Never on Normal: no 1306925 row in the 7 pulls. Mythic: 29 ticks in 10 pulls.
     difficulties: [heroic, mythic]
@@ -508,6 +526,7 @@ mechanics:
     description: >-
       Slick left by the Submerge impacts that ticks and raises damage taken. A second tick in one occurrence is a
       failure, charged to that player.
+    fix: Get out of Noxious Slick before it ticks again.
     # Slick left by the Submerge impacts (1309471, tick and a damage-taken debuff); as the pools, a second tick
     # in one occurrence is the failure. Mythic: 1 tick, 26 debuffs.
     difficulties: [heroic, normal, mythic]
@@ -524,6 +543,7 @@ mechanics:
     description: >-
       Buff the surviving twin gains when the other dies, stacking every 3 s and raising its damage. Kept past
       10 s, the twins died too far apart: one failure, charged to no one.
+    fix: Bring the twins down together, so neither outlives the other for long.
     # A buff on the surviving boss (1308711) from the enemy Buffs data, applied 19 to 38 ms before the other's
     # death and stacking every 3 s to the kill; never in a wipe. Kills, from the first death to the second:
     # Heroic 1.9, 2.3 and 8.3 s; Normal 3.4 and 13.3 s (1DaN32nvrTFZKBqx 28); Mythic 35.0 s (12 stacks). With
@@ -552,6 +572,7 @@ mechanics:
     description: >-
       Venom around the platform that ticks once a second on players standing in it. Each player hit in an
       occurrence counts one failure, charged to that player.
+    fix: Stay on the platform, out of the venom around it.
     # The venom around the platform, dealt by the environment once a second to a player standing in it (the
     # same ID as on Ula'tek). Mythic: 235 ticks in 14 pulls.
     difficulties: [heroic, normal, mythic]

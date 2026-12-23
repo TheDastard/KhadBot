@@ -133,6 +133,7 @@ mechanics:
       Eggs stick to the players who carry them and tick while attached. A shell broken by Caustic Waves or
       Deadly Venom that hatches a Blightscale Viper is a failure charged to the carrier; one lost at the
       carrier's death that hatches a Viper is a failure charged to no one.
+    fix: While you carry an egg, stay out of Caustic Waves and the venom pools.
     # Eggs stick to the players who pick them up and tick while attached: the cost of carrying eggs.
     # A shell (1295360) broken by a Caustic Waves hit (1292403) or a step into the venom pools (Deadly
     # Venom, 1297338) hatches a Blightscale Viper, whose Putrid Membrane (1301268) then lands on the raid.
@@ -156,6 +157,7 @@ mechanics:
       Mythic egg carrying: the egg's shell ticks on its carrier until it breaks. A shell broken by Caustic Waves
       or Deadly Venom that hatches a Blightscale Viper is a failure charged to the carrier; one lost at the
       carrier's death that hatches a Viper is a failure charged to no one.
+    fix: While you carry an egg, stay out of Caustic Waves and the venom pools.
     # Mythic's Malignant Shell: the debuff (1307612, applied by Ula'tek) and its damage (1307617), 531
     # carries over the 17 pulls, held 0.1 to 188 s (median 11.3 s). Removals: 326 within 200 ms of a Spectral
     # Coils hit (the intended break), 193 with no hit near them, 4 at a Caustic Waves hit (3 then opened
@@ -189,6 +191,7 @@ mechanics:
     description: >-
       Two Mythic egg carriers came too close: both eggs hatch, each carrier takes a large hit and a DoT, and a
       Viper covers the raid in Putrid Membrane. Each carrier hit is a failure charged to that carrier.
+    fix: If you carry an egg, stay away from other egg carriers.
     # Hit plus debuff and 1 s DoT (1307635) on both carriers at once, each removing their Noxious Shell and
     # followed within 10 ms by Putrid Membrane on the whole raid: pull 4 at 231.8 s and pull 6 at 34.3 s,
     # two carriers each; one carrier died in each.
@@ -229,6 +232,7 @@ mechanics:
     description: >-
       Mother's Wrath hits the whole raid instead of the tank when Ula'tek's target is out of her reach. Each
       such hit is a failure charged to the target of the Mother's Wrath cast just before it.
+    fix: If Ula'tek is on you, be within her reach for Mother's Wrath.
     # Hits the whole raid when Ula'tek's target is out of her reach. Charged to the target of the
     # Mother's Wrath cast just before it. No reach_yd: the targets' distances from Ula'tek don't split
     # cleanly at her swing reach (follow-ups). Never hit on Mythic (no 1301122 in 17 pulls), so unchecked there.
@@ -247,6 +251,7 @@ mechanics:
     description: >-
       Raid-wide physical damage when Ula'tek has no target in melee and is not casting. Each cast is a failure
       charged to the player holding Ula'tek's aggro, usually a tank who taunted her but never reached melee.
+    fix: If Ula'tek is on you, get into melee range and stay there.
     # Raid-wide physical damage when Ula'tek has no melee target and is not casting. Charged to Ula'tek's
     # (NPC 257758) aggro holder: a tank who taunted it but never reached melee is the one at fault.
     # reach_yd: Ula'tek's swing reach, the p95 of her melee swings' distance to the target rounded up
@@ -272,6 +277,7 @@ mechanics:
     description: >-
       Gore Rattle slams the raid with its tail when nobody is in its melee range. Each slam is a failure
       charged to the tail tank holding Gore Rattle's aggro, or to no one before anyone picked up the tail.
+    fix: Keep the tail tank in melee range of Gore Rattle.
     # Raid-wide tail slam when nobody is in melee range of Gore Rattle. Charged to Gore Rattle's (NPC
     # 259555) aggro holder, the tail tank; a slam before anyone picked up the tail is charged to no one.
     # reach_yd: Gore Rattle's swing reach, the p95 of its melee swings' distance to the target rounded up
@@ -296,6 +302,7 @@ mechanics:
     description: >-
       Venom waves from the boss and the tail that tick on players standing in them and hatch any egg they
       touch. Each player hit by a wave counts one failure, charged to that player.
+    fix: Stay out of the venom waves from the boss and the tail.
     # Venom waves from the boss and the tail; also hatch any egg they touch. Mythic casts the waves under
     # Heroic's IDs (1298570 358 times, 1319282 and 1311807 33 times each, 1292211 23 times over the 17 pulls).
     difficulties: [heroic, mythic]
@@ -311,6 +318,7 @@ mechanics:
     description: >-
       Venom waves from the boss and the tail that tick on players standing in them and hatch any egg they
       touch. Each player hit by a wave counts one failure, charged to that player.
+    fix: Stay out of the venom waves from the boss and the tail.
     # Same hits (1292403), but Ula'tek casts the waves under other IDs on Normal: 1309074 and 1308973
     # (unfiltered enemy Casts of 1DaN32nvrTFZKBqx fight 41: begincast 42.0 s and cast 48.0 s, then
     # 83.9 s and 89.9 s), each alongside Gore Rattle's 1311807; 58 hits follow at 52.3-68.6 s and 1 at
@@ -342,6 +350,7 @@ mechanics:
     description: >-
       Venom pools around the encounter area that tick on players standing in them; Volatile Purge raises their
       damage. Each player hit in an occurrence counts one failure, charged to that player.
+    fix: Stay out of the venom pools around the arena.
     # Standing in the venom pools around the encounter area. Volatile Purge increases its damage.
     difficulties: [heroic, normal, mythic]
     ability_ids: [1297338]
@@ -356,6 +365,7 @@ mechanics:
     description: >-
       Hits players who step onto the stage-two side platforms before they have fully dropped. Each player hit
       counts one failure per occurrence, charged to that player.
+    fix: Wait for the side platforms to drop fully before stepping on.
     # Normal: the Toxin Cloud Stalkers cast it twice on pull 39 and 24 times on 41; it hit no one on 39
     # and 18 of 27 players on 41, in the 4 s before stage two. A damage-free 1314563 Toxin Cloud debuff
     # landed once on 41 and is not listed. Mythic records no Toxin Cloud damage: only a 35 to 359 ms
@@ -384,6 +394,7 @@ mechanics:
     description: >-
       Aura around the eggs while the Doomscale Warden lives. Each player hit by it in an occurrence counts one
       failure, charged to that player.
+    fix: Stay out of the aura around the eggs until the Doomscale Warden dies.
     difficulties: [heroic, normal, mythic]
     ability_ids: [1306858]
     kind: avoidable
@@ -397,6 +408,7 @@ mechanics:
     description: >-
       Destroys a platform, with a large hit and knockback close in and a smaller hit to everyone else. A hit
       over 1M before mitigation means the player was still on the platform: a failure charged to that player.
+    fix: Get off the platform before Circling Prey destroys it.
     # Destroys a platform: a large hit and knockback close in, a smaller hit to everyone else. Close-in
     # hits are over 1.3M before mitigation and the rest under 0.5M, so a hit over 1M means the player
     # was still on the platform. Normal's one Circling Prey (pull 39) hit 15 players at 0.28M to 0.33M
@@ -480,6 +492,7 @@ mechanics:
     description: >-
       Frontal cone a Weakened Doomscale aims at its tank, an impact plus a DoT. Anyone it hits other than the
       player holding that add's aggro fails, once per cone, charged to the player hit.
+    fix: Only its tank should stand in front of a Weakened Doomscale.
     # Weakened Doomscale frontal cone aimed at its tank (impact plus a DoT). Anyone hit other than the
     # aggro holder of the add that cast it fails, once per cone; the two adds share an actor ID and are
     # told apart by instance.
@@ -514,6 +527,7 @@ mechanics:
     description: >-
       Raid-wide stacking DoT from Blightscale Shriekers, which should die before they stack it past two. Each
       spread of stacks past two is one failure, charged to no one.
+    fix: Kill Blightscale Shriekers before Acidic Expulsion stacks up.
     # Blightscale Shrieker raid-wide stacking DoT; kill Shriekers before they stack it past 2. Each spread
     # of stacks past 2 is one failure, charged to no one. On Normal the debuff never stacked (one
     # Shrieker cast, pull 39), so the rule has not fired there yet. Mythic: stacks up to 6 in pulls 1, 4 and
@@ -545,6 +559,7 @@ mechanics:
       Mythic: a Blightscale Wretch's bubble bursts, hitting everyone outside it. A player hit near the Wretch
       stood just outside the bubble: a failure charged to that player. The tank hit far away is blocking Toxic
       Incubation, by design.
+    fix: Unless you block Toxic Incubation, be in the bubble at Fester Burst.
     # Blightscale Wretch (NPC 263942) cast, hit, debuff and DoT (1310763) on players outside its bubble, at about
     # 39, 72, 108 and 141 s and twice in stage three: 80 casts, 67 bursts on players (515983 or 1031967 before
     # mitigation; the DoT ticks are 95200 to 190400) over the 17 pulls. The Wretch's cast carries its position,
@@ -585,6 +600,7 @@ mechanics:
     description: >-
       Mythic: raid-wide roar from a Ravenous Doomscale. Each roar the add finishes is a failure, charged to no
       one.
+    fix: Get every Doomscale Egg into the Cauldron before it hatches.
     # Ravenous Doomscale (NPC 263900): begincast at 271.9 s and cast at 274.4 s, then the debuff and hits at
     # 275.5 s that killed 15 of the 20 players in pull 13 (19 debuffs, 39 hits). The add also appeared for 50 ms
     # in pull 4 (271.3 s), at the end of a wipe, without casting. It never appears in the other 15 pulls. Pull 13
@@ -603,6 +619,7 @@ mechanics:
     description: >-
       Mythic: a Blightscale Rawling not killed within 25 s of spawning enrages. Each Rawling that enrages is a
       failure, charged to no one.
+    fix: Kill each Blightscale Rawling before it enrages.
     # Enemy buffs on Blightscale Rawling (NPC 261874): 1313758 lands at spawn and runs 25 s (708 Rawlings over
     # the 17 pulls; not a failure), and a Rawling still alive when it ends gains 1313757, the enrage: 201 in 13
     # of the 17 pulls, 10 to 23 a pull, 18 in the kill. Enrage to death: median 3.4 s, 90th percentile 10 s;
@@ -636,6 +653,7 @@ mechanics:
     description: >-
       A Serpent's Bite left unsoaked turns its player to stone, a stun plus heavy damage. Each Calcified
       Corpse is a failure charged to the bitten player, standing in for their soak group.
+    fix: Soak every Serpent's Bite before it turns the player to stone.
     # A bite left unsoaked turns its player to stone: a stun plus heavy damage. Each Calcified Corpse
     # debuff (1306119) is a failure charged to the bitten player, standing in for their soak group.
     # Mythic uses Heroic's IDs: 8 debuffs and 78 hits of 1318329 in pulls 5, 9 and 10.
@@ -652,6 +670,7 @@ mechanics:
     description: >-
       A Serpent's Bite left unsoaked turns its player to stone, a stun plus heavy damage. Each Calcified
       Corpse is a failure charged to the bitten player, standing in for their soak group.
+    fix: Soak every Serpent's Bite before it turns the player to stone.
     # Normal records the damage under the debuff's own ID (1306119, a 1 s tick for up to 25 s), not
     # Heroic's 1318329. The debuff opens on a bitten player when their Serpent's Bite (1288879) ends
     # unsoaked: 4 on pull 39, three of them in the wipe after an uninterrupted Vicious Echoes.
@@ -668,6 +687,7 @@ mechanics:
     description: >-
       Eruption on players who soaked a bite, who must spread out. A player hit more than once in one eruption
       stood in someone else's and fails, charged to that player.
+    fix: After soaking a bite, spread out before Volatile Purge erupts.
     # Eruption on players who soaked a bite; spread out. A player hit more than once in one eruption
     # stood in someone else's.
     difficulties: [heroic, normal, mythic]

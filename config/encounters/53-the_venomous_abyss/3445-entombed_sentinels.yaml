@@ -80,6 +80,7 @@ mechanics:
     description: >-
       Buff both Sentinels gain together when they stand close to each other outside an intermission; the tanks
       keep them apart. Each time they gain it after the first intermission is one failure, charged to no one.
+    fix: Keep the two Sentinels apart outside the intermissions.
     # From the enemy Buffs data: 1290189 on the Blood and 1290193 on the Breath, always applied in the same
     # millisecond and refreshed every 5 s while it lasts (1 to 24 s), so only the Blood's copy is listed to
     # count each occurrence once. Never applied during an intermission, where the Sentinels stand 9 yd apart
@@ -129,6 +130,7 @@ mechanics:
     description: >-
       Explosion on a player whose Helical Toxins was not neutralized, about 28 s after the Vitriolic Stasis
       cast. Every hit is a failure, charged to the player hit.
+    fix: Collide with a partner whose Helical Toxins total 4 with yours.
     # 28.0 to 28.2 s after the cast; 22 hits in 6 pulls, 11 of them killing blows. Not seen on Normal:
     # every toxin there was neutralized well before 28 s. Mythic: 28.0 to 28.2 s after the cast; 30 hits in
     # 11 pulls, 5 of them killing blows and 8 more deaths to the DoT; none on the kill.
@@ -155,6 +157,7 @@ mechanics:
     description: >-
       Venom around the edge of the room that ticks once a second on players standing in it. Each player hit in
       an occurrence counts one failure, charged to that player.
+    fix: Stay off the edge of the room, out of the venom.
     # Dealt by the environment; the same ID as on Ula'tek. Normal: one zero-damage tick in the two kills.
     # Mythic: 512 ticks in 28 pulls (4 on the kill), 59 of them zero-damage; 14 killing blows. 144
     # failures, 2 on the kill; the two resets under 30 s count 14 and 5.
@@ -204,6 +207,7 @@ mechanics:
     description: >-
       Raid-wide hit from each Toxic Droplet left alone, about 18 s after the cast. A cast that left any droplet
       is one failure however many exploded, charged to no one because nobody owns a droplet.
+    fix: Soak every Toxic Droplet before it explodes.
     # 18.1 to 19.1 s after the Toxic Droplets cast; 9 failures over the 14 pulls, none on the kill.
     # Normal: 18.3 to 18.8 s after the cast; 4 failures (RzFgvG7xV1AHLXh6) and 2. Mythic has its own entry
     # below: the blast comes sooner.
@@ -220,6 +224,7 @@ mechanics:
     description: >-
       Raid-wide hit from each Toxic Droplet left alone, about 15 s after the cast. A cast that left any droplet
       is one failure however many exploded, charged to no one because nobody owns a droplet.
+    fix: Soak every Toxic Droplet before it explodes.
     # Mythic: 14.1 to 15.1 s after the Toxic Droplets cast, sooner than on Heroic and Normal. 21 failures
     # in 18 of the 29 pulls (one on the kill), half of them hitting all 20 players; 66 killing blows, the
     # most of any ability, so a missed droplet usually ends the attempt.
@@ -236,6 +241,7 @@ mechanics:
     description: >-
       Venom that flies from the droplets to the Breath and back out, hitting players in its path. Each player
       hit in an occurrence counts one failure, charged to that player.
+    fix: Dodge the venom flying from the droplets to the Breath and back.
     # Most hits land 6 to 12 s after a Toxic Droplets cast. A 5 s window keeps the trip out and back as one
     # occurrence. Not seen on Normal: no Living Venom hit in either kill. Mythic: 493 hits in 27 pulls (46
     # on the kill), mostly 7 to 10 s after the cast; 14 killing blows. 337 failures in 27 pulls, 33 on
@@ -268,6 +274,7 @@ mechanics:
       Tank hit with a stacking debuff and DoT; the tanks swap Sentinels at each intermission, so a tank holds 4
       stacks at most. A fifth stack means a tank kept the Blood through an intermission: one failure, charged
       to no one.
+    fix: Swap tanks between the Sentinels at every intermission.
     # Tank hit and cast (1284487), its stacking debuff (1284491) and the debuff's DoT (1310126). The Blood
     # casts it every 22 s, four times between intermissions (4 stacks in every stage of the kill). 2 failures
     # over the 14 pulls. Normal: the same cadence, two casts before the first intermission and 4 stacks
@@ -300,6 +307,7 @@ mechanics:
     description: >-
       Pools left where the Blood's debuffs end, ticking about once a second on players inside. A single tick is
       a player crossing a pool; a second tick in one occurrence is a failure, charged to that player.
+    fix: Get out of Blood Venom pools before they tick again.
     # A player inside holds the debuff and takes the ticks; one ID covers both. 922 of the 1,178 debuffs lasted
     # under 1.5 s. Not seen on Normal: no Blood Venom row in either kill. Mythic: 1,304 debuffs in 27 pulls
     # (158 ticks on the kill); 721 of 1,198 player occurrences were a single tick; 21 killing blows. 472
@@ -318,6 +326,7 @@ mechanics:
       A mark on one player erupts 8 s later, its damage split evenly among the players within 7.5 yards; the
       Blood's group soaks it together. An eruption that hits fewer than 8 players is one failure, charged to no
       one.
+    fix: Soak every Unstable Miasma with the Blood's whole group.
     # Cast (1288232), the mark on one player (1288260) and the eruption 8.0 s later (1288282): about 4.4M
     # before mitigation split over everyone hit. With 9 or more players (56 of 67 eruptions) each takes under
     # 0.5M and 3 died; with 7 or fewer (9 eruptions) each takes 0.66M or more and 20 died. Normal: 7.7 to
@@ -337,6 +346,7 @@ mechanics:
       A mark on one player erupts 8 s later, its damage split evenly among the players within 7.5 yards; the
       Blood's group soaks it together. An eruption that hits fewer than 6 players is one failure, charged to no
       one.
+    fix: Soak every Unstable Miasma with the Blood's whole group.
     # Mythic: the same IDs; 101 eruptions, all 8.0 s after the mark, about 4.7M before mitigation (4.2M to
     # 4.9M) split over a group of 10. With 8 or more players hit (78 eruptions) nobody died; with 6 or 7 (14)
     # 2 died; with 5 or fewer (9) 12 died, so the lethal line sits lower than Heroic's 8 (which would count
@@ -388,6 +398,7 @@ mechanics:
       Blast set off where a Shifting Protovenom carrier meets a player without a circle, hitting the players
       nearby. Each eruption is one failure, charged to the carrier standing nearest the first player without a
       circle it hit (within 10 yards), since the bystanders it hits did nothing wrong.
+    fix: If you have a venom circle, touch only another player who has one.
     # 285 hits in 42 occurrences over 20 pulls, none on the kill; most occurrences 2.0 to 3.5 s after the
     # cast (before the raid has spread). An occurrence hits carriers and players without the debuff, 1 to 16
     # players; 7 killing blows. Every occurrence hit a player without the debuff. Nearest carrier: 1.1 to
@@ -419,6 +430,7 @@ mechanics:
     description: >-
       The Sentinels' enrage, about 420 s into the pull. Each Sentinel that enrages is one failure, charged to no
       one: the raid did not kill it in time.
+    fix: Kill both Sentinels before they enrage.
     # Cast (26662) 420.1 to 420.6 s in, by both Sentinels in pulls 31 and 36 and by one in pull 15, the only
     # pulls that reached it; each wiped within 17 s. The kill ended at 413 s. The same ID is the buff in the
     # enemy Buffs data: 5 applications (one per Sentinel that enraged), never removed.
