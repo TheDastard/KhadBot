@@ -10,7 +10,13 @@
 //           "ms", e.g. ?t=420341. Either is the playhead the replay and the timeline share (a window's is its start);
 //           setting the playhead writes the moment, which replaces a window
 //   full    "1" also shows what came after the death cutoff ("Include after the wipe")
-//   follow  the replay's followed player, a WCL actor ID, e.g. &follow=12
+//   follow  the focus player, a WCL actor ID, e.g. &follow=12: the player every page highlights and the replay follows
+//
+// The focus player a reader picks (`setFollow`: the header's picker, the replay's raid frames and floor) is also
+// remembered in this browser, per report, since an actor ID names the same character on every pull of its report and
+// nothing else: another report's IDs are other players, and a name alone can belong to two. A pull opened without
+// `follow` takes the remembered one into its address (`useRememberedFocus`); a link's own `follow` wins and isn't
+// remembered.
 //
 // Every change replaces the current history entry, so Back and Forward move between pages (a pull's tabs are pages:
 // lib/pull-route.ts), never between selections on one page. Other query parameters are kept as they are.
@@ -26,7 +32,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 
 import { parseRef, type ParsedRef } from "./refs";
 
@@ -45,7 +51,7 @@ export interface Focus {
   /** The playhead, fight ms: `t` as one moment, or a window's start; null without `t`. */
   playhead: number | null;
   full: boolean;
-  /** The replay's followed player (actor ID), or null. */
+  /** The focus player (actor ID), or null. */
   follow: number | null;
 }
 
@@ -224,6 +230,67 @@ export function replaceFocus(change: FocusChange): void {
 }
 
 // ---------------------------------------------------------------------------
+// The remembered focus player
+// ---------------------------------------------------------------------------
+
+export const FOCUS_STORAGE_KEY = "khadbot.focus.v1";
+/** Reports remembered, newest last; the oldest goes when another is added. */
+const REMEMBERED_REPORTS = 50;
+
+/** The remembered picks as [report code, actor ID]; empty for anything unreadable. */
+export function parseRemembered(raw: string | null): Array<[string, number]> {
+  try {
+    const value: unknown = JSON.parse(raw ?? "[]");
+    if (!Array.isArray(value)) return [];
+    return value.filter(
+      (e): e is [string, number] => Array.isArray(e) && typeof e[0] === "string" && Number.isSafeInteger(e[1]) && e[1] > 0,
+    );
+  } catch {
+    return [];
+  }
+}
+
+function readRemembered(): Array<[string, number]> {
+  try {
+    return parseRemembered(window.localStorage.getItem(FOCUS_STORAGE_KEY));
+  } catch {
+    return [];
+  }
+}
+
+/** The focus player picked earlier for a report, or null. */
+export function rememberedFollow(code: string): number | null {
+  return readRemembered().find(([c]) => c === code)?.[1] ?? null;
+}
+
+/** Remember a report's focus player; null forgets it. */
+export function rememberFollow(code: string, actorId: number | null): void {
+  const rest = readRemembered().filter(([c]) => c !== code);
+  if (actorId) rest.push([code, actorId]);
+  try {
+    window.localStorage.setItem(FOCUS_STORAGE_KEY, JSON.stringify(rest.slice(-REMEMBERED_REPORTS)));
+  } catch {
+    // Storage refused: the pick still holds in the address.
+  }
+}
+
+/** Put the report's remembered focus player in an address that names none. Mounted by the pull's frame. */
+export function useRememberedFocus(code: string): void {
+  const follow = useFocusFollow();
+  useEffect(() => {
+    if (parseFocus(new URLSearchParams(currentSearch())).follow !== null) return;
+    const id = rememberedFollow(code);
+    if (id !== null) replaceFocus({ follow: id });
+  }, [code, follow]);
+}
+
+/** The report of the pull on screen, or null off a pull's pages. */
+function reportOnScreen(): string | null {
+  const code = /^\/r\/([^/]+)\/p\//.exec(window.location.pathname)?.[1];
+  return code ? decodeURIComponent(code) : null;
+}
+
+// ---------------------------------------------------------------------------
 // Slices
 // ---------------------------------------------------------------------------
 
@@ -266,7 +333,7 @@ export function useFocusPlayhead(): number | null {
   return useSlice((p) => parseFocus(p).playhead);
 }
 
-/** The replay's followed player (`?follow=`, an actor ID), or null. */
+/** The focus player (`?follow=`, an actor ID), or null. */
 export function useFocusFollow(): number | null {
   return useSlice((p) => parseFocus(p).follow);
 }
@@ -313,7 +380,11 @@ const ACTIONS: FocusActions = {
   setWindow: (t) => replaceFocus({ t }),
   setPlayhead: (playhead) => replaceFocus({ playhead }),
   setFull: (full) => replaceFocus({ full }),
-  setFollow: (follow) => replaceFocus({ follow }),
+  setFollow: (follow) => {
+    const code = reportOnScreen();
+    if (code) rememberFollow(code, follow);
+    replaceFocus({ follow });
+  },
 };
 
 /** The focus setters: stable, and holding them never re-renders a component on a focus change. */

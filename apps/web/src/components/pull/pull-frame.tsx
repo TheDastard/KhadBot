@@ -1,7 +1,7 @@
 // apps/web/src/components/pull/pull-frame.tsx
 //
 // What stays on screen while the reader moves between a pull's tabs, filling the route's `pull-body` slot: the pull
-// rail (240 px, or a 52 px strip collapsed), the header, the tabs, the page (`children`: pull-view.tsx) and the detail
+// rail (240 px, or a 52 px strip collapsed), the header (one row), the tabs, the pull strip, the page (`children`: pull-view.tsx) and the detail
 // window (components/panel/context-panel.tsx, a modal dialog over the dimmed page while a ref is open, so it takes no
 // room in the layout and stays open across tabs). It lives in the route's layout: a tab change re-renders only the
 // page, and another pull mounts a new frame.
@@ -22,17 +22,24 @@ import { ContextPanel } from "@/components/panel/context-panel";
 import { useEffectiveLayout } from "@/components/replay/layout-state";
 import { SelectionPlayhead } from "@/components/replay/selection-playhead";
 import { ArtFooter } from "@/components/shared/boss-art";
-import { FocusSync, useFocusFull } from "@/lib/focus";
+import { FocusSync, useFocusFull, useRememberedFocus } from "@/lib/focus";
 import { parsePullPath } from "@/lib/pull-route";
 import type { PullDigestData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { PullHeader } from "./header";
 import { PullProvider, type PullValue } from "./pull-context";
+import { PullStrip } from "./pull-strip";
 import { PullRail } from "./rail";
 import { useRailCollapsed, useRailShortcut } from "./rail-state";
 import { PullTabs } from "./tabs";
 import { usePullContext } from "./use-pull-context";
+
+/** Its own component: a change of the followed player re-renders this, not the page. */
+function RememberedFocus({ code }: { code: string }) {
+  useRememberedFocus(code);
+  return null;
+}
 
 export function PullFrame({
   code,
@@ -74,12 +81,21 @@ export function PullFrame({
       )}
     >
       <FocusSync />
+      <RememberedFocus code={code} />
       {/* The replay moves the playhead to a selected ref itself; on the other tabs this does. */}
       {tab === "replay" ? null : <SelectionPlayhead code={code} fight={fight} nameOf={names.mechanic} />}
       <PullRail code={code} fight={fight} collapsed={collapsed} onToggle={beside ? null : toggleRail} />
       <main className="flex min-w-0 flex-col gap-4 px-7 pt-6 pb-16">
-        <PullHeader code={code} fight={fight} digest={digest} context={context} tab={tab} />
-        <PullTabs code={code} fight={fight} current={tab} />
+        <div className="-mx-7 -mt-6 flex flex-col border-b border-line">
+          <PullHeader code={code} fight={fight} digest={digest} context={context} />
+          <PullTabs
+            code={code}
+            fight={fight}
+            current={tab}
+            hasCutoff={digest.outcome !== "kill" && digest.cutoff_ms !== null}
+          />
+          <PullStrip code={code} fight={fight} digest={digest} names={names} />
+        </div>
         <PullProvider value={pull}>{children}</PullProvider>
         <ContextPanel code={code} fight={fight} />
         <ArtFooter spells />

@@ -1,6 +1,6 @@
 // apps/web/src/components/pull/layout-switch.tsx
 //
-// The pull header's Stacked / Beside switch: which layout the replay and the timeline take (components/replay/
+// The Stacked / Beside switch at the top of the Replay page: which layout the replay and the timeline take (components/replay/
 // layout-state.ts), remembered in this browser, never in the URL. The pressed button is the layout drawn. Below
 // about 1280 px of window Beside can't fit, so it is disabled and the page stays Stacked; the reader's choice is kept
 // and comes back when the window widens.

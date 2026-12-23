@@ -190,3 +190,21 @@ export function topCharged(failuresByPlayer: Record<string, number>): { name: st
   const [name, failures] = entries[0] as [string, number];
   return { name, failures };
 }
+
+// ---------------------------------------------------------------------------
+// Header
+// ---------------------------------------------------------------------------
+
+/** "17 deaths, 10 before the wipe"; `before` is null on a kill or without a death cutoff. */
+export function deathsLine(total: number, before: number | null): string {
+  if (total === 0) return "no deaths";
+  const line = `${total} ${plural(total, "death", "deaths")}`;
+  return before !== null && before < total ? `${line}, ${before} before the wipe` : line;
+}
+
+/** Anomalies that leave numbers on the page too low or missing, which the header says without a click. */
+const INCOMPLETE_KINDS = new Set(["truncated", "missing_data_type", "no_hp_data"]);
+
+export function incompleteData(anomalies: readonly string[]): boolean {
+  return foldAnomalies(anomalies).some((g) => INCOMPLETE_KINDS.has(g.kind));
+}

@@ -77,14 +77,14 @@ test.describe("on the Raids page", () => {
 test.describe("on the pull page", () => {
   test.use({ user: "alice" });
 
-  test("the heading shows the 96 by 48 portrait and the rail a thumbnail fallback", async ({ page }) => {
+  test("the header shows the 64 by 32 portrait and the rail a thumbnail fallback", async ({ page }) => {
     await servePortraits(page, [{ encounter_id: SYNTH_ENCOUNTER, name: SYNTH_BOSS }]);
     await page.goto(PULL);
     const header = page.getByTestId("pull-header");
     const portrait = header.getByTestId("boss-portrait");
     await expect(portrait).toBeVisible();
     await expect.poll(() => loaded(portrait)).toBe(true);
-    expect(await portrait.boundingBox()).toMatchObject({ width: 96, height: 48 });
+    expect(await portrait.boundingBox()).toMatchObject({ width: 64, height: 32 });
     await expect(header.getByRole("heading", { level: 1 })).toContainText(SYNTH_BOSS);
 
     const group = page.locator(`#pull-list [data-group="${SYNTH_ENCOUNTER}"]`).first();

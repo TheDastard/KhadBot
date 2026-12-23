@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { allCooldownUses, cutoffSentence, cutoffTail, deathNumber, describeAnomaly, foldAnomalies, ordinal, splitKillsAndWipes, topCharged } from "./logic";
+import { allCooldownUses, cutoffSentence, cutoffTail, deathNumber, deathsLine, incompleteData, describeAnomaly, foldAnomalies, ordinal, splitKillsAndWipes, topCharged } from "./logic";
 import { buildNames, humanize, spellIdOf } from "./names";
 import type { PullDigestData } from "@/lib/queries";
 
@@ -121,5 +121,20 @@ describe("names", () => {
 
   it("only real spells link out", () => {
     expect([spellIdOf(0), spellIdOf(1), spellIdOf(2), spellIdOf(null)]).toEqual([null, null, 2, null]);
+  });
+});
+
+describe("the header's facts", () => {
+  it("counts deaths, and those before the wipe when some came after", () => {
+    expect(deathsLine(17, 10)).toBe("17 deaths, 10 before the wipe");
+    expect(deathsLine(1, null)).toBe("1 death");
+    expect(deathsLine(3, 3)).toBe("3 deaths");
+    expect(deathsLine(0, null)).toBe("no deaths");
+  });
+
+  it("warns only for data that is missing or cut short", () => {
+    expect(incompleteData(["cooldown_unverified:871", "unregistered_damage:12"])).toBe(false);
+    expect(incompleteData(["truncated:Healing"])).toBe(true);
+    expect(incompleteData(["missing_data_type:Casts"])).toBe(true);
   });
 });

@@ -50,6 +50,20 @@ describe("PullTabs", () => {
     ]);
   });
 
+  it("draws a tab's number only when there is one to draw", () => {
+    render(<PullTabs code="A" fight={1} current="summary" numbers={{ deaths: 10, mechanics: 0 }} />);
+    expect(screen.getByRole("link", { name: "Deaths, 10 to look at" })).toBeTruthy();
+    expect(document.querySelectorAll("[data-tab-number]")).toHaveLength(1);
+  });
+
+  it("offers Include after the wipe only on a pull with a death cutoff", () => {
+    const { rerender } = render(<PullTabs code="A" fight={1} current="summary" />);
+    expect(screen.queryByRole("switch")).toBeNull();
+    rerender(<PullTabs code="A" fight={1} current="summary" hasCutoff />);
+    fireEvent.click(screen.getByRole("switch", { name: "Include after the wipe" }));
+    expect(new URLSearchParams(window.location.search).get("full")).toBe("1");
+  });
+
   it("adds a history entry on a plain click, both entries holding the playhead", () => {
     render(<PullTabs code="A" fight={1} current="deaths" />);
     const push = vi.spyOn(window.history, "pushState");

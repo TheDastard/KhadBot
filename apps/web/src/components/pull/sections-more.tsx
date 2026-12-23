@@ -1,26 +1,21 @@
 // apps/web/src/components/pull/sections-more.tsx
 //
-// The rest of the main column: Aggro and Unregistered abilities (side by side), Anomalies (one folded line per kind,
-// review answer 6) and the pull's cached findings with their confidence and "Out of date" (review answer 12).
+// The rest of the main column: Aggro and the pull's cached findings with their confidence and "Out of date" (review answer 12).
 
 "use client";
 
-import { AbilityName } from "@/components/shared/ability-name";
 import { PlayerName } from "@/components/shared/player-name";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { formatNumber, formatPct } from "@/lib/format";
+import { formatPct } from "@/lib/format";
 import type { PullDigestData } from "@/lib/queries";
 import { parseRef, refShortLabel } from "@/lib/refs";
 
-import { describeAnomaly, foldAnomalies } from "./logic";
-import type { Names } from "./names";
-import { spellIdOf } from "./names";
 import type { FindingsData } from "./queries";
 import { RefChip } from "./ref-chip";
-import { Mono, SectionCard } from "./section-card";
+import { SectionCard } from "./section-card";
 
 // ---------------------------------------------------------------------------
-// Aggro and unregistered abilities
+// Aggro
 // ---------------------------------------------------------------------------
 
 export function AggroSection({ code, digest }: { code: string; digest: PullDigestData }) {
@@ -56,72 +51,6 @@ export function AggroSection({ code, digest }: { code: string; digest: PullDiges
             ) : null}
           </div>
         ))
-      )}
-    </SectionCard>
-  );
-}
-
-export function UnregisteredSection({ digest }: { digest: PullDigestData }) {
-  return (
-    <SectionCard title="Unregistered abilities" testId="section-unregistered">
-      <span className="text-xs text-mut">Damage taken that no encounter-file entry claims</span>
-      {digest.unregistered.length === 0 ? (
-        <p className="m-0 text-[13px] text-mut">Nothing: every damage source on this pull is claimed.</p>
-      ) : (
-        digest.unregistered.map((u) => (
-          <div
-            key={u.ability_id}
-            className="grid grid-cols-[minmax(0,1fr)_auto_52px] gap-2 border-t border-line py-1 text-[13px]"
-          >
-            <span>
-              <AbilityName spellId={spellIdOf(u.ability_id)} name={u.name ?? "Unknown ability"} />{" "}
-              <Mono className="text-[11px] text-mut">{u.ability_id}</Mono>
-            </span>
-            <span className="text-right">{formatNumber(u.damage)}</span>
-            <span className="text-right text-mut">{formatPct(u.share_pct)}</span>
-          </div>
-        ))
-      )}
-    </SectionCard>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Anomalies
-// ---------------------------------------------------------------------------
-
-export function AnomaliesSection({ digest, names }: { digest: PullDigestData; names: Names }) {
-  const groups = foldAnomalies(digest.anomalies);
-  const spellNames: Record<number, string> = {};
-  for (const c of [...digest.defensive_cooldowns, ...(digest.offensive_cooldowns ?? []), ...(digest.utility_cooldowns ?? [])]) {
-    spellNames[c.spell_id] = c.spell_name;
-  }
-  return (
-    <SectionCard title="Anomalies" testId="section-anomalies">
-      {groups.length === 0 ? (
-        <p className="m-0 text-[13px] text-mut">None: this pull&apos;s data looks complete.</p>
-      ) : (
-        groups.map((g) => {
-          const text = describeAnomaly(g);
-          const spells = text.spells
-            ? g.args.map((a) => {
-                const id = Number(a);
-                return Number.isFinite(id) ? `${names.spell(id) !== `Spell ${id}` ? names.spell(id) : (spellNames[id] ?? `Spell ${id}`)} (${id})` : a;
-              })
-            : [];
-          return (
-            <details key={g.kind} data-anomaly={g.kind} className="text-sm">
-              <summary className="cursor-pointer">
-                <b className="font-semibold">{text.title}</b>{" "}
-                <Mono className="text-xs text-mut">{g.kind}</Mono>
-              </summary>
-              <p className="mt-1.5 mb-0 text-mut">
-                {text.body}
-                {spells.length ? ` ${spells.join(", ")}.` : ""}
-              </p>
-            </details>
-          );
-        })
       )}
     </SectionCard>
   );

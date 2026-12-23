@@ -32,6 +32,7 @@ export function CoverageBadge({
   coverage,
   digest,
   prefix,
+  label,
   focusable = false,
 }: {
   code: string;
@@ -41,6 +42,8 @@ export function CoverageBadge({
   digest?: PullDigestData;
   /** "Coverage: " in the header; the rail shows the bare word. */
   prefix?: string;
+  /** The badge's words in place of the coverage's own. */
+  label?: string;
   /** The header's badge is a tab stop so the tooltip reaches the keyboard; a rail badge sits inside a link. */
   focusable?: boolean;
 }) {
@@ -52,7 +55,7 @@ export function CoverageBadge({
     <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
         <span tabIndex={focusable ? 0 : undefined} data-testid="coverage-badge" className="inline-flex">
-          <StatusBadge status={status}>{prefix ? `${prefix}${coverage}` : undefined}</StatusBadge>
+          <StatusBadge status={status}>{label ?? (prefix ? `${prefix}${coverage}` : undefined)}</StatusBadge>
         </span>
       </TooltipTrigger>
       <TooltipContent>{coverageExplanation(coverage, unregistered)}</TooltipContent>

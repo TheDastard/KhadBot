@@ -1,7 +1,6 @@
 // apps/web/src/components/pull/pages.tsx
 //
-// The pages of a pull, one per tab, each a composition of sections: Summary (findings, anomalies, unregistered
-// abilities), Deaths, Mechanics, Throughput (damage windows, cooldown uses, aggro) and Replay (the replay and the
+// The pages of a pull, one per tab, each a composition of sections: Summary (findings), Deaths, Mechanics, Throughput (damage windows, cooldown uses, aggro) and Replay (the replay and the
 // timeline with its zoomed events, in the reader's layout: components/replay/layout.tsx). Each reads the pull from its
 // frame (`usePull`).
 
@@ -14,22 +13,17 @@ import { useEffectiveLayout } from "@/components/replay/layout-state";
 import { ReplayView } from "@/components/replay/replay-view";
 import { PullTimeline } from "@/components/timeline/pull-timeline";
 
+import { LayoutSwitch } from "./layout-switch";
 import { usePull } from "./pull-context";
 import { usePullFindings } from "./queries";
 import { CooldownsSection, DeathsSection, MechanicsSection, WindowsSection } from "./sections";
-import { AggroSection, AnomaliesSection, FindingsSection, UnregisteredSection } from "./sections-more";
+import { AggroSection, FindingsSection } from "./sections-more";
 import { SubjectPage } from "./subject";
 
 export function SummaryPage() {
-  const { code, fight, digest, names } = usePull();
+  const { code, fight } = usePull();
   const findings = usePullFindings(code, fight);
-  return (
-    <>
-      <FindingsSection findings={findings.data} loading={findings.isPending} />
-      <AnomaliesSection digest={digest} names={names} />
-      <UnregisteredSection digest={digest} />
-    </>
-  );
+  return <FindingsSection findings={findings.data} loading={findings.isPending} />;
 }
 
 export function DeathsPage({ subject }: { subject: string | null }) {
@@ -69,11 +63,17 @@ export function ThroughputPage() {
 
 export function ReplayPage(): ReactNode {
   const { code, fight } = usePull();
+  const layout = useEffectiveLayout();
   return (
-    <ReplayAndTimeline
-      layout={useEffectiveLayout()}
-      replay={<ReplayView code={code} fight={fight} />}
-      timeline={<PullTimeline code={code} fight={fight} />}
-    />
+    <>
+      <div className="flex justify-end">
+        <LayoutSwitch />
+      </div>
+      <ReplayAndTimeline
+        layout={layout}
+        replay={<ReplayView code={code} fight={fight} />}
+        timeline={<PullTimeline code={code} fight={fight} />}
+      />
+    </>
   );
 }
