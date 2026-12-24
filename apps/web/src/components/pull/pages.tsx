@@ -1,15 +1,15 @@
 // apps/web/src/components/pull/pages.tsx
 //
 // The pages of a pull, one per tab, each a composition of sections: Summary (what ended the
-// pull: components/summary/), Mechanics, Throughput
-// (a slice of the timeline on damage taken, damage windows, cooldown uses, aggro) and Replay (the replay and the
-// timeline with its zoomed events, in the reader's layout: components/replay/layout.tsx). Each reads the pull from its
-// frame (`usePull`).
+// pull: components/summary/), Mechanics (components/mechanics/), Throughput (a slice of the timeline on damage taken,
+// damage windows, cooldown uses, aggro) and Replay (the replay and the timeline with its zoomed events, in the reader's
+// layout: components/replay/layout.tsx). Each reads the pull from its frame (`usePull`).
 
 "use client";
 
 import type { ReactNode } from "react";
 
+import { MechanicsList } from "@/components/mechanics/mechanics-list";
 import { ReplayAndTimeline } from "@/components/replay/layout";
 import { useEffectiveLayout } from "@/components/replay/layout-state";
 import { ReplayView } from "@/components/replay/replay-view";
@@ -18,14 +18,14 @@ import { TimelineSlice } from "@/components/timeline/slice";
 
 import { LayoutSwitch } from "./layout-switch";
 import { usePull } from "./pull-context";
-import { CooldownsSection, MechanicsSection, WindowsSection } from "./sections";
+import { CooldownsSection, WindowsSection } from "./sections";
 import { AggroSection } from "./sections-more";
 import { SectionCard } from "./section-card";
 import { SubjectPage } from "./subject";
 
 export function MechanicsPage({ subject }: { subject: string | null }) {
   const pull = usePull();
-  const list = <MechanicsSection {...pull} />;
+  const list = <MechanicsList />;
   if (subject === null) return list;
   const happened = pull.digest.mechanics.some((m) => m.mechanic_id === subject && (m.hits > 0 || m.failures > 0));
   return (

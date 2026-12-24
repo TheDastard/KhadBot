@@ -253,7 +253,7 @@ test.describe("the longest pull", () => {
     for (const [path, section, controls, popOut] of [
       ["deaths", "section-deaths", "li[data-death] [data-time-link]", false],
       ["deaths", "section-deaths", 'li[data-death] a[data-ref*=":death:"]', true],
-      ["mechanics", "section-mechanics", "tr a[data-ref]", true],
+      ["mechanics", "mechanics-rows", "li a[data-ref]", true],
       ["throughput", "section-windows", "li [data-time-link]", false],
       ["throughput", "section-cooldowns", "li [data-time-link]", false],
       ["throughput", "section-cooldowns", 'li a[data-ref*=":cd:"]', true],

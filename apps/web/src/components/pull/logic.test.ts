@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { allCooldownUses, cutoffSentence, cutoffTail, deathCounts, deathNumber, deathsLine, incompleteData, describeAnomaly, foldAnomalies, ordinal, splitKillsAndWipes, topCharged } from "./logic";
+import { allCooldownUses, cutoffSentence, cutoffTail, deathCounts, deathNumber, deathsLine, incompleteData, describeAnomaly, foldAnomalies, ordinal, splitKillsAndWipes } from "./logic";
 import { buildNames, humanize, spellIdOf } from "./names";
 import type { PullDigestData } from "@/lib/queries";
 
@@ -80,11 +80,6 @@ describe("digest helpers", () => {
   it("reads the death number from a ref", () => {
     expect(deathNumber("ev:H7z1fqDXjRTFnbtg:15:death:2")).toBe(2);
     expect(deathNumber("ev:H7z1fqDXjRTFnbtg:15:pull")).toBeNull();
-  });
-
-  it("finds the most charged player", () => {
-    expect(topCharged({ B: 2, A: 2, C: 1 })).toEqual({ name: "A", failures: 2 });
-    expect(topCharged({ A: 0 })).toBeNull();
   });
 });
 

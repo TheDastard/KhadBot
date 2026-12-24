@@ -163,6 +163,9 @@ test("a mechanic the new pull lacks falls back to its list, with a line saying s
   await expect(line).toHaveCount(0);
 });
 
+// An answer still on its way when a test ends would fail the run.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 /** Answer for SYNTH02 with SYNTH01's responses, and cite one of its deaths in fight 1's findings. */
 async function withSecondReport(page: Page) {
   await page.route(/SYNTH02/, async (route) => {

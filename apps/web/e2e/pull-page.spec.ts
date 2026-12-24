@@ -328,7 +328,6 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
 
   test("every section's rows match the digest", async ({ page }) => {
     const digest = await getJson<{
-      mechanics: Array<{ hits: number; failures: number }>;
       coverage_windows: unknown[];
       defensive_cooldowns: unknown[];
       offensive_cooldowns?: unknown[];
@@ -338,9 +337,13 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     }>(page.request, `${base}/digest`);
     await page.goto(pullUrl(LONG.code, LONG.fight));
     await waitForPage(page);
-    const rows = (id: string) => page.getByTestId(id).locator("tbody tr");
     await openTab(page, "mechanics");
-    await expect(rows("section-mechanics")).toHaveCount(digest.mechanics.filter((m) => m.hits || m.failures).length);
+    // Every mechanic of the encounter file is on the page once: in a row, or named with why it has none.
+    const { mechanics } = await getJson<{ mechanics: Array<{ mechanic_id: string }> }>(page.request, `${base}/mechanics`);
+    const drawn = page.getByTestId("section-mechanics").locator("[data-mechanic]");
+    await expect(drawn).toHaveCount(mechanics.length);
+    const ids = await drawn.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.mechanic!));
+    expect(ids.sort()).toEqual(mechanics.map((m) => m.mechanic_id).sort());
     await openTab(page, "throughput");
     await expect(page.getByTestId("section-windows").locator("li")).toHaveCount(digest.coverage_windows.length);
     const cds =

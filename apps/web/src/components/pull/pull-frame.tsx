@@ -18,6 +18,7 @@
 import { usePathname } from "next/navigation";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 
+import { useMechanicsToLookAt } from "@/components/mechanics/queries";
 import { ContextPanel } from "@/components/panel/context-panel";
 import { useEffectiveLayout } from "@/components/replay/layout-state";
 import { SelectionPlayhead } from "@/components/replay/selection-playhead";
@@ -63,6 +64,7 @@ export function PullFrame({
     [code, fight, digest, group, summary, names, full],
   );
   const tab = parsePullPath(usePathname())?.tab ?? null;
+  const mechanics = useMechanicsToLookAt(code, fight, tab === "mechanics");
   const { collapsed: railSetting, toggle } = useRailCollapsed();
   const beside = useEffectiveLayout() === "beside" && tab === "replay";
   const narrow = useNarrowWindow();
@@ -97,7 +99,7 @@ export function PullFrame({
             code={code}
             fight={fight}
             current={tab}
-            numbers={{ deaths }}
+            numbers={{ deaths, mechanics }}
             hasCutoff={digest.outcome !== "kill" && digest.cutoff_ms !== null}
           />
           <PullStrip code={code} fight={fight} digest={digest} names={names} />

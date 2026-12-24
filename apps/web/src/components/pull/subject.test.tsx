@@ -9,10 +9,10 @@ import { PullProvider, type PullValue } from "./pull-context";
 import type { EncounterNamesData } from "./queries";
 
 vi.mock("./sections", () => ({
-  MechanicsSection: () => <p>the mechanics</p>,
   WindowsSection: () => null,
   CooldownsSection: () => null,
 }));
+vi.mock("@/components/mechanics/mechanics-list", () => ({ MechanicsList: () => <p>the mechanics</p> }));
 vi.mock("@/components/replay/replay-view", () => ({ ReplayView: () => null }));
 vi.mock("@/components/timeline/pull-timeline", () => ({ PullTimeline: () => null }));
 

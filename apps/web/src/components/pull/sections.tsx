@@ -1,28 +1,25 @@
 // apps/web/src/components/pull/sections.tsx
 //
-// The main column's table sections, as the canvas's "Pull investigation" artboard draws them: Mechanics, Damage
-// windows and Cooldown uses. Each row ends in an evidence chip that opens its record in the context panel.
+// The main column's table sections, as the canvas's "Pull investigation" artboard draws them: Damage windows
+// and Cooldown uses. Each row ends in an evidence chip that opens its record in the context panel.
 // The focus player's rows have an accent bar at the left (focus-player.tsx), and no row is ever hidden for them.
-// Mechanic names and `mech` chips carry KhadBot's description tooltip. The Deaths pages are components/deaths/.
+// The Deaths pages are components/deaths/ and the Mechanics pages components/mechanics/.
 
 "use client";
 
 import { AbilityName } from "@/components/shared/ability-name";
-import { MechanicName } from "@/components/shared/mechanic-tip";
 import { PlayerName } from "@/components/shared/player-name";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { TimeLink } from "@/components/shared/time-link";
 import { useFocusName } from "./focus-player";
-import { UnverifiedTag } from "./unverified-tag";
-import { formatNumber } from "@/lib/format";
 import type { PullDigestData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-import { allCooldownUses, topCharged } from "./logic";
+import { allCooldownUses } from "./logic";
 import type { Names } from "./names";
 import { spellIdOf } from "./names";
 import { RefChip } from "./ref-chip";
-import { SectionCard, TableBox, Th } from "./section-card";
+import { SectionCard } from "./section-card";
 
 interface SectionProps {
   code: string;
@@ -37,70 +34,6 @@ export const FOCUS_BAR = "shadow-[inset_3px_0_0_var(--acc)]";
 /** The bar, in words, for a screen reader. */
 export function FocusNote() {
   return <span className="sr-only"> (your focus player)</span>;
-}
-
-// ---------------------------------------------------------------------------
-// Mechanics
-// ---------------------------------------------------------------------------
-
-export function MechanicsSection({ code, digest, names }: SectionProps) {
-  const focusName = useFocusName(code);
-  const active = digest.mechanics.filter((m) => m.hits > 0 || m.failures > 0);
-  const note = `${active.length}${names.mechanicCount !== null ? ` of ${names.mechanicCount}` : ""} active · by failures, then damage`;
-  return (
-    <SectionCard title="Mechanics" note={note} testId="section-mechanics">
-      <TableBox minWidth={620} label="Mechanics">
-        <thead>
-          <tr>
-            <Th>Mechanic</Th>
-            <Th right>Failures</Th>
-            <Th right>Hits</Th>
-            <Th right>Damage</Th>
-            <Th>Most charged</Th>
-            <Th hidden>Evidence</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {active.map((m) => {
-            const top = topCharged(m.failures_by_player);
-            const facts = names.mechanicFacts(m.mechanic_id);
-            const mine = focusName ? (m.failures_by_player[focusName] ?? 0) : 0;
-            return (
-              <tr key={m.ref} data-focus-player={mine > 0 || undefined} className="border-t border-line">
-                <th scope="row" className={cn("px-2 py-1.5 text-left font-medium", mine > 0 && FOCUS_BAR)}>
-                  <MechanicName facts={facts} />
-                  <UnverifiedTag verified={names.mechanicVerified(m.mechanic_id)} />
-                </th>
-                <td className={cn("px-2 py-1.5 text-right font-semibold", m.failures > 0 ? "text-bad" : "text-mut")}>
-                  {m.failures}
-                </td>
-                <td className="px-2 py-1.5 text-right">{m.hits}</td>
-                <td className="px-2 py-1.5 text-right">{formatNumber(m.damage_taken)}</td>
-                <td className="px-2 py-1.5 text-mut">
-                  {top ? (
-                    <>
-                      <PlayerName name={top.name} code={code} /> {top.failures}
-                    </>
-                  ) : (
-                    "—"
-                  )}
-                  {focusName && mine > 0 && top?.name !== focusName ? (
-                    <span className="block">
-                      <PlayerName name={focusName} code={code} /> {mine}
-                    </span>
-                  ) : null}
-                </td>
-                <td className="px-2 py-1.5 text-right">
-                  <RefChip evidenceRef={m.ref} label="mech" mechanic={facts} />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </TableBox>
-      {active.length === 0 ? <p className="m-0 text-[13px] text-mut">No mechanic was hit on this pull.</p> : null}
-    </SectionCard>
-  );
 }
 
 // ---------------------------------------------------------------------------

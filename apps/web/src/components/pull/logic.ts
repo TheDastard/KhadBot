@@ -182,15 +182,6 @@ export function deathNumber(ref: string): number | null {
   return match ? Number(match[1]) : null;
 }
 
-/** The top charged player of a mechanic: most failures, ties by name. */
-export function topCharged(failuresByPlayer: Record<string, number>): { name: string; failures: number } | null {
-  const entries = Object.entries(failuresByPlayer).filter(([, n]) => n > 0);
-  if (entries.length === 0) return null;
-  entries.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const [name, failures] = entries[0] as [string, number];
-  return { name, failures };
-}
-
 // ---------------------------------------------------------------------------
 // Header
 // ---------------------------------------------------------------------------
