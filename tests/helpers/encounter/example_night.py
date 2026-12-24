@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict
 from khadbot.encounter.analysis.availability import Lives
 from khadbot.encounter.analysis.death_verdicts import DeathFacts
 from khadbot.encounter.analysis.health import raid_seconds
+from khadbot.encounter.analysis.occurrences import MechanicOccurrence
 from khadbot.encounter.analysis.pull_facts import Death, Failure, PullFacts, Source, window_of
 from khadbot.encounter.annotate import Annotated
 from khadbot.encounter.config_files import EncounterFile, load_encounter_view
@@ -47,6 +48,7 @@ CAST_SCHEMA = {
     "is_failure": pl.Boolean,
     "phase_id": pl.String,
 }
+RaidCastRow = tuple[str, int, int | None]  # a raid cooldown's cast: its ref, who cast it, when its effect ended
 CastRow = tuple[int, int, str, str | None, int | None, int | None, int | None, int | None, int | None, bool, str | None]
 
 # ---------------------------------------------------------------------------
@@ -131,6 +133,11 @@ class NightPull(_Model):
     death_facts: list[DeathFacts]  # what each death's verdict reads, in the records' order
     # Malignance's casts, and the rows that stop one (``CAST_SCHEMA``'s columns).
     casts: list[CastRow]
+    mechanic_occurrences: list[MechanicOccurrence]  # ``analysis.occurrences.mechanic_occurrences``' answer
+    raid_casts: list[RaidCastRow]  # every raid-wide defensive cast, in the records' order
+    damage_per_s: list[int]  # ``analysis.per_second``
+    healing_per_s: list[int]
+    full_health: dict[int, int]  # each player's, by actor ID, as ``analysis.pull_facts`` works it out
 
     def cast_records(self) -> PullRecords:
         """

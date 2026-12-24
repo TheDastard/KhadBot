@@ -238,7 +238,7 @@ def tanks_of(
 def _full_health(a: Annotated, players: Sequence[int], limits: CauseLimits) -> dict[int, float]:
     """
     Each player's full health, from how far each hit moved the health the log shows: the median over their hits that
-    took enough of it (``health_drop_pct``), or the raid's for a player with few of them.
+    took enough of it (``health_drop_pct``), or the raid's for a player with few of them. Empty when no hit shows it.
     """
     drop = pl.col("before") - pl.col("hp_pct")
     samples = (
@@ -251,17 +251,18 @@ def _full_health(a: Annotated, players: Sequence[int], limits: CauseLimits) -> d
         .select("target_id", full=pl.col("amount") / drop * 100)
     )
     overall = samples["full"].median() if samples.height else None
-    default = float(overall) if isinstance(overall, (int, float)) else _FULL_HEALTH_UNKNOWN
+    if not isinstance(overall, (int, float)):
+        return {}
     own = (
         samples.group_by("target_id")
         .agg(pl.col("full").median(), n=pl.len())
         .filter(pl.col("n") >= limits.health_samples)
     )
-    return {p: default for p in players} | {p: float(full) for p, full, _ in own.rows()}
+    return {p: float(overall) for p in players} | {p: float(full) for p, full, _ in own.rows()}
 
 
-def _hits(a: Annotated, players: Sequence[int], sources: _Sources, limits: CauseLimits) -> pl.DataFrame:
-    """Every hit on a player with its source and, in percent of their full health, its ``amount`` and ``total``
+def _hits(a: Annotated, players: Sequence[int], sources: _Sources, full: Mapping[int, float]) -> pl.DataFrame:
+    """Every hit on a player with its source and, in percent of their ``full`` health, its ``amount`` and ``total``
     (absorbed damage included)."""
     hits = a.frame.filter(is_hit() & pl.col("target_id").is_in(list(players))).select(
         "seq", "t_ms", "target_id", "mechanic_id", "ability_id", "cluster_id", "is_failure", "blamed_id",
@@ -271,8 +272,8 @@ def _hits(a: Annotated, players: Sequence[int], sources: _Sources, limits: Cause
     keys = pairs.with_columns(
         source=pl.Series([sources.key(m, i) for m, i in pairs.rows()], dtype=pl.Utf8),
     )
-    full = _full_health(a, players, limits)
-    health = pl.DataFrame({"target_id": list(full), "full": list(full.values())}).cast(
+    known = {p: full.get(p, _FULL_HEALTH_UNKNOWN) for p in players}
+    health = pl.DataFrame({"target_id": list(known), "full": list(known.values())}).cast(
         {"target_id": hits.schema["target_id"]}
     )
     return (
@@ -542,13 +543,15 @@ class Gathered:
     lives: Lives
     readings: pl.DataFrame  # ``health.health_readings``
     hits: pl.DataFrame  # every hit on a player: ``_hits``' columns, in log order
+    full_health: Mapping[int, float]  # each player's, worked out from the log; empty when no hit shows it
 
 
 def gather(r: PullRecords, friendly: FriendlyDamageRegistry, limits: CauseLimits = DEFAULT_LIMITS) -> Gathered:
     a = r.annotated
     sources = _Sources(r.enc, r.abilities, [*friendly.ability_ids(), FALLING_ID])
-    hits = _hits(a, a.pull.friendly_player_ids, sources, limits)
-    return Gathered(sources, Lives.of(a), health_readings(a), hits)
+    full = _full_health(a, a.pull.friendly_player_ids, limits)
+    hits = _hits(a, a.pull.friendly_player_ids, sources, full)
+    return Gathered(sources, Lives.of(a), health_readings(a), hits, full)
 
 
 def pull_facts(

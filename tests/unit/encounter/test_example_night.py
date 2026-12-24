@@ -43,12 +43,36 @@ def test_every_pull_is_complete():
         assert {len(h.low_pct) for h in p.health} == {p.pull.duration_ms // 1000 + 1}
 
 
+def test_every_raid_cast_is_a_recorded_defensive_use():
+    for p in example_night():
+        uses = {c.ref: c for c in p.records.cooldowns if c.category == "defensive"}
+        names = {x.actor_id: x.name for x in p.players}
+        for ref, caster, end_ms in p.raid_casts:
+            assert uses[ref].caster == names[caster]
+            assert end_ms is None or uses[ref].t_ms <= end_ms <= p.pull.duration_ms
+
+
+def test_damage_and_healing_cover_every_second_and_player():
+    for p in example_night():
+        assert len(p.damage_per_s) == len(p.healing_per_s) == -(-p.pull.duration_ms // 1000)
+        assert set(p.full_health) == set(p.pull.friendly_player_ids) and min(p.full_health.values()) > 0
+
+
 def test_occurrences_add_up_to_the_stored_mechanic_stats():
     for p in example_night():
         outside = Counter(f.mechanic_id for f in p.failures)
         for stat in p.records.mechanics:
             clustered = sum(c.failures for c in p.clusters(stat.mechanic_id))
             assert clustered + outside[stat.mechanic_id] == stat.failures, (p.pull.pull_key, stat.mechanic_id)
+
+
+def test_mechanic_occurrences_hold_every_failure_row():
+    for p in example_night():
+        for stat in p.records.mechanics:
+            found = [o for o in p.mechanic_occurrences if o.mechanic_id == stat.mechanic_id]
+            assert sum(o.failures for o in found) == stat.failures, (p.pull.pull_key, stat.mechanic_id)
+            for o in found:
+                assert len(o.failure_rows) == o.failures
 
 
 def test_malignance_finished_on_ten_wipes_and_not_on_the_kill():

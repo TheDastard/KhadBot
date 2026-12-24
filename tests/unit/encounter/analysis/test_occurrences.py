@@ -230,6 +230,15 @@ def test_every_figure_says_how_much_of_it_came_after_the_pull_was_decided():
     assert (second.after_wipe, by_player(second, "failed_damage_after")) == (True, {3: 100})
 
 
+def test_an_occurrence_keeps_each_failure_row_with_who_it_is_charged_to():
+    first, second = run({"rule": "any_hit"}, [hit(1000, 3), hit(1900, 4), hit(9000, 3)], cutoff_ms=1500)
+    assert [(x.t_ms, x.blamed_id, x.after) for x in first.failure_rows] == [(1000, 3, False), (1900, 4, True)]
+    (late,) = second.failure_rows
+    assert (late.seq, late.after) == (second.seq, True)
+    (short,) = run({"rule": "soak_count_lt", "value": 2}, [hit(1000, 3)])
+    assert [x.blamed_id for x in short.failure_rows] == [None]
+
+
 # ---------------------------------------------------------------------------
 # Against the records
 # ---------------------------------------------------------------------------
@@ -245,7 +254,7 @@ def assert_adds_up(r) -> None:
         if stat.mechanic_id not in ruled:
             continue
         rows = [o for o in found if o.mechanic_id == stat.mechanic_id]
-        assert sum(o.failures for o in rows) == stat.failures
+        assert sum(o.failures for o in rows) == sum(len(o.failure_rows) for o in rows) == stat.failures
         assert sum(o.damage for o in rows) == stat.damage_taken
         assert sum(p.hits for o in rows for p in o.players) == stat.hits
         per_player: dict[str, int] = {}

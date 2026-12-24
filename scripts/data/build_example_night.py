@@ -27,8 +27,11 @@ from pathlib import Path
 import orjson
 import polars as pl
 
+from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.analysis.death_verdicts import DeathFacts, death_facts
 from khadbot.encounter.analysis.mechanics import mechanic_clusters, unclustered_failures
+from khadbot.encounter.analysis.occurrences import mechanic_occurrences
+from khadbot.encounter.analysis.per_second import per_second
 from khadbot.encounter.analysis.pull_facts import gather, pull_facts
 from khadbot.encounter.annotate import type_is
 from khadbot.encounter.config_files import FriendlyDamageRegistry, load_friendly_damage
@@ -55,6 +58,7 @@ from helpers.encounter.example_night import (  # noqa: E402
     NightOccurrences,
     NightPlayer,
     NightPull,
+    RaidCastRow,
     pull_path,
 )
 
@@ -208,6 +212,16 @@ def casts(r: PullRecords) -> list[CastRow]:
     return rows.select(pl.col(name).cast(kind) for name, kind in CAST_SCHEMA.items()).rows()
 
 
+def raid_casts(r: PullRecords, data: EncounterData) -> list[RaidCastRow]:
+    """Every cast of a raid-wide defensive cooldown, with who cast it and when its effect ended."""
+    spans = cast_spans(r.annotated, data.cooldown_registries(), r.actors)
+    return [
+        (c.ref, s.caster_id, s.end_ms)
+        for c in r.cooldowns
+        if c.category == "defensive" and (s := spans[c.ref]).target == "raid" and s.caster_id is not None
+    ]
+
+
 # ---------------------------------------------------------------------------
 # What the wipe rule reads
 # ---------------------------------------------------------------------------
@@ -285,6 +299,7 @@ def build(data_dir: Path) -> list[NightPull]:
     out = []
     for r, healed in zip(night, healing, strict=True):
         builds = store.builds(r.pull.pull_key) or []
+        seconds = per_second(r.annotated, friendly)
         out.append(
             NightPull(
                 pull=r.pull,
@@ -299,6 +314,11 @@ def build(data_dir: Path) -> list[NightPull]:
                 cause_facts=cause_facts(r, friendly),
                 death_facts=verdict_facts(r, friendly, data),
                 casts=casts(r),
+                mechanic_occurrences=mechanic_occurrences(r),
+                raid_casts=raid_casts(r, data),
+                damage_per_s=seconds.damage_taken,
+                healing_per_s=seconds.healing,
+                full_health={p: round(full) for p, full in sorted(gather(r, friendly).full_health.items())},
             )
         )
     return out

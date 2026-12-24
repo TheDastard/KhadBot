@@ -127,6 +127,16 @@ class PlayerTally:
 
 
 @dataclass(frozen=True)
+class FailureRow:
+    """One failure row of the log."""
+
+    seq: int  # its ``event`` ref
+    t_ms: int
+    blamed_id: int | None  # the player charged; None when it is charged to no one
+    after: bool  # it came after the pull was decided
+
+
+@dataclass(frozen=True)
 class MechanicOccurrence:
     """One occurrence of a mechanic, or (``part`` ``damage``) the hits of a mechanic not judged on hits."""
 
@@ -145,6 +155,7 @@ class MechanicOccurrence:
     started: int | None  # casts begun (cast rules)
     measured: float | None  # soakers, casts completed, or ms an enemy kept the aura
     players: tuple[PlayerTally, ...]
+    failure_rows: tuple[FailureRow, ...] = ()  # in log order; not stored, since the figures above count them
 
 
 class _Tally:
@@ -181,12 +192,14 @@ class _Building:
         self.unresolved = False
         self.failed_at: int | None = None  # its first failure row's time
         self.failures = 0
+        self.failure_rows: list[FailureRow] = []
         self.started: int | None = None
         self.measured: float | None = None
         self.players: defaultdict[int, _Tally] = defaultdict(_Tally)
 
-    def fail(self, t_ms: int, blamed: int | None, late: bool) -> None:
+    def fail(self, seq: int, t_ms: int, blamed: int | None, late: bool) -> None:
         self.failures += 1
+        self.failure_rows.append(FailureRow(seq, t_ms, blamed, late))
         self.failed_at = t_ms if self.failed_at is None else min(self.failed_at, t_ms)
         if blamed is not None:
             tally = self.players[blamed]
@@ -235,6 +248,7 @@ class _Pull:
             started=o.started,
             measured=o.measured,
             players=players,
+            failure_rows=tuple(sorted(o.failure_rows, key=lambda x: x.seq)),
         )
 
 
@@ -350,7 +364,7 @@ def _hit_occurrences(pull: _Pull, m: Mechanic, hits: pl.DataFrame) -> list[_Buil
             if not h["is_failure"]:
                 continue
             blamed = h["blamed_id"]
-            o.fail(h["t_ms"], blamed, pull.late(h["t_ms"]))
+            o.fail(h["seq"], h["t_ms"], blamed, pull.late(h["t_ms"]))
             if blamed is None:
                 continue
             tally = o.players[blamed]
@@ -479,7 +493,7 @@ def _cast_occurrences(pull: _Pull, m: Mechanic, rows: pl.DataFrame) -> list[_Bui
         o.end_ms = max(_settled(c, stopped(c)) for c in members)
         for row in done:
             if row["is_failure"]:
-                o.fail(row["t_ms"], None, pull.late(row["t_ms"]))
+                o.fail(row["seq"], row["t_ms"], None, pull.late(row["t_ms"]))
         out.append(o)
     return out
 
@@ -558,7 +572,7 @@ def _aura_occurrences(pull: _Pull, m: Mechanic, rows: pl.DataFrame) -> list[_Bui
             wave = _Building(seq, t, phase)
             out.append(wave)
         wave.judged = True
-        wave.fail(t, blamed, pull.late(t))
+        wave.fail(seq, t, blamed, pull.late(t))
         if blamed is not None and has_chances(rule):
             wave.players[blamed].could = True
     return sorted(out, key=lambda o: (o.t_ms, o.seq))

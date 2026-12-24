@@ -5,8 +5,8 @@ one file per pull named after its WCL fight ID. It is plain git, so every checko
 pages under `../wcl/`. The maintainer approved this one night, real player names included. **No other report's data goes
 in this folder.**
 
-It serves tests that need a whole night: what ended each pull, a verdict per death, the raid's health lows and each
-mechanic's occurrences. Read it with `example_night()` or `example_pull(fight_id)`
+It serves tests that need a whole night: what ended each pull, a verdict per death, what each raid cooldown met, the
+raid's health lows and each mechanic's occurrences. Read it with `example_night()` or `example_pull(fight_id)`
 (`tests/helpers/encounter/example_night.py`, whose models define the format).
 
 ## What a pull holds
@@ -22,9 +22,13 @@ mechanic's occurrences. Read it with `example_night()` or `example_pull(fight_id
 | `health` | Each player's lowest health reading per second, null where a second has none |
 | `death_facts` | What each death's verdict reads that only the events hold: the hits of its last health bar, the failures before it, and the defensives ready |
 | `cause_facts` | What the wipe rule reads that only the events hold: tanks, the damage that killed each player, every failure, usual damage per 10 s |
+| `mechanic_occurrences` | Every occurrence of each mechanic with a failure rule, clean or failed, with each player's part in it |
 | `casts` | Malignance's casts and the deaths of the totems casting it; `cast_records()` reads them as events |
+| `raid_casts` | Every raid-wide defensive cast: its ref, who cast it and when its effect ended |
+| `damage_per_s`, `healing_per_s` | Damage the raid took and healing it received in each second (`analysis/per_second.py`) |
+| `full_health` | Each player's full health, as the wipe rule works it out from the log |
 
-Left out: the other events, positions, other enemy casts and healing amounts.
+Left out: the other events, positions, other enemy casts and healing by player.
 
 Fight 6 is a 19-second reset with no deaths, and fight 30 is the kill.
 
