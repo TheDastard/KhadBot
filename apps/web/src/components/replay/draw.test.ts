@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { buildFrame, hitTest, initials, INITIALS_ZOOM, npcNameLabels, playerLabel, type Placed } from "./draw";
+import { ADD_PORTRAIT_R, BOSS_PORTRAIT_R, buildFrame, DOT_R, drawScene, hitTest, initials, INITIALS_ZOOM, npcNameLabels, npcRadius, playerLabel, RING_R, type Palette, type Placed, type SceneOptions } from "./draw";
 import { makeView } from "./floor";
 import { describeNpcStates } from "./stage";
 import type { ActiveMark } from "./marks";
+import type { NpcPortrait } from "./portraits";
 import { DEFAULT_LAYERS, parseLayers, serializeLayers } from "./settings";
 import type { Unit } from "./tracks";
 
@@ -18,6 +19,8 @@ const unit = (key: string, kind: "player" | "npc", x: number, y: number, map = 1
   health: { t_ms: [0], pct: [50] },
   deaths: [],
 });
+
+const portrait = (radiusYd?: number): NpcPortrait => ({ image: {} as HTMLImageElement, radiusYd });
 
 // 100 x 100 yards on a 400 px canvas: 4 px a yard, world (50, 50) at the centre.
 const view = makeView({ minX: 0, maxX: 100, minY: 0, maxY: 100 }, 400, 400);
@@ -140,11 +143,74 @@ describe("hitTest on the boss", () => {
 describe("hitTest on a portrait", () => {
   it("uses the portrait's larger disc, and only for the NPC that has one", () => {
     const frame = buildFrame([unit("9", "npc", 50, 90)], 100, 1, view, true);
-    const at = (npcPortraits?: ReadonlyMap<string, HTMLImageElement>) =>
+    const at = (npcPortraits?: ReadonlyMap<string, NpcPortrait>) =>
       hitTest({ view, frame, marks: [], layers: DEFAULT_LAYERS, floor: 1, ...(npcPortraits ? { npcPortraits } : {}) }, 40, 215);
     expect(at()).toBeNull();
-    expect(at(new Map([["9", {} as HTMLImageElement]]))).toMatchObject({ kind: "npc" });
-    expect(at(new Map([["8", {} as HTMLImageElement]]))).toBeNull();
+    expect(at(new Map([["9", portrait()]]))).toMatchObject({ kind: "npc" });
+    expect(at(new Map([["8", portrait()]]))).toBeNull();
+  });
+});
+
+describe("npcRadius", () => {
+  const placed = (boss: boolean) => buildFrame([{ ...unit("9", "npc", 50, 50), boss }], 100, 1, view, true).npcs[0]!;
+  const radius = (boss: boolean, radiusYd?: number, zoom = 1) =>
+    npcRadius(placed(boss), {
+      view: makeView({ minX: 0, maxX: 100, minY: 0, maxY: 100 }, 400, 400, { zoom, panX: 0, panY: 0 }),
+      zoom,
+      npcPortraits: new Map([["9", portrait(radiusYd)]]),
+    });
+
+  it("is the creature's real radius on the floor, between the smallest and largest disc", () => {
+    expect(radius(true, 7)).toBe(28); // 4 px a yard
+    expect(radius(true, 1.5)).toBe(BOSS_PORTRAIT_R.min);
+    expect(radius(true, 28)).toBe(BOSS_PORTRAIT_R.max);
+    expect(radius(false, 4)).toBe(16);
+    expect(radius(false, 28)).toBe(ADD_PORTRAIT_R.max);
+  });
+
+  it("keeps the smallest disc when the game gives no size", () => {
+    expect(radius(true)).toBe(BOSS_PORTRAIT_R.min);
+    expect(radius(false, undefined, 4)).toBe(ADD_PORTRAIT_R.min);
+  });
+
+  it("grows with the zoom, its cap too", () => {
+    expect(radius(true, 7, 2)).toBe(56);
+    expect(radius(true, 28, 2)).toBe(BOSS_PORTRAIT_R.max * 2);
+    expect(radius(true, 1.5, 2)).toBe(BOSS_PORTRAIT_R.min);
+  });
+});
+
+describe("the order players and NPCs are drawn in", () => {
+  /** The radius of every circle drawn, in order, for one player standing on a boss. */
+  const circles = (o: Partial<SceneOptions> = {}, dead = false) => {
+    const drawn: number[] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (own, key) => own[key as string] ?? (key === "arc" ? (_x: number, _y: number, r: number) => drawn.push(r) : () => undefined),
+    }) as unknown as CanvasRenderingContext2D;
+    const boss = { ...unit("9", "npc", 50, 50), boss: true, deaths: dead ? [50] : [] };
+    const palette = { cls: {} } as Palette;
+    drawScene(ctx, {
+      view, floor: 1, frame: buildFrame([unit("1", "player", 50, 50), boss], 100, 1, view, true), marks: [], layers: DEFAULT_LAYERS,
+      followKey: null, reducedMotion: false, palette, hoverKey: null, npcPortraits: new Map([["9", portrait()]]), ...o,
+    });
+    return drawn;
+  };
+  const ring = [RING_R, RING_R]; // the track, and the health on it
+  const disc = BOSS_PORTRAIT_R.min;
+
+  it("puts a boss over a player's health ring and under their dot", () => {
+    expect(circles()).toEqual([...ring, disc, DOT_R]);
+  });
+
+  it("draws a player being looked at whole, on top", () => {
+    const whole = [disc, ...ring, DOT_R];
+    expect(circles({ followKey: "1" }).slice(0, 4)).toEqual(whole);
+    expect(circles({ linkedKey: "1" }).slice(0, 4)).toEqual(whole);
+    expect(circles({ keeps: new Set(["1"]) })).toEqual(whole);
+  });
+
+  it("puts a dead boss under everyone", () => {
+    expect(circles({}, true)).toEqual([disc, ...ring, DOT_R]);
   });
 });
 

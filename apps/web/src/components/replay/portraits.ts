@@ -1,7 +1,8 @@
 // apps/web/src/components/replay/portraits.ts
 //
 // The boss and minion portraits the replay's markers are drawn with (`GET /v1/art/npcs`, docs/npc-portraits.md).
-// `useNpcPortraits` loads the image of every NPC in the pull that has one and gives it by unit key; the floor
+// `useNpcPortraits` loads the image of every NPC in the pull that has one and gives it by unit key, with the radius
+// the game gives the creature; the floor
 // (stage.tsx) hands the map to draw.ts. An NPC without a portrait, or whose image fails or is still loading, is
 // missing from the map and keeps its plain marker.
 
@@ -25,8 +26,14 @@ export function portraitUrls(
   return out;
 }
 
+/** A portrait to draw: its loaded image, and the creature's radius in yards when the game client sets one. */
+export interface NpcPortrait {
+  image: HTMLImageElement;
+  radiusYd?: number;
+}
+
 /** The loaded portrait of each NPC unit that has one, by unit key; the same map until another image loads. */
-export function useNpcPortraits(units: readonly Unit[]): ReadonlyMap<string, HTMLImageElement> {
+export function useNpcPortraits(units: readonly Unit[]): ReadonlyMap<string, NpcPortrait> {
   const list = useNpcPortraitList();
   const urls = useMemo(() => portraitUrls(units, list?.portraits), [units, list]);
   const [images, setImages] = useState<Readonly<Record<string, HTMLImageElement>>>({});
@@ -42,8 +49,11 @@ export function useNpcPortraits(units: readonly Unit[]): ReadonlyMap<string, HTM
     };
   }, [urls]);
   return useMemo(() => {
-    const out = new Map<string, HTMLImageElement>();
-    for (const [key, url] of urls) if (images[url]) out.set(key, images[url]);
+    const out = new Map<string, NpcPortrait>();
+    for (const u of units) {
+      const image = images[urls.get(u.key) ?? ""];
+      if (image) out.set(u.key, { image, radiusYd: list?.radii?.[u.gameId!] });
+    }
     return out;
-  }, [urls, images]);
+  }, [units, list, urls, images]);
 }

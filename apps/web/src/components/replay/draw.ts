@@ -13,6 +13,7 @@ import { formatClock, formatNumber } from "@/lib/format";
 import { artRect, gridStepYd, scaleBarYd, type Bounds, type FloorSource, type View } from "./floor";
 import { lensAlpha } from "./lenses";
 import { castRadius, type ActiveMark } from "./marks";
+import type { NpcPortrait } from "./portraits";
 import type { Layers } from "./settings";
 import {
   healthAt,
@@ -216,9 +217,12 @@ const HIT_R = 13;
 export const ADD_R = 10;
 /** The boss's disc. */
 export const BOSS_R = 18;
-/** The discs of an add and a boss drawn with their own portrait, large enough to recognise it. */
-export const ADD_PORTRAIT_R = 14;
-export const BOSS_PORTRAIT_R = 22;
+/**
+ * The disc of an add and of a boss drawn with their own portrait: the creature's real radius on the floor, but at least
+ * `min` px, large enough to recognise it, and at most `max` px, which grows with the zoom as the floor does.
+ */
+export const ADD_PORTRAIT_R = { min: 14, max: 20 };
+export const BOSS_PORTRAIT_R = { min: 22, max: 40 };
 const CAST_R = 22;
 /** At or above this zoom, every player without a name label gets their name's first two letters under the marker. */
 export const INITIALS_ZOOM = 2;
@@ -243,7 +247,7 @@ export interface SceneOptions {
   /** How each NPC is marked (tracks.ts `npcMarks`); an NPC missing from it is drawn as a plain add. */
   npcMarks?: ReadonlyMap<string, NpcMark>;
   /** The portrait of each NPC that has one, by unit key (portraits.ts), drawn in a disc instead of its shape. */
-  npcPortraits?: ReadonlyMap<string, HTMLImageElement>;
+  npcPortraits?: ReadonlyMap<string, NpcPortrait>;
   /** The boss's journal portrait, drawn inside its disc when it has none in `npcPortraits`; null or absent: the plain disc. */
   bossImage?: HTMLImageElement | null;
 }
@@ -356,9 +360,11 @@ function crossOut(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
 }
 
 /** An NPC's marker radius, for drawing, labels and hit-testing. */
-function npcRadius(n: Placed, portraits: SceneOptions["npcPortraits"]): number {
-  if (portraits?.has(n.unit.key)) return n.unit.boss ? BOSS_PORTRAIT_R : ADD_PORTRAIT_R;
-  return n.unit.boss ? BOSS_R : ADD_R;
+export function npcRadius(n: Placed, o: Pick<SceneOptions, "npcPortraits" | "view" | "zoom">): number {
+  const portrait = o.npcPortraits?.get(n.unit.key);
+  if (!portrait) return n.unit.boss ? BOSS_R : ADD_R;
+  const { min, max } = n.unit.boss ? BOSS_PORTRAIT_R : ADD_PORTRAIT_R;
+  return Math.max(min, Math.min(max * (o.zoom ?? 1), (portrait.radiusYd ?? 0) * o.view.pxPerYd));
 }
 
 /**
@@ -449,27 +455,31 @@ export function drawScene(ctx: CanvasRenderingContext2D, o: SceneOptions) {
   }
   ctx.globalAlpha = 1;
 
-  drawNpcs(ctx, o);
-  drawPlayers(ctx, o);
+  // Players and NPCs in layers, so a boss stays recognisable under a melee stack and no player is hidden (WEB-74).
+  drawNpcs(ctx, o, "dead");
+  drawPlayers(ctx, o, "rings");
+  drawNpcs(ctx, o, "living");
+  drawPlayers(ctx, o, "dots");
+  drawPlayers(ctx, o, "top");
 }
 
 /**
  * Boss and adds at their latest sample (WEB-70, WEB-73): each in a disc with its portrait, the boss's
  * larger, ringed in its name's accent with an add's number at its edge; without one, the boss a plain disc and an add
- * its name's shape around its number. Fresh is solid, stale dashed, dead crossed out. The dead go under the
- * living and the boss over the adds.
+ * its name's shape around its number. Fresh is solid, stale dashed, dead crossed out. The boss goes over the adds.
  */
-function drawNpcs(ctx: CanvasRenderingContext2D, o: SceneOptions) {
+function drawNpcs(ctx: CanvasRenderingContext2D, o: SceneOptions, which: "dead" | "living") {
   const { frame, palette: p } = o;
-  const rank = (n: Placed) => (n.at.dead ? 0 : n.unit.boss ? 2 : 1);
-  const ordered = [...frame.npcs].sort((a, b) => rank(a) - rank(b));
+  const ordered = frame.npcs
+    .filter((n) => n.at.dead === (which === "dead"))
+    .sort((a, b) => Number(a.unit.boss ?? false) - Number(b.unit.boss ?? false));
   const names = npcNameLabels(frame.npcs);
   for (const n of ordered) {
     const { sx, sy, at } = n;
     const mark = o.npcMarks?.get(n.unit.key);
     const stale = !at.dead && at.ageMs > NPC_FRESH_MS;
-    const own = o.npcPortraits?.get(n.unit.key);
-    const r = npcRadius(n, o.npcPortraits);
+    const own = o.npcPortraits?.get(n.unit.key)?.image;
+    const r = npcRadius(n, o);
     const accent = at.dead ? p.mut : n.unit.boss ? p.bad : mark?.accent ? p[mark.accent] : p.bad;
     ctx.setLineDash(stale ? [3, 3] : []);
     if (own || n.unit.boss) {
@@ -536,42 +546,58 @@ function drawNpcs(ctx: CanvasRenderingContext2D, o: SceneOptions) {
   ctx.globalAlpha = 1;
 }
 
+/** A player's health around their marker: red under 35%. */
+function healthRing(ctx: CanvasRenderingContext2D, { sx, sy, health }: Placed, p: Palette) {
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = p.line;
+  ctx.beginPath();
+  ctx.arc(sx, sy, RING_R, 0, Math.PI * 2);
+  ctx.stroke();
+  if (health !== null && health > 0) {
+    ctx.strokeStyle = health < 35 ? p.bad : p.mut;
+    ctx.beginPath();
+    ctx.arc(sx, sy, RING_R, -Math.PI / 2, -Math.PI / 2 + (Math.min(100, health) / 100) * Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
 /**
  * Players (WEB-61): the role's shape (a tank's shield, a healer's cross, everyone else's dot) in class colour inside a
  * health ring; the dead a grey cross; held markers dimmed; the followed player ringed in the accent and the linked
  * one (pointed at here or on their raid frame, WEB-72) in info.
+ *
+ * Drawn in three passes: the health `rings`, which go under the living NPCs, the `dots` over them, and on `top`, whole,
+ * the players being looked at: the followed one, the linked one and those the lens keeps.
  */
-function drawPlayers(ctx: CanvasRenderingContext2D, o: SceneOptions) {
+function drawPlayers(ctx: CanvasRenderingContext2D, o: SceneOptions, pass: "rings" | "dots" | "top") {
   const { frame, palette: p } = o;
   for (const pl of frame.players) {
     const { sx, sy, at } = pl;
     const isFollowed = pl.unit.key === o.followKey;
     const isLinked = pl.unit.key === o.linkedKey;
+    const looked = isFollowed || isLinked || (o.keeps?.has(pl.unit.key) ?? false);
+    if (looked !== (pass === "top") || (pass === "rings" && at.dead)) continue;
     const dim = isLinked ? 1 : lensAlpha(o.keeps ?? null, pl.unit.key);
     ctx.globalAlpha = dim;
     if (at.dead) {
       crossOut(ctx, sx, sy, 6, p.mut);
     } else {
       ctx.globalAlpha = (at.held && at.ageMs > 0 ? 0.45 : 1) * dim;
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = p.line;
-      ctx.beginPath();
-      ctx.arc(sx, sy, RING_R, 0, Math.PI * 2);
-      ctx.stroke();
-      if (pl.health !== null && pl.health > 0) {
-        ctx.strokeStyle = pl.health < 35 ? p.bad : p.mut;
-        ctx.beginPath();
-        ctx.arc(sx, sy, RING_R, -Math.PI / 2, -Math.PI / 2 + (Math.min(100, pl.health) / 100) * Math.PI * 2);
+      if (pass !== "dots") healthRing(ctx, pl, p);
+      if (pass !== "rings") {
+        rolePath(ctx, roleShape(pl.unit.role), sx, sy);
+        ctx.fillStyle = classColour(p, pl.unit.className);
+        ctx.strokeStyle = p.bg;
+        ctx.lineWidth = 1.5;
+        ctx.lineJoin = "round";
+        ctx.fill();
         ctx.stroke();
       }
-      rolePath(ctx, roleShape(pl.unit.role), sx, sy);
-      ctx.fillStyle = classColour(p, pl.unit.className);
-      ctx.strokeStyle = p.bg;
-      ctx.lineWidth = 1.5;
-      ctx.lineJoin = "round";
-      ctx.fill();
-      ctx.stroke();
       ctx.globalAlpha = dim;
+    }
+    if (pass === "rings") {
+      ctx.globalAlpha = 1;
+      continue;
     }
     if (isFollowed) {
       ctx.strokeStyle = p.acc;
@@ -612,7 +638,7 @@ export type Hit =
  * the nearest player dot, then an NPC; null for the floor.
  */
 export function hitTest(
-  o: Pick<SceneOptions, "view" | "frame" | "marks" | "layers" | "floor" | "npcPortraits"> & { reducedMotion?: boolean },
+  o: Pick<SceneOptions, "view" | "frame" | "marks" | "layers" | "floor" | "npcPortraits" | "zoom"> & { reducedMotion?: boolean },
   sx: number,
   sy: number,
 ): Hit | null {
@@ -643,6 +669,6 @@ export function hitTest(
     if (Math.abs(d - r) <= 4 || (!best && d <= r)) return { kind: "mark", mark };
   }
   if (best) return best;
-  for (const n of o.frame.npcs) if (near(n.sx, n.sy, npcRadius(n, o.npcPortraits) + 2)) return { kind: "npc", placed: n };
+  for (const n of o.frame.npcs) if (near(n.sx, n.sy, npcRadius(n, o) + 2)) return { kind: "npc", placed: n };
   return null;
 }
