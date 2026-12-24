@@ -195,11 +195,11 @@ class Annotated:
 
 
 def is_hit() -> pl.Expr:
-    return (pl.col("type").cast(pl.Utf8) == "damage") & pl.col("target_friendly")
+    return (pl.col("type") == "damage") & pl.col("target_friendly")
 
 
 def type_is(*types: str) -> pl.Expr:
-    return pl.col("type").cast(pl.Utf8).is_in(list(types))
+    return pl.col("type").is_in(list(types))
 
 
 # Cast rows the log writes under a Demon Hunter's name when nobody pressed anything: the souls their own death leaves
@@ -227,7 +227,7 @@ def aggro_events(frame: pl.DataFrame) -> pl.DataFrame:
     ``npc_instance``, ``player_id`` and ``kind``. ``melee`` is an NPC swing at a player, ``taunt`` a taunt
     debuff landing on the NPC, ``death`` the NPC dying (``player_id`` null).
     """
-    threat = frame.filter(pl.col("data_type").cast(pl.Utf8) == "Threat")
+    threat = frame.lazy().filter(pl.col("data_type") == "Threat")  # lazy: the three filters run as one query
     cols = ("seq", "t_ms")
     swings = threat.filter(type_is("cast") & ~pl.col("source_friendly") & pl.col("target_friendly")).select(
         *cols,
@@ -250,4 +250,4 @@ def aggro_events(frame: pl.DataFrame) -> pl.DataFrame:
         pl.lit(None, dtype=pl.Int32).alias("player_id"),
         pl.lit("death").alias("kind"),
     )
-    return pl.concat([swings, taunts, deaths]).sort("seq")
+    return pl.concat([swings, taunts, deaths]).sort("seq").collect()

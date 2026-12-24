@@ -58,6 +58,13 @@ tags:
         paths:
           - src/khadbot/encounter/analysis/**
           - tests/unit/encounter/analysis/**
+      scene:
+        description: encounter/scene/ (what the replay draws beside positions) and its route's builder
+        paths:
+          - src/khadbot/encounter/scene/**
+          - src/khadbot/api/scene.py
+          - tests/unit/encounter/scene/**
+          - tests/unit/api/test_scene_route.py
       digest:
         description: Pull digest building and rendering, and its CLI commands
         paths:

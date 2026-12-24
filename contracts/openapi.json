@@ -1646,6 +1646,47 @@
         "title": "CachedFindings",
         "type": "object"
       },
+      "CastKick": {
+        "description": "The interrupt that stopped a cast or its channel.",
+        "properties": {
+          "ability_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The interrupting spell",
+            "title": "Ability Id"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The player who interrupted, a pet's owner for a pet; null if unknown",
+            "title": "Player Id"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t_ms",
+          "player_id",
+          "ability_id"
+        ],
+        "title": "CastKick",
+        "type": "object"
+      },
       "CastMoment": {
         "description": "One thing a cast met.",
         "properties": {
@@ -8013,6 +8054,47 @@
         "title": "PullRecord",
         "type": "object"
       },
+      "PullScene": {
+        "description": "What the replay draws beside the pull's positions. Times are ms from fight start; units match the positions'.",
+        "properties": {
+          "casts": {
+            "description": "Enemy casts with a cast time, in log order. Only of abilities the encounter file listed when the pull was loaded",
+            "items": {
+              "$ref": "#/components/schemas/SceneCast"
+            },
+            "title": "Casts",
+            "type": "array"
+          },
+          "gaps": {
+            "description": "Sections with rows missing; an empty section not listed here had none",
+            "items": {
+              "$ref": "#/components/schemas/SceneGap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "pull_key": {
+            "title": "Pull Key",
+            "type": "string"
+          },
+          "unplaced_units": {
+            "description": "The NPCs below that the log never places, so the positions don't list them",
+            "items": {
+              "$ref": "#/components/schemas/UnplacedUnit"
+            },
+            "title": "Unplaced Units",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pull_key",
+          "unplaced_units",
+          "gaps",
+          "casts"
+        ],
+        "title": "PullScene",
+        "type": "object"
+      },
       "PullStory": {
         "description": "What ended a pull, in a few sentences, each with the records behind it.",
         "properties": {
@@ -9343,6 +9425,150 @@
         "title": "RuleLimit",
         "type": "object"
       },
+      "SceneCast": {
+        "description": "One enemy cast with a cast time.",
+        "properties": {
+          "ability_id": {
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "caster": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ms from fight start. For `not_logged`, the last moment it can have been casting (its usual length, cut at the caster's next cast); null when that isn't known either",
+            "title": "End Ms"
+          },
+          "ended": {
+            "description": "`finished`; `kicked` (interrupted before it finished); `caster_died`; `pull_ended` (still casting when the pull ended); `not_logged` (the log has no ending)",
+            "enum": [
+              "finished",
+              "kicked",
+              "caster_died",
+              "pull_ended",
+              "not_logged"
+            ],
+            "title": "Ended",
+            "type": "string"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the cast's start",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "hit": {
+            "description": "Actor IDs of the players a finished cast damaged, ascending",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Hit",
+            "type": "array"
+          },
+          "kick": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CastKick"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The interrupt, also of a `finished` cast whose channel was interrupted after it; null if none"
+          },
+          "length_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long the cast takes when nothing stops it: its own length when it finished, else the middle one of the spell's finished casts in this pull. Null when none finished or their lengths differ too much",
+            "title": "Length Ms"
+          },
+          "mechanic_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The encounter file's mechanic that lists the ability",
+            "title": "Mechanic Id"
+          },
+          "start_ms": {
+            "description": "ms from fight start",
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Unit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who it was aimed at, from the rows of its finish; null when they name nobody or several, and for a cast that didn't finish (the log never names the target of a start)"
+          }
+        },
+        "required": [
+          "event_ref",
+          "caster",
+          "ability_id",
+          "mechanic_id",
+          "start_ms",
+          "end_ms",
+          "ended",
+          "length_ms",
+          "target",
+          "hit",
+          "kick"
+        ],
+        "title": "SceneCast",
+        "type": "object"
+      },
+      "SceneGap": {
+        "description": "A section whose rows the stored pull lacks. An empty section without a gap means there were none.",
+        "properties": {
+          "partial": {
+            "description": "True when the section holds what was recorded; false when it holds nothing",
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "reason": {
+            "const": "truncated",
+            "description": "`truncated`: loading stopped before the end of the log's rows, so later ones are missing",
+            "title": "Reason",
+            "type": "string"
+          },
+          "section": {
+            "const": "casts",
+            "description": "The section's field name",
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "reason",
+          "partial"
+        ],
+        "title": "SceneGap",
+        "type": "object"
+      },
       "SearchCharacter": {
         "properties": {
           "name": {
@@ -10461,6 +10687,80 @@
           "ref"
         ],
         "title": "TrendRow",
+        "type": "object"
+      },
+      "Unit": {
+        "description": "An NPC or a player, by the same key as the positions route's ``actors``.",
+        "properties": {
+          "actor_id": {
+            "description": "WCL actor ID",
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Instance number of an NPC that shares its actor ID; null otherwise",
+            "title": "Instance"
+          }
+        },
+        "required": [
+          "actor_id",
+          "instance"
+        ],
+        "title": "Unit",
+        "type": "object"
+      },
+      "UnplacedUnit": {
+        "description": "An NPC that an event names and the log never places, so the positions route doesn't list it.",
+        "properties": {
+          "actor_id": {
+            "description": "WCL actor ID",
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "game_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The NPC's game ID, the key of `GET /v1/art/npcs`",
+            "title": "Game Id"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Instance number of an NPC that shares its actor ID; null otherwise",
+            "title": "Instance"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "actor_id",
+          "instance",
+          "name",
+          "game_id"
+        ],
+        "title": "UnplacedUnit",
         "type": "object"
       },
       "UnregisteredAbility": {
@@ -13845,6 +14145,88 @@
         "summary": "Start Review",
         "tags": [
           "reviews"
+        ]
+      }
+    },
+    "/v1/reports/{code}/pulls/{fight}/scene": {
+      "get": {
+        "description": "What the replay draws beside the pull's positions: each enemy cast with its caster, how it ended, who it was aimed\nat and who it hit. Units carry the positions' actor ID and instance. `gaps` names the sections whose rows are\nmissing, so an empty section means there were none. Gzipped when accepted; the ETag changes with the stored\nevents and positions, the encounter file and how the scene is worked out.",
+        "operationId": "get_scene_v1_reports__code__pulls__fight__scene_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fight",
+            "required": true,
+            "schema": {
+              "title": "Fight",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullScene"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Report or pull not ingested, or a report the caller cannot read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path or query parameter (bad_request)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetWaitBody"
+                }
+              }
+            },
+            "description": "No WCL points free to check access to the report now (budget_exhausted); see wait_s"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"
+          }
+        },
+        "summary": "Get Scene",
+        "tags": [
+          "pulls"
         ]
       }
     },

@@ -28,6 +28,7 @@ from khadbot.api.night import build_night, build_report_detail
 from khadbot.api.night_mechanics import boss_mechanics_response
 from khadbot.api.positions import positions_response
 from khadbot.api.responses import bad_request, behind_access_check
+from khadbot.api.scene import scene_response
 from khadbot.api.schemas import (
     BossMechanics,
     ErrorBody,
@@ -42,6 +43,7 @@ from khadbot.api.schemas import (
     PullHealth,
     PullMechanics,
     PullPositions,
+    PullScene,
     PullStory,
     PullTanks,
     PullTimeline,
@@ -190,6 +192,23 @@ def get_positions(code: str, fight: int, ctx: Ctx, request: Request) -> Response
     ``positions_unavailable`` for a pull ingested before positions were stored.
     """
     return positions_response(ctx, request, code, fight, getattr(request.app.state, "spec_roles", None))
+
+
+@router.get(
+    "/reports/{code}/pulls/{fight}/scene",
+    response_model=PullScene,
+    responses=_NOT_FOUND,
+    tags=["pulls"],
+    dependencies=_GATE,
+)
+def get_scene(code: str, fight: int, ctx: Ctx, request: Request) -> Response:
+    """
+    What the replay draws beside the pull's positions: each enemy cast with its caster, how it ended, who it was aimed
+    at and who it hit. Units carry the positions' actor ID and instance. `gaps` names the sections whose rows are
+    missing, so an empty section means there were none. Gzipped when accepted; the ETag changes with the stored
+    events and positions, the encounter file and how the scene is worked out.
+    """
+    return scene_response(ctx, request, code, fight)
 
 
 @router.get(

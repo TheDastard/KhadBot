@@ -850,6 +850,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/{code}/pulls/{fight}/scene": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Scene
+         * @description What the replay draws beside the pull's positions: each enemy cast with its caster, how it ended, who it was aimed
+         *     at and who it hit. Units carry the positions' actor ID and instance. `gaps` names the sections whose rows are
+         *     missing, so an empty section means there were none. Gzipped when accepted; the ETag changes with the stored
+         *     events and positions, the encounter file and how the scene is worked out.
+         */
+        get: operations["get_scene_v1_reports__code__pulls__fight__scene_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/{code}/pulls/{fight}/story": {
         parameters: {
             query?: never;
@@ -1897,6 +1920,27 @@ export interface components {
             stale: boolean;
             /** Unknowns */
             unknowns: string[];
+        };
+        /**
+         * CastKick
+         * @description The interrupt that stopped a cast or its channel.
+         */
+        CastKick: {
+            /**
+             * Ability Id
+             * @description The interrupting spell
+             */
+            ability_id: number | null;
+            /**
+             * Player Id
+             * @description The player who interrupted, a pet's owner for a pet; null if unknown
+             */
+            player_id: number | null;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
         };
         /**
          * CastMoment
@@ -4836,6 +4880,29 @@ export interface components {
             unregistered: components["schemas"]["UnregisteredAbility"][];
         };
         /**
+         * PullScene
+         * @description What the replay draws beside the pull's positions. Times are ms from fight start; units match the positions'.
+         */
+        PullScene: {
+            /**
+             * Casts
+             * @description Enemy casts with a cast time, in log order. Only of abilities the encounter file listed when the pull was loaded
+             */
+            casts: components["schemas"]["SceneCast"][];
+            /**
+             * Gaps
+             * @description Sections with rows missing; an empty section not listed here had none
+             */
+            gaps: components["schemas"]["SceneGap"][];
+            /** Pull Key */
+            pull_key: string;
+            /**
+             * Unplaced Units
+             * @description The NPCs below that the log never places, so the positions don't list them
+             */
+            unplaced_units: components["schemas"]["UnplacedUnit"][];
+        };
+        /**
          * PullStory
          * @description What ended a pull, in a few sentences, each with the records behind it.
          */
@@ -5453,6 +5520,78 @@ export interface components {
              */
             value: number | null;
         };
+        /**
+         * SceneCast
+         * @description One enemy cast with a cast time.
+         */
+        SceneCast: {
+            /** Ability Id */
+            ability_id: number;
+            caster: components["schemas"]["Unit"];
+            /**
+             * End Ms
+             * @description ms from fight start. For `not_logged`, the last moment it can have been casting (its usual length, cut at the caster's next cast); null when that isn't known either
+             */
+            end_ms: number | null;
+            /**
+             * Ended
+             * @description `finished`; `kicked` (interrupted before it finished); `caster_died`; `pull_ended` (still casting when the pull ended); `not_logged` (the log has no ending)
+             * @enum {string}
+             */
+            ended: "finished" | "kicked" | "caster_died" | "pull_ended" | "not_logged";
+            /**
+             * Event Ref
+             * @description Evidence ref of the cast's start
+             */
+            event_ref: string;
+            /**
+             * Hit
+             * @description Actor IDs of the players a finished cast damaged, ascending
+             */
+            hit: number[];
+            /** @description The interrupt, also of a `finished` cast whose channel was interrupted after it; null if none */
+            kick: components["schemas"]["CastKick"] | null;
+            /**
+             * Length Ms
+             * @description How long the cast takes when nothing stops it: its own length when it finished, else the middle one of the spell's finished casts in this pull. Null when none finished or their lengths differ too much
+             */
+            length_ms: number | null;
+            /**
+             * Mechanic Id
+             * @description The encounter file's mechanic that lists the ability
+             */
+            mechanic_id: string | null;
+            /**
+             * Start Ms
+             * @description ms from fight start
+             */
+            start_ms: number;
+            /** @description Who it was aimed at, from the rows of its finish; null when they name nobody or several, and for a cast that didn't finish (the log never names the target of a start) */
+            target: components["schemas"]["Unit"] | null;
+        };
+        /**
+         * SceneGap
+         * @description A section whose rows the stored pull lacks. An empty section without a gap means there were none.
+         */
+        SceneGap: {
+            /**
+             * Partial
+             * @description True when the section holds what was recorded; false when it holds nothing
+             */
+            partial: boolean;
+            /**
+             * Reason
+             * @description `truncated`: loading stopped before the end of the log's rows, so later ones are missing
+             * @constant
+             */
+            reason: "truncated";
+            /**
+             * Section
+             * @description The section's field name
+             * @constant
+             */
+            section: "casts";
+        };
         /** SearchCharacter */
         SearchCharacter: {
             /** Name */
@@ -6039,6 +6178,45 @@ export interface components {
             outcome: "kill" | "wipe";
             /** Ref */
             ref: string;
+        };
+        /**
+         * Unit
+         * @description An NPC or a player, by the same key as the positions route's ``actors``.
+         */
+        Unit: {
+            /**
+             * Actor Id
+             * @description WCL actor ID
+             */
+            actor_id: number;
+            /**
+             * Instance
+             * @description Instance number of an NPC that shares its actor ID; null otherwise
+             */
+            instance: number | null;
+        };
+        /**
+         * UnplacedUnit
+         * @description An NPC that an event names and the log never places, so the positions route doesn't list it.
+         */
+        UnplacedUnit: {
+            /**
+             * Actor Id
+             * @description WCL actor ID
+             */
+            actor_id: number;
+            /**
+             * Game Id
+             * @description The NPC's game ID, the key of `GET /v1/art/npcs`
+             */
+            game_id: number | null;
+            /**
+             * Instance
+             * @description Instance number of an NPC that shares its actor ID; null otherwise
+             */
+            instance: number | null;
+            /** Name */
+            name: string;
         };
         /** UnregisteredAbility */
         UnregisteredAbility: {
@@ -8382,6 +8560,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuotaExceededBody"];
+                };
+            };
+            /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_scene_v1_reports__code__pulls__fight__scene_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                fight: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullScene"];
+                };
+            };
+            /** @description Report or pull not ingested, or a report the caller cannot read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path or query parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No WCL points free to check access to the report now (budget_exhausted); see wait_s */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetWaitBody"];
                 };
             };
             /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
