@@ -7,6 +7,7 @@ How encounter mode turns a WarcraftLogs report into records, a digest and verifi
 |---|---|
 | [pipeline.md](pipeline.md) | Each stage (fetch, normalize, event store, annotate, analysis, digest, analyst, read models): what it stores and reads, what invalidates it, retention, cost and size |
 | [analysis-rules.md](analysis-rules.md) | Encounter files, hits and windows, player health, what ended a pull, death verdicts, phases and anomalies, aggro, positions, fixture goldens |
+| [replay-auras.md](replay-auras.md) | The crowd-control and movement-buff requests only the replay reads: when they are fetched, a watch's end, adding them to loaded pulls, their tables |
 | [replay-fields.md](replay-fields.md) | A mechanic's `replay` block: debuff lengths and outcomes, sizes and their sources, frontals, how the replay reads them |
 | [mechanic-lists.md](mechanic-lists.md) | Which of a pull's failures stand out, which are only counted, and what a list must keep |
 | [damage-taken.md](damage-taken.md) | What each raid cooldown met: covered windows, casts between them, big hits no window covers, damage against healing |

@@ -81,4 +81,5 @@ def test_spec_carries_only_the_user_id():
         "refresh_meta": False,
         "live": False,
         "visitor": False,
+        "replay_auras": "with",
     }

@@ -131,7 +131,6 @@ def test_a_replayed_live_report_is_watched_to_the_end(pool, database_url, schema
 
     assert run(go) == ["SYNTH01:1", "SYNTH01:2"]
     with pool.connection() as conn:
-        fights = [
-            r[0]["fights"] for r in conn.execute("SELECT spec FROM jobs WHERE kind = 'ingest' ORDER BY created_at")
-        ]
-    assert fights == [[1], [2]]
+        specs = [r[0] for r in conn.execute("SELECT spec FROM jobs WHERE kind = 'ingest' ORDER BY created_at")]
+    # Each fight as it appears, then the replay auras of both when the watch stops.
+    assert [(s["fights"], s["replay_auras"]) for s in specs] == [([1], "skip"), ([2], "skip"), ([1, 2], "only")]

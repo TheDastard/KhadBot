@@ -72,6 +72,7 @@ from pydantic import TypeAdapter
 
 from khadbot.config import DatabaseConfig, QueueConfig, RetentionConfig, WatchConfig
 from khadbot.encounter.ingest.normalize import parse_report_meta
+from khadbot.encounter.ingest.pipeline import estimate_replay_points
 from khadbot.encounter.models import IngestResult
 from khadbot.jobs import budget as budget_policy
 from khadbot.jobs.backfill import BACKFILL_PRIORITY
@@ -956,13 +957,16 @@ class JobQueue:
         assert self.budget is not None
         cfg = self.budget.config
         pulls = 0 if spec.refresh_meta else self._pull_count(spec)
+        points = budget_policy.estimate_points(pulls, cfg)
+        if spec.replay_auras == "only":
+            points = estimate_replay_points(pulls) + cfg.points_per_job
         return Ask(
             job_id=job.id,
             report_code=job.report_code,
             user_id=job.requested_by,
             guild_id=await self.budget.guild_of(job.report_code),
             user_token=isinstance(spec.auth, UserAuth),
-            points=budget_policy.estimate_points(pulls, cfg),
+            points=points,
             live=spec.live,
             visitor=spec.visitor,
             asked_at=job.created_at,

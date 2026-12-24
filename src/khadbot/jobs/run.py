@@ -47,11 +47,16 @@ from khadbot.auth.errors import WclSignInRequiredError, WclUnavailableError
 from khadbot.encounter.analysis.night import PullNight
 from khadbot.encounter.analyst import ModelMismatchError, UsageCallback, review_pull
 from khadbot.encounter.analyst.graph import STEP_BUDGETS
-from khadbot.encounter.config_files import fetch_filter_inputs, load_all_encounters, load_cooldowns
+from khadbot.encounter.config_files import (
+    fetch_filter_inputs,
+    load_all_encounters,
+    load_cooldowns,
+    load_replay_auras,
+)
 from khadbot.encounter.digest import PullRecords
 from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.findings import FindingsStore
-from khadbot.encounter.ingest import EventsOutcome, fetch_report, process_pull_events
+from khadbot.encounter.ingest import EventsOutcome, add_replay_auras, fetch_report, process_pull_events
 from khadbot.encounter.ingest.fetch import RawPageCache, TokenProvider
 from khadbot.encounter.models import IngestResult, Pull, PullFindings
 from khadbot.encounter.records_store import ReadModelProjector
@@ -220,12 +225,13 @@ def default_token_resolver() -> TokenResolver:
 
 
 def default_filter_kwargs() -> dict:
-    """Fetch-filter inputs from the cooldown registries and every authored encounter file."""
+    """Fetch-filter inputs from the cooldown registries, every authored encounter file and the replay aura list."""
     return fetch_filter_inputs(
         load_cooldowns("defensive"),
         load_cooldowns("offensive"),
         load_all_encounters(),
         utility=load_cooldowns("utility"),
+        replay=load_replay_auras(),
     )
 
 
@@ -296,6 +302,10 @@ async def run_ingest_report(
     progress = progress or NullProgress()
     token_provider = await ctx.resolver.provider_for(spec.auth)
     progress.report("ingest", None, 0.0)
+    if spec.replay_auras == "only":
+        result = await _run_replay_auras(spec, ctx, token_provider)
+        progress.report("ingest", None, 1.0)
+        return result
 
     def describe(pulls: Sequence[Pull]) -> None:
         if isinstance(progress, PullDescriber):
@@ -325,6 +335,7 @@ async def run_ingest_report(
         on_pulls=describe,
         on_points_spent=ctx.on_wcl_points,
         on_wcl_start=ctx.on_wcl_start,
+        replay_auras=spec.replay_auras == "with",
         **ctx.filters(),
     )
     progress.report("ingest", None, 1.0)
@@ -335,6 +346,29 @@ async def run_ingest_report(
         failed=fetched.failed,
         points_spent=fetched.points_spent,
     )
+
+
+async def _run_replay_auras(spec: IngestReport, ctx: JobContext, token_provider: TokenProvider | None) -> IngestResult:
+    """
+    Add the replay aura tables to the pulls of ``spec`` that a live watch's ingests loaded without them
+    (``add_replay_auras``). The result names no pull, so nothing is processed after it, and a request that fails fails
+    nothing: the pull goes on reading as not recorded.
+    """
+    filters = ctx.filters()
+    added = await add_replay_auras(
+        spec.code,
+        spec.fights,
+        cache=ctx.raw_cache(),
+        store=ctx.event_store(),
+        control_spell_ids=filters.get("control_spell_ids"),
+        movement_spell_ids=filters.get("movement_spell_ids"),
+        client=ctx.client,
+        token_provider=token_provider,
+        pending_only=True,
+        on_points_spent=ctx.on_wcl_points,
+        on_wcl_start=ctx.on_wcl_start,
+    )
+    return IngestResult(report_code=spec.code, pulls=[], skipped=[], failed={}, points_spent=added.points_spent)
 
 
 def process_specs_for(result: IngestResult) -> list[ProcessPull]:

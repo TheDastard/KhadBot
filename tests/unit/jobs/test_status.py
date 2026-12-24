@@ -55,5 +55,12 @@ class TestCovers:
         assert not covers(IngestReport(code="A", offline=True), IngestReport(code="A"))
         assert covers(IngestReport(code="A"), IngestReport(code="A", offline=True))
 
+    def test_an_ingest_of_the_replay_auras_alone_is_its_own_job(self):
+        load, auras = IngestReport(code="A"), IngestReport(code="A", replay_auras="only")
+        assert not covers(load, auras) and not covers(auras, load)
+        assert covers(auras, IngestReport(code="A", fights=[2], replay_auras="only"))
+        # A load asked for while a watch's ingest of the same pull runs follows that job.
+        assert covers(IngestReport(code="A", replay_auras="skip"), IngestReport(code="A", fights=[2]))
+
     def test_a_metadata_refresh_is_its_own_job(self):
         assert not covers(IngestReport(code="A"), IngestReport(code="A", refresh_meta=True))

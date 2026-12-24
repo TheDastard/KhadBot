@@ -99,13 +99,20 @@ def test_a_worker_runs_a_watch_end_to_end(pool, database_url, schema_name, user_
     assert polled is not None and polled.active and polled.polls == 1 and set(polled.fights) == {1, 2}
     assert stopped is not None and stopped.stop_reason is StopReason.USER
     with pool.connection() as conn:
-        ingests = conn.execute("SELECT state, auth_kind, requested_by, spec FROM jobs WHERE kind = 'ingest'").fetchall()
+        ingests = conn.execute(
+            "SELECT state, auth_kind, requested_by, spec FROM jobs WHERE kind = 'ingest' ORDER BY created_at"
+        ).fetchall()
         polls = conn.execute(
             "SELECT status, scheduled_at, queueing_lock, args FROM procrastinate_jobs "
             "WHERE task_name = 'khadbot.watch_report' ORDER BY id"
         ).fetchall()
         pulls = conn.execute("SELECT count(*) FROM pulls WHERE report_code = %s", (CODE,)).fetchone()[0]
-    assert [(s, a, u) for s, a, u, _ in ingests] == [(JobState.DONE.value, "user", user_id)]
+    # The watch's ingest ran; the stop queued the replay auras of its fights, which no worker has taken yet.
+    assert [(s, a, u) for s, a, u, _ in ingests] == [
+        (JobState.DONE.value, "user", user_id),
+        (JobState.QUEUED.value, "user", user_id),
+    ]
+    assert [(i[3]["fights"], i[3]["replay_auras"]) for i in ingests] == [([1, 2], "skip"), ([1, 2], "only")]
     # Fights logged before the watch began are an ordinary ingest, not live.
     assert ingests[0][3]["live"] is False and ingests[0][3]["fights"] == [1, 2]
     assert pulls == 2

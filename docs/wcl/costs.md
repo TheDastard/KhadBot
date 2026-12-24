@@ -32,8 +32,8 @@ enemy Casts unfiltered) and with `scripts/wcl/spike_wcl_cost.py` (no filters):
 
 ## Crowd control on enemies and ally movement buffs
 
-`scripts/wcl/probe_utility_auras.py` on `H7z1fqDXjRTFnbtg:15` (618 s, 22 players), app token, one run. Neither
-request is part of ingest.
+`scripts/wcl/probe_utility_auras.py` on `H7z1fqDXjRTFnbtg:15` (618 s, 22 players), app token, one run. Loading a
+pull makes both requests (`../encounter/replay-auras.md`).
 
 | Request | Filter IDs | Pages | Rows | Bytes |
 |---|---|---|---|---|
@@ -71,7 +71,8 @@ What the rows hold:
 - **The filters** hold the crowd-control entries of `utility_cooldowns.yaml` and the ally movement ones, with every
   ID of the same name in the ability tables. In no table, so unconfirmed: Asphyxiate 221562, Mighty Bash 5211,
   Typhoon 132469, Landslide 414257, Intimidation 474421, Mass Polymorph 383121, Ring of Frost 82691, Holy Word:
-  Chastise 200200 and Heroic Leap 6544 and 362043. Crowd control the registry doesn't list is not measured.
+  Chastise 200200 and Heroic Leap 6544 and 362043. Ingest's filters leave those ten out. Crowd control the registry
+  doesn't list is not measured.
 
 ## Raw page compression
 

@@ -54,7 +54,7 @@ resumed fetch no longer loses it. `ingest_report` (fetch and normalize in one ca
 run leaves the raw page cache it reads as it was.
 
 Batch entries are transient: they exist only until their stream has been split by each row's `fight` into the
-per-fight entries, which stay the only thing normalize reads. `fetch_batches` fetches the ten small specs
+per-fight entries, which stay the only thing normalize reads. `fetch_batches` fetches the small specs
 (`BATCHED_SPEC_KEYS`) once per spec, filter and chunk of up to `wcl_batch_max_fights` pulls; pulls already partly
 fetched, single pulls, offline and metadata-refresh runs go per pull, and a failed batch falls back to per-pull requests.
 `fetch_report(batch=False)` and `ingest_report(batch=False)` fetch every spec per pull. Ingest jobs batch with or without WCL replay; replay serves a
@@ -77,8 +77,8 @@ The authored files decide part of what is downloaded: a friendly buff no cooldow
 own spec. The utility cooldown file and the friendly-damage registry add no request. The enemy Buffs and DamageTaken
 specs and CombatantInfo (`OFFLINE_OPTIONAL_SPEC_KEYS`) postdate older caches: offline ingest, a metadata refresh and a
 fetch WCL replay refuses (`docs/wcl/replay.md`) leave them out of a pull lacking them; `enemy_buffs=False` (the
-fixtures' pinned filters) omits enemy Buffs. Not fetched: enemy-side Threat and enemy Debuffs. Requests are retried
-with backoff on WCL rate limits; `EncounterConfig` sets the page size, concurrency and retry count.
+fixtures' pinned filters) omits enemy Buffs. Review fetches no enemy Threat or Debuffs ([replay-auras.md](replay-auras.md)).
+Requests are retried with backoff on WCL rate limits; `EncounterConfig` sets the page size, concurrency and retry count.
 
 `ingest_report` and `fetch_pull` take an optional `token_provider`, an async callable returning a signed-in user's WCL
 access token. With it every request (report metadata, event pages and the points reads) goes to `/api/v2/user` with
@@ -131,9 +131,9 @@ events/<report>/builds/<fight>.json        # [PlayerBuild]; absent (builds() is 
 
 `events_hash`, `positions_hash`, `builds_hash` and `facing_hash` are content hashes. A normalize whose first three and
 pull metadata match rewrites nothing but a missing or outdated facing table. `facing_hash` is in no records or review
-key. Only the process job, the in-process `ingest_report` and `scripts/data/add_facing.py` (facings alone) write the
-event store; a report's actors and abilities are rewritten only when they differ. `pulls.json` is rewritten under a
-per-report lock (`ReportLock`), in hosted mode a Postgres advisory lock (`db/locks.py`): its process jobs run in parallel.
+key. Only the process job, `ingest_report`, `scripts/data/add_facing.py` and [`add_replay_auras`](replay-auras.md) write
+the event store; actors and abilities are rewritten only when they differ. `pulls.json` is rewritten under a per-report
+lock (`ReportLock`), in hosted mode a Postgres advisory lock (`db/locks.py`): its process jobs run in parallel.
 
 `input_fingerprint` hashes what a pull's stored data is made from: `NORMALIZE_VERSION`, the pull metadata, the actors,
 and for each fetch spec its key, filter hash and the name and size of every cached page. It is computed from the raw

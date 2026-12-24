@@ -20,6 +20,11 @@ How a watch behaves:
   marked handed over only after the ingest was queued, so a failed queueing is tried again by the next poll; an
   ingest found already covering a fight counts, except a running whole-report ingest, which may have read its
   metadata before the fight existed.
+- **Replay auras.** A watch's ingests leave out the two replay-only requests (``IngestReport.replay_auras``): one pull
+  at a time they would cost about 2 to 3 points a pull. When the watch stops, one ingest of those requests alone is
+  queued for the fights it handed over, batched, on the user's auth and under the budget like any ingest. Until then
+  those pulls have no crowd-control or movement-buff table. It is not queued when the stop is that WCL can no longer
+  be asked as the user (sign-in or report gone), and a failure to queue it changes nothing about the watch.
 - **Stopping.** A watch stops when the user stops it, when a poll finds no new boss fight for ``quiet_period_s``
   (measured from the last new fight, or the start), when it has run ``max_length_s``, when the user's WCL sign-in is
   gone or rejected, when WCL no longer shows the user the report, or after ``max_failures`` failed polls in a row.
@@ -67,6 +72,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 Clock = Callable[[], datetime]
+
+# Stops after which the user's token can read nothing more of the report.
+_NO_ACCESS = frozenset({StopReason.SIGN_IN, StopReason.REPORT_UNAVAILABLE})
 
 
 def _utc_now() -> datetime:
@@ -238,9 +246,28 @@ class WatchService:
                 }
             )
 
-        rec, _ = await self.store.update(watch_id, change)
+        rec, applied = await self.store.update(watch_id, change)
         logger.info("Watch %s stopped: %s", watch_id, reason.value)
+        if applied and rec is not None:  # this call stopped it: an already stopped watch queues nothing again
+            await self._ended(rec)
         return rec
+
+    async def _ended(self, rec: WatchRecord) -> None:
+        """Queue the replay auras of the fights the stopped watch handed to ingest. Never raises."""
+        if not rec.fights or rec.stop_reason in _NO_ACCESS:
+            return
+        try:
+            spec = IngestReport(
+                code=rec.report_code,
+                fights=sorted(rec.fights),
+                auth=UserAuth(user_id=rec.user_id),
+                replay_auras="only",
+            )
+            queued = await self._enqueue(spec, rec.user_id)
+        except Exception:  # noqa: BLE001 - the watch has stopped either way; the pulls stay as they are
+            logger.exception("Watch %s: could not queue the replay auras of its pulls", rec.id)
+            return
+        logger.info("Watch %s: replay auras of fights %s queued as %s", rec.id, spec.fights, queued.job.id)
 
     # -- one poll -------------------------------------------------------------
 
@@ -320,6 +347,7 @@ class WatchService:
         if not applied or saved is None or not saved.active:
             if applied and saved is not None:
                 logger.info("Watch %s stopped: %s", saved.id, saved.stop_reason)
+                await self._ended(saved)
             return
         try:
             queue_job_id = await self._schedule(saved, saved.next_poll_at)
@@ -362,7 +390,11 @@ class WatchService:
 
     async def _hand_over(self, rec: WatchRecord, fresh: list[Pull], *, live: bool) -> _Outcome:
         spec = IngestReport(
-            code=rec.report_code, fights=[p.fight_id for p in fresh], auth=UserAuth(user_id=rec.user_id), live=live
+            code=rec.report_code,
+            fights=[p.fight_id for p in fresh],
+            auth=UserAuth(user_id=rec.user_id),
+            live=live,
+            replay_auras="skip",
         )
         try:
             queued = await self._enqueue(spec, rec.user_id)

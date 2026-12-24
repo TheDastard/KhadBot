@@ -40,6 +40,12 @@ class TestIngestReport:
         with pytest.raises(ValidationError, match="never live"):
             IngestReport(code="ABC", visitor=True, live=True)
 
+    def test_the_replay_auras_alone_are_only_fetched_from_wcl(self):
+        assert IngestReport(code="ABC").replay_auras == "with"
+        for extra in ({"offline": True}, {"refresh_meta": True}):
+            with pytest.raises(ValidationError, match="only fetches from WCL"):
+                IngestReport(code="ABC", replay_auras="only", **extra)
+
     def test_specs_are_immutable(self):
         with pytest.raises(ValidationError):
             IngestReport(code="ABC").code = "XYZ"

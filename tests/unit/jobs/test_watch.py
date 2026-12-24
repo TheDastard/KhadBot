@@ -5,7 +5,7 @@ The live report watch against a WCL stub whose report gains fights over time, on
 new boss fights are ingested once with the user's auth, the fights already logged when the watch starts as an
 ordinary ingest and later ones with the live flag, trash and unfinished fights are ignored,
 the watch stops after a quiet period, at its maximum length, when the user stops it, when the sign-in or the report
-is gone and after repeated failures; one watch exists per report; polls draw live points from the WCL budget; each
+is gone and after repeated failures; the replay-only auras are fetched once, when the watch ends; one watch exists per report; polls draw live points from the WCL budget; each
 poll runs under a request ID of its own, which the ingest it queues and that ingest's process jobs keep.
 """
 
@@ -21,12 +21,14 @@ from helpers.auth.memory_store import MemoryAuthStore
 from helpers.jobs.budget import FakeReader, budget_config
 from helpers.jobs.memory_backends import MemoryBudgetBackend, MemoryJobBackend, MemoryPruneStore
 from helpers.jobs.synth_queue import synth_env
-from helpers.jobs.watch import FAKE_TOKEN, SYNTH_META, api_error, fight, make_watch_env
+from helpers.jobs.watch import FAKE_TOKEN, SYNTH_META, StubWcl, api_error, fight, make_watch_env
 
 from khadbot.config import WatchConfig
 from khadbot.encounter.ingest.fetch import FETCHED_AT_KEY
 from khadbot.encounter.ingest.normalize import parse_report_meta
+from khadbot.encounter.ingest.pipeline import estimate_replay_points
 from khadbot.jobs import IngestReport, UserAuth
+from khadbot.jobs.budget import estimate_points
 from khadbot.jobs.budget_store import BudgetManager
 from khadbot.jobs.failures import ErrorCode
 from khadbot.jobs.status import JobKind, JobState
@@ -112,10 +114,10 @@ async def test_new_boss_fights_are_ingested_once_on_the_users_auth_live_after_th
     first, second = w.ingests()
     # Fights 1 and 2 were logged before the watch began: an ordinary ingest. Fight 3 came later: live.
     assert IngestReport.model_validate(first.spec) == IngestReport(
-        code=CODE, fights=[1, 2], auth=UserAuth(user_id="u1"), live=False
+        code=CODE, fights=[1, 2], auth=UserAuth(user_id="u1"), live=False, replay_auras="skip"
     )
     assert IngestReport.model_validate(second.spec) == IngestReport(
-        code=CODE, fights=[3], auth=UserAuth(user_id="u1"), live=True
+        code=CODE, fights=[3], auth=UserAuth(user_id="u1"), live=True, replay_auras="skip"
     )
     assert (first.requested_by, first.auth_kind) == ("u1", "user")
     stored = watch_of(w, rec.id)
@@ -525,7 +527,7 @@ async def test_a_polls_request_id_ends_with_the_poll(env, watch_lines):
         assert "request_id" not in current_log_context()
         later = await w.queue.enqueue(IngestReport(code="OTHER01", offline=True))
         await w.service.stop(CODE, "u1")
-    (polled,) = [j for j in w.ingests() if j.report_code == CODE]
+    (polled,) = [j for j in w.ingests() if j.report_code == CODE and j not in aura_jobs(w)]
     assert polled.request_id is not None and later.job.request_id is None
     stopped = [ctx for msg, ctx in watch_lines.lines if "stopped" in msg]
     assert stopped and all(ctx.get("request_id") != polled.request_id for ctx in stopped)
@@ -568,3 +570,136 @@ def test_the_watch_config_refuses_unusable_values():
         WatchConfig(poll_interval_s=0)
     with pytest.raises(ValueError):
         WatchConfig(max_failures=0)
+
+
+# ---------------------------------------------------------------------------
+# The replay auras of a watch's pulls
+# ---------------------------------------------------------------------------
+
+AURA_IDS = {"control_spell_ids": [900901], "movement_spell_ids": [900911]}
+
+
+class AuraWcl(StubWcl):
+    """``StubWcl`` that also answers the two replay aura requests (empty pages) and keeps their variables."""
+
+    def __init__(self, fights) -> None:
+        super().__init__(fights)
+        self.event_calls: list[dict] = []
+
+    async def query(self, gql, variables=None, *, user_token=None, attempt=1):
+        if variables and "dataType" in variables:
+            self.event_calls.append(variables)
+            return {"reportData": {"report": {"events": {"data": [], "nextPageTimestamp": None}}}}
+        return await super().query(gql, variables, user_token=user_token, attempt=attempt)
+
+
+def aura_env(env, **kwargs):
+    """A watch env whose job context filters the two replay aura requests, on two boss fights."""
+    filters = {**env.context.filters(), **AURA_IDS}
+    env.context.filters = lambda: filters
+    w = make_watch_env(env, **kwargs)
+    w.wcl = AuraWcl([fight(1, start=100000, end=160000), fight(2, start=300000, end=380000)])
+    env.context.client = w.wcl
+    return w
+
+
+async def work(w):
+    await w.queue.run_worker(
+        queues=["ingest", "process"], wait=False, listen_notify=False, install_signal_handlers=False
+    )
+
+
+def aura_jobs(w):
+    return [j for j in w.ingests() if IngestReport.model_validate(j.spec).replay_auras == "only"]
+
+
+async def test_a_watch_asks_for_no_replay_auras_until_it_ends_then_once_for_all_its_pulls(env):
+    w = aura_env(env)
+    async with w.queue.open():
+        rec, _ = await w.service.start(CODE, "u1")
+        await w.service.poll(rec.id)
+        await work(w)
+        assert w.wcl.event_calls == [] and env.events.replay_auras(f"{CODE}:1", "control") is None
+        assert not aura_jobs(w)
+        await w.service.stop(CODE, "u1")
+        await w.service.stop(CODE, "u1")  # stopping a stopped watch queues nothing
+        (job,) = aura_jobs(w)
+        await work(w)
+
+    assert IngestReport.model_validate(job.spec) == IngestReport(
+        code=CODE, fights=[1, 2], auth=UserAuth(user_id="u1"), replay_auras="only"
+    )
+    assert (job.requested_by, job.auth_kind) == ("u1", "user")
+    assert w.jobs.rows[job.id].state is JobState.DONE
+    assert [c["fightIDs"] for c in w.wcl.event_calls] == [[1, 2], [1, 2]]
+    assert not [r for r in w.jobs.rows.values() if r.parent_id == job.id]  # nothing to process
+    for f in (1, 2):
+        assert env.events.replay_auras(f"{CODE}:{f}", "movement") is not None
+        assert not env.raw.is_replay_pending(CODE, f)
+
+
+@pytest.mark.parametrize("reason", [StopReason.QUIET, StopReason.MAX_LENGTH, StopReason.ERRORS])
+async def test_a_watch_that_ends_by_itself_queues_them(env, reason):
+    w = aura_env(env, config=WatchConfig(quiet_period_s=600, max_length_s=3600, max_failures=1))
+    async with w.queue.open():
+        rec, _ = await w.service.start(CODE, "u1")
+        await w.service.poll(rec.id)
+        if reason is StopReason.ERRORS:
+            w.wcl.error = api_error()
+        else:
+            w.clock.advance(minutes=10 if reason is StopReason.QUIET else 60)
+        await w.service.poll(rec.id)
+    assert watch_of(w, rec.id).stop_reason is reason
+    assert [IngestReport.model_validate(j.spec).fights for j in aura_jobs(w)] == [[1, 2]]
+
+
+@pytest.mark.parametrize("gone", ["sign-in", "report"])
+async def test_a_watch_that_can_no_longer_read_the_report_queues_none(env, gone):
+    w = aura_env(env)
+    async with w.queue.open():
+        rec, _ = await w.service.start(CODE, "u1")
+        await w.service.poll(rec.id)
+        if gone == "sign-in":
+            w.resolver.signed_out = True
+        else:
+            w.wcl.missing = True
+        await w.service.poll(rec.id)
+    assert not watch_of(w, rec.id).active and not aura_jobs(w)
+
+
+async def test_a_watch_with_no_boss_fight_queues_none(env):
+    w = make_watch_env(env)
+    async with w.queue.open():
+        await w.service.start(CODE, "u1")
+        await w.service.stop(CODE, "u1")
+    assert not w.ingests()
+
+
+async def test_failing_to_queue_them_still_stops_the_watch(env):
+    w = aura_env(env)
+    async with w.queue.open():
+        rec, _ = await w.service.start(CODE, "u1")
+        await w.service.poll(rec.id)
+
+        async def broken(spec, user_id):
+            raise RuntimeError("queue is down")
+
+        w.service._enqueue = broken
+        stopped = await w.service.stop(CODE, "u1")
+    assert stopped is not None and stopped.stop_reason is StopReason.USER
+
+
+async def test_their_job_reserves_far_less_than_an_ingest_of_the_same_pulls(env):
+    budget, _ = manager()
+    w = aura_env(env, budget=budget)
+    async with w.queue.open():
+        rec, _ = await w.service.start(CODE, "u1")
+        await w.service.poll(rec.id)
+        await work(w)
+        await w.service.stop(CODE, "u1")
+        (job,) = aura_jobs(w)
+        await work(w)
+    (reservation,) = [r for r in (await budget.state()).reservations if r.ask.job_id == job.id]
+    assert reservation.ask.points == estimate_replay_points(2) + budget.config.points_per_job
+    assert reservation.ask.points < estimate_points(2, budget.config)
+    assert not reservation.ask.live and reservation.ask.user_token

@@ -58,11 +58,17 @@ class IngestReport(BaseModel):
     # Queued for a signed-out visitor (always app auth): the WCL budget counts it against the visitors' shared
     # allowance. It changes who pays, not what is fetched, so two specs that differ only here do the same work.
     visitor: bool = False
+    # What happens to the two replay-only requests (crowd control on enemies, movement buffs): ``with`` makes them for
+    # each newly loaded pull; ``skip`` leaves them out (a live watch's ingests, which load one pull at a time);
+    # ``only`` makes nothing else, for the pulls a ``skip`` ingest loaded (queued when the watch ends).
+    replay_auras: Literal["with", "skip", "only"] = "with"
 
     @model_validator(mode="after")
     def _refresh_needs_wcl(self) -> IngestReport:
         if self.refresh_meta and self.offline:
             raise ValueError("refresh_meta refetches report metadata from WCL and cannot run offline")
+        if self.replay_auras == "only" and (self.offline or self.refresh_meta):
+            raise ValueError("an ingest of the replay auras alone only fetches from WCL")
         if self.visitor and (not isinstance(self.auth, AppAuth) or self.live):
             raise ValueError("a visitor's ingest fetches with the app's token and is never live")
         return self

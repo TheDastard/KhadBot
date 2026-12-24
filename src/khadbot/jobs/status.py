@@ -190,6 +190,8 @@ def covers(existing: IngestReport, new: IngestReport) -> bool:
     """Whether an ingest that is already queued or running does the work ``new`` asks for."""
     if existing.refresh_meta != new.refresh_meta:
         return False
+    if (existing.replay_auras == "only") != (new.replay_auras == "only"):  # one loads no pull, the other no table
+        return False
     if existing.offline and not new.offline:  # an offline run never fetches what an online one would
         return False
     if existing.fights is None:
