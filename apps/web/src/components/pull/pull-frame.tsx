@@ -23,9 +23,10 @@ import { ContextPanel } from "@/components/panel/context-panel";
 import { useEffectiveLayout } from "@/components/replay/layout-state";
 import { SelectionPlayhead } from "@/components/replay/selection-playhead";
 import { ArtFooter } from "@/components/shared/boss-art";
+import { uncoveredCount } from "@/components/throughput/logic";
 import { FocusSync, useFocusFull, useRememberedFocus } from "@/lib/focus";
 import { parsePullPath } from "@/lib/pull-route";
-import type { PullDigestData } from "@/lib/queries";
+import { usePullTimeline, type PullDigestData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { PullHeader } from "./header";
@@ -65,6 +66,7 @@ export function PullFrame({
   );
   const tab = parsePullPath(usePathname())?.tab ?? null;
   const mechanics = useMechanicsToLookAt(code, fight, tab === "mechanics");
+  const throughput = uncoveredCount(usePullTimeline(code, fight).data);
   const { collapsed: railSetting, toggle } = useRailCollapsed();
   const beside = useEffectiveLayout() === "beside" && tab === "replay";
   const narrow = useNarrowWindow();
@@ -99,7 +101,7 @@ export function PullFrame({
             code={code}
             fight={fight}
             current={tab}
-            numbers={{ deaths, mechanics }}
+            numbers={{ deaths, mechanics, throughput }}
             hasCutoff={digest.outcome !== "kill" && digest.cutoff_ms !== null}
           />
           <PullStrip code={code} fight={fight} digest={digest} names={names} />

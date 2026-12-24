@@ -80,8 +80,9 @@ function Part({ part, sentence, headline }: { part: StoryPart; sentence: Sentenc
       return <AbilityName spellId={spellIdOf(Number(part.id))} name={part.text} />;
     case "health":
     case "alive":
+    case "damage":
     case "count":
-      return headline ? part.text : <span className="font-medium">{part.text}</span>;
+      return headline ? part.text : <span className="font-medium whitespace-nowrap">{part.text}</span>;
     default:
       return part.text;
   }
@@ -93,11 +94,14 @@ export interface GluedPart {
   after: string;
 }
 
-/** The parts with the punctuation that touches a time moved to it, so a line never breaks between "1:47" and ")". */
+/** Parts drawn as boxes of their own, which a line could otherwise break from the punctuation that touches them. */
+const BOXES: ReadonlySet<StoryPart["kind"]> = new Set(["time", "ability", "cooldown"]);
+
+/** The parts with the punctuation that touches a box moved to it, so a line never breaks between "1:47" and ")". */
 export function glued(parts: readonly StoryPart[]): GluedPart[] {
   const out: GluedPart[] = parts.map((part) => ({ part, before: "", after: "" }));
   out.forEach((g, i) => {
-    if (g.part.kind !== "time") return;
+    if (!BOXES.has(g.part.kind)) return;
     const [prev, next] = [out[i - 1], out[i + 1]];
     if (prev?.part.kind === "text" && prev.part.text.endsWith("(")) {
       g.before = "(";

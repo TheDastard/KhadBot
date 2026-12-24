@@ -27,6 +27,7 @@ import { SkeletonBlock, SkeletonCard } from "@/components/shared/skeletons";
 import { Breadcrumb, PageColumn, TopBar } from "@/components/shared/top-bar";
 import { usePullStoryEarly } from "@/components/summary/queries";
 import { SummarySkeleton } from "@/components/summary/summary-skeleton";
+import { usePullDamageTakenEarly } from "@/components/throughput/queries";
 import { useFeature } from "@/lib/capabilities";
 import { useFocusFull } from "@/lib/focus";
 import { parsePullPath } from "@/lib/pull-route";
@@ -69,9 +70,11 @@ export function PullRoute({ code, fightParam, children }: { code: string; fightP
 function PullRouteFor({ code, fight, children }: { code: string; fight: number; children: ReactNode }) {
   const full = useFocusFull();
   const canOpen = useFeature("ingest_jobs");
-  const summary = parsePullPath(usePathname())?.tab === "summary";
+  const tab = parsePullPath(usePathname())?.tab;
+  const summary = tab === "summary";
   const digest = usePullDigest(code, fight, { full, timelineAfter: summary });
   usePullStoryEarly(code, fight, summary);
+  usePullDamageTakenEarly(code, fight, tab === "throughput");
 
   const pullCrumbs = (
     <Breadcrumb items={[{ label: "Raids", href: "/" }, { label: code, mono: true }, { label: `fight ${fight}` }]} />

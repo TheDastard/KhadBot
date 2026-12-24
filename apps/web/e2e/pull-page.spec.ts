@@ -35,7 +35,7 @@ const SHOWS: Record<Tab, string> = {
   summary: "summary-verdict",
   deaths: "section-deaths",
   mechanics: "section-mechanics",
-  throughput: "section-windows",
+  throughput: "throughput-answer",
   replay: "replay",
 };
 
@@ -345,7 +345,12 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     const ids = await drawn.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.mechanic!));
     expect(ids.sort()).toEqual(mechanics.map((m) => m.mechanic_id).sort());
     await openTab(page, "throughput");
-    await expect(page.getByTestId("section-windows").locator("li")).toHaveCount(digest.coverage_windows.length);
+    // The covered windows, and any after the wipe, are folded under a line each.
+    const windows = page.getByTestId("section-windows");
+    await expect(windows.locator("li").first()).toBeVisible();
+    const folds = windows.locator("button[aria-expanded='false']");
+    while (await folds.count()) await folds.first().click();
+    await expect(windows.locator("li")).toHaveCount(digest.coverage_windows.length);
     const cds =
       digest.defensive_cooldowns.length + (digest.offensive_cooldowns?.length ?? 0) + (digest.utility_cooldowns?.length ?? 0);
     await expect(page.getByTestId("section-cooldowns").locator("li")).toHaveCount(cds);

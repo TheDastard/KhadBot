@@ -1,0 +1,92 @@
+// apps/web/src/components/throughput/logic.ts
+//
+// How the damage taken answer is laid out: which windows are shown first, what each lane says and the moments marked on
+// the chart. The API counts and words everything; nothing here judges a cooldown. Pure, tested in logic.test.ts.
+
+import type { LaneNote } from "@/components/timeline/markers";
+import type { SlicePeak } from "@/components/timeline/slice-peaks";
+
+import type { BigHit, DamageTakenData, DamageWindow, RaidCast } from "./queries";
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+// ---------------------------------------------------------------------------
+// The windows
+// ---------------------------------------------------------------------------
+
+export interface WindowGroups {
+  /** Those that killed someone, then those without enough raid cooldowns up; each in time order. */
+  first: DamageWindow[];
+  covered: DamageWindow[];
+  afterWipe: DamageWindow[];
+}
+
+export function windowGroups(windows: readonly DamageWindow[]): WindowGroups {
+  const before = windows.filter((w) => !w.after_wipe);
+  const killed = before.filter((w) => w.killed.length > 0);
+  const rest = before.filter((w) => w.killed.length === 0);
+  return {
+    first: [...killed, ...rest.filter((w) => w.state !== "covered")],
+    covered: rest.filter((w) => w.state === "covered"),
+    afterWipe: windows.filter((w) => w.after_wipe),
+  };
+}
+
+/** "Each Imbibe", or "Each damage window" where the boss has several kinds. */
+export function windowsTitle(windows: readonly DamageWindow[]): string {
+  const names = new Set(windows.map((w) => w.name));
+  return names.size === 1 ? `Each ${windows[0]!.name}` : "Each damage window";
+}
+
+/** The windows before the wipe without enough raid cooldowns up: the number on the tab. */
+export function uncoveredCount(
+  timeline: { windows: ReadonlyArray<{ t_ms: number; covered: boolean }>; cutoff_ms: number | null } | undefined,
+): number {
+  const cutoff = timeline?.cutoff_ms ?? Infinity;
+  return timeline?.windows.filter((w) => !w.covered && w.t_ms <= cutoff).length ?? 0;
+}
+
+// ---------------------------------------------------------------------------
+// Big hits
+// ---------------------------------------------------------------------------
+
+/** How many big hits are listed before the rest are folded. */
+export const BIG_HITS_SHOWN = 7;
+
+/** The biggest hits in time order, and the smaller ones. */
+export function bigHitGroups(hits: readonly BigHit[]): { shown: BigHit[]; folded: BigHit[] } {
+  const biggest = new Set([...hits].sort((a, b) => b.damage - a.damage).slice(0, BIG_HITS_SHOWN));
+  return { shown: hits.filter((h) => biggest.has(h)), folded: hits.filter((h) => !biggest.has(h)) };
+}
+
+/** The big hits as marks on the chart, biggest first. */
+export function peaksOf(hits: readonly BigHit[]): SlicePeak[] {
+  return [...hits].sort((a, b) => b.damage - a.damage).map((h) => ({ tMs: h.t_ms, label: h.label }));
+}
+
+// ---------------------------------------------------------------------------
+// The lanes
+// ---------------------------------------------------------------------------
+
+/** Said wherever a bar is drawn: a buff can stay after its cast ends, as Divine Hymn's healing bonus does. */
+export const BAR_IS_THE_BUFF = "The bar follows the buff in the log, which can outlast the cast.";
+
+function noteOf(cast: RaidCast, windowRef: string | null): LaneNote {
+  const own = windowRef === null ? undefined : cast.met.find((m) => m.ref === windowRef);
+  const met = cast.met.length ? cast.met.map((m) => capital(m.text)) : cast.note ? [capital(cast.note)] : [];
+  const joined = cast.shared_with.length
+    ? [
+        `${cast.shared_with.join(" and ")} cast it too. The log joins their buffs, so a window in the shared part counts for both.`,
+      ]
+    : [];
+  return {
+    text: own?.text ?? cast.note,
+    up: (own?.kind ?? cast.kind) === "up",
+    more: [...met, ...joined, ...(cast.end_ms === null ? [] : [BAR_IS_THE_BUFF])],
+  };
+}
+
+/** What each cast met, by its ref; on one window's page, what it was to that window where it was anything. */
+export function laneNotes(data: DamageTakenData | undefined, windowRef: string | null = null): Record<string, LaneNote> {
+  return Object.fromEntries((data?.casts ?? []).map((c) => [c.ref, noteOf(c, windowRef)]));
+}

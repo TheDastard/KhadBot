@@ -38,7 +38,8 @@ export function PullTabs({
   const { setFull } = useFocusActions();
   return (
     <div className="flex flex-wrap items-stretch justify-between gap-x-4 border-b border-line px-4 md:px-7">
-    <nav aria-label="Pull pages" data-pull-tabs="" className="flex h-10 max-w-full items-stretch gap-1 overflow-x-auto overflow-y-hidden">
+    {/* `relative`, so the numbers' words for screen readers scroll with their tabs and don't widen a narrow page. */}
+    <nav aria-label="Pull pages" data-pull-tabs="" className="relative flex h-10 max-w-full items-stretch gap-1 overflow-x-auto overflow-y-hidden">
       {PULL_TABS.map((tab) => {
         const path = pullTabPath(code, fight, tab.id);
         const on = tab.id === current;

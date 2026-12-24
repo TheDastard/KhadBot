@@ -6,7 +6,6 @@ import { MechanicsPage } from "./pages";
 import { PullProvider, type PullValue } from "./pull-context";
 
 vi.mock("./sections", () => ({
-  WindowsSection: () => null,
   CooldownsSection: () => null,
 }));
 vi.mock("@/components/mechanics/mechanics-list", () => ({ MechanicsList: () => <p>the mechanics</p> }));

@@ -32,6 +32,7 @@ export const STATUSES = {
   "coverage-none": { label: "None", tone: "mut", frame: "dashed" },
   // A damage window
   covered: { label: "Covered", tone: "ok", icon: "check" },
+  "came-after": { label: "Came after", tone: "mut" },
   missed: { label: "Missed", tone: "bad", icon: "cross" },
   // A death against the cutoff
   "before-cutoff": { label: "Before cutoff", tone: "bad" },

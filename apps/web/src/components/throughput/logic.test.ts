@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+
+import { answer, bigHit, pulse, R } from "./fixtures";
+import { BAR_IS_THE_BUFF, BIG_HITS_SHOWN, bigHitGroups, laneNotes, peaksOf, uncoveredCount, windowGroups, windowsTitle } from "./logic";
+
+const numbers = (ws: readonly { occurrence: number }[]) => ws.map((w) => w.occurrence);
+
+describe("the windows", () => {
+  it("puts one that killed first, then those without enough up, and folds the covered and what came after the wipe", () => {
+    const groups = windowGroups(answer.windows);
+    expect([numbers(groups.first), numbers(groups.covered), numbers(groups.afterWipe)]).toEqual([[3, 2], [1], [4]]);
+  });
+
+  it("is named for the one window a boss has", () => {
+    expect(windowsTitle(answer.windows)).toBe("Each Pulse");
+    expect(windowsTitle([pulse(1), pulse(2, { name: "Rage" })])).toBe("Each damage window");
+  });
+
+  it("counts those without enough up before the wipe for the tab", () => {
+    const windows = [{ t_ms: 1, covered: false }, { t_ms: 2, covered: true }, { t_ms: 9, covered: false }];
+    expect(uncoveredCount({ windows, cutoff_ms: 5 })).toBe(1);
+    expect(uncoveredCount({ windows, cutoff_ms: null })).toBe(2);
+    expect(uncoveredCount(undefined)).toBe(0);
+  });
+});
+
+describe("big hits", () => {
+  const hits = Array.from({ length: BIG_HITS_SHOWN + 2 }, (_, i) => bigHit(i * 10_000, i % 2 ? 100 + i : 50 + i));
+
+  it("lists the biggest in time order, folds the rest and marks them all, biggest first", () => {
+    const { shown, folded } = bigHitGroups(hits);
+    expect(shown).toHaveLength(BIG_HITS_SHOWN);
+    expect(folded.map((h) => h.damage)).toEqual([50, 52]);
+    expect(shown.map((h) => h.t_ms)).toEqual([...shown.map((h) => h.t_ms)].sort((a, b) => a - b));
+    expect(peaksOf(hits)[0]).toEqual({ tMs: 70_000, label: "at 70000" });
+  });
+});
+
+describe("laneNotes", () => {
+  it("gives each cast its words, all it met, whose buff it joined and what the bar is", () => {
+    const notes = laneNotes(answer);
+    expect(notes[`${R}:cd:1:1`]).toEqual({
+      text: "up for #1",
+      up: true,
+      more: ["Up for Pulse #1", "Bea cast it too. The log joins their buffs, so a window in the shared part counts for both.", BAR_IS_THE_BUFF],
+    });
+    expect(notes[`${R}:cd:1:2`]).toMatchObject({ text: "1.4 s into #2", up: false });
+    // No bar without an end, and a cast between windows is a fact with nothing added.
+    expect(notes[`${R}:cd:1:3`]).toEqual({ text: "between windows", up: false, more: ["Between windows"] });
+    expect(laneNotes(undefined)).toEqual({});
+  });
+
+  it("says on one window's page what a cast was to that window", () => {
+    expect(laneNotes(answer, `${R}:win:pulse:3`)[`${R}:cd:1:2`]!.text).toBe("ended 0.9 s before Pulse #3");
+    expect(laneNotes(answer, `${R}:win:pulse:1`)[`${R}:cd:1:2`]!.text).toBe("1.4 s into #2");
+  });
+});

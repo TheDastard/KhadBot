@@ -64,7 +64,9 @@ test("the saved layout changes nothing here, and the link opens these rows witho
   await slice(page).getByRole("link", { name: "Open in timeline" }).click();
   await expect(page.getByTestId("timeline-visit")).toContainText("Showing Survival, from Throughput.");
   await expect(page.locator("[data-label-channel]").first()).toBeVisible();
-  expect(await channels(page, "data-label-channel")).toEqual(expect.arrayContaining(rows));
+  // The timeline has no lanes per healer while it knows no healer: the same casts are in Raid defensives.
+  const shown = rows.map((id) => (id === "healer-cooldowns" ? "raid-defensives" : id));
+  expect(await channels(page, "data-label-channel")).toEqual(expect.arrayContaining(shown));
   expect(await page.evaluate(() => window.localStorage.getItem("khadbot-timeline-channels"))).toBe(own);
 });
 
