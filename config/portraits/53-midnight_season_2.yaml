@@ -3,21 +3,23 @@
 #   name        the image's file name
 #   npc_ids     the NPCs (WCL game IDs) drawn with it; empty: seen in the journal, not in a log yet
 #   display_id  the look's CreatureDisplayInfo ID, from the Dungeon Journal's tables
+#   radius      its size, in yards: the selection circle the game draws under it (its model's OverrideSelectionRadius in
+#               CreatureModelData); left out when the client sets none
 #   icon_file   for a display that is only effects: the icon the game shows instead (its PortraitTextureFileDataID)
 #
 # Everything else overrides the shared camera and light (DEFAULTS in scripts/data/arena_capture/portraits.py).
 creatures:
   # -- Nek'zali the Soulcoiler ---------------------------------------------------------------
   # his mask is tall and the camera sits on the jaw
-  - {name: nekzali, npc_ids: [259927], display_id: 142077, zoom: 1.5, shift: [0.05, 0.3]}
+  - {name: nekzali, npc_ids: [259927], display_id: 142077, radius: 1.3, zoom: 1.5, shift: [0.05, 0.3]}
   - {name: restless_amani, npc_ids: [261509], display_id: 143089, zoom: 0.8}
   - {name: latent_cultist, npc_ids: [], display_id: 143999, shift: [0.1, 0]}
-  - {name: echo_of_jawae, npc_ids: [263050], display_id: 143697, zoom: 0.9}
+  - {name: echo_of_jawae, npc_ids: [263050], display_id: 143697, radius: 1.5, zoom: 0.9}
   - {name: drowned_echo, npc_ids: [268204], display_id: 143588, shift: [0, 0.05]}
 
   # -- Entombed Sentinels --------------------------------------------------------------------
-  - {name: blood_of_ulatek, npc_ids: [258558], display_id: 143436, zoom: 1.25}
-  - {name: breath_of_ulatek, npc_ids: [258557], display_id: 143437, zoom: 1.25}
+  - {name: blood_of_ulatek, npc_ids: [258558], display_id: 143436, radius: 3.35, zoom: 1.25}
+  - {name: breath_of_ulatek, npc_ids: [258557], display_id: 143437, radius: 3.35, zoom: 1.25}
   - {name: venom_coagulation, npc_ids: [260766], display_id: 116611, zoom: 1.2}
 
   # -- The Lost Explorers --------------------------------------------------------------------
@@ -30,34 +32,34 @@ creatures:
 
   # -- Vashnik the Malignant -----------------------------------------------------------------
   # 266403 is his appearance in the Entombed Sentinels fight
-  - {name: vashnik, npc_ids: [259181, 266403], display_id: 141675}
+  - {name: vashnik, npc_ids: [259181, 266403], display_id: 141675, radius: 1.5}
   - {name: clotting_venom, npc_ids: [], display_id: 60284, zoom: 1.2}
   - {name: burning_venom, npc_ids: [260905], display_id: 55846, zoom: 1.2}
   - {name: shrouded_venom, npc_ids: [260895], display_id: 94300, zoom: 1.2}
   - {name: malignant_totem, npc_ids: [269430], display_id: 146425, zoom: 0.8, shift: [0, -0.2]}
 
   # -- Sszorak -------------------------------------------------------------------------------
-  - {name: sszorak, npc_ids: [257347], display_id: 142788, zoom: 1.15}
+  - {name: sszorak, npc_ids: [257347], display_id: 142788, radius: 2.1, zoom: 1.15}
 
   # -- The Twin Fangs ------------------------------------------------------------------------
-  - {name: ithraz, npc_ids: [257368], display_id: 141309}
-  - {name: vexhul, npc_ids: [257361], display_id: 140993}
-  - {name: spawn_of_vexhul, npc_ids: [264023], display_id: 143971}
-  - {name: broodling_of_ithraz, npc_ids: [270898], display_id: 146494}
+  - {name: ithraz, npc_ids: [257368], display_id: 141309, radius: 6.5}
+  - {name: vexhul, npc_ids: [257361], display_id: 140993, radius: 6.5}
+  - {name: spawn_of_vexhul, npc_ids: [264023], display_id: 143971, radius: 6}
+  - {name: broodling_of_ithraz, npc_ids: [270898], display_id: 146494, radius: 6}
   - {name: barbed_bulwark, npc_ids: [], display_id: 146937, icon_file: 1392546}
 
   # -- The Coiled Altar ----------------------------------------------------------------------
-  - {name: hex_lord_malacrass, npc_ids: [259854], display_id: 142140}
-  - {name: zuljan, npc_ids: [257911], display_id: 142472}
-  - {name: manifestation_of_dread, npc_ids: [261218], display_id: 90429}
-  - {name: spiteful_soulcoiler, npc_ids: [261521], display_id: 146558}
+  - {name: hex_lord_malacrass, npc_ids: [259854], display_id: 142140, radius: 1.6}
+  - {name: zuljan, npc_ids: [257911], display_id: 142472, radius: 2.5}
+  - {name: manifestation_of_dread, npc_ids: [261218], display_id: 90429, radius: 2}
+  - {name: spiteful_soulcoiler, npc_ids: [261521], display_id: 146558, radius: 1.8}
   - {name: fragment_of_malacrass, npc_ids: [], display_id: 147046, zoom: 2.2}
   - {name: soul_fragment, npc_ids: [], display_id: 100554, zoom: 2.2}
   - {name: virulent_cyst, npc_ids: [], display_id: 33008}
 
   # -- Ula'tek -------------------------------------------------------------------------------
-  - {name: ulatek, npc_ids: [257758], display_id: 140369}
-  - {name: gore_rattle, npc_ids: [259555, 267418], display_id: 141466, zoom: 0.9, shift: [0.05, 0.15]}
+  - {name: ulatek, npc_ids: [257758], display_id: 140369, radius: 28}
+  - {name: gore_rattle, npc_ids: [259555, 267418], display_id: 141466, radius: 27, zoom: 0.9, shift: [0.05, 0.15]}
   - {name: blightscale_viper, npc_ids: [261915], display_id: 142993, zoom: 0.85, shift: [0, 0.15]}
   - {name: blightscale_rawling, npc_ids: [261874], display_id: 145471, zoom: 1.12}
   - {name: doomscale_warden, npc_ids: [264045], display_id: 143901}
@@ -68,19 +70,19 @@ creatures:
   - {name: slithering_clutch, npc_ids: [], display_id: 146650, zoom: 1.2}
   # eggs: no portrait camera, so the whole model
   - {name: blightscale_spawn, npc_ids: [], display_id: 144566, zoom: 0.95}
-  - {name: blightscale_clutch, npc_ids: [], display_id: 143812, zoom: 0.65}
+  - {name: blightscale_clutch, npc_ids: [], display_id: 143812, radius: 2, zoom: 0.65}
   - {name: doomscale_egg, npc_ids: [], display_id: 145392}
 
   # -- Kith'ix -------------------------------------------------------------------------------
-  - {name: kithix, npc_ids: [267861], display_id: 145178}
-  - {name: venomous_hulk, npc_ids: [268190], display_id: 90723, zoom: 1.15}
-  - {name: voidweaver, npc_ids: [268192], display_id: 92755}
+  - {name: kithix, npc_ids: [267861], display_id: 145178, radius: 8.5}
+  - {name: venomous_hulk, npc_ids: [268190], display_id: 90723, radius: 6.5, zoom: 1.15}
+  - {name: voidweaver, npc_ids: [268192], display_id: 92755, radius: 1.3}
   - {name: mindstinger, npc_ids: [269351], display_id: 91809}
   - {name: bomber_beetle, npc_ids: [], display_id: 92904}
   - {name: lady_liadrin, npc_ids: [], display_id: 136435}
 
   # -- Nymrissa Wavecaller -------------------------------------------------------------------
-  - {name: nymrissa_wavecaller, npc_ids: [252959], display_id: 137687}
+  - {name: nymrissa_wavecaller, npc_ids: [252959], display_id: 137687, radius: 4}
   - {name: bubblefin_shorerunner, npc_ids: [253032], display_id: 139267, zoom: 1.5}
   - {name: bubblefin_berserker, npc_ids: [253180], display_id: 86462}
   - {name: bubblefin_frostscale, npc_ids: [257892], display_id: 117058, zoom: 1.5}

@@ -4,7 +4,9 @@ Round pictures of bosses and minions for the replay's markers, rendered from the
 model's own portrait camera, the one the game draws unit portraits and the Dungeon Journal's minions with. Every
 picture has a recipe in `config/portraits/<season>.yaml`, so anyone can render it again and change one thing.
 
-The replay draws them by NPC game ID (`GET /v1/art/npcs`), on a near-black disc: 44 px across for a boss, 28 for an add.
+The replay draws them by NPC game ID (`GET /v1/art/npcs`), on a near-black disc as wide as the
+creature is on the floor, within limits: 44 to 80 px across for a boss, 28 to 40 for an add, the upper limit growing with
+the zoom.
 An NPC without one keeps a plain marker.
 
 The images are Blizzard's art on the terms in [game-art.md](game-art.md#game-client-data-and-blizzards-terms) and never enter this repository.
@@ -55,12 +57,14 @@ Change the shared look only for every portrait at once, and render them all agai
    display ID (`CreatureDisplayInfoID`, `IconCreatureDisplayInfoID`). `scripts/data/dump_journal.py` downloads both.
 2. Find its NPC IDs in the actors of an ingested pull. One name can have several IDs, and the log's name can differ
    from the journal's (Vashnik, Vashnik the Malignant), so check the match. Leave `npc_ids` empty while no log has it.
-3. Add `name`, `npc_ids` and `display_id`, render it with `--only`, and look at the sheet.
-4. A model without a portrait camera (eggs, totems, props) is drawn whole, from the front and slightly above; set
+3. Add `radius` when the client gives the creature a size: `OverrideSelectionRadius`, in yards, of its model in
+   `CreatureModelData` (`ModelID` in `CreatureDisplayInfo`). Zero means none; leave it out.
+4. Add `name`, `npc_ids` and `display_id`, render it with `--only`, and look at the sheet.
+5. A model without a portrait camera (eggs, totems, props) is drawn whole, from the front and slightly above; set
    `zoom` for its size.
-5. "nothing loaded" means the display has no model, only effects: set `icon_file` to its `PortraitTextureFileDataID` in
+6. "nothing loaded" means the display has no model, only effects: set `icon_file` to its `PortraitTextureFileDataID` in
    `CreatureDisplayInfo`, the icon the game shows instead.
-6. Compare the skin with the creature in game or with Blizzard's own render of that display ID; a wrong skin usually
+7. Compare the skin with the creature in game or with Blizzard's own render of that display ID; a wrong skin usually
    means a wrong display ID.
 
 ## Overrides

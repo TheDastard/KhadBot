@@ -344,8 +344,8 @@ def _npc_client(tmp_path: Path, index: object) -> TestClient:
     """Three portraits, two with an image, over a store holding all three and one of nobody's."""
     portraits = Portraits(
         by_display={
-            20: Portrait("s", "twins", (7, 5), WEBP_HASH),
-            21: Portrait("s", "other", (6,), WEBP_HASH),
+            20: Portrait("s", "twins", (7, 5), WEBP_HASH, 8.5),
+            21: Portrait("s", "other", (6,), WEBP_HASH, 2),
             22: Portrait("s", "draft", (8,), None),
         }
     )
@@ -361,7 +361,11 @@ def test_uploaded_portraits_are_listed_by_npc_and_served(tmp_path):
     listing = client.get("/v1/art/npcs")
     assert listing.headers["cache-control"] == "public, max-age=3600"
     url = f"/v1/art/npcs/20.webp?v={WEBP_HASH[:16]}"
-    assert listing.json() == {"attribution": ATTRIBUTION, "portraits": {"5": url, "7": url}}
+    assert listing.json() == {
+        "attribution": ATTRIBUTION,
+        "portraits": {"5": url, "7": url},
+        "radii": {"5": 8.5, "7": 8.5},
+    }
     response = client.get(url)
     assert response.content == b"webp" and response.headers["content-type"] == "image/webp"
     assert response.headers["cache-control"] == "public, max-age=31536000, immutable"

@@ -75,7 +75,7 @@ def load(season: str) -> PortraitFile:
 
 def job_item(recipe: Recipe, defaults: Mapping[str, Any] = DEFAULTS) -> dict[str, Any]:
     """What ``capture.js`` draws for a recipe: the shared settings with the recipe's own on top."""
-    own = recipe.model_dump(exclude_none=True, exclude={"npc_ids", "display_id"})
+    own = recipe.model_dump(exclude_none=True, exclude={"npc_ids", "display_id", "radius"})
     light = {**defaults["light"], **own.pop("light", {})}
     return {**defaults, **own, "display": recipe.display_id, "light": light}
 

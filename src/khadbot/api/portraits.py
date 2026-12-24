@@ -6,8 +6,8 @@ minions with the recipe its picture is rendered from (``docs/npc-portraits.md``)
 A file holds:
 
 - ``creatures``: one recipe per look: its ``name`` (the image's file name), the ``npc_ids`` (WCL game IDs) drawn with it,
-  the ``display_id`` it is rendered from, and what it overrides of the shared camera and light. The API reads only the
-  first three; ``scripts/data/arena_capture/portraits.py`` renders from the rest;
+  the ``display_id`` it is rendered from, its ``radius`` in yards when the client sets one, and what it overrides of
+  the shared camera and light. The API reads only the first four; ``scripts/data/arena_capture/portraits.py`` renders from the rest;
 - ``images``: name -> the SHA-256 of its finished image, which lies outside this repository (``KhadBot-Art``); written
   by that script's ``publish``;
 - ``product``: the game install that has the creatures.
@@ -60,6 +60,7 @@ class Recipe(_Strict):
     name: Annotated[str, Field(pattern=r"^[a-z0-9_]{1,64}$")]
     npc_ids: list[_Id]
     display_id: _Id
+    radius: Annotated[float, Field(gt=0)] | None = None
     icon_file: _Id | None = None
     zoom: Annotated[float, Field(gt=0)] | None = None
     shift: Annotated[list[float], Field(min_length=2, max_length=2)] | None = None
@@ -91,12 +92,16 @@ class PortraitFile(_Strict):
 
 @dataclass(frozen=True)
 class Portrait:
-    """One finished portrait: where its image lies in the art repository, the NPCs it is drawn for, and its hash."""
+    """
+    One finished portrait: where its image lies in the art repository, the NPCs it is drawn for, its hash, and the
+    creature's radius in yards, if the client sets one.
+    """
 
     season: str
     name: str
     npc_ids: tuple[int, ...]
     image: str | None
+    radius: float | None = None
 
 
 @dataclass(frozen=True)
@@ -146,7 +151,7 @@ def load_portraits(folder: Path | str = DEFAULT_PORTRAITS_DIR) -> Portraits:
         for c in file.creatures:
             npcs += c.npc_ids
             displays.append(c.display_id)
-            found[c.display_id] = Portrait(path.stem, c.name, tuple(c.npc_ids), file.images.get(c.name))
+            found[c.display_id] = Portrait(path.stem, c.name, tuple(c.npc_ids), file.images.get(c.name), c.radius)
     try:
         _once("NPC", npcs)
         _once("display", displays)

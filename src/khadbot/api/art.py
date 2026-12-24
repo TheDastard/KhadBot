@@ -246,7 +246,12 @@ class ArtService:
             for display, version in stored.items()
             for npc in self.portraits.by_display[display].npc_ids
         }
-        return NpcPortraitList(attribution=ATTRIBUTION, portraits=dict(sorted(portraits.items())))
+        radii = {
+            npc: p.radius for p in map(self.portraits.by_display.__getitem__, stored) if p.radius for npc in p.npc_ids
+        }
+        return NpcPortraitList(
+            attribution=ATTRIBUTION, portraits=dict(sorted(portraits.items())), radii=dict(sorted(radii.items()))
+        )
 
     def npc_webp(self, filename: str) -> bytes | None:
         """The stored image for ``<display_id>.webp``: None for one that isn't stored now. Blocking."""

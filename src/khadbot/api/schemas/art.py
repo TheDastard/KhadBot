@@ -97,3 +97,8 @@ class NpcPortraitList(BaseModel):
         description="Path on this API's own origin of each NPC's portrait (a 256 by 256 WebP with a transparent "
         "background), ending in `?v=` and a hash of the image, by the NPC's game ID. NPCs that look the same share one."
     )
+    radii: dict[int, float] = Field(
+        default_factory=dict,
+        description="Radius in yards of the circle the game draws under each listed NPC, by the NPC's game ID. An NPC "
+        "the game client sets none for is left out.",
+    )

@@ -4,25 +4,25 @@ creatures:
   # -- Azhemoth ------------------------------------------------------------------------------
   - {name: azhemoth, npc_ids: [271466], display_id: 144594, zoom: 1.5}
   - {name: unbound_azerite, npc_ids: [271787], display_id: 143126, zoom: 1.2}
-  - {name: azerite_shardling, npc_ids: [273091], display_id: 83052}
+  - {name: azerite_shardling, npc_ids: [273091], display_id: 83052, radius: 2.8}
   - {name: explosive_geode, npc_ids: [278941], display_id: 143251}
 
   # -- Keth'rezar, Oblivion's Grasp ----------------------------------------------------------
   # near-black blue all over: lost on a dark disc in the shared light
-  - {name: kethrezar, npc_ids: [266276], display_id: 147708, zoom: 1.15, light: {ambient: [0.75, 0.75, 0.85], diffuse: [1.6, 1.5, 1.4]}}
+  - {name: kethrezar, npc_ids: [266276], display_id: 147708, radius: 12.5, zoom: 1.15, light: {ambient: [0.75, 0.75, 0.85], diffuse: [1.6, 1.5, 1.4]}}
 
   # -- Forgewatcher Eccutus ------------------------------------------------------------------
   # the camera looks at his belt
-  - {name: forgewatcher_eccutus, npc_ids: [266404], display_id: 147749, zoom: 0.5, shift: [0, 1.75]}
+  - {name: forgewatcher_eccutus, npc_ids: [266404], display_id: 147749, radius: 4.5, zoom: 0.5, shift: [0, 1.75]}
 
   # -- Vixilath ------------------------------------------------------------------------------
-  - {name: vixilath, npc_ids: [266400], display_id: 145383}
+  - {name: vixilath, npc_ids: [266400], display_id: 145383, radius: 7.1}
   - {name: winged_horror, npc_ids: [270849, 276341], display_id: 136552}
-  - {name: voidbound_burrower, npc_ids: [270850, 276338], display_id: 125923}
-  - {name: the_oracle_vixilath, npc_ids: [278709], display_id: 149472}
+  - {name: voidbound_burrower, npc_ids: [270850, 276338], display_id: 125923, radius: 4.35}
+  - {name: the_oracle_vixilath, npc_ids: [278709], display_id: 149472, radius: 15}
 
   # -- Gemellus Prime ------------------------------------------------------------------------
-  - {name: gemellus_prime, npc_ids: [266913], display_id: 147714, zoom: 1.2}
+  - {name: gemellus_prime, npc_ids: [266913], display_id: 147714, radius: 5.5, zoom: 1.2}
   - {name: gemellus, npc_ids: [275579], display_id: 130546}
   - {name: gemellus_minoris, npc_ids: [275580], display_id: 130542}
   - {name: mercurial_gemellus, npc_ids: [278186], display_id: 131404}
@@ -40,16 +40,16 @@ creatures:
 
   # -- Echo of Archaedas ---------------------------------------------------------------------
   # a see-through hologram, dark in the shared light
-  - {name: echo_of_archaedas, npc_ids: [272770], display_id: 146141, light: {ambient: [1.6, 1.6, 1.7], diffuse: [3.0, 2.9, 2.8]}}
-  - {name: worldcore_warder, npc_ids: [275377], display_id: 148453}
-  - {name: containment_apparatus, npc_ids: [276012], display_id: 148782, zoom: 0.5}
+  - {name: echo_of_archaedas, npc_ids: [272770], display_id: 146141, radius: 5, light: {ambient: [1.6, 1.6, 1.7], diffuse: [3.0, 2.9, 2.8]}}
+  - {name: worldcore_warder, npc_ids: [275377], display_id: 148453, radius: 2.5}
+  - {name: containment_apparatus, npc_ids: [276012], display_id: 148782, radius: 2, zoom: 0.5}
   - {name: holographic_guardian, npc_ids: [275381], display_id: 148464}
   - {name: corrupted_custodian, npc_ids: [279109], display_id: 149699}
 
   # -- Xal'atath -----------------------------------------------------------------------------
-  - {name: xalatath, npc_ids: [], display_id: 147740}
+  - {name: xalatath, npc_ids: [], display_id: 147740, radius: 3}
   - {name: alleria_windrunner, npc_ids: [], display_id: 118072}
-  - {name: dark_recollections, npc_ids: [], display_id: 148447, icon_file: 8592988}
+  - {name: dark_recollections, npc_ids: [], display_id: 148447, radius: 3, icon_file: 8592988}
 
   # -- Noctinaxx -----------------------------------------------------------------------------
   - {name: noctinaxx, npc_ids: [265255], display_id: 145583, zoom: 1.4}

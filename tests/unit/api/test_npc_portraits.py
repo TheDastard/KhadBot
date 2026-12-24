@@ -26,10 +26,11 @@ def test_the_shipped_portraits_load():
 
 
 def test_portraits_are_keyed_by_display_with_their_image(tmp_path):
-    _season(tmp_path, "s1", A + ", {name: b, npc_ids: [], display_id: 3}", f"images: {{a: {'ab' * 32}}}\n")
+    _season(tmp_path, "s1", A + ", {name: b, npc_ids: [], display_id: 3, radius: 6.5}", f"images: {{a: {'ab' * 32}}}\n")
     found = load_portraits(tmp_path).by_display
     assert (found[2].season, found[2].name, found[2].npc_ids, found[2].image) == ("s1", "a", (1,), "ab" * 32)
-    assert found[3].image is None
+    assert found[2].radius is None
+    assert (found[3].image, found[3].radius) == (None, 6.5)
     assert load_portraits(tmp_path / "missing").by_display == {}
 
 

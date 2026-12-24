@@ -2631,6 +2631,13 @@ export interface components {
             portraits: {
                 [key: string]: string;
             };
+            /**
+             * Radii
+             * @description Radius in yards of the circle the game draws under each listed NPC, by the NPC's game ID. An NPC the game client sets none for is left out.
+             */
+            radii?: {
+                [key: string]: number;
+            };
         };
         /** PhaseMarker */
         PhaseMarker: {
