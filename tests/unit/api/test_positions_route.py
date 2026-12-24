@@ -10,9 +10,10 @@ from __future__ import annotations
 import polars as pl
 from helpers.api.datasets import MULTI_GROUP_REPORT, build_synth
 
-from khadbot.api.positions import TRACK_THIN_MS, _debuffs, _tracks, npc_deaths, number_npcs, numbered_npcs, thin_track
+from khadbot.api.positions import TRACK_THIN_MS, _debuffs, _tracks, npc_deaths, thin_track
 from khadbot.api.schemas import PullPositions
 from khadbot.encounter.analysis.positions import to_world
+from khadbot.encounter.analysis.units import number_npcs, numbered_npcs
 from khadbot.encounter.config_files import load_encounter_view
 from khadbot.encounter.spec_roles import Spec, SpecRoles
 from khadbot.encounter.store import EVENT_SCHEMA, POSITION_SCHEMA

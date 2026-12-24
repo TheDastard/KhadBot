@@ -24,7 +24,7 @@ encounter file, and never calls WCL.
   ``death`` rows that target it, which come from the Threat data (normalize keeps NPC deaths there; the friendly
   Deaths data has players only). WCL numbers instances only when several NPCs share an actor, so an instance of
   null and of 1 name the same unit here. Some rows of one NPC carry the number and others don't, so an NPC with
-  numbered rows has its unnumbered ones read as instance 1 (``number_npcs``): one unit, one track. The event rows
+  numbered rows has its unnumbered ones read as instance 1 (``analysis.units``): one unit, one track. The event rows
   are in the ETag already.
 """
 
@@ -48,6 +48,7 @@ from khadbot.api.schemas import (
 )
 from khadbot.api.views import ApiContext, ApiError
 from khadbot.encounter.analysis.positions import to_world
+from khadbot.encounter.analysis.units import first_instance, number_npcs, numbered_npcs
 from khadbot.encounter.config_files import EncounterFile, encfile_hash, load_encounter_view
 from khadbot.encounter.models import Actor, PlayerBuild, Pull
 from khadbot.encounter.spec_roles import SpecRoles
@@ -84,20 +85,6 @@ def _world_yards(x: int, y: int) -> tuple[float, float]:
     """A sample's world position rounded to one decimal; ``+ 0.0`` turns a negative zero into zero."""
     wx, wy = to_world(x, y)
     return round(wx, 1) + 0.0, round(wy, 1) + 0.0
-
-
-def numbered_npcs(positions: pl.DataFrame, npcs: set[int]) -> list[int]:
-    """The NPC actors with an instance number on at least one sample."""
-    rows = positions.filter(pl.col("actor_id").is_in(list(npcs)) & pl.col("instance").is_not_null())
-    return rows["actor_id"].unique().sort().to_list()
-
-
-def number_npcs(rows: pl.DataFrame, numbered: list[int], actor: str, instance: str) -> pl.DataFrame:
-    """``rows`` with a missing instance read as 1 for the ``numbered`` NPCs, so a unit's rows share one key."""
-    missing = pl.col(actor).is_in(numbered) & pl.col(instance).is_null()
-    return rows.with_columns(
-        pl.when(missing).then(1).otherwise(pl.col(instance)).cast(rows.schema[instance]).alias(instance)
-    )
 
 
 def _tracks(positions: pl.DataFrame, kinds: dict[int, str]) -> tuple[list[PositionTrack], list[int]]:
@@ -163,11 +150,6 @@ def _health(events: pl.DataFrame, units: set[Unit]) -> list[HealthSeries]:
 # ---------------------------------------------------------------------------
 
 
-def _first_instance(instance: int | None) -> int:
-    """WCL leaves out the instance of an NPC that has its actor to itself; null and 1 are the same unit."""
-    return 1 if instance is None else instance
-
-
 def npc_deaths(events: pl.DataFrame, npcs: set[int]) -> dict[tuple[int, int], list[int]]:
     """Each NPC unit's death times (keyed by actor and instance, null read as 1), ascending and distinct."""
     if not npcs:
@@ -177,7 +159,7 @@ def npc_deaths(events: pl.DataFrame, npcs: set[int]) -> dict[tuple[int, int], li
     )
     out: dict[tuple[int, int], list[int]] = {}
     for t, actor, instance in rows.select("t_ms", "target_id", "target_instance").iter_rows():
-        times = out.setdefault((actor, _first_instance(instance)), [])
+        times = out.setdefault((actor, first_instance(instance)), [])
         if not times or t != times[-1]:
             times.append(t)
     return out
@@ -293,7 +275,7 @@ def build_positions(
                 role=roles.role(spec_of.get(i)) if roles is not None and kinds[i] == "player" else None,
                 boss=known[i].kind == "boss",
                 game_id=known[i].game_id if kinds[i] == "npc" else None,
-                death_ms=deaths.get((i, _first_instance(inst)), []) if kinds[i] == "npc" else [],
+                death_ms=deaths.get((i, first_instance(inst)), []) if kinds[i] == "npc" else [],
             )
             for i, inst in sorted(units, key=lambda u: (u[0], -1 if u[1] is None else u[1]))
         ],
