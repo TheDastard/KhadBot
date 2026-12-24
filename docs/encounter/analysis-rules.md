@@ -65,7 +65,7 @@ player health is read and what ended a pull. What raid cooldowns met is in [dama
   window per difficulty, and an aura in one burn window per difficulty. Aura IDs are not ability IDs: they don't
   filter enemy casts or count as registered damage. An empty list, empty `aura_ids` and unset `npc_game_id` and `phases` are left out of
   `encfile_hash`. Cooldown availability reads them (below).
-- **Unknown keys are errors** (`extra="forbid"`), so typos fail at load.
+- **Unknown keys are errors** (`extra="forbid"`), so typos fail at load. `replay`: [replay-fields.md](replay-fields.md).
 - **Phase triggers** are `pull`, `boss_cast`, `boss_aura_applied`, `npc_aura_applied`, `boss_hp_below`, `time`
   and `wcl_phase`. `boss_hp_below` reads the boss's health on the raid's hits on it (damage taken by NPCs), so it
   matches nothing on a pull fetched before that spec.
