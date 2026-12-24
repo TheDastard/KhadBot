@@ -290,6 +290,7 @@ blow, if that blow with its overkill was 40% of full health. What it did (`CAUSE
 - **Shown, never deciding:** personals with a short cooldown, those used in the last 10 s and ready again, those only a
   proc could have readied, and externals, which are counted and their holders never named.
 - **With no encounter file** no failure or window is known, so only Survivable, To check and No clear answer appear.
+- **In a list**, deaths to one killer within 1.5 s (`fold_ms`) are one row. The verdicts stay each death's own.
 - **Groups** are `pull_cause`'s: before, in or after the collapse. A death after the pull was decided (the collapse's
   last death, or half the raid dead if later; the call on a called wipe) keeps its checks and gets no word.
 - **How often it is right:** of 48 deaths set aside and read without its answers, 39 agree; on Avoidable, 15 of 15.

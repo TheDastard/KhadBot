@@ -533,6 +533,7 @@ def events_page(
     t_to_ms: int,
     *,
     actor: str | None = None,
+    target: str | None = None,
     ability_id: int | None = None,
     types: list[str] | None = None,
 ) -> EventsPage:
@@ -542,6 +543,8 @@ def events_page(
     if actor:
         actor_id = find_actor(r, actor)
         frame = frame.filter((pl.col("source_id") == actor_id) | (pl.col("target_id") == actor_id))
+    if target:
+        frame = frame.filter(pl.col("target_id") == find_actor(r, target))
     if ability_id is not None:
         frame = frame.filter(pl.col("ability_id") == ability_id)
     note = None

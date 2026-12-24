@@ -143,6 +143,9 @@ class DeathLimits:
     told_share: Annotated[
         float, Field(description="Shares below this are served but not told in a sentence, 0 to 1")
     ] = 0.10
+    fold_ms: Annotated[
+        int, Field(description="Deaths to one killer this close together are one row in a list of the pull's deaths")
+    ] = 1_500
 
 
 DEFAULT_LIMITS = CauseLimits()

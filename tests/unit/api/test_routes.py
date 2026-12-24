@@ -446,6 +446,10 @@ def test_events_filters(dataset, client):
     assert by_actor["rows"] and all(death.name in (row.get("source"), row.get("target")) for row in by_actor["rows"])
     by_id = client.get(base + f"&actor={death.actor_id}").json()
     assert by_id["total"] == by_actor["total"]
+    by_target = client.get(base + f"&target={death.actor_id}").json()
+    assert by_target["rows"] and {row.get("target") for row in by_target["rows"]} == {death.name}
+    assert by_target["total"] <= by_actor["total"]
+    assert_error(client.get(base + "&target=Nobody%20Here"), 400, "unknown_actor")
     if death.top_hits and death.top_hits[0].ability_id is not None:
         ability = death.top_hits[0].ability_id
         by_ability = client.get(base + f"&ability_id={ability}").json()

@@ -1809,6 +1809,12 @@ export interface components {
              */
             bar_ms: number;
             /**
+             * Fold Ms
+             * @description Deaths to one killer this close together are one row in a list of the pull's deaths
+             * @default 1500
+             */
+            fold_ms: number;
+            /**
              * Late Ms
              * @description A failure logged this soon after the death still belongs to it
              * @default 100
@@ -6434,6 +6440,8 @@ export interface operations {
                 t_to_ms: number;
                 /** @description Actor name or ID, as source or target */
                 actor?: string | null;
+                /** @description Actor name or ID, as target only */
+                target?: string | null;
                 ability_id?: number | null;
                 /** @description Event types to keep (repeat the parameter) */
                 types?: string[] | null;

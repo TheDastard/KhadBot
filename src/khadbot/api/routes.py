@@ -260,13 +260,14 @@ def get_events(
     t_from_ms: Annotated[int, Query(description="Window start, fight-relative ms (inclusive)")],
     t_to_ms: Annotated[int, Query(description="Window end, fight-relative ms (inclusive); at most 30 s after start")],
     actor: Annotated[str | None, Query(description="Actor name or ID, as source or target")] = None,
+    target: Annotated[str | None, Query(description="Actor name or ID, as target only")] = None,
     ability_id: int | None = None,
     types: Annotated[list[str] | None, Query(description="Event types to keep (repeat the parameter)")] = None,
 ) -> EventsPage:
     """Event rows in a window of at most 30 s, exactly as their ``event`` refs resolve, capped at 200 rows."""
     with ctx.lock:
         r = ctx.records(code, fight)
-        return events_page(r, t_from_ms, t_to_ms, actor=actor, ability_id=ability_id, types=types)
+        return events_page(r, t_from_ms, t_to_ms, actor=actor, target=target, ability_id=ability_id, types=types)
 
 
 @router.get(

@@ -1667,6 +1667,12 @@
             "title": "Bar Ms",
             "type": "integer"
           },
+          "fold_ms": {
+            "default": 1500,
+            "description": "Deaths to one killer this close together are one row in a list of the pull's deaths",
+            "title": "Fold Ms",
+            "type": "integer"
+          },
           "late_ms": {
             "default": 100,
             "description": "A failure logged this soon after the death still belongs to it",
@@ -10526,6 +10532,24 @@
               ],
               "description": "Actor name or ID, as source or target",
               "title": "Actor"
+            }
+          },
+          {
+            "description": "Actor name or ID, as target only",
+            "in": "query",
+            "name": "target",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Actor name or ID, as target only",
+              "title": "Target"
             }
           },
           {
