@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { answer, bigHit, pulse, R } from "./fixtures";
-import { BAR_IS_THE_BUFF, BIG_HITS_SHOWN, bigHitGroups, laneNotes, peaksOf, uncoveredCount, windowGroups, windowsTitle } from "./logic";
+import { BAR_IS_THE_BUFF, BIG_HITS_SHOWN, bigHitGroups, laneNotes, lowest, peaksOf, sameWindowPull, uncoveredCount, windowGroups, windowsTitle } from "./logic";
 
 const numbers = (ws: readonly { occurrence: number }[]) => ws.map((w) => w.occurrence);
 
@@ -53,5 +53,22 @@ describe("laneNotes", () => {
   it("says on one window's page what a cast was to that window", () => {
     expect(laneNotes(answer, `${R}:win:pulse:3`)[`${R}:cd:1:2`]!.text).toBe("ended 0.9 s before Pulse #3");
     expect(laneNotes(answer, `${R}:win:pulse:1`)[`${R}:cd:1:2`]!.text).toBe("1.4 s into #2");
+  });
+});
+
+describe("one window's page", () => {
+  it("lists the lowest five read in the second, and nobody dead before it or not read in it", () => {
+    const p = (n: number, over = {}) => ({ actor_id: n, name: `P${n}`, pct: n, t_ms: 1_500, ref: null, dead: false, ...over });
+    const players = [p(0, { dead: true, t_ms: null }), p(1, { dead: true }), p(2), p(3, { t_ms: 400 }), p(4), p(5), p(6), p(7), p(8, { pct: null })];
+    const lows = { kind: "lows" as const, pull_key: "A:1", t_from_ms: 1_000, t_to_ms: 2_000, players };
+    expect(lowest(lows).map((x) => x.actor_id)).toEqual([1, 2, 4, 5, 6]);
+    expect(lowest(undefined)).toEqual([]);
+  });
+
+  it("compares with the kill, else the best wipe, never with itself", () => {
+    const pull = (fight: number, outcome: string, boss_pct: number) => ({ fight, outcome, boss_pct, cause: null });
+    const night = [pull(1, "wipe", 60), pull(2, "wipe", 20), pull(3, "kill", 0)] as unknown as Parameters<typeof sameWindowPull>[0];
+    expect([1, 2, 3].map((f) => sameWindowPull(night, f)?.fight)).toEqual([3, 3, 2]);
+    expect(sameWindowPull(night.slice(0, 2), 2)).toBeNull();
   });
 });

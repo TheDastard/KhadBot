@@ -2,7 +2,8 @@
 //
 // The addresses of a pull's pages: /r/{code}/p/{fight} is Summary, and each other tab adds its segment
 // (/r/{code}/p/{fight}/deaths). A tab whose rows get pages of their own takes one more segment, the page's subject
-// (/mechanics/{mechanic_id}, /deaths/{n}). Pure: the components that follow these addresses are in
+// (/mechanics/{mechanic_id}, /deaths/{n}), and one of Throughput's says what it is about first
+// (/throughput/windows/{window_id}/{n}). Pure: the components that follow these addresses are in
 // components/pull/ (tabs.tsx, rail.tsx, tab-navigation.ts).
 //
 // The query is the pull's focus (lib/focus.ts). What it keeps:
@@ -24,6 +25,8 @@ export interface PullTab {
    * same on another pull (a mechanic), `own` when it belongs to its pull (death 3 is another death there).
    */
   subject?: "carries" | "own";
+  /** What a subject of several segments looks like; one segment, whatever it says, without it. */
+  shape?: RegExp;
 }
 
 /** The tabs, in the order they are shown. */
@@ -31,7 +34,7 @@ export const PULL_TABS: readonly PullTab[] = [
   { id: "summary", label: "Summary" },
   { id: "deaths", label: "Deaths", subject: "own" },
   { id: "mechanics", label: "Mechanics", subject: "carries" },
-  { id: "throughput", label: "Throughput" },
+  { id: "throughput", label: "Throughput", subject: "carries", shape: /^windows\/[^/]+\/[1-9]\d{0,8}$/ },
   { id: "replay", label: "Replay" },
 ];
 
@@ -57,17 +60,36 @@ export function parsePullPath(pathname: string): PullAddress | null {
   if (!match) return null;
   const pull = { code: decode(match[1]!), fight: Number(match[2]) };
   if (!match[3]) return { ...pull, tab: "summary", subject: null };
-  const [segment, subject, ...rest] = match[3].split("/");
+  const [segment, ...rest] = match[3].split("/");
   const tab = PULL_TABS.find((t) => t.id === segment && t.id !== "summary");
-  if (!tab || rest.length > 0 || (subject && !tab.subject)) return { ...pull, tab: null, subject: null };
-  return { ...pull, tab: tab.id, subject: subject ? decode(subject) : null };
+  const subject = rest.length > 0 ? rest.map(decode).join("/") : null;
+  const fits = subject === null || (tab?.shape ? tab.shape.test(subject) : !!tab?.subject && rest.length === 1);
+  if (!tab || !fits) return { ...pull, tab: null, subject: null };
+  return { ...pull, tab: tab.id, subject: subject || null };
 }
 
 /** The path of a pull's tab, or of one subject's page on it. */
 export function pullTabPath(code: string, fight: number, tab: PullTabId, subject: string | null = null): string {
   const pull = pullPagePath(code, fight);
   if (tab === "summary") return pull;
-  return subject === null ? `${pull}/${tab}` : `${pull}/${tab}/${encodeURIComponent(subject)}`;
+  if (subject === null) return `${pull}/${tab}`;
+  const shaped = PULL_TABS.some((t) => t.id === tab && t.shape);
+  return `${pull}/${tab}/${shaped ? subject.split("/").map(encodeURIComponent).join("/") : encodeURIComponent(subject)}`;
+}
+
+/** One hit of a damage window: which window, and which of its hits on the pull, from 1. */
+export interface WindowPageId {
+  windowId: string;
+  n: number;
+}
+
+/** Throughput's subject for one hit of a damage window. */
+export const windowSubject = (windowId: string, n: number) => `windows/${windowId}/${n}`;
+
+/** The hit a Throughput subject names. */
+export function parseWindowSubject(subject: string): WindowPageId | null {
+  const [kind, windowId, n] = subject.split("/");
+  return kind === "windows" && windowId && n ? { windowId, n: Number(n) } : null;
 }
 
 /** The page a kind of record has of its own, for the kinds that have one. */
@@ -75,6 +97,7 @@ type RecordPages = { [K in RefKind]?: (ref: Extract<ParsedRef, { kind: K }>) => 
 const RECORD_PAGES: RecordPages = {
   death: (ref) => pullTabPath(ref.report, ref.fight, "deaths", String(ref.n)),
   mech: (ref) => pullTabPath(ref.report, ref.fight, "mechanics", ref.key),
+  win: (ref) => pullTabPath(ref.report, ref.fight, "throughput", windowSubject(ref.key, ref.n)),
 };
 
 /** The path of a record's own page; null while its kind has none. */

@@ -29,7 +29,7 @@ export function PullView() {
     case "mechanics":
       return <MechanicsPage subject={address.subject} />;
     case "throughput":
-      return <ThroughputPage />;
+      return <ThroughputPage subject={address.subject} />;
     case "replay":
       return <ReplayPage />;
     default:

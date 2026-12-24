@@ -3,10 +3,11 @@
 // How the damage taken answer is laid out: which windows are shown first, what each lane says and the moments marked on
 // the chart. The API counts and words everything; nothing here judges a cooldown. Pure, tested in logic.test.ts.
 
+import { otherPulls } from "@/components/summary/logic";
 import type { LaneNote } from "@/components/timeline/markers";
 import type { SlicePeak } from "@/components/timeline/slice-peaks";
 
-import type { BigHit, DamageTakenData, DamageWindow, RaidCast } from "./queries";
+import type { BigHit, DamageTakenData, DamageWindow, HealthLows, RaidCast } from "./queries";
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -89,4 +90,29 @@ function noteOf(cast: RaidCast, windowRef: string | null): LaneNote {
 /** What each cast met, by its ref; on one window's page, what it was to that window where it was anything. */
 export function laneNotes(data: DamageTakenData | undefined, windowRef: string | null = null): Record<string, LaneNote> {
   return Object.fromEntries((data?.casts ?? []).map((c) => [c.ref, noteOf(c, windowRef)]));
+}
+
+// ---------------------------------------------------------------------------
+// One window's page
+// ---------------------------------------------------------------------------
+
+/** "3.5 s". */
+export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+const LOWEST = 5;
+
+/** The players with the lowest health read in the window, those who died in it first; not one dead before it. */
+export function lowest(lows: HealthLows | null | undefined): HealthLows["players"] {
+  return (lows?.players ?? [])
+    .filter((p) => p.pct !== null && p.t_ms !== null && p.t_ms >= lows!.t_from_ms)
+    .slice(0, LOWEST);
+}
+
+type Pulls = Parameters<typeof otherPulls>[0];
+
+/** The pull to set a window beside: the kill, or the night's best wipe where there is no other kill. */
+export function sameWindowPull(pulls: Pulls, fight: number): Pulls[number] | null {
+  const kill = pulls.filter((p) => p.outcome === "kill" && p.fight !== fight).at(-1);
+  const best = otherPulls(pulls, fight).best;
+  return kill ?? (best && best.fight !== fight ? best : null);
 }

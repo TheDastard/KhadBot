@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { DamageTakenPage } from "./damage-taken";
 import { answer, R } from "./fixtures";
+import { WindowPage } from "./window-page";
 
 vi.mock("next/link", () => ({
   default: ({ onNavigate: _n, prefetch: _p, scroll: _s, ...rest }: ComponentProps<"a"> & Record<string, unknown>) => <a {...rest} />,
@@ -24,6 +25,10 @@ const pulls = vi.hoisted(() => ({ byFight: {} as Record<number, unknown> }));
 const none = { data: undefined, isPending: false, isError: false };
 vi.mock("./queries", () => ({
   usePullDamageTaken: (_code: string, fight: number) => pulls.byFight[fight] ?? none,
+  useWindowLows: () => ({
+    isPending: false,
+    data: { kind: "lows", t_from_ms: 0, players: [{ actor_id: 1, name: "Bea", pct: 0, t_ms: 5, dead: true }, { actor_id: 2, name: "Cat", pct: 28.4, t_ms: 5, dead: false }] },
+  }),
 }));
 
 const value = {
@@ -56,6 +61,7 @@ describe("Damage taken", () => {
     fireEvent.click(screen.getByRole("button", { name: "1 covered" }));
     fireEvent.click(screen.getByRole("button", { name: "1 after the wipe" }));
     expect(rows()).toEqual(["3", "2", "1", "4"]);
+    expect(screen.getByRole("link", { name: "Pulse #2" }).getAttribute("href")).toBe("/r/A/p/1/throughput/windows/pulse/2");
   });
 
   it("asks what may have been back, muted, and names nobody who had a cooldown ready", () => {
@@ -97,5 +103,53 @@ describe("Damage taken", () => {
     expect(screen.getByTestId("slice")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(refetch).toHaveBeenCalledOnce();
+  });
+});
+
+describe("one window's page", () => {
+  const group = (name: string) => document.querySelector<HTMLElement>(`[data-group="${name}"]`);
+
+  it("opens with its own answer and names the cooldowns around it", () => {
+    show(<WindowPage id={{ windowId: "pulse", n: 2 }} />);
+    expect(screen.getByRole("heading", { name: "No raid cooldown was up for Pulse #2, and one was ready." })).toBeTruthy();
+    expect(group("up")!.textContent).toContain("None");
+    expect(group("after")!.textContent).toContain("Amy");
+    expect(group("after")!.textContent).toContain("1.4 s after its first hit");
+    expect(group("before")!.textContent).toContain("ended 3.5 s before");
+    // A cast whose effect nobody had can be any time before, so the heading claims no nearness.
+    expect(group("before")!.textContent).toMatch(/^Before it hit/);
+    expect(group("ready")!.textContent).toContain("Bea, Cat");
+    expect(group("ready")!.textContent).toContain("The log can't show what they were kept for.");
+    expect(group("on-cooldown")!.textContent).toContain("cast 30.0 s before");
+    const asked = group("to-check")!.querySelectorAll<HTMLElement>("[data-question]");
+    expect(asked).toHaveLength(3);
+    expect(asked[0]!.textContent).toBe("Dee: Was Hymn back? It was cast 50.0 s before.");
+    expect(asked[0]!.className).toContain("text-mut");
+    expect(screen.getByTestId("window-lowest").textContent).toContain("BeaDiedCat28%");
+    expect(slice).toHaveBeenCalledWith(expect.objectContaining({ subject: `${R}:win:pulse:2`, span: { startMs: 0, endMs: 85_000 } }), undefined);
+    const links = within(screen.getByRole("navigation", { name: "Damage windows" })).getAllByRole("link");
+    expect(links.map((l) => l.textContent)).toEqual(["‹ All damage taken", "‹ Pulse #1", "Pulse #3 ›"]);
+  });
+
+  it("tells a proc from a cast", () => {
+    show(<WindowPage id={{ windowId: "pulse", n: 3 }} />);
+    expect(group("up")!.textContent).toContain("Ascendanceprocced, with no cast in the log");
+  });
+
+  it("sets it beside the same hit on the kill, and leaves that out when the kill lacks it", () => {
+    show(<WindowPage id={{ windowId: "pulse", n: 1 }} />);
+    expect(screen.queryByTestId("window-elsewhere")).toBeNull();
+    cleanup();
+    pulls.byFight[2] = { data: answer };
+    show(<WindowPage id={{ windowId: "pulse", n: 1 }} />);
+    const card = screen.getByTestId("window-elsewhere");
+    expect(within(card).getByRole("heading", { name: "Pulse #1 on the kill" })).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "Open it on P2" }).getAttribute("href")).toBe("/r/A/p/2/throughput/windows/pulse/1");
+  });
+
+  it("says so over the list when this pull lacks it", () => {
+    show(<WindowPage id={{ windowId: "pulse", n: 9 }} />);
+    expect(screen.getByText("Pulse #9 didn't hit on this pull.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Each Pulse" })).toBeTruthy();
   });
 });

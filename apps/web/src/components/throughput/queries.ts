@@ -1,7 +1,8 @@
 // apps/web/src/components/throughput/queries.ts
 //
-// What Throughput alone reads: whether the pull's raid cooldowns met the damage that needed them. It is
-// asked for beside the digest (`usePullDamageTakenEarly`, in the route's shell), so the page's first sentence doesn't wait for a page.
+// What Throughput alone reads: whether the pull's raid cooldowns met the damage that needed them, and who was lowest
+// just after a damage window hit. The first is asked for beside the digest (`usePullDamageTakenEarly`, in the route's
+// shell), so the page's first sentence doesn't wait for a page.
 
 "use client";
 
@@ -33,8 +34,30 @@ export function pullDamageTakenQuery(code: string, fight: number) {
   });
 }
 
-export function usePullDamageTaken(code: string, fight: number) {
-  return useQuery(pullDamageTakenQuery(code, fight));
+export function usePullDamageTaken(code: string, fight: number, enabled = true) {
+  return useQuery({ ...pullDamageTakenQuery(code, fight), enabled });
+}
+
+export type HealthLows = Extract<ApiGet<"/v1/reports/{code}/pulls/{fight}/health">, { kind: "lows" }>;
+
+/** How long after a hit the lowest players are read, ms. */
+const LOWS_MS = 1_000;
+
+/** `GET .../health` over the second from `tMs`: each player's lowest in it. */
+export function useWindowLows(code: string, fight: number, tMs: number) {
+  return useQuery({
+    queryKey: [...queryKeys.pull(code, fight), "health", tMs, tMs + LOWS_MS],
+    queryFn: async () => {
+      const health = await unwrap(
+        api().GET("/v1/reports/{code}/pulls/{fight}/health", {
+          params: { path: { code, fight }, query: { t_from_ms: tMs, t_to_ms: tMs + LOWS_MS } },
+        }),
+      );
+      return health.kind === "lows" ? health : null;
+    },
+    staleTime: Infinity,
+    retry,
+  });
 }
 
 /** Starts it while the digest is still on its way, when Throughput is the page being opened. */

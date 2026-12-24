@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { parsePullPath, PULL_TABS, pullSearch, pullTabPath, recordPagePath, tabSearch } from "./pull-route";
+import {
+  parsePullPath,
+  parseWindowSubject,
+  PULL_TABS,
+  pullSearch,
+  pullTabPath,
+  recordPagePath,
+  tabSearch,
+  windowSubject,
+} from "./pull-route";
 import { parseRef } from "./refs";
 
 const REF = "ev:A:1:mech:waves";
@@ -29,7 +38,17 @@ describe("a pull's addresses", () => {
     expect(recordPagePath(parseRef("ev:A:1:event:4")!)).toBeNull();
   });
 
-  it.each(["players", "summary", "replay/3", "throughput/x", "deaths/1/2"])("knows %s is no page of a pull", (rest) => {
+  it("reads back one hit of a damage window, which is its record's own page", () => {
+    const subject = windowSubject("rage of?", 2);
+    const path = pullTabPath("A", 1, "throughput", subject);
+    expect(path).toBe("/r/A/p/1/throughput/windows/rage%20of%3F/2");
+    expect(parsePullPath(path)).toEqual({ code: "A", fight: 1, tab: "throughput", subject });
+    expect(parseWindowSubject(subject)).toEqual({ windowId: "rage of?", n: 2 });
+    expect(recordPagePath(parseRef("ev:A:1:win:imbibe:2")!)).toBe("/r/A/p/1/throughput/windows/imbibe/2");
+    expect(recordPagePath(parseRef("ev:A:1:cd:7:1")!)).toBeNull();
+  });
+
+  it.each(["players", "summary", "replay/3", "throughput/x", "throughput/windows/imbibe", "throughput/windows/imbibe/0", "throughput/windows/imbibe/2/3", "throughput/spikes/imbibe/2", "deaths/1/2"])("knows %s is no page of a pull", (rest) => {
     expect(parsePullPath(`/r/A/p/1/${rest}`)).toEqual({ code: "A", fight: 1, tab: null, subject: null });
   });
 

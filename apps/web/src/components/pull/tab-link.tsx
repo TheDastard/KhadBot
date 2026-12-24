@@ -28,7 +28,7 @@ export function TabLink({
   code: string;
   fight: number;
   tab: PullTabId;
-  /** The mechanic or death whose page it is, on a tab that has them. */
+  /** The mechanic, death or damage window whose page it is, on a tab that has them. */
   subject?: string | null;
 }) {
   const carried = useFocusCarried();

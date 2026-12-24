@@ -15,7 +15,9 @@ import { ReplayAndTimeline } from "@/components/replay/layout";
 import { useEffectiveLayout } from "@/components/replay/layout-state";
 import { ReplayView } from "@/components/replay/replay-view";
 import { DamageTakenPage } from "@/components/throughput/damage-taken";
+import { WindowPage } from "@/components/throughput/window-page";
 import { PullTimeline } from "@/components/timeline/pull-timeline";
+import { parseWindowSubject } from "@/lib/pull-route";
 
 import { LayoutSwitch } from "./layout-switch";
 import { usePull } from "./pull-context";
@@ -26,8 +28,10 @@ export function MechanicsPage({ subject }: { subject: string | null }) {
   return subject === null ? <MechanicsList /> : <MechanicPage id={subject} />;
 }
 
-export function ThroughputPage() {
+export function ThroughputPage({ subject }: { subject: string | null }) {
   const pull = usePull();
+  const window = subject === null ? null : parseWindowSubject(subject);
+  if (window) return <WindowPage id={window} />;
   return (
     <>
       <DamageTakenPage />

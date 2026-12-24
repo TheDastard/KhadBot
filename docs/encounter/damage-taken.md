@@ -35,7 +35,7 @@ One cast can stand to several moments. All are served with their milliseconds; a
 | `during` | Cast after the first hit, by the last | 1.4 s into #3 |
 | `after` | Cast after the last hit, up to `after_ms` after the first | 1.4 s after #3 |
 | `big_hit` | Its effect overlaps a big hit, or it was cast up to `after_ms` after one | at the 5:00 hit |
-| `before` | Its effect ended up to `before_ms` before the first hit | ended 2.8 s before #3 |
+| `before` | Its effect ended up to `before_ms` before the first hit; or its usual length reaches the hit but no player had its buff then, however long before it was cast | ended 2.8 s before #3; cast 6.0 s before #3 |
 | `between` | None of these | between windows |
 
 - **Between windows is a fact, not a mistake.** 41% of casts are, and the log can't show what they were for. The words

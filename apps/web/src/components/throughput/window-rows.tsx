@@ -2,7 +2,7 @@
 //
 // The pull's damage windows, one row each: when it hit, whether enough raid cooldowns were up, and what else was there.
 // Those that killed someone come first, then those without enough up; the covered ones are folded, and so are the ones
-// that hit once the pull was decided. A cooldown that may have been
+// that hit once the pull was decided. A window's name opens its page (window-page.tsx). A cooldown that may have been
 // back is a question under a muted "To check". The rows name spells and never who held one: the log can't show what a
 // ready cooldown was kept for.
 
@@ -10,11 +10,13 @@
 
 import { usePull } from "@/components/pull/pull-context";
 import { SectionCard } from "@/components/pull/section-card";
+import { TabLink } from "@/components/pull/tab-link";
 import { StatusBadge, type Status } from "@/components/shared/status-badge";
 import { TimeLink } from "@/components/shared/time-link";
 import { refsOf } from "@/components/summary/logic";
 import { Records } from "@/components/summary/records";
 import { sentenceText, Words } from "@/components/summary/words";
+import { windowSubject } from "@/lib/pull-route";
 
 import { Sentences } from "./answer";
 import { Fold } from "./fold";
@@ -36,6 +38,7 @@ export function StateBadge({ state }: { state: DamageWindow["state"] }) {
 const ASKED = 2;
 
 function WindowRow({ w }: { w: DamageWindow }) {
+  const { code, fight } = usePull();
   const asked = w.state === "covered" ? [] : w.to_check.flatMap((c) => (c.question ? [c.question] : []));
   return (
     <li
@@ -47,7 +50,9 @@ function WindowRow({ w }: { w: DamageWindow }) {
         <TimeLink tMs={w.t_ms} evidenceRef={w.ref} caption={w.row[0] ? sentenceText(w.row[0]) : null} />
       </span>
       <span className="leading-6 font-medium">
-        {w.name} #{w.occurrence}
+        <TabLink code={code} fight={fight} tab="throughput" subject={windowSubject(w.window_id, w.occurrence)} className="text-ink decoration-line">
+          {w.name} #{w.occurrence}
+        </TabLink>
       </span>
       <span className="col-start-2 leading-6 sm:col-start-3">
         <StateBadge state={w.state} />

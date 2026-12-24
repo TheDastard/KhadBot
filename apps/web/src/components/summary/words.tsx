@@ -4,8 +4,8 @@
 // mechanic, damage window or player opens its page, and an ability or cooldown is a Wowhead link. Nothing is
 // reworded here.
 //
-// Two names have no page of their own yet: a window opens Throughput, which lists the windows, and a player opens
-// their death, or Mechanics when they lived.
+// One hit of a window opens that hit's page, and a window's name alone opens Throughput, which lists its hits. A player
+// has no page of their own yet: their name opens their death, or Mechanics when they lived.
 
 "use client";
 
@@ -19,6 +19,7 @@ import { spellIdOf } from "@/components/pull/names";
 import { deathNumber } from "@/components/pull/logic";
 import { usePull } from "@/components/pull/pull-context";
 import { TabLink } from "@/components/pull/tab-link";
+import { windowSubject } from "@/lib/pull-route";
 import { cn } from "@/lib/utils";
 
 import { usePullDeaths } from "./deaths";
@@ -56,7 +57,13 @@ function Part({ part, sentence, headline }: { part: StoryPart; sentence: Sentenc
       );
     case "window":
       return (
-        <TabLink code={code} fight={fight} tab="throughput" className={NAME}>
+        <TabLink
+          code={code}
+          fight={fight}
+          tab="throughput"
+          subject={part.id && part.value ? windowSubject(part.id, part.value) : null}
+          className={NAME}
+        >
           {part.text}
         </TabLink>
       );
