@@ -52,6 +52,9 @@ relative link and backticked `docs/` or `.claude/` path exists.
   it belongs to; one that needs work goes to `docs/follow-ups.md`.
 - **Names match the code.** A setting, route, file or field named in a doc exists in the same commit. A rename or
   removal updates every doc that names it.
+- **Encounter docs stay generic.** A rule names no boss, mechanic or spell ID of a season; its example uses placeholders.
+  What was measured or sourced for one season goes in `docs/encounter/<expansion>-season-<n>.md`, open work in that
+  raid's follow-ups. Cite game data by build, never the site it was read from.
 - The KhadBot API is documented by its contract, not here; see `api.md`.
 
 ## decisions/

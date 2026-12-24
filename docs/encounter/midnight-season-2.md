@@ -1,0 +1,107 @@
+# Midnight Season 2: encounter data
+
+Measured and sourced values behind the encounter files of The Venomous Abyss
+(`config/encounters/53-the_venomous_abyss/`), over the stored pulls. What each is for is in the general docs
+([README.md](README.md)); open work is in [its follow-ups](follow-ups/venomous-abyss.md). Game data is from build
+12.1.7.71586, as of 2026-12-24.
+
+## Frontals
+
+### Stated shapes
+
+| Boss | Frontal (logged ability) | Angle or width | Range (yd) | Stated on |
+|---|---|---|---|---|
+| Nymrissa | Water Jet (1281951, hit 1271458) | width 12 | 60 | 1280320, triggered by 1258901 (which states cone 10, width 60, no radius) |
+| Sszorak | Ravage (1277002) | 60° | 30 | 1277007 |
+| Sszorak | Mutilate (1277027) | 70° | 30 | 1277031 |
+| Sszorak | Virulence (burst) lines (1300089) | not found | not found | |
+| Twin Fangs | Corrosive Spit (1291478) | not found | not found | area trigger |
+| Twin Fangs | Vile Flood (1294293) | not found | not found | area trigger |
+| Coiled Altar | Sever (1299684) | 60° | 35 | the same spell |
+| Coiled Altar | Blighted Sever (1307292) | 60° | 45 | the same spell |
+| Coiled Altar | Soul Sever (1286620) | 60° | 45 | the same spell |
+| Nek'zali | Soul Transfer beam (hit 1295085) | width 15 | not found | 1292248 |
+| Ula'tek | Desperate Thrash (1305709) | 90° | 28 | the same spell |
+| Ula'tek | Toxic Incubation stream (hit 1299919) | width 8 | 300 | 1299762 and 1299763, linked to the hit by name only |
+| Lost Explorers | Shell Spin (1296062) | not found | not found | three area triggers (1296070) |
+| Lost Explorers | Shadow Breath (1308238) | 45° | 15 | the same spell |
+| Kith'ix | Venom Roar (1302884) | 60° | 60 | the same spell |
+| Vashnik | Plague Wave lines (1295798) | not found | not found | |
+
+Entombed Sentinels has no frontal. Nek'zali's and Ula'tek's beam and stream, and the two lines that burst from
+players (Virulence, Plague Wave), are not casts aimed at a player.
+
+### Agreement with recorded hits
+
+For each recorded hit (ticks left out), the player's distance and bearing from the caster, against the caster's facing
+in the raw page row nearest the hit (within 1 s; the direction in raw x/y is `-facing / 100` radians). "Inside" is the
+share of hits within half the angle, or half the width, of that facing. All stored pulls, all difficulties.
+
+| Frontal | Hits | Inside | Farthest hit (yd) | Stated range |
+|---|---|---|---|---|
+| Mutilate | 2701 | 98% | 99.9% within 30 | 30 |
+| Ravage | 276 | 97% | 99% within 30 | 30 |
+| Soul Transfer | 55 | 95% | 37.4 | none |
+| Sever | 325 | 87% | 34.0 | 35 |
+| Desperate Thrash | 91 | 78% | 27.5 | 28 |
+| Blighted Sever | 75 | 72% | 41.4 | 45 |
+| Soul Sever | 132 | 71% | 44.4 | 45 |
+| Water Jet | 260 | 71% | 77.0 | 60 |
+| Venom Roar (two hit IDs) | 115 | 62 to 65% | 59.8 | 60 |
+| Shadow Breath | 71 | 28% | 14.9 | 15 |
+
+- **The ranges hold.** For the cones the farthest hit sits at or just under the stated radius. Under 1% of Mutilate's
+  and Ravage's hits lie beyond it (up to 70 and 90 yd), and Water Jet reaches farther than its stated 60.
+- **Mutilate and Ravage confirm the angles.** 99% of Mutilate's hits are within 37° of the facing, against a half
+  angle of 35°; of 2,714 times a cast missed a living player, only twice was that player inside the cone.
+- **The logged facing is not always the cone's direction.** For the other rows many hits lie well outside, some
+  behind the caster.
+
+### Other directions
+
+The facing above is already the facing at the cast's finish: the hits land with the finishing row. A stale sample is
+not why it misses: samples at most 50 ms before the finish fit no better (Sever 92%, Blighted Sever 72%, Soul Sever
+71%, Desperate Thrash 79%, Venom Roar 58%).
+
+- **Shadow Breath points at the marked player** (debuff 1308214): 96% of its 71 hits are within 22.5° of the line from
+  Hoji to that player, against 28% for facing.
+- **Ravage and Mutilate:** the line to the finishing row's target fits as well as facing (97% and 98%).
+- **The tank frontals point at the caster's melee target.** Aim: from the caster to where the target of its last melee
+  swing (within 8 s before the finish) stands at the finish, between that player's position samples.
+
+| Frontal | Casts aimed | Hits inside | Facing, for comparison | Hits on other players inside | Players not hit inside, per cast |
+|---|---|---|---|---|---|
+| Sever | 265 of 271 | 96% | 87% | 72% of 47 | 0.06 |
+| Venom Roar | 62 of 63 | 95% | 66% | 79% of 19 | 0.02 |
+| Desperate Thrash | 66 of 71 | 93% | 78% | 73% of 22 | 0.03 |
+| Blighted Sever | 50 of 52 | 87% | 72% | 50% of 18 | 0.10 |
+
+- Most casts hit only the melee target, so "Hits inside" is mostly that player; the last two columns test the cone.
+- For Desperate Thrash, on the 56 casts (of 71) where the first swing after the cast goes to the same player as the
+  last one before it, 96% of hits are inside.
+- The first swing after the cast alone is no guide on Sever (33%), where the tanks swap.
+- Soul Sever's caster never melees, so this gives it no aim.
+
+### The angle itself
+
+Where a cast hit two or more players, some cone of the stated angle from the caster usually holds them all: Sever 33
+of 35 casts, Blighted Sever 8 of 12, Soul Sever 18 of 19, Desperate Thrash 11 of 11, Venom Roar 9 of 11, Ravage 19 of
+21, Mutilate 265 of 270. Nearly every exception has a hit within 5 yd of the caster. The angles and the caster's
+position hold; the direction was what was wrong.
+
+### Which to draw as a filled cone
+
+| Frontal | Direction |
+|---|---|
+| Mutilate (70°, 30 yd) | facing, or the line to the cast's target |
+| Ravage (60°, 30 yd) | facing, or the line to the cast's target |
+| Shadow Breath (45°, 15 yd) | the line to the marked player |
+| Sever (60°, 35 yd) | the line to the melee target |
+| Venom Roar (60°, 60 yd) | the line to the melee target |
+| Desperate Thrash (90°, 28 yd) | the line to the melee target, only where the swings before and after agree |
+
+Blighted Sever and Soul Sever have a stated angle and range but no direction that places the hits well enough.
+
+## Open questions
+
+- What aims Blighted Sever and Soul Sever, and why the logged facing misses on the tank frontals.

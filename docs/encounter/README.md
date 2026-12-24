@@ -16,6 +16,8 @@ How encounter mode turns a WarcraftLogs report into records, a digest and verifi
 | [cooldown-registries.md](cooldown-registries.md) | The cooldown files and the generated cooldown builds: format, how modifiers are found, regenerating |
 | [recorded-nights.md](recorded-nights.md) | What the recorded Ula'tek nights showed: report facts, log investigations, friendly damage |
 | [ptr-drafting.md](ptr-drafting.md) | Drafting a new raid's files from PTR logs and the Dungeon Journal: sources, ingest, how PTR data differs from live |
+| [spell-shapes.md](spell-shapes.md) | Where the game data states a spell's cone angle, width and range, and how to check one against recorded hits |
+| [midnight-season-2.md](midnight-season-2.md) | Midnight Season 2, The Venomous Abyss: the stated and measured shapes of its frontals |
 
 ## Running the stages
 
