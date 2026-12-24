@@ -9,6 +9,7 @@
 
 import type { ReactNode } from "react";
 
+import { MechanicPage } from "@/components/mechanics/mechanic-page";
 import { MechanicsList } from "@/components/mechanics/mechanics-list";
 import { ReplayAndTimeline } from "@/components/replay/layout";
 import { useEffectiveLayout } from "@/components/replay/layout-state";
@@ -21,20 +22,9 @@ import { usePull } from "./pull-context";
 import { CooldownsSection, WindowsSection } from "./sections";
 import { AggroSection } from "./sections-more";
 import { SectionCard } from "./section-card";
-import { SubjectPage } from "./subject";
 
 export function MechanicsPage({ subject }: { subject: string | null }) {
-  const pull = usePull();
-  const list = <MechanicsList />;
-  if (subject === null) return list;
-  const happened = pull.digest.mechanics.some((m) => m.mechanic_id === subject && (m.hits > 0 || m.failures > 0));
-  return (
-    <SubjectPage
-      found={happened ? list : null}
-      missing={`${pull.names.mechanic(subject)} didn't happen on this pull.`}
-      list={list}
-    />
-  );
+  return subject === null ? <MechanicsList /> : <MechanicPage id={subject} />;
 }
 
 /** The damage the raid took, and what healed and shielded it. */

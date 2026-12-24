@@ -23,6 +23,11 @@ export function failuresAt(o: MechanicTime): number {
   return sum(o.players.map((p) => (o.after_wipe ? p.failures + p.failures_after_wipe : p.failures)));
 }
 
+/** A night's failures of one time it came up, without those from after the pull was decided. */
+export function failuresBefore(o: BossMechanicsData["mechanics"][number]["occurrences"][number]): number {
+  return o.after_wipe ? 0 : o.failures - sum(o.players.map((p) => p.failures_after_wipe));
+}
+
 /** "1 failure", "1,132 hits" */
 export const plural = (n: number, noun: string) => `${formatNumber(n)} ${n === 1 ? noun : `${noun}s`}`;
 
@@ -150,10 +155,7 @@ export function markOf(night: BossMechanicsData, mechanicId: string, fight: numb
   if (!mechanic || night.pulls.find((p) => p.fight === fight)?.state !== "ready") return { mark: null, failures: 0 };
   const before = mechanic.occurrences.filter((o) => o.fight === fight && !o.after_wipe);
   const failed = before.filter((o) => o.outcome === "failed");
-  if (failed.length > 0) {
-    const late = sum(failed.flatMap((o) => o.players.map((p) => p.failures_after_wipe)));
-    return { mark: "failed", failures: sum(failed.map((o) => o.failures)) - late };
-  }
+  if (failed.length > 0) return { mark: "failed", failures: sum(failed.map(failuresBefore)) };
   if (mechanic.basis === "failures_only") return { mark: "blank", failures: 0 };
   if (before.some((o) => o.outcome === "clean")) return { mark: "clean", failures: 0 };
   return { mark: before.length > 0 ? "unresolved" : "none", failures: 0 };

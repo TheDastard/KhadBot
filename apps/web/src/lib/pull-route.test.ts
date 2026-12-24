@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { parsePullPath, PULL_TABS, pullSearch, pullTabPath, tabSearch } from "./pull-route";
+import { parsePullPath, PULL_TABS, pullSearch, pullTabPath, recordPagePath, tabSearch } from "./pull-route";
+import { parseRef } from "./refs";
 
 const REF = "ev:A:1:mech:waves";
 const get = (search: string) => Object.fromEntries(new URLSearchParams(search));
@@ -21,6 +22,11 @@ describe("a pull's addresses", () => {
       expect(parsePullPath(path)).toEqual({ code: "A", fight: 1, tab: "mechanics", subject });
     }
     expect(parsePullPath("/r/A/p/1/mechanics/100%")?.subject).toBe("100%");
+  });
+
+  it("gives a mechanic's record its page, and one without a page none", () => {
+    expect(recordPagePath(parseRef(REF)!)).toBe("/r/A/p/1/mechanics/waves");
+    expect(recordPagePath(parseRef("ev:A:1:event:4")!)).toBeNull();
   });
 
   it.each(["players", "summary", "replay/3", "throughput/x", "deaths/1/2"])("knows %s is no page of a pull", (rest) => {

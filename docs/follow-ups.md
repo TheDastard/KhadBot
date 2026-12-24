@@ -166,6 +166,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 - **A registry or version change needs a backfill run for every boss** (`main.py backfill --encounter`). Until a
   boss's run, its pulls show no cause or mechanic figures (`stale`); nothing lists the bosses or queues them all.
+- **A set of casts the wipe falls inside counts whole in the night's grid.** `pull_occurrences` keeps how many of a
+  player's failures came after the wipe, not how many charged to no one did, so a set with one cast finished before it
+  and one after shows 2 there and 1 on the pull's own page. It takes a new column (7 of 2,682 failed times in 480 pulls).
 - **Read-model equality runs on SYNTH01 only in CI** (no LFS in the `hosted` job).
 
 ## Hosted API
@@ -219,9 +222,11 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   chip clears `?t` before the replay puts it back, so a chip for the ref already selected briefly reads 0:00.
 - **Pop-up replay** (`apps/web/src/components/replay/mini-replay.tsx`, WEB-84, WEB-85): with 20 players on the least
   floor (160 px) the groups and the ringed player read, but stacked players and their names overlap; a boss at the
-  edge of the raid's part of the floor can be cut off. "Open full page" shows only for a death, the one kind of record
-  with a page of its own (`recordPagePath` in `lib/pull-route.ts`). Cluster and failure times inside a mechanic's
-  chips open its record, so replaying one takes a second click.
+  edge of the raid's part of the floor can be cut off. "Open full page" shows only for the kinds with a page of their
+  own (`recordPagePath` in `lib/pull-route.ts`). Cluster and failure times inside a mechanic's chips open its record, so
+  replaying one takes a second click.
+- **The detail window gives focus back late**, once its closing animation ends (`onCloseAutoFocus` in
+  `components/panel/detail-window.tsx`), so a key pressed on the page before that loses its place.
 - **Other close calls** (low health without dying) are not on the Deaths tab.
 - **The Deaths pages against a whole night** are checked by hand: CI's stack seeds only SYNTH01, which has five
   deaths and no two in the same moment, so `e2e/deaths.spec.ts` makes its folded row by rewriting the answer.
@@ -280,6 +285,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **SYNTH01 has no cooldowns in the dev loop.** The API reads its encounter file (HOST-49) but judges cooldowns by the
   real registries, so its windows show no defensive used. Serving `tests/fixtures/encounter/registries/` needs a
   registry per pull in `EncounterData`; the cooldown lanes on the Throughput page will want it for their e2e tests.
+- **SYNTH01's night is always out of date in the dev loop.** `seed_stack.py` works it out with SYNTH01's own registries
+  and the API compares it with the committed ones, so its pulls have no stored night, and `mechanics.spec.ts` fills one
+  in from the pulls' own answers. The registry per pull above would fix this too.
 - **Not verified:** a real WCL sign-in through the dev loop; `dev:smoke` in CI.
 
 ## Security (code review, 2026-11)

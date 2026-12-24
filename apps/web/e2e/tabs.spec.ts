@@ -149,18 +149,16 @@ test("the rail keeps the tab, the moment and the followed player, and no ref", a
   await expect(page.getByTestId("context-panel")).toHaveCount(0);
 });
 
-test("a mechanic the new pull lacks falls back to its list, with a line saying so", async ({ page }) => {
+test("a mechanic keeps its page from pull to pull", async ({ page }) => {
   await page.goto(`${PULL}/mechanics/shadow_bolt`);
-  const line = page.getByText("Synth Shadow Bolt didn't happen on this pull.");
-  await expect(page.getByTestId("section-mechanics")).toBeVisible();
-  await expect(line).toHaveCount(0);
+  const card = page.getByTestId("mechanic-pull");
+  await expect(card.locator("[data-mark=failed]").first()).toBeVisible();
   await railRow(page, 2).click();
-  await expect(line).toBeVisible();
-  await expect(page.getByTestId("section-mechanics")).toBeVisible();
+  await expect(card).toContainText("Clean all 3 times it came up.");
   expect(new URL(page.url()).pathname).toBe(`${OTHER_PULL}/mechanics/shadow_bolt`);
   await railRow(page, 1).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe(`${PULL}/mechanics/shadow_bolt`);
-  await expect(line).toHaveCount(0);
+  await expect(card.locator("[data-mark=failed]").first()).toBeVisible();
 });
 
 // An answer still on its way when a test ends would fail the run.

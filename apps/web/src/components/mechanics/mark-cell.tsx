@@ -53,6 +53,7 @@ export function MarkCell({
       )}
     >
       {mark === null ? "···" : text[mark]}
+      {words ? " " : null}
       {words ? <span className="font-sans font-medium whitespace-nowrap">{words}</span> : null}
     </span>
   );

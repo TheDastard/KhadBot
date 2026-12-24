@@ -38,10 +38,10 @@ export function SectionCard({
   );
 }
 
-/** A table that scrolls inside its own box when the column is narrower than `minWidth`. */
+/** A table that scrolls inside its own box when the column is narrower than `minWidth`; `relative` keeps a hidden heading in it. */
 export function TableBox({ minWidth, label, children }: { minWidth: number; label: string; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={label}>
+    <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={label}>
       <table className="w-full border-collapse text-[13px]" style={{ minWidth }}>
         {children}
       </table>

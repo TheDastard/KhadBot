@@ -74,6 +74,7 @@ export function pullTabPath(code: string, fight: number, tab: PullTabId, subject
 type RecordPages = { [K in RefKind]?: (ref: Extract<ParsedRef, { kind: K }>) => string };
 const RECORD_PAGES: RecordPages = {
   death: (ref) => pullTabPath(ref.report, ref.fight, "deaths", String(ref.n)),
+  mech: (ref) => pullTabPath(ref.report, ref.fight, "mechanics", ref.key),
 };
 
 /** The path of a record's own page; null while its kind has none. */
