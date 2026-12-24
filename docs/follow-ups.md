@@ -65,6 +65,13 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   cooldowns used away from their assignment need raid-plan assignments; offensives cast in intermissions, when
   nothing can be hit, need the encounter files to say which phases have no target; cooldown reductions from other
   players' spells show in no build of the caster.
+- **Cooldowns a random proc can also trigger.** Ascendance is the known one (`KNOWN_PROCS` in
+  `analysis/damage_taken.py`, which only words it). Record which others there are, from game data or a person, and keep
+  their procs out of availability everywhere. `cooldown_builds.yaml` already names a talent with a proc, Deeply Rooted
+  Elements, among what may touch Ascendance; nobody has checked it. Handled: a proc during the pull is no use of the
+  cooldown, since `Availability` counts casts. Not handled: a proc already up as the pull starts, which
+  `_auras_at_start` takes for a use, so the cooldown isn't listed as ready. Any later list of what was ready has to go
+  by casts too.
 - **Coverage of long damage windows** (`analysis/cooldowns.py` `window_coverage`): `covered` is judged at the first
   hit only, and a raid cooldown started before the last hit counts as late. Kith'ix's Eightfold Eclipse spans six
   hits over 43 s, so the later eclipses go ungraded and cooldowns aimed at them read as late (Mythic kill: two

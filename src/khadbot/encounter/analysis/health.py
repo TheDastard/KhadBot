@@ -89,6 +89,27 @@ def raid_seconds(lows: dict[int, list[float | None]], lives: Lives) -> list[Raid
     return out
 
 
+@dataclass(frozen=True)
+class RaidFell:
+    """The raid's average health in the second before a moment, and its lowest in the three from it."""
+
+    before_pct: float
+    before_ms: int
+    low_pct: float
+    low_ms: int
+
+
+def raid_fell(seconds: Sequence[RaidSecond], t_ms: int) -> RaidFell | None:
+    """The raid's average health around ``t_ms``, the dead counted as 0; None when either side isn't known."""
+    s = t_ms // SECOND_MS
+    before = seconds[s - 1].avg_pct if 0 < s <= len(seconds) else None
+    after = [(x.avg_pct, i) for i, x in enumerate(seconds[s : s + 3], start=s) if x.avg_pct is not None]
+    if before is None or not after:
+        return None
+    low, at = min(after)
+    return RaidFell(before, (s - 1) * SECOND_MS, low, at * SECOND_MS)
+
+
 # ---------------------------------------------------------------------------
 # A window
 # ---------------------------------------------------------------------------

@@ -1,10 +1,10 @@
 """
 encounter/analysis/cause_limits.py
 
-Every number the wipe rule and the death verdicts judge by, those that shape a pull's story, and those that decide which
-failures stand out, in one place. ``pull_facts``, ``pull_cause``, ``pull_story``, ``death_verdicts`` and
-``mechanic_list`` take them as an argument and hold none of their own, so a caller can ask what another limit would have
-said. Changing one changes no record.
+Every number the wipe rule, the death verdicts and a pull's damage taken judge by, those that shape a pull's story, and
+those that decide which failures stand out, in one place. ``pull_facts``, ``pull_cause``, ``pull_story``,
+``death_verdicts``, ``mechanic_list`` and ``damage_taken`` take them as an argument and hold none of their own, so a
+caller can ask what another limit would have said. Changing one changes no record.
 
 Health and damage are in percent of a player's full health, shares are 0 to 1.
 """
@@ -178,18 +178,39 @@ class MechanicLimits:
     ] = 0.50
 
 
+@dataclass(frozen=True)
+class ThroughputLimits:
+    """What a pull's damage taken is told by. The API serves these beside the answer, as it does ``DeathLimits``."""
+
+    # The defaults were read against 463 stored pulls; docs/encounter/damage-taken.md has the rule.
+    span_s: Annotated[int, Field(description="A big hit is the damage taken over this many seconds")] = 5
+    big_share: Annotated[
+        float, Field(description="Least share of the raid's full health for damage over `span_s` to be big, 0 to 1")
+    ] = 0.80
+    apart_s: Annotated[int, Field(description="Big hits are at least this many seconds apart, the biggest first")] = 10
+    after_ms: Annotated[
+        int, Field(description="A cooldown cast up to this long after a hit is told as coming after it")
+    ] = 5_000
+    before_ms: Annotated[
+        int, Field(description="A cooldown whose effect ended up to this long before a hit is told as ending before it")
+    ] = 5_000
+
+
 DEFAULT_LIMITS = CauseLimits()
 DEFAULT_STORY_LIMITS = StoryLimits()
 DEFAULT_DEATH_LIMITS = DeathLimits()
 DEFAULT_MECHANIC_LIMITS = MechanicLimits()
+DEFAULT_THROUGHPUT_LIMITS = ThroughputLimits()
 
 __all__ = [
     "DEFAULT_DEATH_LIMITS",
     "DEFAULT_LIMITS",
     "DEFAULT_MECHANIC_LIMITS",
     "DEFAULT_STORY_LIMITS",
+    "DEFAULT_THROUGHPUT_LIMITS",
     "CauseLimits",
     "DeathLimits",
     "MechanicLimits",
     "StoryLimits",
+    "ThroughputLimits",
 ]

@@ -8631,7 +8631,8 @@
               "phase",
               "count",
               "health",
-              "alive"
+              "alive",
+              "damage"
             ],
             "title": "Kind",
             "type": "string"
@@ -8645,7 +8646,7 @@
                 "type": "null"
               }
             ],
-            "description": "ms from fight start. On a `time` part, that time. On a `health` part, the start of the second it was read in: the figure is the health route's `avg_pct`, or the living players' own average where the sentence says so. On an `alive` part, when they were counted",
+            "description": "ms from fight start. On a `time` part, that time. On a `health` part, the start of the second it was read in: the figure is the health route's `avg_pct`, or the living players' own average where the sentence says so. On an `alive` part, when they were counted. On a `damage` part, the start of the seconds it was taken in, from the timeline's `damage_taken_per_s`",
             "title": "T Ms"
           },
           "text": {
@@ -8661,7 +8662,7 @@
                 "type": "null"
               }
             ],
-            "description": "The number a `count`, `health` or `alive` part shows",
+            "description": "The number a `count`, `health`, `alive` or `damage` part shows; on a `window` part that names one hit, which occurrence it is",
             "title": "Value"
           }
         },

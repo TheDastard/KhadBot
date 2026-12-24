@@ -5037,17 +5037,17 @@ export interface components {
              * @default text
              * @enum {string}
              */
-            kind: "text" | "time" | "player" | "mechanic" | "ability" | "window" | "cooldown" | "phase" | "count" | "health" | "alive";
+            kind: "text" | "time" | "player" | "mechanic" | "ability" | "window" | "cooldown" | "phase" | "count" | "health" | "alive" | "damage";
             /**
              * T Ms
-             * @description ms from fight start. On a `time` part, that time. On a `health` part, the start of the second it was read in: the figure is the health route's `avg_pct`, or the living players' own average where the sentence says so. On an `alive` part, when they were counted
+             * @description ms from fight start. On a `time` part, that time. On a `health` part, the start of the second it was read in: the figure is the health route's `avg_pct`, or the living players' own average where the sentence says so. On an `alive` part, when they were counted. On a `damage` part, the start of the seconds it was taken in, from the timeline's `damage_taken_per_s`
              */
             t_ms?: number | null;
             /** Text */
             text: string;
             /**
              * Value
-             * @description The number a `count`, `health` or `alive` part shows
+             * @description The number a `count`, `health`, `alive` or `damage` part shows; on a `window` part that names one hit, which occurrence it is
              */
             value?: number | null;
         };

@@ -14,6 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from khadbot.encounter.analysis.health import RaidSecond, raid_fell
 from khadbot.encounter.analysis.pull_facts import Source, Window
 from khadbot.encounter.config_files import EncounterFile
 from khadbot.encounter.models import Ref
@@ -23,7 +24,7 @@ from khadbot.encounter.models import Ref
 # ---------------------------------------------------------------------------
 
 PartKind = Literal[
-    "text", "time", "player", "mechanic", "ability", "window", "cooldown", "phase", "count", "health", "alive"
+    "text", "time", "player", "mechanic", "ability", "window", "cooldown", "phase", "count", "health", "alive", "damage"
 ]
 
 
@@ -41,9 +42,14 @@ class StoryPart(BaseModel):
         default=None,
         description="ms from fight start. On a `time` part, that time. On a `health` part, the start of the second it "
         "was read in: the figure is the health route's `avg_pct`, or the living players' own average where the "
-        "sentence says so. On an `alive` part, when they were counted",
+        "sentence says so. On an `alive` part, when they were counted. On a `damage` part, the start of the seconds it was "
+        "taken in, from the timeline's `damage_taken_per_s`",
     )
-    value: float | None = Field(default=None, description="The number a `count`, `health` or `alive` part shows")
+    value: float | None = Field(
+        default=None,
+        description="The number a `count`, `health`, `alive` or `damage` part shows; on a `window` part that names one "
+        "hit, which occurrence it is",
+    )
 
 
 class Sentence(BaseModel):
@@ -52,7 +58,7 @@ class Sentence(BaseModel):
 
     @model_validator(mode="after")
     def _grounded(self) -> Sentence:
-        if not self.refs and not any(p.kind in ("health", "alive") for p in self.parts):
+        if not self.refs and not any(p.kind in ("health", "alive", "damage") for p in self.parts):
             raise ValueError(f"a story sentence rests on no record: {self.text!r}")
         return self
 
@@ -169,6 +175,18 @@ def alive(n: int, t_ms: int) -> StoryPart:
     return StoryPart(text=str(n), kind="alive", t_ms=t_ms, value=n)
 
 
+def amount(value: float) -> str:
+    """An amount of damage in short: ``4.1M``, ``950K``, ``720``."""
+    if value >= 999_500:
+        return f"{value / 1e6:.1f}M"
+    return f"{value / 1e3:.0f}K" if value >= 1_000 else f"{value:.0f}"
+
+
+def damage(value: float, from_ms: int, unit: str = "") -> StoryPart:
+    """Damage the raid took from ``from_ms`` on, ``unit`` after the number."""
+    return StoryPart(text=amount(value) + unit, kind="damage", t_ms=from_ms, value=value)
+
+
 def player(actor_id: int, name: str) -> StoryPart:
     return StoryPart(text=name, kind="player", id=str(actor_id))
 
@@ -194,7 +212,19 @@ def source_part(source: Source) -> StoryPart:
 def window_part(w: Window, source: Source, enc: EncounterFile | None) -> StoryPart:
     """``Imbibe #5``: a damage window's occurrence, by the encounter file's name for it."""
     name = next((x.name for x in (enc.damage_windows if enc else ()) if x.id == w.window_id), source.name)
-    return StoryPart(text=f"{name} #{w.occurrence}", kind="window", id=w.window_id)
+    return StoryPart(text=f"{name} #{w.occurrence}", kind="window", id=w.window_id, value=w.occurrence)
+
+
+def health_fell(seconds: Sequence[RaidSecond], t_ms: int, least_pct: float) -> Sentence | None:
+    """How far the raid's average health fell in the three seconds from ``t_ms``; None when by less than ``least_pct``."""
+    fell = raid_fell(seconds, t_ms)
+    if fell is None or fell.before_pct - fell.low_pct < least_pct:
+        return None
+    return say(
+        [],
+        *("Average health fell from ", health(fell.before_pct, fell.before_ms), " (", second(fell.before_ms)),
+        *(") to ", health(fell.low_pct, fell.low_ms), " (", second(fell.low_ms), ")."),
+    )
 
 
 def listed(pieces: Sequence[str | StoryPart], most: int | None = None) -> list[str | StoryPart]:

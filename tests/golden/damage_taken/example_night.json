@@ -1,0 +1,1048 @@
+{
+  "1": {
+    "answer": "A raid cooldown was up both times Imbibe hit.",
+    "detail": [
+      "At Imbibe #1 that was an Ascendance that procced, with no cast in the log."
+    ],
+    "lanes": [
+      "Of 7 raid cooldowns cast before the wipe, 1 was up as Imbibe hit, 1 came after it began, 4 met another big hit and 1 went out between windows."
+    ],
+    "after_wipe": null,
+    "windows": [
+      [
+        "Imbibe #1",
+        "covered",
+        "An Ascendance that procced was up, with no cast in the log."
+      ],
+      [
+        "Imbibe #2",
+        "covered",
+        "Anti-Magic Zone was up."
+      ]
+    ],
+    "big_hits": [
+      [
+        "1:52 · 3.5M/s",
+        "17.4M in 5 seconds, 85% of the raid's health.",
+        "Anti-Magic Zone, Spirit Link Totem, Divine Hymn, Rallying Cry and Ascendance met it."
+      ],
+      [
+        "2:02 · 4.4M/s",
+        "22.0M in 5 seconds, 107% of the raid's health.",
+        "Divine Hymn, Rallying Cry and Ascendance met it."
+      ],
+      [
+        "2:22 · 3.4M/s",
+        "17.1M in 5 seconds, 83% of the raid's health."
+      ]
+    ],
+    "casts": [
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Anti-Magic Zone",
+        "up for #2"
+      ],
+      [
+        "Spirit Link Totem",
+        "2.0 s after #2"
+      ],
+      [
+        "Divine Hymn",
+        "at the 1:52 hit"
+      ],
+      [
+        "Rallying Cry",
+        "at the 1:52 hit"
+      ],
+      [
+        "Divine Hymn",
+        "at the 1:52 hit"
+      ],
+      [
+        "Ascendance",
+        "at the 1:52 hit"
+      ]
+    ]
+  },
+  "2": {
+    "answer": "A raid cooldown was up 1 of the 2 times Imbibe hit.",
+    "detail": [],
+    "lanes": [
+      "Of 8 raid cooldowns cast before the wipe, 4 were up as Imbibe hit, 1 met another big hit and 3 went out between windows."
+    ],
+    "after_wipe": "1 damage window came after the wipe.",
+    "windows": [
+      [
+        "Imbibe #1",
+        "uncovered",
+        "No raid cooldown was up.",
+        "Anti-Magic Zone, Ascendance, Divine Hymn and 2 more were ready."
+      ],
+      [
+        "Imbibe #2",
+        "covered",
+        "Anti-Magic Zone, Divine Hymn and Rallying Cry were up."
+      ],
+      [
+        "Imbibe #3",
+        "uncovered",
+        "No raid cooldown was up."
+      ]
+    ],
+    "big_hits": [
+      [
+        "1:54 · 4.4M/s",
+        "21.9M in 5 seconds, 107% of the raid's health.",
+        "Divine Hymn, Anti-Magic Zone, Rallying Cry and Spirit Link Totem met it."
+      ],
+      [
+        "2:04 · 3.8M/s",
+        "19.0M in 5 seconds, 93% of the raid's health.",
+        "Divine Hymn and Spirit Link Totem met it."
+      ],
+      [
+        "2:14 · 4.2M/s",
+        "20.9M in 5 seconds, 102% of the raid's health."
+      ]
+    ],
+    "casts": [
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Ascendance",
+        "between windows"
+      ],
+      [
+        "Divine Hymn",
+        "up for #2"
+      ],
+      [
+        "Divine Hymn",
+        "up for #2"
+      ],
+      [
+        "Anti-Magic Zone",
+        "up for #2"
+      ],
+      [
+        "Rallying Cry",
+        "up for #2"
+      ],
+      [
+        "Spirit Link Totem",
+        "at the 1:54 hit"
+      ],
+      [
+        "Divine Hymn",
+        "between windows"
+      ]
+    ]
+  },
+  "6": {
+    "answer": "No known damage window hit in this pull, which ended at 0:19.4.",
+    "detail": [
+      "The log shows no raid cooldown cast in this pull."
+    ],
+    "lanes": [],
+    "after_wipe": null,
+    "windows": [],
+    "big_hits": [],
+    "casts": []
+  },
+  "7": {
+    "answer": "A raid cooldown was up 1 of the 3 times Imbibe hit.",
+    "detail": [
+      "At Imbibe #3 that was an Ascendance that procced, with no cast in the log."
+    ],
+    "lanes": [
+      "Of 9 raid cooldowns cast before the wipe, 3 came after Imbibe began, 5 met another big hit and 1 went out between windows."
+    ],
+    "after_wipe": null,
+    "windows": [
+      [
+        "Imbibe #1",
+        "uncovered",
+        "No raid cooldown was up.",
+        "Ascendance, Divine Hymn, Invoke Chi-Ji, the Red Crane and 2 more were ready."
+      ],
+      [
+        "Imbibe #2",
+        "uncovered",
+        "No raid cooldown was up.",
+        "Ascendance and Invoke Chi-Ji, the Red Crane were ready."
+      ],
+      [
+        "Imbibe #3",
+        "covered",
+        "An Ascendance that procced was up, with no cast in the log."
+      ]
+    ],
+    "big_hits": [
+      [
+        "0:35 · 4.4M/s",
+        "21.8M in 5 seconds, 107% of the raid's health.",
+        "Rallying Cry, Divine Hymn and Spirit Link Totem met it."
+      ],
+      [
+        "2:08 · 3.4M/s",
+        "17.2M in 5 seconds, 84% of the raid's health.",
+        "Ascendance met it."
+      ],
+      [
+        "2:19 · 3.8M/s",
+        "19.1M in 5 seconds, 94% of the raid's health.",
+        "Ascendance met it."
+      ]
+    ],
+    "casts": [
+      [
+        "Rallying Cry",
+        "at the 0:35 hit"
+      ],
+      [
+        "Divine Hymn",
+        "at the 0:35 hit"
+      ],
+      [
+        "Divine Hymn",
+        "at the 0:35 hit"
+      ],
+      [
+        "Spirit Link Totem",
+        "at the 0:35 hit"
+      ],
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Ascendance",
+        "at the 2:08 hit"
+      ],
+      [
+        "Invoke Chi-Ji, the Red Crane",
+        "0.9 s after #3"
+      ],
+      [
+        "Divine Hymn",
+        "2.4 s after #3"
+      ],
+      [
+        "Divine Hymn",
+        "3.7 s after #3"
+      ]
+    ]
+  },
+  "9": {
+    "answer": "A raid cooldown was up both times Imbibe hit.",
+    "detail": [],
+    "lanes": [
+      "Of 7 raid cooldowns cast before the wipe, 2 were up as Imbibe hit, 4 met another big hit and 1 went out between windows."
+    ],
+    "after_wipe": null,
+    "windows": [
+      [
+        "Imbibe #1",
+        "covered",
+        "Divine Hymn was up."
+      ],
+      [
+        "Imbibe #2",
+        "covered",
+        "Anti-Magic Zone was up."
+      ]
+    ],
+    "big_hits": [
+      [
+        "1:53 · 4.5M/s",
+        "22.7M in 5 seconds, 110% of the raid's health.",
+        "Anti-Magic Zone, Divine Hymn and Spirit Link Totem met it."
+      ],
+      [
+        "2:05 · 3.7M/s",
+        "18.3M in 5 seconds, 89% of the raid's health.",
+        "Divine Hymn and Invoke Chi-Ji, the Red Crane met it."
+      ],
+      [
+        "2:23 · 3.4M/s",
+        "17.2M in 5 seconds, 83% of the raid's health.",
+        "Invoke Chi-Ji, the Red Crane met it."
+      ]
+    ],
+    "casts": [
+      [
+        "Divine Hymn",
+        "up for #1"
+      ],
+      [
+        "Rallying Cry",
+        "between windows"
+      ],
+      [
+        "Anti-Magic Zone",
+        "up for #2"
+      ],
+      [
+        "Divine Hymn",
+        "at the 1:53 hit"
+      ],
+      [
+        "Spirit Link Totem",
+        "at the 1:53 hit"
+      ],
+      [
+        "Divine Hymn",
+        "at the 1:53 hit"
+      ],
+      [
+        "Invoke Chi-Ji, the Red Crane",
+        "at the 2:05 hit"
+      ]
+    ]
+  },
+  "11": {
+    "answer": "No raid cooldown was up either time Imbibe hit.",
+    "detail": [],
+    "lanes": [
+      "Of 6 raid cooldowns cast before the wipe, 4 met a big hit and 2 went out between windows."
+    ],
+    "after_wipe": null,
+    "windows": [
+      [
+        "Imbibe #1",
+        "uncovered",
+        "No raid cooldown was up.",
+        "Divine Hymn, Invoke Chi-Ji, the Red Crane, Rallying Cry and 1 more were ready."
+      ],
+      [
+        "Imbibe #2",
+        "uncovered",
+        "No raid cooldown was up.",
+        "Divine Hymn, Invoke Chi-Ji, the Red Crane and Spirit Link Totem were ready."
+      ]
+    ],
+    "big_hits": [
+      [
+        "1:53 · 4.7M/s",
+        "23.4M in 5 seconds, 113% of the raid's health.",
+        "Divine Hymn, Invoke Chi-Ji, the Red Crane and Spirit Link Totem met it."
+      ],
+      [
+        "2:18 · 4.8M/s",
+        "24.1M in 5 seconds, 117% of the raid's health.",
+        "Divine Hymn and Invoke Chi-Ji, the Red Crane met it."
+      ]
+    ],
+    "casts": [
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Rallying Cry",
+        "between windows"
+      ],
+      [
+        "Divine Hymn",
+        "at the 1:53 hit"
+      ],
+      [
+        "Invoke Chi-Ji, the Red Crane",
+        "at the 1:53 hit"
+      ],
+      [
+        "Spirit Link Totem",
+        "at the 1:53 hit"
+      ],
+      [
+        "Divine Hymn",
+        "at the 2:18 hit"
+      ]
+    ]
+  },
+  "16": {
+    "answer": "A raid cooldown was up both times Imbibe hit.",
+    "detail": [
+      "At Imbibe #1 that was an Ascendance that procced, with no cast in the log."
+    ],
+    "lanes": [
+      "Of 3 raid cooldowns cast before the wipe, 1 was up as Imbibe hit and 2 met another big hit."
+    ],
+    "after_wipe": null,
+    "windows": [
+      [
+        "Imbibe #1",
+        "covered",
+        "An Ascendance that procced was up, with no cast in the log."
+      ],
+      [
+        "Imbibe #2",
+        "covered",
+        "Anti-Magic Zone was up."
+      ]
+    ],
+    "big_hits": [
+      [
+        "0:48 · 3.3M/s",
+        "16.5M in 5 seconds, 81% of the raid's health.",
+        "Divine Hymn met it."
+      ],
+      [
+        "2:18 · 4.7M/s",
+        "23.4M in 5 seconds, 115% of the raid's health.",
+        "Divine Hymn met it."
+      ]
+    ],
+    "casts": [
+      [
+        "Divine Hymn",
+        "at the 0:48 hit"
+      ],
+      [
+        "Anti-Magic Zone",
+        "up for #2"
+      ],
+      [
+        "Divine Hymn",
+        "at the 2:18 hit"
+      ]
+    ]
+  },
+  "18": {
+    "answer": "A raid cooldown was up 3 of the 5 times Imbibe hit.",
+    "detail": [
+      "Imbibe #5 killed Aluriel, Kouw, Verrydis and 2 more.",
+      "Ascendance followed Imbibe #2 by 1.5 s."
+    ],
+    "lanes": [
+      "Of 14 raid cooldowns cast before the wipe, 5 were up as Imbibe hit, 3 came after it began, 2 met another big hit and 4 went out between windows."
+    ],
+    "after_wipe": "1 raid cooldown came after the wipe.",
+    "windows": [
+      [
+        "Imbibe #1",
+        "uncovered",
+        "No raid cooldown was up.",
+        "Anti-Magic Zone, Ascendance, Darkness and 3 more were ready."
+      ],
+      [
+        "Imbibe #2",
+        "after",
+        "After its first hit came Ascendance (1.5 s) and Rallying Cry (1.5 s).",
+        "Anti-Magic Zone, Darkness, Divine Hymn and 1 more were ready."
+      ],
+      [
+        "Imbibe #3",
+        "covered",
+        "Anti-Magic Zone and Divine Hymn were up."
+      ],
+      [
+        "Imbibe #4",
+        "covered",
+        "Anti-Magic Zone, Divine Hymn and Ascendance were up."
+      ],
+      [
+        "Imbibe #5",
+        "covered",
+        "Divine Hymn was up.",
+        "Killed Aluriel, Kouw, Verrydis and 2 more."
+      ]
+    ],
+    "big_hits": [
+      [
+        "4:42 · 3.8M/s",
+        "18.8M in 5 seconds, 92% of the raid's health.",
+        "Divine Hymn, Anti-Magic Zone and Spirit Link Totem met it."
+      ],
+      [
+        "4:56 · 4.6M/s",
+        "23.2M in 5 seconds, 114% of the raid's health.",
+        "Ascendance and Darkness met it."
+      ],
+      [
+        "5:10 · 3.4M/s",
+        "17.0M in 5 seconds, 84% of the raid's health.",
+        "Ascendance met it."
+      ]
+    ],
+    "casts": [
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Ascendance",
+        "1.5 s after #2"
+      ],
+      [
+        "Rallying Cry",
+        "1.5 s after #2"
+      ],
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Divine Hymn",
+        "up for #3"
+      ],
+      [
+        "Anti-Magic Zone",
+        "up for #3"
+      ],
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Divine Hymn",
+        "up for #4"
+      ],
+      [
+        "Anti-Magic Zone",
+        "up for #4"
+      ],
+      [
+        "Spirit Link Totem",
+        "2.3 s after #4"
+      ],
+      [
+        "Ascendance",
+        "at the 4:56 hit"
+      ],
+      [
+        "Darkness",
+        "at the 4:56 hit"
+      ],
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Divine Hymn",
+        "up for #5"
+      ],
+      [
+        "Rallying Cry",
+        "after the wipe"
+      ]
+    ]
+  },
+  "21": {
+    "answer": "A raid cooldown was up 2 of the 4 times Imbibe hit.",
+    "detail": [
+      "Divine Hymn followed Imbibe #2 by 2.6 s."
+    ],
+    "lanes": [
+      "Of 12 raid cooldowns cast before the wipe, 4 were up as Imbibe hit, 2 came after it began, 2 met another big hit and 4 went out between windows."
+    ],
+    "after_wipe": null,
+    "windows": [
+      [
+        "Imbibe #1",
+        "uncovered",
+        "No raid cooldown was up.",
+        "Anti-Magic Zone, Ascendance, Darkness and 3 more were ready."
+      ],
+      [
+        "Imbibe #2",
+        "after",
+        "Divine Hymn came 2.6 s after its first hit.",
+        "Anti-Magic Zone, Ascendance, Darkness and 3 more were ready."
+      ],
+      [
+        "Imbibe #3",
+        "covered",
+        "Anti-Magic Zone was up."
+      ],
+      [
+        "Imbibe #4",
+        "covered",
+        "Anti-Magic Zone and Divine Hymn were up."
+      ]
+    ],
+    "big_hits": [
+      [
+        "3:46 · 3.7M/s",
+        "18.3M in 5 seconds, 89% of the raid's health.",
+        "Rallying Cry and Divine Hymn met it."
+      ],
+      [
+        "4:42 · 5.0M/s",
+        "25.2M in 5 seconds, 123% of the raid's health.",
+        "Divine Hymn met it."
+      ]
+    ],
+    "casts": [
+      [
+        "Divine Hymn",
+        "2.6 s after #2"
+      ],
+      [
+        "Ascendance",
+        "between windows"
+      ],
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Darkness",
+        "between windows"
+      ],
+      [
+        "Anti-Magic Zone",
+        "up for #3"
+      ],
+      [
+        "Spirit Link Totem",
+        "3.3 s after #3"
+      ],
+      [
+        "Rallying Cry",
+        "at the 3:46 hit"
+      ],
+      [
+        "Divine Hymn",
+        "at the 3:46 hit"
+      ],
+      [
+        "Divine Hymn",
+        "up for #4"
+      ],
+      [
+        "Anti-Magic Zone",
+        "up for #4"
+      ],
+      [
+        "Divine Hymn",
+        "up for #4"
+      ]
+    ]
+  },
+  "22": {
+    "answer": "A raid cooldown was up 1 of the 2 times Imbibe hit.",
+    "detail": [],
+    "lanes": [
+      "Of 4 raid cooldowns cast before the wipe, 2 were up as Imbibe hit, 1 came after it began and 1 went out between windows."
+    ],
+    "after_wipe": null,
+    "windows": [
+      [
+        "Imbibe #1",
+        "uncovered",
+        "No raid cooldown was up.",
+        "Anti-Magic Zone, Divine Hymn and Rallying Cry were ready."
+      ],
+      [
+        "Imbibe #2",
+        "covered",
+        "Anti-Magic Zone and Divine Hymn were up."
+      ]
+    ],
+    "big_hits": [
+      [
+        "1:54 · 4.1M/s",
+        "20.4M in 5 seconds, 99% of the raid's health.",
+        "Divine Hymn, Anti-Magic Zone and Rallying Cry met it."
+      ],
+      [
+        "2:10 · 5.2M/s",
+        "26.2M in 5 seconds, 127% of the raid's health."
+      ]
+    ],
+    "casts": [
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Divine Hymn",
+        "up for #2"
+      ],
+      [
+        "Anti-Magic Zone",
+        "up for #2"
+      ],
+      [
+        "Rallying Cry",
+        "0.3 s after #2"
+      ]
+    ]
+  },
+  "23": {
+    "answer": "A raid cooldown was up 1 of the 2 times Imbibe hit.",
+    "detail": [],
+    "lanes": [
+      "Of 2 raid cooldowns cast before the wipe, 1 was up as Imbibe hit and 1 went out between windows."
+    ],
+    "after_wipe": null,
+    "windows": [
+      [
+        "Imbibe #1",
+        "uncovered",
+        "No raid cooldown was up.",
+        "Divine Hymn was ready."
+      ],
+      [
+        "Imbibe #2",
+        "covered",
+        "Divine Hymn was up."
+      ]
+    ],
+    "big_hits": [
+      [
+        "1:57 · 4.7M/s",
+        "23.4M in 5 seconds, 114% of the raid's health.",
+        "Divine Hymn met it."
+      ]
+    ],
+    "casts": [
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Divine Hymn",
+        "up for #2"
+      ]
+    ]
+  },
+  "24": {
+    "answer": "A raid cooldown was up when Imbibe hit.",
+    "detail": [
+      "It was an Ascendance that procced, and the log shows no raid cooldown cast before the wipe."
+    ],
+    "lanes": [],
+    "after_wipe": null,
+    "windows": [
+      [
+        "Imbibe #1",
+        "covered",
+        "An Ascendance that procced was up, with no cast in the log."
+      ]
+    ],
+    "big_hits": [
+      [
+        "0:59 · 3.9M/s",
+        "19.4M in 5 seconds, 95% of the raid's health."
+      ]
+    ],
+    "casts": []
+  },
+  "26": {
+    "answer": "A raid cooldown was up 1 of the 2 times Imbibe hit.",
+    "detail": [],
+    "lanes": [
+      "Of 2 raid cooldowns cast before the wipe, 1 was up as Imbibe hit and 1 went out between windows."
+    ],
+    "after_wipe": null,
+    "windows": [
+      [
+        "Imbibe #1",
+        "uncovered",
+        "No raid cooldown was up.",
+        "Divine Hymn was ready."
+      ],
+      [
+        "Imbibe #2",
+        "covered",
+        "Divine Hymn was up."
+      ]
+    ],
+    "big_hits": [
+      [
+        "2:13 · 4.0M/s",
+        "19.8M in 5 seconds, 97% of the raid's health."
+      ],
+      [
+        "2:52 · 3.3M/s",
+        "16.7M in 5 seconds, 81% of the raid's health."
+      ]
+    ],
+    "casts": [
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Divine Hymn",
+        "up for #2"
+      ]
+    ]
+  },
+  "27": {
+    "answer": "No raid cooldown was up when Imbibe hit.",
+    "detail": [
+      "The log shows no raid cooldown cast before the wipe."
+    ],
+    "lanes": [],
+    "after_wipe": null,
+    "windows": [
+      [
+        "Imbibe #1",
+        "uncovered",
+        "No raid cooldown was up."
+      ]
+    ],
+    "big_hits": [
+      [
+        "1:19 · 4.9M/s",
+        "24.5M in 5 seconds, 120% of the raid's health."
+      ]
+    ],
+    "casts": []
+  },
+  "28": {
+    "answer": "A raid cooldown was up 1 of the 2 times Imbibe hit.",
+    "detail": [
+      "Divine Hymn followed Imbibe #1 by 1.8 s."
+    ],
+    "lanes": [
+      "Of 6 raid cooldowns cast before the wipe, 2 were up as Imbibe hit, 1 came after it began and 3 met another big hit."
+    ],
+    "after_wipe": null,
+    "windows": [
+      [
+        "Imbibe #1",
+        "after",
+        "Divine Hymn came 1.8 s after its first hit.",
+        "Ascendance, Divine Hymn, Rallying Cry and 1 more were ready."
+      ],
+      [
+        "Imbibe #2",
+        "covered",
+        "Divine Hymn and Rallying Cry were up."
+      ]
+    ],
+    "big_hits": [
+      [
+        "1:54 · 4.0M/s",
+        "19.9M in 5 seconds, 96% of the raid's health.",
+        "Rallying Cry, Divine Hymn and Spirit Link Totem met it."
+      ],
+      [
+        "2:12 · 5.0M/s",
+        "24.9M in 5 seconds, 120% of the raid's health.",
+        "Divine Hymn and Ascendance met it."
+      ]
+    ],
+    "casts": [
+      [
+        "Divine Hymn",
+        "1.8 s after #1"
+      ],
+      [
+        "Rallying Cry",
+        "up for #2"
+      ],
+      [
+        "Divine Hymn",
+        "up for #2"
+      ],
+      [
+        "Spirit Link Totem",
+        "at the 1:54 hit"
+      ],
+      [
+        "Divine Hymn",
+        "at the 1:54 hit"
+      ],
+      [
+        "Ascendance",
+        "at the 2:12 hit"
+      ]
+    ]
+  },
+  "29": {
+    "answer": "A raid cooldown was up 1 of the 2 times Imbibe hit.",
+    "detail": [
+      "At Imbibe #1 that was an Ascendance that procced, with no cast in the log."
+    ],
+    "lanes": [
+      "Of 5 raid cooldowns cast before the wipe, 2 met a big hit and 3 went out between windows."
+    ],
+    "after_wipe": null,
+    "windows": [
+      [
+        "Imbibe #1",
+        "covered",
+        "An Ascendance that procced was up, with no cast in the log."
+      ],
+      [
+        "Imbibe #2",
+        "uncovered",
+        "No raid cooldown was up.",
+        "Anti-Magic Zone had ended 3.5 s before."
+      ]
+    ],
+    "big_hits": [
+      [
+        "0:35 · 4.0M/s",
+        "20.0M in 5 seconds, 97% of the raid's health.",
+        "Rallying Cry and Spirit Link Totem met it."
+      ],
+      [
+        "1:51 · 4.8M/s",
+        "23.8M in 5 seconds, 116% of the raid's health."
+      ]
+    ],
+    "casts": [
+      [
+        "Rallying Cry",
+        "at the 0:35 hit"
+      ],
+      [
+        "Spirit Link Totem",
+        "at the 0:35 hit"
+      ],
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Healing Tide Totem",
+        "between windows"
+      ],
+      [
+        "Anti-Magic Zone",
+        "ended 3.5 s before #2"
+      ]
+    ]
+  },
+  "30": {
+    "answer": "A raid cooldown was up 4 of the 5 times Imbibe hit.",
+    "detail": [
+      "At Imbibe #2 that was an Ascendance that procced, with no cast in the log.",
+      "Imbibe #5 killed Teppic."
+    ],
+    "lanes": [
+      "Of 18 raid cooldowns cast, 5 were up as Imbibe hit, 4 came after it began, 2 met another big hit and 7 went out between windows."
+    ],
+    "after_wipe": null,
+    "windows": [
+      [
+        "Imbibe #1",
+        "uncovered",
+        "No raid cooldown was up.",
+        "Anti-Magic Zone, Ascendance, Divine Hymn and 3 more were ready."
+      ],
+      [
+        "Imbibe #2",
+        "covered",
+        "An Ascendance that procced was up, with no cast in the log."
+      ],
+      [
+        "Imbibe #3",
+        "covered",
+        "Anti-Magic Zone and Divine Hymn were up."
+      ],
+      [
+        "Imbibe #4",
+        "covered",
+        "Anti-Magic Zone and Ascendance were up."
+      ],
+      [
+        "Imbibe #5",
+        "covered",
+        "Divine Hymn was up.",
+        "Killed Teppic."
+      ]
+    ],
+    "big_hits": [
+      [
+        "3:37 · 3.6M/s",
+        "18.0M in 5 seconds, 88% of the raid's health.",
+        "Spirit Link Totem met it."
+      ],
+      [
+        "5:00 · 4.1M/s",
+        "20.3M in 5 seconds, 99% of the raid's health.",
+        "Healing Tide Totem met it."
+      ]
+    ],
+    "casts": [
+      [
+        "Healing Tide Totem",
+        "between windows"
+      ],
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Divine Hymn",
+        "0.6 s after #2"
+      ],
+      [
+        "Rallying Cry",
+        "between windows"
+      ],
+      [
+        "Healing Tide Totem",
+        "ended 2.8 s before #3"
+      ],
+      [
+        "Anti-Magic Zone",
+        "up for #3"
+      ],
+      [
+        "Divine Hymn",
+        "up for #3"
+      ],
+      [
+        "Divine Hymn",
+        "1.5 s after #3"
+      ],
+      [
+        "Spirit Link Totem",
+        "between windows"
+      ],
+      [
+        "Spirit Link Totem",
+        "at the 3:37 hit"
+      ],
+      [
+        "Ascendance",
+        "up for #4"
+      ],
+      [
+        "Anti-Magic Zone",
+        "up for #4"
+      ],
+      [
+        "Divine Hymn",
+        "2.0 s after #4"
+      ],
+      [
+        "Healing Tide Totem",
+        "at the 5:00 hit"
+      ],
+      [
+        "Divine Hymn",
+        "between windows"
+      ],
+      [
+        "Divine Hymn",
+        "up for #5"
+      ],
+      [
+        "Rallying Cry",
+        "0.1 s after #5"
+      ],
+      [
+        "Spirit Link Totem",
+        "between windows"
+      ]
+    ]
+  }
+}

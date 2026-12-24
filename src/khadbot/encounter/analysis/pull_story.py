@@ -37,6 +37,7 @@ from khadbot.encounter.analysis.story_text import (
     cooldown,
     count,
     health,
+    health_fell,
     listed,
     player,
     say,
@@ -135,19 +136,7 @@ class _Story:
 
     def raid_health(self, t_ms: int) -> Sentence | None:
         """How far the raid's average health fell in the seconds after ``t_ms``; None when it hardly did."""
-        s = t_ms // SECOND_MS
-        before = self.facts.seconds[s - 1].avg_pct if s else None
-        after = [(x.avg_pct, i) for i, x in enumerate(self.facts.seconds[s : s + 3], start=s) if x.avg_pct is not None]
-        if before is None or not after:
-            return None
-        low, at = min(after)
-        if before - low < self.limits.health_fell_pct:
-            return None
-        return say(
-            [],
-            *("Average health fell from ", health(before, (s - 1) * SECOND_MS), " (", second((s - 1) * SECOND_MS)),
-            *(") to ", health(low, at * SECOND_MS), " (", second(at * SECOND_MS), ")."),
-        )
+        return health_fell(self.facts.seconds, t_ms, self.limits.health_fell_pct)
 
     def living_health(self, from_ms: int, to_ms: int) -> Sentence | None:
         """The living players' average at two moments."""

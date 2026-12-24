@@ -2,7 +2,7 @@
 
 How annotation and analysis read a pull: what the encounter file declares, what counts as a hit, a failure and an
 anomaly, who a failure is charged to, how aggro and positions feed that, when a cooldown counts as ready, how
-player health is read and what ended a pull. The stages around them are in `pipeline.md`; what the recorded nights showed is in `recorded-nights.md`.
+player health is read and what ended a pull. What raid cooldowns met is in [damage-taken.md](damage-taken.md). The stages around them are in `pipeline.md`; what the recorded nights showed is in `recorded-nights.md`.
 
 ## Encounter files
 
