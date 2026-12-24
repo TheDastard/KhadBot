@@ -159,7 +159,7 @@ def get_timeline(code: str, fight: int, ctx: Ctx, request: Request) -> PullTimel
         r = ctx.records(code, fight)
         return timeline(
             r,
-            ctx.data.cooldown_registries(),
+            ctx.data.cooldown_registries(r.pull.encounter_id),
             ctx.data.friendly_registry(),
             ctx.data.store.positions(r.pull.pull_key),
             builds=ctx.data.store.builds(r.pull.pull_key) or (),

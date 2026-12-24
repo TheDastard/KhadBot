@@ -156,7 +156,7 @@ Try it on the dev loop: set `KHADBOT_WCL_REPLAY=tests/fixtures/encounter/wcl` (a
 
 ### Development encounter files
 
-`KHADBOT_DEV_ENCOUNTERS` names a second encounter root, laid out like `config/encounters`, that the API and the worker read for the encounters it has a file for (`docs/decisions/hosting.md`, HOST-49). `scripts/dev/dev.py` sets it to `tests/fixtures/encounter/encounters`, so the seeded `SYNTH01` pulls have phases, mechanics and windows; their cooldowns stay unknown. `GET /v1/encounters` and the WCL fetch filters never read it. A hosted API or worker whose `KHADBOT_WCL_REDIRECT_URI` is not plain-HTTP localhost refuses to start with it, and any process refuses a file for an encounter `config/encounters` already has.
+`KHADBOT_DEV_ENCOUNTERS` names a second encounter root, laid out like `config/encounters`, that the API and the worker read for the encounters it has a file for (`docs/decisions/hosting.md`, HOST-49). `scripts/dev/dev.py` sets it to `tests/fixtures/encounter/encounters`, so the seeded `SYNTH01` pulls have phases, mechanics and windows. A `registries` folder beside it, laid out like `config/registries`, judges the cooldowns of those encounters and no others, so `SYNTH01`'s synthetic cooldowns have lanes and cover windows. `GET /v1/encounters` and the WCL fetch filters never read either; `GET /v1/cooldowns` names the synthetic spells too. A hosted API or worker whose `KHADBOT_WCL_REDIRECT_URI` is not plain-HTTP localhost refuses to start with it, and any process refuses a file for an encounter `config/encounters` already has, or a cooldown `config/registries` has.
 
 ### Fake model provider
 

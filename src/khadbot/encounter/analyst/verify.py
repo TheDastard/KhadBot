@@ -42,9 +42,9 @@ _AVAILABILITY_WORDS = re.compile(r"\b(?:ready|unused|held|spent|available|(?:on|
 _AVAILABILITY_LISTS = ("ready_unused", "spent_before", "personals_ready", "short_personals_ready", "held")
 
 
-def _named_cooldowns(claim: str, data: EncounterData) -> dict[int, str]:
+def _named_cooldowns(claim: str, data: EncounterData, encounter_id: int | None) -> dict[int, str]:
     """Defensive and offensive registry cooldowns the claim names, by spell ID or as a whole word or phrase."""
-    defensive, offensive, _ = data.cooldown_registries()
+    defensive, offensive, _ = data.cooldown_registries(encounter_id)
     out = {}
     for entry in (*defensive.cooldowns, *offensive.cooldowns):
         for text in (entry.name, str(entry.spell_id)):
@@ -84,8 +84,10 @@ def check_finding(finding: Finding, data: EncounterData, pulls: Collection[str] 
     for number in claim_numbers(finding.claim):
         if not number_supported(number, values):
             return f"unsupported number {number.text}"
-    if _AVAILABILITY_WORDS.search(finding.claim) and (named := _named_cooldowns(finding.claim, data)):
-        if not named.keys() & _listed(records):
+    if _AVAILABILITY_WORDS.search(finding.claim):
+        pull = data.pull(parsed.pull_key) if finding.refs else None
+        named = _named_cooldowns(finding.claim, data, pull.encounter_id if pull is not None else None)
+        if named and not named.keys() & _listed(records):
             return f"availability claim cites no record listing {', '.join(sorted(named.values()))}"
     return None
 

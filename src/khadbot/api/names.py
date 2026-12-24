@@ -254,7 +254,7 @@ def list_cooldowns(request: Request, ctx: Ctx) -> Any:
     depends on no report or encounter and changes only when a cooldown file does: cache it for a day and revalidate
     with its ETag.
     """
-    registries = ctx.data.cooldown_registries()
+    registries = ctx.data.named_registries()
     body, etag = memo_by_identity(request, "cooldowns", registries, lambda: cooldowns_response(registries))
     return etag_response(request, body, etag, COOLDOWNS_MAX_AGE_S)
 

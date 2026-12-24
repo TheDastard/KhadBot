@@ -20,7 +20,7 @@ def build_damage_taken(ctx: ApiContext, code: str, fight: int) -> PullDamageTake
     with ctx.lock:
         r = ctx.records(code, fight)
         friendly = ctx.data.friendly_registry()
-        defensive, _, _ = ctx.data.cooldown_registries()
+        defensive, _, _ = ctx.data.cooldown_registries(r.pull.encounter_id)
         gathered = gather(r, friendly)
         facts = pull_facts(r, friendly, gathered=gathered)
         found = damage_facts(

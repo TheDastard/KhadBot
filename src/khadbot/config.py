@@ -565,7 +565,8 @@ class WclReplayConfig:
 class DevEncountersConfig:
     """
     A second encounter root for development (``KHADBOT_DEV_ENCOUNTERS``, laid out like ``config/encounters``), read only
-    for the encounters it has a file for. The dev loop points it at the synthetic boss's file. Off unless set; a real
+    for the encounters it has a file for, with the cooldown files of a ``registries`` folder beside it for those encounters
+    alone. The dev loop points it at the synthetic boss's file. Off unless set; a real
     deployment refuses it (``wiring.dev_encounters``).
     """
 

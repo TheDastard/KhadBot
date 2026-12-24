@@ -45,6 +45,7 @@ from khadbot.encounter.annotate import AnnotationCache
 from khadbot.encounter.annotate.frame import ANNOTATION_VERSION
 from khadbot.encounter.config_files import (
     CooldownBuilds,
+    CooldownCategory,
     CooldownRegistry,
     EncounterFile,
     FriendlyDamageRegistry,
@@ -354,6 +355,21 @@ RECORD_MODELS: dict[str, type[BaseModel]] = {
 # ---------------------------------------------------------------------------
 
 
+def dev_registries(enc_root: Path) -> Path | None:
+    """The cooldown files' folder beside a development encounter root; None without one."""
+    folder = enc_root.parent / "registries"
+    return folder if folder.is_dir() else None
+
+
+def dev_cooldowns(folder: Path) -> tuple[CooldownRegistry, CooldownRegistry, CooldownRegistry]:
+    """The defensive, offensive and utility cooldown files of ``dev_registries``."""
+    return (
+        load_cooldowns("defensive", folder / "defensive_cooldowns.yaml"),
+        load_cooldowns("offensive", folder / "offensive_cooldowns.yaml"),
+        load_cooldowns("utility", folder / "utility_cooldowns.yaml"),
+    )
+
+
 class _Inputs(NamedTuple):
     enc: EncounterFile | None
     defensive: CooldownRegistry
@@ -376,7 +392,9 @@ class EncounterData:
     reparsed only when the file changed (path, modification time and size).
 
     ``dev_enc_root`` is a second encounter root, for development only (``wiring.dev_encounters``): an encounter it has a
-    file for is read from there, every other from ``enc_root``.
+    file for is read from there, every other from ``enc_root``. Those encounters' cooldowns are judged by the cooldown files
+    in the ``registries`` folder beside it, when there is one, laid out as ``config/registries`` is beside
+    ``config/encounters``; every other encounter's by ``config/`` alone. Registries passed in go before both.
 
     A lookup reads the in-process cache, then ``records_store`` (when given) under the same inputs, then builds
     the records and writes them there. A failed write is logged and does not fail the lookup.
@@ -428,13 +446,44 @@ class EncounterData:
             return self._dev_enc_root
         return self.enc_root
 
-    def cooldown_registries(self) -> tuple[CooldownRegistry, CooldownRegistry, CooldownRegistry]:
-        """The defensive, offensive and utility cooldown files records are built with (given ones, else ``config/``)."""
+    def _dev_registries(self, encounter_id: int | None) -> Path | None:
+        """The folder of a development encounter's cooldown files; None for every other encounter, and without one."""
+        root = self._dev_enc_root
+        if root is None or encounter_id is None or self.encounter_root_for(encounter_id) != root:
+            return None
+        return dev_registries(root)
+
+    def cooldown_registries(
+        self, encounter_id: int | None = None
+    ) -> tuple[CooldownRegistry, CooldownRegistry, CooldownRegistry]:
+        """
+        The defensive, offensive and utility cooldown files an encounter's records are built with: given ones, else a
+        development encounter's own, else ``config/``, as for no encounter in particular.
+        """
+        folder = self._dev_registries(encounter_id)
+
+        def load(category: CooldownCategory) -> CooldownRegistry:
+            return load_cooldowns(category, folder / f"{category}_cooldowns.yaml" if folder else None)
+
         return (
-            self._defensive or load_cooldowns("defensive"),
-            self._offensive or load_cooldowns("offensive"),
-            self._utility or load_cooldowns("utility"),
+            self._defensive or load("defensive"),
+            self._offensive or load("offensive"),
+            self._utility or load("utility"),
         )
+
+    def cooldown_builds(self, encounter_id: int | None = None) -> CooldownBuilds:
+        """The cooldown builds that go with ``cooldown_registries(encounter_id)``."""
+        if self._cooldown_builds is not None:
+            return self._cooldown_builds
+        folder = self._dev_registries(encounter_id)
+        if folder is None:
+            return load_cooldown_builds()
+        return load_cooldown_builds(folder / "cooldown_builds.yaml", self.cooldown_registries(encounter_id))
+
+    def named_registries(self) -> tuple[CooldownRegistry, ...]:
+        """Every cooldown file a stored pull may be judged by, for naming a spell ID."""
+        folder = dev_registries(self._dev_enc_root) if self._dev_enc_root is not None else None
+        return (*self.cooldown_registries(), *(dev_cooldowns(folder) if folder is not None else ()))
 
     def friendly_registry(self) -> FriendlyDamageRegistry:
         """The friendly-damage registry records are built with (the given one, else ``config/``)."""
@@ -442,17 +491,17 @@ class EncounterData:
 
     def availability(self, r: PullRecords) -> Availability:
         """Which cooldowns the pull's players had, from its stored builds and the registries its records are built with."""
-        defensive, offensive, _ = self.cooldown_registries()
-        cooldown_builds = self._cooldown_builds or load_cooldown_builds()
+        defensive, offensive, _ = self.cooldown_registries(r.pull.encounter_id)
+        cooldown_builds = self.cooldown_builds(r.pull.encounter_id)
         builds = self.store.builds(r.pull.pull_key)
         return Availability(r.annotated, r.actors, builds, cooldown_builds, defensive, offensive)
 
     def _inputs(self, stored: StoredPull) -> _Inputs:
         """What the pull's records are built from now: its encounter file, the registries and ``records_inputs``."""
         pull = stored.pull
-        defensive, offensive, utility = self.cooldown_registries()
+        defensive, offensive, utility = self.cooldown_registries(pull.encounter_id)
         friendly = self.friendly_registry()
-        builds = self._cooldown_builds or load_cooldown_builds()
+        builds = self.cooldown_builds(pull.encounter_id)
         enc = load_encounter_view(pull.encounter_id, pull.difficulty, self.encounter_root_for(pull.encounter_id))
         fraction = EncounterConfig().cutoff_fraction if self.cutoff_fraction is None else self.cutoff_fraction
         inputs = records_inputs(stored, enc, defensive, offensive, utility, friendly, fraction, builds)
@@ -467,7 +516,7 @@ class EncounterData:
         stored events, positions and builds are in its records hash, not here. Reads config only, none of this object's
         per-pull caches, so unlike the other methods it needs no lock.
         """
-        defensive, offensive, utility = self.cooldown_registries()
+        defensive, offensive, utility = self.cooldown_registries(encounter_id)
         enc = load_encounter_view(encounter_id, difficulty, self.encounter_root_for(encounter_id))
         fraction = EncounterConfig().cutoff_fraction if self.cutoff_fraction is None else self.cutoff_fraction
         return night_key(
@@ -476,7 +525,7 @@ class EncounterData:
             cooldowns_hash(defensive),
             cooldowns_hash(offensive),
             cooldowns_hash(utility),
-            cooldown_builds_hash(self._cooldown_builds or load_cooldown_builds()),
+            cooldown_builds_hash(self.cooldown_builds(encounter_id)),
             load_spec_roles().digest,
             str(ANNOTATION_VERSION),
             str(RECORDS_VERSION),
@@ -486,7 +535,7 @@ class EncounterData:
     def night(self, records: PullRecords) -> PullNight:
         """The night view's data for one pull, from its records and its stored builds and positions."""
         pull = records.pull
-        defensive, _, _ = self.cooldown_registries()
+        defensive, _, _ = self.cooldown_registries(pull.encounter_id)
         return pull_night(
             records,
             self.night_key(pull.encounter_id, pull.difficulty),

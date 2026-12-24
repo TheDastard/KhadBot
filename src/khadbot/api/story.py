@@ -35,7 +35,7 @@ def build_story(ctx: ApiContext, code: str, fight: int, roles: SpecRoles | None)
     with ctx.lock:
         r = ctx.records(code, fight)
         store = ctx.data.store
-        defensive, _, _ = ctx.data.cooldown_registries()
+        defensive, _, _ = ctx.data.cooldown_registries(r.pull.encounter_id)
         _, story = told(
             r,
             friendly=ctx.data.friendly_registry(),
@@ -88,7 +88,7 @@ def build_mechanics(ctx: ApiContext, code: str, fight: int, roles: SpecRoles | N
         if r.enc is None:
             return without_file(r, abilities_taken(r, ctx.data.friendly_registry()))
         j = _judged(ctx, r, ctx.data.store.builds(r.pull.pull_key) or (), roles)
-        defensive, _, _ = ctx.data.cooldown_registries()
+        defensive, _, _ = ctx.data.cooldown_registries(r.pull.encounter_id)
         story = pull_story(r, j.facts, j.cause, defensive)
         mechanics = mechanic_list(
             r.enc,

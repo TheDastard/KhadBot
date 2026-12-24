@@ -25,8 +25,8 @@ from khadbot.config import (
     WclReplayConfig,
 )
 from khadbot.encounter.annotate import AnnotationCache
-from khadbot.encounter.config_files import load_all_encounters
-from khadbot.encounter.evidence import EncounterData
+from khadbot.encounter.config_files import CooldownCategory, load_all_encounters, load_cooldown_builds, load_cooldowns
+from khadbot.encounter.evidence import EncounterData, dev_cooldowns, dev_registries
 from khadbot.encounter.findings import FindingsStore, SqliteFindingsStore
 from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.records_store import ReadModelIndex, ReadModelProjector, RecordsStore
@@ -241,11 +241,13 @@ def dev_encounters() -> Path | None:
 
 def check_dev_encounters() -> None:
     """
-    Load the development encounter files at start-up and log which there are; nothing when the switch is off.
+    Load the development encounter files, and the cooldown files beside them, at start-up and log which there are;
+    nothing when the switch is off.
 
     Raises:
         ConfigurationError: A real deployment, a missing directory, a malformed file, or a file for an encounter that
-            ``config/encounters`` has too: a fixture must never stand in for a real boss.
+            ``config/encounters`` or a cooldown ``config/registries`` has too: a fixture must never stand in for a real
+            boss or spell.
     """
     root = dev_encounters()
     if root is None:
@@ -255,6 +257,13 @@ def check_dev_encounters() -> None:
     found = load_all_encounters(root)
     if clash := sorted(found.keys() & load_all_encounters().keys()):
         raise ConfigurationError(f"KHADBOT_DEV_ENCOUNTERS has files for encounters config/ already has: {clash}")
+    if (folder := dev_registries(root)) is not None:
+        own = dev_cooldowns(folder)
+        load_cooldown_builds(folder / "cooldown_builds.yaml", own)
+        ids = {i for r in own for i in r.all_ids()}
+        categories: tuple[CooldownCategory, ...] = ("defensive", "offensive", "utility")
+        if spells := sorted(ids & {i for c in categories for i in load_cooldowns(c).all_ids()}):
+            raise ConfigurationError(f"{folder} has cooldowns config/ already has: {spells}")
     logger.warning("Development encounter files are on: %s", ", ".join(e.name for e in found.values()) or "none")
 
 

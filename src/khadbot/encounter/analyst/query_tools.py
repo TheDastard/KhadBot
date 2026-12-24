@@ -286,7 +286,7 @@ def cooldown_timeline_result(scope: AnalystScope, pull: str, phase: str | None =
     r = _records(scope, pull)
     if isinstance(r, ToolResult):
         return r
-    short = scope.data.cooldown_registries()[0].short_ids()
+    short = scope.data.cooldown_registries(r.pull.encounter_id)[0].short_ids()
     uses = [c for c in r.cooldowns if c.spell_id not in short]
     windows = r.windows
     burns = r.burns

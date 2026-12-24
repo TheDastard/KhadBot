@@ -17,12 +17,13 @@ SYNTH_ENEMY_CAST_IDS = {90001: [900101, 900201, 900401, 900501, 900601]}
 SYNTH_ENCOUNTER_RELPATH = "9000-synthetic_citadel/90001-synthetic_boss.yaml"
 SYNTH_ENCOUNTER_ROOT = FIXTURES / "encounters"  # what the dev loop sets KHADBOT_DEV_ENCOUNTERS to
 SYNTH_ENCOUNTER_FILE = SYNTH_ENCOUNTER_ROOT / SYNTH_ENCOUNTER_RELPATH
-SYNTH_DEFENSIVE_COOLDOWNS_FILE = FIXTURES / "registries" / "synth_defensive_cooldowns.yaml"
-SYNTH_OFFENSIVE_COOLDOWNS_FILE = FIXTURES / "registries" / "synth_offensive_cooldowns.yaml"
+# Laid out as ``config/registries`` is, so the dev loop reads them beside its encounter root.
+SYNTH_DEFENSIVE_COOLDOWNS_FILE = FIXTURES / "registries" / "defensive_cooldowns.yaml"
+SYNTH_OFFENSIVE_COOLDOWNS_FILE = FIXTURES / "registries" / "offensive_cooldowns.yaml"
 # Utility casts come from the unfiltered Casts pages, so the utility file has no filter IDs.
-SYNTH_UTILITY_COOLDOWNS_FILE = FIXTURES / "registries" / "synth_utility_cooldowns.yaml"
+SYNTH_UTILITY_COOLDOWNS_FILE = FIXTURES / "registries" / "utility_cooldowns.yaml"
 # What each SYNTH01 player's talents and set pieces do to the synthetic cooldowns (fake values; see the file).
-SYNTH_COOLDOWN_BUILDS_FILE = FIXTURES / "registries" / "synth_cooldown_builds.yaml"
+SYNTH_COOLDOWN_BUILDS_FILE = FIXTURES / "registries" / "cooldown_builds.yaml"
 SYNTH_ENCOUNTER_ID = 90001
 
 # ``ingest_report``'s filter arguments that SYNTH01's pages were recorded with: WCL replay answers these and nothing

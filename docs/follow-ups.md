@@ -289,12 +289,6 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   `mise run test:integ`. Run them in a
   scheduled job that fetches LFS, or add the smallest real pull to a CI LFS fetch, within the bandwidth budget
   `check.yml` describes.
-- **SYNTH01 has no cooldowns in the dev loop.** The API reads its encounter file (HOST-49) but judges cooldowns by the
-  real registries, so its windows show no defensive used. Serving `tests/fixtures/encounter/registries/` needs a
-  registry per pull in `EncounterData`; the cooldown lanes on the Throughput page will want it for their e2e tests.
-- **SYNTH01's night is always out of date in the dev loop.** `seed_stack.py` works it out with SYNTH01's own registries
-  and the API compares it with the committed ones, so its pulls have no stored night, and `mechanics.spec.ts` fills one
-  in from the pulls' own answers. The registry per pull above would fix this too.
 - **Not verified:** a real WCL sign-in through the dev loop; `dev:smoke` in CI.
 
 ## Security (code review, 2026-11)
