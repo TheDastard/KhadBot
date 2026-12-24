@@ -105,6 +105,10 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   stored as its owner's, so the cast row's own unit is lost in `analysis/cooldowns.py`), dispels and aura failures
   have none (Dispels, Buffs and Debuffs rows carry no position), and a hit from a Threat swing row carries the NPC's
   position, not the player's. Carry the cast row's own source through `CooldownUse` to place casts.
+- **Older pulls change `events_hash` when they are processed again.** 235 of the 480 pulls in the maintainer's data
+  directory were stored before `NORMALIZE_VERSION` 2 and normalize to another `events_hash` now; in the 40 compared, only
+  `source_instance` on Deaths rows differs. Their next process job rebuilds their records and makes any cached review
+  stale. Decide whether to let that happen, or to keep a review across a change its findings don't depend on.
 - **Positions on encounters that change maps.** No recorded pull has several maps. When one is recorded, check
   `mapID` changes at the move; anything over time must split samples at a map change, and blame assumes an NPC
   stays where it was last sampled.

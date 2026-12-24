@@ -102,6 +102,35 @@ position hold; the direction was what was wrong.
 
 Blighted Sever and Soul Sever have a stated angle and range but no direction that places the hits well enough.
 
+### The logged facing against the player hit
+
+The angle between the caster's facing at the finish and the player hit, over casts that hit exactly one player, in the
+480 local pulls. The last column measures to where that player stood when the cast started instead:
+
+| Spell | Difficulty | Casts | Median | p75 | p90 | Median, from the start |
+|---|---|---|---|---|---|---|
+| Ravage | all | 260 | 0.3° | 0.4° | 1.1° | |
+| Sever | all | 249 | 0.6° | 7.5° | 14° | 0.3° |
+| Soul Sever | Normal | 13 | 0.2° | 0.5° | 0.6° | 0.2° |
+| Soul Sever | Heroic | 42 | 8.2° | 65° | 155° | 5.5° |
+| Soul Sever | Mythic | 24 | 1.8° | 13° | 20° | 1.0° |
+
+The share of all recorded hits that lie inside the cone the game data gives the spell, turned to the caster's facing
+within 1 s of the hit: Mutilate 98%, Ravage 97%, Sever 87%, Desperate Thrash 78%, Blighted Sever 72%, Soul Sever 71%,
+Shadow Breath 28%.
+
+- **It holds for Ravage and Mutilate.** Ravage passes both measures; Mutilate was measured only by the cone.
+- **Sever: usually, not always.** The typical cast points at its target, but a quarter are 7.5° or more off and 13% of
+  hits fall outside the cone.
+- **It does not reliably give the aim of Soul Sever**, nor of Blighted Sever, Desperate Thrash or Shadow Breath.
+- **The facing logged at Sever's and Soul Sever's finish is an old one**: it fits where the player stood when the cast
+  started better than where they were hit. The cone itself follows Sever's melee target, whose place at the finish
+  holds 96% of hits ([above](#other-directions)), so draw it from that and not from facing. Heroic
+  Soul Sever stays unexplained: in 37 of its 59 casts the finish facing points within 1° of no player's place at the
+  start.
+
 ## Open questions
 
 - What aims Blighted Sever and Soul Sever, and why the logged facing misses on the tank frontals.
+- **What Heroic Soul Sever is aimed at.** Neither the player hit nor anyone's place at the start of the cast explains
+  its facing. A spot on the floor or another NPC is untested.

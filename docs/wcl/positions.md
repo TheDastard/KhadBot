@@ -45,7 +45,7 @@ second. KhadBot fetches damage taken by NPCs, which adds one on every hit ("NPC 
 - **The bosses stay on fixed spots.** Ula'tek is only ever seen at 7 spots: one in Stage One, two in Stage
   Two and four in Stage Three. Gore Rattle is seen at 4 (two from 8 to 62 s, two from 73 to 128 s). The
   Spectral Coil NPCs use 8. A position between two of these spots is never recorded.
-- `facing` runs from -786 to -158 (a span of 628, so radians × 100 with an offset). Nothing below needed it.
+- **`facing`** comes with every position: which way that unit faces ("Facing", below).
 
 ### Every channel surveyed
 
@@ -238,6 +238,36 @@ are teleports and knockbacks, which no interpolation follows.
 min Y; `Region_3`, `Region_4` = max X, max Y) and its `MapID`. Several floors hold more than one boss (Venomous
 Abyss UiMaps 2608 and 2609, Worldcore 2709), so a view of one boss crops to that boss's own samples, not the floor.
 A few samples carry `mapID` 0.
+
+## Facing
+
+`facing` belongs to the unit `resourceActor` names, like the position beside it. It is in hundredths of a radian and
+grows clockwise, from -786 to -158, so the direction in WCL's raw `x` and `y` is `-facing / 100`. In world coordinates
+the heading is `-facing / 100 - pi / 2`, 0 to 2 pi, with 0 north and pi / 2 west (`world_heading`).
+
+KhadBot keeps it for bosses and other NPCs, beside the position table and outside its hash (ENC-93). A sample is kept
+when the facing changes or 250 ms have passed, so its age reads at most 250 ms too old. Two rows of one unit at one
+millisecond rarely disagree (6 of 68,177 moments in 480 local pulls, by 60 to 170 degrees); that moment is stored as
+unknown. The longest fixture pull's 62,605 moments take 25 KB. `FacingIndex` (`encounter/analysis/positions.py`) looks a
+unit's facing up at a moment, with its age.
+
+### When a caster's facing is known
+
+| Enemy cast row | Has a facing at most 1 s old |
+|---|---|
+| `cast` (the finish), 480 local pulls | 94% (46,397 of 49,102), on the row itself |
+| `begincast` (the start), 480 local pulls, fetched without damage taken by NPCs | 26% (4,375 of 16,556) |
+| `begincast`, 7 fixture pulls, fetched with it | 67% (167 of 250) |
+
+A `begincast` row never carries a facing, so at the start it comes from an earlier row. For many casts the aim is
+therefore first known at the finish, and a cast shown as it happens has no direction to draw until then.
+
+### Does the facing give a frontal's aim?
+
+On some spells only. A frontal's cone turned to the caster's facing at the finish holds nearly every recorded hit on
+some, and under a third on others; on a few the facing logged at the finish is an old one. So check it against who was
+hit before drawing from it. A season's figures are in its own file
+([Midnight Season 2](../encounter/midnight-season-2.md#the-logged-facing-against-the-player-hit)).
 
 ### Arena backgrounds
 

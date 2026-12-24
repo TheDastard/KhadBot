@@ -360,7 +360,7 @@ The measurements behind this are in `docs/wcl/positions.md`.
 - **Storage.** Normalize collects samples in the same pass as the events (`normalize_pull_with_positions`) and the
   store writes `events/<report>/positions/<fight>.parquet` (`t_ms`, `actor_id`, `instance`, `x`, `y`, `map_id`),
   recording `positions_hash` in `pulls.json`. A separate table costs +30% storage against +39% for columns on every
-  event row and leaves `events_hash` alone. `facing` is not kept. A missing `positions_hash` makes ingest rewrite
+  event row and leaves `events_hash` alone. Facings are kept apart (ENC-93). A missing `positions_hash` makes ingest rewrite
   the pull.
 - **Scale.** 1 yard = 100 units, from the run-speed peak (700 to 750 units/s against 7 yards/s).
 - **Lookups** (`analysis/positions.py`): `position_at` (latest sample at or before `t`, with its age; callers pass

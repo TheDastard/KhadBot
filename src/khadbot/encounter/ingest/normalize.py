@@ -4,7 +4,8 @@ encounter/ingest/normalize.py
 Raw WCL report metadata and event pages -> typed ``Pull`` / ``Actor`` models, one polars events
 frame per pull (schema: ``store.EVENT_SCHEMA``) and, in the same pass over the pages, the pull's
 position samples (schema: ``store.POSITION_SCHEMA``). The ``CombatantInfo`` pages become the pull's
-``PlayerBuild`` list instead (``normalize_builds``) and never enter the events frame.
+``PlayerBuild`` list instead (``normalize_builds``) and never enter the events frame. ``normalize_facing``
+reads which way enemy units faced from the same pages into a table of its own (``store.FACING_SCHEMA``).
 
 Pages are turned into small frames and concatenated; no per-event Python objects are
 kept beyond a single page's JSON list.
@@ -13,13 +14,21 @@ kept beyond a single page's JSON list.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 import orjson
 import polars as pl
 
 from khadbot.encounter.models import Actor, AuraAtStart, PlayerBuild, Pull, WclPhase
-from khadbot.encounter.store import EVENT_SCHEMA, POSITION_ORDER, POSITION_SCHEMA, empty_events, empty_positions
+from khadbot.encounter.store import (
+    EVENT_SCHEMA,
+    FACING_SCHEMA,
+    POSITION_ORDER,
+    POSITION_SCHEMA,
+    empty_events,
+    empty_facing,
+    empty_positions,
+)
 
 # ---------------------------------------------------------------------------
 # Ordering and field mapping
@@ -27,7 +36,7 @@ from khadbot.encounter.store import EVENT_SCHEMA, POSITION_ORDER, POSITION_SCHEM
 
 # Bump whenever normalize turns the same raw pages and report metadata into different events, positions or builds
 # (schema, filtering, field mapping, ordering), so every stored pull's input fingerprint changes and the next ingest
-# re-normalizes it.
+# re-normalizes it. The facing table has its own (``store.FACING_VERSION``).
 NORMALIZE_VERSION = 2
 
 # Sort tie-break between data types at the same millisecond.
@@ -328,6 +337,47 @@ def _positions_frame(samples: dict[str, list]) -> pl.DataFrame:
         return empty_positions()
     df = pl.DataFrame(samples, schema=POSITION_SCHEMA)
     return df.sort(POSITION_ORDER).unique(subset=_POSITION_KEY, keep="first", maintain_order=True)
+
+
+# ---------------------------------------------------------------------------
+# Facings
+# ---------------------------------------------------------------------------
+
+# A unit that keeps its facing gets a row at most this often, so a sample's age reads at most this much too old.
+FACING_THIN_MS = 250
+
+
+def normalize_facing(
+    pages_by_type: Mapping[str, Iterable[dict]], actors: Iterable[Actor], start_ms: int
+) -> pl.DataFrame:
+    """
+    Which way each enemy unit (bosses and other NPCs; never a player or a pet) faced, from the rows that carry a
+    position. ``start_ms`` is the pull's start.
+
+    A row's facing belongs to the unit ``resourceActor`` names, as its position does. When rows of one unit at one
+    millisecond disagree, nothing says which is right, so that moment's facing is null: unknown. A sample is kept when
+    it differs from the unit's last kept one or comes ``FACING_THIN_MS`` after it, so every change is kept exactly.
+    """
+    enemies = {a.actor_id for a in actors if a.kind in ("boss", "npc")}
+    seen: dict[tuple[int, int, int], int | None] = {}
+    for pages in pages_by_type.values():
+        for page in pages:
+            for e in page.get("data") or []:
+                facing = e.get("facing")
+                fields = _RESOURCE_ACTOR.get(e.get("resourceActor", 0))
+                if facing is None or fields is None or e.get(fields[0]) not in enemies:
+                    continue
+                instance = e.get(fields[1])
+                key = (e[fields[0]], 1 if instance is None else instance, int(e["timestamp"]) - start_ms)
+                seen[key] = facing if seen.get(key, facing) == facing else None
+    rows: list[tuple[int, int, int, int | None]] = []
+    for (actor, instance, t), facing in sorted(seen.items(), key=lambda s: s[0]):
+        last = rows[-1] if rows else None
+        if last is None or last[1:] != (actor, instance, facing) or t - last[0] >= FACING_THIN_MS:
+            rows.append((t, actor, instance, facing))
+    if not rows:
+        return empty_facing()
+    return pl.DataFrame(rows, schema=FACING_SCHEMA, orient="row")
 
 
 def events_hash(df: pl.DataFrame) -> str:

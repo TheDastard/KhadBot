@@ -2,7 +2,7 @@
 encounter/analysis/positions.py
 
 Lookups over a pull's position table (``store.POSITION_SCHEMA``): where an actor was at a moment, and how far
-apart two samples are.
+apart two samples are; and over its facing table (``store.FACING_SCHEMA``): which way an enemy unit faced.
 
 Positions are in WCL's map units, 1/100 yard (players run 700 to 750 units/s at a base speed of 7 yards/s).
 The table stores raw units; ``distance_yd`` converts for what people and the analyst read, and ``to_world`` converts
@@ -20,6 +20,7 @@ the wanted map. Anything that follows one unit over time must also break its tra
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -118,4 +119,69 @@ def distance_yd(a: Sample, b: Sample) -> float | None:
     return math.hypot(a.x - b.x, a.y - b.y) / UNITS_PER_YARD
 
 
-__all__ = ["UNITS_PER_YARD", "Sample", "distance_yd", "latest_per_unit", "position_at", "to_world"]
+# ---------------------------------------------------------------------------
+# Facings
+# ---------------------------------------------------------------------------
+
+
+def world_heading(facing: int) -> float:
+    """
+    WCL's ``facing`` as a heading in the frame ``to_world`` returns, in radians from 0 up to 2 pi: the unit faces
+    ``(cos h, sin h)`` in (world X, world Y), so 0 is north and pi / 2 is west.
+
+    WCL sends hundredths of a radian that grow clockwise, so the direction in its raw ``x`` and ``y`` is
+    ``-facing / 100``; ``to_world`` turns those axes by a quarter (``docs/wcl/positions.md``).
+    """
+    return (-facing / 100 - math.pi / 2) % (2 * math.pi)
+
+
+@dataclass(frozen=True)
+class Facing:
+    """Which way a unit faced (``world_heading``), sampled ``age_ms`` before the moment it was looked up for."""
+
+    t_ms: int
+    heading: float
+    age_ms: int
+
+
+class FacingIndex:
+    """
+    Lookups over one pull's facing table (``EventStore.facing``). Build it once per pull: a lookup is then a binary
+    search in the unit's own samples.
+    """
+
+    def __init__(self, table: pl.DataFrame) -> None:
+        self._units: dict[tuple[int, int], tuple[list[int], list[int | None]]] = {}
+        rows = table.sort("t_ms", maintain_order=True).select("actor_id", "instance", "t_ms", "facing")
+        for actor_id, instance, t_ms, facing in rows.iter_rows():
+            times, facings = self._units.setdefault((actor_id, instance), ([], []))
+            times.append(t_ms)
+            facings.append(facing)
+
+    def at(self, actor_id: int, instance: int | None, t_ms: int, *, max_age_ms: int | None) -> Facing | None:
+        """
+        The unit's latest facing at or before ``t_ms``, never a later one, with its age. A missing ``instance`` is
+        read as 1. None when the unit has no sample by then, when the latest is older than ``max_age_ms`` (None: no
+        age limit), or when the log's rows of that moment disagree.
+        """
+        times, facings = self._units.get((actor_id, 1 if instance is None else instance), ([], []))
+        i = bisect_right(times, t_ms) - 1
+        if i < 0:
+            return None
+        facing, age = facings[i], t_ms - times[i]
+        if facing is None or (max_age_ms is not None and age > max_age_ms):
+            return None
+        return Facing(t_ms=times[i], heading=world_heading(facing), age_ms=age)
+
+
+__all__ = [
+    "UNITS_PER_YARD",
+    "Facing",
+    "FacingIndex",
+    "Sample",
+    "distance_yd",
+    "latest_per_unit",
+    "position_at",
+    "to_world",
+    "world_heading",
+]

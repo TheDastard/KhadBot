@@ -3,16 +3,29 @@ tests/unit/encounter/test_positions.py
 
 Position lookups (analysis/positions.py) on small hand-written tables: an exact-time hit, the latest earlier
 sample and its age, the age limit, the instance filter, several actor IDs, each unit's latest sample across a
-map change, and distances across maps.
+map change, and distances across maps; and facings: the direction of a WCL facing in world coordinates and
+``FacingIndex``.
 """
 
 from __future__ import annotations
 
+import math
+
+import polars as pl
 import pytest
 from helpers.encounter.events import make_positions
 
-from khadbot.encounter.analysis.positions import Sample, distance_yd, latest_per_unit, position_at
-from khadbot.encounter.store import empty_positions
+from khadbot.encounter.analysis.positions import (
+    Facing,
+    FacingIndex,
+    Sample,
+    distance_yd,
+    latest_per_unit,
+    position_at,
+    to_world,
+    world_heading,
+)
+from khadbot.encounter.store import FACING_SCHEMA, empty_facing, empty_positions
 
 TABLE = make_positions(
     [
@@ -78,3 +91,62 @@ def test_distance_in_yards_and_map_mismatch():
     assert distance_yd(a, b) == pytest.approx(5.0)  # 300, 400 units: 500 units = 5 yards
     other_map = position_at(TABLE, [12], 3_000, max_age_ms=0)
     assert distance_yd(a, other_map) is None
+
+
+# ===========================================================================
+# Facings
+# ===========================================================================
+
+
+@pytest.mark.parametrize(
+    ("facing", "target", "world"),
+    [
+        (-157, (0, 1_000), (10, 0)),  # north: world X is WCL's y
+        (-314, (-1_000, 0), (0, 10)),  # west: world Y is minus WCL's x
+        (-471, (0, -1_000), (-10, 0)),  # south
+        (-628, (1_000, 0), (0, -10)),  # east
+        (-236, (-1_000, 1_000), (10, 10)),  # north-west; the wrong sign would point north-east
+    ],
+)
+def test_a_facing_points_at_the_target_in_world_coordinates(facing, target, world):
+    """A unit at the origin facing ``target`` (WCL's raw x and y)."""
+    assert to_world(*target) == pytest.approx(world)
+    h, reach = world_heading(facing), math.hypot(*world)
+    assert (reach * math.cos(h), reach * math.sin(h)) == pytest.approx(world, abs=0.05)
+
+
+@pytest.mark.parametrize("facing", [-786, -628, -314, -158, -157, 0, 314])
+def test_a_heading_is_within_one_turn(facing):
+    assert 0 <= world_heading(facing) < 2 * math.pi
+
+
+FACINGS = FacingIndex(
+    pl.DataFrame(
+        [(1_000, 10, 1, -200), (2_000, 10, 1, -300), (2_500, 10, 1, None), (1_500, 10, 2, -400), (3_000, 10, 1, -500)],
+        schema=FACING_SCHEMA,
+        orient="row",
+    )
+)
+
+
+def test_facing_is_the_latest_at_or_before_the_moment_never_a_later_one():
+    assert FACINGS.at(10, 1, 2_000, max_age_ms=0) == Facing(t_ms=2_000, heading=world_heading(-300), age_ms=0)
+    assert FACINGS.at(10, 1, 1_999, max_age_ms=None) == Facing(t_ms=1_000, heading=world_heading(-200), age_ms=999)
+    assert FACINGS.at(10, 1, 999, max_age_ms=None) is None
+
+
+def test_facing_age_limit():
+    assert FACINGS.at(10, 2, 2_500, max_age_ms=1_000).age_ms == 1_000
+    assert FACINGS.at(10, 2, 2_501, max_age_ms=1_000) is None
+
+
+def test_facing_is_unknown_where_the_log_disagrees_not_the_one_before():
+    assert FACINGS.at(10, 1, 2_600, max_age_ms=None) is None
+    assert FACINGS.at(10, 1, 3_000, max_age_ms=None) is not None
+
+
+def test_facing_units_are_apart_and_a_missing_instance_is_the_first():
+    assert FACINGS.at(10, None, 2_000, max_age_ms=None) == FACINGS.at(10, 1, 2_000, max_age_ms=None)
+    assert FACINGS.at(10, 2, 2_000, max_age_ms=None).t_ms == 1_500
+    assert FACINGS.at(11, 1, 2_000, max_age_ms=None) is None
+    assert FacingIndex(empty_facing()).at(10, 1, 2_000, max_age_ms=None) is None

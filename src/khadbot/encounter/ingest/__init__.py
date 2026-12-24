@@ -13,7 +13,9 @@ from khadbot.encounter.ingest.normalize import NORMALIZE_VERSION
 from khadbot.encounter.ingest.pipeline import FetchedReport, fetch_report, ingest_report
 from khadbot.encounter.ingest.process import (
     EventsOutcome,
+    FacingOutcome,
     PullNotFetchedError,
+    add_facing,
     normalize_pull_into_store,
     process_pull_events,
 )
@@ -21,8 +23,10 @@ from khadbot.encounter.ingest.process import (
 __all__ = [
     "NORMALIZE_VERSION",
     "EventsOutcome",
+    "FacingOutcome",
     "FetchedReport",
     "PullNotFetchedError",
+    "add_facing",
     "fetch_report",
     "ingest_report",
     "normalize_pull_into_store",

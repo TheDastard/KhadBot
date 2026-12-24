@@ -112,7 +112,8 @@ records; with neither raw pages nor stored events it fails with `PullNotFetchedE
   stably sorted by time, then data-type order, and `seq` is assigned after the sort. Enemy specs keep their data
   type, so damage on players is `DamageTaken` with `target_friendly`, and on NPCs carries the NPC's `hp_pct`.
 - **Positions:** in the same pass, every row carrying `x`/`y` gives a sample (`t_ms`, actor, instance, x, y, map) for
-  the unit `resourceActor` names, deduplicated. Rows dropped from the events frame still count.
+  the unit `resourceActor` names, deduplicated. Rows dropped from the events frame still count. Which way bosses and
+  NPCs faced goes into a table of its own (`normalize_facing`, [Facing](../wcl/positions.md#facing)).
 - **Builds:** CombatantInfo pages become one `PlayerBuild` per player, never rows of the events frame (ENC-41).
 
 ## 3. Event store
@@ -120,19 +121,19 @@ records; with neither raw pages nor stored events it fails with `PullNotFetchedE
 `encounter/store.py`, behind the `EventStore` protocol (polars and parquet today):
 
 ```
-events/<report>/pulls.json                 # [{pull, events_hash, positions_hash, builds_hash, input_fingerprint, truncated: [spec]}]
+events/<report>/pulls.json                 # [{pull, <the hashes below>, facing_version, input_fingerprint, truncated: [spec]}]
 events/<report>/actors.parquet
 events/<report>/abilities.json
 events/<report>/<fight>.parquet            # the normalized event frame
-events/<report>/positions/<fight>.parquet  # position samples
+events/<report>/positions/<fight>.parquet  # position samples; facing/<fight>.parquet: the facings
 events/<report>/builds/<fight>.json        # [PlayerBuild]; absent (builds() is None) when fetched without CombatantInfo
 ```
 
-The three `*_hash` fields are content hashes. A normalize whose hashes and pull metadata match is skipped without a
-write. The event store is written only by the process job (and the in-process `ingest_report`); the report's actors
-and abilities are rewritten only when they differ. `pulls.json` is rewritten under a per-report lock (`ReportLock`):
-within the process by default, a Postgres advisory lock in hosted mode (`db/locks.py`), because process jobs of one
-report run in parallel.
+`events_hash`, `positions_hash`, `builds_hash` and `facing_hash` are content hashes. A normalize whose first three and
+pull metadata match rewrites nothing but a missing or outdated facing table. `facing_hash` is in no records or review
+key. Only the process job, the in-process `ingest_report` and `scripts/data/add_facing.py` (facings alone) write the
+event store; a report's actors and abilities are rewritten only when they differ. `pulls.json` is rewritten under a
+per-report lock (`ReportLock`), in hosted mode a Postgres advisory lock (`db/locks.py`): its process jobs run in parallel.
 
 `input_fingerprint` hashes what a pull's stored data is made from: `NORMALIZE_VERSION`, the pull metadata, the actors,
 and for each fetch spec its key, filter hash and the name and size of every cached page. It is computed from the raw
@@ -140,10 +141,9 @@ cache listing alone, so a pull whose fingerprint and pull metadata equal the sto
 read (`None`, never matching, while a spec is incomplete). The check runs at the top of `normalize_pull_into_store`,
 over the specs of the pull's fetch manifest, so a repeated, retried or backfill `ProcessPull` (or `ingest_report`)
 reports `unchanged` without reading a page. A pull stored before fingerprints existed is normalized once more; when its
-hashes still match it only gets the fingerprint written to its `pulls.json` record. Raw pages are written once and never
-changed in place (a changed filter gets a new directory), so names and sizes identify them. Bumping `NORMALIZE_VERSION`
-(`ingest/normalize.py`, whenever the same pages would normalize differently) changes every fingerprint, so each pull is
-re-normalized by its next process job.
+hashes still match it only gets the fingerprint written to its `pulls.json` record. Raw pages are never changed in place
+(a changed filter gets a new directory), so names and sizes identify them. Bumping `NORMALIZE_VERSION`, whenever the same
+pages would normalize differently, changes every fingerprint, so each pull is re-normalized by its next process job.
 
 ## 4. Annotate: annotation cache
 

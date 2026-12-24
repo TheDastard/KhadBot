@@ -1,19 +1,21 @@
 """
 encounter/store.py
 
-Event store: the normalized event and position schemas, and events, positions and players' builds per pull, behind
-a protocol so the implementation (polars + parquet today, possibly DuckDB later) can change without touching
+Event store: the normalized event, position and facing schemas, and events, positions, enemy facings and players'
+builds per pull, behind a protocol so the implementation (polars + parquet today, possibly DuckDB later) can change without touching
 callers.
 
 Keys, under ``events/`` in the blob store (``$KHADBOT_DATA_DIR/events`` in the local store)::
 
     <report>/pulls.json        # [{"pull": Pull, "events_hash": str, "positions_hash": str | None,
-                               #   "builds_hash": str | None, "input_fingerprint": str | None,
+                               #   "builds_hash": str | None, "facing_hash": str | None,
+                               #   "facing_version": int | None, "input_fingerprint": str | None,
                                #   "truncated": [dir_name]}]
     <report>/actors.parquet
     <report>/abilities.json    # {ability_id: name} from report masterData
     <report>/<fight>.parquet
     <report>/positions/<fight>.parquet
+    <report>/facing/<fight>.parquet  # which way enemy units faced
     <report>/builds/<fight>.json   # [PlayerBuild], only when the pull's fetch had the CombatantInfo spec
 
 A record written before positions were stored has no ``positions_hash`` and no position table; it reads
@@ -22,10 +24,14 @@ were) has a null or missing ``builds_hash`` and no builds object, and ``builds``
 list: "no build data" and "no player" stay apart. A record written before fingerprints has no
 ``input_fingerprint``; ``set_input_fingerprint`` adds one without rewriting the pull.
 
+Facings are stored beside the position table, never in it: ``positions_hash`` is part of every review's cache key, and
+``facing_hash`` is part of none. A record without a ``facing_hash`` (written before facings were kept) reads as an
+empty table; ``set_facing`` adds the table without touching the pull's events, positions, builds or their hashes.
+
 ``pulls.json`` is rewritten by every ``write_pull``, and process jobs for different pulls of one report write in
 parallel, so the read-modify-write runs under a per-report lock (``ReportLock``). The default is a lock within this
 process; hosted mode passes a Postgres advisory lock, which holds across worker processes (``khadbot.db.locks``).
-``set_input_fingerprint`` takes the same lock.
+``set_input_fingerprint`` and ``set_facing`` take the same lock.
 
 ``stored_pull`` returns a pull with the hashes and truncation its record holds, from one read of ``pulls.json``, so a
 lookup that needs all of them (the records key, the annotation cache check) reads the record once. ``stored_pulls``
@@ -39,7 +45,7 @@ import hashlib
 import io
 import os
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Protocol
@@ -112,6 +118,35 @@ def positions_hash(df: pl.DataFrame) -> str:
     return h.hexdigest()
 
 
+# One row per kept facing sample of an enemy unit: ``facing`` as WCL sends it (``analysis.positions.world_heading``
+# converts it), null when the rows of that moment disagree. ``instance`` is 1 where WCL sent none, so a unit has one key.
+FACING_SCHEMA: dict[str, pl.DataType] = {
+    "t_ms": pl.Int32(),
+    "actor_id": pl.Int32(),
+    "instance": pl.Int32(),
+    "facing": pl.Int32(),
+}
+
+# The facing table's row order, which facing_hash relies on: a unit's samples together, in time order.
+FACING_ORDER = ["actor_id", "instance", "t_ms"]
+
+# Bump whenever ``ingest.normalize.normalize_facing`` turns the same pages into a different table, so each pull's next
+# process job rebuilds its facings. It is apart from ``NORMALIZE_VERSION`` so that a bump renormalizes no events.
+FACING_VERSION = 1
+
+
+def empty_facing() -> pl.DataFrame:
+    return pl.DataFrame(schema=FACING_SCHEMA)
+
+
+def facing_hash(df: pl.DataFrame) -> str:
+    """SHA-256 over the facing rows (in ``FACING_ORDER``) serialised with orjson, columns fixed by the schema."""
+    h = hashlib.sha256()
+    h.update(",".join(FACING_SCHEMA).encode())
+    h.update(orjson.dumps(df.select(list(FACING_SCHEMA)).sort(FACING_ORDER).rows()))
+    return h.hexdigest()
+
+
 def _builds_bytes(builds: list[PlayerBuild]) -> bytes:
     """Builds as stored and hashed: sorted by actor ID, keys sorted."""
     ordered = sorted(builds, key=lambda b: b.actor_id)
@@ -144,6 +179,8 @@ class StoredPull:
     positions_hash: str | None
     truncated: tuple[str, ...] = ()
     builds_hash: str | None = None  # None: the pull's fetch had no CombatantInfo spec
+    facing_hash: str | None = None  # None: the pull's facings were never worked out
+    facing_version: int | None = None  # the FACING_VERSION they were worked out with
 
 
 # Serializes the writers of one report's ``pulls.json``: called with the report code, held around the update.
@@ -175,9 +212,12 @@ class EventStore(Protocol):
         positions_hash: str | None = None,
         builds: list[PlayerBuild] | None = None,
         builds_hash: str | None = None,
+        facing: pl.DataFrame | None = None,
     ) -> None: ...
 
     def set_input_fingerprint(self, pull_key: str, fingerprint: str) -> None: ...
+
+    def set_facing(self, pull_key: str, facing: pl.DataFrame) -> None: ...
 
     def write_actors(self, code: str, actors: list[Actor]) -> None: ...
 
@@ -196,6 +236,8 @@ class EventStore(Protocol):
     def positions_hash(self, pull_key: str) -> str | None: ...
 
     def builds_hash(self, pull_key: str) -> str | None: ...
+
+    def facing_hash(self, pull_key: str) -> str | None: ...
 
     def input_fingerprint(self, pull_key: str) -> str | None: ...
 
@@ -217,6 +259,8 @@ class EventStore(Protocol):
     ) -> pl.DataFrame: ...
 
     def positions(self, pull_key: str) -> pl.DataFrame: ...
+
+    def facing(self, pull_key: str) -> pl.DataFrame: ...
 
     def builds(self, pull_key: str) -> list[PlayerBuild] | None: ...
 
@@ -241,6 +285,8 @@ def _stored_pull(rec: dict) -> StoredPull:
         positions_hash=rec.get("positions_hash"),
         truncated=tuple(rec["truncated"]),
         builds_hash=rec.get("builds_hash"),
+        facing_hash=rec.get("facing_hash"),
+        facing_version=rec.get("facing_version"),
     )
 
 
@@ -278,6 +324,10 @@ class ParquetEventStore:
         code, fight = split_pull_key(pull_key)
         return self._key(code, "positions", f"{fight}.parquet")
 
+    def _facing_key(self, pull_key: str) -> str:
+        code, fight = split_pull_key(pull_key)
+        return self._key(code, "facing", f"{fight}.parquet")
+
     def _builds_key(self, pull_key: str) -> str:
         code, fight = split_pull_key(pull_key)
         return self._key(code, "builds", f"{fight}.json")
@@ -300,11 +350,12 @@ class ParquetEventStore:
         positions_hash: str | None = None,
         builds: list[PlayerBuild] | None = None,
         builds_hash: str | None = None,
+        facing: pl.DataFrame | None = None,
     ) -> None:
         """
-        Store a pull's events and, when given, its position table and players' builds. Without ``positions`` the
-        pull has no position table, and without ``builds`` no builds: a stale one is removed and the record's hash
-        is null. An empty ``builds`` list is stored as such (fetched, naming no player).
+        Store a pull's events and, when given, its position table, players' builds and facing table. Without
+        ``positions`` the pull has no position table, without ``builds`` no builds and without ``facing`` no facings: a
+        stale one is removed and the record's hash is null. An empty ``builds`` list is stored as such (fetched, naming no player).
 
         ``positions_hash`` and ``builds_hash`` are the hashes of ``positions`` and ``builds`` when the caller already
         has them; otherwise they are computed here. ``input_fingerprint`` is recorded with the pull (see
@@ -326,11 +377,13 @@ class ParquetEventStore:
             b_hash = builds_hash if builds_hash is not None else _builds_hash(builds)
         else:
             self.blobs.delete(b_key)
+        facing_fields = self._put_facing(pull.pull_key, facing)
         record = {
             "pull": pull.model_dump(mode="json"),
             "events_hash": events_hash,
             "positions_hash": pos_hash,
             "builds_hash": b_hash,
+            **facing_fields,
             "input_fingerprint": input_fingerprint,
             "truncated": truncated or [],
         }
@@ -342,12 +395,31 @@ class ParquetEventStore:
 
     def set_input_fingerprint(self, pull_key: str, fingerprint: str) -> None:
         """Record ``fingerprint`` on a stored pull without touching its events or positions."""
+        self._update_record(pull_key, {"input_fingerprint": fingerprint})
+
+    def set_facing(self, pull_key: str, facing: pl.DataFrame) -> None:
+        """Store a stored pull's facing table; nothing else of the pull changes. Raises ``KeyError`` if not stored."""
+        if self._record(pull_key) is None:
+            raise KeyError(f"pull {pull_key} is not stored")
+        self._update_record(pull_key, self._put_facing(pull_key, facing))
+
+    def _put_facing(self, pull_key: str, facing: pl.DataFrame | None) -> dict[str, str | int | None]:
+        """Write (None: remove) the pull's facing table; returns its fields of the ``pulls.json`` record."""
+        if facing is None:
+            self.blobs.delete(self._facing_key(pull_key))
+            return {"facing_hash": None, "facing_version": None}
+        table = facing.select(list(FACING_SCHEMA))
+        self.blobs.put(self._facing_key(pull_key), _parquet_bytes(table))
+        return {"facing_hash": facing_hash(table), "facing_version": FACING_VERSION}
+
+    def _update_record(self, pull_key: str, fields: Mapping[str, str | int | None]) -> None:
+        """Set ``fields`` on the pull's ``pulls.json`` record, under the report's lock."""
         code, fight = split_pull_key(pull_key)
         with self._report_lock(code):
             records = self._records(code)
             for rec in records:
                 if rec["pull"]["fight_id"] == fight:
-                    rec["input_fingerprint"] = fingerprint
+                    rec.update(fields)
                     self.blobs.put(self._pulls_key(code), orjson.dumps(records))
                     return
         raise KeyError(f"pull {pull_key} is not stored")
@@ -399,6 +471,10 @@ class ParquetEventStore:
     def builds_hash(self, pull_key: str) -> str | None:
         rec = self._record(pull_key)
         return rec.get("builds_hash") if rec else None
+
+    def facing_hash(self, pull_key: str) -> str | None:
+        rec = self._record(pull_key)
+        return rec.get("facing_hash") if rec else None
 
     def input_fingerprint(self, pull_key: str) -> str | None:
         rec = self._record(pull_key)
@@ -456,6 +532,15 @@ class ParquetEventStore:
             return empty_positions()
         return pl.read_parquet(io.BytesIO(data))
 
+    def facing(self, pull_key: str) -> pl.DataFrame:
+        """The pull's facing table; empty when it has none (``facing_hash`` tells no samples from never worked out)."""
+        if self.facing_hash(pull_key) is None:
+            return empty_facing()
+        data = self.blobs.get(self._facing_key(pull_key))
+        if data is None:
+            return empty_facing()
+        return pl.read_parquet(io.BytesIO(data))
+
     def builds(self, pull_key: str) -> list[PlayerBuild] | None:
         """
         The players' builds in the pull, sorted by actor ID. None when the pull's fetch had no ``CombatantInfo`` spec
@@ -481,13 +566,17 @@ _ACTOR_SCHEMA = {
 
 __all__ = [
     "EVENT_SCHEMA",
+    "FACING_SCHEMA",
+    "FACING_VERSION",
     "POSITION_SCHEMA",
     "EventStore",
     "ParquetEventStore",
     "ReportLock",
     "StoredPull",
     "builds_hash",
+    "empty_facing",
     "empty_positions",
+    "facing_hash",
     "local_report_lock",
     "positions_hash",
     "split_pull_key",

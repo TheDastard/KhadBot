@@ -34,6 +34,8 @@ tags:
           - src/khadbot/encounter/store.py
           - src/khadbot/encounter/records_store.py
           - tests/unit/encounter/ingest/**
+          - scripts/data/add_facing.py
+          - tests/unit/scripts/data/test_add_facing.py
       config:
         description: Encounter-file and cooldown-registry formats and loaders, and the registry builders
         paths:
