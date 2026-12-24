@@ -431,11 +431,22 @@ def _latest(hit: BarHit, charges: Sequence[Charge], caused: Caused) -> Charge | 
     return None
 
 
+def is_mass(players: int, living: int, limits: DeathLimits = DEFAULT_DEATH_LIMITS) -> bool:
+    """Whether a failure charged to ``players`` of the ``living`` at one moment is the raid's, not each player's own."""
+    return players >= limits.mass_players and players >= limits.mass_share * living
+
+
+def passed(s: Share, limits: DeathLimits = DEFAULT_DEATH_LIMITS) -> bool:
+    """Whether a share is large enough to decide a verdict."""
+    least = limits.own_share if s.own else limits.raid_share
+    return s.weight(least) >= least
+
+
 def _failures(d: Death, f: DeathFacts, facts: PullFacts, limits: DeathLimits, total: float) -> list[Share]:
     """Each mechanic's shares: the failures that are the player's own, and those that are the raid's."""
 
-    def is_mass(c: Charge) -> bool:
-        return c.charged == "self" and c.players >= limits.mass_players and c.players >= limits.mass_share * c.living
+    def raids(c: Charge) -> bool:
+        return c.charged == "self" and is_mass(c.players, c.living, limits)
 
     of: dict[str, list[Charge]] = defaultdict(list)
     for c in sorted(f.charges, key=lambda c: (c.t_ms, c.charged == "self")):  # at one moment, their own comes first
@@ -455,14 +466,14 @@ def _failures(d: Death, f: DeathFacts, facts: PullFacts, limits: DeathLimits, to
             if struck is None and caused == "after":  # the aura or cast it came with can be logged just after it
                 struck = next((c for c in charges if 0 < c.t_ms - last.t_ms <= limits.late_ms), None)
         for own in (True, False):
-            group = [c for c in charges if (c.charged == "self" and not is_mass(c)) == own]
+            group = [c for c in charges if (c.charged == "self" and not raids(c)) == own]
             if not group:
                 continue
             guilty = tuple(c for c in group if did[c.ref] or c is struck) or (group[0],)
             main = max(guilty, key=lambda c: did[c.ref])
             share = sum(did[c.ref] for c in guilty) / total
             blow = f.blow_pct if struck in group else None
-            out.append(Share(source, share, main, mass=is_mass(main), blow_pct=blow, charges=guilty))
+            out.append(Share(source, share, main, mass=raids(main), blow_pct=blow, charges=guilty))
     return out
 
 
@@ -567,5 +578,7 @@ __all__ = [
     "Verdict",
     "death_facts",
     "grouped",
+    "is_mass",
     "judge",
+    "passed",
 ]

@@ -29,6 +29,7 @@ from khadbot.encounter.analysis.death_verdicts import (
     Share,
     Verdict,
     judge,
+    passed,
 )
 from khadbot.encounter.analysis.pull_facts import Death, PullFacts, Window
 from khadbot.encounter.analysis.story_text import (
@@ -292,8 +293,7 @@ class _Words:
         return [" ", seconds_of(ago), " earlier"] if ago >= _SAME_MOMENT_MS else []
 
     def passed(self, s: Share) -> bool:
-        least = self.limits.own_share if s.own else self.limits.raid_share
-        return s.weight(least) >= least
+        return passed(s, self.limits)
 
     @staticmethod
     def cover(w: Window) -> list[str | StoryPart]:

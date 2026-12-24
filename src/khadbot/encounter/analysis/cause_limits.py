@@ -1,9 +1,10 @@
 """
 encounter/analysis/cause_limits.py
 
-Every number the wipe rule and the death verdicts judge by, and those that shape a pull's story, in one place.
-``pull_facts``, ``pull_cause``, ``pull_story`` and ``death_verdicts`` take them as an argument and hold none of their own,
-so a caller can ask what another limit would have said. Changing one changes no record.
+Every number the wipe rule and the death verdicts judge by, those that shape a pull's story, and those that decide which
+failures stand out, in one place. ``pull_facts``, ``pull_cause``, ``pull_story``, ``death_verdicts`` and
+``mechanic_list`` take them as an argument and hold none of their own, so a caller can ask what another limit would have
+said. Changing one changes no record.
 
 Health and damage are in percent of a player's full health, shares are 0 to 1.
 """
@@ -148,15 +149,47 @@ class DeathLimits:
     ] = 1_500
 
 
+@dataclass(frozen=True)
+class MechanicLimits:
+    """
+    When a charged failure stands out on its own. One that killed someone or was the raid's always does, by
+    ``DeathLimits``. In no key: they only sort what is stored.
+    """
+
+    # Served beside the lists, so their descriptions are part of the contract; docs/encounter/mechanic-lists.md has the
+    # rule. Looser than the story's clean-up limits, so what a kill's story names is always on the list.
+    often_failures: Annotated[
+        int, Field(description="A failure repeated by one player counts from this many occurrences they failed, or...")
+    ] = 4
+    own_failures: Annotated[int, Field(description="...from this many of them...")] = 2
+    own_share: Annotated[
+        float,
+        Field(
+            description="...when that is more than this share of those they could have failed, or of the times anyone "
+            "failed it where the log can't say who could, 0 to 1"
+        ),
+    ] = 0.40
+    job_failures: Annotated[
+        int,
+        Field(description="A mechanic whose failures fall on a different player each time counts from this many..."),
+    ] = 2
+    job_share: Annotated[
+        float, Field(description="...when that is more than this share of its occurrences, 0 to 1")
+    ] = 0.50
+
+
 DEFAULT_LIMITS = CauseLimits()
 DEFAULT_STORY_LIMITS = StoryLimits()
 DEFAULT_DEATH_LIMITS = DeathLimits()
+DEFAULT_MECHANIC_LIMITS = MechanicLimits()
 
 __all__ = [
     "DEFAULT_DEATH_LIMITS",
     "DEFAULT_LIMITS",
+    "DEFAULT_MECHANIC_LIMITS",
     "DEFAULT_STORY_LIMITS",
     "CauseLimits",
     "DeathLimits",
+    "MechanicLimits",
     "StoryLimits",
 ]

@@ -1,0 +1,34 @@
+# Which failures stand out
+
+A pull has dozens of mechanic failures and few of them matter. `analysis/mechanic_list.py` sorts the
+[occurrences](analysis-rules.md#mechanic-occurrences) of a pull into failures that **stand out** and failures **under
+the limits**. It only sorts: no record, hash or cached review depends on it.
+
+## The rule
+
+What one player failed in one occurrence is judged as one thing. It stands out for the first reason that fits:
+
+| Reason | When |
+|---|---|
+| `killed` | A death's [verdict](analysis-rules.md#death-verdicts) says it struck the killing blow, or did enough of the damage to decide a verdict |
+| `raid` | It is charged to no one, or to so many players at once that the verdicts call it the raid's |
+| `job` | The rule is a job left undone (`JOB_RULES`: a dispel, an early removal, a hit that was someone else's to take) and the mechanic failed `job_failures` times and more than `job_share` of its occurrences |
+| `repeat` | Any other charged rule: the player failed `often_failures` occurrences, or `own_failures` and more than `own_share` of their chances |
+
+- **The limits** are `MechanicLimits` in `analysis/cause_limits.py`, one argument. `killed` and `raid` use the
+  verdicts' `DeathLimits`, so no number is written twice.
+- **`repeat` has two ways in** because pulls differ in length: a two-minute wipe gives a player only two or three
+  chances at most mechanics, and in a long pull four failures matter however many chances there were.
+- **`repeat` without chances.** Where the log can't say who could have failed, the share is of the times anyone did.
+- **`job` is judged on the mechanic**, because a job left undone is charged to whoever it happened to, a different
+  player each time.
+- **After the pull was decided** failures are counted apart and never stand out.
+
+## What a list must keep
+
+- Every failure before the pull was decided is in one of the two counts, and a list that shows the first shows the
+  second beside it, with the mechanic that has most of them.
+- A mechanic the pull's story names as the cause or as something to change is listed if it was failed at all, even
+  with every failure under the limits.
+- A mechanic is `clean` only where the log records clean occurrences and there was one before the pull was decided.
+  Otherwise it is `none_logged`, `unsettled` (casts still going at the end) or `absent`.
