@@ -83,7 +83,7 @@ export function channelPresent(id: ChannelId, model: TimelineModel): boolean {
     case "burns":
       return model.burns.length > 0;
     case "healers":
-      return model.cooldowns.some(isHealerCast);
+      return model.healers.length > 0 || model.cooldowns.some(isHealerCast);
     case "casts": {
       const lane = castChannel(id);
       return !!lane && model.lanes[lane].marks.length > 0;

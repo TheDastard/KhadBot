@@ -737,8 +737,8 @@ export function WindowView({ record: w, evidenceRef, code, fight, names }: ViewP
         </Row>
         <Row label="Expected">{w.expected_defensive_cooldowns}</Row>
         {(w.defensive_cooldowns_late ?? []).map((l) => (
-          <Row key={l.spell_id} label={`${names.spell(l.spell_id)} was late`}>
-            {(l.late_ms / 1000).toFixed(1)} s
+          <Row key={l.spell_id} label={`${names.spell(l.spell_id)} came`}>
+            {(l.late_ms / 1000).toFixed(1)} s after its first hit
           </Row>
         ))}
       </Rows>

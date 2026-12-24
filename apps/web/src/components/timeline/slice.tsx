@@ -7,6 +7,9 @@
 //
 //   <TimelineSlice code fight label="Damage taken" preset="survival" rows={["taken-vs-healing", "damage-windows"]} />
 //
+// A page can say more on it: `lanes` gives every raid cooldown a lane that says what each cast met (healer-lanes.ts),
+// the ones by players not known to be healers folded under the chart, and `peaks` marks moments on the damage line.
+//
 // Pressing a marker opens the pop-up replay at its moment, as a time does (components/shared/time-link.tsx). The chart's
 // code loads in the browser only, as the timeline's does, and it renders once the page around it is on screen, in a
 // box of the height it will have, so opening a tab never waits for it.
@@ -14,6 +17,7 @@
 "use client";
 
 import { isApiError } from "@khadbot/api-client";
+import { ChevronRightIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { startTransition, useEffect, useId, useMemo, useState } from "react";
@@ -24,13 +28,16 @@ import { SkeletonBlock } from "@/components/shared/skeletons";
 import { requestLimit } from "@/lib/errors";
 import { useFocusCarried, type TimeWindow } from "@/lib/focus";
 import { parsePullPath, pullTabPath } from "@/lib/pull-route";
+import { cn } from "@/lib/utils";
 
 import type { NamedPresetId } from "./channels";
+import { othersText, type LaneOptions } from "./healer-lanes";
 import { timelineModel } from "./markers";
 import { usePullTimeline } from "./queries";
 import { revealTimeline } from "./reveal";
 import { MAX_ZOOM_MS, zoomWindowAround } from "./scale";
 import { sliceHeight, sliceView, type SliceChannel } from "./slice-layout";
+import type { SlicePeak } from "./slice-peaks";
 import { visitParams } from "./visit";
 
 const loadChart = () => import("./slice-chart");
@@ -51,14 +58,19 @@ export interface TimelineSliceProps {
   span?: TimeWindow;
   /** The evidence ref of the record the page is about, ringed. */
   subject?: string;
+  /** What each raid cast met and the focus player, kept stable: the Healer cooldowns row then holds all of them. */
+  lanes?: LaneOptions;
+  /** Moments to mark on the damage taken line, biggest first; kept stable. */
+  peaks?: readonly SlicePeak[];
 }
 
-export function TimelineSlice({ code, fight, label, rows, preset, span, subject }: TimelineSliceProps) {
+export function TimelineSlice({ code, fight, label, rows, preset, span, subject, lanes, peaks }: TimelineSliceProps) {
   const timeline = usePullTimeline(code, fight);
   const data = timeline.data;
+  const [open, setOpen] = useState(false);
   const view = useMemo(
-    () => (data ? sliceView(timelineModel(data), data.duration_ms, rows, span) : null),
-    [data, rows, span],
+    () => (data ? sliceView(timelineModel(data), data.duration_ms, rows, span, lanes, open) : null),
+    [data, rows, span, lanes, open],
   );
   const keys = useId();
   const painted = useAfterPaint();
@@ -102,9 +114,24 @@ export function TimelineSlice({ code, fight, label, rows, preset, span, subject 
             deaths={timelineModel(data).deaths}
             subject={subject ?? null}
             describedBy={keys}
+            peaks={peaks}
           />
         ) : null}
       </div>
+      {view.others.length > 0 ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="flex cursor-pointer items-center gap-2 self-start rounded-sm text-left text-[13px] hover:text-info"
+        >
+          <ChevronRightIcon className={cn("size-3 shrink-0 text-mut", open && "rotate-90")} aria-hidden />
+          {othersText(view.others)}
+        </button>
+      ) : null}
+      {lanes && !view.healersKnown && view.model.healers.length > 0 ? (
+        <p className="m-0 text-[13px] text-mut">The log doesn&apos;t show who the healers are, so every lane is here.</p>
+      ) : null}
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs text-mut">
         <span id={keys}>← → step through markers · Enter or a click shows the moment on the replay</span>
         <TimelineLink code={code} fight={fight} preset={preset} span={span} durationMs={data.duration_ms} />

@@ -64,6 +64,26 @@ describe("sliceView", () => {
     expect(model.healers).toEqual([]);
     expect(model.lanes["raid-defensives"].marks).toHaveLength(8);
   });
+
+  it("with noted lanes, folds none over a span no healer cast in, and still knows the pull's healers", () => {
+    const lanes = { notes: {}, focus: null };
+    const { model, others, healersKnown } = sliceView(base, DURATION, ROWS, { startMs: 42_000, endMs: 44_000 }, lanes);
+    expect([model.healers.length, others, healersKnown]).toEqual([6, [], true]);
+    const none = buildTimeline({ ...data, cooldowns: data.cooldowns.map((c) => ({ ...c, caster_role: null })) });
+    expect(sliceView(none, DURATION, ROWS, undefined, lanes).healersKnown).toBe(false);
+  });
+
+  it("with noted lanes, leaves what was ready at a window to the page", () => {
+    const ready = [{ player: "P1", spell_id: 9, spell: "Spell 9" }] as unknown as PullTimelineData["windows"][number]["ready_unused"];
+    const hit = { t_ms: 20_000, end_ms: 20_000, window_id: "w", name: "Pulse", occurrence: 1, covered: false, defensive_cooldowns_active: [], defensive_cooldowns_late: [], ready_unused: ready, spent_before: [], ref: `${R}:win:w:1` };
+    const pull = buildTimeline({ ...data, windows: [hit] });
+    const [own] = sliceView(pull, DURATION, ROWS).model.windows;
+    expect([own!.suffix, own!.label, own!.readyUnused.length]).toEqual(["· 1 ready", "Pulse 1, 0:20.0, missed, 1 ready", 1]);
+    const { model } = sliceView(pull, DURATION, ROWS, undefined, { notes: {}, focus: null });
+    const [said] = model.windows;
+    expect([said!.suffix, said!.label, said!.readyUnused]).toEqual(["", "Pulse 1, 0:20.0, missed", []]);
+    expect(model.ordered).toContain(said);
+  });
 });
 
 describe("sliceHeight", () => {

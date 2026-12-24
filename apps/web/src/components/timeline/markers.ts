@@ -52,6 +52,16 @@ export type CastGroup = "band" | "buff" | "raid" | "healer" | "external" | "rez"
 /** Where a span's label sits: inside its block, after it, or before it where after would run past the pull's end. */
 export type LabelSide = "inside" | "after" | "before";
 
+/** What a cast met, said after its bar in a lane that is given it (healer-lanes.ts, `raidLanes`). */
+export interface LaneNote {
+  /** In a few words ("up for #3", "between windows"), or null when there is nothing to say. */
+  text: string | null;
+  /** Whether it was up as a damage window hit: the one thing a lane colours. */
+  up: boolean;
+  /** What the tooltip adds, a line each. */
+  more: readonly string[];
+}
+
 interface MarkerBase {
   /** Unique within the timeline (a mechanic's ref is shared by its clusters). */
   id: string;
@@ -137,6 +147,8 @@ export interface CooldownMark extends MarkerBase {
    * the pull's end at the narrowest track (`fitLabels`). Otherwise the icon stands alone and the tooltip names it.
    */
   showText: boolean;
+  /** What it met, in a lane that says so; the lane's label then names the spell and this is its text. */
+  note?: LaneNote & { side: "after" | "before" };
   useN: number;
   useOf: number;
 }
@@ -243,12 +255,16 @@ export interface CastLane {
   hidden: number;
 }
 
-/** One healer's casts of one raid cooldown, in time order; each cast's `row` is its lane's index. */
-export interface HealerLane {
+/** One player's casts of one cooldown, in time order; each cast's `row` is its lane's index. */
+export interface CasterLane {
   key: string;
   caster: string;
   spell: string;
   marks: CooldownMark[];
+  /** The label names the spell too, each cast says what it met, and the lane's end how often it was cast. */
+  noted?: boolean;
+  /** It is the focus player's. */
+  focus?: boolean;
 }
 
 export interface TimelineModel {
@@ -275,8 +291,8 @@ export interface TimelineModel {
   bands: CooldownMark[];
   /** The packed cast lanes, by channel. */
   lanes: Record<CastChannel, CastLane>;
-  /** The Healer cooldowns lanes; empty until `splitHealers` fills them. */
-  healers: HealerLane[];
+  /** The Healer cooldowns lanes; empty until `splitHealers`, or `raidLanes` for a slice, fills them. */
+  healers: CasterLane[];
   offensive: CooldownMark[];
   /** The casters with offensive casts, by name; an offensive cast's `row` is its caster's index here. */
   offensiveCasters: string[];
@@ -530,6 +546,23 @@ export function spanExtent(
 /** A span's whole label, as drawn and measured. */
 export function spanText(m: Pick<SpanLabel, "text" | "suffix">): string {
   return m.suffix ? `${m.text} ${m.suffix}` : m.text;
+}
+
+/** How a window's name ends when defensives were ready and not used on it. */
+const readyWords = (ready: number) => (ready ? `, ${ready} ready` : "");
+
+/**
+ * The model with its windows saying nothing of what was ready, on copies: for a page with its own count of raid
+ * cooldowns, which this one, of externals too, would contradict.
+ */
+export function withoutReady(model: TimelineModel, durationMs: number, zoom = 1): TimelineModel {
+  const windows = model.windows.map((m): WindowMark => {
+    const said = readyWords(m.readyUnused.length).length;
+    const cut = (text: string) => text.slice(0, text.length - said);
+    return { ...m, readyUnused: [], suffix: "", label: cut(m.label), listText: cut(m.listText) };
+  });
+  const copies = new Map<string, Marker>(windows.map((m) => [m.id, m]));
+  return { ...model, windows, windowRows: packSpans(windows, durationMs, zoom), ordered: model.ordered.map((m) => copies.get(m.id) ?? m) };
 }
 
 /** Packs window or burn-window spans into rows on block-or-label; sets each one's row and label side. */
@@ -911,8 +944,8 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
         text: `${w.covered ? "✓" : "✗"} ${first ? `${name} ` : ""}${w.occurrence}`,
         suffix: ready ? `· ${ready} ready` : "",
         labelSide: "inside",
-        label: `${name} ${w.occurrence}, ${formatClockTenths(w.t_ms)}${until}, ${state}${ready ? `, ${ready} ready` : ""}`,
-        listText: `${name} ${w.occurrence}, ${state}${ready ? `, ${ready} ready` : ""}`,
+        label: `${name} ${w.occurrence}, ${formatClockTenths(w.t_ms)}${until}, ${state}${readyWords(ready)}`,
+        listText: `${name} ${w.occurrence}, ${state}${readyWords(ready)}`,
       };
     });
   const windowRows = packSpans(windows, durationMs);

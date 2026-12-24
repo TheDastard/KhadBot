@@ -108,6 +108,34 @@ describe("TimelineSlice", () => {
     expect(currentPlayhead()).toBeNull();
   });
 
+  it("gives every raid cast a lane that says what it met, folds those by players of unknown role, and still steps as one", async () => {
+    const lanes = { notes: { [`${R}:cd:1:1`]: { text: "up for #1", up: true, more: ["The bar follows the buff in the log."] } }, focus: null };
+    await draw({ rows: ["damage-windows", "healer-cooldowns"], lanes });
+    const label = () => document.querySelector("[data-label-channel=healer-cooldowns]")!.textContent;
+    expect(label()).toBe("P1Spell 1");
+    expect(document.querySelector("[data-lane-count]")!.textContent).toBe("cast once");
+    const cast = markers().find((m) => m.dataset.group === "healer")!;
+    expect(cast.getAttribute("aria-label")).toContain("up for #1");
+    expect(cast.querySelector<HTMLElement>("[data-text]")!.className).toContain("text-ok");
+    fireEvent.focus(cast);
+    expect(document.querySelector("[data-tip-section=met]")!.textContent).toBe("The bar follows the buff in the log.");
+    const fold = screen.getByRole("button", { name: "6 more lanes, by players whose role isn't known" });
+    expect(fold.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(fold);
+    expect(label()).toContain("P15Spell 15");
+    expect(markers().filter((m) => m.tabIndex === 0)).toHaveLength(1);
+    fireEvent.focus(markers().find((m) => m.getAttribute("aria-label")!.startsWith("Spell 15"))!);
+    expect(document.querySelector("[role=tooltip]")!.textContent).toContain("Raid defensive");
+  });
+
+  it("opens the lanes by itself, and says why, when no healer is known", async () => {
+    timeline.current = { data: { ...data, cooldowns: data.cooldowns.map((c) => ({ ...c, caster_role: null })) } };
+    await draw({ rows: ["healer-cooldowns"], lanes: { notes: {}, focus: "P12" } });
+    expect(document.querySelectorAll("[data-healer-lane]")).toHaveLength(7);
+    expect(document.querySelector("[data-healer-lane]")!.textContent).toBe("P12(your focus player)Spell 12");
+    expect(screen.getByText(/doesn't show who the healers are/)).toBeTruthy();
+  });
+
   it("says a marker opens a dialog, and rings the page's subject", async () => {
     await draw({ subject: `${R}:win:w:1` });
     expect(markers().every((m) => m.getAttribute("aria-haspopup") === "dialog" && !m.hasAttribute("aria-pressed"))).toBe(true);

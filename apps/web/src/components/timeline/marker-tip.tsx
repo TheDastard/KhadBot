@@ -4,7 +4,7 @@
 // AbilityName (Wowhead's script adds the icon and its own spell tooltip when it has loaded; until then a neutral
 // square and the name and spell ID), then this use: caster (and `→ recipient` for an external, a battle rez or Power
 // Infusion), "use n of m", when it was cast and when its effect ended with how long it lasted ("end unknown" when the
-// payload has no end), and which lane it is in. A mechanic marker's tooltip is
+// payload has no end), and which lane it is in; in a lane that says what its casts met, all of that too. A mechanic marker's tooltip is
 // KhadBot's card for the mechanic (icon, name, kind and severity, its description) above this occurrence; without a
 // description it is the compact ink tooltip with the occurrence only. The occurrence is the time and phase, hits and
 // failures, "Cluster n of m", the damage taken in the cluster and who failed in it, who died inside the cluster's
@@ -327,7 +327,7 @@ function WindowCard({ m, code, context }: { m: WindowMark; code?: string; contex
         </span>
         {m.late.map((l) => (
           <span key={l.spellId}>
-            {name(l.spellId)} was late, {(l.lateMs / 1000).toFixed(1)} s
+            {name(l.spellId)} came {(l.lateMs / 1000).toFixed(1)} s after its first hit
           </span>
         ))}
       </span>
@@ -478,8 +478,17 @@ export function MarkerTip({ marker: m, code, context }: { marker: Marker; code?:
             <span className="font-mono" data-span-line>
               {castSpan(m)}
             </span>
-            <span className="text-mut">{GROUP_TEXT[m.group]}</span>
+            <span className="text-mut">
+              {GROUP_TEXT[m.group === "healer" && m.casterRole !== "healer" ? "raid" : m.group]}
+            </span>
           </span>
+          {m.note?.more.length ? (
+            <span className="flex flex-col gap-0.5 border-t border-line pt-1.5 text-xs" data-tip-section="met">
+              {m.note.more.map((line) => (
+                <span key={line}>{line}</span>
+              ))}
+            </span>
+          ) : null}
         </div>
       );
     }

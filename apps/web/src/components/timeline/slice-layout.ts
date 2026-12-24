@@ -20,8 +20,8 @@ import {
   type ChartLayout,
 } from "./channel-layout";
 import { CHANNEL_BY_ID, type ChannelId, type ChannelKind } from "./channels";
-import { splitHealers } from "./healer-lanes";
-import { zoomModel, type CastLane, type Marker, type TimelineModel } from "./markers";
+import { isHealerCast, raidLanes, splitHealers, type LaneOptions } from "./healer-lanes";
+import { withoutReady, zoomModel, type CastLane, type CasterLane, type Marker, type TimelineModel } from "./markers";
 
 /** The channels a slice can draw: Mechanics has folds of its own, and damage done isn't fetched. */
 export type SliceChannel = Exclude<ChannelId, "mechanics" | "damage-done">;
@@ -33,6 +33,9 @@ export interface SliceView {
   span: TimeWindow;
   /** How many times the track is wider than the slice's box. */
   zoom: number;
+  /** The noted lanes that are folded, or can be, and whether any healer of the pull is known. */
+  others: CasterLane[];
+  healersKnown: boolean;
 }
 
 /** The part of a pull a slice draws: `span` inside the pull, or all of it. */
@@ -65,18 +68,31 @@ function within(model: TimelineModel, { startMs, endMs }: TimeWindow): TimelineM
   };
 }
 
-/** The slice of `base` the rows and span ask for. */
+/**
+ * The slice of `base` the rows and span ask for. Given `lanes`, its Healer cooldowns row holds every raid cast in noted
+ * lanes, those not known to be a healer's only while `open`, and its windows leave what was ready to the page.
+ */
 export function sliceView(
   base: TimelineModel,
   durationMs: number,
   rows: readonly SliceChannel[],
   asked?: TimeWindow,
+  lanes?: LaneOptions,
+  open = false,
 ): SliceView {
   const span = sliceSpan(durationMs, asked);
   const zoom = durationMs > 0 ? durationMs / (span.endMs - span.startMs) : 1;
   const laidOut = zoom > 1 ? zoomModel(within(base, span), durationMs, zoom) : base;
-  const model = rows.includes("healer-cooldowns") ? splitHealers(laidOut, durationMs, zoom) : laidOut;
-  return { model, layout: layoutChannels(rows, model, { offensiveByCaster: false }), span, zoom };
+  const noted = lanes ? raidLanes(withoutReady(laidOut, durationMs, zoom), durationMs, lanes, open, zoom) : null;
+  const model = noted?.model ?? (rows.includes("healer-cooldowns") ? splitHealers(laidOut, durationMs, zoom) : laidOut);
+  return {
+    model,
+    layout: layoutChannels(rows, model, { offensiveByCaster: false }),
+    span,
+    zoom,
+    others: noted?.others ?? [],
+    healersKnown: base.lanes["raid-defensives"].marks.some(isHealerCast),
+  };
 }
 
 /** About what each kind of row comes to, before the pull's own is known. */

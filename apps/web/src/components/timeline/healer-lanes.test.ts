@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { isHealerCast, splitHealers } from "./healer-lanes";
+import { castLanes, isHealerCast, othersText, raidLanes, splitHealers } from "./healer-lanes";
 import { buildTimeline, castsForWindow, channelOf, visibleMarkers, zoomModel, type TimelineModel } from "./markers";
 import type { PullTimelineData } from "./queries";
 
@@ -126,6 +126,71 @@ describe("splitHealers", () => {
       );
       expectNothingLost(timeline(casts), 1 + (seed % 3) * 4);
     }
+  });
+});
+
+describe("raidLanes", () => {
+  const data = timeline([
+    cast({ t_ms: 1_000, spell_id: 1, caster: "Zed", caster_role: "healer", end_ms: 9_000 }),
+    cast({ t_ms: 2_000, spell_id: 2, caster: "War" }),
+    cast({ t_ms: 4_000, spell_id: 4, caster: "Eve", caster_role: "damage" }),
+    cast({ t_ms: 5_000, spell_id: 5, caster: "Amy", caster_role: "healer" }),
+    cast({ t_ms: 60_000, spell_id: 1, caster: "Zed", caster_role: "healer" }),
+    cast({ t_ms: 95_000, spell_id: 1, caster: "Zed", caster_role: "healer" }),
+  ]);
+  const note = (text: string | null, up = false) => ({ text, up, more: [] });
+  const model = buildTimeline(data);
+  const lanes = (focus: string | null, open = false, notes = {}) => raidLanes(model, 100_000, { notes, focus }, open);
+  const names = (l: { caster: string; spell: string }[]) => l.map((x) => `${x.caster} ${x.spell}`);
+
+  it("draws the healers' and folds the rest, whose role is said only when it is known", () => {
+    const { model: drawn, others } = lanes(null);
+    expect(names(drawn.healers)).toEqual(["Amy Spell 5", "Zed Spell 1"]);
+    expect(names(others)).toEqual(["Eve Spell 4", "War Spell 2"]);
+    expect(othersText(others)).toBe("2 more lanes: 1 by tanks and damage dealers, 1 by players whose role isn't known");
+    expect(othersText(others.slice(0, 1))).toBe("1 more lane, by tanks and damage dealers");
+    expect(othersText(others.slice(1))).toBe("1 more lane, by a player whose role isn't known");
+    expect(drawn.lanes["raid-defensives"].marks).toEqual([]);
+    expect(names(lanes(null, true).model.healers)).toEqual(["Amy Spell 5", "Zed Spell 1", "Eve Spell 4", "War Spell 2"]);
+  });
+
+  it("puts the focus player's lanes first, out of the fold, and drops no one's", () => {
+    const every = (focus: string | null) => names(lanes(focus, true).model.healers);
+    for (const focus of ["Zed", "War", "Eve", "Nobody", null]) {
+      expect([...every(focus)].sort()).toEqual([...every(null)].sort());
+      const { model: drawn, others } = lanes(focus);
+      expect([...names(drawn.healers), ...names(others)].sort()).toEqual([...every(null)].sort());
+    }
+    expect(names(lanes("Zed").model.healers)).toEqual(["Zed Spell 1", "Amy Spell 5"]);
+    expect(names(lanes("War").model.healers)).toEqual(["War Spell 2", "Amy Spell 5", "Zed Spell 1"]);
+    expect(lanes("War").model.healers.map((l) => l.focus)).toEqual([true, false, false]);
+  });
+
+  it("folds nothing when no lane is a known healer's", () => {
+    const unknown = buildTimeline(timeline(data.cooldowns.map((c) => ({ ...c, caster_role: null }))));
+    const got = raidLanes(unknown, 100_000, { notes: {}, focus: null }, false);
+    expect(got.model.healers).toHaveLength(4);
+    expect(got.others).toEqual([]);
+  });
+
+  it("says what each cast met after its bar, or before it, or only in its name when there is no room", () => {
+    const at = (t: number) => `ev:T:1:cd:1:${t}`;
+    const notes = { [at(1_000)]: note("up for #1", true), [at(60_000)]: note("between windows"), [at(95_000)]: note("1.4 s after #2") };
+    const zed = lanes(null, false, notes).model.healers[1]!.marks;
+    expect(zed.map((m) => [m.showText, m.note!.side, m.note!.up])).toEqual([[true, "after", true], [true, "after", false], [false, "after", false]]);
+    expect(zed[2]!.label).toContain(", 1.4 s after #2");
+    const alone = buildTimeline(timeline([data.cooldowns[5]!]));
+    const [last] = raidLanes(alone, 100_000, { notes, focus: null }, false).model.healers[0]!.marks;
+    expect([last!.showText, last!.note!.side]).toEqual([true, "before"]);
+    const [bare] = lanes(null, false, { [at(1_000)]: note(null) }).model.healers[1]!.marks;
+    expect(bare!.showText).toBe(false);
+  });
+
+  it("groups any casts, and changes none it is given", () => {
+    const before = JSON.stringify(model.ordered);
+    expect(names(castLanes(model.cooldowns, { first: "War" }))).toEqual(["War Spell 2", "Amy Spell 5", "Eve Spell 4", "Zed Spell 1"]);
+    lanes("Zed", true, { "ev:T:1:cd:1:1000": note("up", true) });
+    expect(JSON.stringify(model.ordered)).toBe(before);
   });
 });
 

@@ -86,9 +86,13 @@ const CAST_TONE: Record<CastGroup, { tail: string; icon: string }> = {
   utility: { tail: "bg-line", icon: "border-line" },
 };
 
+/** A cast that was up as a damage window hit, in a lane that says so in words. */
+const UP_TONE = { tail: "bg-ok/30", icon: "border-ok" };
+
 /**
  * A cast: its spell's icon at the cast time, a tail to the end of its effect (none when the end is unknown) and,
- * when given, a text after the tail (the caster, or the spell in a player's own row).
+ * when given, a text after the tail (the caster, or the spell in a player's own row), or before the icon where a
+ * lane's note only has room there.
  */
 export const CastButton = memo(function CastButton({
   m,
@@ -101,7 +105,7 @@ export const CastButton = memo(function CastButton({
   const { selected, button } = useMarkerButton(m, actions, "cooldown");
   const [failed, onError] = useImageFailed(icon);
   const drawn = !!icon && !failed;
-  const tone = CAST_TONE[m.group];
+  const tone = m.note?.up ? UP_TONE : CAST_TONE[m.group];
   const tailPct = spanPct(scale, m.tMs, m.endMs);
   return (
     <button
@@ -134,7 +138,11 @@ export const CastButton = memo(function CastButton({
         <span
           aria-hidden
           data-text={text}
-          className="absolute left-[calc(100%+4px)] whitespace-nowrap text-[11px] leading-5 text-ink after:content-[attr(data-text)]"
+          className={cn(
+            "absolute whitespace-nowrap text-[11px] leading-5 after:content-[attr(data-text)]",
+            m.note?.side === "before" ? "right-[calc(100%+4px)]" : "left-[calc(100%+4px)]",
+            m.note?.up ? "text-ok" : "text-ink",
+          )}
         />
       ) : null}
     </button>

@@ -100,6 +100,14 @@ export const ChartSvg = memo(function ChartSvg({
   );
 });
 
+/** The cutoff's label and where it stands: before its line, or after it where the pull has only begun. */
+export function cutoffFlag(cutoffMs: number, scale: TimeScale): { text: string; x: number; width: number } {
+  const text = `Cutoff ${formatClockTenths(cutoffMs)}`;
+  const width = text.length * 6.6 + 12;
+  const at = scale.toX(cutoffMs);
+  return { text, width, x: at - width - 3 >= 0 ? at - width - 3 : at + 3 };
+}
+
 /** Everything above the axis: phases, shading, tick lines, the zoomed window and the cutoff, drawn down to `reach`. */
 function ChartBody({
   width,
@@ -127,10 +135,8 @@ function ChartBody({
   reach: number;
 }) {
   const top = H_PHASE;
-  const cutoffLabel = cutoffMs === null ? "" : `Cutoff ${formatClockTenths(cutoffMs)}`;
   const cutoffX = cutoffMs === null ? 0 : scale.toX(cutoffMs);
-  const labelW = cutoffLabel.length * 6.6 + 12;
-  const labelX = cutoffX - labelW - 3 >= 0 ? cutoffX - labelW - 3 : cutoffX + 3;
+  const { text: cutoffLabel, x: labelX, width: labelW } = cutoffFlag(cutoffMs ?? 0, scale);
   /** A span's x and width, at least 1 px so a one-hit window still shows. */
   const span = (startMs: number, endMs: number) => {
     const x = scale.toX(startMs);
