@@ -165,3 +165,7 @@ Add the row `GET /v1/reports/{code}/pulls/{fight}/mechanics`, returning `PullMec
 `reason` it stands out or null; `counts` of those that do, those under the `limits` and those after the pull was decided;
 `headline`, `summary` and `largest_under` in the story's sentences. Without an encounter file, `taken`: damage by
 ability. Computed per request, never stored."
+
+### Web portal plan 4.2: `BossMechanic`
+
+Add `summary: list[Sentence]`: "how the mechanic went over the night's ready pulls, in the story's sentences".

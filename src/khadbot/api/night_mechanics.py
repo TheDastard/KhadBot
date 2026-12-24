@@ -33,13 +33,18 @@ from khadbot.api.schemas import (
     PullCauseBrief,
 )
 from khadbot.api.views import ApiContext, ApiError, difficulty_name
+from khadbot.encounter.analysis.mechanic_text import NightFigures, night_summary
 from khadbot.encounter.analysis.occurrences import basis, charges, has_chances
 from khadbot.encounter.analysis.story_text import StorySubject
 from khadbot.encounter.config_files import EncounterFile, Mechanic, load_encounter_view
+from khadbot.encounter.models import make_ref
 
 if TYPE_CHECKING:
     from khadbot.db.read_models import OccurrenceRow, PlayerRow, PullRow
 
+# Raise it when what the route answers from the same rows changes, a word of ``summary`` included: a browser asks again
+# with the last answer's ETag, and would be told nothing changed.
+BODY_VERSION = "2"
 
 # ---------------------------------------------------------------------------
 # A pull's row
@@ -117,10 +122,12 @@ def _occurrence(row: OccurrenceRow) -> BossOccurrence:
     )
 
 
-def mechanic_over_night(m: Mechanic, rows: Sequence[OccurrenceRow], kills: set[int]) -> BossMechanic:
+def mechanic_over_night(
+    m: Mechanic, rows: Sequence[OccurrenceRow], kills: set[int], ready: Sequence[int], code: str
+) -> BossMechanic:
     """
     One mechanic with a failure rule over ``rows``, its occurrence rows of the counted pulls in pull and time order.
-    ``kills`` are the fight IDs that are kills.
+    ``kills`` are the fight IDs that are kills, and ``ready`` those of every counted pull of report ``code``.
     """
     from khadbot.db.read_models import occurrence_players
 
@@ -154,6 +161,23 @@ def mechanic_over_night(m: Mechanic, rows: Sequence[OccurrenceRow], kills: set[i
                 tally.chances[late] += 1
                 tally.failed_chances[late] += bool(p.failures)
     before = failed_pulls[0] - kills
+    won = kills & set(ready)
+    # What the words count: the mechanic's record on each pull that failed it, or every pull when none did.
+    found = failed_pulls[0] | failed_pulls[1]
+    refs = [make_ref(f"{code}:{f}", "mech", m.id) for f in ready if f in found]
+    casts = m.failure.rule in ("cast_completed", "not_interrupted")
+    figures = NightFigures(
+        wipes=len(ready) - len(won),
+        kills=len(won),
+        wipes_failed=len(before),
+        wipes_failed_after=len(failed_pulls[1] - kills - before),
+        kills_failed=len(found & kills),
+        judged=judged[0],
+        finished=tuple(int(o.measured or 0) for o in shown if o.outcome == "failed" and not o.after_wipe)
+        if casts
+        else (),
+        several=any((o.started or 0) > 1 for o in shown),
+    )
     return BossMechanic(
         mechanic_id=m.id,
         name=m.name,
@@ -168,6 +192,7 @@ def mechanic_over_night(m: Mechanic, rows: Sequence[OccurrenceRow], kills: set[i
         occurrences_judged_after_wipe=judged[1],
         occurrences_failed=failed[0],
         occurrences_failed_after_wipe=failed[1],
+        summary=night_summary(m.failure, refs or [make_ref(f"{code}:{f}", "pull") for f in ready], figures),
         occurrences=shown,
         players=[
             BossTally(
@@ -234,7 +259,7 @@ def boss_mechanics(
             for _, x in sorted(seen.items())
         ],
         mechanics=[
-            mechanic_over_night(m, by_mechanic.get(m.id, []), kills)
+            mechanic_over_night(m, by_mechanic.get(m.id, []), kills, list(ready), pulls[0][1].report_code)
             for m in (enc.mechanics if enc else [])
             if m.failure is not None
         ],
@@ -265,8 +290,12 @@ def boss_mechanics_response(
     current = ctx.data.night_key(encounter_id, difficulty)
     pulls = [(ordinals[p.fight_id], p, night_state(p, current)) for p in loaded]
     ready = [p.fight_id for _, p, state in pulls if state == "ready"]
-    # The rows of a pull are replaced only with its pulls row, so these name every input of the body.
-    inputs = [current, *(f"{i}:{p.records_hash}:{p.read_model_version}:{p.night_key}" for i, p, _ in pulls)]
+    # The rows of a pull are replaced only with its pulls row, so these name every input of the body but this code.
+    inputs = [
+        BODY_VERSION,
+        current,
+        *(f"{i}:{p.records_hash}:{p.read_model_version}:{p.night_key}" for i, p, _ in pulls),
+    ]
     etag = f'"{hashlib.sha256("|".join(inputs).encode()).hexdigest()[:24]}"'
 
     def build() -> bytes:

@@ -11,7 +11,9 @@ without how many don't.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 import polars as pl
@@ -37,7 +39,7 @@ from khadbot.encounter.analysis.story_text import (
     player,
     say,
 )
-from khadbot.encounter.config_files import FriendlyDamageRegistry, RuleName
+from khadbot.encounter.config_files import FailureRule, FriendlyDamageRegistry, RuleName
 from khadbot.encounter.models import Ref, make_ref
 
 if TYPE_CHECKING:
@@ -555,6 +557,73 @@ def pull_mechanics(
 
 
 # ---------------------------------------------------------------------------
+# A night
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class NightFigures:
+    """One mechanic over the pulls of a night that are worked out, before each was decided."""
+
+    wipes: int
+    kills: int
+    wipes_failed: int
+    wipes_failed_after: int  # other wipes, failed only once they were decided
+    kills_failed: int
+    judged: int  # clean and failed occurrences
+    finished: tuple[int, ...] = ()  # for cast rules, the casts finished in each failed occurrence
+    several: bool = False  # and whether an occurrence of it can be more than one cast
+
+
+def night_summary(rule: FailureRule, refs: Sequence[Ref], n: NightFigures) -> list[Sentence]:
+    """
+    How the mechanic went over a night: how many wipes failed it, whether a kill did, and for casts begun together how
+    many of them it took. ``refs`` are the records it is counted from; empty when no pull is worked out.
+    """
+    if not n.wipes + n.kills:
+        return []
+    if not n.wipes_failed + n.kills_failed:
+        out = [_never_failed(rule, refs, n)]
+    else:
+        wipes: list[str | StoryPart] = [count(n.wipes_failed), " of ", count(n.wipes, "wipe")]
+        out = [say(refs, "Failed ", *(["in ", *wipes, _join(n)] if n.wipes else ["on "]), *_kills_said(n), ".")]
+    if n.wipes_failed_after:
+        more = "more wipe" if n.wipes_failed else "wipe"
+        failed = count(n.wipes_failed_after, more)
+        out.append(say(refs, failed, " failed it only after the pull was decided, which isn't counted."))
+    if n.several and len(n.finished) > 1:
+        usual, sets = Counter(n.finished).most_common(1)[0]
+        did = "just one cast finish" if usual == 1 else f"{usual} casts finish"
+        lead = ["Every failed set"] if sets == len(n.finished) else [count(sets), " of the ", count(len(n.finished)), " failed sets"]  # fmt: skip
+        out.append(say(refs, *lead, f" had {did}."))
+    return out
+
+
+def _join(n: NightFigures) -> str:
+    if not n.kills:
+        return ""
+    return " and on " if n.kills_failed else ", never on "
+
+
+def _kills_said(n: NightFigures) -> list[str | StoryPart]:
+    if n.kills == 1:
+        return ["the kill"]
+    if not n.kills_failed:
+        return ["a kill"] if n.kills else []
+    return [count(n.kills_failed), " of ", count(n.kills, "kill")]
+
+
+def _never_failed(rule: FailureRule, refs: Sequence[Ref], n: NightFigures) -> Sentence:
+    if basis(rule) == "failures_only":
+        return say(refs, "No failure logged. The log shows this mechanic only when it is failed.")
+    if n.judged == 1:
+        return say(refs, "Not failed the one time it came up.")
+    if n.judged:
+        return say(refs, "Never failed in the ", count(n.judged, "time"), " it came up.")
+    return say(refs, "It never came up before a pull was decided.")
+
+
+# ---------------------------------------------------------------------------
 # No encounter file
 # ---------------------------------------------------------------------------
 
@@ -631,11 +700,13 @@ __all__ = [
     "MechanicPlayer",
     "MechanicReading",
     "MechanicTime",
+    "NightFigures",
     "PullMechanic",
     "PullMechanics",
     "RuleLimit",
     "abilities_taken",
     "limits_text",
+    "night_summary",
     "pull_mechanics",
     "times",
     "why_no_one",

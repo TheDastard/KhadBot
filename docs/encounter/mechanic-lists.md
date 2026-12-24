@@ -42,5 +42,8 @@ the `limits` used. It is worked out per request and stored nowhere.
 - **Killed** is said only of the killing blow; a failure that did enough of the damage without it **helped kill**.
 - A rule that charges no one says why, and no player's name stands beside its failures. "N of the M times" is said only
   where the log records the clean ones.
+- **Over a night** each mechanic of `.../encounters/{encounter_id}/{difficulty}/mechanics` has a `summary` in the same
+  sentences, counting only pulls that are worked out and only failures from before each was decided. Raise
+  `BODY_VERSION` in `api/night_mechanics.py` with any change to what that route says, or its ETag hides it.
 - **With no encounter file** nothing is called a failure: the answer is the damage players took by ability before the
   pull was decided, their damage to each other counted apart.

@@ -12,7 +12,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from khadbot.api.schemas.common import DifficultyName, Outcome
-from khadbot.encounter.analysis.story_text import StorySubject
+from khadbot.encounter.analysis.story_text import Sentence, StorySubject
 
 NightState = Literal["ready", "pending", "stale"]
 
@@ -138,6 +138,9 @@ class BossMechanic(BaseModel):
     occurrences_judged_after_wipe: int = Field(description=f"Clean and failed occurrences {_AFTER}")
     occurrences_failed: int = Field(description="Failed occurrences before their pull was decided")
     occurrences_failed_after_wipe: int = Field(description=f"Failed occurrences {_AFTER}")
+    summary: list[Sentence] = Field(
+        description="How it went over the night's ready pulls, in words; empty when none is ready"
+    )
     occurrences: list[BossOccurrence] = Field(description="By pull, then time")
     players: list[BossTally] = Field(description="Every player hit, charged or able to fail it, by actor ID")
 

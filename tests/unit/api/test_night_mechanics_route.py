@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections import Counter
+from urllib.parse import quote
 
 import pytest
 
@@ -71,6 +72,21 @@ def test_it_is_revalidated_and_gzipped(dataset, client):
     assert again.status_code == 304
 
 
+def test_new_words_for_the_same_rows_are_a_new_answer(dataset, client, monkeypatch):
+    first = client.get(url(dataset)).headers["etag"]
+    monkeypatch.setattr("khadbot.api.night_mechanics.BODY_VERSION", "next")
+    again = client.get(url(dataset), headers={"If-None-Match": first})
+    assert (again.status_code, again.headers["etag"] != first) == (200, True)
+
+
+def test_every_mechanic_says_how_it_went_and_its_refs_open(dataset, client):
+    body = served(dataset, client)
+    for m in body.mechanics:
+        assert m.summary
+        for ref in {r for s in m.summary for r in s.refs}:
+            assert client.get(f"/v1/evidence/{quote(ref, safe='')}").status_code == 200, ref
+
+
 @pytest.mark.parametrize(
     ("path", "code"),
     [
@@ -97,6 +113,8 @@ def test_a_pull_not_worked_out_under_the_current_rules_is_named_and_not_counted(
     body = served(synth_dataset, synth_dataset.client)
     assert [p.state for p in body.pulls if p.fight == 1] == [state]
     assert not any(o.fight == 1 for m in body.mechanics for o in m.occurrences)
+    # And what is said of the night is said of the other pulls alone.
+    assert not any(":1:" in ref for m in body.mechanics for s in m.summary for ref in s.refs)
     listed = summaries(synth_dataset, synth_dataset.client)
     assert (listed[1].cause_state, listed[1].cause) == (state, None)
     assert listed[2].cause_state == "ready" and listed[2].cause is not None
@@ -154,9 +172,14 @@ def test_every_figure_is_split_at_the_moment_each_pull_was_decided():
         occurrence(4, "failed", False, {3: (1, 0, True)}),  # the kill
         occurrence(5, "unresolved", False, {3: (0, 0, True)}),
     ]
-    m = mechanic_over_night(mechanic, rows, kills={4})
+    m = mechanic_over_night(mechanic, rows, kills={4}, ready=[1, 2, 3, 4, 5], code="TEST")
 
     assert (m.wipes_failed, m.wipes_failed_after_wipe, m.kills_failed) == (1, 1, 1)
+    assert [s.text for s in m.summary] == [
+        "Failed in 1 of 4 wipes and on the kill.",
+        "1 more wipe failed it only after the pull was decided, which isn't counted.",
+    ]
+    assert m.summary[0].refs == [f"ev:TEST:{f}:mech:m" for f in (1, 2, 4)]
     assert (m.occurrences_judged, m.occurrences_judged_after_wipe) == (3, 1)
     assert (m.occurrences_failed, m.occurrences_failed_after_wipe) == (2, 1)
     by_actor = {t.actor_id: t for t in m.players}

@@ -476,6 +476,14 @@
             "title": "Rule",
             "type": "string"
           },
+          "summary": {
+            "description": "How it went over the night's ready pulls, in words; empty when none is ready",
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "title": "Summary",
+            "type": "array"
+          },
           "wipes_failed": {
             "description": "Wipes with a failure before the pull was decided",
             "title": "Wipes Failed",
@@ -501,6 +509,7 @@
           "occurrences_judged_after_wipe",
           "occurrences_failed",
           "occurrences_failed_after_wipe",
+          "summary",
           "occurrences",
           "players"
         ],

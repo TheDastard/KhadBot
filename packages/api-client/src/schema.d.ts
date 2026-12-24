@@ -1218,6 +1218,11 @@ export interface components {
              */
             rule: string;
             /**
+             * Summary
+             * @description How it went over the night's ready pulls, in words; empty when none is ready
+             */
+            summary: components["schemas"]["Sentence"][];
+            /**
              * Wipes Failed
              * @description Wipes with a failure before the pull was decided
              */

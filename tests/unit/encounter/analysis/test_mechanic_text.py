@@ -21,13 +21,17 @@ from test_occurrences import row as event
 
 from khadbot.encounter.analysis.cause_limits import MechanicLimits
 from khadbot.encounter.analysis.mechanic_text import (
+    NightFigures,
     PullMechanic,
     PullMechanics,
     _Words,
     limits_text,
+    night_summary,
     pull_mechanics,
 )
+from khadbot.encounter.analysis.occurrences import basis
 from khadbot.encounter.analysis.story_text import Sentence
+from khadbot.encounter.config_files import FailureRule
 
 NIGHT = [p.pull.fight_id for p in example_night()]
 
@@ -275,3 +279,56 @@ def test_one_time_that_failed_twice_is_not_said_once():
     rows = [on(1000, 3), stacks(1100, 3, 2), on(2000, 4), stacks(2900, 4, 2), on(20_000, 3)]
     assert how("debuff_stacks_gt", rows, value=1) == "It stacked too high twice, in 1 of the 2 times it came up."
     assert how("debuff_stacks_gt", rows[:4], value=1) == "It stacked too high twice, at one time."
+
+
+# ---------------------------------------------------------------------------
+# A night
+# ---------------------------------------------------------------------------
+
+CAST = {"rule": "cast_completed"}
+HIT = {"rule": "any_hit"}
+
+
+def night(rule: dict, *, failed: int = 0, kill: int = 0, wipes: int = 16, kills: int = 1, **kw) -> str:
+    n = NightFigures(wipes, kills, failed, kw.pop("after", 0), kill, kw.pop("judged", 20), **kw)
+    return " ".join(s.text for s in night_summary(FailureRule.model_validate(rule), ["ev:TEST:1:pull"], n))
+
+
+@pytest.mark.parametrize(
+    ("got", "text"),
+    [
+        (night(HIT, failed=10), "Failed in 10 of 16 wipes, never on the kill."),
+        (night(HIT, failed=10, kill=1), "Failed in 10 of 16 wipes and on the kill."),
+        (night(HIT, failed=10, kill=1, kills=2), "Failed in 10 of 16 wipes and on 1 of 2 kills."),
+        (night(HIT, failed=10, kills=2), "Failed in 10 of 16 wipes, never on a kill."),
+        (night(HIT, failed=1, kills=0, wipes=1), "Failed in 1 of 1 wipe."),
+        (night(HIT, kill=1, wipes=0), "Failed on the kill."),
+        (night(HIT, wipes=0, kills=0), ""),
+        (night(HIT), "No failure logged. The log shows this mechanic only when it is failed."),
+        (night(CAST), "Never failed in the 20 times it came up."),
+        (night(CAST, judged=1), "Not failed the one time it came up."),
+        (night(CAST, judged=0), "It never came up before a pull was decided."),
+        (
+            night(CAST, after=1),
+            "Never failed in the 20 times it came up. "
+            "1 wipe failed it only after the pull was decided, which isn't counted.",
+        ),
+    ],
+)
+def test_how_a_mechanic_went_over_a_night(got, text):
+    assert got == text
+
+
+def test_malignance_over_the_night():
+    """Only the figures from before each pull was decided: two more sets failed once their wipe was already lost."""
+    pulls = [p for p in example_night() if not p.pull.kill]
+    sets = [
+        o
+        for p in pulls
+        for o in p.mechanic_occurrences
+        if o.mechanic_id == "malignance" and o.outcome == "failed" and not o.after_wipe
+    ]
+    finished = tuple(int(o.measured or 0) for o in sets)
+    text = night(CAST, failed=10, finished=finished, several=True)
+    assert text == "Failed in 10 of 16 wipes, never on the kill. 7 of the 10 failed sets had just one cast finish."
+    assert basis(FailureRule.model_validate(CAST)) == "all"
