@@ -36,13 +36,14 @@ from khadbot.api.schemas import (
     NightSummary,
     PullDeaths,
     PullHealth,
+    PullMechanics,
     PullPositions,
     PullStory,
     PullTimeline,
     ReportDetail,
     ReportList,
 )
-from khadbot.api.story import build_deaths, build_story
+from khadbot.api.story import build_deaths, build_mechanics, build_story
 from khadbot.api.views import (
     ApiError,
     cached_findings,
@@ -244,6 +245,24 @@ def get_deaths(code: str, fight: int, ctx: Ctx, request: Request) -> PullDeaths:
     charged to that player. Deaths after the pull was decided carry their checks and no verdict.
     """
     return build_deaths(ctx, code, fight, getattr(request.app.state, "spec_roles", None))
+
+
+@router.get(
+    "/reports/{code}/pulls/{fight}/mechanics",
+    response_model=PullMechanics,
+    responses=_NOT_FOUND,
+    tags=["pulls"],
+    dependencies=_GATE,
+)
+def get_mechanics(code: str, fight: int, ctx: Ctx, request: Request) -> PullMechanics:
+    """
+    Every mechanic of the pull and each time it came up, with the failures that stand out told apart from those under
+    the limits. A failure that killed someone or was the raid's always stands out; one charged to a player does when it
+    keeps happening, by the numbers in `limits`. `counts` holds both parts, so what a page leaves out can be said, and
+    failures after the pull was decided are counted apart. A pull whose encounter has no file claims no failure and
+    lists the damage players took by ability.
+    """
+    return build_mechanics(ctx, code, fight, getattr(request.app.state, "spec_roles", None))
 
 
 @router.get(

@@ -32,3 +32,15 @@ What one player failed in one occurrence is judged as one thing. It stands out f
   with every failure under the limits.
 - A mechanic is `clean` only where the log records clean occurrences and there was one before the pull was decided.
   Otherwise it is `none_logged`, `unsettled` (casts still going at the end) or `absent`.
+
+## How it is served
+
+`analysis/mechanic_text.py` words the list and `GET /v1/reports/{code}/pulls/{fight}/mechanics` serves it: every
+mechanic with each time it came up, the measured number and the reason beside each failure, `counts` of both parts and
+the `limits` used. It is worked out per request and stored nowhere.
+
+- **Killed** is said only of the killing blow; a failure that did enough of the damage without it **helped kill**.
+- A rule that charges no one says why, and no player's name stands beside its failures. "N of the M times" is said only
+  where the log records the clean ones.
+- **With no encounter file** nothing is called a failure: the answer is the damage players took by ability before the
+  pull was decided, their damage to each other counted apart.

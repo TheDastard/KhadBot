@@ -155,3 +155,13 @@ Add the row `GET /v1/reports/{code}/pulls/{fight}/deaths`, returning `PullDeaths
 after the collapse), `verdict` (`avoidable`, `raid`, `survivable`, `check`, `none`, or null after the pull was decided)
 and `reason`, with three checks behind it (`time`, `ready`, `hit`), their measured numbers, the `limits` they were judged
 by and `counts`. Sentences are the story's. Computed per request, never stored."
+
+## pull-mechanics
+
+### Web portal plan 4.2: API surface, new route
+
+Add the row `GET /v1/reports/{code}/pulls/{fight}/mechanics`, returning `PullMechanics`: "every mechanic's `group`
+(`listed`, `under`, `clean`, `none_logged`, `unsettled`, `absent`, `no_rule`) and occurrences, each failure with the
+`reason` it stands out or null; `counts` of those that do, those under the `limits` and those after the pull was decided;
+`headline`, `summary` and `largest_under` in the story's sentences. Without an encounter file, `taken`: damage by
+ability. Computed per request, never stored."

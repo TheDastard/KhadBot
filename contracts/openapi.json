@@ -1,6 +1,30 @@
 {
   "components": {
     "schemas": {
+      "AbilitiesTaken": {
+        "description": "The damage players took, by ability: all that can be said of a boss with no encounter file.",
+        "properties": {
+          "abilities": {
+            "description": "Most damage first",
+            "items": {
+              "$ref": "#/components/schemas/AbilityTaken"
+            },
+            "title": "Abilities",
+            "type": "array"
+          },
+          "own_damage": {
+            "description": "Damage players and their pets did to players, which is not in the list",
+            "title": "Own Damage",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "abilities",
+          "own_damage"
+        ],
+        "title": "AbilitiesTaken",
+        "type": "object"
+      },
       "AbilityDamage": {
         "properties": {
           "ability_id": {
@@ -60,6 +84,53 @@
           "name"
         ],
         "title": "AbilityIcon",
+        "type": "object"
+      },
+      "AbilityTaken": {
+        "description": "What one enemy ability did to the players before the pull was decided.",
+        "properties": {
+          "ability_id": {
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "damage": {
+            "title": "Damage",
+            "type": "integer"
+          },
+          "hits": {
+            "title": "Hits",
+            "type": "integer"
+          },
+          "killing_blows": {
+            "title": "Killing Blows",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "players": {
+            "description": "Players it hit",
+            "title": "Players",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ability_id",
+          "name",
+          "damage",
+          "hits",
+          "players",
+          "killing_blows"
+        ],
+        "title": "AbilityTaken",
         "type": "object"
       },
       "AggroSummary": {
@@ -4527,6 +4598,99 @@
         "title": "MechanicCluster",
         "type": "object"
       },
+      "MechanicCounts": {
+        "description": "The pull's failures. `failures` is `stand_out` plus `under`; `after_wipe` is apart.",
+        "properties": {
+          "after_wipe": {
+            "title": "After Wipe",
+            "type": "integer"
+          },
+          "failures": {
+            "description": "Before the pull was decided",
+            "title": "Failures",
+            "type": "integer"
+          },
+          "job": {
+            "title": "Job",
+            "type": "integer"
+          },
+          "killed": {
+            "title": "Killed",
+            "type": "integer"
+          },
+          "raid": {
+            "title": "Raid",
+            "type": "integer"
+          },
+          "repeat": {
+            "title": "Repeat",
+            "type": "integer"
+          },
+          "stand_out": {
+            "title": "Stand Out",
+            "type": "integer"
+          },
+          "under": {
+            "title": "Under",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "failures",
+          "stand_out",
+          "under",
+          "after_wipe",
+          "killed",
+          "raid",
+          "job",
+          "repeat"
+        ],
+        "title": "MechanicCounts",
+        "type": "object"
+      },
+      "MechanicDeath": {
+        "description": "A death the mechanic's failures struck the killing blow of, or did much of the damage for.",
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "after_wipe": {
+            "description": "They died once the pull was decided",
+            "title": "After Wipe",
+            "type": "boolean"
+          },
+          "blow": {
+            "description": "It struck the killing blow; without it, it only helped",
+            "title": "Blow",
+            "type": "boolean"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "share": {
+            "description": "Its share of the damage that killed them, 0 to 1, as the death's verdict has it",
+            "title": "Share",
+            "type": "number"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ref",
+          "t_ms",
+          "actor_id",
+          "share",
+          "blow",
+          "after_wipe"
+        ],
+        "title": "MechanicDeath",
+        "type": "object"
+      },
       "MechanicEvidence": {
         "description": "A ``mech`` ref: the mechanic's stat and one row per cluster of its hits.",
         "properties": {
@@ -4672,6 +4836,43 @@
         "title": "MechanicInfo",
         "type": "object"
       },
+      "MechanicLimits": {
+        "description": "When a charged failure stands out on its own. One that killed someone or was the raid's always does, by\n``DeathLimits``. In no key: they only sort what is stored.",
+        "properties": {
+          "job_failures": {
+            "default": 2,
+            "description": "A mechanic whose failures fall on a different player each time counts from this many...",
+            "title": "Job Failures",
+            "type": "integer"
+          },
+          "job_share": {
+            "default": 0.5,
+            "description": "...when that is more than this share of its occurrences, 0 to 1",
+            "title": "Job Share",
+            "type": "number"
+          },
+          "often_failures": {
+            "default": 4,
+            "description": "A failure repeated by one player counts from this many occurrences they failed, or...",
+            "title": "Often Failures",
+            "type": "integer"
+          },
+          "own_failures": {
+            "default": 2,
+            "description": "...from this many of them...",
+            "title": "Own Failures",
+            "type": "integer"
+          },
+          "own_share": {
+            "default": 0.4,
+            "description": "...when that is more than this share of those they could have failed, or of the times anyone failed it where the log can't say who could, 0 to 1",
+            "title": "Own Share",
+            "type": "number"
+          }
+        },
+        "title": "MechanicLimits",
+        "type": "object"
+      },
       "MechanicMarker": {
         "description": "One cluster of a mechanic's hits. Its ``ref`` is the mechanic's ``mech`` ref; the cluster's row in that record\n(``cluster_rows``) carries ``event_ref``, the event row of its first hit.",
         "properties": {
@@ -4775,6 +4976,134 @@
           "blame_state"
         ],
         "title": "MechanicMarker",
+        "type": "object"
+      },
+      "MechanicPlayer": {
+        "description": "One player's failures of the mechanic before the pull was decided.",
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "chances": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many they could have failed; null where the log can't say",
+            "title": "Chances"
+          },
+          "failures": {
+            "title": "Failures",
+            "type": "integer"
+          },
+          "occurrences": {
+            "description": "How many of its occurrences they failed",
+            "title": "Occurrences",
+            "type": "integer"
+          },
+          "stand_out": {
+            "description": "Of `failures`, those that stand out",
+            "title": "Stand Out",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "actor_id",
+          "failures",
+          "occurrences",
+          "chances",
+          "stand_out"
+        ],
+        "title": "MechanicPlayer",
+        "type": "object"
+      },
+      "MechanicReading": {
+        "description": "One player in one occurrence, or no one (``actor_id`` null) for failures charged to nobody.",
+        "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "dist_yd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The distance the rule used, in yards; null when it used none",
+            "title": "Dist Yd"
+          },
+          "failures": {
+            "description": "Failures charged to them before the pull was decided",
+            "title": "Failures",
+            "type": "integer"
+          },
+          "failures_after_wipe": {
+            "description": "Failures charged to them after it was decided; not in `failures`",
+            "title": "Failures After Wipe",
+            "type": "integer"
+          },
+          "hit": {
+            "description": "The mechanic hit them in this occurrence",
+            "title": "Hit",
+            "type": "boolean"
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The number the rule judged them by: hit size before absorbs, highest stacks, or the debuff's or gap's ms; null when the rule has none",
+            "title": "Measured"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "killed",
+                  "raid",
+                  "job",
+                  "repeat"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why those failures stand out: `killed` someone, or did enough of the damage that did; `raid`: charged to no one, or to many players at once; `job`: the mechanic went wrong again and again; `repeat`: the player failed it again and again. Null when they are under the limits, came after the pull was decided, or there are none",
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "actor_id",
+          "failures",
+          "failures_after_wipe",
+          "reason",
+          "hit",
+          "measured",
+          "dist_yd"
+        ],
+        "title": "MechanicReading",
         "type": "object"
       },
       "MechanicRecord": {
@@ -4994,6 +5323,97 @@
           "deaths_in_window"
         ],
         "title": "MechanicStat",
+        "type": "object"
+      },
+      "MechanicTime": {
+        "description": "One time the mechanic's rule was put to the raid.",
+        "properties": {
+          "after_wipe": {
+            "description": "Its failure, or a clean one's settling, came after the pull was decided",
+            "title": "After Wipe",
+            "type": "boolean"
+          },
+          "damage": {
+            "description": "Damage its hits did",
+            "title": "Damage",
+            "type": "integer"
+          },
+          "end_ms": {
+            "description": "ms from fight start of its last row; for casts, when the last was settled",
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Players soaking, casts completed, or ms an enemy kept the aura; null for other rules",
+            "title": "Measured"
+          },
+          "n": {
+            "description": "1-based in time order among the pull's occurrences of this mechanic",
+            "title": "N",
+            "type": "integer"
+          },
+          "outcome": {
+            "description": "`unresolved`: the pull ended while a cast could still finish, so neither clean nor failed",
+            "enum": [
+              "clean",
+              "failed",
+              "unresolved"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "players": {
+            "description": "Everyone charged, and players hit or with a measured number or distance",
+            "items": {
+              "$ref": "#/components/schemas/MechanicReading"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "ref": {
+            "description": "The `event` ref of its first row",
+            "title": "Ref",
+            "type": "string"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Casts begun, for cast rules",
+            "title": "Started"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "ref",
+          "t_ms",
+          "end_ms",
+          "outcome",
+          "after_wipe",
+          "measured",
+          "started",
+          "damage",
+          "players"
+        ],
+        "title": "MechanicTime",
         "type": "object"
       },
       "MostFailedMechanic": {
@@ -6238,6 +6658,304 @@
           }
         ],
         "title": "PullHealth"
+      },
+      "PullMechanic": {
+        "properties": {
+          "after_wipe": {
+            "description": "Failures after the pull was decided; not in `failures`",
+            "title": "After Wipe",
+            "type": "integer"
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "all",
+                  "failures_only"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`failures_only`: the log records an occurrence only when somebody got it wrong, so no `N of M`",
+            "title": "Basis"
+          },
+          "charges": {
+            "description": "Whether the rule charges a player",
+            "title": "Charges",
+            "type": "boolean"
+          },
+          "damage": {
+            "description": "Its damage to players, the whole pull",
+            "title": "Damage",
+            "type": "integer"
+          },
+          "deaths": {
+            "items": {
+              "$ref": "#/components/schemas/MechanicDeath"
+            },
+            "title": "Deaths",
+            "type": "array"
+          },
+          "ended": {
+            "description": "The pull's story names it as what ended the pull",
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "failed": {
+            "description": "Of `judged`, the failed ones",
+            "title": "Failed",
+            "type": "integer"
+          },
+          "failures": {
+            "description": "Failures before the pull was decided",
+            "title": "Failures",
+            "type": "integer"
+          },
+          "group": {
+            "description": "`listed`: a failure stands out, or the pull's story names it. `under`: it was failed, always under the limits. `clean`: it came up and nobody failed it. `none_logged`: no failure, but the log shows this one only when it is failed, so it isn't called clean. `unsettled`: the pull ended while it was still going. `absent`: it never came up before the pull was decided. `no_rule`: it has no failure rule",
+            "enum": [
+              "listed",
+              "under",
+              "clean",
+              "none_logged",
+              "unsettled",
+              "absent",
+              "no_rule"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "hits": {
+            "description": "Its hits on players, the whole pull",
+            "title": "Hits",
+            "type": "integer"
+          },
+          "judged": {
+            "description": "Clean and failed occurrences before the pull was decided",
+            "title": "Judged",
+            "type": "integer"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleLimit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the rule judges an occurrence by; null without a rule"
+          },
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "occurrences": {
+            "description": "In time order",
+            "items": {
+              "$ref": "#/components/schemas/MechanicTime"
+            },
+            "title": "Occurrences",
+            "type": "array"
+          },
+          "players": {
+            "description": "Players charged, those whose failures stand out first",
+            "items": {
+              "$ref": "#/components/schemas/MechanicPlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "enum": [
+                  "any_hit",
+                  "hits_per_cluster_gt",
+                  "not_interrupted",
+                  "debuff_duration_gt",
+                  "soak_count_lt",
+                  "hit_amount_gt",
+                  "aura_applied",
+                  "hits_on_non_tank",
+                  "per_cluster",
+                  "debuff_stacks_gt",
+                  "hit_while_aura",
+                  "aura_removed_by",
+                  "hit_without_aura",
+                  "hits_on_non_target",
+                  "cast_completed",
+                  "debuff_duration_lt",
+                  "aura_applied_within",
+                  "enemy_aura_applied"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The failure rule's type; null without one",
+            "title": "Rule"
+          },
+          "stand_out": {
+            "description": "Of `failures`, those that stand out",
+            "title": "Stand Out",
+            "type": "integer"
+          },
+          "text": {
+            "description": "What it did, for a listed mechanic",
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "title": "Text",
+            "type": "array"
+          },
+          "under": {
+            "description": "Of `failures`, those under the limits; the two add up",
+            "title": "Under",
+            "type": "integer"
+          },
+          "under_players": {
+            "description": "How many players the failures under the limits are charged to",
+            "title": "Under Players",
+            "type": "integer"
+          },
+          "why_no_one": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why no player can be charged; null when the rule charges one",
+            "title": "Why No One"
+          }
+        },
+        "required": [
+          "mechanic_id",
+          "name",
+          "group",
+          "ended",
+          "rule",
+          "limit",
+          "basis",
+          "charges",
+          "why_no_one",
+          "failures",
+          "stand_out",
+          "under",
+          "under_players",
+          "after_wipe",
+          "judged",
+          "failed",
+          "hits",
+          "damage",
+          "text",
+          "deaths",
+          "players",
+          "occurrences"
+        ],
+        "title": "PullMechanic",
+        "type": "object"
+      },
+      "PullMechanics": {
+        "description": "A pull's mechanics: which failures stand out, and how many more there were.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/MechanicCounts"
+          },
+          "has_encounter_file": {
+            "description": "Without one nothing is known to be a failure, so there are only `abilities`",
+            "title": "Has Encounter File",
+            "type": "boolean"
+          },
+          "headline": {
+            "$ref": "#/components/schemas/Sentence"
+          },
+          "largest_under": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sentence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mechanic with most failures under the limits; null when there are none"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/MechanicLimits",
+            "description": "The numbers the failures were sorted by"
+          },
+          "limits_text": {
+            "description": "What makes a failure stand out, in words",
+            "items": {
+              "type": "string"
+            },
+            "title": "Limits Text",
+            "type": "array"
+          },
+          "mechanics": {
+            "description": "The listed ones in the order to read them, then the rest",
+            "items": {
+              "$ref": "#/components/schemas/PullMechanic"
+            },
+            "title": "Mechanics",
+            "type": "array"
+          },
+          "outcome": {
+            "enum": [
+              "wipe",
+              "kill"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "pull_key": {
+            "title": "Pull Key",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Sentence",
+            "description": "How many failures there were, how many stand out and how many don't"
+          },
+          "taken": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AbilitiesTaken"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Damage by ability, only without an encounter file"
+          }
+        },
+        "required": [
+          "pull_key",
+          "outcome",
+          "has_encounter_file",
+          "headline",
+          "summary",
+          "largest_under",
+          "limits",
+          "limits_text",
+          "counts",
+          "mechanics",
+          "taken"
+        ],
+        "title": "PullMechanics",
+        "type": "object"
       },
       "PullPositions": {
         "description": "Positions, health and encounter debuffs for one pull, in world yards.",
@@ -7486,6 +8204,41 @@
           "estimate"
         ],
         "title": "ReviewStatus",
+        "type": "object"
+      },
+      "RuleLimit": {
+        "description": "The number the encounter file's failure rule judges an occurrence by.",
+        "properties": {
+          "ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A length of time, ms; null when the rule has none",
+            "title": "Ms"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A count (hits, soakers, stacks) or a hit size; null when the rule has none",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "ms"
+        ],
+        "title": "RuleLimit",
         "type": "object"
       },
       "SearchCharacter": {
@@ -10881,6 +11634,88 @@
           }
         },
         "summary": "Get Pull Health",
+        "tags": [
+          "pulls"
+        ]
+      }
+    },
+    "/v1/reports/{code}/pulls/{fight}/mechanics": {
+      "get": {
+        "description": "Every mechanic of the pull and each time it came up, with the failures that stand out told apart from those under\nthe limits. A failure that killed someone or was the raid's always stands out; one charged to a player does when it\nkeeps happening, by the numbers in `limits`. `counts` holds both parts, so what a page leaves out can be said, and\nfailures after the pull was decided are counted apart. A pull whose encounter has no file claims no failure and\nlists the damage players took by ability.",
+        "operationId": "get_mechanics_v1_reports__code__pulls__fight__mechanics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fight",
+            "required": true,
+            "schema": {
+              "title": "Fight",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullMechanics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Report or pull not ingested, or a report the caller cannot read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path or query parameter (bad_request)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetWaitBody"
+                }
+              }
+            },
+            "description": "No WCL points free to check access to the report now (budget_exhausted); see wait_s"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"
+          }
+        },
+        "summary": "Get Mechanics",
         "tags": [
           "pulls"
         ]

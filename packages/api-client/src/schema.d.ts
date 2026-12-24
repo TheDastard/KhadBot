@@ -728,6 +728,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/{code}/pulls/{fight}/mechanics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Mechanics
+         * @description Every mechanic of the pull and each time it came up, with the failures that stand out told apart from those under
+         *     the limits. A failure that killed someone or was the raid's always stands out; one charged to a player does when it
+         *     keeps happening, by the numbers in `limits`. `counts` holds both parts, so what a page leaves out can be said, and
+         *     failures after the pull was decided are counted apart. A pull whose encounter has no file claims no failure and
+         *     lists the damage players took by ability.
+         */
+        get: operations["get_mechanics_v1_reports__code__pulls__fight__mechanics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/{code}/pulls/{fight}/positions": {
         parameters: {
             query?: never;
@@ -944,6 +968,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AbilitiesTaken
+         * @description The damage players took, by ability: all that can be said of a boss with no encounter file.
+         */
+        AbilitiesTaken: {
+            /**
+             * Abilities
+             * @description Most damage first
+             */
+            abilities: components["schemas"]["AbilityTaken"][];
+            /**
+             * Own Damage
+             * @description Damage players and their pets did to players, which is not in the list
+             */
+            own_damage: number;
+        };
         /** AbilityDamage */
         AbilityDamage: {
             /** Ability Id */
@@ -967,6 +1007,27 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /**
+         * AbilityTaken
+         * @description What one enemy ability did to the players before the pull was decided.
+         */
+        AbilityTaken: {
+            /** Ability Id */
+            ability_id: number;
+            /** Damage */
+            damage: number;
+            /** Hits */
+            hits: number;
+            /** Killing Blows */
+            killing_blows: number;
+            /** Name */
+            name: string | null;
+            /**
+             * Players
+             * @description Players it hit
+             */
+            players: number;
         };
         /**
          * AggroSummary
@@ -3128,6 +3189,61 @@ export interface components {
             t_ms: number;
         };
         /**
+         * MechanicCounts
+         * @description The pull's failures. `failures` is `stand_out` plus `under`; `after_wipe` is apart.
+         */
+        MechanicCounts: {
+            /** After Wipe */
+            after_wipe: number;
+            /**
+             * Failures
+             * @description Before the pull was decided
+             */
+            failures: number;
+            /** Job */
+            job: number;
+            /** Killed */
+            killed: number;
+            /** Raid */
+            raid: number;
+            /** Repeat */
+            repeat: number;
+            /** Stand Out */
+            stand_out: number;
+            /** Under */
+            under: number;
+        };
+        /**
+         * MechanicDeath
+         * @description A death the mechanic's failures struck the killing blow of, or did much of the damage for.
+         */
+        MechanicDeath: {
+            /** Actor Id */
+            actor_id: number;
+            /**
+             * After Wipe
+             * @description They died once the pull was decided
+             */
+            after_wipe: boolean;
+            /**
+             * Blow
+             * @description It struck the killing blow; without it, it only helped
+             */
+            blow: boolean;
+            /** Ref */
+            ref: string;
+            /**
+             * Share
+             * @description Its share of the damage that killed them, 0 to 1, as the death's verdict has it
+             */
+            share: number;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+        };
+        /**
          * MechanicEvidence
          * @description A ``mech`` ref: the mechanic's stat and one row per cluster of its hits.
          */
@@ -3195,6 +3311,43 @@ export interface components {
             severity: "low" | "medium" | "high";
         };
         /**
+         * MechanicLimits
+         * @description When a charged failure stands out on its own. One that killed someone or was the raid's always does, by
+         *     ``DeathLimits``. In no key: they only sort what is stored.
+         */
+        MechanicLimits: {
+            /**
+             * Job Failures
+             * @description A mechanic whose failures fall on a different player each time counts from this many...
+             * @default 2
+             */
+            job_failures: number;
+            /**
+             * Job Share
+             * @description ...when that is more than this share of its occurrences, 0 to 1
+             * @default 0.5
+             */
+            job_share: number;
+            /**
+             * Often Failures
+             * @description A failure repeated by one player counts from this many occurrences they failed, or...
+             * @default 4
+             */
+            often_failures: number;
+            /**
+             * Own Failures
+             * @description ...from this many of them...
+             * @default 2
+             */
+            own_failures: number;
+            /**
+             * Own Share
+             * @description ...when that is more than this share of those they could have failed, or of the times anyone failed it where the log can't say who could, 0 to 1
+             * @default 0.4
+             */
+            own_share: number;
+        };
+        /**
          * MechanicMarker
          * @description One cluster of a mechanic's hits. Its ``ref`` is the mechanic's ``mech`` ref; the cluster's row in that record
          *     (``cluster_rows``) carries ``event_ref``, the event row of its first hit.
@@ -3233,6 +3386,69 @@ export interface components {
             ref: string;
             /** T Ms */
             t_ms: number;
+        };
+        /**
+         * MechanicPlayer
+         * @description One player's failures of the mechanic before the pull was decided.
+         */
+        MechanicPlayer: {
+            /** Actor Id */
+            actor_id: number;
+            /**
+             * Chances
+             * @description How many they could have failed; null where the log can't say
+             */
+            chances: number | null;
+            /** Failures */
+            failures: number;
+            /**
+             * Occurrences
+             * @description How many of its occurrences they failed
+             */
+            occurrences: number;
+            /**
+             * Stand Out
+             * @description Of `failures`, those that stand out
+             */
+            stand_out: number;
+        };
+        /**
+         * MechanicReading
+         * @description One player in one occurrence, or no one (``actor_id`` null) for failures charged to nobody.
+         */
+        MechanicReading: {
+            /** Actor Id */
+            actor_id: number | null;
+            /**
+             * Dist Yd
+             * @description The distance the rule used, in yards; null when it used none
+             */
+            dist_yd: number | null;
+            /**
+             * Failures
+             * @description Failures charged to them before the pull was decided
+             */
+            failures: number;
+            /**
+             * Failures After Wipe
+             * @description Failures charged to them after it was decided; not in `failures`
+             */
+            failures_after_wipe: number;
+            /**
+             * Hit
+             * @description The mechanic hit them in this occurrence
+             */
+            hit: boolean;
+            /**
+             * Measured
+             * @description The number the rule judged them by: hit size before absorbs, highest stacks, or the debuff's or gap's ms; null when the rule has none
+             */
+            measured: number | null;
+            /**
+             * Reason
+             * @description Why those failures stand out: `killed` someone, or did enough of the damage that did; `raid`: charged to no one, or to many players at once; `job`: the mechanic went wrong again and again; `repeat`: the player failed it again and again. Null when they are under the limits, came after the pull was decided, or there are none
+             */
+            reason: ("killed" | "raid" | "job" | "repeat") | null;
         };
         /**
          * MechanicRecord
@@ -3307,6 +3523,63 @@ export interface components {
             mechanic_id: string;
             /** Ref */
             ref: string;
+        };
+        /**
+         * MechanicTime
+         * @description One time the mechanic's rule was put to the raid.
+         */
+        MechanicTime: {
+            /**
+             * After Wipe
+             * @description Its failure, or a clean one's settling, came after the pull was decided
+             */
+            after_wipe: boolean;
+            /**
+             * Damage
+             * @description Damage its hits did
+             */
+            damage: number;
+            /**
+             * End Ms
+             * @description ms from fight start of its last row; for casts, when the last was settled
+             */
+            end_ms: number;
+            /**
+             * Measured
+             * @description Players soaking, casts completed, or ms an enemy kept the aura; null for other rules
+             */
+            measured: number | null;
+            /**
+             * N
+             * @description 1-based in time order among the pull's occurrences of this mechanic
+             */
+            n: number;
+            /**
+             * Outcome
+             * @description `unresolved`: the pull ended while a cast could still finish, so neither clean nor failed
+             * @enum {string}
+             */
+            outcome: "clean" | "failed" | "unresolved";
+            /**
+             * Players
+             * @description Everyone charged, and players hit or with a measured number or distance
+             */
+            players: components["schemas"]["MechanicReading"][];
+            /**
+             * Ref
+             * @description The `event` ref of its first row
+             */
+            ref: string;
+            /**
+             * Started
+             * @description Casts begun, for cast rules
+             */
+            started: number | null;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
         };
         /** MostFailedMechanic */
         MostFailedMechanic: {
@@ -3842,6 +4115,146 @@ export interface components {
          * @description One of the three reads of a pull's health; ``kind`` says which.
          */
         PullHealth: components["schemas"]["RaidHealth"] | components["schemas"]["HealthReadings"] | components["schemas"]["HealthLows"];
+        /** PullMechanic */
+        PullMechanic: {
+            /**
+             * After Wipe
+             * @description Failures after the pull was decided; not in `failures`
+             */
+            after_wipe: number;
+            /**
+             * Basis
+             * @description `failures_only`: the log records an occurrence only when somebody got it wrong, so no `N of M`
+             */
+            basis: ("all" | "failures_only") | null;
+            /**
+             * Charges
+             * @description Whether the rule charges a player
+             */
+            charges: boolean;
+            /**
+             * Damage
+             * @description Its damage to players, the whole pull
+             */
+            damage: number;
+            /** Deaths */
+            deaths: components["schemas"]["MechanicDeath"][];
+            /**
+             * Ended
+             * @description The pull's story names it as what ended the pull
+             */
+            ended: boolean;
+            /**
+             * Failed
+             * @description Of `judged`, the failed ones
+             */
+            failed: number;
+            /**
+             * Failures
+             * @description Failures before the pull was decided
+             */
+            failures: number;
+            /**
+             * Group
+             * @description `listed`: a failure stands out, or the pull's story names it. `under`: it was failed, always under the limits. `clean`: it came up and nobody failed it. `none_logged`: no failure, but the log shows this one only when it is failed, so it isn't called clean. `unsettled`: the pull ended while it was still going. `absent`: it never came up before the pull was decided. `no_rule`: it has no failure rule
+             * @enum {string}
+             */
+            group: "listed" | "under" | "clean" | "none_logged" | "unsettled" | "absent" | "no_rule";
+            /**
+             * Hits
+             * @description Its hits on players, the whole pull
+             */
+            hits: number;
+            /**
+             * Judged
+             * @description Clean and failed occurrences before the pull was decided
+             */
+            judged: number;
+            /** @description What the rule judges an occurrence by; null without a rule */
+            limit: components["schemas"]["RuleLimit"] | null;
+            /** Mechanic Id */
+            mechanic_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Occurrences
+             * @description In time order
+             */
+            occurrences: components["schemas"]["MechanicTime"][];
+            /**
+             * Players
+             * @description Players charged, those whose failures stand out first
+             */
+            players: components["schemas"]["MechanicPlayer"][];
+            /**
+             * Rule
+             * @description The failure rule's type; null without one
+             */
+            rule: ("any_hit" | "hits_per_cluster_gt" | "not_interrupted" | "debuff_duration_gt" | "soak_count_lt" | "hit_amount_gt" | "aura_applied" | "hits_on_non_tank" | "per_cluster" | "debuff_stacks_gt" | "hit_while_aura" | "aura_removed_by" | "hit_without_aura" | "hits_on_non_target" | "cast_completed" | "debuff_duration_lt" | "aura_applied_within" | "enemy_aura_applied") | null;
+            /**
+             * Stand Out
+             * @description Of `failures`, those that stand out
+             */
+            stand_out: number;
+            /**
+             * Text
+             * @description What it did, for a listed mechanic
+             */
+            text: components["schemas"]["Sentence"][];
+            /**
+             * Under
+             * @description Of `failures`, those under the limits; the two add up
+             */
+            under: number;
+            /**
+             * Under Players
+             * @description How many players the failures under the limits are charged to
+             */
+            under_players: number;
+            /**
+             * Why No One
+             * @description Why no player can be charged; null when the rule charges one
+             */
+            why_no_one: string | null;
+        };
+        /**
+         * PullMechanics
+         * @description A pull's mechanics: which failures stand out, and how many more there were.
+         */
+        PullMechanics: {
+            counts: components["schemas"]["MechanicCounts"];
+            /**
+             * Has Encounter File
+             * @description Without one nothing is known to be a failure, so there are only `abilities`
+             */
+            has_encounter_file: boolean;
+            headline: components["schemas"]["Sentence"];
+            /** @description The mechanic with most failures under the limits; null when there are none */
+            largest_under: components["schemas"]["Sentence"] | null;
+            /** @description The numbers the failures were sorted by */
+            limits: components["schemas"]["MechanicLimits"];
+            /**
+             * Limits Text
+             * @description What makes a failure stand out, in words
+             */
+            limits_text: string[];
+            /**
+             * Mechanics
+             * @description The listed ones in the order to read them, then the rest
+             */
+            mechanics: components["schemas"]["PullMechanic"][];
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "wipe" | "kill";
+            /** Pull Key */
+            pull_key: string;
+            /** @description How many failures there were, how many stand out and how many don't */
+            summary: components["schemas"]["Sentence"];
+            /** @description Damage by ability, only without an encounter file */
+            taken: components["schemas"]["AbilitiesTaken"] | null;
+        };
         /**
          * PullPositions
          * @description Positions, health and encounter debuffs for one pull, in world yards.
@@ -4398,6 +4811,22 @@ export interface components {
             model: string;
             /** @description Null for a signed-out visitor, who cannot review */
             quota?: components["schemas"]["ReviewQuota"] | null;
+        };
+        /**
+         * RuleLimit
+         * @description The number the encounter file's failure rule judges an occurrence by.
+         */
+        RuleLimit: {
+            /**
+             * Ms
+             * @description A length of time, ms; null when the rule has none
+             */
+            ms: number | null;
+            /**
+             * Value
+             * @description A count (hits, soakers, stacks) or a hit size; null when the rule has none
+             */
+            value: number | null;
         };
         /** SearchCharacter */
         SearchCharacter: {
@@ -6605,6 +7034,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Report or pull not ingested, or a report the caller cannot read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path or query parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No WCL points free to check access to the report now (budget_exhausted); see wait_s */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetWaitBody"];
+                };
+            };
+            /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_mechanics_v1_reports__code__pulls__fight__mechanics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                fight: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullMechanics"];
                 };
             };
             /** @description Report or pull not ingested, or a report the caller cannot read */
