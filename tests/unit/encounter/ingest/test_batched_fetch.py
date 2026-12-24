@@ -32,6 +32,7 @@ from khadbot.encounter.ingest.fetch import (
     specs_for,
 )
 from khadbot.encounter.ingest.normalize import parse_report_meta
+from khadbot.encounter.ingest.replay_auras import REPLAY_SPEC_KEYS
 from khadbot.encounter.models import FetchSpec, Pull
 from khadbot.encounter.store import ParquetEventStore
 from khadbot.jobs.run import default_filter_kwargs
@@ -477,7 +478,8 @@ async def test_recorded_batch_streams_split_into_the_rows_recorded_per_pull(tmp_
         truncated = await fetch_batches(client, cache, BATCHED_REAL, pulls, specs)
 
     assert truncated == {}
-    assert {s.key for s in specs[10]} == BATCHED_SPEC_KEYS
+    # The replay-only requests come from ``replay_specs``, not ``specs_for``, and no recording holds them.
+    assert {s.key for s in specs[10]} == BATCHED_SPEC_KEYS - REPLAY_SPEC_KEYS
     compared = 0
     for pull in pulls:
         for spec in specs[pull.fight_id]:

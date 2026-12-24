@@ -6,6 +6,7 @@ Authored configuration for encounter review:
     config/registries/defensive_cooldowns.yaml                                → CooldownRegistry
     config/registries/friendly_damage.yaml                                    → FriendlyDamageRegistry
     config/registries/dispel_spells.yaml                                      → DispelSpells
+    config/registries/replay_auras.yaml                                       → ReplayAuras
     config/registries/cooldown_builds.yaml (generated from SimC)              → CooldownBuilds
     config/encounters/<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml → EncounterFile
 
@@ -64,6 +65,7 @@ DEFAULT_COOLDOWN_BUILDS_PATH = _CONFIG_ROOT / "registries" / "cooldown_builds.ya
 DEFAULT_COOLDOWN_SPECS_PATH = _CONFIG_ROOT / "registries" / "cooldown_specs.yaml"
 DEFAULT_FRIENDLY_DAMAGE_PATH = _CONFIG_ROOT / "registries" / "friendly_damage.yaml"
 DEFAULT_DISPEL_SPELLS_PATH = _CONFIG_ROOT / "registries" / "dispel_spells.yaml"
+DEFAULT_REPLAY_AURAS_PATH = _CONFIG_ROOT / "registries" / "replay_auras.yaml"
 DEFAULT_ENCOUNTER_ROOT = _CONFIG_ROOT / "encounters"
 SEASONS_FILENAME = "seasons.yaml"  # at the encounter root, beside the zone folders
 
@@ -433,6 +435,48 @@ class DispelSpells(_Strict):
 
     def spell_ids(self) -> list[int]:
         return [e.spell_id for e in self.spells]
+
+
+class ReplayControlSpell(_Strict):
+    """A crowd-control debuff the replay draws on an enemy."""
+
+    spell_id: int
+    name: str
+
+
+class ReplayMovementSpell(_Strict):
+    """A movement spell that helps allies: the IDs its casts and its buffs are logged under."""
+
+    name: str
+    cast_ids: list[int] = Field(default_factory=list)
+    aura_ids: list[int] = Field(default_factory=list)
+
+
+class ReplayAuras(_Strict):
+    """
+    The auras ingest fetches for the replay alone: nothing else reads them, and no hash covers this file, so editing
+    it makes no review stale and fetches nothing again for a pull already loaded.
+    """
+
+    control: list[ReplayControlSpell]
+    movement: list[ReplayMovementSpell]
+
+    @model_validator(mode="after")
+    def _ids_listed_once(self) -> ReplayAuras:
+        seen: set[int] = set()
+        groups = [[c.spell_id] for c in self.control] + [sorted({*m.cast_ids, *m.aura_ids}) for m in self.movement]
+        for ids in groups:
+            for spell_id in ids:
+                if spell_id in seen:
+                    raise ValueError(f"spell {spell_id} is listed twice in the replay aura list")
+                seen.add(spell_id)
+        return self
+
+    def control_ids(self) -> list[int]:
+        return sorted(c.spell_id for c in self.control)
+
+    def movement_ids(self) -> list[int]:
+        return sorted({i for m in self.movement for i in (*m.cast_ids, *m.aura_ids)})
 
 
 # ---------------------------------------------------------------------------
@@ -1581,6 +1625,13 @@ def parse_dispel_spells(data: object, label: str = "dispel spell list") -> Dispe
         raise ConfigurationError(f"Schema validation failed for {label}:\n{e}") from e
 
 
+def parse_replay_auras(data: object, label: str = "replay aura list") -> ReplayAuras:
+    try:
+        return ReplayAuras.model_validate(data)
+    except ValidationError as e:
+        raise ConfigurationError(f"Schema validation failed for {label}:\n{e}") from e
+
+
 def parse_encounter(data: object, label: str = "encounter file") -> EncounterFile:
     try:
         return EncounterFile.model_validate(data)
@@ -1678,6 +1729,11 @@ def load_cooldown_specs(path: Path | None = None, defensive: CooldownRegistry | 
 def load_friendly_damage(path: Path | None = None) -> FriendlyDamageRegistry:
     path = Path(path) if path else DEFAULT_FRIENDLY_DAMAGE_PATH
     return _cached_load(("friendly", path.resolve()), path, lambda: parse_friendly_damage(_read_yaml(path), str(path)))
+
+
+def load_replay_auras(path: Path | None = None) -> ReplayAuras:
+    path = Path(path) if path else DEFAULT_REPLAY_AURAS_PATH
+    return _cached_load(("replay_auras", path.resolve()), path, lambda: parse_replay_auras(_read_yaml(path), str(path)))
 
 
 def load_dispel_spells(path: Path | None = None) -> DispelSpells:
@@ -1803,6 +1859,7 @@ def fetch_filter_inputs(
     encounters: dict[int, EncounterFile],
     *,
     utility: CooldownRegistry | None = None,
+    replay: ReplayAuras | None = None,
 ) -> dict[str, Any]:
     """
     The ``defensive_spell_ids`` / ``offensive_spell_ids`` / ``enemy_cast_ids`` arguments ``ingest_report``
@@ -1810,14 +1867,18 @@ def fetch_filter_inputs(
     well as its cast ID. Raises ``ConfigurationError`` when any two files share an ID.
 
     The utility file gets no filter: its casts come from the unfiltered friendly Casts request, and nothing reads
-    its auras, so it is only checked against the other files.
+    its auras, so it is only checked against the other files. With ``replay``, the result also has the
+    ``control_spell_ids`` and ``movement_spell_ids`` of the two replay-only requests.
     """
     check_cooldown_ids(*(r for r in (defensive, offensive, utility) if r is not None))
-    return {
+    inputs: dict[str, Any] = {
         "defensive_spell_ids": list(defensive.aura_ids()) if defensive is not None else None,
         "offensive_spell_ids": list(offensive.aura_ids()) if offensive is not None else None,
         "enemy_cast_ids": {eid: enc.ability_ids() for eid, enc in encounters.items()},
     }
+    if replay is not None:
+        inputs |= {"control_spell_ids": replay.control_ids(), "movement_spell_ids": replay.movement_ids()}
+    return inputs
 
 
 def cooldown_builds_hash(builds: CooldownBuilds) -> str:

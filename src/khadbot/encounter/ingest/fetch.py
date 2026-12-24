@@ -11,6 +11,7 @@ Keys, under ``raw/`` (``$KHADBOT_DATA_DIR/raw`` in the local store)::
     <report>/<fight>/<dir_name>/<filter_hash>/page_000.json ...
     <report>/<fight>/<dir_name>/<filter_hash>/_complete    # empty, or "truncated"
     <report>/<fight>/manifest.json                         # the specs fetched for the pull (FetchManifest)
+    <report>/<fight>/replay_pending                        # loaded without its replay auras; added when its watch ends
     <report>/batch/<dir_name>/<filter_hash>/<fights_hash>/page_000.json ...
     <report>/batch/<dir_name>/<filter_hash>/<fights_hash>/_complete
     <report>/batch/<dir_name>/<filter_hash>/<fights_hash>/stalled
@@ -30,6 +31,9 @@ by ``fight`` into each pull's own entry above, and deleted once every pull of th
 normalize and offline ingest only ever see the per-fight layout. A stream that stops advancing marks truncated
 only the pulls ending after the stall (``stalled`` holds its timestamp). A failed batch is logged and left to
 the per-pull fetch, which also handles pulls with partly cached pages.
+
+Two specs serve the replay alone (``replay_specs``; ``replay_auras.REPLAY_SPEC_KEYS``). A pull loads without one that
+fails or is cut short, the input fingerprint ignores them, and normalize keeps their rows out of the events frame.
 """
 
 from __future__ import annotations
@@ -46,6 +50,7 @@ import orjson
 
 from khadbot.config import EncounterConfig
 from khadbot.encounter.ingest.normalize import NORMALIZE_VERSION
+from khadbot.encounter.ingest.replay_auras import REPLAY_SPEC_KEYS
 from khadbot.encounter.ingest.wcl_queries import GET_EVENTS_PAGE
 from khadbot.encounter.models import Actor, FetchManifest, FetchSpec, Pull
 from khadbot.storage import BlobStore, join_key, resolve_blobs
@@ -113,25 +118,28 @@ DEFAULT_SPECS: list[FetchSpec] = [
 
 # Specs fetched in one request across pulls when several pulls need them (``fetch_batches``): each is about one page
 # per pull. Healing, both DamageTaken specs and friendly Casts run to many pages per pull and stay per pull.
-BATCHED_SPEC_KEYS = frozenset(
-    {
-        "Deaths",
-        "Buffs",
-        "Buffs:offensive",
-        "Buffs-Enemies",
-        "Debuffs",
-        "Dispels",
-        "Interrupts",
-        "Threat",
-        "Casts-Enemies",
-        "CombatantInfo",
-    }
+BATCHED_SPEC_KEYS = (
+    frozenset(
+        {
+            "Deaths",
+            "Buffs",
+            "Buffs:offensive",
+            "Buffs-Enemies",
+            "Debuffs",
+            "Dispels",
+            "Interrupts",
+            "Threat",
+            "Casts-Enemies",
+            "CombatantInfo",
+        }
+    )
+    | REPLAY_SPEC_KEYS
 )
 
 # Specs added after some pulls were fetched (recorded fixtures, older data directories). Offline ingest of a pull
 # whose cache lacks one goes on without it, and so does a fetch that WCL replay refuses it for (the recording lacks
 # it); an online fetch from WCL requests it as usual.
-OFFLINE_OPTIONAL_SPEC_KEYS = frozenset({"Buffs-Enemies", "CombatantInfo", "DamageTaken-Enemies"})
+OFFLINE_OPTIONAL_SPEC_KEYS = frozenset({"Buffs-Enemies", "CombatantInfo", "DamageTaken-Enemies"}) | REPLAY_SPEC_KEYS
 
 
 def _ids_filter(ids: Sequence[int]) -> str | None:
@@ -190,6 +198,21 @@ def specs_for(
     ]
     if offensive := build_filter("Buffs", buff_spell_ids=offensive_spell_ids):
         specs.append(FetchSpec(data_type="Buffs", filter_expression=offensive, part="offensive"))
+    return specs
+
+
+def replay_specs(
+    control_spell_ids: Sequence[int] | None = None, movement_spell_ids: Sequence[int] | None = None
+) -> list[FetchSpec]:
+    """
+    The requests only the replay reads: crowd-control debuffs on enemies and movement buffs on players, each filtered
+    to the replay aura list's IDs. A request with no IDs is left out, since an omitted filter would fetch every aura.
+    """
+    specs = []
+    if control := _ids_filter(control_spell_ids or []):
+        specs.append(FetchSpec(data_type="Debuffs", hostility="Enemies", filter_expression=control, part="control"))
+    if movement := _ids_filter(movement_spell_ids or []):
+        specs.append(FetchSpec(data_type="Buffs", filter_expression=movement, part="movement"))
     return specs
 
 
@@ -307,6 +330,25 @@ class RawPageCache:
         for index, page in enumerate(pages):
             self.write_page(code, fight, spec, index, page)
 
+    def discard(self, code: str, fight: int, spec: FetchSpec) -> None:
+        """Delete a spec's pages and completion marker, so a later fetch requests it again."""
+        for key in self.blobs.list(self._dir(code, fight, spec) + "/"):
+            self.blobs.delete(key)
+
+    # A pull loaded without its replay auras, on purpose (a live watch's ingest): the watch's end adds them.
+
+    def _pending_key(self, code: str, fight: int) -> str:
+        return join_key(self.prefix, code, str(fight), "replay_pending")
+
+    def mark_replay_pending(self, code: str, fight: int) -> None:
+        self.blobs.put(self._pending_key(code, fight), b"")
+
+    def is_replay_pending(self, code: str, fight: int) -> bool:
+        return self.blobs.exists(self._pending_key(code, fight))
+
+    def clear_replay_pending(self, code: str, fight: int) -> None:
+        self.blobs.delete(self._pending_key(code, fight))
+
     # Batch streams: one paginated request series for several fights, split into the per-fight entries later.
 
     def _batch_dir(self, code: str, spec: FetchSpec, fight_ids: Sequence[int]) -> str:
@@ -355,8 +397,10 @@ def input_fingerprint(
     Covers the normalize version, the pull metadata, the actors (they decide friendly flags and filtering) and,
     per spec, its key, filter hash and the name and size of each cached page. No page is read: raw pages are
     written once and never rewritten in place (a changed filter gets a new directory), so names and sizes
-    identify them.
+    identify them. The replay-only specs are left out: they change no event, so fetching them later must not send
+    the pull through normalize again.
     """
+    specs = [spec for spec in specs if spec.key not in REPLAY_SPEC_KEYS]
     if not all(cache.is_complete(pull.report_code, pull.fight_id, spec) for spec in specs):
         return None
     payload = {
@@ -549,6 +593,7 @@ async def fetch_pull(
 
     A spec in ``OFFLINE_OPTIONAL_SPEC_KEYS`` that WCL replay refuses (a recording made before the spec existed) is
     left out of the result, as offline ingest leaves out one the cache lacks; the caller drops it from the manifest.
+    A replay-only spec that fails for any reason is left out too and fails nothing: a pull loads without it.
     """
     cfg = EncounterConfig()
     retries = cfg.wcl_max_retries if max_retries is None else max_retries
@@ -568,12 +613,16 @@ async def fetch_pull(
                 max_retries=retries,
                 token_provider=token_provider,
             )
-        except WclReplayRefusedError as exc:
-            if spec.key not in OFFLINE_OPTIONAL_SPEC_KEYS or cache.pages(code, pull.fight_id, spec):
+        except Exception as exc:
+            refused = isinstance(exc, WclReplayRefusedError)
+            if refused and spec.key in OFFLINE_OPTIONAL_SPEC_KEYS and not cache.pages(code, pull.fight_id, spec):
+                logger.info(
+                    "%s %s: WCL replay has no recording of it; going on without it (%s)", pull.pull_key, spec.key, exc
+                )
+            elif spec.key in REPLAY_SPEC_KEYS:
+                logger.warning("%s %s failed; the pull goes on without it: %s", pull.pull_key, spec.key, exc)
+            else:
                 raise
-            logger.info(
-                "%s %s: WCL replay has no recording of it; going on without it (%s)", pull.pull_key, spec.key, exc
-            )
             result = None
         done += 1
         if progress:
@@ -585,6 +634,21 @@ async def fetch_pull(
         if isinstance(outcome, BaseException):
             raise outcome
     return {spec.key: bool(o) for spec, o in zip(specs, outcomes, strict=True) if o is not None}
+
+
+def drop_cut_short(
+    cache: RawPageCache, code: str, fight: int, specs: Sequence[FetchSpec], flags: Mapping[str, bool]
+) -> dict[str, bool]:
+    """
+    ``flags`` (``{spec.key: truncated}``) without the replay-only specs that were cut short, and their pages deleted:
+    half an aura's rows would draw a debuff that never ends, so the pull reads as not fetched and a later
+    ``add_replay_auras`` asks again.
+    """
+    for spec in specs:
+        if spec.key in REPLAY_SPEC_KEYS and flags.get(spec.key):
+            logger.warning("%s:%s %s was cut short; going on without it", code, fight, spec.key)
+            cache.discard(code, fight, spec)
+    return {key: cut for key, cut in flags.items() if not (cut and key in REPLAY_SPEC_KEYS)}
 
 
 # ---------------------------------------------------------------------------
@@ -723,6 +787,9 @@ async def fetch_batches(
             raise outcome  # a cancelled task or job stops the ingest; only errors fall back per pull
         if isinstance(outcome, BaseException):
             fights = [p.fight_id for p in chunk]
+            if isinstance(outcome, WclReplayRefusedError) and spec.key in REPLAY_SPEC_KEYS:
+                logger.info("No recorded stream of %s for fights %s; asking per pull", spec.key, fights)
+                continue
             logger.warning(
                 "Batched fetch of %s for fights %s failed; falling back per pull: %s", spec.key, fights, outcome
             )

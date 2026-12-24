@@ -19,6 +19,7 @@ from collections.abc import Iterable, Mapping
 import orjson
 import polars as pl
 
+from khadbot.encounter.ingest.replay_auras import REPLAY_SPEC_KEYS
 from khadbot.encounter.models import Actor, AuraAtStart, PlayerBuild, Pull, WclPhase
 from khadbot.encounter.store import (
     EVENT_SCHEMA,
@@ -247,8 +248,8 @@ def _normalize(
 
     for name in sorted(pages_by_type, key=sort_key):
         base = data_type(name)
-        if base == BUILDS_SPEC_KEY:
-            continue  # builds, not events (normalize_builds)
+        if base == BUILDS_SPEC_KEY or name in REPLAY_SPEC_KEYS:
+            continue  # builds (normalize_builds) and replay-only auras (replay_auras), not events
         rank = sort_key(name)[0]
         for page in pages_by_type[name]:
             frame = _page_frame(page.get("data") or [], base, pull.start_ms, friendly, positions)
@@ -360,7 +361,9 @@ def normalize_facing(
     """
     enemies = {a.actor_id for a in actors if a.kind in ("boss", "npc")}
     seen: dict[tuple[int, int, int], int | None] = {}
-    for pages in pages_by_type.values():
+    for name, pages in pages_by_type.items():
+        if name in REPLAY_SPEC_KEYS:
+            continue  # replay-only auras: a facing comes from the pages review reads too
         for page in pages:
             for e in page.get("data") or []:
                 facing = e.get("facing")

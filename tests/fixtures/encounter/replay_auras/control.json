@@ -1,0 +1,12 @@
+{"data":[{"timestamp":3951855,"type":"applydebuff","sourceID":7,"targetID":237,"targetInstance":35,"abilityGameID":12323,"fight":15,"pin":"0"},
+{"timestamp":3951855,"type":"applydebuff","sourceID":7,"targetID":237,"targetInstance":36,"abilityGameID":12323,"fight":15,"pin":"0"},
+{"timestamp":3951855,"type":"applydebuff","sourceID":7,"targetID":237,"targetInstance":37,"abilityGameID":12323,"fight":15,"pin":"0"},
+{"timestamp":3951855,"type":"applydebuff","sourceID":7,"targetID":237,"targetInstance":38,"abilityGameID":12323,"fight":15,"pin":"0"},
+{"timestamp":3951855,"type":"applydebuff","sourceID":7,"targetID":237,"targetInstance":39,"abilityGameID":12323,"fight":15,"pin":"0"},
+{"timestamp":3951855,"type":"applydebuff","sourceID":7,"targetID":237,"targetInstance":40,"abilityGameID":12323,"fight":15,"pin":"0"},
+{"timestamp":3959853,"type":"removedebuff","sourceID":7,"targetID":237,"targetInstance":36,"abilityGameID":12323,"fight":15,"pin":"0"},
+{"timestamp":3959864,"type":"removedebuff","sourceID":7,"targetID":237,"targetInstance":35,"abilityGameID":12323,"fight":15,"pin":"0"},
+{"timestamp":3959864,"type":"removedebuff","sourceID":7,"targetID":237,"targetInstance":40,"abilityGameID":12323,"fight":15,"pin":"0"},
+{"timestamp":3959864,"type":"removedebuff","sourceID":7,"targetID":237,"targetInstance":37,"abilityGameID":12323,"fight":15,"pin":"0"},
+{"timestamp":3959864,"type":"removedebuff","sourceID":7,"targetID":237,"targetInstance":39,"abilityGameID":12323,"fight":15,"pin":"0"},
+{"timestamp":3959864,"type":"removedebuff","sourceID":7,"targetID":237,"targetInstance":38,"abilityGameID":12323,"fight":15,"pin":"0"}],"nextPageTimestamp":null}

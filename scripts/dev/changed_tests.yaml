@@ -68,6 +68,7 @@ rules:
       - config/registries/*_cooldowns.yaml
       - config/registries/dispel_spells.yaml
       - config/registries/friendly_damage.yaml
+      - config/registries/replay_auras.yaml
       - config/registries/spec_roles.yaml
     tests:
       - tests/unit/api
@@ -123,6 +124,8 @@ rules:
       - tests/unit/encounter/test_real_fixtures.py
       - tests/unit/storage/test_data_dir_compat.py
   - paths: [tests/fixtures/encounter/example_night/**, tests/golden/damage_taken/**, tests/golden/night/**]
+    tests: [tests/unit/encounter]
+  - paths: [tests/fixtures/encounter/replay_auras/**]
     tests: [tests/unit/encounter]
   - paths: [tests/golden/questions.yaml]
     tests: [tests/unit/encounter/test_golden_harness.py]

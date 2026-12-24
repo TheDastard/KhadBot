@@ -1,0 +1,100 @@
+# Auras fetched for the replay alone.
+#
+# Two requests per pull: crowd-control debuffs on enemies, and movement buffs on players. Their rows are stored
+# beside the pull (encounter/store.py, replay_auras), outside the events table, so no annotation, record, digest or
+# analyst tool reads them, and no hash covers this file. A pull that is already loaded keeps the list it was fetched
+# with; editing this file fetches nothing again (scripts/data/add_replay_auras.py adds what a pull lacks).
+#
+# `control` holds the crowd-control entries of utility_cooldowns.yaml with every ID of the same name in the ability
+# tables of the recorded reports and the local pulls. An ID no ability table names is left out and listed in
+# docs/follow-ups.md. Crowd control the utility file does not list is not fetched.
+#
+# `movement` holds the movement spells that reach allies. `cast_ids` are the IDs the recorded casts use; `aura_ids`
+# the IDs the buff is or may be logged under. Time Spiral's aura IDs come from the ability tables only: no buff row
+# of it has been fetched yet.
+control:
+  - {spell_id: 109248, name: "Binding Shot"}
+  - {spell_id: 117405, name: "Binding Shot"}
+  - {spell_id: 117526, name: "Binding Shot"}
+  - {spell_id: 2094, name: "Blind"}
+  - {spell_id: 427773, name: "Blind"}
+  - {spell_id: 207167, name: "Blinding Sleet"}
+  - {spell_id: 317898, name: "Blinding Sleet"}
+  - {spell_id: 118905, name: "Capacitor Totem"}
+  - {spell_id: 192058, name: "Capacitor Totem"}
+  - {spell_id: 179057, name: "Chaos Nova"}
+  - {spell_id: 31661, name: "Dragon's Breath"}
+  - {spell_id: 122, name: "Frost Nova"}
+  - {spell_id: 108199, name: "Gorefiend's Grasp"}
+  - {spell_id: 146599, name: "Gorefiend's Grasp"}
+  - {spell_id: 853, name: "Hammer of Justice"}
+  - {spell_id: 52174, name: "Heroic Leap"}
+  - {spell_id: 88625, name: "Holy Word: Chastise"}
+  - {spell_id: 200196, name: "Holy Word: Chastise"}
+  - {spell_id: 5484, name: "Howl of Terror"}
+  - {spell_id: 217832, name: "Imprison"}
+  - {spell_id: 99, name: "Incapacitating Roar"}
+  - {spell_id: 5246, name: "Intimidating Shout"}
+  - {spell_id: 19577, name: "Intimidation"}
+  - {spell_id: 24394, name: "Intimidation"}
+  - {spell_id: 1258508, name: "Intimidation"}
+  - {spell_id: 408, name: "Kidney Shot"}
+  - {spell_id: 355689, name: "Landslide"}
+  - {spell_id: 358385, name: "Landslide"}
+  - {spell_id: 119381, name: "Leg Sweep"}
+  - {spell_id: 102359, name: "Mass Entanglement"}
+  - {spell_id: 6789, name: "Mortal Coil"}
+  - {spell_id: 108396, name: "Mortal Coil"}
+  - {spell_id: 115078, name: "Paralysis"}
+  - {spell_id: 12323, name: "Piercing Howl"}
+  - {spell_id: 1244157, name: "Piercing Howl"}
+  - {spell_id: 8122, name: "Psychic Scream"}
+  - {spell_id: 113724, name: "Ring of Frost"}
+  - {spell_id: 116844, name: "Ring of Peace"}
+  - {spell_id: 30283, name: "Shadowfury"}
+  - {spell_id: 385952, name: "Shield Charge"}
+  - {spell_id: 385954, name: "Shield Charge"}
+  - {spell_id: 46968, name: "Shockwave"}
+  - {spell_id: 132168, name: "Shockwave"}
+  - {spell_id: 202138, name: "Sigil of Chains"}
+  - {spell_id: 204843, name: "Sigil of Chains"}
+  - {spell_id: 207684, name: "Sigil of Misery"}
+  - {spell_id: 207685, name: "Sigil of Misery"}
+  - {spell_id: 198898, name: "Song of Chi-Ji"}
+  - {spell_id: 198909, name: "Song of Chi-Ji"}
+  - {spell_id: 107570, name: "Storm Bolt"}
+  - {spell_id: 132169, name: "Storm Bolt"}
+  - {spell_id: 157980, name: "Supernova"}
+  - {spell_id: 368970, name: "Tail Swipe"}
+  - {spell_id: 135299, name: "Tar Trap"}
+  - {spell_id: 187698, name: "Tar Trap"}
+  - {spell_id: 51490, name: "Thunderstorm"}
+  - {spell_id: 61391, name: "Typhoon"}
+  - {spell_id: 102793, name: "Ursol's Vortex"}
+  - {spell_id: 127797, name: "Ursol's Vortex"}
+  - {spell_id: 1234195, name: "Void Nova"}
+  - {spell_id: 1326578, name: "Void Nova"}
+movement:
+  - name: "Angelic Feather"
+    cast_ids: [121536]
+    aura_ids: [121557]
+  - name: "Blessing of Freedom"
+    cast_ids: [1044]
+    aura_ids: [1044]
+  - name: "Body and Soul"
+    aura_ids: [65081]
+  - name: "Stampeding Roar"
+    cast_ids: [77761, 77764, 106898]
+    aura_ids: [77761, 77764, 106898]
+  - name: "Tiger's Lust"
+    cast_ids: [116841]
+    aura_ids: [116841]
+  - name: "Time Spiral"
+    cast_ids: [374968]
+    aura_ids: [375226, 375229, 375230, 375234, 375238, 375240, 375252, 375253, 375254, 375255, 375256, 375257, 375258]
+  - name: "Wind Rush Totem"
+    cast_ids: [192077]
+    aura_ids: [192082]
+  - name: "Zephyr"
+    cast_ids: [374227]
+    aura_ids: [374227]

@@ -17,6 +17,12 @@ Keys, under ``events/`` in the blob store (``$KHADBOT_DATA_DIR/events`` in the l
     <report>/positions/<fight>.parquet
     <report>/facing/<fight>.parquet  # which way enemy units faced
     <report>/builds/<fight>.json   # [PlayerBuild], only when the pull's fetch had the CombatantInfo spec
+    <report>/replay_auras/<kind>/<fight>.parquet   # REPLAY_AURA_SCHEMA, only when that stream was fetched
+
+The replay's aura tables (``REPLAY_AURA_KINDS``: crowd control on enemies, movement buffs on players) stand beside the
+pull: ``pulls.json`` does not name them, no hash covers them and ``write_pull`` leaves them alone, so they never change
+what a review reads. ``replay_auras`` returns None when a stream was not fetched and an empty table when it was and
+nothing happened.
 
 A record written before positions were stored has no ``positions_hash`` and no position table; it reads
 as an empty table until the pull is re-ingested. A pull fetched without ``CombatantInfo`` (or stored before builds
@@ -147,6 +153,21 @@ def facing_hash(df: pl.DataFrame) -> str:
     return h.hexdigest()
 
 
+# One row per apply, refresh or remove of an aura the replay draws and nothing else reads, outside the events frame.
+REPLAY_AURA_SCHEMA: dict[str, pl.DataType] = {
+    "t_ms": pl.Int32(),
+    "type": pl.Utf8(),
+    "ability_id": pl.Int32(),
+    "source_id": pl.Int32(),
+    "source_instance": pl.Int32(),
+    "target_id": pl.Int32(),
+    "target_instance": pl.Int32(),
+}
+
+# ``control``: crowd control on enemies. ``movement``: movement buffs on players and pets.
+REPLAY_AURA_KINDS = ("control", "movement")
+
+
 def _builds_bytes(builds: list[PlayerBuild]) -> bytes:
     """Builds as stored and hashed: sorted by actor ID, keys sorted."""
     ordered = sorted(builds, key=lambda b: b.actor_id)
@@ -264,6 +285,12 @@ class EventStore(Protocol):
 
     def builds(self, pull_key: str) -> list[PlayerBuild] | None: ...
 
+    def write_replay_auras(self, pull_key: str, kind: str, df: pl.DataFrame) -> None: ...
+
+    def has_replay_auras(self, pull_key: str, kind: str) -> bool: ...
+
+    def replay_auras(self, pull_key: str, kind: str) -> pl.DataFrame | None: ...
+
 
 def split_pull_key(pull_key: str) -> tuple[str, int]:
     code, _, fight = pull_key.rpartition(":")
@@ -331,6 +358,12 @@ class ParquetEventStore:
     def _builds_key(self, pull_key: str) -> str:
         code, fight = split_pull_key(pull_key)
         return self._key(code, "builds", f"{fight}.json")
+
+    def _replay_auras_key(self, pull_key: str, kind: str) -> str:
+        if kind not in REPLAY_AURA_KINDS:
+            raise ValueError(f"unknown replay aura kind {kind!r}")
+        code, fight = split_pull_key(pull_key)
+        return self._key(code, "replay_auras", kind, f"{fight}.parquet")
 
     def _records(self, code: str) -> list[dict]:
         data = self.blobs.get(self._pulls_key(code))
@@ -423,6 +456,10 @@ class ParquetEventStore:
                     self.blobs.put(self._pulls_key(code), orjson.dumps(records))
                     return
         raise KeyError(f"pull {pull_key} is not stored")
+
+    def write_replay_auras(self, pull_key: str, kind: str, df: pl.DataFrame) -> None:
+        """Store one kind of the pull's replay auras; an empty table says the stream was fetched and held nothing."""
+        self.blobs.put(self._replay_auras_key(pull_key, kind), _parquet_bytes(df.select(list(REPLAY_AURA_SCHEMA))))
 
     def write_actors(self, code: str, actors: list[Actor]) -> None:
         df = pl.DataFrame([a.model_dump() for a in actors], schema=_ACTOR_SCHEMA)
@@ -553,6 +590,14 @@ class ParquetEventStore:
             return None
         return [PlayerBuild.model_validate(b) for b in orjson.loads(data)]
 
+    def has_replay_auras(self, pull_key: str, kind: str) -> bool:
+        return self.blobs.exists(self._replay_auras_key(pull_key, kind))
+
+    def replay_auras(self, pull_key: str, kind: str) -> pl.DataFrame | None:
+        """The pull's replay auras of one kind, in time order; None when that stream was not fetched."""
+        data = self.blobs.get(self._replay_auras_key(pull_key, kind))
+        return None if data is None else pl.read_parquet(io.BytesIO(data))
+
 
 _ACTOR_SCHEMA = {
     "actor_id": pl.Int32(),
@@ -569,6 +614,8 @@ __all__ = [
     "FACING_SCHEMA",
     "FACING_VERSION",
     "POSITION_SCHEMA",
+    "REPLAY_AURA_KINDS",
+    "REPLAY_AURA_SCHEMA",
     "EventStore",
     "ParquetEventStore",
     "ReportLock",

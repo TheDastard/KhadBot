@@ -19,6 +19,9 @@ else of the pull, whatever its other hashes say, so no records or cached review 
 ``normalize_pull_into_store`` does the same for a pull it otherwise skips. ``scripts/data/add_facing.py`` runs it over
 every stored pull.
 
+The replay-only specs a manifest names (``replay_auras.REPLAY_SPEC_KEYS``) become tables of their own
+(``store_replay_auras``), written once per pull and kind, outside every hash and the input fingerprint.
+
 ``process_pull_events`` adds what a process job meets in a cache it did not fill itself: raw pages that expired
 (hosted mode keeps ``raw/`` for 14 days) or a pull fetched before manifests existed. With stored events those are
 final; with neither raw pages nor events the pull cannot be processed (``PullNotFetchedError``).
@@ -27,6 +30,7 @@ final; with neither raw pages nor events the pull cannot be processed (``PullNot
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from enum import StrEnum
 
 from khadbot.encounter.ingest.fetch import RawPageCache, input_fingerprint
@@ -39,7 +43,8 @@ from khadbot.encounter.ingest.normalize import (
     parse_abilities,
     parse_report_meta,
 )
-from khadbot.encounter.models import Actor, FetchManifest, Pull
+from khadbot.encounter.ingest.replay_auras import REPLAY_SPEC_KEYS, REPLAY_SPEC_KINDS, replay_aura_table
+from khadbot.encounter.models import Actor, FetchManifest, FetchSpec, Pull
 from khadbot.encounter.store import FACING_VERSION, EventStore, builds_hash, facing_hash, positions_hash, split_pull_key
 
 logger = logging.getLogger(__name__)
@@ -80,6 +85,37 @@ class PullNotFetchedError(KeyError):
 
 
 # ---------------------------------------------------------------------------
+# Replay-only auras
+# ---------------------------------------------------------------------------
+
+
+def _review_specs(manifest: FetchManifest) -> list[FetchSpec]:
+    """
+    The manifest's specs that events, positions, builds and facings are made from: all but the replay-only ones, whose
+    missing pages so never hold a pull, or its facings, back.
+    """
+    return [spec for spec in manifest.fetch_specs() if spec.key not in REPLAY_SPEC_KEYS]
+
+
+def store_replay_auras(store: EventStore, cache: RawPageCache, pull: Pull, specs: Sequence[FetchSpec]) -> list[str]:
+    """
+    Write the table of each replay-only spec in ``specs`` whose pages are complete and that the pull has no table for
+    yet. Returns the kinds written.
+    """
+    written = []
+    for spec in specs:
+        kind = REPLAY_SPEC_KINDS.get(spec.key)
+        if kind is None or store.has_replay_auras(pull.pull_key, kind):
+            continue
+        if not cache.is_complete(pull.report_code, pull.fight_id, spec):
+            continue
+        table = replay_aura_table(cache.pages(pull.report_code, pull.fight_id, spec), pull.start_ms)
+        store.write_replay_auras(pull.pull_key, kind, table)
+        written.append(kind)
+    return written
+
+
+# ---------------------------------------------------------------------------
 # Normalize one pull
 # ---------------------------------------------------------------------------
 
@@ -94,7 +130,8 @@ def normalize_pull_into_store(
     fingerprint or facing table is recorded). ``truncated`` comes from the manifest.
     """
     code, key = pull.report_code, pull.pull_key
-    specs = manifest.fetch_specs()
+    store_replay_auras(store, cache, pull, manifest.fetch_specs())
+    specs = _review_specs(manifest)
     record = store.stored_pull(key)
     stored = record.pull if record is not None else None
     # Unchanged inputs skip the pull before any page is read.
@@ -154,7 +191,7 @@ def add_facing(
         return FacingOutcome.CURRENT
     code, fight = split_pull_key(pull_key)
     manifest = manifest or cache.manifest(code, fight)
-    specs = manifest.fetch_specs() if manifest is not None else []
+    specs = _review_specs(manifest) if manifest is not None else []
     if not specs or not all(cache.is_complete(code, fight, spec) for spec in specs):
         return FacingOutcome.NO_PAGES
     pages = {spec.key: cache.pages(code, fight, spec) for spec in specs}
@@ -188,7 +225,7 @@ def process_pull_events(store: EventStore, cache: RawPageCache, pull_key: str) -
         manifest is None
         or meta is None
         or pull is None
-        or not all(cache.is_complete(code, fight, spec) for spec in manifest.fetch_specs())
+        or not all(cache.is_complete(code, fight, spec) for spec in _review_specs(manifest))
     ):
         if store.events_hash(pull_key) is not None:
             logger.info("No fetched pages to normalize for %s; keeping its stored events", pull_key)
@@ -211,4 +248,5 @@ __all__ = [
     "add_facing",
     "normalize_pull_into_store",
     "process_pull_events",
+    "store_replay_auras",
 ]
