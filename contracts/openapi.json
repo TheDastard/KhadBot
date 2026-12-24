@@ -133,6 +133,36 @@
         "title": "AbilityTaken",
         "type": "object"
       },
+      "AfterWipe": {
+        "description": "What came once the pull was decided, which no sentence about the pull counts.",
+        "properties": {
+          "casts": {
+            "title": "Casts",
+            "type": "integer"
+          },
+          "sentence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sentence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "windows": {
+            "title": "Windows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "windows",
+          "casts",
+          "sentence"
+        ],
+        "title": "AfterWipe",
+        "type": "object"
+      },
       "AggroSummary": {
         "description": "Who one boss NPC attacked and who taunted it, from the Threat data.",
         "properties": {
@@ -399,6 +429,66 @@
           "ref"
         ],
         "title": "BestPull",
+        "type": "object"
+      },
+      "BigHitAnswer": {
+        "description": "A stretch of heavy damage that no known window covers. Its cause isn't named.",
+        "properties": {
+          "casts": {
+            "description": "Raid cooldowns up in it, or cast up to the limits' `after_ms` after",
+            "items": {
+              "type": "string"
+            },
+            "title": "Casts",
+            "type": "array"
+          },
+          "damage": {
+            "description": "Damage the raid took in it, absorbed damage included",
+            "title": "Damage",
+            "type": "integer"
+          },
+          "from_ms": {
+            "title": "From Ms",
+            "type": "integer"
+          },
+          "label": {
+            "description": "Its time and size, such as `5:00 · 4.1M/s`",
+            "title": "Label",
+            "type": "string"
+          },
+          "sentences": {
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "title": "Sentences",
+            "type": "array"
+          },
+          "share": {
+            "description": "That damage as a share of the raid's full health; above 1 is more than all of it",
+            "title": "Share",
+            "type": "number"
+          },
+          "t_ms": {
+            "description": "Its middle second, where the timeline's line peaks, ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "to_ms": {
+            "title": "To Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t_ms",
+          "from_ms",
+          "to_ms",
+          "damage",
+          "share",
+          "label",
+          "casts",
+          "sentences"
+        ],
+        "title": "BigHitAnswer",
         "type": "object"
       },
       "BossMechanic": {
@@ -1334,6 +1424,65 @@
         "title": "CachedFindings",
         "type": "object"
       },
+      "CastMoment": {
+        "description": "One thing a cast met.",
+        "properties": {
+          "gap_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long after or before the window's first hit; null when it was up",
+            "title": "Gap Ms"
+          },
+          "kind": {
+            "enum": [
+              "up",
+              "during",
+              "after",
+              "big_hit",
+              "before",
+              "between"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The window's; null for a big hit",
+            "title": "Ref"
+          },
+          "t_ms": {
+            "description": "The window's first hit or the big hit's `t_ms`",
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "text": {
+            "description": "In words, such as `1.4 s after Imbibe #3`",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "t_ms",
+          "gap_ms",
+          "text"
+        ],
+        "title": "CastMoment",
+        "type": "object"
+      },
       "CharacterSearch": {
         "description": "A character's recent nights, newest first, each holding only the boss pulls the character took part in (pull\nlabels and ordinals are the night's own, so P7 here is P7 in the log search).",
         "properties": {
@@ -1640,6 +1789,207 @@
           "phase_id"
         ],
         "title": "CooldownUse",
+        "type": "object"
+      },
+      "DamageWindowAnswer": {
+        "description": "One hit of a known damage window and the raid cooldowns around it.",
+        "properties": {
+          "active": {
+            "description": "Raid cooldowns up at its first hit",
+            "title": "Active",
+            "type": "integer"
+          },
+          "after_wipe": {
+            "description": "It hit once the pull was decided, so no sentence about the pull counts it",
+            "title": "After Wipe",
+            "type": "boolean"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/Sentence",
+            "description": "The sentence its own page opens with"
+          },
+          "came_after": {
+            "description": "Cast during it, or up to the limits' `after_ms` after",
+            "items": {
+              "$ref": "#/components/schemas/WindowCooldown"
+            },
+            "title": "Came After",
+            "type": "array"
+          },
+          "damage": {
+            "description": "The most damage the raid took over the limits' `span_s` around it, from any source",
+            "title": "Damage",
+            "type": "integer"
+          },
+          "detail": {
+            "description": "What else that page opens with",
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "title": "Detail",
+            "type": "array"
+          },
+          "end_ms": {
+            "description": "Its last hit, ms from fight start",
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "ended_before": {
+            "description": "Over at most the limits' `before_ms` before it",
+            "items": {
+              "$ref": "#/components/schemas/WindowCooldown"
+            },
+            "title": "Ended Before",
+            "type": "array"
+          },
+          "health_before_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The raid's average health in the second before it, percent",
+            "title": "Health Before Pct"
+          },
+          "health_low_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its lowest in the three seconds from the first hit, percent",
+            "title": "Health Low Pct"
+          },
+          "killed": {
+            "description": "Players its own damage killed",
+            "items": {
+              "$ref": "#/components/schemas/KilledPlayer"
+            },
+            "title": "Killed",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needs": {
+            "description": "How many the encounter file says it takes",
+            "title": "Needs",
+            "type": "integer"
+          },
+          "occurrence": {
+            "description": "Which of this window's hits in the pull, from 1",
+            "title": "Occurrence",
+            "type": "integer"
+          },
+          "on_cooldown": {
+            "description": "Certainly still on cooldown",
+            "items": {
+              "$ref": "#/components/schemas/WindowCooldown"
+            },
+            "title": "On Cooldown",
+            "type": "array"
+          },
+          "ready": {
+            "items": {
+              "$ref": "#/components/schemas/ReadyRaidCooldown"
+            },
+            "title": "Ready",
+            "type": "array"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "row": {
+            "description": "The same in short, for a list under the window's name; names no holder",
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "title": "Row",
+            "type": "array"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That damage as a share of the raid's full health; null when unknown",
+            "title": "Share"
+          },
+          "state": {
+            "description": "`covered`: enough raid cooldowns were up at its first hit, as the pull's records count them. `after`: too few were, and one was cast during it or just after. `uncovered`: neither",
+            "enum": [
+              "covered",
+              "after",
+              "uncovered"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "t_ms": {
+            "description": "Its first hit, ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "to_check": {
+            "description": "Cast before it, and the log can't tell whether they were back",
+            "items": {
+              "$ref": "#/components/schemas/WindowCooldown"
+            },
+            "title": "To Check",
+            "type": "array"
+          },
+          "up": {
+            "description": "Up at its first hit, those with no cast in the log last",
+            "items": {
+              "$ref": "#/components/schemas/WindowCooldown"
+            },
+            "title": "Up",
+            "type": "array"
+          },
+          "window_id": {
+            "title": "Window Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "window_id",
+          "name",
+          "occurrence",
+          "t_ms",
+          "end_ms",
+          "after_wipe",
+          "state",
+          "active",
+          "needs",
+          "damage",
+          "share",
+          "health_before_pct",
+          "health_low_pct",
+          "up",
+          "came_after",
+          "ended_before",
+          "ready",
+          "on_cooldown",
+          "to_check",
+          "killed",
+          "answer",
+          "detail",
+          "row"
+        ],
+        "title": "DamageWindowAnswer",
         "type": "object"
       },
       "DeathCounts": {
@@ -4287,6 +4637,35 @@
         "title": "JobStep",
         "type": "object"
       },
+      "KilledPlayer": {
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "actor_id",
+          "name",
+          "ref",
+          "t_ms"
+        ],
+        "title": "KilledPlayer",
+        "type": "object"
+      },
       "LateCooldown": {
         "properties": {
           "late_ms": {
@@ -6356,6 +6735,112 @@
         "title": "PullCauseBrief",
         "type": "object"
       },
+      "PullDamageTaken": {
+        "description": "Did the raid's cooldowns meet the moments that needed them?",
+        "properties": {
+          "after_wipe": {
+            "$ref": "#/components/schemas/AfterWipe"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/Sentence",
+            "description": "The sentence the page opens with"
+          },
+          "big_hits": {
+            "description": "In time order",
+            "items": {
+              "$ref": "#/components/schemas/BigHitAnswer"
+            },
+            "title": "Big Hits",
+            "type": "array"
+          },
+          "casts": {
+            "description": "In time order",
+            "items": {
+              "$ref": "#/components/schemas/RaidCastAnswer"
+            },
+            "title": "Casts",
+            "type": "array"
+          },
+          "detail": {
+            "description": "At most two more, shown under it",
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "title": "Detail",
+            "type": "array"
+          },
+          "has_encounter_file": {
+            "title": "Has Encounter File",
+            "type": "boolean"
+          },
+          "lanes": {
+            "description": "What the pull's raid cooldowns met, for beside their lanes",
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "title": "Lanes",
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/ThroughputLimits",
+            "description": "The numbers this answer was worked out with"
+          },
+          "outcome": {
+            "enum": [
+              "wipe",
+              "kill"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "pull_key": {
+            "title": "Pull Key",
+            "type": "string"
+          },
+          "raid_health": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Every player's full health together, worked out from how far hits moved it. Null when the log shows no health, and then no big hit is marked",
+            "title": "Raid Health"
+          },
+          "windows": {
+            "description": "In time order",
+            "items": {
+              "$ref": "#/components/schemas/DamageWindowAnswer"
+            },
+            "title": "Windows",
+            "type": "array"
+          },
+          "windows_known": {
+            "description": "The encounter file lists damage windows for this boss",
+            "title": "Windows Known",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pull_key",
+          "outcome",
+          "has_encounter_file",
+          "windows_known",
+          "raid_health",
+          "limits",
+          "answer",
+          "detail",
+          "lanes",
+          "windows",
+          "big_hits",
+          "casts",
+          "after_wipe"
+        ],
+        "title": "PullDamageTaken",
+        "type": "object"
+      },
       "PullDeaths": {
         "description": "Every death of a pull and whether it could have been avoided.",
         "properties": {
@@ -7569,6 +8054,116 @@
         "title": "QuotaExceededBody",
         "type": "object"
       },
+      "RaidCastAnswer": {
+        "description": "One cast of a raid-wide defensive cooldown and what it met.",
+        "properties": {
+          "after_wipe": {
+            "title": "After Wipe",
+            "type": "boolean"
+          },
+          "end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When its effect ended, by the buff the log shows, which can outlast the cast itself. Null when it leaves none",
+            "title": "End Ms"
+          },
+          "kind": {
+            "description": "The first that holds: `up` as a window hit, cast `during` one, cast just `after` its first hit, met a `big_hit`, ended just `before` a window, or `between` them, which is a fact and no mistake",
+            "enum": [
+              "up",
+              "during",
+              "after",
+              "big_hit",
+              "before",
+              "between"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "met": {
+            "description": "Every one that holds, in the same order",
+            "items": {
+              "$ref": "#/components/schemas/CastMoment"
+            },
+            "title": "Met",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That in a few words, for the end of the cast's bar; null when nothing hit",
+            "title": "Note"
+          },
+          "player": {
+            "title": "Player",
+            "type": "string"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Id"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "shared_with": {
+            "description": "Others whose cast of the same spell overlaps this one. The log joins their buffs, so a window in that part counts for both",
+            "items": {
+              "type": "string"
+            },
+            "title": "Shared With",
+            "type": "array"
+          },
+          "spell_id": {
+            "title": "Spell Id",
+            "type": "integer"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ref",
+          "spell_id",
+          "name",
+          "player",
+          "player_id",
+          "t_ms",
+          "end_ms",
+          "after_wipe",
+          "kind",
+          "note",
+          "met",
+          "shared_with"
+        ],
+        "title": "RaidCastAnswer",
+        "type": "object"
+      },
       "RaidEncounter": {
         "description": "One encounter with an encounter file.",
         "properties": {
@@ -7770,6 +8365,34 @@
           "known_by"
         ],
         "title": "ReadyCooldown",
+        "type": "object"
+      },
+      "ReadyRaidCooldown": {
+        "description": "A raid cooldown that was certainly ready as a window hit, and wasn't cast for it.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "players": {
+            "description": "Who had it ready. The log can't show what they were kept for",
+            "items": {
+              "type": "string"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "spell_id": {
+            "title": "Spell Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "spell_id",
+          "name",
+          "players"
+        ],
+        "title": "ReadyRaidCooldown",
         "type": "object"
       },
       "ReportAbilities": {
@@ -8746,6 +9369,43 @@
         "title": "StorySubject",
         "type": "object"
       },
+      "ThroughputLimits": {
+        "description": "What a pull's damage taken is told by. The API serves these beside the answer, as it does ``DeathLimits``.",
+        "properties": {
+          "after_ms": {
+            "default": 5000,
+            "description": "A cooldown cast up to this long after a hit is told as coming after it",
+            "title": "After Ms",
+            "type": "integer"
+          },
+          "apart_s": {
+            "default": 10,
+            "description": "Big hits are at least this many seconds apart, the biggest first",
+            "title": "Apart S",
+            "type": "integer"
+          },
+          "before_ms": {
+            "default": 5000,
+            "description": "A cooldown whose effect ended up to this long before a hit is told as ending before it",
+            "title": "Before Ms",
+            "type": "integer"
+          },
+          "big_share": {
+            "default": 0.8,
+            "description": "Least share of the raid's full health for damage over `span_s` to be big, 0 to 1",
+            "title": "Big Share",
+            "type": "number"
+          },
+          "span_s": {
+            "default": 5,
+            "description": "A big hit is the damage taken over this many seconds",
+            "title": "Span S",
+            "type": "integer"
+          }
+        },
+        "title": "ThroughputLimits",
+        "type": "object"
+      },
       "TimeCheck": {
         "description": "Was there time to press something?",
         "properties": {
@@ -9170,6 +9830,95 @@
           "points_spent"
         ],
         "title": "WatchStatus",
+        "type": "object"
+      },
+      "WindowCooldown": {
+        "description": "A raid cooldown beside one damage window.",
+        "properties": {
+          "from_cast": {
+            "default": false,
+            "description": "Ended before: `gap_ms` counts from the cast, since when its effect ended isn't known",
+            "title": "From Cast",
+            "type": "boolean"
+          },
+          "gap_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Came after: how long after the window's first hit it was cast. Ended before: how long before that hit its effect ended. On cooldown and to check: how long before that hit it was cast. Null for one that was up",
+            "title": "Gap Ms"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "player": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who cast it; null for a buff with no cast in the log",
+            "title": "Player"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Id"
+          },
+          "procced": {
+            "default": false,
+            "description": "Its buff came from a random proc, not a cast",
+            "title": "Procced",
+            "type": "boolean"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sentence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "To check: what the log can't answer, as a question. Null for the others"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The cast; null for a buff with no cast in the log",
+            "title": "Ref"
+          },
+          "spell_id": {
+            "title": "Spell Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "spell_id",
+          "name"
+        ],
+        "title": "WindowCooldown",
         "type": "object"
       },
       "WindowCoverage": {
@@ -11057,6 +11806,88 @@
         "summary": "Get Players",
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/v1/reports/{code}/pulls/{fight}/damage-taken": {
+      "get": {
+        "description": "Whether the raid's defensive cooldowns met the moments that needed them: each known damage window with what was up,\nwhat came after it and what was ready; the big hits no known window covers; and what each cast met. It says what\nthe log shows and grades no cast: one between windows is a fact, and a cooldown that may have been back is a\nquestion. `limits` are the numbers it was worked out with.",
+        "operationId": "get_damage_taken_v1_reports__code__pulls__fight__damage_taken_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fight",
+            "required": true,
+            "schema": {
+              "title": "Fight",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullDamageTaken"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Report or pull not ingested, or a report the caller cannot read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path or query parameter (bad_request)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetWaitBody"
+                }
+              }
+            },
+            "description": "No WCL points free to check access to the report now (budget_exhausted); see wait_s"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"
+          }
+        },
+        "summary": "Get Damage Taken",
+        "tags": [
+          "pulls"
         ]
       }
     },

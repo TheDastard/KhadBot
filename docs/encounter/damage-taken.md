@@ -1,8 +1,10 @@
 # Damage taken
 
 What a pull's raid-wide defensive cooldowns met: the damage windows of the encounter file, the other big hits, or
-neither. `analysis/damage_taken.py` works it out and `analysis/damage_text.py` words it. It is asked for when a page
-opens: nothing is stored, no records version or hash depends on it, and it reads the pull's records as they are.
+neither. `analysis/damage_taken.py` works it out and `analysis/damage_text.py` words it. `GET
+/v1/reports/{code}/pulls/{fight}/damage-taken` serves it, worked out for each request: nothing is stored, no records
+version or hash depends on it, and it reads the pull's records as they are. The longest stored pull (10:16) takes about
+70 ms.
 
 Every number it goes by is in `ThroughputLimits` (`analysis/cause_limits.py`), passed as an argument and served beside
 the answer. Counts in this doc are from 480 stored pulls, 410 of them with known windows; those on big hits are from the

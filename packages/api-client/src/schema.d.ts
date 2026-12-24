@@ -621,6 +621,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/{code}/pulls/{fight}/damage-taken": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Damage Taken
+         * @description Whether the raid's defensive cooldowns met the moments that needed them: each known damage window with what was up,
+         *     what came after it and what was ready; the big hits no known window covers; and what each cast met. It says what
+         *     the log shows and grades no cast: one between windows is a fact, and a cooldown that may have been back is a
+         *     question. `limits` are the numbers it was worked out with.
+         */
+        get: operations["get_damage_taken_v1_reports__code__pulls__fight__damage_taken_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/{code}/pulls/{fight}/deaths": {
         parameters: {
             query?: never;
@@ -1030,6 +1053,17 @@ export interface components {
             players: number;
         };
         /**
+         * AfterWipe
+         * @description What came once the pull was decided, which no sentence about the pull counts.
+         */
+        AfterWipe: {
+            /** Casts */
+            casts: number;
+            sentence: components["schemas"]["Sentence"] | null;
+            /** Windows */
+            windows: number;
+        };
+        /**
          * AggroSummary
          * @description Who one boss NPC attacked and who taunted it, from the Threat data.
          */
@@ -1154,6 +1188,43 @@ export interface components {
             phase_reached: string | null;
             /** Ref */
             ref: string;
+        };
+        /**
+         * BigHitAnswer
+         * @description A stretch of heavy damage that no known window covers. Its cause isn't named.
+         */
+        BigHitAnswer: {
+            /**
+             * Casts
+             * @description Raid cooldowns up in it, or cast up to the limits' `after_ms` after
+             */
+            casts: string[];
+            /**
+             * Damage
+             * @description Damage the raid took in it, absorbed damage included
+             */
+            damage: number;
+            /** From Ms */
+            from_ms: number;
+            /**
+             * Label
+             * @description Its time and size, such as `5:00 · 4.1M/s`
+             */
+            label: string;
+            /** Sentences */
+            sentences: components["schemas"]["Sentence"][];
+            /**
+             * Share
+             * @description That damage as a share of the raid's full health; above 1 is more than all of it
+             */
+            share: number;
+            /**
+             * T Ms
+             * @description Its middle second, where the timeline's line peaks, ms from fight start
+             */
+            t_ms: number;
+            /** To Ms */
+            to_ms: number;
         };
         /** BossMechanic */
         BossMechanic: {
@@ -1678,6 +1749,37 @@ export interface components {
             unknowns: string[];
         };
         /**
+         * CastMoment
+         * @description One thing a cast met.
+         */
+        CastMoment: {
+            /**
+             * Gap Ms
+             * @description How long after or before the window's first hit; null when it was up
+             */
+            gap_ms: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "up" | "during" | "after" | "big_hit" | "before" | "between";
+            /**
+             * Ref
+             * @description The window's; null for a big hit
+             */
+            ref?: string | null;
+            /**
+             * T Ms
+             * @description The window's first hit or the big hit's `t_ms`
+             */
+            t_ms: number;
+            /**
+             * Text
+             * @description In words, such as `1.4 s after Imbibe #3`
+             */
+            text: string;
+        };
+        /**
          * CharacterSearch
          * @description A character's recent nights, newest first, each holding only the boss pulls the character took part in (pull
          *     labels and ordinals are the night's own, so P7 here is P7 in the log search).
@@ -1809,6 +1911,118 @@ export interface components {
             spell_name: string;
             /** T Ms */
             t_ms: number;
+        };
+        /**
+         * DamageWindowAnswer
+         * @description One hit of a known damage window and the raid cooldowns around it.
+         */
+        DamageWindowAnswer: {
+            /**
+             * Active
+             * @description Raid cooldowns up at its first hit
+             */
+            active: number;
+            /**
+             * After Wipe
+             * @description It hit once the pull was decided, so no sentence about the pull counts it
+             */
+            after_wipe: boolean;
+            /** @description The sentence its own page opens with */
+            answer: components["schemas"]["Sentence"];
+            /**
+             * Came After
+             * @description Cast during it, or up to the limits' `after_ms` after
+             */
+            came_after: components["schemas"]["WindowCooldown"][];
+            /**
+             * Damage
+             * @description The most damage the raid took over the limits' `span_s` around it, from any source
+             */
+            damage: number;
+            /**
+             * Detail
+             * @description What else that page opens with
+             */
+            detail: components["schemas"]["Sentence"][];
+            /**
+             * End Ms
+             * @description Its last hit, ms from fight start
+             */
+            end_ms: number;
+            /**
+             * Ended Before
+             * @description Over at most the limits' `before_ms` before it
+             */
+            ended_before: components["schemas"]["WindowCooldown"][];
+            /**
+             * Health Before Pct
+             * @description The raid's average health in the second before it, percent
+             */
+            health_before_pct: number | null;
+            /**
+             * Health Low Pct
+             * @description Its lowest in the three seconds from the first hit, percent
+             */
+            health_low_pct: number | null;
+            /**
+             * Killed
+             * @description Players its own damage killed
+             */
+            killed: components["schemas"]["KilledPlayer"][];
+            /** Name */
+            name: string;
+            /**
+             * Needs
+             * @description How many the encounter file says it takes
+             */
+            needs: number;
+            /**
+             * Occurrence
+             * @description Which of this window's hits in the pull, from 1
+             */
+            occurrence: number;
+            /**
+             * On Cooldown
+             * @description Certainly still on cooldown
+             */
+            on_cooldown: components["schemas"]["WindowCooldown"][];
+            /** Ready */
+            ready: components["schemas"]["ReadyRaidCooldown"][];
+            /** Ref */
+            ref: string;
+            /**
+             * Row
+             * @description The same in short, for a list under the window's name; names no holder
+             */
+            row: components["schemas"]["Sentence"][];
+            /**
+             * Share
+             * @description That damage as a share of the raid's full health; null when unknown
+             */
+            share: number | null;
+            /**
+             * State
+             * @description `covered`: enough raid cooldowns were up at its first hit, as the pull's records count them. `after`: too few were, and one was cast during it or just after. `uncovered`: neither
+             * @enum {string}
+             */
+            state: "covered" | "after" | "uncovered";
+            /**
+             * T Ms
+             * @description Its first hit, ms from fight start
+             */
+            t_ms: number;
+            /**
+             * To Check
+             * @description Cast before it, and the log can't tell whether they were back
+             */
+            to_check: components["schemas"]["WindowCooldown"][];
+            /**
+             * Up
+             * @description Up at its first hit, those with no cast in the log last
+             */
+            up: components["schemas"]["WindowCooldown"][];
+            /** Window Id */
+            window_id: string;
         };
         /**
          * DeathCounts
@@ -3060,6 +3274,20 @@ export interface components {
             pct: number;
             state: components["schemas"]["StepState"];
         };
+        /** KilledPlayer */
+        KilledPlayer: {
+            /** Actor Id */
+            actor_id: number;
+            /** Name */
+            name: string;
+            /** Ref */
+            ref: string;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+        };
         /** LateCooldown */
         LateCooldown: {
             /** Late Ms */
@@ -3992,6 +4220,61 @@ export interface components {
             sure: boolean;
         };
         /**
+         * PullDamageTaken
+         * @description Did the raid's cooldowns meet the moments that needed them?
+         */
+        PullDamageTaken: {
+            after_wipe: components["schemas"]["AfterWipe"];
+            /** @description The sentence the page opens with */
+            answer: components["schemas"]["Sentence"];
+            /**
+             * Big Hits
+             * @description In time order
+             */
+            big_hits: components["schemas"]["BigHitAnswer"][];
+            /**
+             * Casts
+             * @description In time order
+             */
+            casts: components["schemas"]["RaidCastAnswer"][];
+            /**
+             * Detail
+             * @description At most two more, shown under it
+             */
+            detail: components["schemas"]["Sentence"][];
+            /** Has Encounter File */
+            has_encounter_file: boolean;
+            /**
+             * Lanes
+             * @description What the pull's raid cooldowns met, for beside their lanes
+             */
+            lanes: components["schemas"]["Sentence"][];
+            /** @description The numbers this answer was worked out with */
+            limits: components["schemas"]["ThroughputLimits"];
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "wipe" | "kill";
+            /** Pull Key */
+            pull_key: string;
+            /**
+             * Raid Health
+             * @description Every player's full health together, worked out from how far hits moved it. Null when the log shows no health, and then no big hit is marked
+             */
+            raid_health: number | null;
+            /**
+             * Windows
+             * @description In time order
+             */
+            windows: components["schemas"]["DamageWindowAnswer"][];
+            /**
+             * Windows Known
+             * @description The encounter file lists damage windows for this boss
+             */
+            windows_known: boolean;
+        };
+        /**
          * PullDeaths
          * @description Every death of a pull and whether it could have been avoided.
          */
@@ -4511,6 +4794,55 @@ export interface components {
             wait_s?: number | null;
         };
         /**
+         * RaidCastAnswer
+         * @description One cast of a raid-wide defensive cooldown and what it met.
+         */
+        RaidCastAnswer: {
+            /** After Wipe */
+            after_wipe: boolean;
+            /**
+             * End Ms
+             * @description When its effect ended, by the buff the log shows, which can outlast the cast itself. Null when it leaves none
+             */
+            end_ms: number | null;
+            /**
+             * Kind
+             * @description The first that holds: `up` as a window hit, cast `during` one, cast just `after` its first hit, met a `big_hit`, ended just `before` a window, or `between` them, which is a fact and no mistake
+             * @enum {string}
+             */
+            kind: "up" | "during" | "after" | "big_hit" | "before" | "between";
+            /**
+             * Met
+             * @description Every one that holds, in the same order
+             */
+            met: components["schemas"]["CastMoment"][];
+            /** Name */
+            name: string;
+            /**
+             * Note
+             * @description That in a few words, for the end of the cast's bar; null when nothing hit
+             */
+            note: string | null;
+            /** Player */
+            player: string;
+            /** Player Id */
+            player_id: number | null;
+            /** Ref */
+            ref: string;
+            /**
+             * Shared With
+             * @description Others whose cast of the same spell overlaps this one. The log joins their buffs, so a window in that part counts for both
+             */
+            shared_with: string[];
+            /** Spell Id */
+            spell_id: number;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+        };
+        /**
          * RaidEncounter
          * @description One encounter with an encounter file.
          */
@@ -4619,6 +4951,21 @@ export interface components {
             spell_id: number;
             /** Spell Name */
             spell_name: string;
+        };
+        /**
+         * ReadyRaidCooldown
+         * @description A raid cooldown that was certainly ready as a window hit, and wasn't cast for it.
+         */
+        ReadyRaidCooldown: {
+            /** Name */
+            name: string;
+            /**
+             * Players
+             * @description Who had it ready. The log can't show what they were kept for
+             */
+            players: string[];
+            /** Spell Id */
+            spell_id: number;
         };
         /**
          * ReportAbilities
@@ -5088,6 +5435,42 @@ export interface components {
             kind: "mechanic" | "ability" | "window" | "deaths" | "moment";
         };
         /**
+         * ThroughputLimits
+         * @description What a pull's damage taken is told by. The API serves these beside the answer, as it does ``DeathLimits``.
+         */
+        ThroughputLimits: {
+            /**
+             * After Ms
+             * @description A cooldown cast up to this long after a hit is told as coming after it
+             * @default 5000
+             */
+            after_ms: number;
+            /**
+             * Apart S
+             * @description Big hits are at least this many seconds apart, the biggest first
+             * @default 10
+             */
+            apart_s: number;
+            /**
+             * Before Ms
+             * @description A cooldown whose effect ended up to this long before a hit is told as ending before it
+             * @default 5000
+             */
+            before_ms: number;
+            /**
+             * Big Share
+             * @description Least share of the raid's full health for damage over `span_s` to be big, 0 to 1
+             * @default 0.8
+             */
+            big_share: number;
+            /**
+             * Span S
+             * @description A big hit is the damage taken over this many seconds
+             * @default 5
+             */
+            span_s: number;
+        };
+        /**
          * TimeCheck
          * @description Was there time to press something?
          */
@@ -5285,6 +5668,47 @@ export interface components {
              * @description The latest the watch runs to if no new boss fight turns up (the quiet period), capped by its maximum length; null once stopped
              */
             stops_by: string | null;
+        };
+        /**
+         * WindowCooldown
+         * @description A raid cooldown beside one damage window.
+         */
+        WindowCooldown: {
+            /**
+             * From Cast
+             * @description Ended before: `gap_ms` counts from the cast, since when its effect ended isn't known
+             * @default false
+             */
+            from_cast: boolean;
+            /**
+             * Gap Ms
+             * @description Came after: how long after the window's first hit it was cast. Ended before: how long before that hit its effect ended. On cooldown and to check: how long before that hit it was cast. Null for one that was up
+             */
+            gap_ms?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Player
+             * @description Who cast it; null for a buff with no cast in the log
+             */
+            player?: string | null;
+            /** Player Id */
+            player_id?: number | null;
+            /**
+             * Procced
+             * @description Its buff came from a random proc, not a cast
+             * @default false
+             */
+            procced: boolean;
+            /** @description To check: what the log can't answer, as a question. Null for the others */
+            question?: components["schemas"]["Sentence"] | null;
+            /**
+             * Ref
+             * @description The cast; null for a buff with no cast in the log
+             */
+            ref?: string | null;
+            /** Spell Id */
+            spell_id: number;
         };
         /** WindowCoverage */
         WindowCoverage: {
@@ -6708,6 +7132,65 @@ export interface operations {
                 };
             };
             /** @description No cached metadata for the report, or one the caller cannot read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path or query parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No WCL points free to check access to the report now (budget_exhausted); see wait_s */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetWaitBody"];
+                };
+            };
+            /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_damage_taken_v1_reports__code__pulls__fight__damage_taken_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                fight: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullDamageTaken"];
+                };
+            };
+            /** @description Report or pull not ingested, or a report the caller cannot read */
             404: {
                 headers: {
                     [name: string]: unknown;

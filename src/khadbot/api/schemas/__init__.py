@@ -6,8 +6,9 @@ which the frontend's types are generated, so a field change here is a contract c
 ``uv run python scripts/dev/gen_contracts.py``.
 
 Records the encounter pipeline already defines (``PullDigest``, ``PullFindings``, ``PullStory``, ``PullDeaths``,
-``PullMechanics``) are returned as built. Times are fight-relative milliseconds, pulls are addressed by WCL fight ID, and
-every ``ref`` is an evidence ref (``ev:<report>:<fight>:...``) that ``GET /v1/evidence/{ref}`` resolves.
+``PullMechanics``, ``PullDamageTaken``) are returned as built. Times are fight-relative milliseconds, pulls are addressed
+by WCL fight ID, and every ``ref`` is an evidence ref (``ev:<report>:<fight>:...``) that ``GET /v1/evidence/{ref}``
+resolves.
 
 Every model is re-exported here, so callers import from ``khadbot.api.schemas`` whatever module holds it.
 """
@@ -142,6 +143,7 @@ from khadbot.api.schemas.reviews import (
     ReviewStatus,
 )
 from khadbot.api.schemas.watch import WatchList, WatchStatus
+from khadbot.encounter.analysis.damage_text import PullDamageTaken
 from khadbot.encounter.analysis.death_text import PullDeaths
 from khadbot.encounter.analysis.mechanic_text import PullMechanics
 from khadbot.encounter.analysis.story_text import PullStory, Sentence, StoryChange, StoryPart, StoryStep, StorySubject
@@ -235,6 +237,7 @@ __all__ = [
     "PullCauseBrief",
     "PullEvidence",
     "PullFirstDeath",
+    "PullDamageTaken",
     "PullDeaths",
     "PullHealth",
     "PullMechanics",

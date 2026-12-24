@@ -39,6 +39,7 @@ REPORT_ROUTES = [
     f"/v1/reports/{CODE}/pulls/1/story",
     f"/v1/reports/{CODE}/pulls/1/deaths",
     f"/v1/reports/{CODE}/pulls/1/mechanics",
+    f"/v1/reports/{CODE}/pulls/1/damage-taken",
     f"/v1/reports/{CODE}/pulls/1/events?t_from_ms=0&t_to_ms=1000",
     f"/v1/reports/{CODE}/pulls/1/findings",
     f"/v1/reports/{CODE}/players",

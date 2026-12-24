@@ -20,6 +20,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
+from khadbot.api.damage_taken import build_damage_taken
 from khadbot.api.deps import Caller, Ctx, Directory, readable_ref, readable_report
 from khadbot.api.health_series import health_response
 from khadbot.api.night import build_night, build_report_detail
@@ -34,6 +35,7 @@ from khadbot.api.schemas import (
     FindingsList,
     Health,
     NightSummary,
+    PullDamageTaken,
     PullDeaths,
     PullHealth,
     PullMechanics,
@@ -263,6 +265,23 @@ def get_mechanics(code: str, fight: int, ctx: Ctx, request: Request) -> PullMech
     lists the damage players took by ability.
     """
     return build_mechanics(ctx, code, fight, getattr(request.app.state, "spec_roles", None))
+
+
+@router.get(
+    "/reports/{code}/pulls/{fight}/damage-taken",
+    response_model=PullDamageTaken,
+    responses=_NOT_FOUND,
+    tags=["pulls"],
+    dependencies=_GATE,
+)
+def get_damage_taken(code: str, fight: int, ctx: Ctx) -> PullDamageTaken:
+    """
+    Whether the raid's defensive cooldowns met the moments that needed them: each known damage window with what was up,
+    what came after it and what was ready; the big hits no known window covers; and what each cast met. It says what
+    the log shows and grades no cast: one between windows is a fact, and a cooldown that may have been back is a
+    question. `limits` are the numbers it was worked out with.
+    """
+    return build_damage_taken(ctx, code, fight)
 
 
 @router.get(
