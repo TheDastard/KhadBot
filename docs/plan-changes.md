@@ -146,3 +146,12 @@ Add: "A raid defensive with no aura row on the pull is active for its registry d
 Add the row `GET /v1/reports/{code}/pulls/{fight}/story`, returning `PullStory`: "what ended the pull (`cause`, `sure`,
 `sources`, `short`), a `verdict` and `detail`, up to five `steps`, what came `after`, and up to three `changes`. Every
 sentence is `{parts: {text, kind, id, t_ms, value}[], refs}`. Computed per request, never stored."
+
+## death-verdicts
+
+### Web portal plan 4.2: API surface, new route
+
+Add the row `GET /v1/reports/{code}/pulls/{fight}/deaths`, returning `PullDeaths`: "every death's `group` (before, in or
+after the collapse), `verdict` (`avoidable`, `raid`, `survivable`, `check`, `none`, or null after the pull was decided)
+and `reason`, with three checks behind it (`time`, `ready`, `hit`), their measured numbers, the `limits` they were judged
+by and `counts`. Sentences are the story's. Computed per request, never stored."

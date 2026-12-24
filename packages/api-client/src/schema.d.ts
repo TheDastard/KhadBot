@@ -621,6 +621,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/{code}/pulls/{fight}/deaths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Deaths
+         * @description Every death of the pull: whether it came before, in or after the collapse, whether it could have been avoided, and
+         *     three checks behind that: was there time, was anything ready, and was the hit avoidable or foreseeable. Each check
+         *     carries its measured numbers and `limits` the ones they were judged by. A verdict is `avoidable` only for a failure
+         *     charged to that player. Deaths after the pull was decided carry their checks and no verdict.
+         */
+        get: operations["get_deaths_v1_reports__code__pulls__fight__deaths_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/{code}/pulls/{fight}/digest": {
         parameters: {
             query?: never;
@@ -1722,6 +1745,45 @@ export interface components {
             t_ms: number;
         };
         /**
+         * DeathCounts
+         * @description The pull's deaths, by group, by verdict, and what decides nothing but was there.
+         */
+        DeathCounts: {
+            /** After */
+            after: number;
+            /** Avoidable */
+            avoidable: number;
+            /** Before */
+            before: number;
+            /** Check */
+            check: number;
+            /** Collapse */
+            collapse: number;
+            /**
+             * Externals Ready
+             * @description Deaths with a defensive for another player ready in the raid
+             */
+            externals_ready: number;
+            /** None */
+            none: number;
+            /** Not Judged */
+            not_judged: number;
+            /**
+             * Proc Only
+             * @description Deaths with a personal defensive that only a proc could have made ready
+             */
+            proc_only: number;
+            /** Raid */
+            raid: number;
+            /**
+             * Short Ready
+             * @description Deaths with a short personal defensive ready
+             */
+            short_ready: number;
+            /** Survivable */
+            survivable: number;
+        };
+        /**
          * DeathEvidence
          * @description A ``death`` ref: one player death with its window, top hits, killer and defensives.
          */
@@ -1734,6 +1796,102 @@ export interface components {
             record: components["schemas"]["DeathRecord"];
             /** Ref */
             ref: string;
+        };
+        /**
+         * DeathLimits
+         * @description The numbers a death's verdict is judged by.
+         */
+        DeathLimits: {
+            /**
+             * Bar Ms
+             * @description How far before a death the damage that killed the player is looked for
+             * @default 20000
+             */
+            bar_ms: number;
+            /**
+             * Late Ms
+             * @description A failure logged this soon after the death still belongs to it
+             * @default 100
+             */
+            late_ms: number;
+            /**
+             * Low Pct
+             * @description Health below which the player could see they were in danger, percent
+             * @default 90
+             */
+            low_pct: number;
+            /**
+             * Mass Ms
+             * @description Charges for one mechanic this close together are one occurrence
+             * @default 1500
+             */
+            mass_ms: number;
+            /**
+             * Mass Players
+             * @description An occurrence charged to this many players or more...
+             * @default 5
+             */
+            mass_players: number;
+            /**
+             * Mass Share
+             * @description ...and to this share of the living is the raid's, 0 to 1
+             * @default 0.5
+             */
+            mass_share: number;
+            /**
+             * Own Ms
+             * @description A failure charged to the player this long before can have killed them
+             * @default 20000
+             */
+            own_ms: number;
+            /**
+             * Own Share
+             * @description Least share of that damage for the player's own failure, 0 to 1
+             * @default 0.4
+             */
+            own_share: number;
+            /**
+             * Press Ms
+             * @description A cooldown must have been ready this long before the death
+             * @default 1500
+             */
+            press_ms: number;
+            /**
+             * Raid Ms
+             * @description A failure of the raid's this long before can have killed them
+             * @default 25000
+             */
+            raid_ms: number;
+            /**
+             * Raid Share
+             * @description Least share for a failure of the raid's or a damage window short of cooldowns, 0 to 1
+             * @default 0.4
+             */
+            raid_share: number;
+            /**
+             * Time Ms
+             * @description How long below it gives time to press something
+             * @default 1500
+             */
+            time_ms: number;
+            /**
+             * Together Ms
+             * @description Hits this close to the death landed together
+             * @default 100
+             */
+            together_ms: number;
+            /**
+             * Told Share
+             * @description Shares below this are served but not told in a sentence, 0 to 1
+             * @default 0.1
+             */
+            told_share: number;
+            /**
+             * Used Ms
+             * @description A cooldown whose effect was up this long before the death was used
+             * @default 10000
+             */
+            used_ms: number;
         };
         /** DeathMarker */
         DeathMarker: {
@@ -1752,6 +1910,13 @@ export interface components {
             ref: string;
             /** T Ms */
             t_ms: number;
+        };
+        /** DeathPlayer */
+        DeathPlayer: {
+            /** Actor Id */
+            actor_id: number;
+            /** Name */
+            name: string;
         };
         /** DeathRecord */
         DeathRecord: {
@@ -1803,6 +1968,142 @@ export interface components {
              * @default 0
              */
             window_self_damage: number;
+        };
+        /**
+         * DeathShare
+         * @description What a mechanic's failures did of the damage that killed them, their own apart from the raid's, or what one damage
+         *     window short of raid cooldowns did.
+         */
+        DeathShare: {
+            /**
+             * Active
+             * @description Raid cooldowns up when the damage window hit; null for a failure
+             */
+            active: number | null;
+            /**
+             * Blow Pct
+             * @description When it struck the killing blow: that blow with its overkill, percent of full health
+             */
+            blow_pct: number | null;
+            /**
+             * Charged
+             * @description Whom the failure is charged to; null for a damage window
+             */
+            charged: ("self" | "other" | "nobody") | null;
+            /**
+             * Failures
+             * @description How many of the mechanic's failures did that; 0 for a damage window
+             */
+            failures: number;
+            /**
+             * Living
+             * @description Players alive just before that moment, or the damage window
+             */
+            living: number;
+            /**
+             * Mass
+             * @description Charged to so many players at once that it counts as the raid's
+             */
+            mass: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Needs
+             * @description Raid cooldowns the damage window needs; null for a failure
+             */
+            needs: number | null;
+            /**
+             * Passed
+             * @description Large enough to decide the verdict
+             */
+            passed: boolean;
+            /**
+             * Players
+             * @description Players charged at the same moment, in the failure that did most; 0 when nobody is
+             */
+            players: number;
+            /** Refs */
+            refs: string[];
+            /**
+             * Rule
+             * @description The mechanic's failure rule; null for a damage window
+             */
+            rule: string | null;
+            /**
+             * Share
+             * @description Its share of the damage that killed them, 0 to 1: the hits that failed, the rest of the occurrence, or every later hit where an aura or a cast failed, as the rule has it
+             */
+            share: number;
+            subject: components["schemas"]["StorySubject"];
+            /**
+             * T Ms
+             * @description When it first failed or hit, ms from fight start
+             */
+            t_ms: number;
+        };
+        /** DeathVerdict */
+        DeathVerdict: {
+            /**
+             * Group
+             * @description `before` the collapse, part of the `collapse`, or `after` it
+             * @enum {string}
+             */
+            group: "before" | "collapse" | "after";
+            hit: components["schemas"]["HitCheck"];
+            /** @description What struck the killing blow; null when the log names nothing */
+            killer: components["schemas"]["StorySubject"] | null;
+            /** Killer Name */
+            killer_name: string | null;
+            /**
+             * Life
+             * @description 1 for their first death of the pull, 2 for one after a resurrection
+             */
+            life: number;
+            player: components["schemas"]["DeathPlayer"];
+            ready: components["schemas"]["ReadyCheck"];
+            reason: components["schemas"]["Sentence"];
+            /** Ref */
+            ref: string;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+            /** Tank */
+            tank: boolean;
+            time: components["schemas"]["TimeCheck"];
+            /**
+             * Verdict
+             * @description `avoidable`, `raid` (a raid problem), `survivable`, `check` (to check) or `none` (no clear answer), the first that fits in that order; null for a death after the pull was decided, which isn't judged
+             */
+            verdict: ("avoidable" | "raid" | "survivable" | "check" | "none") | null;
+        };
+        /**
+         * DeathWindow
+         * @description The known damage window that killed them.
+         */
+        DeathWindow: {
+            /**
+             * Active
+             * @description Raid cooldowns up at its first hit
+             */
+            active: number;
+            /**
+             * Needs
+             * @description Raid cooldowns it needs
+             */
+            needs: number;
+            /** Occurrence */
+            occurrence: number;
+            /** Ref */
+            ref: string;
+            /**
+             * T Ms
+             * @description Its first hit, ms from fight start
+             */
+            t_ms: number;
+            /** Window Id */
+            window_id: string;
         };
         /**
          * DebuffInterval
@@ -2130,6 +2431,21 @@ export interface components {
          *     member: the route answers them 501 ``plan_refs_unavailable`` until raid plans exist.
          */
         Evidence: components["schemas"]["DeathEvidence"] | components["schemas"]["MechanicEvidence"] | components["schemas"]["CooldownEvidence"] | components["schemas"]["WindowEvidence"] | components["schemas"]["BurnEvidence"] | components["schemas"]["EventEvidence"] | components["schemas"]["PullEvidence"];
+        /**
+         * ExternalReady
+         * @description A defensive for another player that was ready in the raid. It never decides a verdict.
+         */
+        ExternalReady: {
+            /** Name */
+            name: string;
+            /**
+             * Players
+             * @description How many players had it ready
+             */
+            players: number;
+            /** Spell Id */
+            spell_id: number;
+        };
         /**
          * FailedHit
          * @description One hit of a cluster that is a failure, with where it landed and, for a position rule, what it was judged by.
@@ -2497,6 +2813,26 @@ export interface components {
             source_name: string | null;
             /** T Ms */
             t_ms: number;
+        };
+        /**
+         * HitCheck
+         * @description Was the hit avoidable, or one to plan for?
+         */
+        HitCheck: {
+            /**
+             * Answer
+             * @description `avoidable`: a failure charged to them did enough. `raid`: a failure of the raid's did. `foreseeable`: a known damage window killed them. `unknown`: no hit explains the death, or the boss has no encounter file
+             * @enum {string}
+             */
+            answer: "avoidable" | "raid" | "foreseeable" | "no" | "unknown";
+            /** Sentences */
+            sentences: components["schemas"]["Sentence"][];
+            /**
+             * Shares
+             * @description Largest first; those that did nothing are left out unless their own
+             */
+            shares: components["schemas"]["DeathShare"][];
+            window?: components["schemas"]["DeathWindow"] | null;
         };
         /**
          * IngestRequest
@@ -3080,6 +3416,38 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /**
+         * PersonalReady
+         * @description A defensive of their own that was ready as they died, or may have been.
+         */
+        PersonalReady: {
+            /**
+             * Known By
+             * @description How the player is known to have it: a cast this pull, or their build
+             * @enum {string}
+             */
+            known_by: "cast" | "talent" | "baseline";
+            /** Name */
+            name: string;
+            /**
+             * Short
+             * @description Its cooldown is so short that it is ready at most deaths, so it decides nothing
+             */
+            short: boolean;
+            /** Spell Id */
+            spell_id: number;
+            /**
+             * State
+             * @description `ready` for certain; `maybe`: between its shortest and longest recovery; `proc`: on cooldown unless a proc shortened it, which decides nothing
+             * @enum {string}
+             */
+            state: "ready" | "maybe" | "proc";
+            /**
+             * Used
+             * @description Its effect was up in the last `used_ms` and it had another use, by a second charge or a short cooldown. They didn't leave it unused, so it decides nothing
+             */
+            used: boolean;
+        };
         /** PhaseMarker */
         PhaseMarker: {
             /** End Ms */
@@ -3338,6 +3706,37 @@ export interface components {
              * @description The cause is stated; false for a probable one or none
              */
             sure: boolean;
+        };
+        /**
+         * PullDeaths
+         * @description Every death of a pull and whether it could have been avoided.
+         */
+        PullDeaths: {
+            counts: components["schemas"]["DeathCounts"];
+            /**
+             * Deaths
+             * @description In time order
+             */
+            deaths: components["schemas"]["DeathVerdict"][];
+            /**
+             * Has Encounter File
+             * @description Without one no failure or damage window is known, so no verdict is `avoidable` or `raid`
+             */
+            has_encounter_file: boolean;
+            /**
+             * Judged To Ms
+             * @description The last moment a death is judged at, ms from fight start: the collapse's last death, or half the raid being dead if later; the call on a called wipe. Null when every death is judged
+             */
+            judged_to_ms: number | null;
+            /** @description The numbers these verdicts were judged by */
+            limits: components["schemas"]["DeathLimits"];
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "wipe" | "kill";
+            /** Pull Key */
+            pull_key: string;
         };
         /** PullDigest */
         PullDigest: {
@@ -3753,6 +4152,34 @@ export interface components {
              * @description Seconds until the address's request window ends, to 0.1 s; try again then
              */
             wait_s: number;
+        };
+        /**
+         * ReadyCheck
+         * @description Was anything ready?
+         */
+        ReadyCheck: {
+            /**
+             * Answer
+             * @description For their long personal defensives. `unknown`: none the log shows, but a proc could have readied one, their build isn't stored, so only what they cast this pull is known, or `life_too_short`
+             * @enum {string}
+             */
+            answer: "yes" | "maybe" | "no" | "unknown";
+            /**
+             * Build Known
+             * @description Their talents are stored, so defensives they never cast are known too
+             */
+            build_known: boolean;
+            /** Externals */
+            externals: components["schemas"]["ExternalReady"][];
+            /**
+             * Life Too Short
+             * @description The log doesn't show them alive `press_ms` before this death, so it can't say what was ready
+             */
+            life_too_short: boolean;
+            /** Personals */
+            personals: components["schemas"]["PersonalReady"][];
+            /** Sentences */
+            sentences: components["schemas"]["Sentence"][];
         };
         /**
          * ReadyCooldown
@@ -4219,6 +4646,40 @@ export interface components {
              * @enum {string}
              */
             kind: "mechanic" | "ability" | "window" | "deaths" | "moment";
+        };
+        /**
+         * TimeCheck
+         * @description Was there time to press something?
+         */
+        TimeCheck: {
+            /**
+             * Answer
+             * @description `unknown` when no health reading says
+             * @enum {string}
+             */
+            answer: "yes" | "no" | "unknown";
+            /**
+             * Before Pct
+             * @description Their health before the killer's last hits, percent
+             */
+            before_pct: number | null;
+            /**
+             * Below Ms
+             * @description How long they had been below the limits' `low_pct` when they died, ms
+             */
+            below_ms: number | null;
+            /**
+             * Blows
+             * @description The killer's hits that landed together at the end
+             */
+            blows: number;
+            /**
+             * Blows Amount
+             * @description The damage those hits did to their health
+             */
+            blows_amount: number;
+            /** Sentences */
+            sentences: components["schemas"]["Sentence"][];
         };
         /** TrendRow */
         TrendRow: {
@@ -5807,6 +6268,65 @@ export interface operations {
                 };
             };
             /** @description No cached metadata for the report, or one the caller cannot read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path or query parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No WCL points free to check access to the report now (budget_exhausted); see wait_s */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetWaitBody"];
+                };
+            };
+            /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_deaths_v1_reports__code__pulls__fight__deaths_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                fight: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullDeaths"];
+                };
+            };
+            /** @description Report or pull not ingested, or a report the caller cannot read */
             404: {
                 headers: {
                     [name: string]: unknown;

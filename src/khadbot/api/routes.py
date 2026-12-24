@@ -34,6 +34,7 @@ from khadbot.api.schemas import (
     FindingsList,
     Health,
     NightSummary,
+    PullDeaths,
     PullHealth,
     PullPositions,
     PullStory,
@@ -41,7 +42,7 @@ from khadbot.api.schemas import (
     ReportDetail,
     ReportList,
 )
-from khadbot.api.story import build_story
+from khadbot.api.story import build_deaths, build_story
 from khadbot.api.views import (
     ApiError,
     cached_findings,
@@ -226,6 +227,23 @@ def get_story(code: str, fight: int, ctx: Ctx, request: Request) -> PullStory:
     A kill gives its closest calls. A pull whose encounter has no file names abilities and claims no failure.
     """
     return build_story(ctx, code, fight, getattr(request.app.state, "spec_roles", None))
+
+
+@router.get(
+    "/reports/{code}/pulls/{fight}/deaths",
+    response_model=PullDeaths,
+    responses=_NOT_FOUND,
+    tags=["pulls"],
+    dependencies=_GATE,
+)
+def get_deaths(code: str, fight: int, ctx: Ctx, request: Request) -> PullDeaths:
+    """
+    Every death of the pull: whether it came before, in or after the collapse, whether it could have been avoided, and
+    three checks behind that: was there time, was anything ready, and was the hit avoidable or foreseeable. Each check
+    carries its measured numbers and `limits` the ones they were judged by. A verdict is `avoidable` only for a failure
+    charged to that player. Deaths after the pull was decided carry their checks and no verdict.
+    """
+    return build_deaths(ctx, code, fight, getattr(request.app.state, "spec_roles", None))
 
 
 @router.get(

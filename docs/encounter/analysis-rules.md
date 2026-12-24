@@ -263,8 +263,8 @@ How often it is right:
 
 ## Death verdicts
 
-`analysis/death_verdicts.py` gives each death one word, the first that fits, and `death_text.py` words it. Every number
-is in `DeathLimits`, one argument.
+`analysis/death_verdicts.py` gives each death one word, the first that fits; `death_text.py` words it and
+`GET /v1/reports/{code}/pulls/{fight}/deaths` serves it. Every number is in `DeathLimits`, one argument.
 
 **The damage that killed them** is the hits of that life, back from the death and at most 20 s, until they add up to
 one full health bar. A failure or damage window **did enough** with 40% of it. So did a failure that struck the killing
