@@ -6,7 +6,7 @@
 // then when the row says more than the record.
 //
 // A table can hold hundreds, so it is a plain button: no hooks, subscriptions or requests. Times inside a chip, ranges,
-// durations and live clocks are not time links (docs/decisions/web.md).
+// durations and live clocks are not time links (docs/decisions/web-replay.md, WEB-84).
 //
 //   <TimeLink tMs={d.t_ms} evidenceRef={d.ref} />
 

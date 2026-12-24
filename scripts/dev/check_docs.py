@@ -7,8 +7,8 @@ Check the limits in ``.claude/rules/docs.md`` that a script can check, over the 
 - ``CLAUDE.md`` stays under ``MAX_CLAUDE_MD_BYTES``, since every session loads it;
 - every rule in ``.claude/rules/`` has ``paths:`` frontmatter, except the ones in ``ALWAYS_LOADED_RULES``;
 - every row of the decisions log (the subject files in ``docs/decisions/``) has five cells, an ID made of its
-  file's prefix in ``DECISION_PREFIXES`` and a number used once in that file, and at most ``MAX_DECISION_ROW_CHARS``
-  characters;
+  file's prefix in ``DECISION_PREFIXES`` and a number used once among the files with that prefix, and at
+  most ``MAX_DECISION_ROW_CHARS`` characters;
 - ``docs/follow-ups.md`` and the per-raid files in ``docs/encounter/follow-ups/`` have no "Resolved" section
   (fixed items are deleted);
 - every relative Markdown link, and every backticked ``docs/`` or ``.claude/`` path, names a file or folder that
@@ -39,13 +39,17 @@ MAX_DECISION_ROW_CHARS = 600
 
 # Rules loaded in every session: every session may commit.
 ALWAYS_LOADED_RULES = frozenset({"git-commits.md"})
-# The decisions log's subject files and the prefix of their row IDs (``ENC-12``). Each file numbers its own rows.
+# The decisions log's subject files and the prefix of their row IDs (``ENC-12``). A file numbers its own
+# rows; the files that share a prefix share one numbering.
 DECISION_PREFIXES = {
     "encounter.md": "ENC",
     "game-data.md": "DATA",
     "hosting.md": "HOST",
     "repo.md": "REPO",
     "web.md": "WEB",
+    "web-pull.md": "WEB",
+    "web-replay.md": "WEB",
+    "web-timeline.md": "WEB",
 }
 # Folders that exist only at run time (gitignored), so a doc may name them without them being in the checkout.
 RUNTIME_PATHS = (".claude/worktrees",)
@@ -150,6 +154,19 @@ def check_decisions(rel: str, text: str) -> list[Problem]:
     return problems
 
 
+def check_shared_ids(texts: dict[str, str]) -> list[Problem]:
+    """An ID is used in one decisions file only, for the subject files that share a prefix."""
+    problems = []
+    home: dict[str, str] = {}
+    for rel, text in texts.items():
+        for number, line in enumerate(text.split("\n"), start=1):
+            if match := DECISION_ROW.match(line):
+                first = home.setdefault(match.group(1), rel)
+                if first != rel:
+                    problems.append(Problem(rel, number, f"{match.group(1)} is already used in {first}"))
+    return problems
+
+
 def check_follow_ups(rel: str, text: str) -> list[Problem]:
     """Fixed follow-ups are deleted, not moved to a Resolved section."""
     if rel != "docs/follow-ups.md" and not rel.startswith("docs/encounter/follow-ups/"):
@@ -210,7 +227,9 @@ def check_file(rel: str, root: Path) -> list[Problem]:
 
 
 def check_repo(root: Path = ROOT) -> list[Problem]:
-    return [problem for rel in tracked_markdown(root) for problem in check_file(rel, root)]
+    docs = tracked_markdown(root)
+    logs = {rel: _read(root, rel) for rel in docs if is_decision_log(rel)}
+    return [*(problem for rel in docs for problem in check_file(rel, root)), *check_shared_ids(logs)]
 
 
 def main() -> int:

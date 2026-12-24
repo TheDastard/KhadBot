@@ -91,6 +91,13 @@ def test_a_row_takes_its_files_prefix():
     assert "prefix, WEB-" in old.message
 
 
+def test_files_that_share_a_prefix_share_its_numbers():
+    pull, timeline = "docs/decisions/web-pull.md", "docs/decisions/web-timeline.md"
+    assert check.check_shared_ids({pull: _row("WEB-1"), timeline: _row("WEB-2")}) == []
+    [twice] = check.check_shared_ids({pull: _row("WEB-1"), timeline: _row("WEB-2") + "\n" + _row("WEB-1")})
+    assert (twice.path, twice.line, "web-pull.md" in twice.message) == (timeline, 2, True)
+
+
 def test_a_new_decisions_file_needs_a_prefix():
     [problem] = check.check_decisions("docs/decisions/new.md", _row("NEW-1"))
     assert "DECISION_PREFIXES" in problem.message

@@ -5,8 +5,8 @@
 //
 // A tab change is `history.pushState`, which Next.js folds into its router (`usePathname` follows), not a router
 // navigation: the route is one optional catch-all segment, so the server has nothing to add, and a navigation would
-// wait for it, because `?t` differs almost every time (docs/decisions/web.md, WEB-75). The playhead is written to the
-// entry being left first, so both entries hold it and Back finds the tab as it was.
+// wait for it, because `?t` differs almost every time (docs/decisions/web-pull.md, WEB-75). The playhead is written to
+// the entry being left first, so both entries hold it and Back finds the tab as it was.
 //
 // A link's drawn `href` leaves out what changes while the page is used (`t`, the selected ref), so scrubbing re-renders
 // no link. `freshenHref` writes the whole address into the element as the reader reaches for it (pointer down, focus),

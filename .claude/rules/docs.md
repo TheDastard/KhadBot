@@ -61,7 +61,7 @@ relative link and backticked `docs/` or `.claude/` path exists.
   two sentences; the why gives the reason in one or two. A row stays under 600 characters.
 - A row records a choice someone could reasonably undo without knowing the reason. How something is built belongs
   in the reference doc, which the row links to.
-- Number a new row after the highest ID in its file. IDs are never reused or renumbered; docs cite them.
+- Number a new row after the highest ID in its file (for `WEB-`, in any of the `web` files). IDs are never reused or renumbered; docs cite them.
 - When a decision is reversed, edit its row to the new choice (and date) or delete it if nothing replaces it. No
   "superseded" rows.
 

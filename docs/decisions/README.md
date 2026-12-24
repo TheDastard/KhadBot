@@ -10,10 +10,14 @@ the reference docs: `docs/encounter/`, `docs/hosting/`, `docs/wcl/`, `docs/game-
 | [encounter.md](encounter.md) | `ENC-` | Ingest, the event store, annotation, cooldown registries, the digest, failure rules, phases, the analyst's output and cache keys |
 | [game-data.md](game-data.md) | `DATA-` | SimC client data, published and extracted game data, game art and the Blizzard client |
 | [hosting.md](hosting.md) | `HOST-` | Postgres, blob storage, the image, jobs and the worker, the WCL budget, sign-in and security, logs and error tracking |
-| [web.md](web.md) | `WEB-` | The API's read routes and the dashboard |
+| [web.md](web.md) | `WEB-` | The API's read routes, the web workspace, sign-in, and the Raids and opening-a-pull screens |
+| [web-pull.md](web-pull.md) | `WEB-` | The pull pages: the rail, header, tabs, focus and detail window, and Summary, Deaths, Mechanics and Throughput |
+| [web-timeline.md](web-timeline.md) | `WEB-` | The pull timeline: channels, markers, zoom, saved layouts and slices |
+| [web-replay.md](web-replay.md) | `WEB-` | Positions, the Replay tab and the pop-up replay |
 
 Each file numbers its own rows: put a new row in the file of its subject, numbered after that file's highest ID, so
-work landing in different subjects never collides. `mise run lint:docs` rejects a reused ID or a wrong prefix. A new
+work landing in different subjects never collides. The `web` files share one prefix and one numbering: number a new row
+after the highest `WEB-` ID in any of them. `mise run lint:docs` rejects a reused ID or a wrong prefix. A new
 subject file adds its prefix to `DECISION_PREFIXES` in `scripts/dev/check_docs.py`.
 
 Sources: the [Encounter Review Refactor plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE), the
