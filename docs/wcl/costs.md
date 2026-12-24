@@ -30,6 +30,49 @@ enemy Casts unfiltered) and with `scripts/wcl/spike_wcl_cost.py` (no filters):
 - Parsing one long pull's pages: stdlib `json` 1.58 s, `orjson` 0.56 s. Normalizing it: 2.3 s.
 - Digest per pull without an encounter file: 0.1 to 0.7 s and about 850 to 1,250 tokens.
 
+## Crowd control on enemies and ally movement buffs
+
+`scripts/wcl/probe_utility_auras.py` on `H7z1fqDXjRTFnbtg:15` (618 s, 22 players), app token, one run. Neither
+request is part of ingest.
+
+| Request | Filter IDs | Pages | Rows | Bytes |
+|---|---|---|---|---|
+| Debuffs, `hostilityType: Enemies`, crowd control | 71 | 1 | 12 | 1,649 |
+| Buffs, `hostilityType: Friendlies`, ally movement | 25 | 1 | 469 | 58,745 |
+
+- **Points.** The counter read 1 before, 2 with the debuffs and 3.69 with the buffs, so **each request cost about 1
+  to 1.7 points**. That run selected the counter ahead of the events and it is not settled whether a value includes
+  the cost of the events beside it, so the two costs can't be told apart exactly. The script now asks for
+  `currentRequest` after the events (`access-and-points.md`, "Reading the counter").
+- **Per pull** that is about 2 to 3 points on top of about 14, and 50 to 70 a 25-pull night.
+- **Batched across pulls** (estimate, not measured): both streams are small and every row names its `fight`, so they
+  suit `BATCHED_SPEC_KEYS`. By `probes.md`, "Cross-fight and heal-only results" (about 3.6 points a stream over 25
+  pulls), the two would add about 3 to 8 points a night. The buffs of 25 pulls this long would take two pages.
+
+What the rows hold:
+
+- **Every row** has `fight`, `sourceID`, `targetID` and `abilityGameID`, and none has a position. Applies and removes
+  pair up: no remove lacks an apply. The only auras never removed are 32 Wind Rush buffs on pets.
+- **Debuffs:** one use of one spell, Piercing Howl (12323) on six adds at once, each row with a `targetInstance`.
+- **Buffs** (251 applies, 218 removes, no stack or refresh rows):
+
+| Aura | Rows | Who it reached |
+|---|---|---|
+| Wind Rush (192082) | 213 | two Wind Rush Totem casts (192077): 12 and 22 players, plus their pets |
+| Body and Soul (65081) | 82 | 41 applications, one player each, 5 players |
+| Angelic Feather (121557) | 66 | 32 applications on 4 players |
+| Stampeding Roar (77761, 106898) | 62 | three casts: 10, 10 and 7 players |
+| Blessing of Freedom (1044) | 22 | 11 applications on one player |
+| Zephyr (374227) | 20 | two casts: 3 and 5 players, plus pets |
+| Tiger's Lust (116841) | 4 | two casts, one player each |
+
+- **An aura's ID can differ from its cast's:** Wind Rush Totem 192077 gives Wind Rush 192082, and Angelic Feather
+  121536 gives 121557.
+- **The filters** hold the crowd-control entries of `utility_cooldowns.yaml` and the ally movement ones, with every
+  ID of the same name in the ability tables. In no table, so unconfirmed: Asphyxiate 221562, Mighty Bash 5211,
+  Typhoon 132469, Landslide 414257, Intimidation 474421, Mass Polymorph 383121, Ring of Frost 82691, Holy Word:
+  Chastise 200200 and Heroic Leap 6544 and 362043. Crowd control the registry doesn't list is not measured.
+
 ## Raw page compression
 
 How well zstd compresses the raw pages that both modes store (`CompressedBlobStore`, `raw/` only). Measured on a copy of `raw/H7z1fqDXjRTFnbtg` (the 16-pull night above): 453 objects, 439.3 MB, one page per
