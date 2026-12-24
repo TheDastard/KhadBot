@@ -6,7 +6,7 @@ How encounter mode turns a WarcraftLogs report into records, a digest and verifi
 | File | Covers |
 |---|---|
 | [pipeline.md](pipeline.md) | Each stage (fetch, normalize, event store, annotate, analysis, digest, analyst, read models): what it stores and reads, what invalidates it, retention, cost and size |
-| [analysis-rules.md](analysis-rules.md) | Encounter files, hits and windows, player health, what ended a pull, phases and anomalies, aggro, positions, fixture goldens |
+| [analysis-rules.md](analysis-rules.md) | Encounter files, hits and windows, player health, what ended a pull, death verdicts, phases and anomalies, aggro, positions, fixture goldens |
 | [failure-rules.md](failure-rules.md) | Failure rules and blame: when a mechanic's row is a failure and who is charged |
 | [analyst.md](analyst.md) | What refs resolve to, query tool shapes, verify rules, step accounting, the eval harness, findings caching and synthesis |
 | [cooldown-registries.md](cooldown-registries.md) | The cooldown files and the generated cooldown builds: format, how modifiers are found, regenerating |

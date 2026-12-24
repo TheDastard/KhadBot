@@ -18,6 +18,7 @@ import polars as pl
 from pydantic import BaseModel, ConfigDict
 
 from khadbot.encounter.analysis.availability import Lives
+from khadbot.encounter.analysis.death_verdicts import DeathFacts
 from khadbot.encounter.analysis.health import raid_seconds
 from khadbot.encounter.analysis.pull_facts import Death, Failure, PullFacts, Source, window_of
 from khadbot.encounter.annotate import Annotated
@@ -127,6 +128,7 @@ class NightPull(_Model):
     lives: list[NightLife]
     health: list[NightHealth]
     cause_facts: NightFacts
+    death_facts: list[DeathFacts]  # what each death's verdict reads, in the records' order
     # Malignance's casts, and the rows that stop one (``CAST_SCHEMA``'s columns).
     casts: list[CastRow]
 

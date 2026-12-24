@@ -14,7 +14,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from khadbot.encounter.analysis.pull_facts import Source
+from khadbot.encounter.analysis.pull_facts import Source, Window
+from khadbot.encounter.config_files import EncounterFile
 from khadbot.encounter.models import Ref
 
 # ---------------------------------------------------------------------------
@@ -188,6 +189,12 @@ def source_part(source: Source) -> StoryPart:
     s = subject_of(source)
     kind: PartKind = "mechanic" if s.kind == "mechanic" else "window" if s.kind == "window" else "ability"
     return StoryPart(text=source.name, kind=kind, id=s.id)
+
+
+def window_part(w: Window, source: Source, enc: EncounterFile | None) -> StoryPart:
+    """``Imbibe #5``: a damage window's occurrence, by the encounter file's name for it."""
+    name = next((x.name for x in (enc.damage_windows if enc else ()) if x.id == w.window_id), source.name)
+    return StoryPart(text=f"{name} #{w.occurrence}", kind="window", id=w.window_id)
 
 
 def listed(pieces: Sequence[str | StoryPart], most: int | None = None) -> list[str | StoryPart]:

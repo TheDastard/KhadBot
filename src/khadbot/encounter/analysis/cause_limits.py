@@ -1,9 +1,9 @@
 """
 encounter/analysis/cause_limits.py
 
-Every number the wipe rule judges by, and those that shape a pull's story, in one place. ``pull_facts``, ``pull_cause``
-and ``pull_story`` take them as an argument and hold none of their own, so a caller can ask what another limit would
-have said. Changing one changes no record.
+Every number the wipe rule and the death verdicts judge by, and those that shape a pull's story, in one place.
+``pull_facts``, ``pull_cause``, ``pull_story`` and ``death_verdicts`` take them as an argument and hold none of their own,
+so a caller can ask what another limit would have said. Changing one changes no record.
 
 Health and damage are in percent of a player's full health, shares are 0 to 1.
 """
@@ -11,6 +11,9 @@ Health and damage are in percent of a player's full health, shares are 0 to 1.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Annotated
+
+from pydantic import Field
 
 
 @dataclass(frozen=True)
@@ -102,7 +105,55 @@ class StoryLimits:
     killed_failing: int = 2  # with no cause named: deaths to a mechanic charged to the players it killed
 
 
+@dataclass(frozen=True)
+class DeathLimits:
+    """The numbers a death's verdict is judged by."""
+
+    # The API serves these beside the verdicts, so their descriptions are part of the contract. The defaults were read
+    # against 122 deaths by hand; docs/encounter/analysis-rules.md ("Death verdicts") has the rule.
+    bar_ms: Annotated[
+        int, Field(description="How far before a death the damage that killed the player is looked for")
+    ] = 20_000
+    own_ms: Annotated[
+        int, Field(description="A failure charged to the player this long before can have killed them")
+    ] = 20_000
+    raid_ms: Annotated[int, Field(description="A failure of the raid's this long before can have killed them")] = 25_000
+    late_ms: Annotated[int, Field(description="A failure logged this soon after the death still belongs to it")] = 100
+    own_share: Annotated[
+        float, Field(description="Least share of that damage for the player's own failure, 0 to 1")
+    ] = 0.40
+    raid_share: Annotated[
+        float,
+        Field(description="Least share for a failure of the raid's or a damage window short of cooldowns, 0 to 1"),
+    ] = 0.40
+    mass_ms: Annotated[int, Field(description="Charges for one mechanic this close together are one occurrence")] = (
+        1_500
+    )
+    mass_players: Annotated[int, Field(description="An occurrence charged to this many players or more...")] = 5
+    mass_share: Annotated[float, Field(description="...and to this share of the living is the raid's, 0 to 1")] = 0.50
+    low_pct: Annotated[
+        float, Field(description="Health below which the player could see they were in danger, percent")
+    ] = 90
+    time_ms: Annotated[int, Field(description="How long below it gives time to press something")] = 1_500
+    press_ms: Annotated[int, Field(description="A cooldown must have been ready this long before the death")] = 1_500
+    used_ms: Annotated[int, Field(description="A cooldown whose effect was up this long before the death was used")] = (
+        10_000
+    )
+    together_ms: Annotated[int, Field(description="Hits this close to the death landed together")] = 100
+    told_share: Annotated[
+        float, Field(description="Shares below this are served but not told in a sentence, 0 to 1")
+    ] = 0.10
+
+
 DEFAULT_LIMITS = CauseLimits()
 DEFAULT_STORY_LIMITS = StoryLimits()
+DEFAULT_DEATH_LIMITS = DeathLimits()
 
-__all__ = ["DEFAULT_LIMITS", "DEFAULT_STORY_LIMITS", "CauseLimits", "StoryLimits"]
+__all__ = [
+    "DEFAULT_DEATH_LIMITS",
+    "DEFAULT_LIMITS",
+    "DEFAULT_STORY_LIMITS",
+    "CauseLimits",
+    "DeathLimits",
+    "StoryLimits",
+]

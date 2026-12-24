@@ -22,7 +22,7 @@ import polars as pl
 from khadbot.encounter.analysis.cause_limits import DEFAULT_LIMITS, DEFAULT_STORY_LIMITS
 from khadbot.encounter.analysis.occurrences import MechanicOccurrence, mechanic_occurrences
 from khadbot.encounter.analysis.pull_cause import PullCause, pull_cause
-from khadbot.encounter.analysis.pull_facts import PullFacts, pull_facts
+from khadbot.encounter.analysis.pull_facts import Gathered, PullFacts, pull_facts
 from khadbot.encounter.analysis.pull_story import pull_story
 from khadbot.encounter.analysis.story_text import PullStory
 from khadbot.encounter.spec_roles import SpecRoles
@@ -72,6 +72,24 @@ class PullNight:
 # ---------------------------------------------------------------------------
 
 
+def facts_and_cause(
+    r: PullRecords,
+    *,
+    friendly: FriendlyDamageRegistry,
+    builds: Sequence[PlayerBuild] = (),
+    roles: SpecRoles | None = None,
+    positions: pl.DataFrame | None = None,
+    gathered: Gathered | None = None,
+) -> tuple[PullFacts, PullCause]:
+    """
+    The pull's facts and what ended it. Every view of a pull's cause starts here: its story, the stored short cause and
+    how its deaths are grouped.
+    """
+    facts = pull_facts(r, friendly, builds=builds, roles=roles, positions=positions, gathered=gathered)
+    # A kill has no cause to look for.
+    return facts, PullCause() if r.pull.kill else pull_cause(facts)
+
+
 def told(
     r: PullRecords,
     *,
@@ -85,9 +103,7 @@ def told(
     The pull's facts and its story. The story route and the stored short cause both come from here, so a list and the
     page it links to can't name different causes.
     """
-    facts = pull_facts(r, friendly, builds=builds, roles=roles, positions=positions)
-    # A kill has no cause to look for.
-    cause = PullCause() if r.pull.kill else pull_cause(facts)
+    facts, cause = facts_and_cause(r, friendly=friendly, builds=builds, roles=roles, positions=positions)
     return facts, pull_story(r, facts, cause, defensive)
 
 

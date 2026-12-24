@@ -261,6 +261,39 @@ How often it is right:
 - **Players** are named only where a failure is charged to them or they died, never in what to do.
 - What it leaves out or cuts short is counted ("and 4 more"). `StoryLimits` holds how much is told.
 
+## Death verdicts
+
+`analysis/death_verdicts.py` gives each death one word, the first that fits, and `death_text.py` words it. Every number
+is in `DeathLimits`, one argument.
+
+**The damage that killed them** is the hits of that life, back from the death and at most 20 s, until they add up to
+one full health bar. A failure or damage window **did enough** with 40% of it. So did a failure that struck the killing
+blow, if that blow with its overkill was 40% of full health. What it did (`CAUSED`), adding up a mechanic's failures:
+
+- `any_hit` and `hit_amount_gt`: the hits that failed. The other rules that judge hits: the failed occurrence's hits
+  from the one that failed on, never a later occurrence's. A damage window: its hits up to its next occurrence.
+- Rules that judge an aura or a cast: every later hit of the mechanic. With an `ms` to last, from when it had.
+
+| Word | When |
+|---|---|
+| No clear answer (`none`) | No hit explains the death |
+| Raid problem (`raid`) | An enrage killed them |
+| Avoidable (`avoidable`) | A failure charged to them did enough, and more than any of the raid's |
+| Raid problem | A failure of the raid's, or a damage window short of raid cooldowns, did enough |
+| Survivable (`survivable`) | A personal defensive was ready for 1.5 s and unused, and they had fallen under 90% health that long before or a known damage window killed them |
+| To check (`check`) | The same, but the defensive is only possibly back |
+| No clear answer | Nothing above |
+
+- **The raid's failures** are those charged to no one, to another player under `per_cluster` (any other rule's charge
+  says that player was hit, not this one), or to five or more players and half of those alive as it began. Not another
+  player's stacks past `debuff_stacks_gt`, nor an aura that only ended because its carrier died.
+- **Shown, never deciding:** personals with a short cooldown, those used in the last 10 s and ready again, those only a
+  proc could have readied, and externals, which are counted and their holders never named.
+- **With no encounter file** no failure or window is known, so only Survivable, To check and No clear answer appear.
+- **Groups** are `pull_cause`'s: before, in or after the collapse. A death after the pull was decided (the collapse's
+  last death, or half the raid dead if later; the call on a called wipe) keeps its checks and gets no word.
+- **How often it is right:** of 48 deaths set aside and read without its answers, 39 agree; on Avoidable, 15 of 15.
+
 ## Mechanic occurrences
 
 `analysis/occurrences.py` lists, per pull, each time the log shows a mechanic's failure rule being put to the raid:

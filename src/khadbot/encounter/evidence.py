@@ -38,6 +38,7 @@ import polars as pl
 from pydantic import BaseModel, ConfigDict, Field
 
 from khadbot.config import EncounterConfig
+from khadbot.encounter.analysis.availability import Availability
 from khadbot.encounter.analysis.mechanics import blame_reach_yd, mechanic_clusters, mechanic_failures
 from khadbot.encounter.analysis.night import PullNight, night_key, pull_night
 from khadbot.encounter.annotate import AnnotationCache
@@ -438,6 +439,13 @@ class EncounterData:
     def friendly_registry(self) -> FriendlyDamageRegistry:
         """The friendly-damage registry records are built with (the given one, else ``config/``)."""
         return self._friendly or load_friendly_damage()
+
+    def availability(self, r: PullRecords) -> Availability:
+        """Which cooldowns the pull's players had, from its stored builds and the registries its records are built with."""
+        defensive, offensive, _ = self.cooldown_registries()
+        cooldown_builds = self._cooldown_builds or load_cooldown_builds()
+        builds = self.store.builds(r.pull.pull_key)
+        return Availability(r.annotated, r.actors, builds, cooldown_builds, defensive, offensive)
 
     def _inputs(self, stored: StoredPull) -> _Inputs:
         """What the pull's records are built from now: its encounter file, the registries and ``records_inputs``."""

@@ -21,16 +21,19 @@ from __future__ import annotations
 import argparse
 import sys
 from collections import Counter, defaultdict
+from dataclasses import replace
 from pathlib import Path
 
 import orjson
 import polars as pl
 
+from khadbot.encounter.analysis.death_verdicts import DeathFacts, death_facts
 from khadbot.encounter.analysis.mechanics import mechanic_clusters, unclustered_failures
-from khadbot.encounter.analysis.pull_facts import pull_facts
+from khadbot.encounter.analysis.pull_facts import gather, pull_facts
 from khadbot.encounter.annotate import type_is
 from khadbot.encounter.config_files import FriendlyDamageRegistry, load_friendly_damage
 from khadbot.encounter.digest import PullRecords, build_pull_records
+from khadbot.encounter.evidence import EncounterData
 from khadbot.encounter.records_store import StoredRecords
 from khadbot.encounter.spec_roles import load_spec_roles
 from khadbot.encounter.store import ParquetEventStore
@@ -224,7 +227,7 @@ def cause_facts(r: PullRecords, friendly: FriendlyDamageRegistry) -> NightFacts:
         tanks=sorted(f.tanks),
         sources=[
             (s.key, s.name, s.mechanic_id, s.window_id, list(s.ability_ids))
-            for s in f.sources.values()
+            for s in sorted(f.sources.values(), key=lambda s: s.key)
             if s.key in used
         ],
         window_sources={w.window_id: w.source for w in f.windows},
@@ -243,6 +246,18 @@ def cause_facts(r: PullRecords, friendly: FriendlyDamageRegistry) -> NightFacts:
         ],  # fmt: skip
         stretches=[{k: round(v, 2) for k, v in sorted(x.items())} for x in f.stretches],
     )
+
+
+# ---------------------------------------------------------------------------
+# What a death's verdict reads
+# ---------------------------------------------------------------------------
+
+
+def verdict_facts(r: PullRecords, friendly: FriendlyDamageRegistry, data: EncounterData) -> list[DeathFacts]:
+    """``death_facts``, its hits rounded to a thousandth of a percent."""
+    g = gather(r, friendly)
+    found = death_facts(r, pull_facts(r, friendly, gathered=g), g, data.availability(r))
+    return [replace(f, bar=tuple(replace(h, pct=round(h.pct, 3)) for h in f.bar)) for f in found]
 
 
 # ---------------------------------------------------------------------------
@@ -266,6 +281,7 @@ def build(data_dir: Path) -> list[NightPull]:
     tanks = top_shares(sum((boss_swings(r) for r in night), Counter()))
     healers = top_shares(sum(healing, Counter()))
     friendly = load_friendly_damage()
+    data = EncounterData(store)
     out = []
     for r, healed in zip(night, healing, strict=True):
         builds = store.builds(r.pull.pull_key) or []
@@ -281,6 +297,7 @@ def build(data_dir: Path) -> list[NightPull]:
                 lives=lives(r),
                 health=health(r),
                 cause_facts=cause_facts(r, friendly),
+                death_facts=verdict_facts(r, friendly, data),
                 casts=casts(r),
             )
         )

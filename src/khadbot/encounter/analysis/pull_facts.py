@@ -534,10 +534,28 @@ def usual_damage(facts: PullFacts, until_ms: int, span_ms: int) -> dict[str, flo
     return {s: median(x.get(s, 0.0) for x in before) for s in {s for x in before for s in x}}
 
 
+@dataclass(frozen=True)
+class Gathered:
+    """A pull's hits, health readings and lives, for what reads them row by row beside ``pull_facts``."""
+
+    sources: _Sources
+    lives: Lives
+    readings: pl.DataFrame  # ``health.health_readings``
+    hits: pl.DataFrame  # every hit on a player: ``_hits``' columns, in log order
+
+
+def gather(r: PullRecords, friendly: FriendlyDamageRegistry, limits: CauseLimits = DEFAULT_LIMITS) -> Gathered:
+    a = r.annotated
+    sources = _Sources(r.enc, r.abilities, [*friendly.ability_ids(), FALLING_ID])
+    hits = _hits(a, a.pull.friendly_player_ids, sources, limits)
+    return Gathered(sources, Lives.of(a), health_readings(a), hits)
+
+
 def pull_facts(
     r: PullRecords,
     friendly: FriendlyDamageRegistry,
     *,
+    gathered: Gathered | None = None,
     builds: Sequence[PlayerBuild] = (),
     roles: SpecRoles | None = None,
     positions: pl.DataFrame | None = None,
@@ -549,6 +567,7 @@ def pull_facts(
     Args:
         r: The pull's records.
         friendly: The friendly-damage registry; its abilities are the players' own and no source.
+        gathered: ``gather``'s answer for the pull, when the caller needs it too.
         builds: The players' stored builds, for their roles.
         roles: The specialization registry the builds' roles come from.
         positions: The pull's position table; without it nobody is said to have gone off the platform.
@@ -556,10 +575,8 @@ def pull_facts(
     """
     a = r.annotated
     players = tuple(a.pull.friendly_player_ids)
-    sources = _Sources(r.enc, r.abilities, [*friendly.ability_ids(), FALLING_ID])
-    lives = Lives.of(a)
-    readings = health_readings(a)
-    hits = _hits(a, players, sources, limits)
+    g = gathered or gather(r, friendly, limits)
+    sources, lives, readings, hits = g.sources, g.lives, g.readings, g.hits
     seconds = tuple(raid_seconds(second_lows(readings, players, a.pull.duration_ms), lives))
     return PullFacts(
         duration_ms=a.pull.duration_ms,
@@ -580,9 +597,11 @@ __all__ = [
     "BossGain",
     "Death",
     "Failure",
+    "Gathered",
     "PullFacts",
     "Source",
     "Window",
+    "gather",
     "pull_facts",
     "tanks_of",
     "usual_damage",

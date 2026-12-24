@@ -45,6 +45,7 @@ from khadbot.encounter.analysis.story_text import (
     source_part,
     subject_of,
     time,
+    window_part,
 )
 from khadbot.encounter.config_files import CooldownRegistry
 from khadbot.encounter.fix_lines import fix_line
@@ -101,10 +102,7 @@ class _Story:
         return listed(parts, self.limits.names)
 
     def window(self, w: Window) -> StoryPart:
-        name = self.source(w.source).name
-        windows = self.r.enc.damage_windows if self.r.enc else []
-        name = next((x.name for x in windows if x.id == w.window_id), name)
-        return StoryPart(text=f"{name} #{w.occurrence}", kind="window", id=w.window_id)
+        return window_part(w, self.source(w.source), self.r.enc)
 
     def times(self, ms: Iterable[int]) -> list[str | StoryPart]:
         distinct = {clock_tenths(t): t for t in reversed(sorted(ms))}
