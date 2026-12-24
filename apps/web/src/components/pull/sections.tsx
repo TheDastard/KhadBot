@@ -1,10 +1,9 @@
 // apps/web/src/components/pull/sections.tsx
 //
-// The main column's table sections, as the canvas's "Pull investigation" artboard draws them: Deaths, Mechanics,
-// Damage windows and Cooldown uses. Each row ends in an evidence chip that opens its record in the context panel.
-// Rows after the death cutoff are muted; the selected row has the accent tint; the focus player's rows have an accent
-// bar at the left (focus-player.tsx), and no row is ever hidden for them. Mechanic names and `mech` chips carry
-// KhadBot's description tooltip; a killing blow stays a Wowhead link, with its mechanic's chip beside it.
+// The main column's table sections, as the canvas's "Pull investigation" artboard draws them: Mechanics, Damage
+// windows and Cooldown uses. Each row ends in an evidence chip that opens its record in the context panel.
+// The focus player's rows have an accent bar at the left (focus-player.tsx), and no row is ever hidden for them.
+// Mechanic names and `mech` chips carry KhadBot's description tooltip. The Deaths pages are components/deaths/.
 
 "use client";
 
@@ -15,15 +14,14 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { TimeLink } from "@/components/shared/time-link";
 import { useFocusName } from "./focus-player";
 import { UnverifiedTag } from "./unverified-tag";
-import { useIsFocusedRef } from "@/lib/focus";
 import { formatNumber } from "@/lib/format";
 import type { PullDigestData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-import { allCooldownUses, deathNumber, topCharged } from "./logic";
+import { allCooldownUses, topCharged } from "./logic";
 import type { Names } from "./names";
 import { spellIdOf } from "./names";
-import { MechanicChip, RefChip } from "./ref-chip";
+import { RefChip } from "./ref-chip";
 import { SectionCard, TableBox, Th } from "./section-card";
 
 interface SectionProps {
@@ -39,102 +37,6 @@ export const FOCUS_BAR = "shadow-[inset_3px_0_0_var(--acc)]";
 /** The bar, in words, for a screen reader. */
 export function FocusNote() {
   return <span className="sr-only"> (your focus player)</span>;
-}
-
-// ---------------------------------------------------------------------------
-// Deaths
-// ---------------------------------------------------------------------------
-
-export function DeathsSection({
-  code,
-  fight,
-  digest,
-  names,
-  total,
-  before,
-  full,
-}: SectionProps & { total: number | null; before: number | null; full: boolean }) {
-  const shown = digest.deaths.length;
-  const note =
-    total === null
-      ? `${shown} shown`
-      : full
-        ? `${total}${before !== null ? ` · ${before} before the cutoff` : ""}`
-        : shown < total
-          ? `${shown} of ${total} · before the cutoff first`
-          : `${total}`;
-  return (
-    <SectionCard title="Deaths" note={note} testId="section-deaths">
-      <TableBox minWidth={560} label="Deaths">
-        <thead>
-          <tr>
-            <Th>#</Th>
-            <Th>Time</Th>
-            <Th>Player</Th>
-            <Th>Killed by</Th>
-            <Th>Mechanics in the last 10 s</Th>
-            <Th hidden>Evidence</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {digest.deaths.map((d) => (
-            <DeathRow key={d.ref} code={code} fight={fight} death={d} names={names} />
-          ))}
-        </tbody>
-      </TableBox>
-    </SectionCard>
-  );
-}
-
-/** One death; only this row re-renders when the selection moves to or from it. */
-function DeathRow({
-  code,
-  fight,
-  death: d,
-  names,
-}: {
-  code: string;
-  fight: number;
-  death: PullDigestData["deaths"][number];
-  names: Names;
-}) {
-  const isSelected = useIsFocusedRef(d.ref);
-  const focused = useFocusName(code) === d.name;
-  const killedBy = names.mechanicOfAbility(spellIdOf(d.killing_ability_id));
-  return (
-    <tr
-      data-after-cutoff={d.after_cutoff || undefined}
-      data-focus-player={focused || undefined}
-      aria-selected={isSelected || undefined}
-      className={cn("border-t border-line align-top", d.after_cutoff && "text-mut", isSelected && "bg-acct")}
-    >
-      <td className={cn("px-2 py-1.5 font-mono text-mut", focused && FOCUS_BAR)}>{deathNumber(d.ref) ?? ""}</td>
-      <td className="px-2 py-1.5">
-        <TimeLink tMs={d.t_ms} evidenceRef={d.ref} />
-      </td>
-      <td className="px-2 py-1.5 font-medium">
-        <PlayerName name={d.name} code={code} />
-        {focused ? <FocusNote /> : null}
-      </td>
-      <td className="px-2 py-1.5">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {d.killing_ability_name ? (
-            <AbilityName spellId={spellIdOf(d.killing_ability_id)} name={d.killing_ability_name} />
-          ) : (
-            "Unknown"
-          )}
-          {killedBy ? <MechanicChip code={code} fight={fight} facts={names.mechanicFacts(killedBy)} /> : null}
-        </span>
-        <span className="block text-xs text-mut">{d.killer_name ?? ""}</span>
-      </td>
-      <td className="px-2 py-1.5 text-mut">
-        {d.mechanic_ids.length ? d.mechanic_ids.map((m) => names.mechanic(m)).join(", ") : "—"}
-      </td>
-      <td className="px-2 py-1.5 text-right">
-        <RefChip evidenceRef={d.ref} label="death" />
-      </td>
-    </tr>
-  );
 }
 
 // ---------------------------------------------------------------------------

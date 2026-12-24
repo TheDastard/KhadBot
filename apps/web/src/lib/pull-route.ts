@@ -71,11 +71,16 @@ export function pullTabPath(code: string, fight: number, tab: PullTabId, subject
 }
 
 /** The page a kind of record has of its own, for the kinds that have one. */
-const RECORD_PAGES: Partial<Record<RefKind, (ref: ParsedRef) => string>> = {};
+type RecordPages = { [K in RefKind]?: (ref: Extract<ParsedRef, { kind: K }>) => string };
+const RECORD_PAGES: RecordPages = {
+  death: (ref) => pullTabPath(ref.report, ref.fight, "deaths", String(ref.n)),
+};
 
 /** The path of a record's own page; null while its kind has none. */
 export function recordPagePath(ref: ParsedRef): string | null {
-  return RECORD_PAGES[ref.kind]?.(ref) ?? null;
+  // Each entry takes its own kind of ref, which looking it up by that kind gives it.
+  const page = RECORD_PAGES[ref.kind] as ((of: ParsedRef) => string) | undefined;
+  return page?.(ref) ?? null;
 }
 
 function kept(current: URLSearchParams, keys: readonly string[]): URLSearchParams {

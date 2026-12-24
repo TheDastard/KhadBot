@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { allCooldownUses, cutoffSentence, cutoffTail, deathNumber, deathsLine, incompleteData, describeAnomaly, foldAnomalies, ordinal, splitKillsAndWipes, topCharged } from "./logic";
+import { allCooldownUses, cutoffSentence, cutoffTail, deathCounts, deathNumber, deathsLine, incompleteData, describeAnomaly, foldAnomalies, ordinal, splitKillsAndWipes, topCharged } from "./logic";
 import { buildNames, humanize, spellIdOf } from "./names";
 import type { PullDigestData } from "@/lib/queries";
 
@@ -130,6 +130,15 @@ describe("the header's facts", () => {
     expect(deathsLine(1, null)).toBe("1 death");
     expect(deathsLine(3, 3)).toBe("3 deaths");
     expect(deathsLine(0, null)).toBe("no deaths");
+  });
+
+  it("gives the Deaths tab the header's own count: before the cutoff on a wipe, else every death", () => {
+    const summary = { deaths: 22, deaths_before_cutoff: 10 };
+    const deaths = Array.from({ length: 10 }, () => ({}));
+    const wipe = { outcome: "wipe", cutoff_ms: 1, deaths };
+    expect(deathCounts(wipe, summary)).toEqual({ total: 22, before: 10, counted: 10 });
+    expect(deathCounts({ ...wipe, outcome: "kill" }, summary)).toEqual({ total: 22, before: null, counted: 22 });
+    expect(deathCounts({ ...wipe, cutoff_ms: null }, summary)).toEqual({ total: 22, before: null, counted: 22 });
   });
 
   it("warns only for data that is missing or cut short", () => {

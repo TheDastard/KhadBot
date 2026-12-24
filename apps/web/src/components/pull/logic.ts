@@ -195,6 +195,20 @@ export function topCharged(failuresByPlayer: Record<string, number>): { name: st
 // Header
 // ---------------------------------------------------------------------------
 
+/**
+ * The pull's deaths as the header and the Deaths tab count them: `total` is every death, `before` those up to the
+ * death cutoff on a wipe (null on a kill or without one), and `counted` the tab's number: `before` where there is
+ * one, else `total`.
+ */
+export function deathCounts(
+  digest: { outcome: string; cutoff_ms: number | null; deaths: readonly unknown[] },
+  summary: { deaths: number; deaths_before_cutoff: number } | undefined,
+): { total: number; before: number | null; counted: number } {
+  const total = summary?.deaths ?? digest.deaths.length;
+  const before = digest.cutoff_ms !== null && digest.outcome !== "kill" ? (summary?.deaths_before_cutoff ?? null) : null;
+  return { total, before, counted: before ?? total };
+}
+
 /** "17 deaths, 10 before the wipe"; `before` is null on a kill or without a death cutoff. */
 export function deathsLine(total: number, before: number | null): string {
   if (total === 0) return "no deaths";

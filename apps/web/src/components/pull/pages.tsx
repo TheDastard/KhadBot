@@ -1,7 +1,7 @@
 // apps/web/src/components/pull/pages.tsx
 //
 // The pages of a pull, one per tab, each a composition of sections: Summary (what ended the
-// pull: components/summary/), Deaths, Mechanics, Throughput
+// pull: components/summary/), Mechanics, Throughput
 // (a slice of the timeline on damage taken, damage windows, cooldown uses, aggro) and Replay (the replay and the
 // timeline with its zoomed events, in the reader's layout: components/replay/layout.tsx). Each reads the pull from its
 // frame (`usePull`).
@@ -18,20 +18,10 @@ import { TimelineSlice } from "@/components/timeline/slice";
 
 import { LayoutSwitch } from "./layout-switch";
 import { usePull } from "./pull-context";
-import { CooldownsSection, DeathsSection, MechanicsSection, WindowsSection } from "./sections";
+import { CooldownsSection, MechanicsSection, WindowsSection } from "./sections";
 import { AggroSection } from "./sections-more";
 import { SectionCard } from "./section-card";
 import { SubjectPage } from "./subject";
-
-export function DeathsPage({ subject }: { subject: string | null }) {
-  const { summary, full, ...section } = usePull();
-  const total = summary?.deaths ?? null;
-  const list = <DeathsSection {...section} total={total} before={summary?.deaths_before_cutoff ?? null} full={full} />;
-  if (subject === null) return list;
-  const n = /^[1-9]\d*$/.test(subject) ? Number(subject) : null;
-  const known = n !== null && n <= (total ?? section.digest.deaths.length);
-  return <SubjectPage found={known ? list : null} missing={`This pull has no death ${subject}.`} list={list} />;
-}
 
 export function MechanicsPage({ subject }: { subject: string | null }) {
   const pull = usePull();

@@ -136,7 +136,7 @@ test.describe("SYNTH01", () => {
     await expect(win.getByRole("button", { name: "Move window" })).toBeFocused();
     await expect(page).toHaveURL(new RegExp(`ref=${encodeURIComponent(firstRef)}`));
     // Clear of the row it was opened from, which grows a little as its chip reads "Selected" and moves the window.
-    const row = first.locator("xpath=ancestor::tr");
+    const row = first.locator("xpath=ancestor::li[1]");
     await expect
       .poll(async () => {
         const [w, r] = [(await win.boundingBox())!, (await row.boundingBox())!];
@@ -328,7 +328,6 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
 
   test("every section's rows match the digest", async ({ page }) => {
     const digest = await getJson<{
-      deaths: unknown[];
       mechanics: Array<{ hits: number; failures: number }>;
       coverage_windows: unknown[];
       defensive_cooldowns: unknown[];
@@ -340,8 +339,6 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     await page.goto(pullUrl(LONG.code, LONG.fight));
     await waitForPage(page);
     const rows = (id: string) => page.getByTestId(id).locator("tbody tr");
-    await openTab(page, "deaths");
-    await expect(rows("section-deaths")).toHaveCount(digest.deaths.length);
     await openTab(page, "mechanics");
     await expect(rows("section-mechanics")).toHaveCount(digest.mechanics.filter((m) => m.hits || m.failures).length);
     await openTab(page, "throughput");
@@ -426,17 +423,22 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     await expectAccessible(page, { ready: atCluster });
   });
 
-  test("Include after the wipe lists the deaths after the cutoff", async ({ page }) => {
-    const full = await getJson<{ deaths: Array<{ after_cutoff: boolean }> }>(page.request, `${base}/digest?full=true`);
+  test("Include after the wipe opens the deaths that get no verdict", async ({ page }) => {
+    const served = await getJson<{ deaths: unknown[]; counts: { not_judged: number } }>(page.request, `${base}/deaths`);
+    expect(served.counts.not_judged).toBeGreaterThan(0);
     await page.goto(pullUrl(LONG.code, LONG.fight, "deaths"));
     await waitForPage(page, "deaths");
-    const rows = page.getByTestId("section-deaths").locator("tbody tr");
-    const before = await rows.count();
+    const after = page.getByTestId("deaths-after");
+    await expect(after.locator("li")).toHaveCount(0);
     await page.getByRole("switch", { name: "Include after the wipe" }).click();
     await expect(page).toHaveURL(/full=1/);
-    await expect(rows).toHaveCount(full.deaths.length);
-    expect(full.deaths.length).toBeGreaterThan(before);
-    await expect(page.locator('tr[data-after-cutoff="true"]').first()).toBeVisible();
+    await expect(after.locator("li").first()).toBeVisible();
+    // Every served death is there once: a row of its own, or a name in a folded row.
+    const refs = await page
+      .getByTestId("section-deaths")
+      .locator("[data-death-ref]")
+      .evaluateAll((links) => links.map((a) => a.getAttribute("data-death-ref")));
+    expect(new Set(refs).size).toBe(served.deaths.length);
   });
 
   test("the page does not scroll sideways at 1024 px", async ({ page }) => {
@@ -501,7 +503,7 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     const settled = async () => {
       await waitForPage(page, "deaths");
       await expect(page.getByTestId("context-panel").locator('[data-panel-kind="death"]')).toBeVisible();
-      await expect(page.getByTestId("section-deaths").locator("tbody tr").first()).toBeVisible();
+      await expect(page.getByTestId("section-deaths").locator("li[data-death]").first()).toBeVisible();
     };
     await settled();
     test.slow(); // the longest pull, reloaded twice and scanned twice by axe: three times the time under load

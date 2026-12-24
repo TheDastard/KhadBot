@@ -6,7 +6,7 @@ import type { PullDigestData } from "@/lib/queries";
 
 import { buildNames } from "./names";
 import type { EncounterNamesData } from "./queries";
-import { DeathsSection, MechanicsSection } from "./sections";
+import { MechanicsSection } from "./sections";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/r/A/p/1",
@@ -95,20 +95,5 @@ describe("MechanicsSection", () => {
     const chip = screen.getByRole("link", { name: /^mech: open evidence ev:A:1:mech:waves$/ });
     act(() => chip.focus());
     expect(tip()?.textContent).toContain("Every hit is a failure");
-  });
-});
-
-describe("DeathsSection", () => {
-  it("puts the mechanic's chip beside a killing blow that belongs to one, and only there", () => {
-    render(
-      <TooltipProvider>
-        <DeathsSection {...props} total={2} before={2} full={false} />
-      </TooltipProvider>,
-    );
-    const rows = within(screen.getByTestId("section-deaths")).getAllByRole("row").slice(1);
-    const spell = within(rows[0]!).getByRole("link", { name: "Caustic Waves" });
-    expect(spell.getAttribute("href")).toBe("https://www.wowhead.com/spell=1301100");
-    expect(within(rows[0]!).getByRole("link", { name: /^Caustic Waves: open evidence ev:A:1:mech:waves$/ })).toBeTruthy();
-    expect(within(rows[1]!).queryByRole("link", { name: /open evidence ev:A:1:mech/ })).toBeNull();
   });
 });

@@ -28,6 +28,7 @@ import type { PullDigestData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { PullHeader } from "./header";
+import { deathCounts } from "./logic";
 import { PullProvider, type PullValue } from "./pull-context";
 import { PullStrip } from "./pull-strip";
 import { PullRail } from "./rail";
@@ -55,6 +56,8 @@ export function PullFrame({
   const full = useFocusFull();
   const context = usePullContext(code, fight);
   const { group, summary, names } = context;
+  // The header's count, from what is loaded already; none until the pull's summary is in (the digest's list is capped).
+  const deaths = summary ? deathCounts(digest, summary).counted : undefined;
   const pull = useMemo<PullValue>(
     () => ({ code, fight, digest, group, summary, names, full }),
     [code, fight, digest, group, summary, names, full],
@@ -94,6 +97,7 @@ export function PullFrame({
             code={code}
             fight={fight}
             current={tab}
+            numbers={{ deaths }}
             hasCutoff={digest.outcome !== "kill" && digest.cutoff_ms !== null}
           />
           <PullStrip code={code} fight={fight} digest={digest} names={names} />

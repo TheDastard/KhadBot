@@ -83,7 +83,7 @@ async function expectClear(page: Page, control: Locator, popOut: boolean) {
 
 test("a time opens the replay of its moment, and the loop leaves the page's playhead alone", async ({ page }) => {
   await openTab(page, `${SYNTH}/deaths?t=2000`, "section-deaths");
-  const time = page.locator('[data-time-ref="ev:SYNTH01:1:death:2"]');
+  const time = page.locator('li[data-death] [data-time-ref="ev:SYNTH01:1:death:2"]');
   await time.click();
   await expect(win(page)).toHaveAttribute("data-mode", "inspector");
   await expect(view(page, "Replay")).toHaveAttribute("aria-selected", "true");
@@ -102,7 +102,7 @@ test("a time opens the replay of its moment, and the loop leaves the page's play
   expect(seen.some((ms, i) => i > 0 && ms < seen[i - 1]!), "it loops").toBe(true);
   expect(param(page, "t")).toBe("23000");
   // Another time, pressed on the live page, replaces it.
-  await page.locator('[data-time-ref="ev:SYNTH01:1:death:1"]').click();
+  await page.locator('li[data-death] [data-time-ref="ev:SYNTH01:1:death:1"]').click();
   await expect(page.getByTestId("mini-replay-caption")).toHaveText("Alphadps dies.");
   expect(param(page, "t")).toBe("8000");
   await win(page).getByRole("button", { name: "Back" }).click();
@@ -113,7 +113,7 @@ test("a time opens the replay of its moment, and the loop leaves the page's play
 /** Open the first time of a section, go to Evidence and back: the moment and the address stay. */
 async function expectViewsKeepMoment(page: Page, url: string, section: string) {
   await openTab(page, url, section);
-  const time = page.getByTestId(section).locator("[data-time-ref]").first();
+  const time = page.getByTestId(section).locator("li [data-time-ref]").first();
   const at = (await time.textContent())!.trim();
   await time.click();
   await expectPlaying(page);
@@ -150,10 +150,10 @@ test("the Replay view chosen in the dialog pops it out, and the Replay tab takes
 
 test("a row pushed down by the page still loading above it moves the window off it", async ({ page }) => {
   await openTab(page, `${SYNTH}/deaths`, "section-deaths");
-  const time = page.locator("[data-time-link]").first();
+  const time = page.locator("li[data-death] [data-time-link]").first();
   await time.click();
   await expectPlaying(page);
-  const row = time.locator("xpath=ancestor::tr");
+  const row = time.locator("xpath=ancestor::li[1]");
   const before = await boxOf(row);
   await page.getByTestId("pull-header").evaluate((el) => (el.style.paddingBottom = "60px"));
   await expect.poll(async () => (await boxOf(row)).y).toBeGreaterThan(before.y + 30);
@@ -163,7 +163,7 @@ test("a row pushed down by the page still loading above it moves the window off 
 
 test("dragged off the screen or reopened on a smaller one, it comes back into view", async ({ page }) => {
   await openTab(page, `${SYNTH}/deaths`, "section-deaths");
-  const time = page.locator("[data-time-link]").first();
+  const time = page.locator("li[data-death] [data-time-link]").first();
   await time.click();
   await expectPlaying(page);
   const title = await boxOf(win(page).getByRole("heading").first());
@@ -187,7 +187,7 @@ test("dragged off the screen or reopened on a smaller one, it comes back into vi
 
 test("keyboard: Enter on a time, Pause, the views, the grip, Escape, and focus back on the time", async ({ page }) => {
   await openTab(page, `${SYNTH}/deaths`, "section-deaths");
-  const time = page.locator("[data-time-link]").first();
+  const time = page.locator("li[data-death] [data-time-link]").first();
   await time.focus();
   await page.keyboard.press("Enter");
   await expectPlaying(page);
@@ -225,7 +225,7 @@ test("passes axe in both themes on both views of the inspector", async ({ page }
   await openTab(page, `${SYNTH}/deaths`, "section-deaths");
   const replay = async () => {
     // Each theme's reload opens the record in a dialog.
-    await expect(page.getByTestId("section-deaths").locator("tbody tr").first()).toBeVisible();
+    await expect(page.getByTestId("section-deaths").locator("li[data-death]").first()).toBeVisible();
     if (await win(page).count()) await win(page).getByRole("button", { name: "Close" }).click();
     await page.locator("[data-time-link]").first().click();
     await expectPlaying(page);
@@ -251,8 +251,8 @@ test.describe("the longest pull", () => {
   test("it never covers the row it was opened from, at the top, middle or bottom of a tab", async ({ page }) => {
     test.slow(); // about two dozen openings, each in both views
     for (const [path, section, controls, popOut] of [
-      ["deaths", "section-deaths", "tr [data-time-link]", false],
-      ["deaths", "section-deaths", 'tr a[data-ref*=":death:"]', true],
+      ["deaths", "section-deaths", "li[data-death] [data-time-link]", false],
+      ["deaths", "section-deaths", 'li[data-death] a[data-ref*=":death:"]', true],
       ["mechanics", "section-mechanics", "tr a[data-ref]", true],
       ["throughput", "section-windows", "li [data-time-link]", false],
       ["throughput", "section-cooldowns", "li [data-time-link]", false],

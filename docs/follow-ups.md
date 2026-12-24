@@ -219,9 +219,12 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   chip clears `?t` before the replay puts it back, so a chip for the ref already selected briefly reads 0:00.
 - **Pop-up replay** (`apps/web/src/components/replay/mini-replay.tsx`, WEB-84, WEB-85): with 20 players on the least
   floor (160 px) the groups and the ringed player read, but stacked players and their names overlap; a boss at the
-  edge of the raid's part of the floor can be cut off. "Open full page" shows for no kind until a record has a page of
-  its own (`recordPagePath` in `lib/pull-route.ts`). Cluster and failure times inside a mechanic's chips open its
-  record, so replaying one takes a second click.
+  edge of the raid's part of the floor can be cut off. "Open full page" shows only for a death, the one kind of record
+  with a page of its own (`recordPagePath` in `lib/pull-route.ts`). Cluster and failure times inside a mechanic's
+  chips open its record, so replaying one takes a second click.
+- **Other close calls** (low health without dying) are not on the Deaths tab.
+- **The Deaths pages against a whole night** are checked by hand: CI's stack seeds only SYNTH01, which has five
+  deaths and no two in the same moment, so `e2e/deaths.spec.ts` makes its folded row by rewriting the answer.
 - **Phone layouts.** The 390-wide artboards: rail selector, panel as bottom sheet, account sheet, phone sizes,
   phone-width Playwright and axe runs.
 - **Not deployed.** Add the web app as its own service with the deploy pipeline (`NEXT_PUBLIC_API_BASE` per

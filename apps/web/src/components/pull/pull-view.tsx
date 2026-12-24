@@ -7,11 +7,12 @@
 
 import { usePathname } from "next/navigation";
 
+import { DeathsPage } from "@/components/deaths/deaths-page";
 import { ErrorState } from "@/components/shared/error-state";
 import { SummaryPage } from "@/components/summary/summary-page";
 import { parsePullPath, pullTabPath } from "@/lib/pull-route";
 
-import { DeathsPage, MechanicsPage, ReplayPage, ThroughputPage } from "./pages";
+import { MechanicsPage, ReplayPage, ThroughputPage } from "./pages";
 import { usePull } from "./pull-context";
 import { useStartAtTop } from "./tab-navigation";
 

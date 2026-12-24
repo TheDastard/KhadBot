@@ -81,13 +81,13 @@ test("Pull details holds the smaller facts, the anomalies and the unregistered a
 
 test("the focus player highlights rows, hides nobody, is remembered, and gives way to a link's own", async ({ page }) => {
   await page.goto(`${WIPE}/deaths`);
-  const rows = page.getByTestId("section-deaths").locator("tbody tr");
+  const rows = page.getByTestId("section-deaths").locator("li[data-death]");
   await expect(rows.first()).toBeVisible();
   const all = await rows.count();
   await pick(page, "Tankyboi");
   await expect.poll(() => param(page, "follow")).toBe("1");
   await expect(rows).toHaveCount(all);
-  const mine = page.locator('[data-testid="section-deaths"] tr[data-focus-player]');
+  const mine = page.locator('[data-testid="section-deaths"] li[data-focus-player]');
   await expect(mine.first()).toContainText("Tankyboi");
 
   // The replay follows the same player.

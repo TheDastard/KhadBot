@@ -23,7 +23,7 @@ import { isReset } from "./cause";
 import { CoverageBadge } from "./coverage-badge";
 import { CopyLinkButton } from "./copy-link";
 import { FocusPlayer } from "./focus-player";
-import { deathsLine, incompleteData } from "./logic";
+import { deathCounts, deathsLine, incompleteData } from "./logic";
 import { PullDetails } from "./pull-details";
 import { difficultyLabel } from "./rail";
 import type { PullContext } from "./use-pull-context";
@@ -48,8 +48,7 @@ export function PullHeader({
   const name = group?.encounter_name ?? digest.encounter_name;
   const where = [group ? difficultyLabel(group) : "", summary?.label ?? ""].filter(Boolean).join(" · ");
   const { portraitSrc } = useBossArt(group?.encounter_id);
-  const total = summary?.deaths ?? digest.deaths.length;
-  const before = digest.cutoff_ms !== null && !kill ? (summary?.deaths_before_cutoff ?? null) : null;
+  const { total, before } = deathCounts(digest, summary);
   const phases = usePullTimeline(code, fight).data?.phases.length ?? 0;
   const phase = phases > 1 ? names.phaseShort(digest.phase_reached) : null;
 
