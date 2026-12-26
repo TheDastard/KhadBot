@@ -37,7 +37,7 @@ export interface Palette {
   warn: string;
   info: string;
   ok: string;
-  /** Crowd control. */
+  /** The quality scale's purple: crowd control, and a third count in a merge. */
   cc: string;
   /** By lowercase class name (`deathknight`). */
   cls: Record<string, string>;
