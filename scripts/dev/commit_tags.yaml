@@ -52,6 +52,8 @@ tags:
           - tests/unit/scripts/data/test_build_spec_roles.py
           - tests/unit/scripts/data/test_build_cooldown_builds.py
           - tests/unit/scripts/data/test_build_registries.py
+          - scripts/data/measure_debuffs.py
+          - tests/unit/scripts/data/test_measure_debuffs.py
       annotate:
         description: Phase detection, annotation, failure rules and blame
         paths:
