@@ -21,10 +21,12 @@ from khadbot.encounter.config_files import (
     EncounterFile,
     ReplayUtility,
     ReplayView,
+    SpellReaches,
     load_cooldowns,
     load_replay_utility,
+    load_spell_reach,
 )
-from khadbot.encounter.models import Actor, PhaseSpan, Pull
+from khadbot.encounter.models import Actor, PhaseSpan, PlayerBuild, Pull
 
 # ---------------------------------------------------------------------------
 # Response models
@@ -78,6 +80,7 @@ class SceneGap(BaseModel):
         "lethal",
         "stack_bursts",
         "bursts",
+        "placed",
     ] = Field(description="The section's field name")
     reason: Literal["truncated", "not_recorded"] = Field(
         description="`truncated`: loading stopped before the end of the log's rows, so later ones are missing. "
@@ -114,6 +117,8 @@ class SceneSource:
     positions: pl.DataFrame  # ``store.POSITION_SCHEMA``, rows on a map only, instances keyed as the positions route's
     cooldowns: tuple[CooldownRegistry, ...]  # the cooldown files the pull's records are built with
     replay_utility: ReplayUtility
+    reach: SpellReaches  # how far the replay's spells reach, and what changes that
+    builds: Mapping[int, PlayerBuild]  # each player's talents and sets; empty for a pull loaded without them
     replay: ReplayView  # what the encounter file says the replay draws; empty without one
     kick_rules: Mapping[int, frozenset[str] | None]  # must-kick ability ID to its rule's phases; None: every phase
     phases: tuple[PhaseSpan, ...]  # only worked out when a must-kick rule is limited to phases
@@ -142,10 +147,13 @@ class SceneSource:
         facing: pl.DataFrame | None = None,
         control_auras: pl.DataFrame | None = None,
         movement_auras: pl.DataFrame | None = None,
+        reach: SpellReaches | None = None,
+        builds: Sequence[PlayerBuild] | None = None,
     ) -> SceneSource:
         """
         ``enc`` is the pull's encounter file for its difficulty; ``positions`` is empty when none were stored.
-        ``cooldowns`` and ``replay_utility`` are the shipped files unless given.
+        ``cooldowns``, ``replay_utility`` and ``reach`` are the shipped files unless given; ``builds`` is what the store
+        has of the players' talents.
         """
         npcs = {a.actor_id for a in actors if _is_npc(a)}
         numbered = number_npcs(positions, numbered_npcs(positions, npcs), "actor_id", "instance")
@@ -175,6 +183,8 @@ class SceneSource:
             positions=on_map,
             cooldowns=tuple(cooldowns),
             replay_utility=replay_utility or load_replay_utility(),
+            reach=reach or load_spell_reach(),
+            builds={b.actor_id: b for b in builds or ()},
             replay=replay or ReplayView(),
             kick_rules=kick_rules,
             phases=tuple(phases),

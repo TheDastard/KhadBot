@@ -2,8 +2,8 @@
 tests/unit/encounter/scene/test_replay_tables.py
 
 The scene's sections that read the tables beside the events (``store.replay_auras``): crowd control on enemies on
-made-up rows, and on the one recorded pull whose requests were measured
-(``tests/fixtures/encounter/replay_auras/``).
+made-up rows, and both tables on the one recorded pull whose requests were measured
+(``tests/fixtures/encounter/replay_auras/``). Movement buffs on made-up rows are in ``test_placed.py``.
 """
 
 from __future__ import annotations
@@ -101,7 +101,7 @@ def test_every_fetched_aura_has_an_effect_by_its_id_or_name(monkeypatch):
     assert len(spans) == len(listed) and None not in {s.effect for s in spans}
 
 
-def test_a_recorded_pulls_control(real_events):
+def test_a_recorded_pulls_control_and_movement_buffs(real_events):
     code, fight = "H7z1fqDXjRTFnbtg", 15
     store = ParquetEventStore(real_events / "events")
     key = f"{code}:{fight}"
@@ -128,3 +128,14 @@ def test_a_recorded_pulls_control(real_events):
         ("Piercing Howl", "slow", 326_875)
     }
     assert {s.end_ms for s in body.enemy_control} == {334_873, 334_884}
+
+    reached = {(names[s.ability_id], s.t_ms): s.reached for s in body.placed}
+    assert [len(reached["Wind Rush Totem", t] or []) for t in (15_792, 321_770)] == [12, 22]
+    assert [len(reached["Stampeding Roar", t] or []) for t in (172_566, 334_626, 481_027)] == [10, 10, 7]
+    assert all(set(r) <= set(pull.friendly_player_ids) for r in reached.values() if r)
+    without = SceneSource.of(*(pull, src.events, src.positions, store.actors(code), names, None, [], lists))
+    before = {(names[s.ability_id], s.t_ms): s.reached for s in build_scene(without).placed}
+    assert {k for k in before if before[k] != reached[k]} == {
+        k for k in before if k[0] in ("Wind Rush Totem", "Stampeding Roar")
+    }
+    assert all(before[k] is None for k in before if before[k] != reached[k])

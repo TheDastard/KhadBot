@@ -64,9 +64,9 @@ ones peak at 1, 1.5 and 2 s, as ticks do, so a slow projectile or a ground effec
 ## The replay's spell list
 
 `config/registries/replay_utility.yaml` holds what the cooldown files don't: `grips` (spells that move a unit, and what
-each moves), `announce` (more raid and ally utility) and `control` (more crowd-control auras). The shared utility list
-is part of every review's key, so nothing is added to it for the replay. Only the scene's ETag hashes this list and the
-cooldown files.
+each moves), `announce` (more raid and ally utility), `control` (more crowd-control auras) and `placed` (spells with a
+spot on the floor). The shared utility list is part of every review's key, so nothing is added to it for the replay. Only
+the scene's ETag hashes this list and the cooldown files.
 
 ## Grips
 
@@ -187,6 +187,11 @@ tank hit. Measured over the stored pulls:
 - **`immune`** is a hit of type 10 with no damage. It is no mistake.
 - **`killed`** is a death within 500 ms.
 
+## Placed spells
+
+`placed`: totems, zones and raid-wide spells, with where each stood when that is known
+([replay-placed.md](replay-placed.md)).
+
 ## One player's casts
 
 Rows of the Casts data type by that player, so never an aura (WEB-57), and not their pets' casts.
@@ -302,7 +307,7 @@ debuff ends, and at least 80% of its ends (those a death didn't cause) must come
 
 A new boss needs nothing authored: all 480 pulls give the same bursts and sources with no encounter file, and only
 `mechanic_id` is lost. The one field that helps is `then.effect` on the debuff. It settles a pull with one or two hits,
-where timing alone gives `unknown`; no file sets it yet.
+where timing alone gives `unknown`.
 
 | `source` | Bursts |
 |---|---|

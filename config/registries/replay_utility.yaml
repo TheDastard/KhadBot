@@ -43,3 +43,114 @@ control:
   - {spell_id: 22703, name: Infernal Awakening, effect: stun, verified: false}  # Warlock
   - {spell_id: 105771, name: Charge, effect: root, verified: false}  # Warrior
   - {spell_id: 20549, name: War Stomp, effect: stun, verified: false}  # Racial
+
+# Spells the raid puts on the floor or casts around itself, and how the replay finds each one's spot (`find`):
+# `fit` a ring of its known size to who had its buff (`aura_ids`); `caster` for one centred on its caster; `cast_from`
+# when the log shows only where it was cast from, so the replay names it and places it nowhere.
+#
+# `radii_yd` and `stands_s` hold every size and time talents can give it. Where spell_reach.yaml states one, they must
+# match it, and loading fails when they don't; the caster's talents or spec then settle which it was. A spell that
+# reaches 40 yd or more has no size, as its ring would cover most rooms, and nor has `cast_from`. One that is over at
+# once has no time. `moved_by` are casts of the same player that move it.
+#
+# What a spell does is its SimC spell text, and `aura_ids` are in defensive_cooldowns.yaml, whose buffs every loaded
+# pull has, or in replay_auras.yaml's `movement`, which a pull has only when it was loaded with it.
+placed:
+  - spell_id: 98008
+    name: Spirit Link Totem
+    class: Shaman
+    find: fit
+    aura_ids: [325174]
+    radii_yd: [13.2, 11.5, 10]
+    stands_s: [6]
+    moved_by: [108287]  # Totemic Projection
+    source: "10 yd (98007); 15% more each for Totemic Focus (382201) and Oversized Totems (445026, 458016)"
+    verified: false
+  - spell_id: 51052
+    name: Anti-Magic Zone
+    class: Death Knight
+    find: fit
+    aura_ids: [145629]
+    radii_yd: [8]
+    stands_s: [8, 6]
+    source: "8 yd (51052); 6 s, and 2 s more from Assimilation (374383)"
+    verified: false
+  - spell_id: 62618
+    name: "Power Word: Barrier"
+    class: Priest
+    find: fit
+    aura_ids: [81782]
+    radii_yd: [8]
+    stands_s: [10]
+    source: "8 yd and 10 s (62618); no stored pull has a cast, so the fit is untested on it"
+    verified: false
+  - spell_id: 196718
+    name: Darkness
+    class: Demon Hunter
+    find: caster
+    radii_yd: [8]
+    stands_s: [11, 8]
+    source: "\"around you in an 8 yd radius\" and 8 s (196718), 3 s more from Long Night (389781); 12 yd only with a PvP talent. No stored pull has its buff"
+    verified: false
+  - spell_id: 108280
+    name: Healing Tide Totem
+    class: Shaman
+    find: caster
+    stands_s: [13, 10]
+    moved_by: [108287]  # Totemic Projection
+    source: "\"a totem at your feet\" for 10 s (108280), 3 s more from Preeminence (462443); reaches 40 yd (114942)"
+    verified: false
+  - spell_id: 97462
+    name: Rallying Cry
+    class: Warrior
+    find: caster
+    aura_ids: [97463]
+    source: "reaches 40 yd (97462)"
+    verified: false
+  - spell_id: 374227
+    name: Zephyr
+    class: Evoker
+    find: caster
+    aura_ids: [374227]
+    radii_yd: [20]
+    source: "20 yd around the caster (374227)"
+    verified: false
+  - {spell_id: 106898, name: Stampeding Roar, class: Druid, find: caster, aura_ids: [106898], radii_yd: [19.5, 15], source: "15 yd (106898); 30% more for a Guardian with Front of the Pack (377835)", verified: false}
+  - {spell_id: 77761, name: Stampeding Roar, class: Druid, find: caster, aura_ids: [77761], radii_yd: [19.5, 15], source: "15 yd (77761); 30% more for a Guardian with Front of the Pack (377835)", verified: false}
+  - {spell_id: 77764, name: Stampeding Roar, class: Druid, find: caster, aura_ids: [77764], radii_yd: [19.5, 15], source: "15 yd (77764); 30% more for a Guardian with Front of the Pack (377835)", verified: false}
+  - spell_id: 192077
+    name: Wind Rush Totem
+    class: Shaman
+    find: cast_from
+    aura_ids: [192082]
+    stands_s: [18, 15]
+    source: "\"at the target location\" for 15 s (192077), 3 s more from Totemic Focus (382201)"
+    verified: false
+  - spell_id: 102793
+    name: "Ursol's Vortex"
+    class: Druid
+    find: cast_from
+    stands_s: [10]
+    source: "\"at the destination\" for 10 s (102793)"
+    verified: false
+  - spell_id: 116844
+    name: Ring of Peace
+    class: Monk
+    find: cast_from
+    stands_s: [5]
+    source: "\"at the target location\" for 5 s (116844)"
+    verified: false
+  - spell_id: 192058
+    name: Capacitor Totem
+    class: Shaman
+    find: cast_from
+    stands_s: [3]
+    source: "\"at the target location\", where it goes off after 3 s (192058)"
+    verified: false
+  - spell_id: 51485
+    name: Earthgrab Totem
+    class: Shaman
+    find: cast_from
+    stands_s: [30, 20]
+    source: "\"at the target location\" for 20 s (51485), 10 s more from Totemic Focus (382201)"
+    verified: false

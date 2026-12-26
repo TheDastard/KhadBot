@@ -38,6 +38,7 @@ from khadbot.encounter.config_files import (
     CooldownEntry,
     CooldownModifier,
     CooldownRegistry,
+    SourcedModifier,
 )
 from khadbot.encounter.models import (
     Actor,
@@ -82,7 +83,7 @@ def _class_key(name: str | None) -> str:
     return (name or "").replace(" ", "").lower()
 
 
-def modifier_applies(m: CooldownModifier, build: PlayerBuild | None) -> Applies:
+def modifier_applies(m: SourcedModifier, build: PlayerBuild | None) -> Applies:
     """
     Whether the player has modifier ``m``: ``yes``, ``no``, or ``maybe`` when their build (or its spec) is unknown.
     The modifier's spell is of the player's class, so a ``baseline`` modifier turns only on the spec.

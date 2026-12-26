@@ -9,6 +9,7 @@ Authored configuration for encounter review:
     config/registries/replay_auras.yaml                                       → ReplayAuras
     config/registries/replay_utility.yaml                                     → ReplayUtility
     config/registries/cooldown_builds.yaml (generated from SimC)              → CooldownBuilds
+    config/registries/spell_reach.yaml (generated from SimC)                  → SpellReaches
     config/encounters/<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml → EncounterFile
 
 All are validated with Pydantic and fail fast with ``ConfigurationError``. Each has a
@@ -31,12 +32,14 @@ difficulty) is memoized on that object and computed once per parsed file, or per
 from __future__ import annotations
 
 import hashlib
+import itertools
+import math
 import re
 import weakref
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Any, Literal, TypeVar
+from typing import Annotated, Any, Literal, Self, TypeVar
 
 import orjson
 import yaml
@@ -69,6 +72,7 @@ DEFAULT_FRIENDLY_DAMAGE_PATH = _CONFIG_ROOT / "registries" / "friendly_damage.ya
 DEFAULT_DISPEL_SPELLS_PATH = _CONFIG_ROOT / "registries" / "dispel_spells.yaml"
 DEFAULT_REPLAY_AURAS_PATH = _CONFIG_ROOT / "registries" / "replay_auras.yaml"
 DEFAULT_REPLAY_UTILITY_PATH = _CONFIG_ROOT / "registries" / "replay_utility.yaml"
+DEFAULT_SPELL_REACH_PATH = _CONFIG_ROOT / "registries" / "spell_reach.yaml"
 DEFAULT_ENCOUNTER_ROOT = _CONFIG_ROOT / "encounters"
 SEASONS_FILENAME = "seasons.yaml"  # at the encounter root, beside the zone folders
 
@@ -255,8 +259,8 @@ _EXACT_KINDS: frozenset[str] = frozenset(
 )
 
 
-class CooldownModifier(_Strict):
-    """One effect of a talent, set bonus or class or spec spell that touches a cooldown (docs/encounter/cooldown-registries.md)."""
+class SourcedModifier(_Strict):
+    """An effect of a talent, set bonus or class or spec spell on another spell, and who has it."""
 
     spell_id: int
     name: str
@@ -267,17 +271,26 @@ class CooldownModifier(_Strict):
     pieces: int | None = None  # set
     spec_ids: list[int] = Field(default_factory=list)  # empty: every spec of the class
     via: Literal["family", "label", "category", "description"]
-    kind: CooldownModifierKind
     value: float | None = None
     proc: bool
     # The spell owning the effect when the source triggers it, rather than the source itself.
     effect_spell_id: int | None = None
 
     @model_validator(mode="after")
-    def _source_fields_and_value_fit(self) -> CooldownModifier:
+    def _source_fields_fit(self) -> Self:
         talent, bonus = self.node_entry is not None, self.set_id is not None and self.pieces is not None
         if (self.source == "talent") != talent or (self.source == "set") != bonus:
             raise ValueError(f"modifier {self.spell_id}: a talent names node_entry, a set set_id and pieces")
+        return self
+
+
+class CooldownModifier(SourcedModifier):
+    """One effect that touches a cooldown (docs/encounter/cooldown-registries.md)."""
+
+    kind: CooldownModifierKind
+
+    @model_validator(mode="after")
+    def _value_fits(self) -> CooldownModifier:
         if self.kind in _EXACT_KINDS and self.value is None:
             raise ValueError(f"modifier {self.spell_id}: {self.kind} needs a value")
         if self.kind not in _EXACT_KINDS and not self.proc:
@@ -337,6 +350,91 @@ class CooldownBuilds(_Strict):
         return self
 
     def get(self, spell_id: int) -> CooldownBuild | None:
+        return next((s for s in self.spells if s.spell_id == spell_id), None)
+
+
+# ---------------------------------------------------------------------------
+# Spell reach
+# ---------------------------------------------------------------------------
+
+ReachProperty = Literal["radius", "range", "duration"]
+# How a modifier changes a radius or range in yards or a duration in milliseconds; ``other`` can't be valued.
+ReachModifierKind = Literal[
+    "radius_flat_yd",
+    "radius_pct",
+    "radius_other",
+    "range_flat_yd",
+    "range_pct",
+    "range_other",
+    "duration_flat_ms",
+    "duration_pct",
+    "duration_other",
+]
+
+
+class ReachModifier(SourcedModifier):
+    """One effect that changes a spell's radius, range or duration. ``proc``: its value can't be applied exactly."""
+
+    kind: ReachModifierKind
+
+    @model_validator(mode="after")
+    def _value_fits(self) -> ReachModifier:
+        if self.kind.endswith("_other") != (self.value is None) or (self.value is None and not self.proc):
+            raise ValueError(f"modifier {self.spell_id}: {self.kind} and its value and proc do not fit")
+        return self
+
+    def of(self, what: ReachProperty) -> bool:
+        return self.kind.startswith(what)
+
+
+class SpellReach(_Strict):
+    """How far one spell reaches and how long it lasts, before modifiers, and what changes that."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+
+    spell_id: int
+    name: str
+    class_name: str = Field(alias="class")
+    # How far it can be cast; None on or around the caster, or when the spell is missing from the game data.
+    range_yd: float | None
+    # None for a spell over at once, or missing from the data.
+    duration_ms: int | None
+    # The radius of what it leaves or does, and the spell that states it; None when the data states none.
+    radius_yd: float | None
+    area_spell_id: int | None
+    modifiers: list[ReachModifier] = Field(default_factory=list)
+
+    def base(self, what: ReachProperty) -> float | None:
+        return {"radius": self.radius_yd, "range": self.range_yd, "duration": self.duration_ms}[what]
+
+
+class SpecSpells(_Strict):
+    """Spells only these specs of a class have, so that a cast of one tells the caster's spec."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+
+    class_name: str = Field(alias="class")
+    spec_ids: list[int] = Field(min_length=1)
+    spell_ids: list[int] = Field(min_length=1)
+
+
+class SpellReaches(_Strict):
+    """``config/registries/spell_reach.yaml``, generated from SimC by ``scripts/data/build_cooldown_builds.py``."""
+
+    simc_commit: str
+    wow_build: str
+    spells: list[SpellReach]
+    # Only the classes with a placed spell that some of their specs change.
+    spec_spells: list[SpecSpells] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _unique_spell_ids(self) -> SpellReaches:
+        ids = [s.spell_id for s in self.spells]
+        if len(ids) != len(set(ids)):
+            raise ValueError("duplicate spell_id in spell reach")
+        return self
+
+    def get(self, spell_id: int) -> SpellReach | None:
         return next((s for s in self.spells if s.spell_id == spell_id), None)
 
 
@@ -520,6 +618,49 @@ class ReplayControl(_Strict):
     verified: bool = False
 
 
+# How the replay finds where a spell was put, which the log never states: ``fit`` a ring to who had its buff, ``caster``
+# for one centred on its caster, ``cast_from`` when only the place it was cast from is known.
+PlacedFind = Literal["fit", "caster", "cast_from"]
+
+# A ring this wide covers most rooms, so drawing it says nothing: such a spell's radius is left out.
+ROOM_WIDE_YD = 40
+
+
+class PlacedSpellEntry(_Strict):
+    """A spell an ally puts on the floor or casts around themselves, and how the replay finds its spot."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+
+    spell_id: int
+    name: str
+    class_name: str = Field(alias="class")
+    find: PlacedFind
+    # The buffs a player has for standing in it, or gets from it.
+    aura_ids: list[int] = Field(default_factory=list)
+    # Every size and time talents can give it, checked against the spell-reach file where the game data states them.
+    # No size for one that is only cast from a known place; no time for a spell that is over at once.
+    radii_yd: list[float] = Field(default_factory=list)
+    stands_s: list[float] = Field(default_factory=list)
+    # Casts of the same player that move it while it stands.
+    moved_by: list[int] = Field(default_factory=list)
+    source: str = Field(min_length=1)  # where the radius and the time come from
+    verified: bool = False
+
+    @model_validator(mode="after")
+    def _fits_how_it_is_found(self) -> PlacedSpellEntry:
+        if any(not 0 < r < ROOM_WIDE_YD for r in self.radii_yd):
+            raise ValueError(f"placed spell {self.spell_id}: a radius must be over 0 and under {ROOM_WIDE_YD} yd")
+        if self.find == "fit" and not (self.aura_ids and self.radii_yd and self.stands_s):
+            raise ValueError(f"placed spell {self.spell_id}: a fit needs aura_ids, radii_yd and stands_s")
+        if any(s <= 0 for s in self.stands_s):
+            raise ValueError(f"placed spell {self.spell_id}: a time must be over 0 s")
+        if self.find == "cast_from" and self.radii_yd:
+            raise ValueError(f"placed spell {self.spell_id}: a radius without a spot can't be drawn; leave it out")
+        if self.moved_by and not self.stands_s:
+            raise ValueError(f"placed spell {self.spell_id}: moved_by needs stands_s")
+        return self
+
+
 class ReplayUtility(_Strict):
     """
     The replay's own spell lists, beside the cooldown files. The records, the digest and no review's key read them,
@@ -529,15 +670,25 @@ class ReplayUtility(_Strict):
     grips: list[ReplayGrip] = Field(default_factory=list)
     announce: list[ReplayAnnounce] = Field(default_factory=list)
     control: list[ReplayControl] = Field(default_factory=list)
+    placed: list[PlacedSpellEntry] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _unique_spell_ids(self) -> ReplayUtility:
-        for section, entries in (("grips", self.grips), ("announce", self.announce), ("control", self.control)):
+        sections: list[tuple[str, Sequence[ReplayGrip | ReplayAnnounce | ReplayControl | PlacedSpellEntry]]] = [
+            ("grips", self.grips),
+            ("announce", self.announce),
+            ("control", self.control),
+            ("placed", self.placed),
+        ]
+        for section, entries in sections:
             seen: set[int] = set()
             for entry in entries:
                 if entry.spell_id in seen:
                     raise ValueError(f"duplicate spell_id {entry.spell_id} in replay utility {section}")
                 seen.add(entry.spell_id)
+        auras = [aura for entry in self.placed for aura in entry.aura_ids]
+        if len(auras) != len(set(auras)):
+            raise ValueError("replay utility placed: a buff can be of one spell only")
         return self
 
 
@@ -1163,8 +1314,8 @@ class MechanicReplay(_Strict):
 
     debuffs: list[ReplayDebuff] = []
     frontal: ReplayFrontal | None = None
-    enemy_buffs: list[ReplayEnemyBuff] = []
     soak: ReplaySoak | None = None
+    enemy_buffs: list[ReplayEnemyBuff] = []
 
     @model_validator(mode="after")
     def _unique_auras(self) -> MechanicReplay:
@@ -1873,6 +2024,54 @@ def parse_replay_utility(data: object, label: str = "replay utility list") -> Re
         raise ConfigurationError(f"Schema validation failed for {label}:\n{e}") from e
 
 
+def parse_spell_reach(data: object, utility: ReplayUtility, label: str = "spell reach") -> SpellReaches:
+    """
+    Validate the spell-reach file. It must hold every placed spell of ``utility``, whose listed sizes and times must be
+    the ones the game data and its talents give wherever the data states one.
+    """
+    try:
+        reaches = SpellReaches.model_validate(data)
+    except ValidationError as e:
+        raise ConfigurationError(f"Schema validation failed for {label}:\n{e}") from e
+    for entry in utility.placed:
+        reach = reaches.get(entry.spell_id)
+        if reach is None:
+            raise ConfigurationError(f"{label}: placed spell {entry.spell_id} ({entry.name}) is missing; regenerate it")
+        for what, listed in (("radius", entry.radii_yd), ("duration", [s * 1000 for s in entry.stands_s])):
+            given = reach_values(reach, what)  # type: ignore[arg-type]
+            if listed and given and sorted(listed) != given:
+                raise ConfigurationError(
+                    f"{label}: {entry.name} ({entry.spell_id}) lists {sorted(listed)} as its {what}, the game data "
+                    f"gives {given}"
+                )
+    return reaches
+
+
+def reach_values(
+    reach: SpellReach, what: ReachProperty, applies: Callable[[ReachModifier], bool | None] = lambda m: None
+) -> list[float]:
+    """
+    Every value ``what`` can have, ascending: the base with each modifier that ``applies``, and with and without each
+    that may (None), but never two that no one spec has. Flat changes come before percentages. Modifiers that can't be
+    valued are left out; empty without a base. Yards are rounded to a tenth.
+    """
+    base = reach.base(what)
+    if base is None:
+        return []
+    held = [(m, applies(m)) for m in reach.modifiers if m.of(what) and not m.proc]
+    ways: list[list[tuple[ReachModifier, ...]]] = [[(m,)] if a else [(m,), ()] for m, a in held if a is not False]
+    out = set()
+    for picked in itertools.product(*ways):
+        mods = [m for each in picked for m in each]
+        specs = [set(m.spec_ids) for m in mods if m.spec_ids]
+        if specs and not set.intersection(*specs):
+            continue  # nobody has both
+        value = base + sum(m.value or 0 for m in mods if "_flat_" in m.kind)
+        value *= math.prod(1 + (m.value or 0) / 100 for m in mods if m.kind.endswith("_pct"))
+        out.add(round(value, 0 if what == "duration" else 1))
+    return sorted(out)
+
+
 def parse_encounter(data: object, label: str = "encounter file") -> EncounterFile:
     try:
         return EncounterFile.model_validate(data)
@@ -1987,6 +2186,14 @@ def load_replay_utility(path: Path | None = None) -> ReplayUtility:
     return _cached_load(
         ("replay_utility", path.resolve()), path, lambda: parse_replay_utility(_read_yaml(path), str(path))
     )
+
+
+def load_spell_reach(path: Path | None = None, utility: ReplayUtility | None = None) -> SpellReaches:
+    """The spell-reach file, checked against ``utility`` (each the shipped file unless given)."""
+    path = Path(path) if path else DEFAULT_SPELL_REACH_PATH
+    lists = utility or load_replay_utility()
+    key = ("spell_reach", path.resolve(), replay_utility_hash(lists))
+    return _cached_load(key, path, lambda: parse_spell_reach(_read_yaml(path), lists, str(path)))
 
 
 def load_encounter_file(path: Path) -> EncounterFile:
@@ -2104,6 +2311,11 @@ def friendly_damage_hash(registry: FriendlyDamageRegistry) -> str:
 def replay_utility_hash(utility: ReplayUtility) -> str:
     """For the replay's ETag only; no records or findings key holds it."""
     return _content_hash(utility)
+
+
+def spell_reach_hash(reaches: SpellReaches) -> str:
+    """For the replay's ETag only; no records or findings key holds it."""
+    return _content_hash(reaches)
 
 
 def fetch_filter_inputs(

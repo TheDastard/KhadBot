@@ -6689,6 +6689,227 @@
         "title": "Place",
         "type": "object"
       },
+      "PlacedSpell": {
+        "description": "One cast of a spell the raid put on the floor or cast around themselves.",
+        "properties": {
+          "ability_id": {
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "by": {
+            "description": "Actor ID of the player who cast it",
+            "title": "By",
+            "type": "integer"
+          },
+          "end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was gone, ms from fight start: when its buffs dropped together, else its normal time after the cast. The shortest it can have been when talents change that time and nothing says which it was (`length_ms` null). Null for a spell that is over at once",
+            "title": "End Ms"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the cast",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "length_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long it normally stands, for a countdown. Null when not settled, and for a spell over at once",
+            "title": "Length Ms"
+          },
+          "place": {
+            "description": "`known`: `spots` says where it was the whole time; `part`: only some of the time, as when its caster moved it; `unknown`: who cast it and when is all the log shows, so draw nothing; `wide`: over at once and covers most of a room, so its place says nothing",
+            "enum": [
+              "known",
+              "part",
+              "unknown",
+              "wide"
+            ],
+            "title": "Place",
+            "type": "string"
+          },
+          "radius_yd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ring to draw. Null when there is none: no spot, a size that isn't settled (`sizes_yd`), or a spell that covers most of a room",
+            "title": "Radius Yd"
+          },
+          "range_yd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How far it can be cast, before another player's buffs. Null on or around the caster, and when not settled",
+            "title": "Range Yd"
+          },
+          "reached": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Actor IDs of the players who had this spell's buff at some moment, ascending. Null when the pull was stored without the buff, or can't tie anyone to this one of two standing at once. Someone who can't be tied to one of the two is in neither",
+            "title": "Reached"
+          },
+          "sizes_yd": {
+            "description": "Every radius it can have had, largest first: one when settled. Empty when not known, and for a spell that covers most of a room",
+            "items": {
+              "type": "number"
+            },
+            "title": "Sizes Yd",
+            "type": "array"
+          },
+          "spots": {
+            "description": "The places it is known to have stood, in order",
+            "items": {
+              "$ref": "#/components/schemas/PlacedSpot"
+            },
+            "title": "Spots",
+            "type": "array"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "talents_known": {
+            "description": "Whether the pull was loaded with the caster's talents. Without them the sizes and times come from their spec at most, so more is left open",
+            "title": "Talents Known",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms",
+          "ability_id",
+          "by",
+          "end_ms",
+          "length_ms",
+          "radius_yd",
+          "sizes_yd",
+          "range_yd",
+          "talents_known",
+          "place",
+          "spots",
+          "reached"
+        ],
+        "title": "PlacedSpell",
+        "type": "object"
+      },
+      "PlacedSpot": {
+        "description": "A known place a spell stood, and how it is known.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Spot"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "good",
+                  "loose"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a `fitted` spot: `loose` when the ring misjudges some players (`misfit_pct`) or could have another size. Its place is sure to within `spread_yd` either way",
+            "title": "Fit"
+          },
+          "found": {
+            "description": "`fitted`: worked out from who had its buff; `caster`: centred on the caster",
+            "enum": [
+              "fitted",
+              "caster"
+            ],
+            "title": "Found",
+            "type": "string"
+          },
+          "from_ms": {
+            "description": "When it was put there, ms from fight start: the cast, or the cast that moved it",
+            "title": "From Ms",
+            "type": "integer"
+          },
+          "misfit_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of the samples a `fitted` ring puts on the wrong side",
+            "title": "Misfit Pct"
+          },
+          "spread_yd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How far from `at` the centre of a `fitted` ring can be, at any size it can have, and match the players almost as well: 5 at most",
+            "title": "Spread Yd"
+          },
+          "to_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was gone or moved on, ms from fight start; null for a spell that is over at once",
+            "title": "To Ms"
+          }
+        },
+        "required": [
+          "from_ms",
+          "to_ms",
+          "at",
+          "found",
+          "fit",
+          "misfit_pct",
+          "spread_yd"
+        ],
+        "title": "PlacedSpot",
+        "type": "object"
+      },
       "Player": {
         "description": "A player actor of the report. Records name players by ``name``; deaths also carry ``actor_id`` (``id``).",
         "properties": {
@@ -8413,6 +8634,14 @@
             "title": "Merges",
             "type": "array"
           },
+          "placed": {
+            "description": "Spells the raid put on the floor or cast around themselves, in log order: where each was and who it reached",
+            "items": {
+              "$ref": "#/components/schemas/PlacedSpell"
+            },
+            "title": "Placed",
+            "type": "array"
+          },
           "pull_key": {
             "title": "Pull Key",
             "type": "string"
@@ -8487,7 +8716,8 @@
           "lethal",
           "stack_bursts",
           "mechanics",
-          "bursts"
+          "bursts",
+          "placed"
         ],
         "title": "PullScene",
         "type": "object"
@@ -10954,7 +11184,8 @@
               "shields",
               "lethal",
               "stack_bursts",
-              "bursts"
+              "bursts",
+              "placed"
             ],
             "title": "Section",
             "type": "string"

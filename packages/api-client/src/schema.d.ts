@@ -4314,6 +4314,113 @@ export interface components {
             y: number;
         };
         /**
+         * PlacedSpell
+         * @description One cast of a spell the raid put on the floor or cast around themselves.
+         */
+        PlacedSpell: {
+            /** Ability Id */
+            ability_id: number;
+            /**
+             * By
+             * @description Actor ID of the player who cast it
+             */
+            by: number;
+            /**
+             * End Ms
+             * @description When it was gone, ms from fight start: when its buffs dropped together, else its normal time after the cast. The shortest it can have been when talents change that time and nothing says which it was (`length_ms` null). Null for a spell that is over at once
+             */
+            end_ms: number | null;
+            /**
+             * Event Ref
+             * @description Evidence ref of the cast
+             */
+            event_ref: string;
+            /**
+             * Length Ms
+             * @description How long it normally stands, for a countdown. Null when not settled, and for a spell over at once
+             */
+            length_ms: number | null;
+            /**
+             * Place
+             * @description `known`: `spots` says where it was the whole time; `part`: only some of the time, as when its caster moved it; `unknown`: who cast it and when is all the log shows, so draw nothing; `wide`: over at once and covers most of a room, so its place says nothing
+             * @enum {string}
+             */
+            place: "known" | "part" | "unknown" | "wide";
+            /**
+             * Radius Yd
+             * @description The ring to draw. Null when there is none: no spot, a size that isn't settled (`sizes_yd`), or a spell that covers most of a room
+             */
+            radius_yd: number | null;
+            /**
+             * Range Yd
+             * @description How far it can be cast, before another player's buffs. Null on or around the caster, and when not settled
+             */
+            range_yd: number | null;
+            /**
+             * Reached
+             * @description Actor IDs of the players who had this spell's buff at some moment, ascending. Null when the pull was stored without the buff, or can't tie anyone to this one of two standing at once. Someone who can't be tied to one of the two is in neither
+             */
+            reached: number[] | null;
+            /**
+             * Sizes Yd
+             * @description Every radius it can have had, largest first: one when settled. Empty when not known, and for a spell that covers most of a room
+             */
+            sizes_yd: number[];
+            /**
+             * Spots
+             * @description The places it is known to have stood, in order
+             */
+            spots: components["schemas"]["PlacedSpot"][];
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+            /**
+             * Talents Known
+             * @description Whether the pull was loaded with the caster's talents. Without them the sizes and times come from their spec at most, so more is left open
+             */
+            talents_known: boolean;
+        };
+        /**
+         * PlacedSpot
+         * @description A known place a spell stood, and how it is known.
+         */
+        PlacedSpot: {
+            at: components["schemas"]["Spot"];
+            /**
+             * Fit
+             * @description For a `fitted` spot: `loose` when the ring misjudges some players (`misfit_pct`) or could have another size. Its place is sure to within `spread_yd` either way
+             */
+            fit: ("good" | "loose") | null;
+            /**
+             * Found
+             * @description `fitted`: worked out from who had its buff; `caster`: centred on the caster
+             * @enum {string}
+             */
+            found: "fitted" | "caster";
+            /**
+             * From Ms
+             * @description When it was put there, ms from fight start: the cast, or the cast that moved it
+             */
+            from_ms: number;
+            /**
+             * Misfit Pct
+             * @description Share of the samples a `fitted` ring puts on the wrong side
+             */
+            misfit_pct: number | null;
+            /**
+             * Spread Yd
+             * @description How far from `at` the centre of a `fitted` ring can be, at any size it can have, and match the players almost as well: 5 at most
+             */
+            spread_yd: number | null;
+            /**
+             * To Ms
+             * @description When it was gone or moved on, ms from fight start; null for a spell that is over at once
+             */
+            to_ms: number | null;
+        };
+        /**
          * Player
          * @description A player actor of the report. Records name players by ``name``; deaths also carry ``actor_id`` (``id``).
          */
@@ -5105,6 +5212,11 @@ export interface components {
              * @description Each wave of a debuff two players clear by meeting with counts that add up to a set total
              */
             merges: components["schemas"]["SceneMergeSet"][];
+            /**
+             * Placed
+             * @description Spells the raid put on the floor or cast around themselves, in log order: where each was and who it reached
+             */
+            placed: components["schemas"]["PlacedSpell"][];
             /** Pull Key */
             pull_key: string;
             /**
@@ -6309,7 +6421,7 @@ export interface components {
              * @description The section's field name
              * @enum {string}
              */
-            section: "casts" | "aims" | "grips" | "dispels" | "utility" | "control" | "enemy_control" | "soaks" | "merges" | "vulnerable" | "kicks" | "drops" | "holds" | "shields" | "lethal" | "stack_bursts" | "bursts";
+            section: "casts" | "aims" | "grips" | "dispels" | "utility" | "control" | "enemy_control" | "soaks" | "merges" | "vulnerable" | "kicks" | "drops" | "holds" | "shields" | "lethal" | "stack_bursts" | "bursts" | "placed";
         };
         /**
          * SceneGrip

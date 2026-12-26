@@ -235,6 +235,28 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   casts.
 - **A debuff applied with several stacks reads as 1** until its next stack row: `applydebuff` carries no count,
   so the replay's frames and `lethal` show too few until it changes.
+- **Talent data for every pull, then delete the talent guessing.** The next task once the replay visuals land.
+  - Load `CombatantInfo` for the pulls stored without it ([report-data.md](wcl/report-data.md)): all 480 as of
+    2026-12-26. About 1 WarcraftLogs point a pull, so ask first. It changes `builds_hash`, so saved reviews of those
+    pulls go stale and cost money to redo. Then check that each `placed` spell has one size and time.
+  - Delete `encounter/scene/talent_guess.py` whole: `specs_from_casts` with its call in `reach.py`'s `specs_of`, and
+    `sizes_that_fit` with its call in `ring_fit.py`.
+  - In `ring_fit.py`, give `RingAsk` one `radius` in place of `radii` and `size_group`, and drop `RingFit.radii`, the loop
+    over sizes in `fit_rings` and the size groups in `placed.py`'s `_rings`. A spell with several sizes is then not fitted.
+  - Delete `spec_spells`: `SpecSpells` and its field in `config_files.py`, `build_spec_spells` in
+    `scripts/data/build_cooldown_builds.py`, and the block in `spell_reach.yaml`.
+  - Delete the several `radii_yd` and `stands_s` of `replay_utility.yaml`, with the check against them in
+    `parse_spell_reach`: the reach file has the base value and its talents.
+  - Their tests: `test_the_casters_own_casts_tell_their_spec`, `test_a_builds_spec_goes_before_what_was_cast` and
+    `test_a_spot_whose_size_alone_is_open_has_no_ring_to_draw` (`test_placed.py`), the four about sizes in
+    `test_ring_fit.py`, and `test_reach_file_says_which_spells_tell_a_spec`.
+  - Their docs: the `talent_guess.py` paragraph and list in
+    [replay-placed.md](encounter/replay-placed.md#size-time-and-range), and `spec_spells` in
+    [cooldown-registries.md](encounter/cooldown-registries.md#spell-reach).
+  - Keep: a build's talents, a spec that rules a talent out, and leaving a size or time open for a player without a build.
+- **Spatial Paradox isn't counted in a spell's reach** (406732, another player's Evoker buff). It doubles the cast range
+  of spells and the radius of Stampeding Roar (106898, 77764), so a 15 yd ring is too small while it is up. The stored
+  pulls have 33 casts of it. `encounter/scene/reach.py` reads only the caster's own talents.
 - **Replay gaps** (`apps/web/src/components/replay/`): enemy casts are drawn only for failures on cast rows, since the
   timeline carries no list of every enemy cast; the floor's image loads without CORS, so a canvas with art can't be
   read back by tests; the raid frames show encounter debuffs only (WEB-66): revisit whether a player's own auras

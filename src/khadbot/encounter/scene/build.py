@@ -47,6 +47,7 @@ from khadbot.encounter.scene.lethal import LETHAL_VERSION, SceneLethal, build_le
 from khadbot.encounter.scene.mechanics import MECHANICS_VERSION, build_mechanics
 from khadbot.encounter.scene.merges import MERGES_VERSION, SceneMergeSet, build_merges
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Unit, UnplacedUnit
+from khadbot.encounter.scene.placed import PLACED_VERSION, PlacedSpell, build_placed
 from khadbot.encounter.scene.shields import SHIELDS_VERSION, SceneShield, build_shields
 from khadbot.encounter.scene.soaks import SOAKS_VERSION, SceneSoak, build_soaks
 from khadbot.encounter.scene.stack_bursts import STACK_BURSTS_VERSION, SceneStackBurst, build_stack_bursts
@@ -72,6 +73,7 @@ _VERSIONS = {
     "stack_bursts": STACK_BURSTS_VERSION,
     "mechanics": MECHANICS_VERSION,
     "bursts": BURSTS_VERSION,
+    "placed": PLACED_VERSION,
 }
 
 
@@ -125,6 +127,10 @@ class PullScene(BaseModel):
     bursts: list[SceneBurst] = Field(
         description="Enemy spells that hit most of the living raid at once, in log order. Damage over time is one burst"
     )
+    placed: list[PlacedSpell] = Field(
+        description="Spells the raid put on the floor or cast around themselves, in log order: where each was and who "
+        "it reached"
+    )
 
 
 def scene_versions() -> dict[str, int]:
@@ -171,10 +177,11 @@ def build_scene(src: SceneSource) -> PullScene:
     stack_rows, stack_gaps = build_stack_bursts(src)
     view, view_gaps = build_mechanics(src)
     burst_rows, burst_gaps = build_bursts(src)
+    placed_rows, placed_gaps = build_placed(src)
     gaps = [*cast_gaps, *aim_gaps, *grip_gaps, *dispel_gaps, *utility_gaps, *control_gaps, *held_gaps]
     gaps += [*soak_gaps, *merge_gaps]
     gaps += [*vulnerable_gaps, *kick_gaps, *drop_gaps, *hold_gaps, *shield_gaps, *lethal_gaps, *stack_gaps]
-    gaps += [*view_gaps, *burst_gaps]
+    gaps += [*view_gaps, *burst_gaps, *placed_gaps]
     return PullScene(
         pull_key=src.pull.pull_key,
         unplaced_units=_unplaced(
@@ -203,4 +210,5 @@ def build_scene(src: SceneSource) -> PullScene:
         stack_bursts=stack_rows,
         mechanics=view,
         bursts=burst_rows,
+        placed=placed_rows,
     )

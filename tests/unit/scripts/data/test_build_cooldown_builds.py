@@ -2,14 +2,15 @@
 tests/unit/scripts/data/test_build_cooldown_builds.py
 
 The cooldown-builds generator over small SimC tables: base values, the talents that teach a spell or replace it,
-baseline specs, modifiers from a cast variant, sorted output that the loader reads back, and the header. No
-network.
+baseline specs, modifiers from a cast variant, how far spells reach and what changes it, sorted output that the loader
+reads back, and the headers. No network.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 from helpers.scripts import load_script
 from helpers.simc.tables import (
@@ -24,7 +25,17 @@ from helpers.simc.tables import (
     write_tables,
 )
 
-from khadbot.encounter.config_files import load_cooldown_builds, load_cooldown_specs, parse_cooldowns
+from khadbot.encounter.config_files import (
+    ReplayUtility,
+    load_cooldown_builds,
+    load_cooldown_specs,
+    load_spell_reach,
+    parse_cooldowns,
+    parse_replay_utility,
+    parse_spell_reach,
+    reach_values,
+)
+from khadbot.errors import ConfigurationError
 from khadbot.simc import codes
 from khadbot.simc.client_data import load_client_data
 
@@ -175,3 +186,89 @@ def test_specs_file_lists_who_can_have_each_raid_and_external_defensive(tmp_path
     out = tmp_path / "cooldown_specs.yaml"
     out.write_text(script.specs_header(COMMIT, data.build) + yaml.safe_dump(file, sort_keys=False), encoding="utf-8")
     assert load_cooldown_specs(out, defensive).by_spell()[SHORTER] == [73]
+
+
+# ---------------------------------------------------------------------------
+# Reach
+# ---------------------------------------------------------------------------
+
+LINK, FIRST, SECOND, LEAP = 900011, 900012, 900013, 900014
+
+
+def _utility(**more) -> ReplayUtility:
+    link = {"spell_id": LINK, "name": "Link", "class": "Shaman", "find": "caster", "source": "made up"}
+    link |= {"radii_yd": [13.2, 11.5, 10], "stands_s": [8, 6], **more}
+    return parse_replay_utility({"placed": [link], "grips": [{"spell_id": LEAP, "name": "Leap", "moves": "ally"}]})
+
+
+def _reach(root: Path) -> dict:
+    root = _tables(root)  # rewritten below
+    flags = (8, 0, 0, 0)
+
+    def talent(effect: int, spell: int, aura: int, what: int, base: float) -> str:
+        return effect_row(effect, spell, effect, codes.E_APPLY_AURA, aura, base=base, misc=what, class_flags=flags)
+
+    spells = [
+        spell_row("Link", LINK, duration=6000, range_yd=40, family=11, class_flags=flags, class_mask="0x40"),
+        spell_row("First", FIRST, family=11),
+        spell_row("Second", SECOND, family=11),
+        spell_row("Leap", LEAP, range_yd=30, class_mask="0x40"),
+        spell_row("Wall", WALL, duration=8000, class_mask="0x1"),
+    ]
+    effects = [
+        effect_row(1, LINK, 0, codes.E_APPLY_AURA, codes.A_DUMMY, radius=(10, 10)),
+        talent(2, FIRST, codes.A_ADD_PCT_MODIFIER, codes.P_RADIUS, 15),
+        talent(3, SECOND, codes.A_ADD_PCT_MODIFIER, codes.P_RADIUS, 15),
+        talent(4, SECOND, codes.A_ADD_FLAT_MODIFIER, codes.P_DURATION, 2000),
+    ]
+    (root / "sc_spell_data.inc").write_text(spell_data(spells, effects))
+    (root / "trait_data.inc").write_text(
+        traits(
+            [
+                trait_row(7, LINK, node_entry=1),
+                trait_row(7, FIRST, node_entry=2),
+                trait_row(7, SECOND, 264, node_entry=3),
+                trait_row(7, LEAP, 262, node_entry=4),
+            ]
+        )
+    )
+    (root / "class_spells.inc").write_text(class_spells([]))
+    (root / "item_set_bonus.inc").write_text(set_bonuses([]))
+    return script.build_reach(load_client_data(root), _utility(), _registries()[0], COMMIT)
+
+
+def test_reach_file_has_each_size_and_time_talents_give(tmp_path: Path) -> None:
+    file = _reach(tmp_path / "simc")
+    # The replay's own spells and the raid and external defensives, but no personal one.
+    assert [s["spell_id"] for s in file["spells"]] == [WALL, LINK, LEAP]
+    link = parse_spell_reach(file, _utility()).get(LINK)
+    assert link is not None
+    assert (link.range_yd, link.duration_ms, link.radius_yd, link.area_spell_id) == (40, 6000, 10, LINK)
+    assert [(m.node_entry, m.kind, m.value) for m in link.modifiers] == [
+        (2, "radius_pct", 15),
+        (3, "duration_flat_ms", 2000),
+        (3, "radius_pct", 15),
+    ]
+    assert reach_values(link, "radius") == [10, 11.5, 13.2]
+    assert reach_values(link, "duration") == [6000, 8000]
+
+
+def test_reach_file_says_which_spells_tell_a_spec(tmp_path: Path) -> None:
+    # Only for the class whose placed spell a spec's talent changes.
+    assert _reach(tmp_path / "simc")["spec_spells"] == [
+        {"class": "Shaman", "spec_ids": [262], "spell_ids": [LEAP]},
+        {"class": "Shaman", "spec_ids": [264], "spell_ids": [SECOND]},
+    ]
+
+
+def test_reach_file_loads_back_and_must_match_the_replays_list(tmp_path: Path) -> None:
+    file = _reach(tmp_path / "simc")
+    out = tmp_path / "spell_reach.yaml"
+    out.write_text(script.reach_header(COMMIT, "12.1.7.71401") + yaml.safe_dump(file, sort_keys=False))
+    assert [s.spell_id for s in load_spell_reach(out, _utility()).spells] == [WALL, LINK, LEAP]
+    with pytest.raises(ConfigurationError, match="as its radius"):
+        parse_spell_reach(file, _utility(radii_yd=[10]))
+    with pytest.raises(ConfigurationError, match="as its duration"):
+        parse_spell_reach(file, _utility(stands_s=[6]))
+    with pytest.raises(ConfigurationError, match="is missing; regenerate it"):
+        parse_spell_reach({**file, "spells": []}, _utility())

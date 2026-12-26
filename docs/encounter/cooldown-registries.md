@@ -8,6 +8,7 @@ are in `src/khadbot/encounter/config_files.py`.
 | `config/registries/defensive_cooldowns.yaml`, `offensive_cooldowns.yaml`, `utility_cooldowns.yaml` | A person, from the review files of `scripts/data/build_registries.py` | Which spells are cooldowns, their target, base cooldown and duration; each file's header gives its rules |
 | `config/registries/cooldown_builds.yaml` | `scripts/data/build_cooldown_builds.py`; never edited | For every spell in the three cooldown files: base cooldown and charges, who has it, and every talent, set bonus and class or spec spell that changes it |
 | `config/registries/cooldown_specs.yaml` | The same script and data; never edited | For every raid and external defensive, the specs that can have it |
+| `config/registries/spell_reach.yaml` | The same script and data; never edited | For the replay's spells and every raid and external defensive: radius, range and duration, and every talent, set bonus and class or spec spell that changes them |
 
 Both scripts read SimulationCraft's generated client tables, pinned to a SimC commit (DATA-2, DATA-11 in
 [game-data.md](../decisions/game-data.md)); `src/khadbot/simc/fetch.py` downloads them into
@@ -108,13 +109,6 @@ rank, since the data gives one value whatever the rank.
 At commit `920d7abf`: 173 spells, 704 modifiers, 181 static and 523 proc (495 by description); 44 spells have no
 proc modifier.
 
-## Open questions
-
-- A ranked talent's value at each rank: SimC's tables give one value and its class modules scale it case by case.
-- `A_MOD_RECHARGE_TIME_CATEGORY_MASK` and its percent form pick spells by category type mask; how is not read, so
-  they are not matched (one player source uses it: Swift Justice).
-- `hasted` reads haste auras only; SimC's spell attributes have no hasted-cooldown flag.
-
 ## Cooldown specs
 
 The dashboard's timeline reads `cooldown_specs.yaml` to tell which cooldown casts are healers' when a pull has no
@@ -124,3 +118,28 @@ leaves reviews current.
 `spec_ids` lists the specs that have the spell or can take a talent for it: `[]` is every spec of the class, `null`
 means the data doesn't say. Personal cooldowns are left out. The client data gives Celestial Conduit's logged ID to
 Mistweavers alone, but logs show Windwalkers casting it too.
+
+## Spell reach
+
+The replay reads `spell_reach.yaml` for how big a placed spell was and how long it stood
+([replay-placed.md](replay-placed.md#size-time-and-range)). Only the scene's ETag hashes it, so regenerating it leaves
+reviews current. `load_spell_reach` fails when a `placed` entry of `replay_utility.yaml` is missing from it, or lists
+other sizes (`radii_yd`) or times (`stands_s`) than the data and its talents give.
+
+- `range_yd`, `duration_ms` and `radius_yd` are the base values, null when the data has none. A radius is the larger of
+  the client's two, from the spell the description reads it from (`area_spell_id`), else the spell itself, else one it
+  triggers; null when those state several.
+- `modifiers` have the format above, with the kinds `radius_flat_yd`, `radius_pct`, `range_*`, and `duration_flat_ms`,
+  `duration_pct`: spell modifiers on `P_RADIUS`, `P_RANGE` and `P_DURATION`. The radius ones are those that touch
+  `area_spell_id`. `*_other` has no value: a modifier of 0, which the client fills in elsewhere, or a scripted source
+  with a sentence that names the spell and the property.
+- Flat changes apply before percentages. Two talents that no one spec can have are never combined.
+- `spec_spells` lists the spells only some specs of a class have, for the classes with a placed spell that a spec's
+  talent changes.
+
+## Open questions
+
+- A ranked talent's value at each rank: SimC's tables give one value and its class modules scale it case by case.
+- `A_MOD_RECHARGE_TIME_CATEGORY_MASK` and its percent form pick spells by category type mask; how is not read, so
+  they are not matched (one player source uses it: Swift Justice).
+- `hasted` reads haste auras only; SimC's spell attributes have no hasted-cooldown flag.

@@ -45,11 +45,11 @@ to draw and which cast is a frontal. Only the replay reads it. The models are in
 | `frontal.aim` | What tells its direction: `facing`, `cast_target`, `melee_target` or `marked_by: <debuff ID>`. Without one the replay gives it none |
 | `frontal.turns` | `locks` (fixed when the cast starts) or `follows` (turns with its target until the finish). Left out while nobody has measured it |
 | `frontal.cone` | `angle_deg` and `range_yd`. Without it only the aim line is drawn |
-| `enemy_buffs[]` | A buff on an enemy to show: `ability_id`, `kind` (`shield`, `enrage` or `immunity`) and an optional `label` |
 | `soak.ability_id` | The row each soaker gets: the hit, or with `taken_as: debuff` the debuff an orb leaves on them |
 | `soak.shared` | One landing hits everyone in it. Always so with a `soak_count_lt` rule; otherwise each row is one player's own orb |
 | `soak.missed` | The mechanic whose raid-wide hit follows each orb or landing nobody soaked |
 | `soak.max_players` | The most players one shared landing should hit |
+| `enemy_buffs[]` | A buff on an enemy to show: `ability_id`, `kind` (`shield`, `enrage` or `immunity`) and an optional `label` |
 
 - **`max_players` is only for a landing that hits each extra player in full, and only when landings can be told apart.**
   Leave it out when orbs can land together, since two orbs taken in one moment look like one taken twice. A soak the raid

@@ -14,6 +14,7 @@ How encounter mode turns a WarcraftLogs report into records, a digest and verifi
 | [mechanic-lists.md](mechanic-lists.md) | Which of a pull's failures stand out, which are only counted, and what a list must keep |
 | [damage-taken.md](damage-taken.md) | What each raid cooldown met: covered windows, casts between them, big hits no window covers, damage against healing |
 | [burns-and-tanks.md](burns-and-tanks.md) | How long sets of adds lived, who held each boss, and which stacks rules swap tanks |
+| [replay-placed.md](replay-placed.md) | Totems, zones and raid-wide spells in the replay: where each stood, how a ring is fitted, sizes and times from talents, who it reached |
 | [replay-scene.md](replay-scene.md) | What the replay draws beside positions: casts, kicks, grips, dispels, utility, crowd control, soaks, merges, hits on vulnerable players, drops, holds, shields, lethal stacks and the encounter file's facts |
 | [failure-rules.md](failure-rules.md) | Failure rules and blame: when a mechanic's row is a failure and who is charged |
 | [analyst.md](analyst.md) | What refs resolve to, query tool shapes, verify rules, step accounting, the eval harness, findings caching and synthesis |

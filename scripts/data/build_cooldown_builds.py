@@ -4,7 +4,9 @@ scripts/data/build_cooldown_builds.py
 Generate config/registries/cooldown_builds.yaml from SimulationCraft's client data: for every spell in the three
 cooldown files, its base cooldown and charges, the talents that teach it, the specs that have it without one, and
 every talent, set bonus and class or spec spell that changes its cooldown or charges. Beside it, from the same data,
-config/registries/cooldown_specs.yaml: the specs that can have each raid and external defensive.
+config/registries/cooldown_specs.yaml: the specs that can have each raid and external defensive; and
+config/registries/spell_reach.yaml: the radius, range and duration of the replay's spells and of those defensives, and
+what changes them.
 
     uv run python scripts/data/build_cooldown_builds.py --fetch 920d7abf0b8f3ad9374e6cdcf6dcee674df866f0
     uv run python scripts/data/build_cooldown_builds.py --simc-dir path/to/simc/<commit>
@@ -32,17 +34,28 @@ from khadbot.encounter.config_files import (
     DEFAULT_COOLDOWN_SPECS_PATH,
     DEFAULT_DEFENSIVE_COOLDOWNS_PATH,
     DEFAULT_OFFENSIVE_COOLDOWNS_PATH,
+    DEFAULT_SPELL_REACH_PATH,
     DEFAULT_UTILITY_COOLDOWNS_PATH,
     CooldownCategory,
     CooldownRegistry,
+    ReplayUtility,
     load_cooldowns,
+    load_replay_utility,
     parse_cooldown_builds,
     parse_cooldown_specs,
+    parse_spell_reach,
 )
 from khadbot.simc import codes
 from khadbot.simc.client_data import CLASS_NAMES, ClientData, load_client_data
 from khadbot.simc.fetch import ENUM_HEADER, fetch_tables
-from khadbot.simc.modifiers import Modifier, cooldown_hasted, cooldown_modifiers, spell_class
+from khadbot.simc.modifiers import (
+    Modifier,
+    area_spell,
+    cooldown_hasted,
+    cooldown_modifiers,
+    reach_modifiers,
+    spell_class,
+)
 
 _COMMIT = re.compile(r"^[0-9a-f]{40}$")
 _CLASS_IDS = {name: class_id for class_id, name in CLASS_NAMES.items()}
@@ -162,6 +175,77 @@ def build_specs(data: ClientData, defensive: CooldownRegistry, commit: str) -> d
     return {"simc_commit": commit, "wow_build": data.build, "spells": rows}
 
 
+def build_reach_entry(data: ClientData, spell_id: int, name: str, class_name: str | None) -> dict[str, Any]:
+    """One spell's reach row. Its base values are None when it has none or is missing from the data."""
+    spell = data.spells.get(spell_id)
+    class_id = _CLASS_IDS.get(class_name or "") or spell_class(data, spell_id)
+    area = area_spell(data, spell_id)
+    base = {
+        "range": spell.range_yd if spell and spell.range_yd > 0 else None,
+        "duration": spell.duration_ms if spell and spell.duration_ms > 0 else None,
+        "radius": area[1] if area else None,
+    }
+    rows: dict[str, dict[str, Any]] = {}
+    for m in reach_modifiers(data, spell_id, area[0] if area else None, class_id) if class_id else ():
+        if base[m.touch.kind.split("_")[0]] is not None:  # nothing to change otherwise
+            row = _modifier_row(data, m)
+            rows.setdefault(str(row), row)
+    return {
+        "spell_id": spell_id,
+        "name": name,
+        "class": class_name or CLASS_NAMES.get(class_id or 0, "Unknown"),
+        "range_yd": _number(base["range"]) if base["range"] is not None else None,
+        "duration_ms": int(base["duration"]) if base["duration"] is not None else None,
+        "radius_yd": _number(base["radius"]) if base["radius"] is not None else None,
+        "area_spell_id": area[0] if area else None,
+        "modifiers": sorted(rows.values(), key=_sort_key),
+    }
+
+
+def build_spec_spells(data: ClientData, classes: set[str]) -> list[dict[str, Any]]:
+    """The spells only some specs of each class have, grouped by those specs."""
+    groups: dict[tuple[str, tuple[int, ...]], list[int]] = {}
+    for spell_id, (class_id, specs) in sorted(data.player_spells.items()):
+        if specs and CLASS_NAMES[class_id] in classes:
+            groups.setdefault((CLASS_NAMES[class_id], tuple(sorted(specs))), []).append(spell_id)
+    return [
+        {"class": name, "spec_ids": list(specs), "spell_ids": spells}
+        for (name, specs), spells in sorted(groups.items())
+    ]
+
+
+def build_reach(data: ClientData, utility: ReplayUtility, defensive: CooldownRegistry, commit: str) -> dict[str, Any]:
+    """
+    The reach file's data: the replay's placed spells, grips and announced spells, and the raid and external
+    defensives, sorted by ID. ``spec_spells`` covers the classes with a placed spell that some of their specs change.
+    """
+    listed: dict[int, tuple[str, str | None]] = {}
+    for entry in (*utility.placed, *(c for c in defensive.cooldowns if c.target != "personal")):
+        listed.setdefault(entry.spell_id, (entry.name, entry.class_name))
+    for other in (*utility.grips, *utility.announce):
+        listed.setdefault(other.spell_id, (other.name, None))
+    spells = [build_reach_entry(data, spell_id, *names) for spell_id, names in sorted(listed.items())]
+    placed = {e.spell_id for e in utility.placed}
+    by_spec = {s["class"] for s in spells if s["spell_id"] in placed and any(m.get("spec_ids") for m in s["modifiers"])}
+    return {
+        "simc_commit": commit,
+        "wow_build": data.build,
+        "spells": spells,
+        "spec_spells": build_spec_spells(data, by_spec),
+    }
+
+
+def reach_header(commit: str, build: str) -> str:
+    return (
+        "# Generated by scripts/data/build_cooldown_builds.py; do not edit. Regenerate:\n"
+        f"#   uv run python scripts/data/build_cooldown_builds.py --fetch {commit}\n"
+        f"# From SimC commit {commit} (WoW build {build}).\n"
+        "# How far the replay's spells and the raid and external defensives reach, how long they last, and what changes\n"
+        "# that. Only the replay's ETag hashes it. Format: docs/encounter/cooldown-registries.md. Values are before\n"
+        "# modifiers and unverified in game; a modifier with proc: true can't be valued exactly.\n"
+    )
+
+
 def specs_header(commit: str, build: str) -> str:
     return (
         "# Generated by scripts/data/build_cooldown_builds.py; do not edit. Regenerate:\n"
@@ -207,6 +291,7 @@ def main() -> None:
     parser.add_argument("--utility", type=Path, default=DEFAULT_UTILITY_COOLDOWNS_PATH)
     parser.add_argument("--out", type=Path, default=DEFAULT_COOLDOWN_BUILDS_PATH)
     parser.add_argument("--specs-out", type=Path, default=DEFAULT_COOLDOWN_SPECS_PATH)
+    parser.add_argument("--reach-out", type=Path, default=DEFAULT_SPELL_REACH_PATH)
     args = parser.parse_args()
     load_dotenv()
 
@@ -231,14 +316,18 @@ def main() -> None:
     parse_cooldown_builds(file, registries)  # what the loader will read back
     specs = build_specs(data, registries[0], commit)
     parse_cooldown_specs(specs, registries[0])
-    for out, head, content in (
-        (args.out, header(commit, data.build), file),
-        (args.specs_out, specs_header(commit, data.build), specs),
+    utility = load_replay_utility()
+    reach = build_reach(data, utility, registries[0], commit)
+    parse_spell_reach(reach, utility)
+    for out, head, content, flow in (
+        (args.out, header(commit, data.build), file, False),
+        (args.specs_out, specs_header(commit, data.build), specs, False),
+        (args.reach_out, reach_header(commit, data.build), reach, None),  # None: a row's modifiers one to a line
     ):
-        text = head + yaml.safe_dump(content, sort_keys=False, allow_unicode=True, width=120)
+        text = head + yaml.safe_dump(content, sort_keys=False, allow_unicode=True, width=120, default_flow_style=flow)
         out.write_text(text, encoding="utf-8")
     print(summary(file))
-    print(f"wrote {args.out} and {args.specs_out}")
+    print(f"wrote {args.out}, {args.specs_out} and {args.reach_out}")
 
 
 if __name__ == "__main__":

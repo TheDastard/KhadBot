@@ -71,6 +71,8 @@ tags:
           - src/khadbot/api/scene.py
           - tests/unit/encounter/scene/**
           - tests/unit/api/test_scene_route.py
+          - scripts/data/measure_placed.py
+          - tests/unit/scripts/data/test_measure_placed.py
           - scripts/data/measure_aims.py
           - tests/unit/scripts/data/test_measure_aims.py
       digest:

@@ -183,6 +183,28 @@ def test_every_recorded_dispel_of_a_player_is_in_the_scene(real_dataset):
     assert resp.status_code == 200, resp.text
 
 
+def test_recorded_placed_spells(real_dataset):
+    code, fight = LONGEST_RECORDED
+    names = real_dataset.store.abilities(code)
+    [pull] = [p for p in real_dataset.store.pulls(code) if p.fight_id == fight]
+    spells = {(names[s.ability_id], s.t_ms): s for s in parsed(real_dataset.client, code, fight).placed}
+
+    zephyr = spells["Zephyr", 175_696]
+    [spot] = zephyr.spots
+    assert (spot.found, zephyr.radius_yd, zephyr.end_ms) == ("caster", 20, None)
+    assert (spot.at.x, spot.at.y) == (1556.5, -83.5)
+    assert zephyr.reached and set(zephyr.reached) <= set(pull.friendly_player_ids)
+
+    # The recording was made before Spirit Link's buff was fetched, so nothing says where the totem stood, and its
+    # caster's place is not served instead.
+    moved = spells["Spirit Link Totem", 377_653]
+    assert (moved.spots, moved.place) == ([], "unknown")
+    assert (moved.radius_yd, moved.reached, moved.end_ms) == (None, None, 383_653)
+
+    resp = real_dataset.client.get("/v1/evidence/" + quote(moved.event_ref, safe=""))
+    assert resp.status_code == 200, resp.text
+
+
 def test_a_players_casts_hold_only_their_casts_and_never_an_aura(real_dataset):
     code, fight = GRIPS
     pull = next(p for p in real_dataset.store.pulls(code) if p.fight_id == fight)

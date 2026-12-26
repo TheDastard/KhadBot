@@ -79,3 +79,7 @@ them has an evidence ref.
   with the same aura on one add are one span, by the first. The unit's death ends it; one still on at the end has no
   `end_ms`. `effect` comes from the cooldown files and the replay's list, by ID and then by name. A pull without the
   table reports `not_recorded`.
+- **`placed[].reached`** adds the movement buffs a `placed` entry names (`aura_ids`): Stampeding Roar and Wind Rush
+  Totem. A pull without the table has null there, not an empty list.
+- **A totem's buff names the totem**, and can come long after the cast (17.8 s in the recorded pull), so it belongs to
+  its owner's latest cast before it. A player's own buff must come with the cast.

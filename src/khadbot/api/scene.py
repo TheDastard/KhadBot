@@ -5,11 +5,11 @@ The answers of ``GET /v1/reports/{code}/pulls/{fight}/scene`` (the pull's ``enco
 ``/casts`` (one player's ``PlayerCasts``), worked out from the stored rows on each request that isn't a 304. Neither
 calls WCL or stores anything.
 
-The scene's ETag covers everything the body is built from: the pull's events, positions, facings and replay auras, the report's actors and
-abilities, the pull's own metadata, the data types that were fetched and those cut short, each section's version, the
-whole encounter file, with the fields ``encfile_hash`` leaves out, what it says of the pull's day, the cooldown files
-and the replay's own spell list.
-The casts' ETag covers the events, positions, actors, pull, cut-short types, its version and the player.
+The scene's ETag covers everything the body is built from: the pull's events, positions, facings and replay auras, the
+report's actors and abilities, the pull's own metadata, the data types that were fetched and those cut short, each
+section's version, the whole encounter file, with the fields ``encfile_hash`` leaves out, what it says of the pull's
+day, the cooldown files, the replay's own spell list, how far those spells reach and the players' builds. The casts'
+ETag covers the events, positions, actors, pull, cut-short types, its version and the player.
 """
 
 from __future__ import annotations
@@ -27,9 +27,11 @@ from khadbot.encounter.config_files import (
     load_encounter_view,
     load_replay_utility,
     load_replay_view,
+    load_spell_reach,
     pull_day,
     replay_hash,
     replay_utility_hash,
+    spell_reach_hash,
 )
 from khadbot.encounter.models import Pull
 from khadbot.encounter.scene import (
@@ -63,7 +65,7 @@ def scene_response(ctx: ApiContext, request: Request, code: str, fight: int) -> 
         pull = _pull(ctx, code, fight)
         store = ctx.data.store
         cooldowns = ctx.data.cooldown_registries(pull.encounter_id)
-        replay_utility = load_replay_utility()
+        replay_utility, reach = load_replay_utility(), load_spell_reach()
         root = ctx.data.encounter_root_for(pull.encounter_id)
         enc = load_encounter_view(pull.encounter_id, pull.difficulty, root)
         day = pull_day(began, pull.start_ms) if began is not None else None
@@ -76,6 +78,7 @@ def scene_response(ctx: ApiContext, request: Request, code: str, fight: int) -> 
         # Small, and added to a stored pull later on, so the ETag takes their rows.
         control_auras = store.replay_auras(pull.pull_key, "control")
         movement_auras = store.replay_auras(pull.pull_key, "movement")
+        builds = store.builds(pull.pull_key)
         inputs = [
             scene_versions(),
             store.events_hash(pull.pull_key),
@@ -91,6 +94,8 @@ def scene_response(ctx: ApiContext, request: Request, code: str, fight: int) -> 
             replay_hash(replay),
             facing_hash,
             [t.rows() if t is not None else None for t in (control_auras, movement_auras)],
+            spell_reach_hash(reach),
+            [b.model_dump(mode="json") for b in builds] if builds is not None else None,
         ]
         etag = _etag(inputs)
 
@@ -110,6 +115,8 @@ def scene_response(ctx: ApiContext, request: Request, code: str, fight: int) -> 
                 facing=store.facing(pull.pull_key) if facing_hash is not None else None,
                 control_auras=control_auras,
                 movement_auras=movement_auras,
+                reach=reach,
+                builds=builds,
             )
             return build_scene(src).model_dump_json().encode()
 

@@ -71,6 +71,7 @@ rules:
       - config/registries/replay_auras.yaml
       - config/registries/replay_utility.yaml
       - config/registries/spec_roles.yaml
+      - config/registries/spell_reach.yaml
     tests:
       - tests/unit/api
       - tests/unit/auth/test_wiring.py
