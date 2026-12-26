@@ -82,6 +82,8 @@ mechanics:
     kind: soak
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      soak: {ability_id: 1282602, missed: catalytic_bile_unsoaked}
 
   - id: catalytic_bile_unsoaked
     name: Catalytic Bile (unsoaked)
@@ -148,6 +150,11 @@ mechanics:
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 1}
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1280934
+          lasts_s: 32
+          tank_stacks: {label: Fangs}
 
   # -- Plague Froth ----------------------------------------------------------------------------
   - id: plague_froth
@@ -166,6 +173,12 @@ mechanics:
     failure: {rule: hit_without_aura, aura_ids: [1281913]}
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1281913
+          lasts_s: {heroic: 8, normal: 6}
+          then: {effect: wave, when: [expiry], label: Waves}
+          radius: {yd: 4.5, source: "this entry's description"}
 
   - id: plague_froth
     name: Plague Froth
@@ -185,6 +198,12 @@ mechanics:
     failure: {rule: hit_without_aura, aura_ids: [1281913]}
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1281913
+          lasts_s: 6
+          then: {effect: wave, when: [expiry], label: Waves}
+          radius: {yd: 4.5, source: "this entry's description"}
 
   - id: plague_wave
     name: Plague Wave
@@ -215,6 +234,11 @@ mechanics:
     ability_ids: [1294994]
     kind: debuff
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1294994
+          lasts_s: no_fixed_length
+          then: {effect: spread, when: [expiry], label: Spread}
 
   - id: stygian_infection
     name: Stygian Infection
@@ -227,6 +251,11 @@ mechanics:
     ability_ids: [1294994]
     kind: debuff
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1294994
+          lasts_s: no_fixed_length
+          then: {effect: spread, when: [expiry], label: Spread}
 
   - id: stygian_burst
     name: Stygian Burst
@@ -262,6 +291,11 @@ mechanics:
     ability_ids: [1295173]
     kind: dispel
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1295173
+          lasts_s: no_fixed_length
+          then: {effect: explode, when: [expiry, dispel], label: Explodes}
 
   - id: exploding_infection
     name: Exploding Infection
@@ -275,6 +309,11 @@ mechanics:
     ability_ids: [1295173]
     kind: dispel
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1295173
+          lasts_s: no_fixed_length
+          then: {effect: explode, when: [expiry, dispel], label: Explodes}
 
   - id: caustic_explosion
     name: Caustic Explosion
@@ -310,6 +349,10 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1285979
+          lasts_s: 4
 
   - id: caustic_surge
     name: Caustic Surge
@@ -334,6 +377,10 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1285979
+          lasts_s: 3
 
   - id: congealing_bolt
     name: Congealing Bolt
@@ -348,6 +395,10 @@ mechanics:
     ability_ids: [1305826, 1305832, 1305833]
     kind: dispel
     severity: low
+    replay:
+      debuffs:
+        # No lasts_s: it doesn't always run the same length (follow-ups).
+        - ability_id: 1305833
 
   - id: umbral_ejection
     name: Umbral Ejection
@@ -386,6 +437,12 @@ mechanics:
     failure: {rule: cast_completed}
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1304459
+          lasts_s: 16
+          was:
+            - {before: 2026-11-06, lasts_s: 60}
 
   - id: malignant_burst
     name: Malignant Burst
