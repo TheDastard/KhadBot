@@ -40,6 +40,7 @@ to draw and which cast is a frontal. Only the replay reads it. The models are in
 | `merge` | A debuff two players clear by meeting: `total`, the exact sum they must make; `starts`, the counts a player can begin with; `tick_id`, its damage's ID, needed when there is more than one start. Needs `lasts_s` in seconds |
 | `worsens` | Ability IDs, of any mechanic, whose hits do more to a player who has the debuff |
 | `tank_stacks` | Marks stacks to count on tanks; `label` defaults to the mechanic's name |
+| `was` | What a hotfix replaced: a list of `before` (a day) with the `lasts_s`, `radius` or `stack_limit` of pulls from before it |
 | `frontal.ability_id` | The cast of a frontal |
 | `frontal.aim` | What tells its direction: `facing`, `cast_target`, `melee_target` or `marked_by: <debuff ID>`. Without one the replay gives it none |
 | `frontal.turns` | `locks` (fixed when the cast starts) or `follows` (turns with its target until the finish). Left out while nobody has measured it |
@@ -81,6 +82,26 @@ to draw and which cast is a frontal. Only the replay reads it. The models are in
 - `label` and `mark` are one line, at most 24 characters, and start with a capital.
 - A bad value fails at load, naming the file and the mechanic.
 
+## Values a hotfix changed
+
+```yaml
+- ability_id: <debuff ID>
+  lasts_s: 12                                 # now
+  was:                                        # earliest first
+    - {before: 2026-09-01, lasts_s: 16}
+```
+
+- **The other fields hold what the game does now**, and `was` what it did on pulls from before a day, so an old pull is
+  shown as it was played. With several items the earliest that is still ahead of the pull wins, field by field.
+- **A field an item leaves out was the same then**, as is a difficulty a map leaves out. `null` means the
+  older value isn't known, and shows nothing.
+- **The day is the one official notes use** ([Midnight Season 2's](midnight-season-2.md#hotfixes)), read on
+  California's clock (`pull_day`). A
+  region patched a day later is a day out.
+- The scene route takes the day from the report's start, in its cached metadata or else the read models. With neither,
+  the pull gets the values of now. Nothing stored changes, and the ETag covers the values served.
+- The `lasts_s` of a `merge` can't have an older value: that section reads the file itself.
+
 ## Hashes and reading
 
 The scene's soaks, merges and vulnerable hits read `soak`, `merge` and `worsens` from the encounter file itself
@@ -88,7 +109,7 @@ The scene's soaks, merges and vulnerable hits read `soak`, `merge` and `worsens`
 
 `encfile_hash` leaves `replay` out, as it does `fix` and `verified`, so editing it rebuilds no annotation, digest or
 finding, and no digest or model prompt carries it. Records stay cached across such an edit, so read the fields from
-`load_replay_view(encounter_id, difficulty)`, never from a pull's records. It returns one difficulty's `debuffs` and
+`load_replay_view(encounter_id, difficulty, day=...)`, never from a pull's records. It returns one difficulty's `debuffs` and
 `enemy_buffs` (by aura ability ID), `soaks` (by ability ID) and `frontals` (by cast ID), empty when no file covers the
 difficulty. A
 response that serves them keys its ETag on `replay_hash(view)`.

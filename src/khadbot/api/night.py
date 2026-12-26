@@ -179,6 +179,12 @@ class SqlSource:
             row = self.queries.report(conn, code)
         return row.title if row is not None else None
 
+    def start_ms(self, code: str) -> int | None:
+        """When the report began (ms since 1970); None when it isn't known."""
+        with self.pool.connection() as conn:
+            row = self.queries.report(conn, code)
+        return row.start_time_ms if row is not None else None
+
     def pulls(self, code: str) -> list[PullFacts]:
         """The report's pulls in time order (start, then fight ID). Raises ``ApiError`` ``report_not_found``."""
         with self.pool.connection() as conn:

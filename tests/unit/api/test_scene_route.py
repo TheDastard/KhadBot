@@ -29,6 +29,7 @@ from khadbot.encounter.config_files import (
     load_encounter_view,
     load_replay_utility,
     load_replay_view,
+    pull_day,
 )
 from khadbot.encounter.models import FetchManifest, ManifestEntry
 from khadbot.encounter.scene import build
@@ -278,7 +279,8 @@ def test_recorded_kicks_holds_and_replay_facts(real_dataset):
                 boss = (h.boss.actor_id, h.boss.instance)
                 assert until.get(boss, 0) <= h.start_ms < h.end_ms
                 until[boss] = h.end_ms
-            assert body.mechanics == load_replay_view(pull.encounter_id, pull.difficulty)
+            day = pull_day(real_dataset.ctx.report_start_ms(code), pull.start_ms)
+            assert body.mechanics == load_replay_view(pull.encounter_id, pull.difficulty, day=day)
             kicks += len(kicked)
             holds += len(body.holds)
     assert min(kicks, holds) > 0
@@ -355,6 +357,27 @@ def test_soaks_merges_and_vulnerable_hits_come_from_the_encounter_file_alone(tmp
     refs = [orbs.event_ref, orbs.missed[0].event_ref, again.event_ref, marks.merges[0].event_ref]
     for ref in refs:
         assert ds.client.get("/v1/evidence/" + quote(ref, safe="")).status_code == 200
+
+
+def test_a_pull_from_before_a_hotfix_gets_the_value_of_its_day(tmp_path, monkeypatch):
+    ds = build_synth(tmp_path)  # a night of November 2023
+    assert ds.enc_root is not None
+
+    def lasts(before: str) -> int | None:
+        debuff = {"ability_id": MARK, "lasts_s": 12, "was": [{"before": before, "lasts_s": 16}]}
+        boss = boss_file(mechanic("mark", [MARK], replay={"debuffs": [debuff]}), encounter_id=SYNTH_ENCOUNTER_ID)
+        install_synth_encounter(ds.enc_root, yaml.safe_dump(as_synth_boss(boss), sort_keys=False))
+        return parsed(ds.client, "SYNTH01", 1).mechanics.debuffs[MARK].lasts_ms
+
+    assert lasts("2023-11-01") == 12_000
+    assert lasts("2024-01-01") == 16_000
+    # Once the report's metadata has expired, the read models still know the night.
+    monkeypatch.setattr(ds.ctx.raw, "report_meta", lambda code: None)
+    etag = etag_of(ds.client)
+    assert lasts("2024-01-01") == 12_000  # neither knows it: as the game is now
+    monkeypatch.setattr(ds.ctx.read_source, "start_ms", lambda code: 1_700_000_000_000)
+    assert lasts("2024-01-01") == 16_000
+    assert etag_of(ds.client) != etag
 
 
 CONE_CASTS = CONE_FACED, CONE_NAMED, CONE_MELEE, CONE_MARKED = tuple(range(990_101, 990_105))

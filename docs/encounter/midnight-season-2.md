@@ -5,6 +5,60 @@ Measured and sourced values behind the encounter files of The Venomous Abyss
 ([README.md](README.md)); open work is in [its follow-ups](follow-ups/venomous-abyss.md). Game data is from build
 12.1.7.71586, as of 2026-12-24.
 
+## Hotfixes
+
+What Blizzard changed after release that the replay or a failure rule depends on, paraphrased from its official hotfix
+notes. A pull from before a date played by the older values. A change holds only for the difficulties its note names;
+"all" means it names none. Dates are the notes' own (US); other regions can be a day later.
+
+Notes: [Aug 13 to Oct 6](https://worldofwarcraft.blizzard.com/en-us/news/24296142/),
+[Oct 13 to Nov 24](https://worldofwarcraft.blizzard.com/en-us/news/24307310/),
+[Dec 2 to Dec 21](https://worldofwarcraft.blizzard.com/en-us/news/24315749/) (nothing relevant), as of 2026-12-26.
+
+"In the files" says where the value is; `was` is the replay field for a changed value
+([replay-fields.md](replay-fields.md#values-a-hotfix-changed)).
+
+| Date (2026) | Boss | Mechanic | Difficulties | Change | In the files |
+|---|---|---|---|---|---|
+| Aug 20 | Vashnik | Stygian Burst | all | Hit a larger area than meant; no size given | No size is written |
+| Aug 20 | Ula'tek | Volatile Purge | N, H | Radius shrinks as the raid grows, from 10 to 30 players | No size is written |
+| Aug 25 | Nymrissa | Chilling Frost | all | Lasts 1.5 s less | `was` |
+| Aug 25 | Nymrissa | Shatter | all | A Frost Orb goes off after 40 s, not 30 | None |
+| Aug 25 | Coiled Altar | Sever's debuff | all | Lasted longer than meant | `was` |
+| Aug 25 | Twin Fangs | Greasy Hatchling | all | Lasts 35 s, not 20 | None |
+| Aug 25 | Coiled Altar | Veil of Twilight | N, H | Absorbs 15% less | None |
+| Aug 25 | Ula'tek | Serpent's Bite | all | Needs fewer players | No rule counts them |
+| Sep 1 | Twin Fangs | Eternal Venom | M | The tenth application kills; the older count isn't given. Immunities no longer stop stacks past it | `stack_limit`, `was` |
+| Sep 1 | Twin Fangs | Ravenous Feast | M | Needs at least 4 players | No rule counts them |
+| Sep 1 | Nymrissa | Frost Orb's debuff | all | Lasts 12 s, not 16 | `was` |
+| Sep 1 | Coiled Altar | Guillotine, Grim Guillotine | N, H | Need at least 3 players | The rules ask for 5 |
+| Sep 1 | Sszorak | Raging Crosswinds | N, H | Marks fewer players | None |
+| Sep 2 | Ula'tek | Soul Constrictor | M | Lasts 5 s; the older length isn't given | `was` |
+| Sep 15 | Coiled Altar | Wail of Terror | H, M | Casts for 12 s and 10 s | None |
+| Sep 15 | Sszorak | Caustic Claws | H | Leaves no pool | None |
+| Sep 15 | Ula'tek | Putrid Membrane | M | Lasts 30 s, not an hour | `was` |
+| Oct 6 | Ula'tek | Blight Vein | H, M | Lasts 4 s, not 6 | `was` |
+| Oct 13 | Coiled Altar | Virulent Mutation, Mutagenic Venom | all | Radius 6 yd, not 8 | `radius`, `was` |
+| Nov 5 | Entombed Sentinels | Blood Venom | H, M | Smaller pools; on M they last 2 min, not 5 | None |
+| Nov 6 | Vashnik | Malignance | M | Lasts 16 s | `was` |
+| Nov 6 | Ula'tek | Putrid Membrane | M | Lasts 20 s | `was` |
+
+### What the logs show
+
+`scripts/data/measure_debuffs.py --nights` prints each length per night. The nights on either side of a date agree with
+the notes:
+
+| Debuff | Before | After |
+|---|---|---|
+| Chilling Frost, Normal | 7.5 s (16 of 18, Aug 20) | 6 s (10 of 12, Aug 25) |
+| Sever's debuff, Normal | 45 s (13 of 17, Aug 20) | 33 s (9 of 9, Aug 25) |
+| Blight Vein, Heroic | 6 s (84 of 84, Oct 1) | 4 s (130 of 130, from Oct 6) |
+
+- **Eternal Venom on Heroic** has no note. All 41 of its kills, on three nights from Sep 3 to 22, came on a hit at 9
+  stacks. Nor has Normal, where a hit at 10 bursts instead (33 of 33, on Aug 18 and 25).
+- **Only the older value is recorded** for Frost Orb on Normal and Heroic, and for Malignance and Putrid Membrane on
+  Mythic: the newer one is the note's.
+
 ## Frontals
 
 ### Stated shapes

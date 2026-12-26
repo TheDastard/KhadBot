@@ -7,7 +7,8 @@ calls WCL or stores anything.
 
 The scene's ETag covers everything the body is built from: the pull's events, positions, facings and replay auras, the report's actors and
 abilities, the pull's own metadata, the data types that were fetched and those cut short, each section's version, the
-whole encounter file, with the fields ``encfile_hash`` leaves out, the cooldown files and the replay's own spell list.
+whole encounter file, with the fields ``encfile_hash`` leaves out, what it says of the pull's day, the cooldown files
+and the replay's own spell list.
 The casts' ETag covers the events, positions, actors, pull, cut-short types, its version and the player.
 """
 
@@ -26,6 +27,8 @@ from khadbot.encounter.config_files import (
     load_encounter_view,
     load_replay_utility,
     load_replay_view,
+    pull_day,
+    replay_hash,
     replay_utility_hash,
 )
 from khadbot.encounter.models import Pull
@@ -55,6 +58,7 @@ def scene_response(ctx: ApiContext, request: Request, code: str, fight: int) -> 
     The pull's ``PullScene`` as JSON, gzipped when accepted, or a 304 when ``If-None-Match`` names its ETag. A pull
     without stored positions has a scene too. Raises ``report_not_found`` and ``pull_not_found``.
     """
+    began = ctx.report_start_ms(code)
     with ctx.lock:
         pull = _pull(ctx, code, fight)
         store = ctx.data.store
@@ -62,7 +66,8 @@ def scene_response(ctx: ApiContext, request: Request, code: str, fight: int) -> 
         replay_utility = load_replay_utility()
         root = ctx.data.encounter_root_for(pull.encounter_id)
         enc = load_encounter_view(pull.encounter_id, pull.difficulty, root)
-        replay = load_replay_view(pull.encounter_id, pull.difficulty, root)
+        day = pull_day(began, pull.start_ms) if began is not None else None
+        replay = load_replay_view(pull.encounter_id, pull.difficulty, root, day)
         manifest = ctx.raw.manifest(code, fight) if ctx.raw is not None else None
         fetched = sorted(s.key for s in manifest.fetch_specs()) if manifest is not None else []
         actors, abilities = store.actors(code), store.abilities(code)
@@ -83,6 +88,7 @@ def scene_response(ctx: ApiContext, request: Request, code: str, fight: int) -> 
             enc.model_dump(mode="json", by_alias=True) if enc is not None else None,
             [cooldowns_hash(r) for r in cooldowns],
             replay_utility_hash(replay_utility),
+            replay_hash(replay),
             facing_hash,
             [t.rows() if t is not None else None for t in (control_auras, movement_auras)],
         ]

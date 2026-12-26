@@ -125,6 +125,16 @@ class ApiContext:
             raise ApiError(404, "report_not_found", f"Report {code} has no cached metadata.")
         return meta
 
+    def report_start_ms(self, code: str) -> float | None:
+        """
+        When the report began (ms since 1970): from its cached metadata, or from the read models once that has expired.
+        None when neither has it.
+        """
+        start = (self.report_meta(code) or {}).get("startTime")
+        if isinstance(start, int | float):
+            return start
+        return self.read_source.start_ms(code)
+
     def ordinals(self, code: str) -> dict[int, int]:
         """
         Each boss fight's ordinal within its encounter and difficulty in the whole report, from the cached report

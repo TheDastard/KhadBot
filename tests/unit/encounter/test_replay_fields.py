@@ -7,6 +7,7 @@ nothing analysis computes, stores, fetches or sends to a model.
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
@@ -24,6 +25,7 @@ from khadbot.encounter.config_files import (
     fetch_filter_inputs,
     load_replay_view,
     parse_encounter,
+    pull_day,
     replay_hash,
 )
 from khadbot.encounter.evidence import EncounterData
@@ -192,6 +194,93 @@ def test_view_is_empty_without_a_file_or_entries_and_is_built_once(view_of, tmp_
     assert view_of(_file(_mechanic(**_debuff(lasts_s=10)))).debuffs[900701].lasts_ms == 10_000
 
 
+# ---------------------------------------------------------------------------
+# What hotfixes changed
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def on_day(tmp_path, view_of):
+    def on(debuff: dict, day: date | None, difficulty: int = HEROIC):
+        view_of(_file(_mechanic(replay={"debuffs": [{"ability_id": 900701, **debuff}]})))
+        return load_replay_view(SYNTH_ENCOUNTER_ID, difficulty, tmp_path / "encounters", day).debuffs[900701]
+
+    return on
+
+
+TWICE = {
+    "lasts_s": 4,
+    "radius": {"yd": 6, "source": "now"},
+    "was": [
+        {"before": "2026-09-01", "lasts_s": 16, "stack_limit": {"stacks": 5, "outcome": "kills", "source": "then"}},
+        {"before": "2026-10-13", "lasts_s": 12, "radius": {"yd": 8, "source": "then"}},
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    ("day", "lasts_ms", "yd", "stacks"),
+    [
+        (date(2026, 8, 31), 16_000, 8, 5),  # both changes were still to come
+        (date(2026, 9, 1), 12_000, 8, None),
+        (date(2026, 10, 12), 12_000, 8, None),
+        (date(2026, 10, 13), 4_000, 6, None),
+        (None, 4_000, 6, None),  # a pull whose day isn't known: as it is now
+    ],
+)
+def test_a_pull_gets_the_values_of_its_day(on_day, day, lasts_ms, yd, stacks):
+    debuff = on_day(TWICE, day)
+    assert (debuff.lasts_ms, debuff.radius.yd) == (lasts_ms, yd)
+    assert (debuff.stack_limit.stacks if debuff.stack_limit else None) == stacks
+
+
+def test_a_change_on_one_difficulty_leaves_the_others(on_day):
+    changed = {"lasts_s": {"heroic": 4, "mythic": 5}, "was": [{"before": "2026-09-01", "lasts_s": {"mythic": 6}}]}
+    early = date(2026, 8, 1)
+    assert [on_day(changed, early, d).lasts_ms for d in (HEROIC, MYTHIC)] == [4_000, 6_000]
+
+
+def test_a_null_means_the_old_value_is_not_known(on_day):
+    kills = {"stack_limit": {"stacks": 10, "outcome": "kills", "source": "s"}}
+    old = {"before": "2026-09-01", "stack_limit": None, "lasts_s": None}
+    debuff = on_day({"lasts_s": 6, **kills, "was": [old]}, date(2026, 8, 1))
+    assert (debuff.stack_limit, debuff.lasts_ms, debuff.no_fixed_length) == (None, None, False)
+
+
+def test_a_limit_can_burst_now_and_have_killed_before(on_day):
+    now = {"stacks": 11, "outcome": "bursts", "burst_id": 900702, "source": "s"}
+    then = {"before": "2026-09-01", "stack_limit": {"stacks": 9, "outcome": "kills", "source": "s"}}
+    limits = [on_day({"stack_limit": now, "was": [then]}, day).stack_limit for day in (date(2026, 8, 1), None)]
+    assert [(x.stacks, x.outcome, x.burst_id) for x in limits] == [(9, "kills", None), (11, "bursts", 900702)]
+
+
+def test_a_limit_by_difficulty_is_that_difficultys_alone(on_day):
+    def limit(stacks: int) -> dict:
+        return {"stacks": stacks, "outcome": "kills", "source": "s"}
+
+    now = {"heroic": limit(5), "mythic": limit(3)}
+    was = [
+        {"before": "2026-09-01", "stack_limit": {"mythic": None}},
+        {"before": "2026-10-01", "stack_limit": {"mythic": limit(4)}},
+    ]
+
+    def stacks(debuff: dict, day: date | None) -> list[int | None]:
+        limits = [on_day(debuff, day, d).stack_limit for d in (HEROIC, MYTHIC)]
+        return [x.stacks if x else None for x in limits]
+
+    dated = {"stack_limit": now, "was": was}
+    assert stacks(dated, None) == [5, 3]
+    assert stacks(dated, date(2026, 9, 15)) == [5, 4]
+    assert stacks(dated, date(2026, 8, 1)) == [5, None]  # not known then
+    assert stacks({"stack_limit": {"mythic": limit(3)}}, None) == [None, 3]  # left out: not authored
+
+
+def test_a_pull_after_midnight_utc_is_still_the_evening_before():
+    midnight = datetime(2026, 9, 1, tzinfo=UTC).timestamp() * 1000
+    assert pull_day(midnight, 3_600_000) == date(2026, 8, 31)
+    assert pull_day(midnight, 20 * 3_600_000) == date(2026, 9, 1)
+
+
 def test_replay_hash_follows_what_the_view_holds(view_of):
     mythic_only = _mechanic("late", (900704,), difficulties=["mythic"], replay={"debuffs": [{"ability_id": 900704}]})
 
@@ -269,7 +358,45 @@ KILLS_AT_5 = {"stacks": 5, "outcome": "kills", "source": "s"}
         ({"debuffs": [{"ability_id": 900701, "lasts_s": {"epic": 6}}]}, "epic"),
         ({"debuffs": [{"ability_id": 900701, "lasts_s": {"normal": 6}}]}, "entry doesn't apply to: normal"),
         (_limit(normal=KILLS_AT_5), "'stack_limit' of 900701 names difficulties the entry doesn't apply to: normal"),
+        (
+            {
+                "debuffs": [
+                    {"ability_id": 900701, "was": [{"before": "2026-09-01", "stack_limit": {"lfr": KILLS_AT_5}}]}
+                ]
+            },
+            "'stack_limit' of 900701 names difficulties the entry doesn't apply to: lfr",
+        ),
         (_limit(heroic={"stacks": 5, "outcome": "kills"}), "stack_limit.by_difficulty.heroic.source: Field required"),
+        ({"debuffs": [{"ability_id": 900701, "was": [{"before": "2026-09-01"}]}]}, "names no changed field"),
+        ({"debuffs": [{"ability_id": 900701, "was": [{"lasts_s": 6}]}]}, "before"),
+        (
+            {"debuffs": [{"ability_id": 900701, "was": [{"before": "2026-09-01", "lasts_s": {"normal": 6}}]}]},
+            "entry doesn't apply to: normal",
+        ),
+        (
+            {
+                "debuffs": [
+                    {
+                        "ability_id": 900701,
+                        "was": [{"before": "2026-09-02", "lasts_s": 6}, {"before": "2026-09-01", "lasts_s": 5}],
+                    }
+                ]
+            },
+            "earliest first",
+        ),
+        (
+            {
+                "debuffs": [
+                    {
+                        "ability_id": 900701,
+                        "lasts_s": 6,
+                        "merge": {"total": 6, "starts": [3]},
+                        "was": [{"before": "2026-09-01", "lasts_s": 8}],
+                    }
+                ]
+            },
+            "can't change the 'lasts_s' of a 'merge'",
+        ),
         ({"debuffs": [{"ability_id": 900701, "radius": {"yd": 4}}]}, "radius.source"),
         ({"debuffs": [{"ability_id": 900701, "radius": {"yd": 0, "source": "s"}}]}, "greater than 0"),
         ({"debuffs": [{"ability_id": 900701, "radius": {"yd": 4, "source": ""}}]}, "at least 1 character"),
@@ -389,6 +516,15 @@ def test_a_debuff_worsens_only_abilities_its_difficulties_list():
         parse_encounter(_file(_mechanic(**_debuff(worsens=[]))))
 
 
+@pytest.mark.parametrize("dated", [False, True])
+def test_a_burst_is_an_ability_its_difficulties_list(dated):
+    limit = {"stack_limit": {"stacks": 9, "outcome": "bursts", "burst_id": 900703, "source": "s"}}
+    froth = _debuff(**({"was": [{"before": "2026-09-01", **limit}]} if dated else limit))
+    parse_encounter(_file(_mechanic(**froth), _mechanic("burst", (900703,))))
+    with pytest.raises(ConfigurationError, match=r"mythic: mechanic 'froth'.*'burst_id'.*\[900703\]"):
+        parse_encounter(_file(_mechanic(**froth), _mechanic("burst", (900703,), difficulties=["heroic"])))
+
+
 def test_a_lowercase_tank_label_fails(tmp_path):
     with pytest.raises(ConfigurationError, match=r"mechanic 'froth'.*starts with a capital"):
         parse_encounter(_file(_mechanic(**_debuff(tank_stacks={"label": "fangs"}))))
@@ -398,26 +534,6 @@ def test_two_entries_of_a_difficulty_cannot_claim_one_debuff():
     data = _file(_mechanic(**_debuff(lasts_s=6)), _mechanic("again", (900701,), **_debuff(lasts_s=8)))
     with pytest.raises(ConfigurationError, match="ability 900701 is in mechanics 'froth' and 'again'"):
         parse_encounter(data)
-
-
-def test_a_limit_by_difficulty_is_that_difficultys_alone(view_of):
-    def limit(stacks: int) -> dict:
-        return {"stacks": stacks, "outcome": "kills", "source": "s"}
-
-    def stacks(authored: dict) -> list[int | None]:
-        raw = _file(_mechanic(**_debuff(stack_limit=authored)))
-        limits = [view_of(raw, d).debuffs[900701].stack_limit for d in (HEROIC, MYTHIC)]
-        return [x.stacks if x else None for x in limits]
-
-    assert stacks({"heroic": limit(5), "mythic": limit(3)}) == [5, 3]
-    assert stacks({"mythic": limit(3)}) == [None, 3]  # left out: not authored
-
-
-def test_a_burst_is_an_ability_its_difficulties_list():
-    froth = _debuff(stack_limit={"stacks": 9, "outcome": "bursts", "burst_id": 900703, "source": "s"})
-    parse_encounter(_file(_mechanic(**froth), _mechanic("burst", (900703,))))
-    with pytest.raises(ConfigurationError, match=r"mythic: mechanic 'froth'.*'burst_id'.*\[900703\]"):
-        parse_encounter(_file(_mechanic(**froth), _mechanic("burst", (900703,), difficulties=["heroic"])))
 
 
 # ---------------------------------------------------------------------------

@@ -34,6 +34,7 @@ import hashlib
 import re
 import weakref
 from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypeVar
 
@@ -1017,6 +1018,30 @@ def _limit_form(value: object) -> str:
 _OneLimit = Annotated[ReplayStackLimit, Tag("every_difficulty")]
 
 
+class ReplayWas(_Strict):
+    """
+    What a hotfix changed: the values a debuff had on pulls from before the day ``before``. A field left out was the same
+    then, as is a difficulty a map leaves out. A null means the old value isn't known.
+    """
+
+    before: date
+    lasts_s: ReplaySeconds | NoFixedLength | dict[Difficulty, ReplaySeconds | NoFixedLength | None] | None = None
+    radius: ReplayRadius | None = None
+    stack_limit: (
+        Annotated[
+            _OneLimit | Annotated[dict[Difficulty, ReplayStackLimit | None], Tag("by_difficulty")],
+            Discriminator(_limit_form),
+        ]
+        | None
+    ) = None
+
+    @model_validator(mode="after")
+    def _says_something(self) -> ReplayWas:
+        if not self.model_fields_set - {"before"}:
+            raise ValueError(f"the 'was' item before {self.before} names no changed field")
+        return self
+
+
 class ReplayDebuff(_Strict):
     """
     One debuff, by the ability ID its aura is applied under, which must be one of its mechanic's ``ability_ids``.
@@ -1024,7 +1049,8 @@ class ReplayDebuff(_Strict):
     value per difficulty of the entry. Unset (or a difficulty the map leaves out) means not authored. A ``merge`` needs it in seconds on every difficulty:
     it is the time limit, which tells a debuff that ran out from one that was cleared. ``worsens`` lists the abilities,
     of any mechanic, whose hits do more to a player who has it. The stacks a player is meant to take those hits with are
-    not written here: they are the ``value`` of the mechanic's ``debuff_stacks_gt`` rule, and none without one.
+    not written here: they are the ``value`` of the mechanic's ``debuff_stacks_gt`` rule, and none without one. The other
+    fields hold what the game does now; ``was`` holds what hotfixes replaced, earliest first.
     """
 
     ability_id: int
@@ -1041,10 +1067,34 @@ class ReplayDebuff(_Strict):
     tank_stacks: ReplayTankStacks | None = None
     merge: ReplayMerge | None = None
     worsens: list[int] | None = Field(None, min_length=1)
+    was: list[ReplayWas] = []
+
+    @model_validator(mode="after")
+    def _checks(self) -> ReplayDebuff:
+        days = [w.before for w in self.was]
+        if days != sorted(set(days)):
+            raise ValueError("'was' must list its days earliest first, each once")
+        if self.merge and any("lasts_s" in w.model_fields_set for w in self.was):
+            raise ValueError("'was' can't change the 'lasts_s' of a 'merge'")
+        return self
 
     def length_s(self, difficulty: Difficulty) -> ReplaySeconds | NoFixedLength | None:
-        """``lasts_s`` on one difficulty."""
+        """``lasts_s`` on one difficulty, as the game is now."""
         return _on_difficulty(self.lasts_s, difficulty)
+
+    def on(self, difficulty: Difficulty, day: date | None) -> ReplayDebuff:
+        """The debuff as it was on ``day``, its maps that difficulty's value alone; as it is now with no day."""
+        values: dict[str, Any] = {k: _on_difficulty(getattr(self, k), difficulty) for k in _BY_DIFFICULTY}
+        for old in reversed(self.was if day is not None else []):  # the earliest that still applies has the last word
+            if day is None or day >= old.before:
+                continue
+            for key in old.model_fields_set - {"before"}:
+                value = getattr(old, key)
+                if not isinstance(value, dict):
+                    values[key] = value
+                elif difficulty in value:
+                    values[key] = value[difficulty]
+        return self.model_copy(update=values)
 
 
 class ReplaySoak(_Strict):
@@ -1200,15 +1250,29 @@ class ReplayView(_Strict):
 _NO_REPLAY = ReplayView()
 
 
-def load_replay_view(encounter_id: int, difficulty: int | None, root: Path | None = None) -> ReplayView:
+# Hotfix notes are dated by Blizzard's day, in California. An hour off in summer, when it makes no odds.
+_NOTES_CLOCK = timedelta(hours=-8)
+
+
+def pull_day(report_start_ms: float, pull_start_ms: int) -> date:
+    """The day a pull began, on the clock hotfix notes are dated by. ``pull_start_ms`` counts from the report's start."""
+    return (datetime.fromtimestamp((report_start_ms + pull_start_ms) / 1000, UTC) + _NOTES_CLOCK).date()
+
+
+def load_replay_view(
+    encounter_id: int, difficulty: int | None, root: Path | None = None, day: date | None = None
+) -> ReplayView:
     """
     The replay's facts about the encounter on one difficulty, empty when no file covers it. Read them from here, not
-    from a pull's records, which stay cached while these fields change.
+    from a pull's records, which stay cached while these fields change. With a pull's ``day`` (``pull_day``) they are
+    what the game did then; without one, what it does now.
     """
     view = load_encounter_view(encounter_id, difficulty, root)
     if view is None:
         return _NO_REPLAY
-    return _derived(view, "replay", lambda: _replay_view(view))
+    changes = {w.before for m in view.mechanics if m.replay for d in m.replay.debuffs for w in d.was}
+    ahead = min((c for c in changes if day is not None and day < c), default=None)  # one view between two changes
+    return _derived(view, f"replay:{ahead}", lambda: _replay_view(view, day if ahead else None))
 
 
 def replay_hash(view: ReplayView) -> str:
@@ -1216,7 +1280,7 @@ def replay_hash(view: ReplayView) -> str:
     return _content_hash(view)
 
 
-def _replay_view(enc: EncounterFile) -> ReplayView:
+def _replay_view(enc: EncounterFile, day: date | None) -> ReplayView:
     """``enc`` is one difficulty's view, so each mechanic lists that difficulty alone."""
     debuffs: dict[int, ReplayViewDebuff] = {}
     soaks: dict[int, ReplayViewSoak] = {}
@@ -1241,8 +1305,8 @@ def _replay_view(enc: EncounterFile) -> ReplayView:
         if mech.replay is None:
             continue
         limit = rule.value if rule is not None and rule.rule == "debuff_stacks_gt" else None
-        for debuff in mech.replay.debuffs:
-            lasts = debuff.length_s(mech.difficulties[0])
+        for debuff in (d.on(mech.difficulties[0], day) for d in mech.replay.debuffs):
+            lasts = debuff.lasts_s
             stacks = debuff.tank_stacks
             debuffs[debuff.ability_id] = ReplayViewDebuff(
                 mechanic_id=mech.id,
@@ -1328,8 +1392,7 @@ class Mechanic(_Entry):
         if unknown:
             raise ValueError(f"mechanic '{self.id}': 'replay' names ability IDs not in its 'ability_ids': {unknown}")
         for debuff in self.replay.debuffs:
-            for key in _BY_DIFFICULTY:
-                value = getattr(debuff, key)
+            for key, value in ((k, getattr(x, k)) for x in (debuff, *debuff.was) for k in _BY_DIFFICULTY):
                 extra = sorted(set(value) - set(self.difficulties)) if isinstance(value, dict) else []
                 if extra:
                     raise ValueError(
@@ -1574,8 +1637,8 @@ def _check_view(enc: EncounterFile, difficulty: Difficulty) -> None:
             )
         listed = {i for m in mechanics for i in m.ability_ids}
         for debuff in mech.replay.debuffs if mech.replay else ():
-            limit = _on_difficulty(debuff.stack_limit, difficulty)
-            bursts = [limit.burst_id] if limit is not None and limit.burst_id is not None else []
+            limits = [_on_difficulty(x, difficulty) for x in (debuff.stack_limit, *(w.stack_limit for w in debuff.was))]
+            bursts = [limit.burst_id for limit in limits if limit is not None and limit.burst_id is not None]
             for key, named in (("worsens", debuff.worsens or []), ("burst_id", bursts)):
                 loose = [i for i in named if i not in listed]
                 if loose:
