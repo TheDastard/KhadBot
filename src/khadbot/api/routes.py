@@ -28,7 +28,7 @@ from khadbot.api.night import build_night, build_report_detail
 from khadbot.api.night_mechanics import boss_mechanics_response
 from khadbot.api.positions import positions_response
 from khadbot.api.responses import bad_request, behind_access_check
-from khadbot.api.scene import scene_response
+from khadbot.api.scene import player_casts_response, scene_response
 from khadbot.api.schemas import (
     BossMechanics,
     ErrorBody,
@@ -37,6 +37,7 @@ from khadbot.api.schemas import (
     FindingsList,
     Health,
     NightSummary,
+    PlayerCasts,
     PullBurnWindows,
     PullDamageTaken,
     PullDeaths,
@@ -204,11 +205,33 @@ def get_positions(code: str, fight: int, ctx: Ctx, request: Request) -> Response
 def get_scene(code: str, fight: int, ctx: Ctx, request: Request) -> Response:
     """
     What the replay draws beside the pull's positions: each enemy cast with its caster, how it ended, who it was aimed
-    at and who it hit. Units carry the positions' actor ID and instance. `gaps` names the sections whose rows are
-    missing, so an empty section means there were none. Gzipped when accepted; the ETag changes with the stored
-    events and positions, the encounter file and how the scene is worked out.
+    at and who it hit; each cast that moves a unit; each dispel on a player; raid and ally utility; and crowd control
+    on players turned against the raid. Units carry the positions' actor ID and instance. `gaps` names the sections
+    whose rows are missing, so an empty section means there were none. Gzipped when accepted; the ETag changes with the
+    stored events and positions, the encounter file, the spell lists and how the scene is worked out.
     """
     return scene_response(ctx, request, code, fight)
+
+
+@router.get(
+    "/reports/{code}/pulls/{fight}/scene/casts",
+    response_model=PlayerCasts,
+    responses={**_NOT_FOUND, 400: {"model": ErrorBody, "description": "Not one of the pull's players (unknown_actor)"}},
+    tags=["pulls"],
+    dependencies=_GATE,
+)
+def get_player_casts(
+    code: str,
+    fight: int,
+    ctx: Ctx,
+    request: Request,
+    player: Annotated[int, Query(description="The player's actor ID")],
+) -> Response:
+    """
+    One player's casts in log order, with who each was cast on, for following them on the replay. Casts only, never an
+    aura. Gzipped when accepted; the ETag changes with the stored events and positions and how this is worked out.
+    """
+    return player_casts_response(ctx, request, code, fight, player)
 
 
 @router.get(

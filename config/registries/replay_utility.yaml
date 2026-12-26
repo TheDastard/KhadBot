@@ -1,0 +1,45 @@
+# The replay's own utility lists.
+#
+# Spells the replay draws or announces that the cooldown files don't cover. The shared utility list is hashed into
+# every review's key, so they live here instead: no record, digest or review reads this file, and only the scene's
+# ETag hashes it. Adding an entry makes nothing stale. What each section does is in docs/encounter/replay-scene.md.
+#
+# Spell IDs and names are the ability tables' of stored reports. What a spell does comes from its description in the
+# game client's data (SimC spell text). `verified: false` until a person has checked an entry in game.
+
+# Spells that move a unit. `moves`: the ally it names (`ally`); what it names, to the caster (`unit`); everything
+# around what it names (`around_target`) or around the caster (`around_caster`). A grip is not announced again under
+# `announce`, even when a cooldown file lists it.
+grips:
+  - {spell_id: 73325, name: Leap of Faith, moves: ally, verified: false}  # Priest
+  - {spell_id: 370665, name: Rescue, moves: ally, verified: false}  # Evoker
+  - {spell_id: 49576, name: Death Grip, moves: unit, verified: false}  # Death Knight
+  # "pulling them to the target's location": the unit the cast names, friend or enemy.
+  - {spell_id: 108199, name: "Gorefiend's Grasp", moves: around_target, verified: false}  # Death Knight
+  # The press. 1263566 is the pull it repeats every second, so it is not listed.
+  - {spell_id: 1263569, name: Abomination Limb, moves: around_caster, verified: false}  # Death Knight
+
+# Raid and ally utility to announce, beside the cooldown files' raid and external cooldowns. `target`: `raid`, or
+# `ally` for a spell that counts only when cast on another player.
+announce:
+  - {spell_id: 61999, name: Raise Ally, target: ally, verified: false}  # Death Knight
+  - {spell_id: 77761, name: Stampeding Roar, target: raid, verified: false}  # Druid
+  - {spell_id: 77764, name: Stampeding Roar, target: raid, verified: false}  # Druid
+  - {spell_id: 20484, name: Rebirth, target: ally, verified: false}  # Druid
+  - {spell_id: 374968, name: Time Spiral, target: raid, verified: false}  # Evoker
+  - {spell_id: 272678, name: Primal Rage, target: raid, verified: false}  # Hunter pet
+  - {spell_id: 1044, name: Blessing of Freedom, target: ally, verified: false}  # Paladin
+  - {spell_id: 391054, name: Intercession, target: ally, verified: false}  # Paladin
+  - {spell_id: 192077, name: Wind Rush Totem, target: raid, verified: false}  # Shaman
+  - {spell_id: 20707, name: Soulstone, target: ally, verified: false}  # Warlock
+
+# Crowd control one player can put on another, beside the utility cooldowns' own (their `role`). It lands on a player
+# only when the player has been turned against the raid.
+control:
+  - {spell_id: 45334, name: Immobilized, effect: root, verified: false}  # Druid
+  - {spell_id: 3355, name: Freezing Trap, effect: incapacitate, verified: false}  # Hunter
+  - {spell_id: 105421, name: Blinding Light, effect: incapacitate, verified: false}  # Paladin
+  - {spell_id: 427773, name: Blind, effect: incapacitate, verified: false}  # Rogue
+  - {spell_id: 22703, name: Infernal Awakening, effect: stun, verified: false}  # Warlock
+  - {spell_id: 105771, name: Charge, effect: root, verified: false}  # Warrior
+  - {spell_id: 20549, name: War Stomp, effect: stun, verified: false}  # Racial

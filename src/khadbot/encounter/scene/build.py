@@ -27,9 +27,19 @@ from collections.abc import Iterator
 from pydantic import BaseModel, Field
 
 from khadbot.encounter.scene.casts import CASTS_VERSION, SceneCast, build_casts
+from khadbot.encounter.scene.control import CONTROL_VERSION, SceneControl, build_control
+from khadbot.encounter.scene.dispels import DISPELS_VERSION, SceneDispel, build_dispels
+from khadbot.encounter.scene.grips import GRIPS_VERSION, SceneGrip, build_grips
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Unit, UnplacedUnit
+from khadbot.encounter.scene.utility import UTILITY_VERSION, SceneUtility, build_utility
 
-_VERSIONS = {"casts": CASTS_VERSION}
+_VERSIONS = {
+    "casts": CASTS_VERSION,
+    "grips": GRIPS_VERSION,
+    "dispels": DISPELS_VERSION,
+    "utility": UTILITY_VERSION,
+    "control": CONTROL_VERSION,
+}
 
 
 class PullScene(BaseModel):
@@ -44,6 +54,12 @@ class PullScene(BaseModel):
         description="Enemy casts with a cast time, in log order. Only of abilities the encounter file listed when the "
         "pull was loaded"
     )
+    grips: list[SceneGrip] = Field(description="Casts that move a unit, in log order")
+    dispels: list[SceneDispel] = Field(description="Dispels of auras on the pull's players, in log order")
+    utility: list[SceneUtility] = Field(
+        description="Raid and ally utility casts worth announcing, in log order; grips are in `grips`"
+    )
+    control: list[SceneControl] = Field(description="Crowd control on players turned against the raid, in log order")
 
 
 def scene_versions() -> dict[str, int]:
@@ -73,9 +89,17 @@ def _unplaced(src: SceneSource, sections: list[BaseModel]) -> list[UnplacedUnit]
 
 def build_scene(src: SceneSource) -> PullScene:
     cast_rows, cast_gaps = build_casts(src)
+    grip_rows, grip_gaps = build_grips(src)
+    dispel_rows, dispel_gaps = build_dispels(src)
+    utility_rows, utility_gaps = build_utility(src)
+    control_rows, control_gaps = build_control(src)
     return PullScene(
         pull_key=src.pull.pull_key,
-        unplaced_units=_unplaced(src, [*cast_rows]),
-        gaps=[*cast_gaps],
+        unplaced_units=_unplaced(src, [*cast_rows, *grip_rows, *utility_rows]),
+        gaps=[*cast_gaps, *grip_gaps, *dispel_gaps, *utility_gaps, *control_gaps],
         casts=cast_rows,
+        grips=grip_rows,
+        dispels=dispel_rows,
+        utility=utility_rows,
+        control=control_rows,
     )

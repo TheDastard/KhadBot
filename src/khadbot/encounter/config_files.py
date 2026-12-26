@@ -7,6 +7,7 @@ Authored configuration for encounter review:
     config/registries/friendly_damage.yaml                                    → FriendlyDamageRegistry
     config/registries/dispel_spells.yaml                                      → DispelSpells
     config/registries/replay_auras.yaml                                       → ReplayAuras
+    config/registries/replay_utility.yaml                                     → ReplayUtility
     config/registries/cooldown_builds.yaml (generated from SimC)              → CooldownBuilds
     config/encounters/<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml → EncounterFile
 
@@ -66,6 +67,7 @@ DEFAULT_COOLDOWN_SPECS_PATH = _CONFIG_ROOT / "registries" / "cooldown_specs.yaml
 DEFAULT_FRIENDLY_DAMAGE_PATH = _CONFIG_ROOT / "registries" / "friendly_damage.yaml"
 DEFAULT_DISPEL_SPELLS_PATH = _CONFIG_ROOT / "registries" / "dispel_spells.yaml"
 DEFAULT_REPLAY_AURAS_PATH = _CONFIG_ROOT / "registries" / "replay_auras.yaml"
+DEFAULT_REPLAY_UTILITY_PATH = _CONFIG_ROOT / "registries" / "replay_utility.yaml"
 DEFAULT_ENCOUNTER_ROOT = _CONFIG_ROOT / "encounters"
 SEASONS_FILENAME = "seasons.yaml"  # at the encounter root, beside the zone folders
 
@@ -477,6 +479,65 @@ class ReplayAuras(_Strict):
 
     def movement_ids(self) -> list[int]:
         return sorted({i for m in self.movement for i in (*m.cast_ids, *m.aura_ids)})
+
+
+# ---------------------------------------------------------------------------
+# Replay utility
+# ---------------------------------------------------------------------------
+
+# What a grip moves: the ally it names (`ally`), whatever it names to the caster (`unit`), or everything around the
+# unit it names (`around_target`) or around the caster (`around_caster`).
+ReplayGripMoves = Literal["ally", "unit", "around_target", "around_caster"]
+# What crowd control does, in the utility cooldowns' words (``UtilityRole``).
+ReplayControlEffect = Literal["stun", "incapacitate", "knockback", "grip", "root", "slow"]
+
+
+class ReplayGrip(_Strict):
+    """A player spell that moves a unit."""
+
+    spell_id: int
+    name: str
+    moves: ReplayGripMoves
+    verified: bool = False
+
+
+class ReplayAnnounce(_Strict):
+    """A raid or ally utility spell the cooldown files don't list: ``ally`` ones count only when cast on another."""
+
+    spell_id: int
+    name: str
+    target: Literal["raid", "ally"]
+    verified: bool = False
+
+
+class ReplayControl(_Strict):
+    """A crowd-control aura a player can put on another that the utility cooldowns don't list."""
+
+    spell_id: int
+    name: str
+    effect: ReplayControlEffect
+    verified: bool = False
+
+
+class ReplayUtility(_Strict):
+    """
+    The replay's own spell lists, beside the cooldown files. The records, the digest and no review's key read them,
+    so adding to them makes nothing stale.
+    """
+
+    grips: list[ReplayGrip] = Field(default_factory=list)
+    announce: list[ReplayAnnounce] = Field(default_factory=list)
+    control: list[ReplayControl] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _unique_spell_ids(self) -> ReplayUtility:
+        for section, entries in (("grips", self.grips), ("announce", self.announce), ("control", self.control)):
+            seen: set[int] = set()
+            for entry in entries:
+                if entry.spell_id in seen:
+                    raise ValueError(f"duplicate spell_id {entry.spell_id} in replay utility {section}")
+                seen.add(entry.spell_id)
+        return self
 
 
 # ---------------------------------------------------------------------------
@@ -1632,6 +1693,13 @@ def parse_replay_auras(data: object, label: str = "replay aura list") -> ReplayA
         raise ConfigurationError(f"Schema validation failed for {label}:\n{e}") from e
 
 
+def parse_replay_utility(data: object, label: str = "replay utility list") -> ReplayUtility:
+    try:
+        return ReplayUtility.model_validate(data)
+    except ValidationError as e:
+        raise ConfigurationError(f"Schema validation failed for {label}:\n{e}") from e
+
+
 def parse_encounter(data: object, label: str = "encounter file") -> EncounterFile:
     try:
         return EncounterFile.model_validate(data)
@@ -1739,6 +1807,13 @@ def load_replay_auras(path: Path | None = None) -> ReplayAuras:
 def load_dispel_spells(path: Path | None = None) -> DispelSpells:
     path = Path(path) if path else DEFAULT_DISPEL_SPELLS_PATH
     return _cached_load(("dispels", path.resolve()), path, lambda: parse_dispel_spells(_read_yaml(path), str(path)))
+
+
+def load_replay_utility(path: Path | None = None) -> ReplayUtility:
+    path = Path(path) if path else DEFAULT_REPLAY_UTILITY_PATH
+    return _cached_load(
+        ("replay_utility", path.resolve()), path, lambda: parse_replay_utility(_read_yaml(path), str(path))
+    )
 
 
 def load_encounter_file(path: Path) -> EncounterFile:
@@ -1851,6 +1926,11 @@ def cooldowns_hash(registry: CooldownRegistry) -> str:
 
 def friendly_damage_hash(registry: FriendlyDamageRegistry) -> str:
     return _content_hash(registry)
+
+
+def replay_utility_hash(utility: ReplayUtility) -> str:
+    """For the replay's ETag only; no records or findings key holds it."""
+    return _content_hash(utility)
 
 
 def fetch_filter_inputs(

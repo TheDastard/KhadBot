@@ -5,8 +5,8 @@ Dispels of auras on friendly actors, each paired with the aura's application. Th
 (type ``dispel``) carry the dispeller in ``source_id``, the dispel spell in ``ability_id``, the dispelled aura in
 ``extra_ability_id`` and its carrier in ``target_id`` (recorded fixture ``H7z1fqDXjRTFnbtg`` fight 15). A pet
 dispeller (Poison Cleansing Totem) is named by its owner. Each dispel's ``event_ref`` is the event ref of its own
-Dispels row, so a dispel resolves and can be shared like any event. Computed at request time for the pull timeline; never
-feeds the digest or the analyst.
+Dispels row, so a dispel resolves and can be shared like any event. Computed at request time for the pull timeline (and,
+from the same rows, for the replay's scene); never feeds the digest or the analyst.
 """
 
 from __future__ import annotations
@@ -34,6 +34,16 @@ class Dispel(NamedTuple):
     spell: str | None
 
 
+def friendly_dispel_rows(events: pl.DataFrame) -> pl.DataFrame:
+    """The Dispels rows that name an aura taken off a friendly actor, in ``seq`` order."""
+    return events.filter(
+        type_is("dispel")
+        & pl.col("target_friendly").fill_null(False)
+        & pl.col("extra_ability_id").is_not_null()
+        & pl.col("target_id").is_not_null()
+    ).sort("seq")
+
+
 def dispels(a: Annotated, actors: list[Actor], abilities: dict[int, str]) -> list[Dispel]:
     """
     Every dispel of an aura on a friendly actor, in ``seq`` order, with when the aura was applied: the latest
@@ -41,12 +51,7 @@ def dispels(a: Annotated, actors: list[Actor], abilities: dict[int, str]) -> lis
     The dispeller is the pet's owner when a pet dispelled.
     """
     frame = a.frame
-    rows = frame.filter(
-        type_is("dispel")
-        & pl.col("target_friendly").fill_null(False)
-        & pl.col("extra_ability_id").is_not_null()
-        & pl.col("target_id").is_not_null()
-    ).sort("seq")
+    rows = friendly_dispel_rows(frame)
     if rows.is_empty():
         return []
     applies: dict[tuple[int, int], list[tuple[int, int]]] = {}

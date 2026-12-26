@@ -860,11 +860,33 @@ export interface paths {
         /**
          * Get Scene
          * @description What the replay draws beside the pull's positions: each enemy cast with its caster, how it ended, who it was aimed
-         *     at and who it hit. Units carry the positions' actor ID and instance. `gaps` names the sections whose rows are
-         *     missing, so an empty section means there were none. Gzipped when accepted; the ETag changes with the stored
-         *     events and positions, the encounter file and how the scene is worked out.
+         *     at and who it hit; each cast that moves a unit; each dispel on a player; raid and ally utility; and crowd control
+         *     on players turned against the raid. Units carry the positions' actor ID and instance. `gaps` names the sections
+         *     whose rows are missing, so an empty section means there were none. Gzipped when accepted; the ETag changes with the
+         *     stored events and positions, the encounter file, the spell lists and how the scene is worked out.
          */
         get: operations["get_scene_v1_reports__code__pulls__fight__scene_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/{code}/pulls/{fight}/scene/casts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Player Casts
+         * @description One player's casts in log order, with who each was cast on, for following them on the replay. Casts only, never an
+         *     aura. Gzipped when accepted; the ETag changes with the stored events and positions and how this is worked out.
+         */
+        get: operations["get_player_casts_v1_reports__code__pulls__fight__scene_casts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2667,6 +2689,26 @@ export interface components {
             t_ms: number;
         };
         /**
+         * DispelRemoved
+         * @description One aura a dispel took off a player.
+         */
+        DispelRemoved: {
+            /** Aura Id */
+            aura_id: number;
+            /**
+             * Event Ref
+             * @description Evidence ref of this aura's removal
+             */
+            event_ref: string;
+            /**
+             * Mechanic Id
+             * @description The encounter file's mechanic that lists the aura
+             */
+            mechanic_id: string | null;
+            /** Player Id */
+            player_id: number;
+        };
+        /**
          * EncounterArt
          * @description One raid boss's art. Either image is null when it is not available; the web app then draws its fallback.
          */
@@ -4224,6 +4266,59 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * PlayerCast
+         * @description One of the player's casts.
+         */
+        PlayerCast: {
+            /** Ability Id */
+            ability_id: number;
+            /**
+             * End Ms
+             * @description When a cast with a cast time ended, ms from fight start. For `not_finished`, the player's next cast start or death, the last moment it can have been casting; null without either, and for an instant
+             */
+            end_ms: number | null;
+            /**
+             * Ended
+             * @description `instant` (no cast time); `finished`; `not_finished` (the log has no ending: cancelled, moved, interrupted or died)
+             * @enum {string}
+             */
+            ended: "instant" | "finished" | "not_finished";
+            /**
+             * Event Ref
+             * @description Evidence ref of the cast's start, or of the instant
+             */
+            event_ref: string;
+            /**
+             * T Ms
+             * @description When it started, ms from fight start
+             */
+            t_ms: number;
+            /** @description The other unit it was cast on; null for none, for the player themself and for a cast that didn't finish */
+            target: components["schemas"]["Unit"] | null;
+        };
+        /**
+         * PlayerCasts
+         * @description One player's casts in a pull, in log order. Times are ms from fight start; units match the positions'.
+         */
+        PlayerCasts: {
+            /** Casts */
+            casts: components["schemas"]["PlayerCast"][];
+            /** Player Id */
+            player_id: number;
+            /** Pull Key */
+            pull_key: string;
+            /**
+             * Truncated
+             * @description Loading stopped before the end of the log's casts, so later ones are missing
+             */
+            truncated: boolean;
+            /**
+             * Unplaced Units
+             * @description The NPCs targeted that the log never places, so the positions don't list them
+             */
+            unplaced_units: components["schemas"]["UnplacedUnit"][];
+        };
         /** PlayerDebuffs */
         PlayerDebuffs: {
             /** Actor Id */
@@ -4890,10 +4985,25 @@ export interface components {
              */
             casts: components["schemas"]["SceneCast"][];
             /**
+             * Control
+             * @description Crowd control on players turned against the raid, in log order
+             */
+            control: components["schemas"]["SceneControl"][];
+            /**
+             * Dispels
+             * @description Dispels of auras on the pull's players, in log order
+             */
+            dispels: components["schemas"]["SceneDispel"][];
+            /**
              * Gaps
              * @description Sections with rows missing; an empty section not listed here had none
              */
             gaps: components["schemas"]["SceneGap"][];
+            /**
+             * Grips
+             * @description Casts that move a unit, in log order
+             */
+            grips: components["schemas"]["SceneGrip"][];
             /** Pull Key */
             pull_key: string;
             /**
@@ -4901,6 +5011,11 @@ export interface components {
              * @description The NPCs below that the log never places, so the positions don't list them
              */
             unplaced_units: components["schemas"]["UnplacedUnit"][];
+            /**
+             * Utility
+             * @description Raid and ally utility casts worth announcing, in log order; grips are in `grips`
+             */
+            utility: components["schemas"]["SceneUtility"][];
         };
         /**
          * PullStory
@@ -5570,6 +5685,83 @@ export interface components {
             target: components["schemas"]["Unit"] | null;
         };
         /**
+         * SceneControl
+         * @description One crowd-control aura on a player, for as long as it held.
+         */
+        SceneControl: {
+            /**
+             * Ability Id
+             * @description The aura
+             */
+            ability_id: number;
+            /**
+             * By
+             * @description The player who held them, a pet's owner for a pet; null if unknown
+             */
+            by: number | null;
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "stun" | "incapacitate" | "knockback" | "grip" | "root" | "slow";
+            /**
+             * End Ms
+             * @description ms from fight start: when the aura left, or the pull's end
+             */
+            end_ms: number;
+            /**
+             * Event Ref
+             * @description Evidence ref of the aura's application
+             */
+            event_ref: string;
+            /**
+             * Player Id
+             * @description Who was held
+             */
+            player_id: number;
+            /**
+             * Start Ms
+             * @description ms from fight start
+             */
+            start_ms: number;
+            /**
+             * T Ms
+             * @description The same as `start_ms`
+             */
+            t_ms: number;
+        };
+        /**
+         * SceneDispel
+         * @description One cast's removal of one aura, or of three or more.
+         */
+        SceneDispel: {
+            /**
+             * Ability Id
+             * @description The dispelling spell, as the log names it
+             */
+            ability_id: number;
+            /**
+             * By
+             * @description The player who dispelled, a pet's owner for a pet; null if unknown
+             */
+            by: number | null;
+            /**
+             * Event Ref
+             * @description Evidence ref of the first aura removed
+             */
+            event_ref: string;
+            /**
+             * Removed
+             * @description In log order; three or more, or exactly one
+             */
+            removed: components["schemas"]["DispelRemoved"][];
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+        };
+        /**
          * SceneGap
          * @description A section whose rows the stored pull lacks. An empty section without a gap means there were none.
          */
@@ -5588,9 +5780,68 @@ export interface components {
             /**
              * Section
              * @description The section's field name
-             * @constant
+             * @enum {string}
              */
-            section: "casts";
+            section: "casts" | "grips" | "dispels" | "utility" | "control";
+        };
+        /**
+         * SceneGrip
+         * @description One cast that moves a unit.
+         */
+        SceneGrip: {
+            /** Ability Id */
+            ability_id: number;
+            /**
+             * By
+             * @description Actor ID of the player who cast it
+             */
+            by: number;
+            /**
+             * Distance Yd
+             * @description Yards from `from_spot` to `to_spot`; null without both
+             */
+            distance_yd: number | null;
+            /**
+             * Event Ref
+             * @description Evidence ref of the cast
+             */
+            event_ref: string;
+            /** @description Where the moved unit stood at the cast. Null when not known, and for a spell that pulls others */
+            from_spot: components["schemas"]["Spot"] | null;
+            /**
+             * T Ms
+             * @description When it was cast, ms from fight start
+             */
+            t_ms: number;
+            /** @description The unit the cast names: who was moved, or for a spell that pulls others, who they are pulled to. Null when it names nobody but the caster */
+            target: components["schemas"]["Unit"] | null;
+            /** @description Where the moved player landed, or the place a spell that pulls others pulls to. Null when not known: a landing is given only when the positions show the flight, and never for an NPC */
+            to_spot: components["schemas"]["Spot"] | null;
+        };
+        /**
+         * SceneUtility
+         * @description One cast of a raid or ally utility spell.
+         */
+        SceneUtility: {
+            /** Ability Id */
+            ability_id: number;
+            /**
+             * By
+             * @description Actor ID of the player who cast it, a pet's owner for a pet
+             */
+            by: number;
+            /**
+             * Event Ref
+             * @description Evidence ref of the cast
+             */
+            event_ref: string;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+            /** @description The other player an ally spell was cast on; null for a raid spell */
+            target: components["schemas"]["Unit"] | null;
         };
         /** SearchCharacter */
         SearchCharacter: {
@@ -5733,6 +5984,18 @@ export interface components {
             spell_id: number;
             /** Spell Name */
             spell_name: string;
+        };
+        /**
+         * Spot
+         * @description A place on a map, in world yards, as the positions route gives them.
+         */
+        Spot: {
+            /** Uimap Id */
+            uimap_id: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /** StackPoint */
         StackPoint: {
@@ -8592,6 +8855,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PullScene"];
+                };
+            };
+            /** @description Report or pull not ingested, or a report the caller cannot read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path or query parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No WCL points free to check access to the report now (budget_exhausted); see wait_s */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetWaitBody"];
+                };
+            };
+            /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_player_casts_v1_reports__code__pulls__fight__scene_casts_get: {
+        parameters: {
+            query: {
+                /** @description The player's actor ID */
+                player: number;
+            };
+            header?: never;
+            path: {
+                code: string;
+                fight: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerCasts"];
+                };
+            };
+            /** @description Not one of the pull's players (unknown_actor) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description Report or pull not ingested, or a report the caller cannot read */

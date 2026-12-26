@@ -3128,6 +3128,44 @@
         "title": "DispelMarker",
         "type": "object"
       },
+      "DispelRemoved": {
+        "description": "One aura a dispel took off a player.",
+        "properties": {
+          "aura_id": {
+            "title": "Aura Id",
+            "type": "integer"
+          },
+          "event_ref": {
+            "description": "Evidence ref of this aura's removal",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "mechanic_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The encounter file's mechanic that lists the aura",
+            "title": "Mechanic Id"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "player_id",
+          "aura_id",
+          "mechanic_id"
+        ],
+        "title": "DispelRemoved",
+        "type": "object"
+      },
       "EncounterArt": {
         "description": "One raid boss's art. Either image is null when it is not available; the web app then draws its fallback.",
         "properties": {
@@ -6591,6 +6629,110 @@
         "title": "Player",
         "type": "object"
       },
+      "PlayerCast": {
+        "description": "One of the player's casts.",
+        "properties": {
+          "ability_id": {
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a cast with a cast time ended, ms from fight start. For `not_finished`, the player's next cast start or death, the last moment it can have been casting; null without either, and for an instant",
+            "title": "End Ms"
+          },
+          "ended": {
+            "description": "`instant` (no cast time); `finished`; `not_finished` (the log has no ending: cancelled, moved, interrupted or died)",
+            "enum": [
+              "instant",
+              "finished",
+              "not_finished"
+            ],
+            "title": "Ended",
+            "type": "string"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the cast's start, or of the instant",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "t_ms": {
+            "description": "When it started, ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Unit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The other unit it was cast on; null for none, for the player themself and for a cast that didn't finish"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms",
+          "ability_id",
+          "end_ms",
+          "ended",
+          "target"
+        ],
+        "title": "PlayerCast",
+        "type": "object"
+      },
+      "PlayerCasts": {
+        "description": "One player's casts in a pull, in log order. Times are ms from fight start; units match the positions'.",
+        "properties": {
+          "casts": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerCast"
+            },
+            "title": "Casts",
+            "type": "array"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "pull_key": {
+            "title": "Pull Key",
+            "type": "string"
+          },
+          "truncated": {
+            "description": "Loading stopped before the end of the log's casts, so later ones are missing",
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "unplaced_units": {
+            "description": "The NPCs targeted that the log never places, so the positions don't list them",
+            "items": {
+              "$ref": "#/components/schemas/UnplacedUnit"
+            },
+            "title": "Unplaced Units",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pull_key",
+          "player_id",
+          "unplaced_units",
+          "truncated",
+          "casts"
+        ],
+        "title": "PlayerCasts",
+        "type": "object"
+      },
       "PlayerDebuffs": {
         "properties": {
           "actor_id": {
@@ -8065,12 +8207,36 @@
             "title": "Casts",
             "type": "array"
           },
+          "control": {
+            "description": "Crowd control on players turned against the raid, in log order",
+            "items": {
+              "$ref": "#/components/schemas/SceneControl"
+            },
+            "title": "Control",
+            "type": "array"
+          },
+          "dispels": {
+            "description": "Dispels of auras on the pull's players, in log order",
+            "items": {
+              "$ref": "#/components/schemas/SceneDispel"
+            },
+            "title": "Dispels",
+            "type": "array"
+          },
           "gaps": {
             "description": "Sections with rows missing; an empty section not listed here had none",
             "items": {
               "$ref": "#/components/schemas/SceneGap"
             },
             "title": "Gaps",
+            "type": "array"
+          },
+          "grips": {
+            "description": "Casts that move a unit, in log order",
+            "items": {
+              "$ref": "#/components/schemas/SceneGrip"
+            },
+            "title": "Grips",
             "type": "array"
           },
           "pull_key": {
@@ -8084,13 +8250,25 @@
             },
             "title": "Unplaced Units",
             "type": "array"
+          },
+          "utility": {
+            "description": "Raid and ally utility casts worth announcing, in log order; grips are in `grips`",
+            "items": {
+              "$ref": "#/components/schemas/SceneUtility"
+            },
+            "title": "Utility",
+            "type": "array"
           }
         },
         "required": [
           "pull_key",
           "unplaced_units",
           "gaps",
-          "casts"
+          "casts",
+          "grips",
+          "dispels",
+          "utility",
+          "control"
         ],
         "title": "PullScene",
         "type": "object"
@@ -9540,6 +9718,126 @@
         "title": "SceneCast",
         "type": "object"
       },
+      "SceneControl": {
+        "description": "One crowd-control aura on a player, for as long as it held.",
+        "properties": {
+          "ability_id": {
+            "description": "The aura",
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The player who held them, a pet's owner for a pet; null if unknown",
+            "title": "By"
+          },
+          "effect": {
+            "enum": [
+              "stun",
+              "incapacitate",
+              "knockback",
+              "grip",
+              "root",
+              "slow"
+            ],
+            "title": "Effect",
+            "type": "string"
+          },
+          "end_ms": {
+            "description": "ms from fight start: when the aura left, or the pull's end",
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the aura's application",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "player_id": {
+            "description": "Who was held",
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "start_ms": {
+            "description": "ms from fight start",
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "t_ms": {
+            "description": "The same as `start_ms`",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms",
+          "ability_id",
+          "player_id",
+          "by",
+          "effect",
+          "start_ms",
+          "end_ms"
+        ],
+        "title": "SceneControl",
+        "type": "object"
+      },
+      "SceneDispel": {
+        "description": "One cast's removal of one aura, or of three or more.",
+        "properties": {
+          "ability_id": {
+            "description": "The dispelling spell, as the log names it",
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The player who dispelled, a pet's owner for a pet; null if unknown",
+            "title": "By"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the first aura removed",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "removed": {
+            "description": "In log order; three or more, or exactly one",
+            "items": {
+              "$ref": "#/components/schemas/DispelRemoved"
+            },
+            "title": "Removed",
+            "type": "array"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms",
+          "ability_id",
+          "by",
+          "removed"
+        ],
+        "title": "SceneDispel",
+        "type": "object"
+      },
       "SceneGap": {
         "description": "A section whose rows the stored pull lacks. An empty section without a gap means there were none.",
         "properties": {
@@ -9555,8 +9853,14 @@
             "type": "string"
           },
           "section": {
-            "const": "casts",
             "description": "The section's field name",
+            "enum": [
+              "casts",
+              "grips",
+              "dispels",
+              "utility",
+              "control"
+            ],
             "title": "Section",
             "type": "string"
           }
@@ -9567,6 +9871,131 @@
           "partial"
         ],
         "title": "SceneGap",
+        "type": "object"
+      },
+      "SceneGrip": {
+        "description": "One cast that moves a unit.",
+        "properties": {
+          "ability_id": {
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "by": {
+            "description": "Actor ID of the player who cast it",
+            "title": "By",
+            "type": "integer"
+          },
+          "distance_yd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yards from `from_spot` to `to_spot`; null without both",
+            "title": "Distance Yd"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the cast",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "from_spot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the moved unit stood at the cast. Null when not known, and for a spell that pulls others"
+          },
+          "t_ms": {
+            "description": "When it was cast, ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Unit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The unit the cast names: who was moved, or for a spell that pulls others, who they are pulled to. Null when it names nobody but the caster"
+          },
+          "to_spot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the moved player landed, or the place a spell that pulls others pulls to. Null when not known: a landing is given only when the positions show the flight, and never for an NPC"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms",
+          "ability_id",
+          "by",
+          "target",
+          "from_spot",
+          "to_spot",
+          "distance_yd"
+        ],
+        "title": "SceneGrip",
+        "type": "object"
+      },
+      "SceneUtility": {
+        "description": "One cast of a raid or ally utility spell.",
+        "properties": {
+          "ability_id": {
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "by": {
+            "description": "Actor ID of the player who cast it, a pet's owner for a pet",
+            "title": "By",
+            "type": "integer"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the cast",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Unit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The other player an ally spell was cast on; null for a raid spell"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms",
+          "ability_id",
+          "by",
+          "target"
+        ],
+        "title": "SceneUtility",
         "type": "object"
       },
       "SearchCharacter": {
@@ -9821,6 +10250,30 @@
           "certainty"
         ],
         "title": "SpentCooldown",
+        "type": "object"
+      },
+      "Spot": {
+        "description": "A place on a map, in world yards, as the positions route gives them.",
+        "properties": {
+          "uimap_id": {
+            "title": "Uimap Id",
+            "type": "integer"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "uimap_id"
+        ],
+        "title": "Spot",
         "type": "object"
       },
       "StackPoint": {
@@ -14150,7 +14603,7 @@
     },
     "/v1/reports/{code}/pulls/{fight}/scene": {
       "get": {
-        "description": "What the replay draws beside the pull's positions: each enemy cast with its caster, how it ended, who it was aimed\nat and who it hit. Units carry the positions' actor ID and instance. `gaps` names the sections whose rows are\nmissing, so an empty section means there were none. Gzipped when accepted; the ETag changes with the stored\nevents and positions, the encounter file and how the scene is worked out.",
+        "description": "What the replay draws beside the pull's positions: each enemy cast with its caster, how it ended, who it was aimed\nat and who it hit; each cast that moves a unit; each dispel on a player; raid and ally utility; and crowd control\non players turned against the raid. Units carry the positions' actor ID and instance. `gaps` names the sections\nwhose rows are missing, so an empty section means there were none. Gzipped when accepted; the ETag changes with the\nstored events and positions, the encounter file, the spell lists and how the scene is worked out.",
         "operationId": "get_scene_v1_reports__code__pulls__fight__scene_get",
         "parameters": [
           {
@@ -14225,6 +14678,109 @@
           }
         },
         "summary": "Get Scene",
+        "tags": [
+          "pulls"
+        ]
+      }
+    },
+    "/v1/reports/{code}/pulls/{fight}/scene/casts": {
+      "get": {
+        "description": "One player's casts in log order, with who each was cast on, for following them on the replay. Casts only, never an\naura. Gzipped when accepted; the ETag changes with the stored events and positions and how this is worked out.",
+        "operationId": "get_player_casts_v1_reports__code__pulls__fight__scene_casts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fight",
+            "required": true,
+            "schema": {
+              "title": "Fight",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The player's actor ID",
+            "in": "query",
+            "name": "player",
+            "required": true,
+            "schema": {
+              "description": "The player's actor ID",
+              "title": "Player",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerCasts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not one of the pull's players (unknown_actor)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Report or pull not ingested, or a report the caller cannot read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path or query parameter (bad_request)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetWaitBody"
+                }
+              }
+            },
+            "description": "No WCL points free to check access to the report now (budget_exhausted); see wait_s"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"
+          }
+        },
+        "summary": "Get Player Casts",
         "tags": [
           "pulls"
         ]

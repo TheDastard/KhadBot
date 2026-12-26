@@ -7,7 +7,7 @@ stored rows and lookups a section is built from.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -15,7 +15,13 @@ import polars as pl
 from pydantic import BaseModel, ConfigDict, Field
 
 from khadbot.encounter.analysis.units import number_npcs, numbered_npcs
-from khadbot.encounter.config_files import EncounterFile
+from khadbot.encounter.config_files import (
+    CooldownRegistry,
+    EncounterFile,
+    ReplayUtility,
+    load_cooldowns,
+    load_replay_utility,
+)
 from khadbot.encounter.models import Actor, Pull
 
 # ---------------------------------------------------------------------------
@@ -32,6 +38,16 @@ class Unit(BaseModel):
     instance: int | None = Field(description="Instance number of an NPC that shares its actor ID; null otherwise")
 
 
+class Spot(BaseModel):
+    """A place on a map, in world yards, as the positions route gives them."""
+
+    model_config = ConfigDict(frozen=True)
+
+    x: float
+    y: float
+    uimap_id: int
+
+
 class UnplacedUnit(Unit):
     """An NPC that an event names and the log never places, so the positions route doesn't list it."""
 
@@ -42,7 +58,7 @@ class UnplacedUnit(Unit):
 class SceneGap(BaseModel):
     """A section whose rows the stored pull lacks. An empty section without a gap means there were none."""
 
-    section: Literal["casts"] = Field(description="The section's field name")
+    section: Literal["casts", "grips", "dispels", "utility", "control"] = Field(description="The section's field name")
     reason: Literal["truncated"] = Field(
         description="`truncated`: loading stopped before the end of the log's rows, so later ones are missing"
     )
@@ -70,6 +86,9 @@ class SceneSource:
     mechanic_of: Mapping[int, str]  # ability ID to the mechanic that lists it; empty without an encounter file
     truncated: frozenset[str]  # keys of the fetch specs whose rows were cut short
     placed: frozenset[tuple[int, int | None]]  # the NPC units the positions route has a track of
+    positions: pl.DataFrame  # ``store.POSITION_SCHEMA``, rows on a map only, instances keyed as the positions route's
+    cooldowns: tuple[CooldownRegistry, ...]  # the cooldown files the pull's records are built with
+    replay_utility: ReplayUtility
 
     @classmethod
     def of(
@@ -81,11 +100,19 @@ class SceneSource:
         abilities: Mapping[int, str],
         enc: EncounterFile | None,
         truncated: list[str],
+        cooldowns: Sequence[CooldownRegistry] | None = None,
+        replay_utility: ReplayUtility | None = None,
     ) -> SceneSource:
-        """``enc`` is the pull's encounter file for its difficulty; ``positions`` is empty when none were stored."""
+        """
+        ``enc`` is the pull's encounter file for its difficulty; ``positions`` is empty when none were stored.
+        ``cooldowns`` and ``replay_utility`` are the shipped files unless given.
+        """
         npcs = {a.actor_id for a in actors if _is_npc(a)}
         numbered = number_npcs(positions, numbered_npcs(positions, npcs), "actor_id", "instance")
-        live = numbered.filter((pl.col("map_id").fill_null(0) > 0) & pl.col("actor_id").is_in(list(npcs)))
+        on_map = numbered.filter(pl.col("map_id").fill_null(0) > 0)
+        live = on_map.filter(pl.col("actor_id").is_in(list(npcs)))
+        if cooldowns is None:
+            cooldowns = [load_cooldowns(c) for c in ("defensive", "offensive", "utility")]
         return cls(
             pull=pull,
             events=events,
@@ -94,6 +121,9 @@ class SceneSource:
             mechanic_of={ability: m.id for m in (enc.mechanics if enc else []) for ability in m.ability_ids},
             truncated=frozenset(truncated),
             placed=frozenset(live.select("actor_id", "instance").unique().iter_rows()),
+            positions=on_map,
+            cooldowns=tuple(cooldowns),
+            replay_utility=replay_utility or load_replay_utility(),
         )
 
     def is_npc(self, actor_id: int | None) -> bool:

@@ -1,9 +1,10 @@
 """
 tests/unit/api/test_scene_route.py
 
-``GET /v1/reports/{code}/pulls/{fight}/scene`` on the synthetic report and the recorded ones: its units against the
-positions route's, a recorded cast for each ending, its caching, and that nothing in a review depends on it. The rules
-on made-up rows are in ``tests/unit/encounter/scene/``.
+``GET /v1/reports/{code}/pulls/{fight}/scene`` and its ``/casts`` on the synthetic report and the recorded ones: their
+units against the positions route's, a recorded cast for each ending, recorded grips and dispels, that a player's casts
+never hold an aura, their caching, and that nothing in a review depends on them. The rules on made-up rows are in
+``tests/unit/encounter/scene/``.
 """
 
 from __future__ import annotations
@@ -16,13 +17,15 @@ import polars as pl
 import pytest
 from helpers.api.datasets import MULTI_GROUP_REPORT, build_synth
 
+import khadbot.api.scene
 import khadbot.encounter
-from khadbot.api.schemas import PullPositions, PullScene
-from khadbot.encounter.config_files import encfile_hash, load_encounter_view
+from khadbot.api.schemas import PlayerCasts, PullPositions, PullScene
+from khadbot.encounter.config_files import ReplayUtility, encfile_hash, load_encounter_view, load_replay_utility
 from khadbot.encounter.scene import build
 
 LONGEST_RECORDED = (MULTI_GROUP_REPORT, 15)  # Heroic Ula'tek, 618 s
 EVERY_ENDING = ("trMgApZCVYkv3jdq", 11)
+GRIPS = ("trMgApZCVYkv3jdq", 18)  # a Rescue and two Death Grips on an add
 
 
 def get(client, code: str, fight: int, **headers):
@@ -33,6 +36,10 @@ def parsed(client, code: str, fight: int) -> PullScene:
     resp = get(client, code, fight)
     assert resp.status_code == 200, resp.text
     return PullScene.model_validate(resp.json())
+
+
+def get_casts(client, code: str, fight: int, player: object, **headers):
+    return client.get(f"/v1/reports/{code}/pulls/{fight}/scene/casts", params={"player": player}, headers=headers)
 
 
 def etag_of(client, code: str = "SYNTH01", fight: int = 1) -> str:
@@ -74,6 +81,7 @@ def test_every_unit_is_the_positions_routes_or_named_as_unplaced(real_dataset):
             placed = {(a.id, a.instance) for a in actors}
             named = {(u.actor_id, u.instance) for u in body.unplaced_units}
             units = {(u.actor_id, u.instance) for c in body.casts for u in (c.caster, c.target) if u is not None}
+            units |= {(e.target.actor_id, e.target.instance) for e in [*body.grips, *body.utility] if e.target}
             assert units <= placed | named
             assert not named & placed
             assert named <= units  # only the ones an event names
@@ -119,6 +127,82 @@ def test_every_start_in_the_log_is_one_cast(real_dataset):
     assert [c.start_ms for c in parsed(real_dataset.client, code, fight).casts] == begins.sort("seq")["t_ms"].to_list()
 
 
+def test_recorded_grips(real_dataset):
+    code, fight = GRIPS
+    names = real_dataset.store.abilities(code)
+    rescue, *death_grips = parsed(real_dataset.client, code, fight).grips
+    assert (names[rescue.ability_id], rescue.t_ms, rescue.distance_yd) == ("Rescue", 224_265, 29.6)
+    assert rescue.from_spot is not None and rescue.to_spot is not None
+    assert (rescue.from_spot.x, rescue.from_spot.y, rescue.to_spot.x, rescue.to_spot.y) == (1624.4, 75.7, 1603.5, 96.6)
+    assert [(names[g.ability_id], g.t_ms) for g in death_grips] == [("Death Grip", 383_402), ("Death Grip", 385_945)]
+    assert all(g.from_spot is not None and g.to_spot is None for g in death_grips)  # an add's landing is never read
+
+
+def test_every_recorded_dispel_of_a_player_is_in_the_scene(real_dataset):
+    code, fight = GRIPS
+    pull = next(p for p in real_dataset.store.pulls(code) if p.fight_id == fight)
+    rows = real_dataset.store.events(pull.pull_key, types=["dispel"]).filter(
+        pl.col("target_id").is_in(pull.friendly_player_ids)
+    )
+    body = parsed(real_dataset.client, code, fight)
+    removed = [r for d in body.dispels for r in d.removed]
+    assert rows.height == len(removed) > 0
+    assert [(r.player_id, r.aura_id) for r in removed] == rows.sort("seq").select(
+        "target_id", "extra_ability_id"
+    ).rows()
+    resp = real_dataset.client.get("/v1/evidence/" + quote(removed[0].event_ref, safe=""))
+    assert resp.status_code == 200, resp.text
+
+
+def test_a_players_casts_hold_only_their_casts_and_never_an_aura(real_dataset):
+    code, fight = GRIPS
+    pull = next(p for p in real_dataset.store.pulls(code) if p.fight_id == fight)
+    events = real_dataset.store.events(pull.pull_key)
+    cast_rows = {
+        r["seq"]: r
+        for r in events.filter(pl.col("data_type").cast(pl.Utf8) == "Casts")
+        .select("seq", "source_id", "ability_id")
+        .iter_rows(named=True)
+    }
+    positions = real_dataset.client.get(f"/v1/reports/{code}/pulls/{fight}/positions")
+    placed = {(a.id, a.instance) for a in PullPositions.model_validate(positions.json()).actors}
+    total = 0
+    for player in pull.friendly_player_ids:
+        body = PlayerCasts.model_validate(get_casts(real_dataset.client, code, fight, player).json())
+        total += len(body.casts)
+        for c in body.casts:
+            row = cast_rows[int(c.event_ref.rsplit(":", 1)[1])]
+            assert (row["source_id"], row["ability_id"]) == (player, c.ability_id)
+        targets = {(c.target.actor_id, c.target.instance) for c in body.casts if c.target}
+        assert targets <= placed | {(u.actor_id, u.instance) for u in body.unplaced_units}
+    assert total > 1000
+
+
+def test_a_players_casts_revalidate_and_differ_by_player(synth_dataset):
+    client = synth_dataset.client
+    one, two = get_casts(client, "SYNTH01", 1, 1), get_casts(client, "SYNTH01", 1, 2)
+    assert one.status_code == two.status_code == 200
+    assert one.headers["etag"] != two.headers["etag"]
+    assert one.headers["cache-control"] == "private, no-cache"
+    again = get_casts(client, "SYNTH01", 1, 1, **{"if-none-match": one.headers["etag"]})
+    assert (again.status_code, again.content) == (304, b"")
+
+
+@pytest.mark.parametrize(
+    ("code", "fight", "player", "status", "error"),
+    [
+        ("SYNTH01", 1, 10, 400, "unknown_actor"),  # an NPC
+        ("SYNTH01", 1, 999, 400, "unknown_actor"),
+        ("SYNTH01", 1, "Healz", 422, "bad_request"),  # the player is named by actor ID
+        ("SYNTH01", 99, 1, 404, "pull_not_found"),
+        ("NOSUCHREPORT", 1, 1, 404, "report_not_found"),
+    ],
+)
+def test_casts_of_an_unknown_player_pull_or_report(synth_dataset, code, fight, player, status, error):
+    resp = get_casts(synth_dataset.client, code, fight, player)
+    assert (resp.status_code, resp.json()["code"]) == (status, error)
+
+
 def test_the_longest_recorded_pull_is_small(real_dataset):
     resp = get(real_dataset.client, *LONGEST_RECORDED, **{"accept-encoding": "gzip"})
     assert int(resp.headers["content-length"]) < 80_000
@@ -144,6 +228,19 @@ def test_the_etag_changes_with_a_sections_version(synth_dataset, monkeypatch):
     before = etag_of(synth_dataset.client)
     monkeypatch.setitem(build._VERSIONS, "casts", 999)
     assert etag_of(synth_dataset.client) != before
+
+
+def test_the_etag_changes_with_the_spell_lists(synth_dataset, monkeypatch):
+    seen = [etag_of(synth_dataset.client)]
+    shipped = load_replay_utility()
+    changed = ReplayUtility(grips=shipped.grips[1:], announce=shipped.announce, control=shipped.control)
+    monkeypatch.setattr(khadbot.api.scene, "load_replay_utility", lambda: changed)
+    seen.append(etag_of(synth_dataset.client))
+    defensive, offensive, utility = synth_dataset.ctx.data.cooldown_registries()
+    fewer = defensive.model_copy(update={"cooldowns": defensive.cooldowns[1:]})
+    monkeypatch.setattr(synth_dataset.ctx.data, "cooldown_registries", lambda _=None: (fewer, offensive, utility))
+    seen.append(etag_of(synth_dataset.client))
+    assert len(set(seen)) == len(seen)
 
 
 def test_the_etag_changes_with_the_events_the_positions_and_what_was_cut_short(tmp_path):
@@ -221,5 +318,6 @@ def test_no_review_depends_on_the_scene(tmp_path):
 
     before = files()
     parsed(ds.client, "SYNTH01", 1)
+    assert get_casts(ds.client, "SYNTH01", 1, 1).status_code == 200
     assert files() == before  # a request stores nothing
     assert ds.digest(1) == digest

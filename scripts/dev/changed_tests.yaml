@@ -69,6 +69,7 @@ rules:
       - config/registries/dispel_spells.yaml
       - config/registries/friendly_damage.yaml
       - config/registries/replay_auras.yaml
+      - config/registries/replay_utility.yaml
       - config/registries/spec_roles.yaml
     tests:
       - tests/unit/api
