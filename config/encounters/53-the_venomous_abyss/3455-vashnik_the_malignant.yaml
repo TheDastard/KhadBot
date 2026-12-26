@@ -25,11 +25,11 @@
 # Vashnik between the Shadow and Flame fountains, so the Fountain of Blood entries have no Mythic evidence.
 # Mythic adds Malignant Totems (NPC 269430), 24 about 3 s after each Imbibe, whose Malignance goes off at the
 # next Imbibe for each totem still standing; Plague Waves clear them (totem deaths follow each Froth's expiry).
-# Mythic venom adds left alive cast Malignant Burst, and players reached the raid's Deadly Venom.
+# Mythic venom adds that reached the center cast Malignant Burst, and players reached the raid's Deadly Venom.
 #
 # Failures are charged to the player responsible. For most rules that is the player who was hit. Rules
 # that judge the raid as a whole (an unsoaked Catalytic Bile, a tank who took two bites in a row, a totem
-# or venom add left alive) count one failure per occurrence and charge no one.
+# left standing, a venom add that reached the center) count one failure per occurrence and charge no one.
 encounter_id: 3455
 name: Vashnik the Malignant
 zone: {id: 53, name: The Venomous Abyss}
@@ -232,9 +232,11 @@ mechanics:
     name: Stygian Burst
     verified: false
     description: >-
-      Eruptions every 1.5 s from players with Stygian Infection, hitting everyone within 6 yards. A player hit
+      Eruptions every 1.5 s from players with Stygian Infection, hitting players around them. A player hit
       without the infection stood in someone else's burst: one failure per burst, charged to that player.
     fix: If you have no Stygian Infection, keep clear of players who do.
+    # No radius is given: a player hit without the infection was a median 7.4 yd from the nearest carrier on Mythic
+    # (70 hits) and 11.3 on the busiest Normal night (114), so no one distance fits the hits.
     # A carrier's last eruption hits them 1 ms after their infection ends (once on Mythic, once on Heroic), so
     # grace_ms 100 keeps them a carrier; the next hits on former carriers come 114 ms to 1.5 s later, from
     # someone else's burst, and count. The carrier who didn't spread out may share the blame: 20 of the 72
@@ -368,9 +370,11 @@ mechanics:
     verified: false
     description: >-
       Malignant Totems appear after each Imbibe and must be cleared with Plague Waves; each one still standing
-      at the next Imbibe finishes Malignance, a raid-wide DoT every 2 s for up to 60 s that stacks. Each
+      at the next Imbibe finishes Malignance, a raid-wide DoT every 2 s for up to 16 s that stacks. Each
       completed cast is a failure, charged to no one.
     fix: Clear every Malignant Totem with Plague Waves before the next Imbibe.
+    # The DoT lasts 16 s since Blizzard's hotfix of 2026-11-06 (worldofwarcraft.blizzard.com/en-us/news/24307310);
+    # the stored Mythic pulls are from 2026-10-28, when it ran up to 60 s.
     # Mythic only. Totems (NPC 269430, two actor IDs, 24 instances per Imbibe) begin casting 1304459 about 3 s
     # after each Imbibe; a totem left standing completes the cast about 4 s after the next Imbibe, then hit and
     # debuff 1304459 tick on the raid every 2 s. Nothing can interrupt the cast, so every completed one counts.
@@ -387,14 +391,17 @@ mechanics:
     name: Malignant Burst
     verified: false
     description: >-
-      A Shrouded or Burning Venom left alive too long casts it and dies: a raid-wide hit and a stacking DoT every
-      3 s. Each completed cast is a failure, charged to no one: the add was not killed in time.
+      A Shrouded or Burning Venom that reaches the center of the room bursts and dies: a raid-wide hit and a
+      stacking DoT every 3 s. After a while these adds turn immune to crowd control. Each completed cast is a
+      failure, charged to no one.
     fix: Kill Shrouded and Burning Venoms quickly before they reach the center.
     # Mythic only so far. 1.5 s begincast and cast 1280189 from the add, which dies as it lands; the same ID is
     # the hit, the debuff and its ticks. 15 casts: PXtykQ9xrwgJ81h3 fights 16 (2), 18 (1), 21 (10) and 22 (2),
-    # by adds 15 to 46 s after they first appear in the log (no fixed timer); none in the kill. Their enemy
-    # buffs mark no failure: every Shrouded Venom gets Shadow Infusion (1298490) and Miasmic Coating (1312366),
-    # and every Burning Venom Flame Infusion (1298489), at spawn; the Infusions end at its death or Burst.
+    # by adds 15 to 46 s after they first appear in the log; none in the kill. No timer sets it off: the add
+    # bursts on reaching the center (the maintainer and the Dungeon Journal), and 13 of the 15 casts begin within
+    # 6.5 yd of one spot. No stored pull logs the immunity to crowd control. Their enemy buffs mark no failure:
+    # every Shrouded Venom gets Shadow Infusion (1298490) and Miasmic Coating (1312366), and every Burning Venom
+    # Flame Infusion (1298489), at spawn; the Infusions end at its death or Burst.
     difficulties: [mythic]
     ability_ids: [1280189]
     kind: avoidable
@@ -473,8 +480,8 @@ damage_windows:
 burn_windows:
   - id: living_venoms
     name: Living venoms
-    # Each Imbibe brings living venoms from the fountains drunk; any that reach the Malignant Cavity (or, on
-    # Mythic, are left alive) burst on the raid with a stacking DoT, so they are a damage check on adds. The
+    # Each Imbibe brings living venoms from the fountains drunk; any that reach the Malignant Cavity in
+    # the center burst on the raid with a stacking DoT, so they are a damage check on adds. The
     # markers are the Imbibe cast (1284663), which opens each set, and the hits of the venoms alive: Burning
     # Presence (1305901, every 3 s while a Burning Venom lives) and Congealing Bolt (1305833, Shrouded Venoms).
     # So an occurrence runs from the Imbibe to the last venom's last hit: how long the set lived, not a fixed
