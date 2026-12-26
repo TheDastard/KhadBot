@@ -87,6 +87,10 @@ mechanics:
     failure: {rule: per_cluster, blame: {by: nobody}, phases: [p1]}
     cluster_window_ms: 1500
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1287205
+          lasts_s: 5
 
   # -- Apex Predator ---------------------------------------------------------------------------
   - id: ravage
@@ -107,6 +111,12 @@ mechanics:
     kind: avoidable
     failure: {rule: hits_on_non_target, ms: 2000}
     severity: high
+    replay:
+      frontal:
+        ability_id: 1277002
+        aim: facing
+        turns: follows
+        cone: {angle_deg: 60, range_yd: 30, source: "docs/encounter/midnight-season-2.md"}
 
   - id: ravage_debuff
     name: Ravage (debuff)
@@ -124,6 +134,12 @@ mechanics:
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 1}
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1277105
+          lasts_s: 25
+          tank_stacks: {label: Ravage}
+          worsens: [1277101]
 
   - id: mutilate
     name: Mutilate
@@ -144,6 +160,12 @@ mechanics:
     failure: {rule: soak_count_lt, value: 5}
     cluster_window_ms: 2000
     severity: high
+    replay:
+      frontal:
+        ability_id: 1277027
+        aim: facing
+        turns: follows
+        cone: {angle_deg: 70, range_yd: 30, source: "docs/encounter/midnight-season-2.md"}
 
   - id: mutilated_gash
     name: Mutilated Gash
@@ -165,6 +187,11 @@ mechanics:
     kind: debuff
     failure: {rule: debuff_duration_gt, ms: 23000}
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1277051
+          lasts_s: 22
+          worsens: [1285999]
 
   - id: mutilated_gash
     name: Mutilated Gash
@@ -178,6 +205,10 @@ mechanics:
     ability_ids: [1277051, 1285998]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1277051
+          lasts_s: 22.5
 
   - id: tempest
     name: Tempest
@@ -196,6 +227,10 @@ mechanics:
     kind: avoidable
     failure: {rule: aura_applied}
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1287083
+          lasts_s: 6
 
   - id: corroding_venom
     name: Corroding Venom
@@ -207,6 +242,10 @@ mechanics:
     ability_ids: [1282873]
     kind: debuff
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1282873
+          lasts_s: 25
 
   # -- Venomous Surge --------------------------------------------------------------------------
   - id: venomous_surge
@@ -223,6 +262,11 @@ mechanics:
     ability_ids: [1305959, 1305963, 1312156]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1305963
+          lasts_s: 10
+          then: {effect: drop, when: [expiry], label: Drops cyst, mark: Cyst}
 
   - id: caustic_claws
     name: Caustic Claws
@@ -272,6 +316,16 @@ mechanics:
     failure: {rule: hit_without_aura, aura_ids: [1285425, 1285453], grace_ms: 200}
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1285425
+          lasts_s: 7.9
+          then: {effect: launch, when: [expiry], label: Launch}
+          radius: {yd: 6, source: "client tables 12.1.7.71586, radius of spell 1285443"}
+        - ability_id: 1285453
+          lasts_s: 7.8
+          then: {effect: launch, when: [expiry], label: Launch}
+          radius: {yd: 6, source: "client tables 12.1.7.71586, radius of spell 1285443"}
 
   - id: raging_crosswinds
     name: Raging Crosswinds
@@ -291,6 +345,16 @@ mechanics:
     failure: {rule: hit_without_aura, aura_ids: [1285425, 1285453], grace_ms: 200}
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1285425
+          lasts_s: 7.6
+          then: {effect: launch, when: [expiry], label: Launch}
+          radius: {yd: 6, source: "client tables 12.1.7.71586, radius of spell 1285443"}
+        - ability_id: 1285453
+          lasts_s: 7.6
+          then: {effect: launch, when: [expiry], label: Launch}
+          radius: {yd: 6, source: "client tables 12.1.7.71586, radius of spell 1285443"}
 
   - id: raging_crosswinds
     name: Raging Crosswinds
@@ -310,6 +374,24 @@ mechanics:
     failure: {rule: hit_without_aura, aura_ids: [1285425, 1285453, 1297096, 1297111], grace_ms: 200}
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1285425
+          lasts_s: 7.9
+          then: {effect: launch, when: [expiry], label: Launch}
+          radius: {yd: 8, source: "client tables 12.1.7.71586, radius of spell 1285443 on Mythic"}
+        - ability_id: 1285453
+          lasts_s: 7.8
+          then: {effect: launch, when: [expiry], label: Launch}
+          radius: {yd: 8, source: "client tables 12.1.7.71586, radius of spell 1285443 on Mythic"}
+        - ability_id: 1297096
+          lasts_s: 7.7
+          then: {effect: launch, when: [expiry], label: Launch}
+          radius: {yd: 8, source: "client tables 12.1.7.71586, radius of spell 1285443 on Mythic"}
+        - ability_id: 1297111
+          lasts_s: 7.8
+          then: {effect: launch, when: [expiry], label: Launch}
+          radius: {yd: 8, source: "client tables 12.1.7.71586, radius of spell 1285443 on Mythic"}
 
   - id: turbulent_gusts
     name: Turbulent Gusts
@@ -346,6 +428,11 @@ mechanics:
     ability_ids: [1305621]
     kind: debuff
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1305621
+          lasts_s: no_fixed_length
+          then: {effect: stack, when: [expiry], label: Stack here}
 
   - id: unbound_ferocity
     name: Unbound Ferocity
@@ -364,6 +451,9 @@ mechanics:
     kind: unavoidable
     failure: {rule: enemy_aura_applied}
     severity: high
+    replay:
+      enemy_buffs:
+        - {ability_id: 1296898, kind: enrage, label: Unbound Ferocity}
 
   - id: virulence
     name: Virulence
@@ -377,6 +467,14 @@ mechanics:
     ability_ids: [1297707, 1299899, 1312189]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1297707
+          lasts_s: 5
+          then: {effect: wave, when: [expiry], label: Bursts}
+        - ability_id: 1299899
+          lasts_s: 5
+          then: {effect: wave, when: [expiry], label: Bursts}
 
   - id: virulence_burst
     name: Virulence (burst)
