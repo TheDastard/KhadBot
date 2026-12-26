@@ -76,6 +76,10 @@ mechanics:
     ability_ids: [1284015, 1257717, 1260012]
     kind: unavoidable
     severity: medium
+    replay:
+      enemy_buffs:
+        - {ability_id: 1273091, kind: shield, label: Waterfog Shield}
+        - {ability_id: 1273150, kind: shield, label: Waterfog Shield}
 
   - id: pulsing_tides
     name: Pulsing Tides
@@ -150,6 +154,10 @@ mechanics:
     kind: avoidable
     failure: {rule: aura_applied}
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1265425
+          lasts_s: 20
 
   # -- Frost orbs ------------------------------------------------------------------------------
   - id: chilling_frost
@@ -166,6 +174,12 @@ mechanics:
     kind: debuff
     cluster_window_ms: 2000
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1313393
+          lasts_s: 4.5
+          was:
+            - {before: 2026-08-25, lasts_s: 6}
 
   - id: chilling_frost
     name: Chilling Frost
@@ -180,6 +194,12 @@ mechanics:
     kind: debuff
     cluster_window_ms: 2000
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1313393
+          lasts_s: 6
+          was:
+            - {before: 2026-08-25, lasts_s: 7.5}
 
   - id: frost_orb
     name: Frost Orb
@@ -196,6 +216,13 @@ mechanics:
     kind: soak
     cluster_window_ms: 2000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1313448
+          lasts_s: 12
+          was:
+            - {before: 2026-09-01, lasts_s: 16}
+      soak: {ability_id: 1313448, taken_as: debuff}
 
   - id: frost_orb
     name: Frost Orb
@@ -213,6 +240,13 @@ mechanics:
     kind: soak
     cluster_window_ms: 2000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1313448
+          lasts_s: 12
+          was:
+            - {before: 2026-09-01, lasts_s: 16}
+      soak: {ability_id: 1313448, taken_as: debuff}
 
   - id: frost_orb
     name: Frost Orb
@@ -233,6 +267,13 @@ mechanics:
     failure: {rule: aura_applied_within, ms: 1000}
     cluster_window_ms: 2000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1313448
+          lasts_s: 12
+          was:
+            - {before: 2026-09-01, lasts_s: 16}
+      soak: {ability_id: 1313448, taken_as: debuff, missed: shatter}
 
   - id: frost_burst
     name: Frost Burst
@@ -297,6 +338,10 @@ mechanics:
     ability_ids: [1282937, 1282945]
     kind: unavoidable
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1282937
+          lasts_s: 5
 
   - id: iceblade_flurry_stacks
     name: Iceblade Flurry (stacks)
@@ -315,6 +360,11 @@ mechanics:
     failure: {rule: debuff_stacks_gt, value: 6}
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1282947
+          lasts_s: 35
+          tank_stacks: {label: Flurry}
 
   - id: water_jet
     name: Water Jet
@@ -335,6 +385,11 @@ mechanics:
     failure: {rule: hit_without_aura, aura_ids: [1258901], grace_ms: 200}
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1258901
+          lasts_s: 6
+      frontal: {ability_id: 1281951}
 
   - id: water_jet_stacks
     name: Water Jet (stacks)
@@ -351,6 +406,11 @@ mechanics:
     failure: {rule: debuff_stacks_gt, value: 6}
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1260637
+          lasts_s: 35
+          tank_stacks: {label: Water Jet}
 
 damage_windows:
   - id: abyssal_rain
