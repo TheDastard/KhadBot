@@ -7,17 +7,19 @@ the player it is attacking, and a taunt shows as the taunt debuff landing on the
 ``aggro_bands`` turns those into spans of "this NPC instance was on this player": a band starts at a
 swing or taunt on a new player and ends at the next switch, the NPC's death, ``AGGRO_QUIET_MS`` without
 a swing or taunt, or the pull end. Merged per NPC actor and player, this rule reproduces WCL's own
-threat table on the reference pull (see docs/wcl/report-data.md). ``aggro_summaries`` is the digest view.
+threat table on the reference pull (see docs/wcl/report-data.md). ``aggro_summaries`` is the digest view;
+``boss_bands`` and ``boss_taunts`` are what the dashboard draws, over the same bosses.
 """
 
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Collection, Sequence
 
 import polars as pl
 
 from khadbot.encounter.annotate import Annotated, aggro_events, type_is
-from khadbot.encounter.models import Actor, AggroBand, AggroSummary, AggroTarget
+from khadbot.encounter.models import Actor, AggroBand, AggroSummary, AggroTarget, AggroTaunt
 
 AGGRO_TARGET_CAP = 3
 
@@ -32,43 +34,61 @@ def _by_count(counts: Counter[str]) -> list[tuple[str, int]]:
 
 
 def _npc_bands(
-    npc: int, inst: int | None, events: list[tuple[int, str, int | None]], quiet_ms: int, duration_ms: int
+    npc: int, inst: int | None, events: list[tuple[int, int, str, int | None]], quiet_ms: int, duration_ms: int
 ) -> list[AggroBand]:
-    """Bands for one NPC instance from its (t_ms, kind, player) events in order."""
-    spans: list[tuple[int, int, int, str]] = []  # (player, start, end, how)
+    """Bands for one NPC instance from its (seq, t_ms, kind, player) events in order."""
+    spans: list[tuple[int, int, int, str, int, int]] = []  # (player, start, end, how, swings, seq)
     holder: int | None = None
-    start = last = 0
+    start = last = swings = first = 0
     how = "melee"
-    for t, kind, player in events:
+    for seq, t, kind, player in events:
         if holder is not None and t - last > quiet_ms:  # went quiet: ends at its last swing or taunt
-            spans.append((holder, start, last, how))
+            spans.append((holder, start, last, how, swings, first))
             holder = None
         if kind == "death":
             if holder is not None:
-                spans.append((holder, start, t, how))
+                spans.append((holder, start, t, how, swings, first))
             holder = None
             continue
         if holder is not None and player != holder:
-            spans.append((holder, start, t, how))
+            spans.append((holder, start, t, how, swings, first))
             holder = None
         if holder is None:
-            holder, start, how = player, t, kind
+            holder, start, how, swings, first = player, t, kind, 0, seq
+        swings += kind == "melee"
         last = t
     if holder is not None:
-        spans.append((holder, start, duration_ms if duration_ms - last <= quiet_ms else last, how))
+        end = duration_ms if duration_ms - last <= quiet_ms else last
+        spans.append((holder, start, end, how, swings, first))
     return [
-        AggroBand(npc_id=npc, npc_instance=inst, player_id=p, start_ms=s, end_ms=e, start=h)  # type: ignore[arg-type]
-        for p, s, e, h in spans
+        AggroBand(npc_id=npc, npc_instance=inst, player_id=p, start_ms=s, end_ms=e, start=h, swings=n, seq=q)  # type: ignore[arg-type]
+        for p, s, e, h, n, q in spans
     ]
 
 
 def aggro_bands(a: Annotated, quiet_ms: int = AGGRO_QUIET_MS) -> list[AggroBand]:
     """Every aggro band in the pull, per NPC instance, in start order."""
-    by_npc: dict[tuple[int, int | None], list[tuple[int, str, int | None]]] = {}
-    for _, t, npc, inst, player, kind in aggro_events(a.frame).iter_rows():
-        by_npc.setdefault((npc, inst), []).append((t, kind, player))
+    by_npc: dict[tuple[int, int | None], list[tuple[int, int, str, int | None]]] = {}
+    for seq, t, npc, inst, player, kind in aggro_events(a.frame).iter_rows():
+        by_npc.setdefault((npc, inst), []).append((seq, t, kind, player))
     out = [b for (npc, inst), ev in by_npc.items() for b in _npc_bands(npc, inst, ev, quiet_ms, a.pull.duration_ms)]
     return sorted(out, key=lambda b: (b.start_ms, b.npc_id, b.npc_instance or 0))
+
+
+def boss_bands(a: Annotated, actors: Sequence[Actor]) -> list[AggroBand]:
+    """The bands of the bosses that swung at a player: the NPCs ``aggro_summaries`` reports, span by span."""
+    bands = aggro_bands(a)
+    held = {x.actor_id for x in actors if x.kind == "boss"} & {b.npc_id for b in bands if b.swings}
+    return [b for b in bands if b.npc_id in held]
+
+
+def boss_taunts(a: Annotated, npc_ids: Collection[int]) -> list[AggroTaunt]:
+    """Every taunt that landed on one of ``npc_ids``, in log order."""
+    return [
+        AggroTaunt(npc_id=npc, npc_instance=inst, player_id=player, t_ms=t, seq=seq)
+        for seq, t, npc, inst, player, kind in aggro_events(a.frame).iter_rows()
+        if kind == "taunt" and npc in npc_ids
+    ]
 
 
 def aggro_holder(bands: list[AggroBand], npc_ids: set[int], t_ms: int, instance: int | None = None) -> int | None:

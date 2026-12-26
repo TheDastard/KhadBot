@@ -456,6 +456,18 @@ class AggroBand(BaseModel):
     start_ms: int
     end_ms: int
     start: Literal["melee", "taunt"]  # what gave the player aggro
+    swings: int = 0  # melee swing attempts on the player within the band, misses included
+    seq: int = 0  # the event row that opened it, for its ref
+
+
+class AggroTaunt(BaseModel):
+    """A taunt landing on an NPC instance, from the Threat data."""
+
+    npc_id: int
+    npc_instance: int | None
+    player_id: int
+    t_ms: int
+    seq: int
 
 
 class AggroSummary(BaseModel):

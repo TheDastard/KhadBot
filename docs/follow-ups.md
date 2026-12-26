@@ -76,6 +76,10 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   hit only, and a raid cooldown started before the last hit counts as late. Kith'ix's Eightfold Eclipse spans six
   hits over 43 s, so the later eclipses go ungraded and cooldowns aimed at them read as late (Mythic kill: two
   at +8.5 and +10.4 s, at the second eclipse). Judge coverage tick by tick for such windows.
+- **No field says a mechanic swaps tanks**, so the Tanks view takes a stacks rule as the tanks' from who held a boss
+  ([the share](encounter/burns-and-tanks.md#the-holder-share)). Stone Breaker, Bonecrumble Slam and Devastated have
+  pulls where no hit lands on a boss holder, not yet explained, and drop out of those. A per-mechanic field outside
+  `encfile_hash`, set by a person, would settle it.
 - **Utility auras aren't fetched.** Ally auras need a third Buffs filter, enemy ones an Enemies Debuffs request
   whose cost no fixture has measured. Add when an analysis needs durations or who was stunned.
 - **The analyst can't reach most cooldown casts.** A 10-minute pull casts about 320 cooldowns; the digest shows 46

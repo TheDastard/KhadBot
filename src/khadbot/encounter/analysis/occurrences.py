@@ -22,7 +22,7 @@ was decided, inside the total.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Container, Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -583,10 +583,11 @@ def _aura_occurrences(pull: _Pull, m: Mechanic, rows: pl.DataFrame) -> list[_Bui
 # ---------------------------------------------------------------------------
 
 
-def mechanic_occurrences(r: PullRecords) -> list[MechanicOccurrence]:
+def mechanic_occurrences(r: PullRecords, only: Container[str] | None = None) -> list[MechanicOccurrence]:
     """
     Every occurrence in the pull, by encounter-file mechanic and then time. Mechanics without a failure rule have none,
-    and a pull without an encounter file has none at all. Reads the annotated frame.
+    and a pull without an encounter file has none at all. Reads the annotated frame. ``only`` keeps the mechanics
+    with those IDs.
     """
     if r.enc is None:
         return []
@@ -594,7 +595,7 @@ def mechanic_occurrences(r: PullRecords) -> list[MechanicOccurrence]:
     out: list[MechanicOccurrence] = []
     for m in r.enc.mechanics:
         rule = m.failure
-        if rule is None:
+        if rule is None or (only is not None and m.id not in only):
             continue
         rows = pull.frame.filter(pl.col("mechanic_id") == m.id).sort("seq")
         if rows.is_empty():

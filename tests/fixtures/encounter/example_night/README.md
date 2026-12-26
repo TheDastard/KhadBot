@@ -28,6 +28,10 @@ raid's health lows and each mechanic's occurrences. Read it with `example_night(
 | `damage_per_s`, `healing_per_s` | Damage the raid took and healing it received in each second (`analysis/per_second.py`) |
 | `full_health` | Each player's full health, as the wipe rule works it out from the log |
 
+`views/night.json` holds, for every pull, who held the boss and when (`bands`, `taunts`) and the personal and external
+defensives cast (`defensives`), for the Tanks view, and when each set of adds was opened (`set_openings`), for Burn
+windows; `night_views()` reads it.
+
 Left out: the other events, positions, other enemy casts and healing by player.
 
 Fight 6 is a 19-second reset with no deaths, and fight 30 is the kill.

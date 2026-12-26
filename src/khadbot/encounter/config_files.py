@@ -824,7 +824,10 @@ class BurnWindow(_Entry):
     ``cluster_window_ms`` form one occurrence, which runs from its first marker or span start to its last marker or
     span end. ``phases`` keeps only the markers, and the spans starting, in one of those phases. ``stakes`` says what
     missing the window costs: ``critical`` when it wipes the raid, directly or through an enrage that leaves no room
-    to miss it; ``optimal`` when using it only eases or shortens the fight.
+    to miss it; ``optimal`` when using it only eases or shortens the fight. ``ends_with_adds`` says an occurrence runs
+    as long as adds live, so its length is a result. ``opens_with`` names the enemy cast among ``ability_ids`` that
+    opens each occurrence of such a window: an occurrence without one is adds left from the one before, so neither has
+    a length. Both are for readers, and like a mechanic's ``fix`` they are not in ``encfile_hash``.
     """
 
     id: str
@@ -835,11 +838,17 @@ class BurnWindow(_Entry):
     npc_game_id: int | None = None
     cluster_window_ms: int = Field(gt=0)
     phases: list[str] | None = Field(None, min_length=1)
+    ends_with_adds: bool = False
+    opens_with: int | None = None
 
     @model_validator(mode="after")
     def _checks(self) -> BurnWindow:
         if not self.ability_ids and not self.aura_ids:
             raise ValueError(f"burn window '{self.id}' needs 'ability_ids' or 'aura_ids'")
+        if self.opens_with is not None and not (self.ends_with_adds and self.opens_with in self.ability_ids):
+            raise ValueError(
+                f"burn window '{self.id}': 'opens_with' needs 'ends_with_adds' and one of its 'ability_ids'"
+            )
         if self.npc_game_id is not None and not self.aura_ids:
             raise ValueError(f"burn window '{self.id}': 'npc_game_id' limits aura holders and needs 'aura_ids'")
         for key, ids in (("ability_ids", self.ability_ids), ("aura_ids", self.aura_ids)):
@@ -858,6 +867,10 @@ class BurnWindow(_Entry):
                 data.pop(key, None)
         if not data.get("aura_ids"):
             data.pop("aura_ids", None)
+        if not data.get("ends_with_adds"):
+            data.pop("ends_with_adds", None)
+        if data.get("opens_with") is None:
+            data.pop("opens_with", None)
         return data
 
 
@@ -1368,13 +1381,19 @@ def _content_hash(model: BaseModel, exclude: dict[str, Any] | None = None) -> st
 
 def encfile_hash(enc: EncounterFile | None) -> str:
     """
-    The content hash of an encounter file or view. A mechanic's ``verified`` flag and ``fix`` line are left out: they
-    are for readers and analysis never reads them, so changing either keeps annotations, digests and findings
-    cached.
+    The content hash of an encounter file or view. A mechanic's ``verified`` flag and ``fix`` line and a burn window's
+    ``ends_with_adds`` and ``opens_with`` are left out: they are for readers and analysis never reads them, so changing
+    one keeps annotations, digests and findings cached.
     """
     if enc is None:
         return "none"
-    return _content_hash(enc, exclude={"mechanics": {"__all__": {"fix", "verified"}}})
+    return _content_hash(
+        enc,
+        exclude={
+            "mechanics": {"__all__": {"fix", "verified"}},
+            "burn_windows": {"__all__": {"ends_with_adds", "opens_with"}},
+        },
+    )
 
 
 def cooldowns_hash(registry: CooldownRegistry) -> str:

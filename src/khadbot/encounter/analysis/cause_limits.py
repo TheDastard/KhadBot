@@ -1,10 +1,10 @@
 """
 encounter/analysis/cause_limits.py
 
-Every number the wipe rule, the death verdicts and a pull's damage taken judge by, those that shape a pull's story, and
-those that decide which failures stand out, in one place. ``pull_facts``, ``pull_cause``, ``pull_story``,
-``death_verdicts``, ``mechanic_list`` and ``damage_taken`` take them as an argument and hold none of their own, so a
-caller can ask what another limit would have said. Changing one changes no record.
+Every number the wipe rule, the death verdicts, a pull's damage taken and its tank view judge by, those that shape a
+pull's story, and those that decide which failures stand out, in one place. ``pull_facts``, ``pull_cause``,
+``pull_story``, ``death_verdicts``, ``mechanic_list``, ``damage_taken`` and ``tank_hits`` take them as an argument and
+hold none of their own, so a caller can ask what another limit would have said. Changing one changes no record.
 
 Health and damage are in percent of a player's full health, shares are 0 to 1.
 """
@@ -197,21 +197,44 @@ class ThroughputLimits:
     ] = 5_000
 
 
+@dataclass(frozen=True)
+class TankLimits:
+    """What a pull's tank view is told by. The API serves these beside the answer."""
+
+    # Sits between the raid's stacks rules and the tanks' on stored pulls; docs/encounter/burns-and-tanks.md has it.
+    holder_share: Annotated[
+        float,
+        Field(
+            description="A stacks rule counts as the tanks' when at least this share of the players it was put on held a "
+            "boss at that moment, 0 to 1"
+        ),
+    ] = 0.25
+    moments: Annotated[
+        int, Field(description="Hits past the stack limit told step by step before the rest are folded")
+    ] = 3
+    holders: Annotated[
+        int, Field(description="Players who held a boss given a row of defensives before the rest fold")
+    ] = 4
+
+
 DEFAULT_LIMITS = CauseLimits()
 DEFAULT_STORY_LIMITS = StoryLimits()
 DEFAULT_DEATH_LIMITS = DeathLimits()
 DEFAULT_MECHANIC_LIMITS = MechanicLimits()
 DEFAULT_THROUGHPUT_LIMITS = ThroughputLimits()
+DEFAULT_TANK_LIMITS = TankLimits()
 
 __all__ = [
     "DEFAULT_DEATH_LIMITS",
     "DEFAULT_LIMITS",
     "DEFAULT_MECHANIC_LIMITS",
     "DEFAULT_STORY_LIMITS",
+    "DEFAULT_TANK_LIMITS",
     "DEFAULT_THROUGHPUT_LIMITS",
     "CauseLimits",
     "DeathLimits",
     "MechanicLimits",
     "StoryLimits",
+    "TankLimits",
     "ThroughputLimits",
 ]

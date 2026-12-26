@@ -487,6 +487,8 @@ burn_windows:
     stakes: optimal
     ability_ids: [1284663, 1305833, 1305901]
     cluster_window_ms: 16000
+    ends_with_adds: true
+    opens_with: 1284663
 
 ignored_abilities:
   - {ability_id: 1, name: Melee, difficulties: [heroic, normal, mythic]}         # Vashnik on the tanks

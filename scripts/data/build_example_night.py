@@ -27,12 +27,15 @@ from pathlib import Path
 import orjson
 import polars as pl
 
+from khadbot.encounter.analysis.aggro import boss_bands, boss_taunts
+from khadbot.encounter.analysis.burn_results import set_openings
 from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.analysis.death_verdicts import DeathFacts, death_facts
 from khadbot.encounter.analysis.mechanics import mechanic_clusters, unclustered_failures
 from khadbot.encounter.analysis.occurrences import mechanic_occurrences
 from khadbot.encounter.analysis.per_second import per_second
 from khadbot.encounter.analysis.pull_facts import gather, pull_facts
+from khadbot.encounter.analysis.tank_hits import defensives_up
 from khadbot.encounter.annotate import type_is
 from khadbot.encounter.config_files import FriendlyDamageRegistry, load_friendly_damage
 from khadbot.encounter.digest import PullRecords, build_pull_records
@@ -58,8 +61,11 @@ from helpers.encounter.example_night import (  # noqa: E402
     NightOccurrences,
     NightPlayer,
     NightPull,
+    NightViewFile,
+    NightViews,
     RaidCastRow,
     pull_path,
+    views_path,
 )
 
 FIGHTS = (1, 2, 6, 7, 9, 11, 16, 18, 21, 22, 23, 24, 26, 27, 28, 29, 30)
@@ -223,6 +229,26 @@ def raid_casts(r: PullRecords, data: EncounterData) -> list[RaidCastRow]:
 
 
 # ---------------------------------------------------------------------------
+# What the burn windows and tanks views read
+# ---------------------------------------------------------------------------
+
+
+def views_of(r: PullRecords, data: EncounterData) -> NightViews:
+    """Who held the pull's bosses, the taunts on them, the defensives a tank view looks for and the set openings."""
+    bands = boss_bands(r.annotated, r.actors)
+    names = {x.actor_id: x.name for x in r.actors}
+    bosses = sorted({b.npc_id for b in bands})
+    return NightViews(
+        fight_id=r.pull.fight_id,
+        bands=bands,
+        taunts=boss_taunts(r.annotated, set(bosses)),
+        bosses={i: names[i] for i in bosses},
+        defensives=defensives_up(r, data.cooldown_registries()[0]),
+        set_openings=set_openings(r.annotated, r.enc.burn_windows if r.enc else []),
+    )
+
+
+# ---------------------------------------------------------------------------
 # What the wipe rule reads
 # ---------------------------------------------------------------------------
 
@@ -279,9 +305,9 @@ def verdict_facts(r: PullRecords, friendly: FriendlyDamageRegistry, data: Encoun
 # ---------------------------------------------------------------------------
 
 
-def build(data_dir: Path) -> list[NightPull]:
+def build(data_dir: Path) -> tuple[list[NightPull], NightViewFile]:
     """
-    Every pull of the night, from the events stored under ``data_dir``.
+    Every pull of the night, and what its views read, from the events stored under ``data_dir``.
 
     Raises:
         SystemExit: when a fight is not stored there.
@@ -296,7 +322,7 @@ def build(data_dir: Path) -> list[NightPull]:
     healers = top_shares(sum(healing, Counter()))
     friendly = load_friendly_damage()
     data = EncounterData(store)
-    out = []
+    out, held = [], []
     for r, healed in zip(night, healing, strict=True):
         builds = store.builds(r.pull.pull_key) or []
         seconds = per_second(r.annotated, friendly)
@@ -321,7 +347,14 @@ def build(data_dir: Path) -> list[NightPull]:
                 full_health={p: round(full) for p, full in sorted(gather(r, friendly).full_health.items())},
             )
         )
-    return out
+        held.append(views_of(r, data))
+    return out, NightViewFile(pulls=held)
+
+
+def _write(model: NightPull | NightViewFile, path: Path) -> int:
+    data = orjson.dumps(model.model_dump(mode="json"), option=orjson.OPT_APPEND_NEWLINE)
+    atomic_write(path, data)
+    return len(data)
 
 
 def main() -> None:
@@ -329,11 +362,9 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, required=True, help="local data directory; only read")
     parser.add_argument("--out", type=Path, default=EXAMPLE_NIGHT_DIR, help="folder to write (default: the fixture)")
     args = parser.parse_args()
-    total = 0
-    for pull in build(args.data_dir):
-        data = orjson.dumps(pull.model_dump(mode="json"), option=orjson.OPT_APPEND_NEWLINE)
-        atomic_write(pull_path(pull.pull.fight_id, args.out), data)
-        total += len(data)
+    pulls, tanks = build(args.data_dir)
+    total = sum(_write(p, pull_path(p.pull.fight_id, args.out)) for p in pulls)
+    total += _write(tanks, views_path(args.out))
     print(f"{len(FIGHTS)} pulls, {total:,} bytes in {args.out}")
 
 

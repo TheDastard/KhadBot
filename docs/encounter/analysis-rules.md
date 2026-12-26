@@ -53,7 +53,7 @@ player health is read and what ended a pull. What raid cooldowns met is in [dama
   Heart). `optimal`: using it eases or shortens the fight, but the enrage leaves room to miss it. One value covers
   every difficulty the entry lists; stakes that differ by difficulty take two entries. Fields: `id`, `name`,
   `stakes`, `difficulties`, `ability_ids` and `aura_ids` (at least one of the two), `npc_game_id` (optional, only
-  with `aura_ids`), `cluster_window_ms` (required, above 0) and `phases` (optional). Its markers are hits on players and casts by enemies of `ability_ids`. Its aura spans run from each
+  with `aura_ids`), `cluster_window_ms` (required, above 0), `phases` and [`ends_with_adds`](burns-and-tanks.md) (optional). Its markers are hits on players and casts by enemies of `ability_ids`. Its aura spans run from each
   apply of an `aura_ids` buff or debuff to its remove on the same actor (and instance), on any actor or only those
   with game ID `npc_game_id`: another apply, stack or refresh extends a span, one still up at the pull's end ends
   there, and a remove that is the first row of that aura on that actor starts at 0 (later removes with nothing open
@@ -350,8 +350,8 @@ wipe rule, `short`'s wording or the rules above change. The cause is the story's
 - **Aggro bands** (`analysis/aggro.py`): a band starts at a swing or taunt on a new player and ends at the next
   switch, the NPC's death, 20 s with no swing or taunt (`AGGRO_QUIET_MS`), or the pull end. This reproduces WCL's
   threat table: 140 of 144 bands match to the millisecond on three pulls, the rest are WCL holding a quiet band
-  longer (`docs/wcl/report-data.md`). `aggro_holder(bands, npc_ids, t, instance)` answers who held an NPC; the
-  digest and blame don't use the bands.
+  longer (`docs/wcl/report-data.md`). `aggro_holder(bands, npc_ids, t, instance)` answers who held an NPC. The
+  digest and blame don't use the bands; the [Tanks view](burns-and-tanks.md#tanks) and the timeline do.
 
 ## Positions
 

@@ -28,6 +28,7 @@ from khadbot.encounter import config_files
 from khadbot.encounter.config_files import (
     DEFAULT_DEFENSIVE_COOLDOWNS_PATH,
     DEFAULT_DISPEL_SPELLS_PATH,
+    DEFAULT_ENCOUNTER_ROOT,
     DEFAULT_FRIENDLY_DAMAGE_PATH,
     MECHANIC_FIX_MAX_CHARS,
     EncounterFile,
@@ -992,6 +993,47 @@ class TestEncounterFile:
             view = fixed.for_difficulty(difficulty)
             assert view.mechanics[0].fix == text
             assert encfile_hash(view) == encfile_hash(unset.for_difficulty(difficulty))
+
+    def test_ends_with_adds_is_optional_and_stays_out_of_the_hash(self, enc_data):
+        difficulty = enc_data["mechanics"][0]["difficulties"][0]
+        window = {
+            "id": "adds",
+            "name": "Adds",
+            "difficulties": [difficulty],
+            "stakes": "optimal",
+            "ability_ids": [900101],
+        }
+        enc_data["burn_windows"] = [{**window, "cluster_window_ms": 5000}]
+        unset = parse_encounter(enc_data)
+        assert unset.burn_windows[0].ends_with_adds is False
+        assert "ends_with_adds" not in unset.burn_windows[0].model_dump()
+        enc_data["burn_windows"][0]["ends_with_adds"] = True
+        marked = parse_encounter(enc_data)
+        assert marked.burn_windows[0].ends_with_adds is True
+        assert encfile_hash(marked) == encfile_hash(unset)
+        view = marked.for_difficulty(difficulty)
+        assert view.burn_windows[0].ends_with_adds is True
+        assert encfile_hash(view) == encfile_hash(unset.for_difficulty(difficulty))
+
+    @pytest.mark.parametrize(("marked", "ability"), [(False, 900101), (True, 900999)])
+    def test_opens_with_needs_a_window_that_ends_with_its_adds_and_its_own_ability(self, enc_data, marked, ability):
+        difficulty = enc_data["mechanics"][0]["difficulties"][0]
+        window = {"id": "adds", "name": "Adds", "difficulties": [difficulty], "stakes": "optimal"}
+        enc_data["burn_windows"] = [{**window, "ability_ids": [900101], "cluster_window_ms": 5000}]
+        enc_data["burn_windows"][0] |= {"ends_with_adds": marked, "opens_with": ability}
+        with pytest.raises(ConfigurationError, match="opens_with"):
+            parse_encounter(enc_data)
+
+    def test_marking_vashniks_venoms_moves_no_hash(self):
+        path = next(DEFAULT_ENCOUNTER_ROOT.glob("53-*/3455-*.yaml"))
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        [venoms] = [w for w in data["burn_windows"] if w["id"] == "living_venoms"]
+        marked = parse_encounter(data)
+        assert (venoms.pop("ends_with_adds"), venoms.pop("opens_with")) == (True, 1284663)
+        unmarked = parse_encounter(data)
+        for difficulty in ("normal", "heroic", "mythic"):
+            assert encfile_hash(marked.for_difficulty(difficulty)) == encfile_hash(unmarked.for_difficulty(difficulty))
+        assert encfile_hash(marked) == encfile_hash(unmarked)
 
     def test_fix_has_a_length_limit(self, enc_data):
         enc_data["mechanics"][0]["fix"] = "x" * MECHANIC_FIX_MAX_CHARS

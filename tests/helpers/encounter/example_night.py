@@ -22,10 +22,11 @@ from khadbot.encounter.analysis.death_verdicts import DeathFacts
 from khadbot.encounter.analysis.health import raid_seconds
 from khadbot.encounter.analysis.occurrences import MechanicOccurrence
 from khadbot.encounter.analysis.pull_facts import Death, Failure, PullFacts, Source, window_of
+from khadbot.encounter.analysis.tank_hits import Defensive
 from khadbot.encounter.annotate import Annotated
 from khadbot.encounter.config_files import EncounterFile, load_encounter_view
 from khadbot.encounter.digest import PullRecords
-from khadbot.encounter.models import Actor, MechanicCluster, Pull, make_ref
+from khadbot.encounter.models import Actor, AggroBand, AggroTaunt, MechanicCluster, Pull, make_ref
 from khadbot.encounter.records_store import StoredRecords
 
 EXAMPLE_NIGHT_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "encounter" / "example_night"
@@ -221,6 +222,7 @@ class NightPull(_Model):
             mechanics=r.mechanics,
             cooldowns=r.cooldowns,
             windows=r.windows,
+            burns=list(r.digest.burn_windows),
             digest=r.digest,
         )
 
@@ -231,6 +233,31 @@ class NightPull(_Model):
 # ---------------------------------------------------------------------------
 # Loader
 # ---------------------------------------------------------------------------
+
+
+class NightViews(_Model):
+    """What the burn windows and tanks views read from one pull's events, kept apart from ``NightPull``."""
+
+    fight_id: int
+    bands: list[AggroBand]  # ``analysis.aggro.boss_bands``
+    taunts: list[AggroTaunt]  # ``analysis.aggro.boss_taunts``
+    bosses: dict[int, str]  # the names of the actors the bands hold
+    defensives: list[Defensive]  # ``analysis.tank_hits.defensives_up``
+    set_openings: dict[str, list[int]]  # ``analysis.burn_results.set_openings``
+
+
+class NightViewFile(_Model):
+    pulls: list[NightViews]
+
+
+def views_path(root: Path = EXAMPLE_NIGHT_DIR) -> Path:
+    return root / "views" / "night.json"
+
+
+@cache
+def night_views() -> dict[int, NightViews]:
+    """Each pull's ``NightViews``, by WCL fight ID."""
+    return {p.fight_id: p for p in NightViewFile.model_validate_json(views_path().read_bytes()).pulls}
 
 
 def pull_path(fight_id: int, root: Path = EXAMPLE_NIGHT_DIR) -> Path:

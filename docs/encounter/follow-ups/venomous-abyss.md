@@ -116,6 +116,8 @@ kill) and eleven Mythic pulls of one raid (one kill).
 - **Uncoiling race burn window** is Heroic and Mythic only: Uncoiled Rage never happened on Normal. Add Normal once a
   Normal log shows the enrage. The Drowned Echo window judges the whole raid's held offensives, though only the
   team in the well can reach the Echo.
+- **Drowned Echo isn't marked `ends_with_adds`**, though its span is the Echo's life: the intermission cuts one short,
+  and nothing tells that end from the Echo's death.
 
 ## Entombed Sentinels (3445), Heroic, Normal, Mythic
 
@@ -193,6 +195,7 @@ and two Normal kills and 18 Mythic pulls (one kill). Failures (Heroic; Normal by
   closer than a limit; Caustic Surge has no stack counts (nor a DoT on Normal), so `debuff_stacks_gt` can't see it.
 - **Living venoms burn window splits** in five Mythic wipes: a Burning Venom alive but hitting no one for 18 to 33 s
   ends its set early and opens a short second occurrence (between-set gaps are 18 s), and no aura spans a venom's life.
+  The burn windows view gives both occurrences no length; joining them in the records changes `encfile_hash`.
 - **Unconfirmed**: unsoaked Bile (1282616), Virulent Fumes and Congealing Bolt (not in the Journal), Imbibe's cooldown
   count, how Normal's Siphon Blood picks targets, infected players per Imbibe (2 to 6 on Normal). Unseen: Blood fountain
   on Heroic and Mythic, Clotting Venom damage and Malignant Burst on both, Malignant Catalyst and Catalytic Bile on Normal.
