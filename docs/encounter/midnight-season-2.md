@@ -82,6 +82,10 @@ the notes:
 | Kith'ix | Venom Roar (1302884) | 60° | 60 | the same spell |
 | Vashnik | Plague Wave lines (1295798) | not found | not found | |
 
+Hit distance and angle hold on each difficulty that casts them: farthest hit on Normal, Heroic and Mythic for Sever 51,
+34 and 33 yd, Blighted Sever 31, 37 and 41, Soul Sever 39, 40 and 44, Desperate Thrash 19, 8 and 28, and Venom Roar 60 and 38
+(Heroic, Mythic). The share of hits inside the angle is 90 to 100% on every one but Blighted Sever on Heroic (37 of 45).
+
 Entombed Sentinels has no frontal. Nek'zali's and Ula'tek's beam and stream, and the two lines that burst from
 players (Virulence, Plague Wave), are not casts aimed at a player.
 
@@ -231,6 +235,39 @@ The line to the caster's melee target, in degrees from the final facing (median 
 
 Nothing in the log tells the two apart, so a rule for both would be wrong for Mutilate until the last moment. The last
 facing logged before the finish is worse: 60 and 149 for Ravage, 106 and 164 for Mutilate.
+
+## Sizes that differ by difficulty
+
+None of the frontals' do. Among the files' other abilities, of sizes under 100 yd:
+
+| Boss | Ability | Normal | Heroic | Mythic | Stated on |
+|---|---|---|---|---|---|
+| Sszorak | Raging Crosswinds (hit 1285616) | 6 | 6 | 8 | 1285443, which triggers the hit |
+| Coiled Altar | Widow's Kiss (1283623), Death's Embrace (1299396) | 40 | 50 | 50 | the same spell |
+
+## Circles, against recorded hits
+
+How far players without the debuff stood from the nearest carrier when it hit, by whether it hit them. Positions are
+interpolated between samples at most 0.6 s apart; hits (p95, farthest) by difficulty.
+
+| Circle | Stated (yd) | Normal | Heroic | Mythic |
+|---|---|---|---|---|
+| Raging Crosswinds | 6, 6, 8 | 31 (5.7, 6.3) | 42 (6.0, 6.3) | 8 (4 of 4 hit at 7 to 8, 1 of 21 at 8 to 9) |
+| Plague Froth | 4.5 | 273 (4.6, 7.0) | 309 (4.4, 5.1) | 457 (4.6, 5.6) |
+| Gloombomb | 15 | 23 (14.5, 14.9) | 65 (14.9, 15.2) | 15 (15.0, 15.0) |
+| Guillotine | 9 | 115 (8.8, 10.8) | 622 (6.4, 8.7) | 121 (5.8, 7.4) |
+| Grim Guillotine | 9 | not cast | 85 (8.4, 9.2) | 44 (8.4, 9.6) |
+| Unstable Miasma | 7.5 | 145 (5.9, 7.0) | 586 (6.2, 7.6) | 721 (6.5, 7.7) |
+
+- **Volatile Venom (5) and Mutagenic Venom (6, Mythic only)** pulse while carriers move, so some hits lie far out, but the
+  share of players hit falls off at the stated size on every difficulty: Volatile Venom from 37 to 8% on Normal, 48 to
+  6% on Heroic and 53 to 8% on Mythic past 5 yd, Mutagenic Venom from 34 to 6% past 6.
+- **Cremation (4)**: 46% of players 3 to 4 yd from an ending Slithering Flame are hit on Heroic and 47% on Mythic,
+  against 4% and 2% at 5 to 6.
+- **Null Gate (5)**: no bystander has been hit, and none stood nearer than 7.6 yd.
+- **Stygian Burst has no circle.** The tables state 3.5 yd around a point up to 2 yd from its target, and its hits are not
+  around the carrier: on pulls from after its [hotfix](#hotfixes), 35% (Heroic) and 19% (Mythic) of players 3 to 5 yd
+  away are hit, and hits go on past 20 yd. Where the carrier stood 2 to 3 s earlier fits better, but no distance divides the two.
 
 ## Soaks and merges
 
