@@ -61,8 +61,9 @@ Noxious Shell 8, Noxious Splash 4, Dread Roar 1.
   entry. Read as called resets; confirm. Execution and Despair are not seen on Mythic and do not list it.
 - **Player-on-player damage**: 104.8M over the 32 pulls that reach Dreadmarch is unclassified, mostly players' DoTs
   (451963, Frost Fever, Virulent Plague, Flame Shock); none hits a player under Dreadmarch. Name the cause.
-- **Guillotine soak threshold** (5, guides): Execution follows soaks of 2 or fewer on Heroic, 4 on Normal (no soak
-  debuff there); one Grim Execution has no soak hit. Mythic double soaks: two immunities a pull, one real (13, died);
+- **Guillotine soak threshold**: 3 on Heroic and Normal fits every soak since the 2026-09-01 hotfix. Mythic's 5 rests
+  on guides (no soak of 3 to 5 logged). One Normal soak of 4 before the hotfix brought Execution and isn't counted,
+  since a rule can't depend on a pull's date. Mythic double soaks: two immunities a pull, one real (13, died);
   `hit_while_aura` would need the hit 1283594, which already serves `soak_count_lt`, and to skip 0-damage hits.
 - **Tanks**: Normal Sever-stack failures are all in 6xHBTkhGXbL3CdMD (16; a stack outlasts 38 s, 33 s elsewhere).
   Lethal Sever 1301681 (Normal) is in no entry. Soul Sever needs Malacrass's tank (taunts, Dread Bolt, raid plan).

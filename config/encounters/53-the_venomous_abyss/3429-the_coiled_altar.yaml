@@ -74,11 +74,12 @@ mechanics:
     name: Toxic Deluge (impact)
     verified: false
     description: >-
-      Hits a few players on some Toxic Deluge casts, read as the venom globules landing. Every hit is a failure charged
-      to the player hit; no guide describes it, so the rule is a first reading.
+      Toxic Deluge's venom lands around the room, hurting players near each impact and leaving a globule there. Every
+      hit is a failure, charged to the player hit.
     fix: Step away from where Toxic Deluge's globules land.
-    # Hits 1 to 8 players on some Toxic Deluge casts (57 hits over 19 pulls, 136 casts), so it reads as the
-    # globules' landing. No guide describes it; the rule is a first reading (follow-ups).
+    # Hits 1 to 8 players on some Toxic Deluge casts (57 hits over 19 pulls, 136 casts). The spell's own text says it
+    # hurts players near each impact, where a globule is left. That every impact can be avoided is to be confirmed
+    # (follow-ups).
     # Normal: 18 hits over 8 pulls (48 casts), 18 failures.
     difficulties: [heroic, normal]
     ability_ids: [1300137]
@@ -91,11 +92,12 @@ mechanics:
     name: Toxic Deluge (impact)
     verified: false
     description: >-
-      Hits a player on some Toxic Deluge casts, read as the globules landing. Every hit is a failure charged to the
-      player hit; no guide describes it, so the rule is a first reading.
+      Toxic Deluge's venom lands around the room, hurting players near each impact and leaving a globule there. Every
+      hit is a failure, charged to the player hit.
     fix: Step away from where Toxic Deluge's globules land.
     # Mythic: 1300137 hits 9 times (up to 3 players at once) and 1309279 (Mythic only) 9 times, one player each,
-    # about 3 s after the first or third Deluge (5 and 90 s). 18 failures over 9 pulls (1 to 5 a pull).
+    # about 3 s after the first or third Deluge (5 and 90 s); both spells' texts describe an impact that leaves a
+    # globule. 18 failures over 9 pulls (1 to 5 a pull).
     difficulties: [mythic]
     ability_ids: [1300137, 1309279]
     kind: avoidable
@@ -108,12 +110,11 @@ mechanics:
     verified: false
     description: >-
       A player carrying a venom globule pulses damage on players nearby, then drops a fresh globule. A player hit while
-      carrying none is a bystander the carrier failed to keep clear of: one failure per occurrence, charged to the
-      player hit.
+      carrying none stood too close to a carrier: one failure per occurrence, charged to the player hit.
     fix: If you aren't carrying a venom globule, stay away from those who are.
     # A player carrying a globule (debuff 1282419, 5 s) pulses damage (1282288) on players nearby, then
-    # drops a fresh globule. A player hit while carrying none is a bystander the carrier failed to keep clear
-    # of: 1,644 of 7,083 hits, 701 failures once each player is judged once per cluster at their first hit.
+    # drops a fresh globule. A player hit while carrying none stood too close to a carrier:
+    # 1,644 of 7,083 hits, 701 failures once each player is judged once per cluster at their first hit.
     # Normal: 4,119 hits, 436 debuffs, 452 failures (12 to 87 a pull).
     # Mythic: 1,485 hits, 171 debuffs, 231 failures (7 to 41 a pull).
     difficulties: [heroic, normal, mythic]
@@ -127,10 +128,12 @@ mechanics:
     name: Mutagenic Venom
     verified: false
     description: >-
-      A player carrying a Virulent Mutation pulses heavy damage on players within 8 yards, and touching other globules
-      sets off a chain of Venom Ruptures. A player hit while carrying none is a bystander the carrier failed to keep
-      clear of: one failure per occurrence, charged to the player hit.
+      A player carrying a Virulent Mutation pulses heavy damage on players within 6 yards, and touching other globules
+      sets off a chain of Venom Ruptures. A player hit while carrying none stood too close to a carrier: one
+      failure per occurrence, charged to the player hit.
     fix: If you have no Virulent Mutation, keep clear of players carrying one.
+    # The radius is 6 yd since Blizzard's hotfix of 2026-10-13 (worldofwarcraft.blizzard.com/en-us/news/24307310),
+    # 8 before it; every stored Mythic pull is later.
     # Mythic only: some Deluge globules are Virulent Mutations (NPC 271982); picking one up gives Mutagenic Venom
     # (debuff 1310498, 5 s; 157 over 10 pulls), which pulses 1310691 on players nearby: 1,021 hits, 840 of them on
     # carriers, 3 killing blows. 65 failures (0 to 15 a pull), none on a carrier or within 1 s of its debuff ending.
@@ -235,15 +238,32 @@ mechanics:
     verified: false
     description: >-
       An axe marks one player, and 1.5 s later its damage is split among the players within 9 yards. A soak by fewer
-      than 5 players is one failure, charged to no one; a failed soak can bring Execution on the raid.
+      than 3 players is one failure, charged to no one; a failed soak brings Execution on the raid.
+    fix: Soak each Guillotine with the group, never fewer than 3.
     # Axe on one player (cast 1283489, marker debuff 1283485); 1.5 s later its damage (1283594) is split
-    # among the players within 9 yards, who take the soak debuff (1307425, 100 s). Both guides ask for at
-    # least 5 soakers. 35 soaks: 31 had 19 to 24 soakers, the others 6, 5, 3 and 2; the soakers died in
+    # among the players within 9 yards, who take the soak debuff (1307425, 100 s). Blizzard's hotfix of 2026-09-01
+    # (worldofwarcraft.blizzard.com/en-us/news/24296142) lowered the least soakers to 3 on Raid Finder, Normal and
+    # Heroic. 35 soaks, all after it: 31 had 19 to 24 soakers, the others 6, 5, 3 and 2; two soakers died in each of
     # the last two, and only the soak of 2 was followed by Execution.
-    # Mythic: Guillotines at 46 and 132 s, 17 soaks: 9 or 10 soakers on the first, 6 or 7 on the second; 128 soak
-    # debuffs; no Execution, no failure. In every pull a Hunter and a Paladin soak both under an immunity (0 damage,
-    # soak debuff stacked); in 13 a third player soaked both, took 829k and died (follow-ups).
-    difficulties: [heroic, mythic]
+    difficulties: [heroic]
+    ability_ids: [1283594, 1283489, 1283485, 1307425]
+    kind: soak
+    failure: {rule: soak_count_lt, value: 3}
+    cluster_window_ms: 3000
+    severity: high
+
+  - id: guillotine
+    name: Guillotine
+    verified: false
+    description: >-
+      An axe marks one player, and 1.5 s later its damage is split among the players within 9 yards. A soak by fewer
+      than 5 players is one failure, charged to no one; a failed soak can bring Execution on the raid.
+    # Mythic: the same rows. Both guides ask for at least 5 soakers, and the hotfix of 2026-09-01 that lowered the
+    # number elsewhere doesn't name Mythic. Guillotines at 46 and 132 s, 17 soaks: 9 or 10 soakers on the first,
+    # 6 or 7 on the second; 128 soak debuffs; no Execution, no failure. In every pull a Hunter and a Paladin
+    # soak both under an immunity (0 damage, soak debuff stacked); in 13 a third player soaked both, took 829k
+    # and died (follow-ups).
+    difficulties: [mythic]
     ability_ids: [1283594, 1283489, 1283485, 1307425]
     kind: soak
     failure: {rule: soak_count_lt, value: 5}
@@ -254,14 +274,16 @@ mechanics:
     name: Guillotine
     verified: false
     description: >-
-      An axe marks one player, and 1.5 s later its damage is split among the players nearby. A soak by fewer than 5
+      An axe marks one player, and 1.5 s later its damage is split among the players nearby. A soak by fewer than 3
       players is one failure, charged to no one; a failed soak can bring Execution on the raid.
     # Normal: the same cast, marker and damage, but no soak debuff (1307425 never applies). One Guillotine
-    # per pull, at about 45 s. 12 soaks: 7 to 25 soakers, except one of 4, which was followed by Execution.
+    # per pull, at about 45 s. 12 soaks: 7 to 25 soakers, except one of 4, which was followed by Execution. Those
+    # pulls (2026-08-21 and 26) predate the hotfix of 2026-09-01 that lowered the least soakers from 5 to 3, and a
+    # rule can't depend on a pull's date, so that soak no longer counts as a failure.
     difficulties: [normal]
     ability_ids: [1283594, 1283489, 1283485]
     kind: soak
-    failure: {rule: soak_count_lt, value: 5}
+    failure: {rule: soak_count_lt, value: 3}
     cluster_window_ms: 3000
     severity: high
 
@@ -288,9 +310,22 @@ mechanics:
       not counted as a failure.
     # Eruption after the Guillotine: Widow's Kiss (1283623) within 50 yards, the smaller Widow's Touch
     # (1283631) beyond.
-    # Normal: Widow's Touch hits 276 times and Widow's Kiss twice.
     # Mythic: Widow's Touch hits 338 times and Widow's Kiss once.
-    difficulties: [heroic, normal, mythic]
+    difficulties: [heroic, mythic]
+    ability_ids: [1283623, 1283631]
+    kind: unavoidable
+    cluster_window_ms: 3000
+    severity: medium
+
+  - id: guillotine_eruption
+    name: Widow's Kiss and Widow's Touch
+    verified: false
+    description: >-
+      Eruption after each Guillotine: Widow's Kiss on players within 40 yards, the smaller Widow's Touch beyond. It is
+      not counted as a failure.
+    # Normal: the game client's spell tables give Widow's Kiss 40 yd here and 50 on Heroic and Mythic (build
+    # 12.1.7.71586). Widow's Touch hits 276 times and Widow's Kiss twice, too few to measure it.
+    difficulties: [normal]
     ability_ids: [1283623, 1283631]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -300,15 +335,30 @@ mechanics:
     name: Grim Guillotine
     verified: false
     description: >-
+      Stage Three's Guillotine, whose soakers also take a healing absorb. A soak by fewer than 3 players is one failure,
+      charged to no one; a failed soak brings Grim Execution on the raid.
+    # Stage Three's Guillotine: casts 1299267 (on the player) and 1299266 (also the marker debuff), damage
+    # 1299296, soak debuff 1307652 (a healing absorb). The hotfix of 2026-09-01 lowered the least soakers to 3, as
+    # for Guillotine. 10 soaks, all after it: 7 had 9 to 18 soakers, the others 3, 2 and 1; only the soaks of 2 and 1
+    # were followed by Grim Execution.
+    # Not on Normal: no cast in the 3 Normal pulls that reach Stage Three.
+    difficulties: [heroic]
+    ability_ids: [1299296, 1299267, 1299266, 1307652]
+    kind: soak
+    failure: {rule: soak_count_lt, value: 3}
+    cluster_window_ms: 3000
+    severity: high
+
+  - id: grim_guillotine
+    name: Grim Guillotine
+    verified: false
+    description: >-
       Stage Three's Guillotine, whose soakers also take a healing absorb. A soak by fewer than 5 players is one failure,
       charged to no one; a failed soak can bring Grim Execution on the raid.
-    # Stage Three's Guillotine: casts 1299267 (on the player) and 1299266 (also the marker debuff), damage
-    # 1299296, soak debuff 1307652 (a healing absorb). 10 soaks: 7 had 9 to 18 soakers, the others 3, 2
-    # and 1; the soaks of 2 and 1 were followed by Grim Execution.
-    # Not on Normal: no cast in the 3 Normal pulls that reach Stage Three.
-    # Mythic: 7 casts in 4 pulls; soaks of 12, 10, 10, 10, 9 and 2 (Q2NkYbBfyg7c9x6F 13, 457 s, followed by Grim
-    # Execution, 11 killing blows); one cast in 5 (358 s, raid mostly dead) hit no one. 1 failure.
-    difficulties: [heroic, mythic]
+    # Mythic: the same rows; 5 as for Guillotine, since the hotfix doesn't name Mythic. 7 casts in 4 pulls;
+    # soaks of 12, 10, 10, 10, 9 and 2 (Q2NkYbBfyg7c9x6F 13, 457 s, followed by Grim Execution, 11 killing
+    # blows); one cast in 5 (358 s, raid mostly dead) hit no one. 1 failure.
+    difficulties: [mythic]
     ability_ids: [1299296, 1299267, 1299266, 1307652]
     kind: soak
     failure: {rule: soak_count_lt, value: 5}
@@ -368,13 +418,14 @@ mechanics:
     name: Sever (stacks)
     verified: false
     description: >-
-      Debuff on each player Sever hits that raises Sever damage taken for 45 s. A second stack means the tanks did not
+      Debuff on each player Sever hits that raises Sever damage taken for 33 s. A second stack means the tanks did not
       swap or a player stood in two: one failure per occurrence, charged to no one.
     fix: Swap tanks after each Sever, and keep everyone else out of it.
-    # Debuff on each player hit: more Sever damage taken for 45 s. A second stack means the tanks did not
+    # Debuff on each player hit: more Sever damage taken for 33 s. A second stack means the tanks did not
     # swap, or a player stood in two.
     # Normal: 16 failures, all in report 6xHBTkhGXbL3CdMD, where the first stack outlasts the third Sever (38 s
-    # later); none in the other report, where it ends after 33 s as on Heroic.
+    # later); none in the other report, where it ends after 33 s as on Heroic. That night (2026-08-21) is before
+    # Blizzard's hotfix of 2026-08-25 to a debuff that lasted too long: it ran 45 s then, and 33 s on every later one.
     # Mythic: 4 failures, 2 each in Q2NkYbBfyg7c9x6F 4 and 9.
     difficulties: [heroic, normal, mythic]
     ability_ids: [1301690]
