@@ -138,6 +138,11 @@ mechanics:
     kind: avoidable
     failure: {rule: aura_applied}
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1291918
+          lasts_s: 4
+      frontal: {ability_id: 1296062}
 
   - id: steady_strikes
     name: Steady Strikes
@@ -152,6 +157,11 @@ mechanics:
     ability_ids: [1291929]
     kind: debuff
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1291929
+          lasts_s: 30
+          tank_stacks: {label: Steady Strikes}
 
   - id: mighty_thud
     name: Mighty Thud
@@ -170,6 +180,8 @@ mechanics:
     kind: soak
     cluster_window_ms: 1000
     severity: high
+    replay:
+      soak: {ability_id: 1300237, shared: true}
 
   - id: aftershock
     name: Aftershock
@@ -204,6 +216,11 @@ mechanics:
     ability_ids: [1296021, 1296025]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1296025
+          lasts_s: 7
+          then: {effect: explode, when: [expiry], label: Epu lands here}
 
   - id: icebound_flames
     name: Icebound Flames
@@ -242,6 +259,11 @@ mechanics:
     failure: {rule: debuff_stacks_gt, value: 7}
     cluster_window_ms: 5000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1295858
+          lasts_s: {mythic: 80}
+          tank_stacks: {label: Shards}
 
   - id: cataclysmic_invocation
     name: Cataclysmic Invocation
@@ -385,6 +407,10 @@ mechanics:
     ability_ids: [1308853]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1308853
+          lasts_s: 8
 
   - id: splinters
     name: Splinters
@@ -402,6 +428,10 @@ mechanics:
     ability_ids: [1312853]
     kind: debuff
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1312853
+          lasts_s: 6
 
   - id: relic_rupture
     name: Relic Rupture
@@ -441,6 +471,10 @@ mechanics:
     ability_ids: [1292104, 1299855, 1299854, 1305618]
     kind: unavoidable
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1299854
+          lasts_s: 1.5
 
   - id: explosive_surprise
     name: Explosive Surprise
@@ -452,6 +486,10 @@ mechanics:
     ability_ids: [1296249, 1297625]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1297625
+          then: {effect: drop, when: [expiry], label: Drops bomb, mark: Bomb}
 
   - id: explosive_surprise
     name: Explosive Surprise
@@ -465,6 +503,11 @@ mechanics:
     ability_ids: [1296249, 1297625, 1296245]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1297625
+          lasts_s: {mythic: 10}
+          then: {effect: drop, when: [expiry], label: Drops bomb, mark: Bomb}
 
   - id: blast_wave
     name: Blast Wave
@@ -484,6 +527,10 @@ mechanics:
     failure: {rule: hits_per_cluster_gt, value: 0}
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1305844
+          lasts_s: {normal: 10}
 
   - id: spreading_flames
     name: Spreading Flames
@@ -548,6 +595,15 @@ mechanics:
     kind: avoidable
     cluster_window_ms: 1000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1308214
+          lasts_s: 4
+      frontal:
+        ability_id: 1308238
+        aim: {marked_by: 1308214}
+        turns: follows
+        cone: {angle_deg: 45, range_yd: 15, source: "docs/encounter/midnight-season-2.md"}
 
 damage_windows:
   - id: blink_nova
