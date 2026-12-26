@@ -64,6 +64,11 @@ mechanics:
     ability_ids: [1290336, 1290480, 1292348]
     kind: debuff
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1290336
+          lasts_s: no_fixed_length
+          stack_limit: {stacks: 10, outcome: kills, source: "stored pulls: all 41 kills, Sep 3 to 22, came on a hit at 9"}
 
   - id: eternal_venom
     name: Eternal Venom
@@ -78,6 +83,12 @@ mechanics:
     ability_ids: [1290336, 1290480]
     kind: debuff
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1290336
+          lasts_s: no_fixed_length
+          stack_limit:
+            {stacks: 11, outcome: bursts, burst_id: 1303196, source: "stored pulls: all 33 bursts came on a hit at 10"}
 
   - id: eternal_venom_burst
     name: Eternal Venom (burst)
@@ -96,6 +107,10 @@ mechanics:
     kind: avoidable
     failure: {rule: any_hit}
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1303196
+          lasts_s: 8
 
   - id: eternal_venom
     name: Eternal Venom
@@ -112,6 +127,13 @@ mechanics:
     ability_ids: [1290336, 1290480, 1292348]
     kind: debuff
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1290336
+          lasts_s: no_fixed_length
+          stack_limit: {stacks: 10, outcome: kills, source: "official hotfix of 2026-09-01 (docs/encounter/midnight-season-2.md)"}
+          was:
+            - {before: 2026-09-01, stack_limit: null}
 
   # -- Vexhul ----------------------------------------------------------------------------------
   - id: caustic_deluge
@@ -132,6 +154,10 @@ mechanics:
     failure: {rule: hits_on_non_target, ms: 8000}
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1289192
+          lasts_s: 5
 
   - id: envenomed
     name: Envenomed
@@ -151,6 +177,11 @@ mechanics:
     failure: {rule: debuff_stacks_gt, value: 11}
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1310360
+          lasts_s: 90
+          tank_stacks: {label: Envenomed}
 
   - id: caustic_globule
     name: Caustic Globule
@@ -168,6 +199,8 @@ mechanics:
     kind: soak
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      soak: {ability_id: 1289201, missed: caustic_globule_rupture}
 
   - id: caustic_globule_rupture
     name: Caustic Globule (unsoaked)
@@ -198,6 +231,10 @@ mechanics:
     ability_ids: [1303230, 1303235]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1303230
+          lasts_s: 5
 
   - id: barbed_bulwark
     name: Barbed Bulwark
@@ -251,6 +288,14 @@ mechanics:
     failure: {rule: hits_on_non_target, ms: 500}
     cluster_window_ms: 500
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1293979
+          lasts_s: 5
+      frontal:
+        ability_id: 1291478
+        aim: {marked_by: 1293979}
+        turns: follows
 
   - id: stir_the_depths_waves
     name: Stir the Depths (waves)
@@ -306,6 +351,12 @@ mechanics:
     failure: {rule: hits_per_cluster_gt, value: 1}
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1310096
+          lasts_s: 8
+          worsens: [1290662]
+      soak: {ability_id: 1290662, shared: true}
 
   - id: ravenous_feast
     name: Ravenous Feast
@@ -323,6 +374,11 @@ mechanics:
     kind: soak
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1310096
+          lasts_s: 8
+      soak: {ability_id: 1290662, shared: true}
 
   - id: ravenous_feast
     name: Ravenous Feast
@@ -342,6 +398,11 @@ mechanics:
     failure: {rule: hits_per_cluster_gt, value: 1}
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1310096
+          lasts_s: 8
+      soak: {ability_id: 1290662, shared: true}
 
   - id: tainted_blood
     name: Tainted Blood
@@ -392,6 +453,10 @@ mechanics:
     failure: {rule: not_interrupted}
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1308386
+          lasts_s: 6
 
   - id: stone_breaker
     name: Stone Breaker
@@ -411,6 +476,13 @@ mechanics:
     failure: {rule: debuff_stacks_gt, value: 3}
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1289092
+          lasts_s: 90
+          tank_stacks: {label: Stone Breaker}
+          worsens: [1310371]
+      soak: {ability_id: 1310371, shared: true, missed: stone_breaker_unsoaked, max_players: 1}
 
   - id: stone_breaker
     name: Stone Breaker
@@ -428,6 +500,13 @@ mechanics:
     failure: {rule: debuff_stacks_gt, value: 3}
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1289092
+          lasts_s: 90
+          tank_stacks: {label: Stone Breaker}
+          worsens: [1310371]
+      soak: {ability_id: 1310371, shared: true, missed: stone_breaker_unsoaked, max_players: 1}
 
   - id: stone_breaker_unsoaked
     name: Stone Breaker (unsoaked)
@@ -464,6 +543,11 @@ mechanics:
     kind: debuff
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1290814
+          lasts_s: 12
+          then: {effect: drop, when: [expiry], label: Drops gore, mark: Gore}
 
   - id: congealed_gore
     name: Congealed Gore
@@ -582,6 +666,9 @@ mechanics:
     kind: unavoidable
     failure: {rule: enemy_aura_applied, ms: 10000}
     severity: high
+    replay:
+      enemy_buffs:
+        - {ability_id: 1308711, kind: enrage, label: Uncoiled Wrath}
 
   # -- Arena -----------------------------------------------------------------------------------
   - id: toxic_fumes
