@@ -33,6 +33,12 @@ describe("a pull's addresses", () => {
     expect(parsePullPath("/r/A/p/1/mechanics/100%")?.subject).toBe("100%");
   });
 
+  it("gives a player a page by their actor ID, which they keep on another pull", () => {
+    expect(pullTabPath("A", 1, "players", "7")).toBe("/r/A/p/1/players/7");
+    expect(parsePullPath("/r/A/p/1/players/7")).toEqual({ code: "A", fight: 1, tab: "players", subject: "7" });
+    expect(PULL_TABS.find((t) => t.id === "players")?.subject).toBe("carries");
+  });
+
   it("gives a mechanic's record its page, and one without a page none", () => {
     expect(recordPagePath(parseRef(REF)!)).toBe("/r/A/p/1/mechanics/waves");
     expect(recordPagePath(parseRef("ev:A:1:event:4")!)).toBeNull();
@@ -48,7 +54,7 @@ describe("a pull's addresses", () => {
     expect(recordPagePath(parseRef("ev:A:1:cd:7:1")!)).toBeNull();
   });
 
-  it.each(["players", "summary", "replay/3", "throughput/x", "throughput/windows/imbibe", "throughput/windows/imbibe/0", "throughput/windows/imbibe/2/3", "throughput/spikes/imbibe/2", "deaths/1/2"])("knows %s is no page of a pull", (rest) => {
+  it.each(["players/bob", "players/0", "players/7/8", "summary", "replay/3", "throughput/x", "throughput/windows/imbibe", "throughput/windows/imbibe/0", "throughput/windows/imbibe/2/3", "throughput/spikes/imbibe/2", "deaths/1/2"])("knows %s is no page of a pull", (rest) => {
     expect(parsePullPath(`/r/A/p/1/${rest}`)).toEqual({ code: "A", fight: 1, tab: null, subject: null });
   });
 

@@ -2,7 +2,7 @@
 //
 // The addresses of a pull's pages: /r/{code}/p/{fight} is Summary, and each other tab adds its segment
 // (/r/{code}/p/{fight}/deaths). A tab whose rows get pages of their own takes one more segment, the page's subject
-// (/mechanics/{mechanic_id}, /deaths/{n}), and one of Throughput's says what it is about first
+// (/mechanics/{mechanic_id}, /deaths/{n}, /players/{actor_id}), and one of Throughput's says what it is about first
 // (/throughput/windows/{window_id}/{n}). Pure: the components that follow these addresses are in
 // components/pull/ (tabs.tsx, rail.tsx, tab-navigation.ts).
 //
@@ -15,7 +15,7 @@
 
 import { pullPagePath, type ParsedRef, type RefKind } from "./refs";
 
-export type PullTabId = "summary" | "deaths" | "mechanics" | "throughput" | "replay";
+export type PullTabId = "summary" | "deaths" | "mechanics" | "throughput" | "players" | "replay";
 
 export interface PullTab {
   id: PullTabId;
@@ -35,6 +35,7 @@ export const PULL_TABS: readonly PullTab[] = [
   { id: "deaths", label: "Deaths", subject: "own" },
   { id: "mechanics", label: "Mechanics", subject: "carries" },
   { id: "throughput", label: "Throughput", subject: "carries", shape: /^windows\/[^/]+\/[1-9]\d{0,8}$/ },
+  { id: "players", label: "Players", subject: "carries", shape: /^[1-9]\d{0,8}$/ },
   { id: "replay", label: "Replay" },
 ];
 

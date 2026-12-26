@@ -129,7 +129,7 @@ export function TimelineSlice({ code, fight, label, rows, preset, span, subject,
           {othersText(view.others)}
         </button>
       ) : null}
-      {lanes && !view.healersKnown && view.model.healers.length > 0 ? (
+      {lanes && !lanes.only && !view.healersKnown && view.model.healers.length > 0 ? (
         <p className="m-0 text-[13px] text-mut">The log doesn&apos;t show who the healers are, so every lane is here.</p>
       ) : null}
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs text-mut">

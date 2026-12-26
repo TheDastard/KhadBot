@@ -46,6 +46,7 @@ describe("PullTabs", () => {
       ["Deaths", "/r/A/p/1/deaths?follow=7", "page"],
       ["Mechanics", "/r/A/p/1/mechanics?follow=7", null],
       ["Throughput", "/r/A/p/1/throughput?follow=7", null],
+      ["Players", "/r/A/p/1/players?follow=7", null],
       ["Replay", "/r/A/p/1/replay?follow=7", null],
     ]);
   });

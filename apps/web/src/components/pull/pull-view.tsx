@@ -8,6 +8,7 @@
 import { usePathname } from "next/navigation";
 
 import { DeathsPage } from "@/components/deaths/deaths-page";
+import { PlayersPage } from "@/components/players/players-page";
 import { ErrorState } from "@/components/shared/error-state";
 import { SummaryPage } from "@/components/summary/summary-page";
 import { parsePullPath, pullTabPath } from "@/lib/pull-route";
@@ -30,6 +31,8 @@ export function PullView() {
       return <MechanicsPage subject={address.subject} />;
     case "throughput":
       return <ThroughputPage subject={address.subject} />;
+    case "players":
+      return <PlayersPage subject={address.subject} />;
     case "replay":
       return <ReplayPage />;
     default:

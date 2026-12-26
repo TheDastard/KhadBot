@@ -31,6 +31,7 @@ const TABS = {
   deaths: { path: "/deaths", shows: "section-deaths" },
   mechanics: { path: "/mechanics", shows: "section-mechanics" },
   throughput: { path: "/throughput", shows: "section-windows" },
+  players: { path: "/players", shows: "players-list" },
   replay: { path: "/replay", shows: "replay-canvas" },
 } as const;
 type Tab = keyof typeof TABS;
@@ -270,7 +271,7 @@ test("every tab's address loads directly and reloads; an address that is no page
     await page.reload();
     await expectAt(page, PULL, tab);
   }
-  for (const path of ["/players", "/replay/3", "/deaths/1/2"]) {
+  for (const path of ["/players/nobody", "/replay/3", "/deaths/1/2"]) {
     await page.goto(`${PULL}${path}`);
     await expect(page.getByRole("heading", { name: "This pull has no such page" })).toBeVisible();
     await expect(page.locator('[data-pull-tabs] [aria-current="page"]')).toHaveCount(0);

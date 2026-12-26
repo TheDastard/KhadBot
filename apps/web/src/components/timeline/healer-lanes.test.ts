@@ -166,6 +166,12 @@ describe("raidLanes", () => {
     expect(lanes("War").model.healers.map((l) => l.focus)).toEqual([true, false, false]);
   });
 
+  it("draws one player's lanes and no one else's when asked", () => {
+    const got = raidLanes(model, 100_000, { notes: {}, focus: "Zed", only: "Zed" }, false);
+    expect(names(got.model.healers)).toEqual(["Zed Spell 1"]);
+    expect(got.others).toEqual([]);
+  });
+
   it("folds nothing when no lane is a known healer's", () => {
     const unknown = buildTimeline(timeline(data.cooldowns.map((c) => ({ ...c, caster_role: null }))));
     const got = raidLanes(unknown, 100_000, { notes: {}, focus: null }, false);

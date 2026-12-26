@@ -49,9 +49,19 @@ export function TableBox({ minWidth, label, children }: { minWidth: number; labe
   );
 }
 
-export function Th({ children, right, hidden }: { children: ReactNode; right?: boolean; hidden?: boolean }) {
+export function Th({
+  children,
+  right,
+  hidden,
+  className,
+}: {
+  children: ReactNode;
+  right?: boolean;
+  hidden?: boolean;
+  className?: string;
+}) {
   return (
-    <th scope="col" className={cn("px-2 py-1.5 text-xs font-semibold text-mut", right ? "text-right" : "text-left")}>
+    <th scope="col" className={cn("px-2 py-1.5 text-xs font-semibold text-mut", right ? "text-right" : "text-left", className)}>
       {hidden ? <span className="sr-only">{children}</span> : children}
     </th>
   );

@@ -113,9 +113,9 @@ describe("SummaryPage", () => {
     expect(within(verdict).getByRole("button", { name: /1:52.7/ }).getAttribute("data-time-ref")).toBe("ev:A:2:death:1");
     expect(within(verdict).getByRole("link", { name: "Malignance" }).getAttribute("href")).toBe("/r/A/p/2/mechanics/malignance");
     const steps = screen.getByTestId("summary-steps");
-    // A player who died opens that death; one who lived, Mechanics.
-    expect(within(steps).getByRole("link", { name: "Teppic" }).getAttribute("href")).toBe("/r/A/p/2/deaths/1");
-    expect(within(steps).getByRole("link", { name: "Novic" }).getAttribute("href")).toBe("/r/A/p/2/mechanics");
+    // A player's name opens their page, dead or not.
+    expect(within(steps).getByRole("link", { name: "Teppic" }).getAttribute("href")).toBe("/r/A/p/2/players/7");
+    expect(within(steps).getByRole("link", { name: "Novic" }).getAttribute("href")).toBe("/r/A/p/2/players/8");
     expect(steps.textContent).toContain("Probable cause");
   });
 

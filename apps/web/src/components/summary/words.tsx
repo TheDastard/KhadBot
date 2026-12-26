@@ -4,8 +4,7 @@
 // mechanic, damage window or player opens its page, and an ability or cooldown is a Wowhead link. Nothing is
 // reworded here.
 //
-// One hit of a window opens that hit's page, and a window's name alone opens Throughput, which lists its hits. A player
-// has no page of their own yet: their name opens their death, or Mechanics when they lived.
+// One hit of a window opens that hit's page, and a window's name alone opens Throughput, which lists its hits.
 
 "use client";
 
@@ -16,7 +15,6 @@ import { MechanicTooltip } from "@/components/shared/mechanic-tip";
 import { PlayerName } from "@/components/shared/player-name";
 import { TimeLink } from "@/components/shared/time-link";
 import { spellIdOf } from "@/components/pull/names";
-import { deathNumber } from "@/components/pull/logic";
 import { usePull } from "@/components/pull/pull-context";
 import { TabLink } from "@/components/pull/tab-link";
 import { windowSubject } from "@/lib/pull-route";
@@ -67,21 +65,12 @@ function Part({ part, sentence, headline }: { part: StoryPart; sentence: Sentenc
           {part.text}
         </TabLink>
       );
-    case "player": {
-      const death = deaths.find((d) => d.name === part.text);
-      const n = death ? deathNumber(death.ref) : null;
+    case "player":
       return (
-        <TabLink
-          code={code}
-          fight={fight}
-          tab={n === null ? "mechanics" : "deaths"}
-          subject={n === null ? null : String(n)}
-          className="text-inherit"
-        >
+        <TabLink code={code} fight={fight} tab="players" subject={part.id} className="text-inherit">
           <PlayerName name={part.text} code={code} />
         </TabLink>
       );
-    }
     case "ability":
     case "cooldown":
       return <AbilityName spellId={spellIdOf(Number(part.id))} name={part.text} />;

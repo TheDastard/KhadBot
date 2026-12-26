@@ -53,11 +53,9 @@ export function YouLine() {
             See the death
           </TabLink>
         ) : null}
-        {failures ? (
-          <TabLink code={code} fight={fight} tab="mechanics">
-            See Mechanics
-          </TabLink>
-        ) : null}
+        <TabLink code={code} fight={fight} tab="players" subject={String(player.id)}>
+          See your page
+        </TabLink>
       </span>
     </p>
   );

@@ -81,6 +81,8 @@ export interface LaneOptions {
   notes: Readonly<Record<string, LaneNote>>;
   /** The focus player, whose lanes come first and are never folded. */
   focus: string | null;
+  /** Draw this player's lanes and no one else's, for a page about them. */
+  only?: string;
 }
 
 export interface RaidLanes {
@@ -93,11 +95,11 @@ export interface RaidLanes {
 export function raidLanes(
   model: TimelineModel,
   durationMs: number,
-  { notes, focus }: LaneOptions,
+  { notes, focus, only }: LaneOptions,
   open: boolean,
   zoom = 1,
 ): RaidLanes {
-  const casts = model.lanes["raid-defensives"].marks;
+  const casts = model.lanes["raid-defensives"].marks.filter((m) => only === undefined || m.caster === only);
   const folds = casts.some(isHealerCast);
   const leads = (l: CasterLane) => l.caster === focus || l.marks.some(isHealerCast);
   const all = castLanes(casts, { first: focus }).map((l) => ({ ...l, noted: true, focus: l.caster === focus }));

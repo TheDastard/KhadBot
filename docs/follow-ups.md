@@ -237,6 +237,11 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Other close calls** (low health without dying) are not on the Deaths tab.
 - **The Deaths pages against a whole night** are checked by hand: CI's stack seeds only SYNTH01, which has five
   deaths and no two in the same moment, so `e2e/deaths.spec.ts` makes its folded row by rewriting the answer.
+- **A player's page is a first version** (`apps/web/src/components/players/`, WEB-99 to WEB-101). Not built: close
+  calls and the health line through the pull, ready stretches and "of a possible" on their cooldowns, jobs,
+  preparation, output, comparing with another player or pull, and a player over a night. The API relates only raid
+  cooldowns to what they met, so a personal or external says which damage window it was up for and nothing of one it
+  came after.
 - **Phone layouts.** The 390-wide artboards: rail selector, panel as bottom sheet, account sheet, phone sizes,
   phone-width Playwright and axe runs.
 - **Not deployed.** Add the web app as its own service with the deploy pipeline (`NEXT_PUBLIC_API_BASE` per
