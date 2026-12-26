@@ -88,8 +88,10 @@ kill) and eleven Mythic pulls of one raid (one kill).
   Mythic expiry explosion is unseen, and Lost Refulgence (1308675) isn't in any Mythic pull, so it stays Heroic-only.
 - **Mythic Hatch and Dark Frenzy** charge no one (12 hatched eggs in 4 of 11 pulls; 9 frenzied adds in 3);
   charging the adds' killers needs assignments.
-- **Suffocation double counts** an unhealed Abyssal Grasp (9 of 21). Heroic Stage Two rests on one pull: Null Gate
-  rules and Nullify's lethal stack (4 to 6 by guide) are unconfirmed; Hatch, Mindsting and Dark Frenzy never appear.
+- **Suffocation double counts** an unhealed Abyssal Grasp (9 of 21; Mythic 2 of 43). `hit_without_aura` on the Grasp
+  with 2 s of grace removes those 11 and 15 others, so it needs an option to skip an application that follows an aura.
+  Heroic Stage Two rests on one pull: Null Gate rules and Nullify's lethal stack (4 to 6 by guide) are unconfirmed;
+  Hatch, Mindsting and Dark Frenzy never appear.
 - **Need a source**: Blood of the Old Ones (1308670, 6 killing blows), Nightfall's stack limit, and Eightfold
   Eclipse's `expected_defensive_cooldowns: 1` at the first eclipse; Eclipse Fragment soaks need a raid plan.
 
