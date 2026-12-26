@@ -335,8 +335,10 @@ mechanics:
     name: Virulent Spit
     verified: false
     description: >-
-      Avoidable damage that ticks on players who stand in it. Each player hit in an occurrence counts one
-      failure, charged to that player.
+      Ula'tek spits venom at several spots, hurting players near each impact. Each player hit in an occurrence
+      counts one failure, charged to that player.
+    # An impact, not a pool: only 3 of the 41 hits stored (28 over 8 Normal pulls, 13 over 17 Mythic ones) follow
+    # another on the same player within 3 s, and no debuff is logged. 3 killing blows.
     difficulties: [heroic, normal, mythic]
     ability_ids: [1302982]
     kind: avoidable
@@ -382,11 +384,26 @@ mechanics:
     verified: false
     description: >-
       Impacts at random spots during Rage of the Shackled. Every hit is a failure, charged to the player hit.
-    difficulties: [heroic, normal, mythic]
+    # Normal: 20 hits over 2 pulls, a median 41% of a player's full health and 48% at most, no killing blow.
+    difficulties: [heroic, normal]
     ability_ids: [1286885]
     kind: avoidable
     failure: {rule: any_hit}
     severity: low
+
+  - id: falling_debris
+    name: Falling Debris
+    verified: false
+    description: >-
+      Impacts at random spots during Rage of the Shackled, each enough to kill most players. Every hit is a failure,
+      charged to the player hit.
+    # Mythic: 2.4M to 2.5M before mitigation, six times Normal's. 37 hits over 8 pulls, 29 of them killing blows; none
+    # was worth less than 68% of the player's full health, overkill included.
+    difficulties: [mythic]
+    ability_ids: [1286885]
+    kind: avoidable
+    failure: {rule: any_hit}
+    severity: high
 
   - id: wardens_protection
     name: Warden's Protection
