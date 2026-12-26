@@ -156,6 +156,28 @@ def test_every_start_in_the_log_is_one_cast(real_dataset):
     assert [c.start_ms for c in parsed(real_dataset.client, code, fight).casts] == begins.sort("seq")["t_ms"].to_list()
 
 
+DESPERATE_THRASH, WATER_JET = 1305709, 1281951
+
+
+def test_recorded_frontals_have_the_aims_their_boss_files_say(real_dataset):
+    code, fight = LONGEST_RECORDED
+    body = parsed(real_dataset.client, code, fight)
+    thrashes = [c for c in body.casts if c.ability_id == DESPERATE_THRASH and c.ended == "finished"]
+    aims = {a.cast_ref: a for a in body.aims}
+    assert len(thrashes) == 4 and set(aims) <= {c.event_ref for c in thrashes}
+    assert len(aims) >= 3
+    for cast in thrashes:
+        if (aim := aims.get(cast.event_ref)) is not None:
+            assert (aim.start_ms, aim.settled_from_ms, aim.end_ms) == (cast.start_ms, cast.end_ms, cast.end_ms)
+            assert aim.known_by == "melee_target" and aim.player_id in cast.hit
+
+    # Mythic Nymrissa: a frontal whose file gives no aim.
+    body = parsed(real_dataset.client, MULTI_GROUP_REPORT, 23)
+    assert WATER_JET in body.mechanics.frontals and body.mechanics.frontals[WATER_JET].aim is None
+    assert WATER_JET in {c.ability_id for c in body.casts}
+    assert (body.aims, [g for g in body.gaps if g.section == "aims"]) == ([], [])
+
+
 def test_recorded_grips(real_dataset):
     code, fight = GRIPS
     names = real_dataset.store.abilities(code)

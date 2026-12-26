@@ -68,6 +68,12 @@ mechanics:
     kind: soak
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1300685
+          lasts_s: {heroic: 6, mythic: 5}
+          was:
+            - {before: 2026-09-02, lasts_s: {mythic: null}}
 
   - id: spectral_coils
     name: Spectral Coils
@@ -97,6 +103,10 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 3000
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1296301
+          lasts_s: 10
 
   - id: blight_vein
     name: Blight Vein
@@ -111,6 +121,12 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1311609
+          lasts_s: 4
+          was:
+            - {before: 2026-10-06, lasts_s: 6}
 
   - id: blight_vein
     name: Blight Vein
@@ -125,6 +141,10 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1311600
+          lasts_s: 8
 
   - id: malignant_shell
     name: Malignant Shell
@@ -184,6 +204,10 @@ mechanics:
     ability_ids: [1312150]
     kind: debuff
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1312150
+          lasts_s: 20
 
   - id: noxious_splash
     name: Noxious Splash
@@ -225,6 +249,14 @@ mechanics:
     ability_ids: [1298367, 1298369, 1298418, 1298417, 1300938]
     kind: unavoidable
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1298367
+          lasts_s: 3
+        - ability_id: 1300938
+          lasts_s: {heroic: 60, mythic: 60}
+        - ability_id: 1298417
+          lasts_s: {heroic: 100, mythic: 100}
 
   - id: mothers_wrath_raid
     name: Mother's Wrath (no tank in melee)
@@ -311,6 +343,10 @@ mechanics:
     failure: {rule: hits_per_cluster_gt, value: 0}
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1292403
+          lasts_s: 10
 
   - id: caustic_waves
     name: Caustic Waves
@@ -330,6 +366,10 @@ mechanics:
     failure: {rule: hits_per_cluster_gt, value: 0}
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1292403
+          lasts_s: 10
 
   - id: virulent_spit
     name: Virulent Spit
@@ -454,6 +494,15 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1301268
+          lasts_s: {normal: 10, heroic: 20, mythic: 20}
+          was:
+            - {before: 2026-09-15, lasts_s: {mythic: 3600}}
+            - {before: 2026-11-06, lasts_s: {mythic: 30}}
+        - ability_id: 1305163
+          lasts_s: {mythic: 5}
 
   - id: poisonous_bite
     name: Poisonous Bite
@@ -467,6 +516,10 @@ mechanics:
     ability_ids: [1287032, 1287036]
     kind: dispel
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1287036
+          lasts_s: 10
 
   - id: blightscale_clutch
     name: Blightscale Clutch
@@ -519,6 +572,15 @@ mechanics:
     failure: {rule: hits_on_non_tank, ms: 8000}
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1305709
+          lasts_s: {heroic: 6, mythic: 6}
+      frontal:
+        ability_id: 1305709
+        aim: melee_target
+        turns: follows
+        cone: {angle_deg: 90, range_yd: 28, source: "docs/encounter/midnight-season-2.md"}
 
   - id: grasping_fangs
     name: Grasping Fangs
@@ -554,6 +616,10 @@ mechanics:
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 2}
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1313531
+          lasts_s: {heroic: 35, mythic: 35}
 
   - id: vicious_echoes
     name: Vicious Echoes
@@ -595,6 +661,10 @@ mechanics:
       range: {npc_game_id: 263942, within_yd: 27}
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1310763
+          lasts_s: 12
 
   - id: toxic_incubation
     name: Toxic Incubation
@@ -610,6 +680,10 @@ mechanics:
     kind: soak
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1302842
+          lasts_s: 12
 
   - id: dread_roar
     name: Dread Roar
@@ -648,6 +722,9 @@ mechanics:
     kind: unavoidable
     failure: {rule: enemy_aura_applied}
     severity: low
+    replay:
+      enemy_buffs:
+        - {ability_id: 1313757, kind: enrage, label: Boiling Venom}
 
   # -- Stage Three bites -----------------------------------------------------------------------
   - id: serpents_bite
@@ -713,6 +790,11 @@ mechanics:
     failure: {rule: hits_per_cluster_gt, value: 1}
     cluster_window_ms: 1000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1312967
+          lasts_s: 5
+          then: {effect: spread, when: [expiry], label: Spread}
 
   - id: volatile_purge_dot
     name: Volatile Purge (DoT)
@@ -722,6 +804,10 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 2000
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1316356
+          lasts_s: {heroic: 15, mythic: 18}
 
 damage_windows:
   - id: rage_of_the_shackled
