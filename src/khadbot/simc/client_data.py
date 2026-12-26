@@ -7,8 +7,8 @@ player spell.
 SimC generates C++ tables from the game client's DB2 files for each build
 (``engine/dbc/generated/`` in the SimC repository). This module reads six of them:
 
-    sc_spell_data.inc          spells (cooldowns, charges, durations, class family flags), spell effects and
-                               spell labels
+    sc_spell_data.inc          spells (cooldowns, charges, durations, ranges, class family flags), spell effects
+                               and spell labels
     class_spells.inc           active class and spec abilities
     specialization_spells.inc  spec abilities granted with the talent tree
     trait_data.inc             talent tree entries: node entry, spell, the spell it replaces, its override
@@ -110,6 +110,8 @@ class Effect:
     misc_value_2: int = 0
     #: The spells of the owning spell's class family this effect acts on: those sharing a set bit.
     class_flags: ClassFlags = _NO_FLAGS
+    #: How far it reaches, in yards: the larger of SimC's two radii, as its ``radius_max()`` gives it. 0 for none.
+    radius_yd: float = 0
 
 
 @dataclass(frozen=True)
@@ -127,6 +129,8 @@ class Spell:
     #: Class family (SpellClassOptions.db2), 0 for none; family flags only match within one family.
     family: int = 0
     class_flags: ClassFlags = _NO_FLAGS
+    #: How far it can be cast, in yards; 0 for a spell cast on or around the caster.
+    range_yd: float = 0
 
     @property
     def effective_cooldown_ms(self) -> int:
@@ -250,6 +254,7 @@ def parse_spells(text: str) -> tuple[dict[int, Spell], dict[int, list[Effect]]]:
             category=_int(t[22]),
             class_flags=_flags(t[55:59]),
             family=_int(t[59]),
+            range_yd=_num(t[14]),
         )
         spells[spell.spell_id] = spell
     effects: dict[int, list[Effect]] = {}
@@ -271,6 +276,7 @@ def parse_spells(text: str) -> tuple[dict[int, Spell], dict[int, list[Effect]]]:
             target_1=_int(t[28]),
             target_2=_int(t[29]),
             mechanic=_int(t[26]),
+            radius_yd=max(_num(t[13]), _num(t[14])),
         )
         effects.setdefault(effect.spell_id, []).append(effect)
     for rows in effects.values():

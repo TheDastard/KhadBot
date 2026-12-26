@@ -1,8 +1,8 @@
 """
 tests/unit/simc/test_modifiers.py
 
-Which effects touch a spell's cooldown (family flags, labels, categories, descriptions), how each is classified,
-and which talents, set bonuses and class spells they come from. Fake spell IDs from 900001 upward.
+Which effects touch a spell's cooldown, reach or length (family flags, labels, categories, descriptions), how each is
+classified, and which talents, set bonuses and class spells they come from. Fake spell IDs from 900001 upward.
 """
 
 from __future__ import annotations
@@ -33,9 +33,11 @@ from khadbot.simc.client_data import (
 )
 from khadbot.simc.modifiers import (
     Touch,
+    area_spell,
     classify,
     cooldown_hasted,
     cooldown_modifiers,
+    reach_modifiers,
     spell_class,
     spell_touches,
 )
@@ -207,3 +209,96 @@ def test_spell_class_from_tables_or_mask(data: ClientData) -> None:
 def test_cooldown_hasted_reads_class_spells_only(data: ClientData) -> None:
     assert cooldown_hasted(data, WALL, WARRIOR) is False  # HASTE is no class or spec spell
     assert cooldown_hasted(data, 999999, WARRIOR) is None
+
+
+# ---------------------------------------------------------------------------
+# Reach
+# ---------------------------------------------------------------------------
+
+TOTEM, PULSE, WIDER, LONGER, FARTHER, MASTERY, TOLD, SILENT = range(900030, 900038)
+MARK = (8, 0, 0, 0)  # both the totem and its pulse
+SCRIPT = (codes.E_SCRIPT_EFFECT, 0)
+
+
+def reach_data(texts: list[tuple[int, str]], effects: list[str] = [], ranks: int = 1) -> ClientData:  # noqa: B006
+    """A totem whose pulse states its radius, and one talent for each thing that can change."""
+    named = {"Wider": WIDER, "Longer": LONGER, "Farther": FARTHER, "Mastery": MASTERY, "Told": TOLD, "Silent": SILENT}
+    spells = [
+        spell_row("Totem", TOTEM, family=FAMILY, class_flags=MARK, duration=6000, range_yd=40, class_mask="0x1"),
+        spell_row("Pulse", PULSE, family=FAMILY, class_flags=MARK),
+        *(spell_row(name, i, family=FAMILY) for name, i in named.items()),
+    ]
+
+    def talent(effect: int, spell: int, aura: int, what: int, base: float) -> str:
+        return effect_row(effect, spell, 0, A, aura, base=base, misc=what, class_flags=MARK)
+
+    rows = [
+        effect_row(1, TOTEM, 0, codes.E_SUMMON, 0, radius=(2, 2)),
+        effect_row(2, PULSE, 0, A, codes.A_DUMMY, radius=(10, 10)),
+        talent(3, WIDER, codes.A_ADD_PCT_MODIFIER, codes.P_RADIUS, 15),
+        talent(4, LONGER, codes.A_ADD_FLAT_MODIFIER, codes.P_DURATION, 2000),
+        talent(5, FARTHER, codes.A_ADD_FLAT_MODIFIER, codes.P_RANGE, 5),
+        talent(6, MASTERY, codes.A_ADD_PCT_MODIFIER, codes.P_RADIUS, 0),
+        effect_row(7, TOLD, 0, *SCRIPT),
+        effect_row(8, SILENT, 0, *SCRIPT),
+        *effects,
+    ]
+    text = spell_data(spells, rows)
+    by_id, by_spell = parse_spells(text)
+    trait_text = traits(
+        [trait_row(WARRIOR, i, node_entry=2000 + n, ranks=ranks) for n, i in enumerate([TOTEM, *named.values()])]
+    )
+    cls, spec = class_spells([]), spec_spells()
+    return ClientData(
+        build="12.0.0.1",
+        spells=by_id,
+        effects=by_spell,
+        player_spells=parse_player_spells(cls, spec, trait_text),
+        labels=parse_labels(text),
+        traits=parse_traits(trait_text),
+        set_bonuses=[],
+        baseline_spells=parse_baseline_spells(cls, spec),
+        descriptions=parse_descriptions(spell_texts(texts)),
+    )
+
+
+POINTS = (TOTEM, f"Heals allies within ${PULSE}a1 yards.")
+
+
+def changes(data: ClientData) -> list[tuple]:
+    found = reach_modifiers(data, TOTEM, PULSE, WARRIOR)
+    return [(m.touch.source_spell_id, m.touch.kind, m.touch.value, m.touch.proc) for m in found]
+
+
+def test_a_radius_is_the_one_the_description_points_at():
+    assert area_spell(reach_data([POINTS]), TOTEM) == (PULSE, 10)
+    # A summon's own radius is how far from the spot the unit may stand, not how far it reaches.
+    assert area_spell(reach_data([]), TOTEM) is None
+    assert area_spell(reach_data([]), PULSE) == (PULSE, 10)
+
+
+def test_a_radius_is_read_from_what_a_spell_triggers_and_not_when_there_are_several():
+    trigger = effect_row(20, TOTEM, 1, A, codes.A_PROC_TRIGGER_SPELL, trigger=PULSE)
+    assert area_spell(reach_data([], [trigger]), TOTEM) == (PULSE, 10)
+    second = effect_row(21, PULSE, 1, A, codes.A_DUMMY, radius=(12, 12))
+    assert area_spell(reach_data([], [trigger, second]), TOTEM) is None
+    everywhere = effect_row(22, SILENT, 1, A, codes.A_DUMMY, radius=(50000, 50000))
+    assert area_spell(reach_data([], [everywhere]), SILENT) is None
+
+
+def test_what_changes_reach_and_length_has_its_exact_value():
+    assert changes(reach_data([POINTS])) == [
+        (WIDER, "radius_pct", 15, False),
+        (LONGER, "duration_flat_ms", 2000, False),
+        (FARTHER, "range_flat_yd", 5, False),
+        (MASTERY, "radius_other", None, True),  # the client fills a 0 in elsewhere
+    ]
+    # Ranks aren't valued: a build says which rank, the data only the first's value.
+    assert all(proc for *_, proc in changes(reach_data([POINTS], ranks=2)))
+
+
+def test_a_scripted_change_is_named_and_never_valued():
+    told = (TOLD, "Hits harder. Totem lasts longer when it ends.")
+    elsewhere = (SILENT, "Totem hits harder. Something else lasts longer.")
+    found = changes(reach_data([POINTS, told, elsewhere]))
+    assert [c for c in found if c[0] in (TOLD, SILENT)] == [(TOLD, "duration_other", None, True)]

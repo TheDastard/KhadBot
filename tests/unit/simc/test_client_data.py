@@ -268,3 +268,19 @@ def test_load_client_data_reads_every_table(tmp_path: Path) -> None:
     assert loaded.descriptions == {900010: "Rally the raid."}
     assert loaded.labels == {}
     assert loaded.baseline_spells == {}
+
+
+# ---------------------------------------------------------------------------
+# Reach
+# ---------------------------------------------------------------------------
+
+
+def test_a_spells_range_and_an_effects_larger_radius_are_read():
+    spells, effects = parse_spells(
+        spell_data(
+            [spell_row("Zone", WALL, range_yd=40), spell_row("Shout", SHIELD)],
+            [effect_row(1, WALL, 0, 27, 0, radius=(8, 10)), effect_row(2, SHIELD, 0, 6, 0)],
+        )
+    )
+    assert (spells[WALL].range_yd, spells[SHIELD].range_yd) == (40, 0)
+    assert (effects[WALL][0].radius_yd, effects[SHIELD][0].radius_yd) == (10, 0)

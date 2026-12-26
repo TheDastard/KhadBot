@@ -11,7 +11,7 @@ from pathlib import Path
 
 # Flat field positions in a spell row (after the name), from spell_data_t.
 _ID, _CLASS_MASK, _COOLDOWN, _CATEGORY_CD, _CHARGES, _CHARGE_CD, _DURATION = 0, 6, 15, 17, 19, 20, 27
-_CATEGORY, _CLASS_FLAGS, _FAMILY = 22, 55, 59
+_CATEGORY, _CLASS_FLAGS, _FAMILY, _MAX_RANGE = 22, 55, 59, 14
 
 #: Class mask spell_row writes unless told otherwise (Priest).
 DEFAULT_CLASS_MASK = "0x00000010"
@@ -30,13 +30,14 @@ def spell_row(
     category: int = 0,
     family: int = 0,
     class_flags: tuple[int, int, int, int] = (0, 0, 0, 0),
+    range_yd: float = 0,
 ) -> str:
     fields = ["0"] * 76
     fields[_ID] = str(spell_id)
     fields[_CLASS_MASK] = class_mask
     fields[_COOLDOWN], fields[_CATEGORY_CD] = str(cooldown), str(category_cd)
     fields[_CHARGES], fields[_CHARGE_CD] = str(charges), str(charge_cd)
-    fields[_DURATION] = f"{duration:.6f}"
+    fields[_DURATION], fields[_MAX_RANGE] = f"{duration:.6f}", f"{range_yd:.6f}"
     fields[_CATEGORY], fields[_FAMILY] = str(category), str(family)
     fields[_CLASS_FLAGS : _CLASS_FLAGS + 4] = [str(f) for f in class_flags]
     # spell_data_t groups attributes (17), class flags (4), aura and channel interrupts (2 each) in braces.
@@ -63,11 +64,13 @@ def effect_row(
     mechanic: int = 0,
     misc_2: int = 0,
     class_flags: tuple[int, int, int, int] = (0, 0, 0, 0),
+    radius: tuple[float, float] = (0, 0),
 ) -> str:
     f = ["0"] * 34
     f[0], f[1], f[2], f[3], f[4] = str(effect_id), str(spell_id), str(index), str(type_), str(subtype)
     f[15], f[16], f[22] = f"{base:.4f}", str(misc), str(trigger)
     f[26], f[28], f[29] = str(mechanic), str(target_1), str(target_2)
+    f[13:15] = [f"{r:.6f}" for r in radius]
     f[17], f[18:22] = str(misc_2), [str(x) for x in class_flags]
     return "  { " + ", ".join(f[:18]) + ", { " + ", ".join(f[18:22]) + " }, " + ", ".join(f[22:]) + " },"
 

@@ -290,7 +290,10 @@ CATEGORY_EFFECTS = frozenset({E_MODIFY_COOLDOWN_IN_CATEGORY, E_RECHARGE_CATEGORY
 # ---------------------------------------------------------------------------
 
 P_GENERIC = 0
+P_DURATION = 1
 P_EFFECT_1 = 3
+P_RANGE = 5
+P_RADIUS = 6
 P_CRIT = 7
 P_COOLDOWN = 11
 P_EFFECT_2 = 12
@@ -302,7 +305,10 @@ P_EFFECT_5 = 33
 
 PROPERTY_TYPES: dict[int, str] = {
     P_GENERIC: "P_GENERIC",
+    P_DURATION: "P_DURATION",
     P_EFFECT_1: "P_EFFECT_1",
+    P_RANGE: "P_RANGE",
+    P_RADIUS: "P_RADIUS",
     P_CRIT: "P_CRIT",
     P_COOLDOWN: "P_COOLDOWN",
     P_EFFECT_2: "P_EFFECT_2",
