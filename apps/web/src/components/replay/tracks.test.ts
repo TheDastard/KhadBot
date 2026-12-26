@@ -13,6 +13,7 @@ import {
   npcAt,
   npcMarks,
   playerAt,
+  playersAlive,
   roleName,
   roleShape,
   trailAt,
@@ -82,6 +83,18 @@ describe("deathAt", () => {
     expect(deathAt(u, 600)).toBe(500);
     expect(deathAt(u, 950)).toBeNull();
     expect(deathAt(u, 1200)).toBe(1000);
+  });
+});
+
+describe("playersAlive", () => {
+  it("counts every player from the start, before the log has placed them, and not the NPCs", () => {
+    const units = [
+      { kind: "player" as const, track: track([[300, 0, 0], [900, 1, 1]]), deaths: [900] },
+      { kind: "player" as const, track: track([[1200, 0, 0]]), deaths: [] },
+      { kind: "npc" as const, track: track([[0, 0, 0]]), deaths: [] },
+    ];
+    expect(playersAlive(units, 0)).toEqual({ alive: 2, players: 2 });
+    expect(playersAlive(units, 1000)).toEqual({ alive: 1, players: 2 });
   });
 });
 

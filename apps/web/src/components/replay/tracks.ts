@@ -131,6 +131,12 @@ export function deathAt(unit: Pick<Unit, "deaths" | "track">, ms: number): numbe
   return death;
 }
 
+/** How many of the pull's players are alive at `ms`; one the log hasn't placed yet is alive, as everyone is at 0:00. */
+export function playersAlive(units: readonly Pick<Unit, "kind" | "deaths" | "track">[], ms: number): { alive: number; players: number } {
+  const players = units.filter((u) => u.kind === "player");
+  return { alive: players.filter((u) => deathAt(u, ms) === null).length, players: players.length };
+}
+
 /**
  * Where a player is at `ms`: between the samples around it when they are at most `MAX_GAP_MS` apart on one floor,
  * else held at the latest one. Dead players hold at their last sample at or before the death. Null before the first

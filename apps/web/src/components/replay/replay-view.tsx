@@ -58,7 +58,7 @@ import { RaidFrames } from "./raid-frames";
 import { ReplaySidePanel, type PanelFilter } from "./side-panel";
 import { ReplayStage } from "./stage";
 import { useReplayLayout } from "./layout";
-import { deathAt, playerAt, type PullPositionsData, type Unit } from "./tracks";
+import { deathAt, playersAlive, type PullPositionsData, type Unit } from "./tracks";
 import { useKeyMoments } from "./use-key-moments";
 import { useScene } from "./use-scene";
 import { useReplaySelection } from "./use-selection";
@@ -515,21 +515,13 @@ function FloorCaption({
   const portraits = useNpcPortraitList();
   const npcArt = useMemo(() => portraitUrls(units, portraits?.portraits).size > 0, [units, portraits]);
   const artAttribution = npcArt ? portraits?.attribution : bossArt ? bossAttribution : null;
-  let alive = 0;
-  let seen = 0;
-  for (const u of units) {
-    if (u.kind !== "player") continue;
-    const at = playerAt(u, ms);
-    if (!at) continue;
-    seen += 1;
-    if (!at.dead) alive += 1;
-  }
+  const { alive, players } = playersAlive(units, ms);
   const unplaced = unplacedHits(activeMarks(marks, markTimes, ms));
   const art = sourceKind === "arena";
   return (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-line px-3.5 py-1.5 text-xs text-mut" data-testid="replay-caption">
       <span>
-        {alive} of {seen} players alive
+        {alive} of {players} players alive
       </span>
       {unplaced > 0 && (
         <span data-testid="replay-unplaced">
