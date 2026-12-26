@@ -136,9 +136,11 @@ mechanics:
       Nek'zali's enrage at 100 energy, raising her damage and attack speed. Each time she gains it is one failure,
       charged to no one.
     fix: Keep Amani out of the well and damage high to beat her 100 energy.
-    # Enrage at 100 energy: 500% damage, 150% attack speed. Cast once, in the one Stage Two wipe, after
-    # six Restless Amani reached the well. Never cast in the two Normal kills. Mythic: cast in two wipes,
-    # each after a Vessel of Awakening wipe-out (252 and 370 s), never in the kills. The same ID is the buff
+    # Enrage at 100 energy: 500% damage, 150% attack speed. She gets there because too many Amani reached the well
+    # (each sets off a Soulcoil Rite, which gives her energy) or because damage was too low (the maintainer). The log
+    # doesn't carry her energy. Cast once, in the one Stage Two wipe, after six Restless Amani reached the well.
+    # Never cast in the two Normal kills. Mythic: in two wipes (252 and 370 s) she began it 1.2 and 0.8 s into Stage
+    # Two, after a Vessel of Awakening had killed 8 and 6 players; never in the kills. The same ID is the buff
     # on Nek'zali, applied as the cast completes and kept to the wipe; each application is one failure,
     # charged to no one (the raid let her energy fill).
     difficulties: [heroic, mythic]
@@ -381,8 +383,8 @@ mechanics:
     name: Vessel of Awakening
     verified: false
     description: >-
-      A Restless Amani corpse not burned by a Pyre or a Cremation is repossessed in the intermission and pulses raid-
-      wide damage. Every repossessed Amani is one failure, charged to no one.
+      A Restless Amani corpse not burned by a Pyre or a Cremation is repossessed in the intermission and pulses
+      raid-wide damage. Every repossessed Amani is one failure, charged to no one.
     fix: Burn every Amani corpse with a Pyre or Cremation before intermission.
     # Heroic: a dead Restless Amani leaves a corpse, and a corpse not burned by a Pyre or a Cremation is
     # repossessed during the intermission; the reawakened Amani pulses raid-wide damage (1297630) every
