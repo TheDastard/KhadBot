@@ -37,9 +37,10 @@ export const SCENE_LAYERS: readonly Layer[] = [
   control,
   shields,
   followed,
-  casts,
+  // The badges before the cast bars, which step round them.
   lethal,
   tanks,
+  casts,
   kicks,
   feed,
 ];

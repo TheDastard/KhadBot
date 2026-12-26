@@ -183,3 +183,8 @@ describe("names for labels", () => {
     expect([names.unit(1), names.unit({ actor_id: 30, instance: 1 }), names.unit(99)]).toEqual(["U1", "Totem", "Unknown"]);
   });
 });
+
+it("draws the stack and tank badges before the cast bars, which step round them", () => {
+  const order = SCENE_LAYERS.map((l) => l.id);
+  for (const id of ["lethal", "tanks"] as const) expect(order.indexOf(id)).toBeLessThan(order.indexOf("casts"));
+});

@@ -70,7 +70,7 @@ const ALL_GROUPS: readonly LayerGroup[] = [
       { id: "marked", label: "Marked players", note: "What a debuff leads to, and when" },
       { id: "dispels", label: "Dispels", note: "Who removed what" },
       { id: "control", label: "Crowd control", note: "Players and enemies who couldn't act" },
-      { id: "lethal", label: "Lethal stacks", note: "Stacks close to the count that kills or bursts" },
+      { id: "lethal", label: "Stack limits", note: "Stacks near the count that kills or bursts" },
       { id: "soaks", label: "Soaks", note: "Who took each, and what was missed" },
       { id: "merges", label: "Merges", note: "Each player's count, and what two made" },
       { id: "drops", label: "Dropped debuffs", note: "Where one that leaves something behind ended" },
