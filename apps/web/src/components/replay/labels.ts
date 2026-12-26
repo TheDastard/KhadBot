@@ -16,7 +16,7 @@
 
 import { say, seconds, times } from "./wording";
 
-export type Tone = "ink" | "mut" | "acc" | "bad" | "warn" | "info" | "ok";
+export type Tone = "ink" | "mut" | "acc" | "bad" | "warn" | "info" | "ok" | "cc";
 
 /** Which label gives way when there is no room. */
 export const LABEL_PRIORITY = {

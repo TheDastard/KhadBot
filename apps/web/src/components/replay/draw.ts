@@ -37,6 +37,8 @@ export interface Palette {
   warn: string;
   info: string;
   ok: string;
+  /** Crowd control. */
+  cc: string;
   /** By lowercase class name (`deathknight`). */
   cls: Record<string, string>;
 }
@@ -64,6 +66,7 @@ export function readPalette(el: Element): Palette {
     warn: v("warn"),
     info: v("info"),
     ok: v("ok"),
+    cc: v("q-epic-text"),
     cls: Object.fromEntries(CLASSES.map((c) => [c, v(`cls-${c}`)])),
   };
 }

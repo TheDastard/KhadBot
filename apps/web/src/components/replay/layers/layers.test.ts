@@ -21,7 +21,7 @@ const unit = (key: string, kind: "player" | "npc", x: number, y: number, map = 1
 const units = [unit("1", "player", 50, 50), unit("2", "player", 60, 60), unit("9:2", "npc", 20, 20), unit("4", "player", 5, 5, 2)];
 
 const scene = (o: Partial<SceneData> = {}) =>
-  ({ gaps: [], unplaced_units: [], casts: [], grips: [], placed: [], utility: [], dispels: [], control: [], ...o }) as unknown as SceneData;
+  ({ gaps: [], unplaced_units: [], casts: [], grips: [], placed: [], utility: [], dispels: [], control: [], enemy_control: [], bursts: [], ...o }) as unknown as SceneData;
 const source = (o: Partial<SceneData> = {}): LayerSource => ({
   scene: scene(o),
   positions: {} as LayerSource["positions"],
