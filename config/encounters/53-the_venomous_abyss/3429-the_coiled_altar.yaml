@@ -123,6 +123,12 @@ mechanics:
     failure: {rule: hit_without_aura, aura_ids: [1282419]}
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1282419
+          lasts_s: 5
+          then: {effect: drop, when: [expiry], label: Drops globule, mark: Globule}
+          radius: {yd: 5, source: "client tables 12.1.7.71586, radius of spell 1282288"}
 
   - id: mutagenic_venom
     name: Mutagenic Venom
@@ -146,6 +152,14 @@ mechanics:
     failure: {rule: hit_without_aura, aura_ids: [1310498]}
     cluster_window_ms: 2000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1310498
+          lasts_s: 5
+          then: {effect: spread, when: [expiry], label: Spread}
+          radius: {yd: 6, source: "official hotfix of 2026-10-13 (docs/encounter/midnight-season-2.md); radius of spell 1310691"}
+          was:
+            - {before: 2026-10-13, radius: {yd: 8, source: "official hotfix of 2026-10-13 (docs/encounter/midnight-season-2.md)"}}
 
   - id: venom_rupture
     name: Venom Rupture
@@ -162,6 +176,10 @@ mechanics:
     kind: debuff
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1299838
+          lasts_s: 10
 
   - id: venom_rupture
     name: Venom Rupture
@@ -231,6 +249,10 @@ mechanics:
     kind: dispel
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1306906
+          lasts_s: 14
 
   # -- Guillotine ------------------------------------------------------------------------------
   - id: guillotine
@@ -251,6 +273,14 @@ mechanics:
     failure: {rule: soak_count_lt, value: 3}
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1283485
+          lasts_s: 5
+          then: {effect: stack, when: [expiry], label: Soak here}
+          radius: {yd: 9, source: "this entry's description"}
+        - ability_id: 1307425
+          lasts_s: 100
 
   - id: guillotine
     name: Guillotine
@@ -269,6 +299,14 @@ mechanics:
     failure: {rule: soak_count_lt, value: 5}
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1283485
+          lasts_s: 5
+          then: {effect: stack, when: [expiry], label: Soak here}
+          radius: {yd: 9, source: "this entry's description"}
+        - ability_id: 1307425
+          lasts_s: 100
 
   - id: guillotine
     name: Guillotine
@@ -286,6 +324,11 @@ mechanics:
     failure: {rule: soak_count_lt, value: 3}
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1283485
+          then: {effect: stack, when: [expiry], label: Soak here}
+          radius: {yd: 9, source: "client tables 12.1.7.71586, radius of spell 1283594"}
 
   - id: execution
     name: Execution
@@ -348,6 +391,11 @@ mechanics:
     failure: {rule: soak_count_lt, value: 3}
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1299266
+          then: {effect: stack, when: [expiry], label: Soak here}
+          radius: {yd: 9, source: "client tables 12.1.7.71586, radius of spell 1299296"}
 
   - id: grim_guillotine
     name: Grim Guillotine
@@ -364,6 +412,13 @@ mechanics:
     failure: {rule: soak_count_lt, value: 5}
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1299266
+          then: {effect: stack, when: [expiry], label: Soak here}
+          radius: {yd: 9, source: "client tables 12.1.7.71586, radius of spell 1299296"}
+        - ability_id: 1307652
+          lasts_s: {mythic: 120}
 
   - id: grim_execution
     name: Grim Execution
@@ -413,6 +468,12 @@ mechanics:
     failure: {rule: hits_on_non_tank, ms: 8000}
     cluster_window_ms: 2000
     severity: high
+    replay:
+      frontal:
+        ability_id: 1299684
+        aim: melee_target
+        turns: follows
+        cone: {angle_deg: 60, range_yd: 35, source: "docs/encounter/midnight-season-2.md"}
 
   - id: sever_stacks
     name: Sever (stacks)
@@ -433,6 +494,14 @@ mechanics:
     failure: {rule: debuff_stacks_gt, value: 1}
     cluster_window_ms: 5000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1301690
+          lasts_s: {heroic: 33, mythic: 33}
+          tank_stacks: {label: Sever}
+          worsens: [1299684]
+          was:
+            - {before: 2026-08-25, lasts_s: {normal: 45, heroic: null, mythic: null}}
 
   - id: blighted_sever
     name: Blighted Sever
@@ -450,6 +519,8 @@ mechanics:
     failure: {rule: hits_on_non_tank, ms: 8000}
     cluster_window_ms: 2000
     severity: high
+    replay:
+      frontal: {ability_id: 1307292, cone: {angle_deg: 60, range_yd: 45, source: "docs/encounter/midnight-season-2.md"}}
 
   - id: blighted_sever_stacks
     name: Blighted Sever (stacks)
@@ -463,6 +534,12 @@ mechanics:
     failure: {rule: debuff_stacks_gt, value: 1}
     cluster_window_ms: 5000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1307403
+          lasts_s: {heroic: 45}
+          tank_stacks: {label: Blighted Sever}
+          worsens: [1307292]
 
   - id: soul_sever
     name: Soul Sever
@@ -481,6 +558,8 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      frontal: {ability_id: 1286620, cone: {angle_deg: 60, range_yd: 45, source: "docs/encounter/midnight-season-2.md"}}
 
   - id: soul_sever_stacks
     name: Soul Sever (stacks)
@@ -494,6 +573,11 @@ mechanics:
     failure: {rule: debuff_stacks_gt, value: 1}
     cluster_window_ms: 5000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1307959
+          lasts_s: {heroic: 45, mythic: 45}
+          tank_stacks: {label: Soul Sever}
 
   - id: twinfang_toxin
     name: Twinfang Toxin
@@ -518,6 +602,10 @@ mechanics:
     ability_ids: [1298795]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1298795
+          lasts_s: 6
 
   - id: dread_bolt
     name: Dread Bolt
@@ -543,6 +631,11 @@ mechanics:
     ability_ids: [1285643, 1297445]
     kind: debuff
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1297445
+          lasts_s: no_fixed_length
+          then: {effect: control, when: [expiry], label: Mind controlled}
 
   - id: manifestation_of_dread
     name: Manifestation of Dread
@@ -557,6 +650,10 @@ mechanics:
     ability_ids: [1285911, 1285847]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1285911
+          lasts_s: no_fixed_length
 
   - id: manifestation_of_dread
     name: Manifestation of Dread
@@ -571,6 +668,10 @@ mechanics:
     ability_ids: [1285911, 1285847]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1285911
+          lasts_s: no_fixed_length
 
   - id: malevolent_resonance
     name: Malevolent Resonance
@@ -627,6 +728,12 @@ mechanics:
     failure: {rule: hit_without_aura, aura_ids: [1310881], grace_ms: 200}
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1310881
+          lasts_s: 5
+          then: {effect: explode, when: [expiry], label: Explodes}
+          radius: {yd: 15, source: "this entry's description"}
 
   - id: gravebound
     name: Gravebound
@@ -674,6 +781,10 @@ mechanics:
     kind: interrupt
     failure: {rule: not_interrupted}
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1286399
+          lasts_s: 5
 
   - id: spiteful_soulcoiler
     name: Spiteful Soulcoiler
@@ -710,6 +821,9 @@ mechanics:
     kind: soak
     failure: {rule: enemy_aura_applied, ms: 15000}
     severity: medium
+    replay:
+      enemy_buffs:
+        - {ability_id: 1309105, kind: shield, label: Spirit Shield}
 
   - id: eternal_nightfall
     name: Eternal Nightfall
@@ -730,6 +844,9 @@ mechanics:
     failure: {rule: not_interrupted}
     cluster_window_ms: 3000
     severity: high
+    replay:
+      enemy_buffs:
+        - {ability_id: 1286912, kind: shield, label: Shield}
 
   # -- Intermission ----------------------------------------------------------------------------
   - id: soulbinding
@@ -773,6 +890,10 @@ mechanics:
     kind: soak
     cluster_window_ms: 1000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1300665
+          lasts_s: 2
 
   # -- Stage Three -----------------------------------------------------------------------------
   - id: defilement
