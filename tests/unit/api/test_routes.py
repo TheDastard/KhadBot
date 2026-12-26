@@ -15,7 +15,9 @@ import pytest
 from helpers.api.datasets import MULTI_GROUP_REPORT
 
 from khadbot.api.views import EVENT_ROW_CAP, MAX_EVENT_WINDOW_MS, burn_markers
+from khadbot.encounter.analysis.cause_limits import DEFAULT_LIMITS
 from khadbot.encounter.analysis.cooldowns import cast_spans
+from khadbot.encounter.analysis.health import health_readings
 from khadbot.encounter.evidence import pull_summary
 
 
@@ -260,6 +262,22 @@ def test_timeline_markers_come_from_the_records(dataset, client):
         for b in got["burns"]:
             for field in ("burn_id", "occurrence", "start_ms", "end_ms", "offensives_used", "held", "spent_before"):
                 assert b[field] == burns[b["ref"]][field], (b["ref"], field)
+
+
+def test_timeline_personal_defensives_carry_the_health_they_were_cast_at(dataset, client):
+    for fight in dataset.fights:
+        r = records(dataset, fight)
+        ids = {a.name: a.actor_id for a in r.actors if a.actor_id in r.pull.friendly_player_ids}
+        readings = health_readings(r.annotated)
+        for c in client.get(f"/v1/reports/{dataset.code}/pulls/{fight}/timeline").json()["cooldowns"]:
+            if (c["category"], c["target"]) != ("defensive", "personal"):
+                assert c["health_pct"] is None
+                continue
+            near = readings.filter(
+                (pl.col("actor_id") == ids[c["caster"]])
+                & pl.col("t_ms").is_between(c["t_ms"] - DEFAULT_LIMITS.reading_age_ms, c["t_ms"] - 1)
+            )
+            assert c["health_pct"] == (near["pct"][-1] if near.height else None), c["ref"]
 
 
 def test_timeline_cooldown_spans_on_synth(synth_dataset):

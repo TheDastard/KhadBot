@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, RootModel
 
+from khadbot.encounter.analysis.cause_limits import DEFAULT_LIMITS
 from khadbot.encounter.config_files import CooldownTarget, UtilityRole
 from khadbot.encounter.evidence import EventRecord, MechanicRecord, PullRecord
 from khadbot.encounter.models import (
@@ -212,6 +213,12 @@ class CooldownMarker(BaseModel):
         description="The caster's role: their specialization's when the pull stored their build; otherwise healer when "
         "they cast a raid or external defensive in this pull that only healing specializations can have; otherwise "
         "null, not known",
+    )
+    health_pct: float | None = Field(
+        default=None,
+        description="For a personal defensive, the caster's health in percent as they cast it: their last reading "
+        f"before the cast, no more than {DEFAULT_LIMITS.reading_age_ms} ms before it. Null when the log has none that "
+        "near, and for every other cast",
     )
 
 

@@ -1614,6 +1614,18 @@
             "description": "ms from fight start when the cast's effect ended: its aura's removal (on the caster for a personal, the recipient for an external, the last one for a raid cooldown), else the cast plus the cooldown file's duration, else null",
             "title": "End Ms"
           },
+          "health_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a personal defensive, the caster's health in percent as they cast it: their last reading before the cast, no more than 2000 ms before it. Null when the log has none that near, and for every other cast",
+            "title": "Health Pct"
+          },
           "reached": {
             "anyOf": [
               {

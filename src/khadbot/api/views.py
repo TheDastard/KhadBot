@@ -35,8 +35,10 @@ from khadbot.api.schemas import (
     PullTimeline,
     WindowMarker,
 )
+from khadbot.encounter.analysis.cause_limits import DEFAULT_LIMITS
 from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.analysis.dispels import dispels
+from khadbot.encounter.analysis.health import health_at
 from khadbot.encounter.analysis.mechanics import mechanic_clusters, unclustered_failures
 from khadbot.encounter.analysis.per_second import per_second
 from khadbot.encounter.analysis.positions import Sample, to_world
@@ -248,7 +250,8 @@ def timeline(
     """
     The pull's markers. Cooldown markers add each cast's target, role, effect end and recipient (``cast_spans``),
     computed here from the annotated frame and the cooldown files the records were built with; so are the
-    failures outside clusters, the dispels and the per-second damage taken and healing (``friendly``, the registry
+    failures outside clusters, the dispels, the health each personal defensive was cast at (``health_at``), and the
+    per-second damage taken and healing (``friendly``, the registry
     the records were built with, says which damage is left out). ``positions`` (the pull's position table) places
     deaths, clusters and failures (``Places``); without it nothing is placed. ``builds``, ``roles`` and ``specs`` give
     each cast its caster's role (``caster_roles``).
@@ -283,6 +286,11 @@ def timeline(
     mechanics.sort(key=lambda m: (m.t_ms, m.mechanic_id))
     spans = cast_spans(r.annotated, registries, r.actors)
     cast_roles = caster_roles([(c.spell_id, spans[c.ref].caster_id) for c in r.cooldowns], builds, roles, specs)
+    personals = [c for c in r.cooldowns if c.category == "defensive" and spans[c.ref].target == "personal"]
+    at_cast = health_at(
+        r.annotated, [(spans[c.ref].caster_id, c.t_ms) for c in personals], DEFAULT_LIMITS.reading_age_ms
+    )
+    health_of = {c.ref: pct for c, pct in zip(personals, at_cast, strict=True)}
     refs = {m.mechanic_id: m.ref for m in r.mechanics}
     series = per_second(r.annotated, friendly)
 
@@ -321,6 +329,7 @@ def timeline(
                 recipient=spans[c.ref].recipient,
                 reached=spans[c.ref].reached,
                 caster_role=cast_roles.get(spans[c.ref].caster_id),
+                health_pct=health_of.get(c.ref),
             )
             for c in r.cooldowns
         ],

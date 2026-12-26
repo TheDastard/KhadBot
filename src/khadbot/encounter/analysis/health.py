@@ -39,6 +39,28 @@ def health_readings(a: Annotated) -> pl.DataFrame:
     )
 
 
+def health_at(a: Annotated, asked: Sequence[tuple[int | None, int]], within_ms: int) -> list[float | None]:
+    """
+    The health of each ``(actor_id, t_ms)`` asked, in order: the player's last reading before that moment, no more
+    than ``within_ms`` before it; None without one that near, and for no actor. A reading at the moment itself is left
+    out: asked of a cast, it is often the cast's own heal, or health it had already raised.
+    """
+    readings = health_readings(a)
+    moments = pl.DataFrame(
+        {"actor_id": [p for p, _ in asked], "t_ms": [t for _, t in asked]},
+        schema={"actor_id": readings.schema["actor_id"], "t_ms": readings.schema["t_ms"]},
+    ).with_row_index("n")
+    found = moments.sort("t_ms").join_asof(
+        readings.select("actor_id", "t_ms", "pct"),
+        on="t_ms",
+        by="actor_id",
+        tolerance=within_ms,
+        allow_exact_matches=False,
+        check_sortedness=False,
+    )
+    return found.sort("n")["pct"].to_list()
+
+
 def second_lows(readings: pl.DataFrame, players: Sequence[int], duration_ms: int) -> dict[int, list[float | None]]:
     """Each player's lowest reading in each second of the pull, from second 0; None for a second with no reading."""
     seconds = duration_ms // SECOND_MS + 1

@@ -30,6 +30,7 @@ class CauseLimits:
     fatal_ms: int = 10_000  # the damage before a death that counts as killing the player
     last_ms: int = 3_000  # the damage that counts as killing a tank
     reading_age_ms: int = 2_000  # a death no hit explains: a health reading this long before it...
+    # (the timeline also reads it as how old a reading may be and still be the health a personal was cast at)
     explaining_ms: int = 2_100  # ...less the hits since...
     unexplained_pct: float = 25  # ...still leaves more than this
 

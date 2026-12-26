@@ -1848,6 +1848,11 @@ export interface components {
              */
             end_ms: number | null;
             /**
+             * Health Pct
+             * @description For a personal defensive, the caster's health in percent as they cast it: their last reading before the cast, no more than 2000 ms before it. Null when the log has none that near, and for every other cast
+             */
+            health_pct?: number | null;
+            /**
              * Reached
              * @description For a raid-wide offensive (Bloodlust and its kin) whose buff reached fewer than half the pull's players, how many it reached (most of the raid was Sated: a second lust for a battle-rezzed player); null otherwise. A cast whose buff reached no one is not listed
              */

@@ -14,7 +14,7 @@ from helpers.encounter.events import PLAYERS, make_events, make_pull
 from helpers.encounter.example_night import example_pull
 
 from khadbot.encounter.analysis.availability import Lives
-from khadbot.encounter.analysis.health import health_readings, raid_seconds, second_lows, window_lows
+from khadbot.encounter.analysis.health import health_at, health_readings, raid_seconds, second_lows, window_lows
 
 
 def pull(rows: list[dict], *, players: list[int] = PLAYERS, duration_ms: int = 5_999) -> SimpleNamespace:
@@ -45,6 +45,38 @@ def lows(a: SimpleNamespace, t_from: int, t_to: int) -> dict:
 def test_readings_are_rounded_to_one_decimal_from_single_precision():
     a = pull([hit(100, 1, 2.8)], players=[1])
     assert health_readings(a)["pct"].to_list() == [2.8]
+
+
+# ---------------------------------------------------------------------------
+# At a moment
+# ---------------------------------------------------------------------------
+
+
+def test_the_health_at_a_moment_is_the_players_last_reading_before_it():
+    a = pull([hit(1_000, 1, 80), hit(2_000, 1, 40), hit(2_000, 1, 35), hit(2_500, 2, 60)], players=[1, 2])
+    assert health_at(a, [(1, 3_000), (1, 2_001), (2, 2_501)], 2_000) == [35.0, 35.0, 60.0]
+
+
+def test_a_reading_at_the_moment_itself_is_left_out():
+    # A cast's own heal lands at the cast's millisecond and can read above full health.
+    a = pull([hit(1_000, 1, 40), {"t_ms": 2_000, "type": "heal", "target_id": 1, "hp_pct": 125}], players=[1])
+    assert health_at(a, [(1, 2_000)], 2_000) == [40.0]
+
+
+def test_no_reading_near_enough_is_no_health():
+    a = pull([hit(1_000, 1, 80)], players=[1, 2])
+    # Exactly as old as allowed, a millisecond older, a player never read, and a cast by no one known.
+    assert health_at(a, [(1, 3_000), (1, 3_001), (2, 1_000), (None, 1_000)], 2_000) == [80.0, None, None, None]
+
+
+def test_a_moment_before_the_first_reading_has_no_health():
+    a = pull([hit(1_000, 1, 80)], players=[1])
+    assert health_at(a, [(1, 999), (1, 1_000)], 2_000) == [None, None]
+
+
+def test_asking_nothing_or_of_an_empty_log_answers_in_kind():
+    assert health_at(pull([hit(1_000, 1, 80)], players=[1]), [], 2_000) == []
+    assert health_at(pull([], players=[1]), [(1, 500)], 2_000) == [None]
 
 
 # ---------------------------------------------------------------------------
