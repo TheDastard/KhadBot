@@ -32,7 +32,6 @@ encounter file, and never calls WCL.
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
 
 import polars as pl
 from fastapi import Request, Response
@@ -48,6 +47,7 @@ from khadbot.api.schemas import (
     StackPoint,
 )
 from khadbot.api.views import ApiContext, ApiError
+from khadbot.encounter.analysis.debuffs import debuff_spans
 from khadbot.encounter.analysis.positions import to_world
 from khadbot.encounter.analysis.units import first_instance, number_npcs, numbered_npcs
 from khadbot.encounter.config_files import EncounterFile, encfile_hash, load_encounter_view
@@ -59,7 +59,6 @@ RESPONSE_VERSION = 2  # part of the ETag: raise it when the response gains or ch
 TRACK_THIN_MS = 200  # a unit's samples are kept this far apart at least
 HEALTH_BUCKET_MS = 1000  # at most one health point per unit per bucket
 
-_DEBUFF_TYPES = ["applydebuff", "applydebuffstack", "removedebuffstack", "removedebuff"]
 DEBUFF_VERSION = 3  # bump when the intervals built from the same rows change, so cached answers are refetched
 Unit = tuple[int, int | None]  # (actor ID, instance)
 
@@ -171,66 +170,22 @@ def npc_deaths(events: pl.DataFrame, npcs: set[int]) -> dict[tuple[int, int], li
 # ---------------------------------------------------------------------------
 
 
-@dataclass
-class _Open:
-    start_ms: int
-    stacks: list[StackPoint]
-
-
 def _debuffs(
     events: pl.DataFrame, players: set[int], mechanic_of: dict[int, str], end_ms: int
 ) -> dict[int, list[DebuffInterval]]:
-    """
-    Intervals of the encounter file's debuffs on players. An apply opens one, a stack row (gained or lost) records the
-    new count, a removal closes it; one still open at the end of the pull ends with it. A removal with nothing open
-    starts at 0 when it is the first row of that debuff on that player (it was up when the pull began); later it is a
-    repeated row (the log carries some removals twice) or an apply the log left out, and adds nothing. A lost stack
-    with nothing open adds nothing either.
-    """
-    if not mechanic_of or not players:
-        return {}
-    rows = events.filter(
-        pl.col("type").cast(pl.Utf8).is_in(_DEBUFF_TYPES)
-        & pl.col("ability_id").is_in(list(mechanic_of))
-        & pl.col("target_id").is_in(list(players))
-    ).sort("t_ms", "seq")
-    open_: dict[tuple[int, int], _Open] = {}
-    seen: set[tuple[int, int]] = set()
-    done: dict[int, list[DebuffInterval]] = {}
-
-    def close(player: int, ability: int, at: _Open, end: int) -> None:
-        done.setdefault(player, []).append(
+    """The encounter file's debuffs on players (``analysis.debuffs.debuff_spans``), each with its mechanic."""
+    out: dict[int, list[DebuffInterval]] = {}
+    for span in debuff_spans(events, players, mechanic_of, end_ms):
+        out.setdefault(span.player_id, []).append(
             DebuffInterval(
-                ability_id=ability,
-                mechanic_id=mechanic_of[ability],
-                start_ms=at.start_ms,
-                end_ms=end,
-                stacks=at.stacks,
+                ability_id=span.ability_id,
+                mechanic_id=mechanic_of[span.ability_id],
+                start_ms=span.start_ms,
+                end_ms=span.end_ms,
+                stacks=[StackPoint(t_ms=s.t_ms, n=s.n) for s in span.stacks],
             )
         )
-
-    for t, kind, player, ability, stack in rows.select("t_ms", "type", "target_id", "ability_id", "stack").iter_rows():
-        key = (player, ability)
-        if kind == "applydebuff":
-            open_.setdefault(key, _Open(t, [StackPoint(t_ms=t, n=stack or 1)]))
-        elif kind == "applydebuffstack":
-            at = open_.setdefault(key, _Open(t, []))
-            at.stacks.append(StackPoint(t_ms=t, n=stack or 1))
-        elif kind == "removedebuffstack":
-            held = open_.get(key)
-            if held is None:
-                continue  # not seen: a removal after it may still be of a debuff up since the pull began
-            held.stacks.append(StackPoint(t_ms=t, n=stack or 1))
-        else:
-            ended: _Open | None = open_.pop(key, None)
-            if ended is None and key not in seen:
-                ended = _Open(0, [StackPoint(t_ms=0, n=1)])
-            if ended is not None:
-                close(player, ability, ended, t)
-        seen.add(key)
-    for (player, ability), at in open_.items():
-        close(player, ability, at, end_ms)
-    return {p: sorted(v, key=lambda i: (i.start_ms, i.ability_id)) for p, v in sorted(done.items())}
+    return out
 
 
 # ---------------------------------------------------------------------------
