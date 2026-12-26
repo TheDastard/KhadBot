@@ -287,6 +287,33 @@ interpolated between samples at most 0.6 s apart; hits (p95, farthest) by diffic
 
 ## Stack limits
 
+The game data's value matches every limit measured: Eternal Venom (1290336) 11 on Normal and 10 on Heroic, Nullify
+(1308875) 5 on Heroic and 3 on Mythic. Eternal Venom has no Mythic value of its own there, though the tenth stack kills.
+
+### How Nullify kills
+
+A hit that lands on a player who holds one stack less than the limit kills with 1308877, for five times their health. It is
+no damage that grows with stacks: the DoT (1308876) does, by 39k a stack on Heroic, and killed nobody.
+
+| | Heroic | Mythic | Normal |
+|---|---|---|---|
+| Limit | 5 | 3 | 6 |
+| Client value | 5 | 3 | 6 |
+| Pulls with the debuff | 2, on Oct 13 and 27, 24 and 20 players | 1, on Nov 18, 25 players | none stored |
+| Applications | 111 | 43 | |
+| Kill hits, by stacks held | 10 at 4, 2 at 5 | 12 at 2, 1 at 3 | |
+| Nullshards hits at those stacks that didn't kill | 0 | 0 | |
+
+- **The kill replaces the stack.** So the log shows 4 on Heroic, not 5. On Mythic three kills logged a third stack in the
+  same millisecond.
+- **Five stacks on Heroic is two stacks in one moment.** All three players who held 5 went from 3 to 5 within 1 ms, so
+  neither hit found them at 4. The next hit killed two of them; the third took none in the 2.5 s left.
+- **Holding 4 is safe until the next hit.** Four players were at 4 when a Heroic pull ended; another held it for 14 s
+  before the hit that killed them.
+- **Three of the 12 players hit on Mythic lived through it**, on a cheat death or absorbs. One got away; Eightfold Eclipse
+  killed one within 60 ms, and a second hit, the one at 3 stacks, killed the other.
+- Normal's 6 is the client's and the guides', not a log's. The encounter file has no Normal, so no limit is written.
+
 ### Eternal Venom's burst
 
 Over the 7 Normal pulls of The Twin Fangs, Eternal Venom burst 33 times, for 13k to 631k with

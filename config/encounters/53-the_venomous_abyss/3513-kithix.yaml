@@ -104,6 +104,10 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1303165
+          lasts_s: 44
 
   - id: stygian_howl
     name: Stygian Howl
@@ -113,6 +117,10 @@ mechanics:
     ability_ids: [1301110]
     kind: unavoidable
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1301110
+          lasts_s: 7
 
   # -- Tanking ---------------------------------------------------------------------------------
   - id: dark_devastation
@@ -151,6 +159,12 @@ mechanics:
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 1}
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1304948
+          lasts_s: 25
+          tank_stacks: {label: Devastated}
+          worsens: [1304946, 1304947]
 
   - id: voidscar
     name: Voidscar
@@ -186,6 +200,10 @@ mechanics:
     kind: debuff
     failure: {rule: debuff_duration_gt, ms: 7900}
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1318467
+          then: {effect: explode, when: [expiry], label: Explodes}
 
   - id: negation
     name: Negation
@@ -288,6 +306,12 @@ mechanics:
     kind: debuff
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1308873
+          lasts_s: 5
+          then: {effect: drop, when: [expiry], label: Opens gate, mark: Gate}
+          radius: {yd: 5, source: "client tables 12.1.7.71586, radius of spell 1310702"}
 
   - id: null_gate
     name: Null Gate
@@ -302,6 +326,12 @@ mechanics:
     kind: debuff
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1308873
+          lasts_s: 5
+          then: {effect: drop, when: [expiry], label: Opens gate, mark: Gate}
+          radius: {yd: 5, source: "client tables 12.1.7.71586, radius of spell 1310702"}
 
   - id: nullshards
     name: Nullshards
@@ -322,11 +352,18 @@ mechanics:
     verified: false
     description: >-
       Stacking debuff and DoT from Null Gates and Nullshards. Its lethal stack is counted under Nullify (lethal stack).
-    # Stacking debuff (1308875) and its DoT (1308876) from Null Gates and Nullshards.
+    # Stacking debuff (1308875) and its DoT (1308876) from Null Gates and Nullshards. The replay's limits are in
+    # docs/encounter/midnight-season-2.md, "How Nullify kills".
     difficulties: [heroic, mythic]
     ability_ids: [1308875, 1308876]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1308875
+          stack_limit:
+            heroic: {stacks: 5, outcome: kills, source: "client data (5); all 12 stored kills came on a hit at 4 or 5"}
+            mythic: {stacks: 3, outcome: kills, source: "client data (3); all 12 players it hit were at 2"}
 
   - id: nullify_death
     name: Nullify (lethal stack)
@@ -334,10 +371,10 @@ mechanics:
     description: >-
       The hit that kills a player whose Nullify reached its limit. Every hit is a failure, charged to the player hit.
     fix: Dodge the Nullshards, so Nullify never reaches its lethal stack.
-    # The hit that kills a player whose Nullify reached its limit. The debuff rows show 4 stacks on most
-    # of the players it killed and 5 on two; guides give 4, 5 or 6 for Heroic. Mythic kill: 13 hits on 12
-    # players and 10 killing blows; the debuff rows show 2 stacks before 9 of the hits and 3 before 4,
-    # so the third application kills, as a guide gives for Mythic.
+    # The hit that kills a player whose Nullify reached its limit: the fifth stack on Heroic and the third on
+    # Mythic, by the client data and the logs (docs/encounter/midnight-season-2.md, "How Nullify kills"). Heroic: 12 hits,
+    # all killing blows, on players at 4 stacks or, twice, 5. Mythic kill: 13 hits on 12 players and 10 killing blows,
+    # all at 2 stacks but for the second hit on one player.
     difficulties: [heroic, mythic]
     ability_ids: [1308877]
     kind: avoidable
@@ -356,6 +393,11 @@ mechanics:
     ability_ids: [1304045]
     kind: debuff
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1304045
+          lasts_s: 6
+          then: {effect: control, when: [expiry], label: Turns into fear}
 
   - id: overwhelming_fear
     name: Overwhelming Fear
@@ -375,6 +417,11 @@ mechanics:
     failure: {rule: debuff_duration_gt, ms: 5900}
     cluster_window_ms: 1000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1304046
+          lasts_s: 6
+          then: {effect: scream, when: [expiry, dispel], label: Screams}
 
   - id: abyssal_grasp
     name: Abyssal Grasp
@@ -394,6 +441,10 @@ mechanics:
     kind: debuff
     failure: {rule: debuff_duration_gt, ms: 7900, phases: [intermission]}
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1303406
+          lasts_s: {heroic: 8}
 
   - id: eclipse_fragment
     name: Eclipse Fragment
@@ -409,6 +460,11 @@ mechanics:
     kind: soak
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1308674
+          lasts_s: {heroic: 6, mythic: 10}
+      soak: {ability_id: 1308674, taken_as: debuff}
 
   - id: lost_refulgence
     name: Lost Refulgence
@@ -426,6 +482,10 @@ mechanics:
     failure: {rule: per_cluster, blame: {by: nobody}}
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1308675
+          lasts_s: 2
 
   # -- Adds ------------------------------------------------------------------------------------
   - id: venom_roar
@@ -444,6 +504,12 @@ mechanics:
     failure: {rule: hits_on_non_tank, ms: 8000}
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      frontal:
+        ability_id: 1302884
+        aim: cast_target
+        turns: follows
+        cone: {angle_deg: 60, range_yd: 60, source: "docs/encounter/midnight-season-2.md"}
 
   - id: voidweave
     name: Voidweave
@@ -458,6 +524,10 @@ mechanics:
     kind: debuff
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1302334
+          lasts_s: 7
 
   - id: voidweave
     name: Voidweave
@@ -471,6 +541,10 @@ mechanics:
     kind: debuff
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1302334
+          lasts_s: 7
 
   - id: nightfall
     name: Nightfall
@@ -488,6 +562,10 @@ mechanics:
     kind: debuff
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1302728
+          lasts_s: 3
 
   - id: digestive_juices
     name: Digestive Juices
@@ -507,6 +585,10 @@ mechanics:
     failure: {rule: debuff_stacks_gt, value: 3}
     cluster_window_ms: 10000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1302319
+          lasts_s: 4
 
   - id: digestive_juices
     name: Digestive Juices
@@ -525,6 +607,10 @@ mechanics:
     failure: {rule: debuff_stacks_gt, value: 4}
     cluster_window_ms: 10000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1302319
+          lasts_s: 4
 
   - id: hatch
     name: Hatch
