@@ -11,6 +11,27 @@ the same as for `docs/follow-ups.md` (`.claude/rules/docs.md`).
 
 ## The Venomous Abyss, replay values
 
+The `replay:` blocks of the ten files; `scripts/data/measure_debuffs.py` prints the measurements again.
+
+- **Stygian Burst has no circle.** Its hits don't lie around the carrier
+  ([figures](../midnight-season-2.md#circles-against-recorded-hits)). Its description says 6 yd, the game data 3.5.
+- **Volatile Purge has no circle.** On Normal and Heroic its size depends on the raid's, which no field can say.
+- **Texts that disagree with a value**, left alone because descriptions are in review keys: Mutagenic Venom "within 8
+  yards" (6), `sever_stacks` 45 s (33), Malignance "up to 60 s" (16), Widow's Kiss "within 50 yards" (40 on Normal).
+- **Eternal Venom's texts.** Heroic says "9 stacks kill the player", and the file's header "the player dies at 9"; Mythic
+  says "a stack added at 9 kills". Nine is survived on both: the tenth application kills.
+- **Guillotine and Grim Guillotine** need 3 players on Normal and Heroic since a
+  [hotfix](../midnight-season-2.md#hotfixes), and their rules ask for 5 on every difficulty.
+- **Lengths still unmeasured or under ten cases:** Sever's debuff on Normal (9 at 33 s), Guillotine's marker on Normal,
+  Grim Guillotine's marker, its healing absorb on Heroic (7 at 180 s), Mother's Wrath's 60 s debuff on Normal (9),
+  Desperate Thrash (8 at 6 s) and Volatile Purge's DoT (8 at 12 s) on Normal, Petrifying Sting on Heroic (1).
+- **Needs an entry of its own per difficulty:** Soul Sever's `worsens` (Mythic only: the one Heroic hit was no
+  larger) and Eclipse Fragment's `missed` (Heroic only).
+- **Vitriolic Stasis** (1284588, 1284606; 99% less damage) fits none of the enemy buff kinds.
+- **Frontals without an `aim`** ([figures](../midnight-season-2.md#frontals-without-an-aim)), so the replay gives them no
+  direction: Water Jet, which would need one that keeps turning while its mark lasts; Shell Spin, whose stuns fit no
+  direction; Blighted Sever, whose hits on other players don't confirm the melee target; and Soul Sever, whose tank the
+  logs don't name.
 - **Merges that need only a pair.** Shifting Protovenom and Turbulent Gusts clear when any two players meet, with no
   total to make, so they have no `merge`: it would call every meeting right and show nothing.
 - **Judge Ravenous Feast by its debuff.** On Heroic and Mythic a player fails for any second strike
@@ -96,10 +117,10 @@ kill) and eleven Mythic pulls of one raid (one kill).
   Mythic expiry explosion is unseen, and Lost Refulgence (1308675) isn't in any Mythic pull, so it stays Heroic-only.
 - **Mythic Hatch and Dark Frenzy** charge no one (12 hatched eggs in 4 of 11 pulls; 9 frenzied adds in 3);
   charging the adds' killers needs assignments.
+- **No Normal.** Once the file covers it, Nullify's `stack_limit` there is 6 (client data; no Normal pull is stored).
 - **Suffocation double counts** an unhealed Abyssal Grasp (9 of 21; Mythic 2 of 43). `hit_without_aura` on the Grasp
   with 2 s of grace removes those 11 and 15 others, so it needs an option to skip an application that follows an aura.
-  Heroic Stage Two rests on one pull: Null Gate rules and Nullify's lethal stack (4 to 6 by guide) are unconfirmed;
-  Hatch, Mindsting and Dark Frenzy never appear.
+- **Heroic Stage Two rests on one pull**: Null Gate rules are unconfirmed; Hatch, Mindsting and Dark Frenzy never appear.
 - **Need a source**: Blood of the Old Ones (1308670, 6 killing blows), Nightfall's stack limit, and Eightfold
   Eclipse's `expected_defensive_cooldowns: 1` at the first eclipse; Eclipse Fragment soaks need a raid plan.
 
@@ -188,6 +209,9 @@ Berserkers 1 to 5 in five, Shatter 1 in two, Water Jet 1 to 11, Jet stacks 0 to 
 and two Normal kills and 18 Mythic pulls (one kill). Failures (Heroic; Normal by kill; Mythic kill, 17 wipes): Froth
 177; 119, 60; 43, 328, Wave 221; 147, 122; 37, 330, Burst 28; 61, 9; 15, 57.
 
+- **Congealing Bolt's debuff (1305833) has no `lasts_s`.** In one stored Mythic pull, of those no dispel or death
+  ended, 156 ran 5 s, 27 4 s and 41 3.25 s after their last stack gain. Until what sets the length is settled it isn't
+  authored, so the replay counts its age up and never says it ran out. Author it once it is.
 - **Plague Froth and Wave may overcount.** Most Froth failures are a bystander's first tick, within 1.5 s of the
   debuff going out (Heroic 139 of 177, Normal 139 of 179, Mythic 256 of 371 and 34 of 43 in the kill); skipping it
   needs a rule option that ignores an occurrence's first N ms. Normal Froth fails 24 and 20 of 25 players, Wave all 25
