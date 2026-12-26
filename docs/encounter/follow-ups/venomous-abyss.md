@@ -251,9 +251,11 @@ kills), 4 Normal pulls (two kills) and 13 Mythic pulls of one raid (one kill).
 `config/encounters/53-the_venomous_abyss/3421-the_twin_fangs.yaml`, first pass awaiting review, from 12 Heroic pulls
 (three kills), 7 Normal pulls (two kills) and 17 Mythic pulls (one kill).
 
-- **Ravenous Feast double soaks** (Heroic) include planned immunity soaks (immune hits still apply Feasted) and a
-  tank's survived double soaks (needs a hit-type filter or raid plan); undersoaks need a soak-count field. Normal has
-  no rule. Mythic keeps the rule but it never fired (39 Feasts, 4 to 8 per strike); no strike was undersoaked.
+- **Ravenous Feast double soaks** (Heroic) include planned immunity soaks (immune hits still apply Feasted) and a tank's
+  survived double soaks (needs a hit-type filter or raid plan); undersoaks need a second rule: all 9 strikes soaked by 1
+  to 3 players killed one or more of them, 4 of 9 soaked by 4, and only Mythic's 4 is sourced (hotfix of 2026-09-01).
+  Normal has no rule. Mythic keeps the rule but it never fired (39 Feasts, 4 to 8 per strike); no strike was
+  undersoaked.
 - **Visceral Burst (Mythic)** counts once per completed recast of a Broodling left alone (up to 3; 38 over 17
   pulls); a per-Broodling count needs casts grouped by caster. Rouse the Brood's cast isn't fetched.
 - **Mythic gaps:** Tainted Burst (an unspent Tainted Blood fount) never happened, so it has no ID or entry; Sanguine
@@ -263,7 +265,9 @@ kills), 4 Normal pulls (two kills) and 13 Mythic pulls of one raid (one kill).
   Uncoiled Wrath's 10 s limit is a guess between the kills' 8.3 and 13.3 s. Vile Flood counts every tick (`value: 1`
   would allow the early crossing guides advise); tanks may not dodge Stir the Depths, Deadly Venom and Vile Flood.
 - **Out-of-reach hits** (Spittle, Bolt) also charge non-tanks the bosses turned to as the raid died; unsoaked globules
-  and Stone Breakers (14 on Normal) go to no one until a raid plan. Normal's 10-stack bursts (1303196) are uncounted.
+  and Stone Breakers (14 on Normal) go to no one until a raid plan.
+- **Skipped Ravenous Feast soaks aren't judged.** On every difficulty each player should soak one to drop a stack; living
+  players with a stack skipped 40 of 396 on Normal, 48 of 847 on Heroic and 18 of 673 on Mythic.
 - **Unchecked:** Stone Breaker's stack rule fired once on Normal and once on Mythic; no Submerge start before
   Sanguine Storm, Caustic Rain or Normal Sanguine Storm pools in the logs; Flames of Ula'tek (1310287, from Vexhul)
   on 2 Normal wipes is unexplained (17.6% of RzFgvG7xV1AHLXh6 9's damage taken: coverage partial); Stir's cooldown

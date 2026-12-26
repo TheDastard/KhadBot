@@ -13,8 +13,8 @@
 # Mythic is checked against 17 pulls of MPa2Tn4mhQZzRAqL (fights 2, 4 to 8 and 10 to 20, kill 20; 2 is a 26 s
 # reset); "Mythic:" comments give their figures.
 #
-# The fight is built around Eternal Venom: most of Vexhul's abilities add a permanent stack, the player dies
-# at 9 (on Normal a hit at 10 clears the stacks with a burst instead), and only Ravenous Feast takes one away.
+# The fight is built around Eternal Venom: most of Vexhul's abilities add a permanent stack, the tenth
+# kills (on Normal a hit at 10 clears the stacks with a burst instead), and only Ravenous Feast takes one away.
 # So every avoidable hit below costs a stack as well as its damage. Failures are charged to the player hit,
 # except the per_cluster rules (blame by nobody), debuff_stacks_gt, not_interrupted and enemy_aura_applied,
 # which charge no one.
@@ -55,10 +55,11 @@ mechanics:
     verified: false
     description: >-
       Permanent stacking DoT behind the fight: most of Vexhul's abilities add a stack, Ravenous Feast removes one,
-      and 9 stacks kill the player. It is not counted itself; the hits that add stacks are.
+      and the tenth stack kills the player. It is not counted itself; the hits that add stacks are.
     # The permanent stacking DoT behind the fight: the application, logged as Vexhul's (or a Spawn's) cast and
-    # debuff (1290336), its tick (1290480) and the instant kill at 9 stacks (1292348, a death with no damage
-    # row: 41 deaths, 10 of them on the kills). No rule: the hits that add stacks are judged below.
+    # debuff (1290336), its tick (1290480) and the instant kill (1292348, a death with no damage row: 41
+    # deaths, 10 of them on the kills). All 41 held 9 stacks when the next one landed; 83 of the 92 times a player
+    # reached 9, they lived with it for over 2 s. No rule: the hits that add stacks are judged below.
     difficulties: [heroic]
     ability_ids: [1290336, 1290480, 1292348]
     kind: debuff
@@ -69,14 +70,31 @@ mechanics:
     verified: false
     description: >-
       Permanent stacking DoT behind the fight: most of Vexhul's abilities add a stack and a Ravenous Feast soak
-      removes one. A hit at 10 stacks clears them with a burst of damage instead of a stack. It is not counted
-      itself; the hits that add stacks are.
+      removes one. A hit at 10 stacks clears them with a burst of damage instead of a stack. The stacks are not
+      counted; the hits that add them and the burst are.
     # Normal: the application (1290336) and tick (1290480) as on Heroic, but stacks stop at 10 and no 1292348
-    # death occurs. A stack-adding hit at 10 removes the debuff and deals a burst (1303196, damage and a debuff of up
-    # to 8 s; 280k to 630k with overkill): 33 bursts over the 7 pulls, 3 of them killing blows. No rule.
+    # death occurs: a stack-adding hit at 10 bursts instead (next entry). No rule.
     difficulties: [normal]
-    ability_ids: [1290336, 1290480, 1303196]
+    ability_ids: [1290336, 1290480]
     kind: debuff
+    severity: high
+
+  - id: eternal_venom_burst
+    name: Eternal Venom (burst)
+    verified: false
+    description: >-
+      On Normal, a hit that would add a stack to a player at 10 Eternal Venom stacks clears them with a burst of
+      damage on that player alone. Each burst is a failure charged to them, whatever added the last stack.
+    fix: "Stay under 10 stacks: dodge waves and spits, and soak each Feast."
+    # Normal: damage and a debuff of up to 8 s (1303196), 282k to 631k, median 422k. 33 bursts over the 7 pulls, all at
+    # 10 stacks, 3 of them killing blows. The last stack was the player's own avoidable one 10 times, but the failure is
+    # reaching 10 (the maintainer): of the stacks behind each burst, 1 to 10 (median 5) came from their own avoidable
+    # hits, 45% of them all, most from Stir the Depths waves. At most 4 burst at once, too few to be the raid's.
+    # Soaking a Ravenous Feast is the way to drop a stack; 8 of the 33 had skipped a Feast soak earlier in the pull.
+    difficulties: [normal]
+    ability_ids: [1303196]
+    kind: avoidable
+    failure: {rule: any_hit}
     severity: high
 
   - id: eternal_venom
@@ -86,7 +104,8 @@ mechanics:
       Permanent stacking DoT behind the fight: most of Vexhul's abilities add a stack, Ravenous Feast removes one,
       and a stack added at 9 kills the player, who drops more Caustic Globules on the spot. It is not counted
       itself; the hits that add stacks are.
-    # Mythic: the IDs as on Heroic. A stack-adding hit at 9 kills (23 deaths with 1292348, in 8 of the 17 pulls);
+    # Mythic: the IDs as on Heroic. The tenth stack has killed since Blizzard's hotfix of 2026-09-01
+    # (worldofwarcraft.blizzard.com/en-us/news/24296142): 19 of the 23 deaths with 1292348, in 8 of the 17 pulls, at 9;
     # in MPa2Tn4mhQZzRAqL 17 such deaths were followed within 1.5 s by 1 to 5 new globules (1289201 casts from
     # the environment) and 1292348 hits on players nearby. Stacks above 9 appear only as pulls end. No rule.
     difficulties: [mythic]
@@ -216,14 +235,16 @@ mechanics:
     name: Corrosive Spit
     verified: false
     description: >-
-      A Spawn of Vexhul marks a player and spits a line at them. Anyone else in the line takes an Eternal Venom
-      stack: a failure charged to that player.
+      A Spawn of Vexhul marks a player and spits a line at them, giving everyone in it an Eternal Venom stack. A hit
+      on anyone but the marked player is that player's failure. Only killing the Spawn stops the cast.
     fix: Stay out of a Spawn's line, even behind the player it marks.
     # A Spawn of Vexhul marks a player (debuff 1293979), then spits a line at them (cast 1291478, which names
     # the marked player; damage 1293295) 30 to 85 ms before the hit. Anyone else in the line takes a stack:
     # their failure. Spits are at least 938 ms apart, so each spit is its own occurrence. Normal: hits 0 to
     # 66 ms after the cast; casts as little as 494 ms apart, but their hits at least 525 ms apart. Mythic:
     # hits 16 to 69 ms after the cast, casts at least 967 ms apart.
+    # A 5 s cast no log shows interrupted: of 704 begun over the 36 pulls 445 finished, 237 ended as the Spawn died and
+    # 22 are unexplained. The marked player took 401 of the 467 stacks it gave; no rule judges those.
     difficulties: [heroic, normal, mythic]
     ability_ids: [1291478, 1293295, 1293979]
     kind: avoidable
@@ -235,14 +256,15 @@ mechanics:
     name: Stir the Depths (waves)
     verified: false
     description: >-
-      Waves rolling across the platform during Stir the Depths, each hit adding an Eternal Venom stack. Any hit is
-      a failure charged to the player hit, once per wave.
+      Waves rolling across the platform during Stir the Depths. Every touch adds an Eternal Venom stack and is a
+      failure charged to the player, so a slow crossing can count more than once.
     fix: Dodge every wave during Stir the Depths.
-    # Mythic: 7 hits in 5 of the 17 pulls.
+    # Each touch applies the debuff (1292807) with a stack of Eternal Venom; damage is logged for only some of them, so
+    # the rule counts applications. Touches (and damage rows): Heroic 442 (50), Normal 385 (83), Mythic 149 (7).
     difficulties: [heroic, normal, mythic]
     ability_ids: [1292807]
     kind: avoidable
-    failure: {rule: hits_per_cluster_gt, value: 0}
+    failure: {rule: aura_applied}
     cluster_window_ms: 2000
     severity: medium
 
@@ -267,14 +289,17 @@ mechanics:
     name: Ravenous Feast
     verified: false
     description: >-
-      Ithraz's three strikes, each split among players within 14 yd; a soak removes one stack and gives Feasted,
-      800% more Feast damage for 8 s. A player hit by more than one strike of a Feast fails, once per Feast.
+      Ithraz's three strikes, each split among players within 14 yd. Everyone should soak one to drop an Eternal Venom
+      stack; it gives Feasted, 800% more Feast damage for 8 s. A player hit by more than one strike of a Feast fails,
+      once per Feast; a skipped soak isn't counted.
     fix: Never soak two strikes of one Ravenous Feast without an immunity.
     # Three strikes about 2 s and 3.5 s after the cast (1290516), each split among the players within 14 yd
     # (1290662); a soak removes one stack and applies Feasted (1310096, 800% more Feast damage for 8 s). One
-    # soak group per strike: a player hit by more than one strike of a Feast fails, once per Feast. The rule
+    # soak group per strike: a player hit by more than one strike of a Feast fails, once per Feast. Living players with
+    # a stack skipped 48 of 847 soaks, and every soak dropped a stack. The rule
     # also counts a player immune to the later strike (a planned immunity soak) and a tank planned to take
-    # two (follow-ups).
+    # two (follow-ups). It doesn't see a strike with too few soakers: all 9 strikes that 1 to 3 players soaked killed
+    # one or more of them (14 deaths), as did 4 of the 9 soaked by 4 (follow-ups).
     difficulties: [heroic]
     ability_ids: [1290516, 1290662, 1310096]
     kind: soak
@@ -286,12 +311,13 @@ mechanics:
     name: Ravenous Feast
     verified: false
     description: >-
-      Ithraz's three strikes, each split among players within 14 yd. A player's first soak in a Feast removes one
-      Eternal Venom stack and gives Feasted; later soaks remove none and cost no extra damage. No failure is
-      counted: the raid soaks every strike together.
+      Ithraz's three strikes, each split among players within 14 yd. Everyone should soak: a player's first soak in a
+      Feast drops one Eternal Venom stack and gives Feasted; later soaks drop none and cost no extra damage. No failure
+      is counted, not even a skipped soak.
     # Normal: the same IDs and strikes (0, 2 and 3.5 s after the cast), but Feasted is refreshed instead of
     # stacking and adds no damage (median hit 55k to 64k with it, 64k to 71k without, over three pulls). The
     # raid stacks, 7 to 26 players per strike, so the Heroic rule would charge 26 to 89 players a pull.
+    # Living players with a stack skipped 40 of 396 soaks (19 Feasts).
     difficulties: [normal]
     ability_ids: [1290516, 1290662, 1310096]
     kind: soak
@@ -302,13 +328,14 @@ mechanics:
     name: Ravenous Feast
     verified: false
     description: >-
-      Ithraz's three strikes, each split among the players in it; a soak removes one Eternal Venom stack and gives
-      Feasted for 8 s, so the raid soaks in three groups. A player hit by more than one strike of a Feast fails,
-      once per Feast.
+      Ithraz's three strikes, each split among the players in it. Everyone should soak one to drop an Eternal Venom
+      stack; it gives Feasted for 8 s, so the raid soaks in three groups. A player hit by more than one strike of a
+      Feast fails, once per Feast; a skipped soak isn't counted.
     fix: Soak only your group's strike of each Ravenous Feast.
     # Mythic: the same IDs and strikes (0, 2 and 3.5 s after the cast). Every soaker gets Feasted (8 s); each
     # strike hit 4 to 8 players and no player was hit by two strikes of one Feast in the 39 Feasts, so the rule
     # never fired. No strike hit the whole raid (the undersoak punishment guides describe).
+    # Living players with a stack skipped 18 of 673 soaks (36 Feasts).
     difficulties: [mythic]
     ability_ids: [1290516, 1290662, 1310096]
     kind: soak
