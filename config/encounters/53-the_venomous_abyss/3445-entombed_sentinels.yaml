@@ -59,6 +59,10 @@ mechanics:
     ability_ids: [1284500]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1284500
+          lasts_s: 40
 
   - id: mark_of_blood
     name: Mark of Blood
@@ -73,6 +77,10 @@ mechanics:
     ability_ids: [1284506]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1284506
+          lasts_s: 40
 
   - id: ulateks_dominance
     name: Ula'tek's Dominance
@@ -123,6 +131,11 @@ mechanics:
     ability_ids: [1284590, 1284813]
     kind: debuff
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1284590
+          lasts_s: 28
+          merge: {total: 4, starts: [1, 2, 3], tick_id: 1284813}
 
   - id: cultivated_burst
     name: Cultivated Burst
@@ -200,6 +213,8 @@ mechanics:
     kind: soak
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      soak: {ability_id: 1284451, missed: noxious_blast}
 
   - id: noxious_blast
     name: Noxious Blast
@@ -286,6 +301,11 @@ mechanics:
     failure: {rule: debuff_stacks_gt, value: 4}
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1284491
+          lasts_s: {heroic: 40, mythic: 40}
+          tank_stacks: {label: Injection}
 
   - id: blighted_blood
     name: Blighted Blood
@@ -300,6 +320,10 @@ mechanics:
     ability_ids: [1284483, 1284471]
     kind: dispel
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1284471
+          lasts_s: {mythic: 18}
 
   - id: blood_venom
     name: Blood Venom
@@ -338,6 +362,13 @@ mechanics:
     failure: {rule: soak_count_lt, value: 8}
     cluster_window_ms: 2000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1288260
+          lasts_s: 8
+          then: {effect: stack, when: [expiry], label: Soak here}
+          radius: {yd: 7.5, source: "this entry's description"}
+      soak: {ability_id: 1288282}
 
   - id: unstable_miasma
     name: Unstable Miasma
@@ -357,6 +388,13 @@ mechanics:
     failure: {rule: soak_count_lt, value: 6}
     cluster_window_ms: 2000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1288260
+          lasts_s: 8
+          then: {effect: stack, when: [expiry], label: Soak here}
+          radius: {yd: 7.5, source: "this entry's description"}
+      soak: {ability_id: 1288282}
 
   - id: clinging_murk
     name: Clinging Murk
@@ -371,6 +409,10 @@ mechanics:
     kind: debuff
     cluster_window_ms: 3000
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1288297
+          lasts_s: 6
 
   # -- Mythic only ----------------------------------------------------------------------------
   - id: shifting_protovenom
@@ -439,6 +481,9 @@ mechanics:
     kind: unavoidable
     failure: {rule: enemy_aura_applied}
     severity: high
+    replay:
+      enemy_buffs:
+        - {ability_id: 26662, kind: enrage, label: Berserk}
 
 damage_windows:
   - id: contaminate
