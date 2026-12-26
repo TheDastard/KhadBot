@@ -128,6 +128,26 @@ def test_debuff_intervals_with_stacks_open_ends_and_removals_before_the_pull():
     assert (open_.ability_id, open_.start_ms, open_.end_ms) == (11, 7000, 9000)
 
 
+def test_debuff_stacks_fall_as_they_are_removed():
+    ev = _debuff_events(
+        [
+            (1000, "applydebuff", 1, 10, None),
+            (2000, "applydebuffstack", 1, 10, 4),
+            (3000, "removedebuffstack", 1, 10, 2),
+            (4000, "applydebuffstack", 1, 10, 3),
+            (5000, "removedebuffstack", 1, 10, 1),
+            (6000, "removedebuff", 1, 10, None),
+            (500, "removedebuffstack", 2, 10, 2),  # nothing open: the removal still reads as up since the pull
+            (800, "removedebuff", 2, 10, None),
+        ]
+    )
+    out = _debuffs(ev, {1, 2}, {10: "mech_a"}, end_ms=9000)
+    [falling] = out[1]
+    assert [(s.t_ms, s.n) for s in falling.stacks] == [(1000, 1), (2000, 4), (3000, 2), (4000, 3), (5000, 1)]
+    [before] = out[2]
+    assert (before.start_ms, before.end_ms) == (0, 800)
+
+
 def test_npc_deaths_read_a_missing_instance_as_the_first_and_skip_players():
     events = events_frame(
         [

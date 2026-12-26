@@ -17,7 +17,8 @@ encounter file, and never calls WCL.
   ``Cache-Control`` is ``private, no-cache`` (revalidate every time, on a report that may be
   private).
 - Debuffs are only those on a player whose ability a mechanic of the encounter file lists, built from the stored
-  ``applydebuff``, ``applydebuffstack`` and ``removedebuff`` rows. No other player aura leaves this module.
+  ``applydebuff``, ``applydebuffstack``, ``removedebuffstack`` and ``removedebuff`` rows. No other player aura leaves
+  this module.
 - A player's role is their specialization's in the pull (the stored build's ``spec_id``), looked up in the
   specialization registry (``encounter/spec_roles.py``); the ETag carries the builds' hash and the registry's.
 - An NPC is ``boss`` when its actor is the log's boss (WCL subType ``Boss``). Its ``death_ms`` are the stored
@@ -58,8 +59,8 @@ RESPONSE_VERSION = 2  # part of the ETag: raise it when the response gains or ch
 TRACK_THIN_MS = 200  # a unit's samples are kept this far apart at least
 HEALTH_BUCKET_MS = 1000  # at most one health point per unit per bucket
 
-_DEBUFF_TYPES = ["applydebuff", "applydebuffstack", "removedebuff"]
-DEBUFF_VERSION = 2  # bump when the intervals built from the same rows change, so cached answers are refetched
+_DEBUFF_TYPES = ["applydebuff", "applydebuffstack", "removedebuffstack", "removedebuff"]
+DEBUFF_VERSION = 3  # bump when the intervals built from the same rows change, so cached answers are refetched
 Unit = tuple[int, int | None]  # (actor ID, instance)
 
 # ---------------------------------------------------------------------------
@@ -180,10 +181,11 @@ def _debuffs(
     events: pl.DataFrame, players: set[int], mechanic_of: dict[int, str], end_ms: int
 ) -> dict[int, list[DebuffInterval]]:
     """
-    Intervals of the encounter file's debuffs on players. An apply opens one, a stack row records the new count, a
-    removal closes it; one still open at the end of the pull ends with it. A removal with nothing open starts at 0
-    when it is the first row of that debuff on that player (it was up when the pull began); later it is a repeated
-    row (the log carries some removals twice) or an apply the log left out, and adds nothing.
+    Intervals of the encounter file's debuffs on players. An apply opens one, a stack row (gained or lost) records the
+    new count, a removal closes it; one still open at the end of the pull ends with it. A removal with nothing open
+    starts at 0 when it is the first row of that debuff on that player (it was up when the pull began); later it is a
+    repeated row (the log carries some removals twice) or an apply the log left out, and adds nothing. A lost stack
+    with nothing open adds nothing either.
     """
     if not mechanic_of or not players:
         return {}
@@ -214,6 +216,11 @@ def _debuffs(
         elif kind == "applydebuffstack":
             at = open_.setdefault(key, _Open(t, []))
             at.stacks.append(StackPoint(t_ms=t, n=stack or 1))
+        elif kind == "removedebuffstack":
+            held = open_.get(key)
+            if held is None:
+                continue  # not seen: a removal after it may still be of a debuff up since the pull began
+            held.stacks.append(StackPoint(t_ms=t, n=stack or 1))
         else:
             ended: _Open | None = open_.pop(key, None)
             if ended is None and key not in seen:
