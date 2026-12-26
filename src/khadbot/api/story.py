@@ -18,11 +18,17 @@ from khadbot.api.views import ApiContext
 from khadbot.encounter.analysis.death_text import PullDeaths, pull_deaths
 from khadbot.encounter.analysis.death_verdicts import DeathFacts, Groups, death_facts, grouped, judge
 from khadbot.encounter.analysis.mechanic_list import mechanic_list
-from khadbot.encounter.analysis.mechanic_text import PullMechanics, abilities_taken, pull_mechanics, without_file
-from khadbot.encounter.analysis.night import facts_and_cause, told
+from khadbot.encounter.analysis.mechanic_text import (
+    PullMechanics,
+    PullPlayer,
+    abilities_taken,
+    pull_mechanics,
+    without_file,
+)
+from khadbot.encounter.analysis.night import facts_and_cause, pull_players, told
 from khadbot.encounter.analysis.occurrences import mechanic_occurrences
 from khadbot.encounter.analysis.pull_cause import PullCause
-from khadbot.encounter.analysis.pull_facts import PullFacts, gather
+from khadbot.encounter.analysis.pull_facts import PullFacts, gather, tanks_of
 from khadbot.encounter.analysis.pull_story import pull_story
 from khadbot.encounter.analysis.story_text import PullStory
 from khadbot.encounter.digest import PullRecords
@@ -81,13 +87,19 @@ def build_deaths(ctx: ApiContext, code: str, fight: int, roles: SpecRoles | None
         return pull_deaths(r, j.facts, j.deaths, j.groups, with_builds={b.actor_id for b in builds})
 
 
+def _players(r: PullRecords, builds: Sequence[PlayerBuild], roles: SpecRoles | None) -> list[PullPlayer]:
+    tanks = tanks_of(r.annotated, r.actors, builds, roles)
+    return [PullPlayer.model_validate(p, from_attributes=True) for p in pull_players(r, tanks, builds, roles)]
+
+
 def build_mechanics(ctx: ApiContext, code: str, fight: int, roles: SpecRoles | None) -> PullMechanics:
     """The pull's mechanics and which failures stand out. Raises ``report_not_found`` and ``pull_not_found``."""
     with ctx.lock:
         r = ctx.records(code, fight)
+        builds = ctx.data.store.builds(r.pull.pull_key) or ()
         if r.enc is None:
-            return without_file(r, abilities_taken(r, ctx.data.friendly_registry()))
-        j = _judged(ctx, r, ctx.data.store.builds(r.pull.pull_key) or (), roles)
+            return without_file(r, abilities_taken(r, ctx.data.friendly_registry()), players=_players(r, builds, roles))
+        j = _judged(ctx, r, builds, roles)
         defensive, _, _ = ctx.data.cooldown_registries(r.pull.encounter_id)
         story = pull_story(r, j.facts, j.cause, defensive)
         mechanics = mechanic_list(
@@ -100,4 +112,4 @@ def build_mechanics(ctx: ApiContext, code: str, fight: int, roles: SpecRoles | N
             changes={c.mechanic_id for c in story.changes if c.mechanic_id},
             stats=r.mechanics,
         )
-        return pull_mechanics(r, mechanics, story)
+        return pull_mechanics(r, mechanics, story, players=_players(r, builds, roles))

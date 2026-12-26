@@ -5385,6 +5385,11 @@
             "description": "How many they could have failed; null where the log can't say",
             "title": "Chances"
           },
+          "failed_damage": {
+            "description": "Damage of the hits that are those failures; 0 where a failure is no hit",
+            "title": "Failed Damage",
+            "type": "integer"
+          },
           "failures": {
             "title": "Failures",
             "type": "integer"
@@ -5405,7 +5410,8 @@
           "failures",
           "occurrences",
           "chances",
-          "stand_out"
+          "stand_out",
+          "failed_damage"
         ],
         "title": "MechanicPlayer",
         "type": "object"
@@ -7415,6 +7421,14 @@
             "title": "Outcome",
             "type": "string"
           },
+          "players": {
+            "description": "Everyone who was in the pull, by actor ID",
+            "items": {
+              "$ref": "#/components/schemas/PullPlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          },
           "pull_key": {
             "title": "Pull Key",
             "type": "string"
@@ -7446,9 +7460,59 @@
           "limits_text",
           "counts",
           "mechanics",
-          "taken"
+          "taken",
+          "players"
         ],
         "title": "PullMechanics",
+        "type": "object"
+      },
+      "PullPlayer": {
+        "description": "One player who was in the pull.",
+        "properties": {
+          "actor_id": {
+            "title": "Actor Id",
+            "type": "integer"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class Name"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tank",
+                  "healer",
+                  "damage"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the specialization the pull stored; without one, `tank` for who took the boss's swings, else null: not known",
+            "title": "Role"
+          }
+        },
+        "required": [
+          "actor_id",
+          "name",
+          "class_name",
+          "role"
+        ],
+        "title": "PullPlayer",
         "type": "object"
       },
       "PullPositions": {

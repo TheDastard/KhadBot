@@ -112,6 +112,19 @@ class MechanicPlayer(BaseModel):
     occurrences: int = Field(description="How many of its occurrences they failed")
     chances: int | None = Field(description="How many they could have failed; null where the log can't say")
     stand_out: int = Field(description="Of `failures`, those that stand out")
+    failed_damage: int = Field(description="Damage of the hits that are those failures; 0 where a failure is no hit")
+
+
+class PullPlayer(BaseModel):
+    """One player who was in the pull."""
+
+    actor_id: int
+    name: str
+    class_name: str | None
+    role: Literal["tank", "healer", "damage"] | None = Field(
+        description="From the specialization the pull stored; without one, `tank` for who took the boss's swings, "
+        "else null: not known"
+    )
 
 
 class RuleLimit(BaseModel):
@@ -202,6 +215,7 @@ class PullMechanics(BaseModel):
     counts: MechanicCounts
     mechanics: list[PullMechanic] = Field(description="The listed ones in the order to read them, then the rest")
     taken: AbilitiesTaken | None = Field(description="Damage by ability, only without an encounter file")
+    players: list[PullPlayer] = Field(description="Everyone who was in the pull, by actor ID")
 
 
 # ---------------------------------------------------------------------------
@@ -513,6 +527,7 @@ def _mechanic(m: ListedMechanic, words: _Words) -> PullMechanic:
                 occurrences=p.occurrences,
                 chances=p.chances,
                 stand_out=p.stand_out,
+                failed_damage=p.failed_damage,
             )
             for p in m.players
         ],
@@ -529,6 +544,8 @@ def pull_mechanics(
     mechanics: Sequence[ListedMechanic],
     story: PullStory,
     limits: MechanicLimits = DEFAULT_MECHANIC_LIMITS,
+    *,
+    players: Sequence[PullPlayer] = (),
 ) -> PullMechanics:
     """
     A pull's mechanics, worded.
@@ -538,6 +555,7 @@ def pull_mechanics(
         mechanics: ``mechanic_list``'s answer.
         story: The pull's story, for what ended it.
         limits: What ``mechanics`` were sorted by.
+        players: Who was in the pull, served as they are.
     """
     words = _Words(r, mechanics, story, limits)
     counts = _counts(mechanics)
@@ -553,6 +571,7 @@ def pull_mechanics(
         counts=counts,
         mechanics=[_mechanic(m, words) for m in mechanics],
         taken=None,
+        players=list(players),
     )
 
 
@@ -668,7 +687,11 @@ def abilities_taken(r: PullRecords, friendly: FriendlyDamageRegistry) -> Abiliti
 
 
 def without_file(
-    r: PullRecords, taken: AbilitiesTaken, limits: MechanicLimits = DEFAULT_MECHANIC_LIMITS
+    r: PullRecords,
+    taken: AbilitiesTaken,
+    limits: MechanicLimits = DEFAULT_MECHANIC_LIMITS,
+    *,
+    players: Sequence[PullPlayer] = (),
 ) -> PullMechanics:
     """A pull of a boss with no encounter file: damage by ability, and nothing called a failure."""
     ref = make_ref(r.pull.pull_key, "pull")
@@ -689,6 +712,7 @@ def without_file(
         counts=_counts(()),
         mechanics=[],
         taken=taken,
+        players=list(players),
     )
 
 
@@ -703,6 +727,7 @@ __all__ = [
     "NightFigures",
     "PullMechanic",
     "PullMechanics",
+    "PullPlayer",
     "RuleLimit",
     "abilities_taken",
     "limits_text",

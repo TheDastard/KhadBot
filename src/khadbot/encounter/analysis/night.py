@@ -13,7 +13,7 @@ change.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING
 
@@ -107,6 +107,27 @@ def told(
     return facts, pull_story(r, facts, cause, defensive)
 
 
+def pull_players(
+    r: PullRecords, tanks: Collection[int], builds: Sequence[PlayerBuild] = (), roles: SpecRoles | None = None
+) -> tuple[NightPlayer, ...]:
+    """
+    Who was in the pull, by actor ID, each with the role that is known: their build's specialization's, else ``tank``
+    for one of ``tanks`` (``PullFacts.tanks``), else none. Nobody is called a healer or a damage dealer by guesswork.
+    """
+    spec_of = {b.actor_id: b.spec_id for b in builds}
+    actors = {a.actor_id: a for a in r.actors}
+    players = []
+    for actor_id in sorted(r.pull.friendly_player_ids):
+        actor = actors.get(actor_id)
+        if actor is None or actor.kind != "player":
+            continue
+        role = roles.role(spec_of.get(actor_id)) if roles is not None else None
+        if role is None and actor_id in tanks:
+            role = "tank"
+        players.append(NightPlayer(actor_id, actor.name, actor.sub_type, role))
+    return tuple(players)
+
+
 def pull_night(
     r: PullRecords,
     key: str,
@@ -119,19 +140,9 @@ def pull_night(
 ) -> PullNight:
     """One pull's ``PullNight`` under ``key``. Reads the annotated frame."""
     facts, story = told(r, friendly=friendly, defensive=defensive, builds=builds, roles=roles, positions=positions)
-    spec_of = {b.actor_id: b.spec_id for b in builds}
-    actors = {a.actor_id: a for a in r.actors}
-    players = []
-    for actor_id in sorted(r.pull.friendly_player_ids):
-        actor = actors.get(actor_id)
-        if actor is None or actor.kind != "player":
-            continue
-        role = roles.role(spec_of.get(actor_id)) if roles is not None else None
-        if role is None and actor_id in facts.tanks:
-            role = "tank"
-        players.append(NightPlayer(actor_id, actor.name, actor.sub_type, role))
+    players = pull_players(r, facts.tanks, builds, roles)
     cause = ShortCause(story.short, story.basis, story.sure, story.cause, tuple((s.kind, s.id) for s in story.sources))
-    return PullNight(key, cause, tuple(players), tuple(mechanic_occurrences(r)))
+    return PullNight(key, cause, players, tuple(mechanic_occurrences(r)))
 
 
 # ---------------------------------------------------------------------------

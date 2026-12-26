@@ -84,6 +84,7 @@ class PlayerFailures:
     occurrences: int  # how many occurrences they failed
     chances: int | None  # how many they could have failed; None where the log can't say
     stand_out: int  # of ``failures``
+    failed_damage: int  # damage of the hits that are those failures
 
 
 @dataclass(frozen=True)
@@ -178,11 +179,13 @@ class _One:
         self.failed_by: Counter[int] = Counter()
         self.chances: Counter[int] = Counter()
         self.failures: Counter[int] = Counter()
+        self.failed_damage: Counter[int] = Counter()
         for o in occurrences:
             settles = o.outcome in ("clean", "failed")
             for p in o.players:
                 before = p.failures - p.failures_after
                 self.failures[p.actor_id] += before
+                self.failed_damage[p.actor_id] += p.failed_damage - p.failed_damage_after
                 self.failed_by[p.actor_id] += before > 0
                 # Their own failure dates a chance they failed; the occurrence's dates one they got right.
                 late = p.failures_after == p.failures if p.failures else o.after_wipe
@@ -246,7 +249,9 @@ class _One:
                 stand_out[c.actor_id] += c.failures
         rate = has_chances(self.rule)
         found = [
-            PlayerFailures(p, n, self.failed_by[p], self.chances[p] if rate else None, stand_out[p])
+            PlayerFailures(
+                p, n, self.failed_by[p], self.chances[p] if rate else None, stand_out[p], self.failed_damage[p]
+            )
             for p, n in self.failures.items()
             if n
         ]

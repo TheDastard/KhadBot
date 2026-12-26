@@ -37,7 +37,9 @@ What one player failed in one occurrence is judged as one thing. It stands out f
 
 `analysis/mechanic_text.py` words the list and `GET /v1/reports/{code}/pulls/{fight}/mechanics` serves it: every
 mechanic with each time it came up, the measured number and the reason beside each failure, `counts` of both parts and
-the `limits` used. It is worked out per request and stored nowhere.
+the `limits` used. It also names everyone in the pull, each with the role their specialization gives (without one,
+`tank` for who took the boss's swings, else none), and gives each player's damage from their own failures beside their
+counts. It is worked out per request and stored nowhere.
 
 - **Killed** is said only of the killing blow; a failure that did enough of the damage without it **helped kill**.
 - A rule that charges no one says why, and no player's name stands beside its failures. "N of the M times" is said only

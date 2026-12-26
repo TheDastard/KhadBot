@@ -3632,6 +3632,11 @@ export interface components {
              * @description How many they could have failed; null where the log can't say
              */
             chances: number | null;
+            /**
+             * Failed Damage
+             * @description Damage of the hits that are those failures; 0 where a failure is no hit
+             */
+            failed_damage: number;
             /** Failures */
             failures: number;
             /**
@@ -4536,12 +4541,34 @@ export interface components {
              * @enum {string}
              */
             outcome: "wipe" | "kill";
+            /**
+             * Players
+             * @description Everyone who was in the pull, by actor ID
+             */
+            players: components["schemas"]["PullPlayer"][];
             /** Pull Key */
             pull_key: string;
             /** @description How many failures there were, how many stand out and how many don't */
             summary: components["schemas"]["Sentence"];
             /** @description Damage by ability, only without an encounter file */
             taken: components["schemas"]["AbilitiesTaken"] | null;
+        };
+        /**
+         * PullPlayer
+         * @description One player who was in the pull.
+         */
+        PullPlayer: {
+            /** Actor Id */
+            actor_id: number;
+            /** Class Name */
+            class_name: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @description From the specialization the pull stored; without one, `tank` for who took the boss's swings, else null: not known
+             */
+            role: ("tank" | "healer" | "damage") | null;
         };
         /**
          * PullPositions

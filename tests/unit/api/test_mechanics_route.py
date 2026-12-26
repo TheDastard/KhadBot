@@ -14,6 +14,8 @@ from fastapi.testclient import TestClient
 from helpers.api.apps import build_app
 
 from khadbot.api.schemas import PullMechanics
+from khadbot.encounter.analysis.occurrences import mechanic_occurrences
+from khadbot.encounter.analysis.pull_facts import tanks_of
 from khadbot.encounter.evidence import EncounterData
 
 
@@ -82,3 +84,44 @@ def test_it_moves_nothing_a_review_depends_on(dataset, client):
 def test_errors(dataset, client, path, code):
     resp = client.get(f"/v1/reports/{path.format(dataset.code)}/mechanics")
     assert (resp.status_code, resp.json()["code"]) == (404, code)
+
+
+def test_each_players_failed_damage_is_that_of_their_failures(dataset, client):
+    """What a mechanic charges a player for, in damage, from before the pull was decided."""
+    data = dataset.encounter_data()
+    total = 0
+    for fight in dataset.fights:
+        r = data.records(f"{dataset.code}:{fight}")
+        if r.enc is None:
+            continue
+        got = served(client, dataset.code, fight)
+        logged = {(o.mechanic_id, p.actor_id): 0 for o in mechanic_occurrences(r) for p in o.players}
+        for o in mechanic_occurrences(r):
+            for p in o.players:
+                logged[o.mechanic_id, p.actor_id] += p.failed_damage - p.failed_damage_after
+        for m in got.mechanics:
+            for p in m.players:
+                assert p.failed_damage == logged[m.mechanic_id, p.actor_id], (m.mechanic_id, p.actor_id)
+                total += p.failed_damage
+    assert total
+
+
+@pytest.mark.parametrize("with_file", [True, False])
+def test_it_names_everyone_in_the_pull_and_guesses_no_role(dataset, tmp_path, client, with_file):
+    if not with_file:
+        data = EncounterData(dataset.store, enc_root=tmp_path / "no_files", **dataset.registries)
+        client = TestClient(build_app(data, data_dir=tmp_path))
+    data = dataset.encounter_data()
+    for fight in dataset.fights:
+        r = data.records(f"{dataset.code}:{fight}")
+        got = served(client, dataset.code, fight)
+        players = {a.actor_id: a for a in r.actors if a.kind == "player"}
+        assert [p.actor_id for p in got.players] == sorted(set(r.pull.friendly_player_ids) & set(players))
+        assert [(p.name, p.class_name) for p in got.players] == [
+            (players[p.actor_id].name, players[p.actor_id].sub_type) for p in got.players
+        ]
+        if not dataset.store.builds(r.pull.pull_key):
+            tanks = tanks_of(r.annotated, r.actors, (), None)
+            assert {p.actor_id: p.role for p in got.players} == {
+                p.actor_id: "tank" if p.actor_id in tanks else None for p in got.players
+            }
