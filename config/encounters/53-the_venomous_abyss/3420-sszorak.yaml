@@ -66,15 +66,17 @@ mechanics:
     name: Viscous Cyst
     verified: false
     description: >-
-      Glob left where each Venomous Surge expires; popping it knocks every player away and gives them a stacking
-      DoT. The raid pops them in and just after each intermission; a pop before the first intermission is a
-      failure, charged to no one.
+      Glob each Venomous Surge leaves; popping it knocks everyone away and gives a stacking DoT. The raid must pop
+      one in each intermission to survive the winds' push; the wrong one, or a bad spot for its knockback, isn't
+      judged. A pop before the first intermission is a failure, charged to no one.
     fix: Save Cysts for intermissions; pop the right one, knockback lined up.
     # A glob left where each Venomous Surge expires. Popping it (contact, or after 2 min) knocks every
     # player away and hits them with a stacking DoT on the same ID. The raid pops three on purpose in each
-    # intermission and the spare just after it. The most killing blows of any ability (71), most of them from
-    # a cyst popped before the intermission. Only a pop in p1 counts: one in a later loop can't be told from the
-    # planned spare (follow-ups). 9 in 24 pulls, at 50 to 108 s; 8 were followed by 5 to 24 deaths within 15 s.
+    # intermission, where it can't survive the pushback without one (the maintainer), and the spare just after it.
+    # The mistakes there are popping the wrong one and a bad position for its knockback, which no rule judges.
+    # The most killing blows of any ability (71), most of them from a cyst popped before the intermission. Only a
+    # pop in p1 counts: one in a later loop can't be told from the planned spare (follow-ups). 9 in 24 pulls, at
+    # 50 to 108 s; 8 were followed by 5 to 24 deaths within 15 s.
     # Normal: 10 of 29 pops came outside an intermission, and 1 killing blow; 2 in p1 (52 and 61 s). Mythic: 61
     # of 62 pops came in or just after an intermission; 18 killing blows, most in two intermission wipes
     # (fWHTbyJgQqxcdjFX fight 8, GdVf3jn4K6QJwFqh fight 34). 1 in p1: fWHTbyJgQqxcdjFX fight 8 at 95.5 s, then 7
