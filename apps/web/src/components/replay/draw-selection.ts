@@ -10,6 +10,8 @@
 import type { Palette } from "./draw";
 import { distanceLabel } from "./failure-geometry";
 import type { View } from "./floor";
+import type { Box } from "./labels";
+import { textWidth } from "./layers/paint";
 import { spotsVisibleAt, type Selection, type SpotRole } from "./selection";
 
 export interface PlacedSpot {
@@ -58,6 +60,27 @@ export function placeSelection(
 }
 
 const SPOT_R = 19;
+const TAG_FONT = "11px 'IBM Plex Sans', sans-serif";
+const DISTANCE_FONT = "12px 'IBM Plex Mono', monospace";
+/** Above the line's middle (or the spot), so it never covers a dot. */
+const distanceY = (placed: PlacedSelection, sy: number) => (placed.line ? sy - 16 : sy - SPOT_R - 26);
+
+/** Where the selection's words are, for the layers' labels to keep clear of (labels.ts). */
+export function selectionBoxes(ctx: CanvasRenderingContext2D, placed: PlacedSelection | null): Box[] {
+  if (!placed) return [];
+  const boxes: Box[] = [];
+  const box = (x: number, y: number, w: number, h: number) => boxes.push({ x: x - w / 2, y: y - h / 2, w, h });
+  for (const s of placed.spots) {
+    if (s.role === "blamed" && s.label) box(s.sx, s.sy - SPOT_R - 10, textWidth(ctx, TAG_FONT, chargedTag(s.label)) + 4, 14);
+  }
+  if (placed.distance) {
+    const { text, sx, sy } = placed.distance;
+    box(sx, distanceY(placed, sy), textWidth(ctx, DISTANCE_FONT, text) + 12, 20);
+  }
+  return boxes;
+}
+
+const chargedTag = (name: string) => `${name} · charged`;
 
 export function drawSelection(ctx: CanvasRenderingContext2D, placed: PlacedSelection | null, p: Palette) {
   if (!placed) return;
@@ -80,14 +103,13 @@ export function drawSelection(ctx: CanvasRenderingContext2D, placed: PlacedSelec
     ctx.arc(s.sx, s.sy, SPOT_R, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    if (s.role === "blamed" && s.label) tag(ctx, `${s.label} · charged`, s.sx, s.sy - SPOT_R - 10, p.acc, p);
+    if (s.role === "blamed" && s.label) tag(ctx, chargedTag(s.label), s.sx, s.sy - SPOT_R - 10, p.acc, p);
   }
   if (placed.distance) {
     const { text, sx, sy } = placed.distance;
-    ctx.font = "12px 'IBM Plex Mono', monospace";
+    ctx.font = DISTANCE_FONT;
     const w = ctx.measureText(text).width + 12;
-    // Above the line's middle (or the spot), so it never covers a dot.
-    const y = placed.line ? sy - 16 : sy - SPOT_R - 26;
+    const y = distanceY(placed, sy);
     ctx.fillStyle = p.s2;
     ctx.strokeStyle = p.bad;
     ctx.lineWidth = 1;
@@ -103,7 +125,7 @@ export function drawSelection(ctx: CanvasRenderingContext2D, placed: PlacedSelec
 }
 
 function tag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, colour: string, p: Palette) {
-  ctx.font = "11px 'IBM Plex Sans', sans-serif";
+  ctx.font = TAG_FONT;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineWidth = 3;

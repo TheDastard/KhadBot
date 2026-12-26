@@ -17,7 +17,8 @@
 // (portraits.ts) once loaded; a boss without one gets its journal portrait (`bossPortraitSrc`). The zoom buttons and + - 0 on the focused floor do the same from the keyboard. Over the frame it rings the
 // selected moment's spots (draw-selection.ts) and dims the players the lens doesn't keep (lenses.ts), and reports both
 // on the canvas for tests (`data-selection`, `data-spots`, `data-distance`, `data-dimmed`, `data-linked`,
-// `data-npc-states`, `data-initials`, `data-npc-art`: how many NPCs have their portrait, `data-boss-art`, `data-floor-art`: the image's path, or `grid`).
+// `data-npc-states`, `data-initials`, `data-layers`: the scene's layers with something in this pull, `data-labels` and
+// `data-labels-dropped`: their words drawn, and how many found no place, `data-npc-art`: how many NPCs have their portrait, `data-boss-art`, `data-floor-art`: the image's path, or `grid`).
 
 "use client";
 
@@ -27,9 +28,12 @@ import { formatClock } from "@/lib/format";
 
 import { artWidthPx, useArenaImages, type WantedArena } from "./arena-images";
 import { PAGE_CLOCK, type Clock } from "./clock";
-import { buildFrame, drawScene, FloorCache, hitTest, INITIALS_ZOOM, readPalette, type Frame, type Palette } from "./draw";
+import { buildFrame, drawScene, hitTest, INITIALS_ZOOM, readPalette, type Frame, type Palette } from "./draw";
 import { clampView, cropBounds, makeView, MAX_ZOOM, RESET_VIEW, samplesBounds, usableSource, zoomAt, type Bounds, type FloorSource, type ViewState } from "./floor";
-import { describeDistance, describePlaced, drawSelection, placeSelection } from "./draw-selection";
+import { describeDistance, describePlaced, drawSelection, placeSelection, selectionBoxes } from "./draw-selection";
+import { FloorCache } from "./floor-cache";
+import { LabelPlacer, type Box } from "./labels";
+import type { Overlay } from "./layers/index";
 import { lensKeeps, type LensId } from "./lenses";
 import { activeMarks, type Mark } from "./marks";
 import { useNpcPortraits } from "./portraits";
@@ -67,6 +71,9 @@ const DRAG_PX = 4;
 const WHEEL_STEP = 1.25;
 /** How long the view rests before the other phases' floors are painted for it. */
 const PAINT_AHEAD_MS = 300;
+
+/** Where the zoom buttons are over the floor (three of 32 px, 12 px from its top right corner). */
+const zoomButtonsBox = (width: number): Box => ({ x: width - 44, y: 12, w: 32, h: 108 });
 
 /** How many NPCs on the floor are fresh, stale and dead, for tests: `fresh:2 stale:1 dead:0`. */
 export function describeNpcStates(frame: Pick<Frame, "npcs">): string {
@@ -110,11 +117,13 @@ export interface StageProps {
   ringed?: ReadonlySet<string> | null;
   /** Show the part of the floor the players used between these times, not the whole pull's. */
   cropMs?: readonly [number, number] | null;
+  /** The layers drawn from the pull's scene (use-scene.ts); null or absent while it loads or without one. */
+  overlay?: Overlay | null;
 }
 
 export function ReplayStage(props: StageProps) {
   const { units, marks, markTimes, layers, followKey, sourcesAt, phaseStarts, onFloor, onSource, durationMs, selection = null, lens = "everyone" } = props;
-  const { linkedKey = null, bossPortraitSrc, clock = PAGE_CLOCK, still, ringed = null, cropMs = null } = props;
+  const { linkedKey = null, bossPortraitSrc, clock = PAGE_CLOCK, still, ringed = null, cropMs = null, overlay = null } = props;
   const fills = still !== undefined;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -124,6 +133,7 @@ export function ReplayStage(props: StageProps) {
   const reducedMotion = useReducedMotion();
   const themeKey = useThemeKey();
   const [floorCache] = useState(() => new FloorCache());
+  const [placer] = useState(() => new LabelPlacer());
   const frameRef = useRef<{ frame: Frame; floor: number; marks: ReturnType<typeof activeMarks> } | null>(null);
   const floorRef = useRef<number | null>(null);
   const sourceRef = useRef<FloorSource["kind"] | null>(null);
@@ -251,7 +261,8 @@ export function ReplayStage(props: StageProps) {
     const frame = buildFrame(units, ms, floor, v, layers.npcs);
     const active = activeMarks(marks, markTimes, ms, reducedMotion);
     const keeps = lensKeeps(lens, { players: playerUnits, selection, followKey, ms });
-    drawScene(ctx, {
+    const placed = placeSelection(selection, ms, floor, v, layers.judged);
+    const drawn = drawScene(ctx, {
       view: v,
       floor,
       frame,
@@ -268,13 +279,19 @@ export function ReplayStage(props: StageProps) {
       npcMarks: enemyMarks,
       npcPortraits,
       bossImage: portrait,
+      overlay,
+      placer,
+      now: started,
+      keepClear: overlay ? [...(fills ? [] : [zoomButtonsBox(size.w)]), ...selectionBoxes(ctx, placed)] : [],
     });
-    const placed = placeSelection(selection, ms, floor, v, layers.judged);
     drawSelection(ctx, placed, palette);
     canvas.dataset.floorArt = image && url ? new URL(url, window.location.href).pathname : source.kind;
     canvas.dataset.selection = selection?.ref ?? "";
     canvas.dataset.spots = describePlaced(placed);
     canvas.dataset.distance = describeDistance(placed);
+    canvas.dataset.layers = overlay?.layers.map((l) => l.id).join(" ") ?? "";
+    canvas.dataset.labels = drawn?.labels.map((l) => l.text).join("|") ?? "";
+    canvas.dataset.labelsDropped = String(drawn?.dropped ?? 0);
     canvas.dataset.dimmed = keeps ? String(frame.players.filter((pl) => !keeps.has(pl.unit.key)).length) : "0";
     frameRef.current = { frame, floor, marks: active };
     canvas.dataset.ms = String(Math.round(ms));
@@ -288,7 +305,7 @@ export function ReplayStage(props: StageProps) {
     canvas.dataset.bossArt = portrait ? "image" : "fallback";
     // A picture that plays by itself keeps one label, so it isn't read out again and again.
     canvas.setAttribute("aria-label", still ?? `The raid's positions at ${formatClock(ms)}`);
-  }, [clock, still, ringed, durationMs, palette, size, units, playerUnits, boundsByFloor, view, floorAtMoment, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, onSource, selection, lens, linkedKey, enemyMarks, npcPortraits, portrait]);
+  }, [clock, still, ringed, durationMs, palette, size, units, playerUnits, boundsByFloor, view, floorAtMoment, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, onSource, selection, lens, linkedKey, enemyMarks, npcPortraits, portrait, overlay, placer, fills]);
 
   // The backing store follows the size and the screen's pixel ratio.
   useLayoutEffect(() => {
@@ -372,7 +389,7 @@ export function ReplayStage(props: StageProps) {
     const f = frameRef.current;
     if (!f) return;
     const [x, y] = local(e);
-    const hit = hitTest({ view: makeView(boundsByFloor(f.floor)!, size.w, size.h, view), frame: f.frame, marks: f.marks, layers, floor: f.floor, npcPortraits, zoom: view.zoom, reducedMotion }, x, y);
+    const hit = hitTest({ view: makeView(boundsByFloor(f.floor)!, size.w, size.h, view), frame: f.frame, marks: f.marks, layers, floor: f.floor, npcPortraits, zoom: view.zoom, overlay, reducedMotion }, x, y);
     e.currentTarget.style.cursor = hit && hit.kind !== "npc" ? "pointer" : view.zoom > 1 ? "grab" : "default";
     setHoverKey(hit?.kind === "npc" ? hit.placed.unit.key : null);
     linkPlayer(hit?.kind === "player" ? hit.placed.unit.key : null);
@@ -386,7 +403,7 @@ export function ReplayStage(props: StageProps) {
     const bounds = boundsByFloor(f.floor);
     if (!bounds) return;
     const [x, y] = local(e);
-    const hit = hitTest({ view: makeView(bounds, size.w, size.h, clampView(view, bounds, size.w, size.h)), frame: f.frame, marks: f.marks, layers, floor: f.floor, npcPortraits, zoom: view.zoom, reducedMotion }, x, y);
+    const hit = hitTest({ view: makeView(bounds, size.w, size.h, clampView(view, bounds, size.w, size.h)), frame: f.frame, marks: f.marks, layers, floor: f.floor, npcPortraits, zoom: view.zoom, overlay, reducedMotion }, x, y);
     if (hit?.kind === "mark") latest.current.props.onSelectMark?.(hit.mark);
     else if (hit?.kind === "player") latest.current.props.onFollow?.(hit.placed.unit);
   };

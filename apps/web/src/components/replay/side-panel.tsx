@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { useReplayLayout } from "./layout";
 import { currentMoment, momentMatches, type Moment, type MomentFilter, type MomentKind } from "./marks";
 import { LAYER_GROUPS, type LayerId, type Layers } from "./settings";
+import { useLayerNotes } from "./use-scene";
 
 type TabId = "moments" | "raid" | "layers";
 const TABS: ReadonlyArray<{ id: TabId; label: string }> = [
@@ -230,6 +231,7 @@ function MomentsSection(props: SidePanelProps) {
 }
 
 function LayersTab({ layers, onToggleLayer }: SidePanelProps) {
+  const notes = useLayerNotes();
   return (
     <div className="px-4 pt-1 pb-3.5">
       {LAYER_GROUPS.map((g) => (
@@ -245,7 +247,7 @@ function LayersTab({ layers, onToggleLayer }: SidePanelProps) {
               />
               <span>
                 {l.label}
-                <small className="block text-xs text-mut">{l.note}</small>
+                <small className="block text-xs text-mut">{notes[l.id] ?? l.note}</small>
               </span>
             </label>
           ))}

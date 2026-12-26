@@ -171,13 +171,13 @@ function ReplayBody({
   timeline: PullTimelineData;
 }) {
   const { names } = usePullContext(code, fight);
-  const { units, players, marks, markTimes, sourcesAt, phaseStarts, arenas, portraitSrc } = useScene(code, fight, positions, timeline);
+  const followId = useFocusFollow();
+  const { units, players, marks, markTimes, sourcesAt, phaseStarts, arenas, portraitSrc, overlay } = useScene(code, fight, positions, timeline, followId);
   const [linkedKey, setLinkedKey] = useState<string | null>(null);
   const beside = useReplayLayout().layout === "beside";
   const findings = usePullFindings(code, fight);
   const { layers, toggle } = useReplayLayers();
   const { setFollow, setRef: setFocusRef } = useFocusActions();
-  const followId = useFocusFollow();
   const durationMs = timeline.duration_ms;
 
   const findingList = useMemo(
@@ -415,6 +415,7 @@ function ReplayBody({
             linkedKey={linkedKey}
             onLinkPlayer={setLinkedKey}
             bossPortraitSrc={portraitSrc}
+            overlay={overlay}
           />
           <FloorCaption
             units={units}

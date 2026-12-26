@@ -268,7 +268,7 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   and Doomscale Eggs are never placed, and a pull fetched before damage taken by NPCs (every real fixture) keeps the
   sparse tracks. Adds that share a name and appear at once take their numbers by instance (WEB-73).
 - **Adds hidden under a boss.** The replay draws bosses over adds (`drawNpcs` in
-  `apps/web/src/components/replay/draw.ts`), so an add standing against a large boss is partly or fully covered, more
+  `apps/web/src/components/replay/layers/units.ts`), so an add standing against a large boss is partly or fully covered, more
   so when zoomed in, since a boss's disc grows with the floor. Seen in part on Vixilath (Mythic). Pointing at the add
   only names it; it isn't drawn on top.
 - **Class colours on dark map art in the light theme.** The replay takes the theme's class colours (`readPalette` in

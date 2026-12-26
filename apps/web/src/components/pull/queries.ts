@@ -26,6 +26,7 @@ export type EncounterNamesData = ApiGet<"/v1/encounters/{encounter_id}/names">;
 export type CooldownListData = ApiGet<"/v1/cooldowns">;
 export type FindingsData = ApiGet<"/v1/reports/{code}/pulls/{fight}/findings">;
 export type EvidenceData = ApiGet<"/v1/evidence/{ref}">;
+export type ReportAbilitiesData = ApiGet<"/v1/reports/{code}/abilities">;
 
 /** `GET /v1/reports/{code}`: the loaded pulls in groups by encounter and difficulty (the rail). */
 export function useReportDetail(code: string) {

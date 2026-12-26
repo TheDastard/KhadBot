@@ -172,7 +172,7 @@ function Floor({
   clock: LoopClock;
   tMs: number;
 }) {
-  const { units, players, marks, markTimes, sourcesAt, phaseStarts, portraitSrc } = useScene(code, fight, positions, timeline);
+  const { units, players, marks, markTimes, sourcesAt, phaseStarts, portraitSrc, overlay } = useScene(code, fight, positions, timeline);
   const crop = useMemo(() => [clock.startMs, clock.endMs] as const, [clock]);
   const ringed = useMemo(() => {
     const names = new Set(selection?.involved ?? []);
@@ -194,6 +194,7 @@ function Floor({
       phaseStarts={phaseStarts}
       selection={selection}
       bossPortraitSrc={portraitSrc}
+      overlay={overlay}
     />
   );
 }
