@@ -7,118 +7,30 @@ instances and pulls with something missing. Recorded pulls are in ``tests/unit/a
 
 from __future__ import annotations
 
-import polars as pl
-
-from khadbot.encounter.config_files import EncounterFile
-from khadbot.encounter.models import Actor, Pull
-from khadbot.encounter.scene import PullScene, SceneSource, build_scene
-from khadbot.encounter.scene.casts import HIT_AFTER_MS, SceneCast
-from khadbot.encounter.store import EVENT_SCHEMA, POSITION_SCHEMA
-
-PULL_MS = 60_000
-ALICE, BOB, PET, BOSS, ADD, ENVIRONMENT = 1, 2, 3, 10, 11, -1
-BOLT, BOLT_DAMAGE, SLAM, SLAM_DAMAGE, KICK, BITE = 900_401, 900_402, 900_501, 900_502, 900_701, 900_702
-ABILITIES = {BOLT: "Bolt", BOLT_DAMAGE: "Bolt", SLAM: "Slam", SLAM_DAMAGE: "Shockwave", KICK: "Kick", BITE: "Bite"}
-
-
-def _actor(actor_id: int, name: str, kind: str, owner: int | None = None) -> Actor:
-    return Actor(
-        actor_id=actor_id,
-        name=name,
-        kind=kind,  # type: ignore[arg-type]
-        wcl_type=None,
-        sub_type=None,
-        owner_id=owner,
-        game_id=actor_id * 100 if kind in ("npc", "boss") else None,
-    )
-
-
-ACTORS = [
-    _actor(ALICE, "Alice", "player"),
-    _actor(BOB, "Bob", "player"),
-    _actor(PET, "Rex", "pet", owner=BOB),
-    _actor(BOSS, "Boss", "boss"),
-    _actor(ADD, "Add", "npc"),
-    _actor(ENVIRONMENT, "Environment", "npc"),
-]
-PULL = Pull(
-    report_code="MADEUP01",
-    fight_id=1,
-    encounter_id=1,
-    encounter_name="Made up",
-    difficulty=4,
-    kill=False,
-    start_ms=0,
-    end_ms=PULL_MS,
-    duration_ms=PULL_MS,
-    last_phase=None,
-    boss_pct=None,
-    friendly_player_ids=[ALICE, BOB],
+from helpers.encounter.scene_rows import (
+    ADD,
+    ALICE,
+    BOB,
+    BOLT,
+    BOLT_DAMAGE,
+    BOSS,
+    KICK,
+    PET,
+    PULL_MS,
+    SLAM,
+    SLAM_DAMAGE,
+    begin,
+    death,
+    encounter,
+    finish,
+    hit,
+    kick,
+    mechanic,
+    scene,
 )
 
-
-# ---------------------------------------------------------------------------
-# Rows
-# ---------------------------------------------------------------------------
-
-
-def _row(
-    t: int, data_type: str, kind: str, source: int | None, target: int | None, ability: int | None, **more
-) -> dict:
-    friendly = {ALICE, BOB, PET}
-    return {
-        "t_ms": t,
-        "data_type": data_type,
-        "type": kind,
-        "source_id": source,
-        "target_id": target,
-        "ability_id": ability,
-        "source_friendly": source in friendly,
-        "target_friendly": target in friendly,
-        **more,
-    }
-
-
-def begin(t: int, ability: int = BOLT, caster: int = BOSS, instance: int | None = None) -> dict:
-    return _row(t, "Casts", "begincast", caster, ENVIRONMENT, ability, source_instance=instance)
-
-
-def finish(
-    t: int,
-    ability: int = BOLT,
-    caster: int = BOSS,
-    target: int | None = ENVIRONMENT,
-    instance: int | None = None,
-    **more,
-) -> dict:
-    return _row(t, "Casts", "cast", caster, target, ability, source_instance=instance, **more)
-
-
-def kick(t: int, stopped: int = BOLT, target: int = BOSS, by: int = ALICE, instance: int | None = None) -> dict:
-    return _row(t, "Interrupts", "interrupt", by, target, KICK, extra_ability_id=stopped, target_instance=instance)
-
-
-def death(t: int, target: int = BOSS, instance: int | None = None) -> dict:
-    return _row(t, "Threat", "death", None, target, None, target_instance=instance)
-
-
-def hit(t: int, player: int, ability: int = BOLT_DAMAGE, caster: int = BOSS, instance: int | None = None) -> dict:
-    return _row(t, "DamageTaken", "damage", caster, player, ability, amount=1, source_instance=instance)
-
-
-def scene(
-    *rows: dict,
-    positions: list[tuple] | None = None,
-    enc: EncounterFile | None = None,
-    truncated: list[str] | None = None,
-) -> PullScene:
-    blank = dict.fromkeys(EVENT_SCHEMA)
-    events = pl.DataFrame(
-        [{**blank, "seq": i, **r} for i, r in enumerate(sorted(rows, key=lambda r: r["t_ms"]))], schema=EVENT_SCHEMA
-    )
-    placed = [(0, BOSS, None, 0, 0, 7), (0, ADD, 1, 0, 0, 7)] if positions is None else positions
-    table = pl.DataFrame([dict(zip(POSITION_SCHEMA, p, strict=True)) for p in placed], schema=POSITION_SCHEMA)
-    return build_scene(SceneSource.of(PULL, events, table, ACTORS, ABILITIES, enc, truncated or []))
+from khadbot.encounter.scene import PullScene
+from khadbot.encounter.scene.casts import HIT_AFTER_MS, SceneCast
 
 
 def only(result: PullScene) -> SceneCast:
@@ -295,26 +207,11 @@ def test_hits_are_the_casters_own_of_that_spell_within_the_window():
     assert only(scene(*rows, hit(3_010, BOB, caster=ADD))).hit == [ALICE]
 
 
-def _file(*ability_ids: int) -> EncounterFile:
-    every = {"difficulties": ["heroic"]}
-    slam = {"id": "slam", "name": "Slam", "ability_ids": list(ability_ids), "kind": "unavoidable", **every}
-    return EncounterFile.model_validate(
-        {
-            "encounter_id": 1,
-            "name": "Made up",
-            "zone": {"id": 1, "name": "Nowhere"},
-            "file_version": 1,
-            "phases": [{"id": "p1", "name": "One", "start": {"trigger": "pull"}, **every}],
-            "mechanics": [slam],
-        }
-    )
-
-
 def test_a_mechanic_joins_a_cast_to_damage_under_another_name():
     rows = [begin(1_000, SLAM), finish(3_000, SLAM), hit(3_010, ALICE, SLAM_DAMAGE)]
     alone = only(scene(*rows))
     assert (alone.mechanic_id, alone.hit) == (None, [])
-    joined = only(scene(*rows, enc=_file(SLAM, SLAM_DAMAGE)))
+    joined = only(scene(*rows, enc=encounter(mechanic("slam", [SLAM, SLAM_DAMAGE]))))
     assert (joined.mechanic_id, joined.hit) == ("slam", [ALICE])
 
 
@@ -324,8 +221,36 @@ def test_a_mechanic_joins_a_cast_to_damage_under_another_name():
 
 
 def test_rows_cut_short_are_a_gap_and_none_are_not():
-    assert scene().gaps == [] and scene().casts == []
-    [gap] = scene(begin(1_000), truncated=["Casts-Enemies"]).gaps
-    assert (gap.section, gap.reason, gap.partial) == ("casts", "truncated", True)
-    assert scene(truncated=["Interrupts"]).gaps[0].partial is False
-    assert scene(begin(1_000), truncated=["Healing"]).gaps == []  # nothing the casts read
+    def gaps(*rows: dict, truncated: list[str] | None = None) -> list[tuple[str, bool]]:
+        found = scene(*rows, truncated=truncated).gaps
+        return [(g.reason, g.partial) for g in found if g.section == "casts"]
+
+    assert gaps() == [] and scene().casts == []
+    assert gaps(begin(1_000), truncated=["Casts-Enemies"]) == [("truncated", True)]
+    assert gaps(truncated=["Interrupts"]) == [("truncated", False)]
+    assert gaps(begin(1_000), truncated=["Healing"]) == []  # nothing the casts read
+
+
+# ---------------------------------------------------------------------------
+# Must-kick
+# ---------------------------------------------------------------------------
+
+_KICK_IT = {"rule": "not_interrupted"}
+_WHY = "Interrupt it."
+
+
+def test_a_cast_is_must_kick_when_a_rule_says_it_must_be_interrupted():
+    rows = [begin(1_000), finish(3_000), begin(5_000, SLAM), finish(6_000, SLAM)]
+    enc = encounter(mechanic("bolt", [BOLT], failure=_KICK_IT, description=_WHY), mechanic("slam", [SLAM]))
+    assert [c.must_kick for c in scene(*rows, enc=enc).casts] == [True, False]
+    assert [c.must_kick for c in scene(*rows).casts] == [False, False]
+
+
+def test_a_rule_limited_to_phases_asks_for_a_kick_only_in_them():
+    phases = [
+        {"id": "p1", "name": "One", "start": {"trigger": "pull"}},
+        {"id": "p2", "name": "Two", "start": {"trigger": "time", "t_ms": 10_000}},
+    ]
+    enc = encounter(mechanic("bolt", [BOLT], failure={**_KICK_IT, "phases": ["p2"]}, description=_WHY), phases=phases)
+    rows = [begin(1_000), finish(3_000), begin(20_000), finish(22_000)]
+    assert [c.must_kick for c in scene(*rows, enc=enc).casts] == [False, True]

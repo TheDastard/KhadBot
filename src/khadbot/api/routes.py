@@ -205,10 +205,12 @@ def get_positions(code: str, fight: int, ctx: Ctx, request: Request) -> Response
 def get_scene(code: str, fight: int, ctx: Ctx, request: Request) -> Response:
     """
     What the replay draws beside the pull's positions: each enemy cast with its caster, how it ended, who it was aimed
-    at and who it hit; each cast that moves a unit; each dispel on a player; raid and ally utility; and crowd control
-    on players turned against the raid. Units carry the positions' actor ID and instance. `gaps` names the sections
-    whose rows are missing, so an empty section means there were none. Gzipped when accepted; the ETag changes with the
-    stored events and positions, the encounter file, the spell lists and how the scene is worked out.
+    at and who it hit; each cast that moves a unit; each dispel on a player; raid and ally utility; crowd control on
+    players turned against the raid; interrupts and must-kick casts; who each boss was attacking; enemy buffs; debuffs
+    that left something behind, stacks near a limit and those that burst; and the encounter file's replay facts. Units
+    carry the positions' actor ID and instance. `gaps` names the sections whose rows are missing, so an empty section
+    not listed there had none. Gzipped when accepted; the ETag changes with the stored events and positions, what was
+    fetched, the encounter file, the spell lists and how the scene is worked out.
     """
     return scene_response(ctx, request, code, fight)
 

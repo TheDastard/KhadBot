@@ -8329,6 +8329,14 @@
             "title": "Dispels",
             "type": "array"
           },
+          "drops": {
+            "description": "Debuffs that ended and left something behind, by player, then time",
+            "items": {
+              "$ref": "#/components/schemas/SceneDrop"
+            },
+            "title": "Drops",
+            "type": "array"
+          },
           "gaps": {
             "description": "Sections with rows missing; an empty section not listed here had none",
             "items": {
@@ -8345,6 +8353,34 @@
             "title": "Grips",
             "type": "array"
           },
+          "holds": {
+            "description": "Who each boss was attacking, in start order",
+            "items": {
+              "$ref": "#/components/schemas/SceneHold"
+            },
+            "title": "Holds",
+            "type": "array"
+          },
+          "kicks": {
+            "description": "Every interrupt of an enemy, and each must-kick cast that got through without a cast bar, in log order",
+            "items": {
+              "$ref": "#/components/schemas/SceneKick"
+            },
+            "title": "Kicks",
+            "type": "array"
+          },
+          "lethal": {
+            "description": "Each stack count a player held near a debuff's limit, by player, then time. `outcome` says whether the limit kills or bursts",
+            "items": {
+              "$ref": "#/components/schemas/SceneLethal"
+            },
+            "title": "Lethal",
+            "type": "array"
+          },
+          "mechanics": {
+            "$ref": "#/components/schemas/ReplayView",
+            "description": "What the encounter file says the replay draws; empty without one"
+          },
           "merges": {
             "description": "Each wave of a debuff two players clear by meeting with counts that add up to a set total",
             "items": {
@@ -8357,12 +8393,28 @@
             "title": "Pull Key",
             "type": "string"
           },
+          "shields": {
+            "description": "Enemy buffs the replay shows, such as shields and enrages",
+            "items": {
+              "$ref": "#/components/schemas/SceneShield"
+            },
+            "title": "Shields",
+            "type": "array"
+          },
           "soaks": {
             "description": "Each occurrence of a mechanic players soak, in log order",
             "items": {
               "$ref": "#/components/schemas/SceneSoak"
             },
             "title": "Soaks",
+            "type": "array"
+          },
+          "stack_bursts": {
+            "description": "Each time a debuff's stacks reached a limit that bursts, in log order. It hits that player alone",
+            "items": {
+              "$ref": "#/components/schemas/SceneStackBurst"
+            },
+            "title": "Stack Bursts",
             "type": "array"
           },
           "unplaced_units": {
@@ -8401,7 +8453,14 @@
           "control",
           "soaks",
           "merges",
-          "vulnerable"
+          "vulnerable",
+          "kicks",
+          "drops",
+          "holds",
+          "shields",
+          "lethal",
+          "stack_bursts",
+          "mechanics"
         ],
         "title": "PullScene",
         "type": "object"
@@ -9258,6 +9317,475 @@
         "title": "ReadyRaidCooldown",
         "type": "object"
       },
+      "ReplayCone": {
+        "additionalProperties": false,
+        "description": "A frontal's cone: its full angle and how far it reaches.",
+        "properties": {
+          "angle_deg": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 360.0,
+            "title": "Angle Deg",
+            "type": "number"
+          },
+          "range_yd": {
+            "exclusiveMinimum": 0.0,
+            "title": "Range Yd",
+            "type": "number"
+          },
+          "source": {
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "verified": {
+            "default": false,
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "angle_deg",
+          "range_yd"
+        ],
+        "title": "ReplayCone",
+        "type": "object"
+      },
+      "ReplayOutcome": {
+        "additionalProperties": false,
+        "description": "What a debuff leads to. ``when`` says what sets it off: running out, being dispelled, or either. ``label`` names it\nwhile the debuff runs (\"Drops cyst\"); ``mark`` names what a ``drop`` leaves on the floor (\"Cyst\").",
+        "properties": {
+          "effect": {
+            "enum": [
+              "drop",
+              "spread",
+              "stack",
+              "explode",
+              "scream",
+              "wave",
+              "launch",
+              "control"
+            ],
+            "title": "Effect",
+            "type": "string"
+          },
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark"
+          },
+          "when": {
+            "items": {
+              "enum": [
+                "expiry",
+                "dispel"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "When",
+            "type": "array"
+          }
+        },
+        "required": [
+          "effect",
+          "when",
+          "label"
+        ],
+        "title": "ReplayOutcome",
+        "type": "object"
+      },
+      "ReplayRadius": {
+        "additionalProperties": false,
+        "description": "The circle around the player carrying a debuff.",
+        "properties": {
+          "source": {
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "verified": {
+            "default": false,
+            "title": "Verified",
+            "type": "boolean"
+          },
+          "yd": {
+            "exclusiveMinimum": 0.0,
+            "title": "Yd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "source",
+          "yd"
+        ],
+        "title": "ReplayRadius",
+        "type": "object"
+      },
+      "ReplayStackLimit": {
+        "additionalProperties": false,
+        "description": "The stack count a player can't hold, and what comes instead: the application that would make it this many ``kills``\nthe player, or ``bursts``, which takes the stacks and hits the player with ``burst_id``, an ability of any mechanic.",
+        "properties": {
+          "burst_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The burst's damage, with `bursts` only",
+            "title": "Burst Id"
+          },
+          "outcome": {
+            "enum": [
+              "kills",
+              "bursts"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "source": {
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "stacks": {
+            "minimum": 1.0,
+            "title": "Stacks",
+            "type": "integer"
+          },
+          "verified": {
+            "default": false,
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "stacks",
+          "outcome"
+        ],
+        "title": "ReplayStackLimit",
+        "type": "object"
+      },
+      "ReplayView": {
+        "additionalProperties": false,
+        "description": "What the replay draws from one difficulty's encounter file: ``debuffs`` by aura ability ID, ``soaks`` by each of a\nsoak's ability IDs, ``frontals`` by cast ability ID and ``enemy_buffs`` by aura ability ID.",
+        "properties": {
+          "debuffs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReplayViewDebuff"
+            },
+            "default": {},
+            "title": "Debuffs",
+            "type": "object"
+          },
+          "enemy_buffs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReplayViewEnemyBuff"
+            },
+            "default": {},
+            "title": "Enemy Buffs",
+            "type": "object"
+          },
+          "frontals": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReplayViewFrontal"
+            },
+            "default": {},
+            "title": "Frontals",
+            "type": "object"
+          },
+          "soaks": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReplayViewSoak"
+            },
+            "default": {},
+            "title": "Soaks",
+            "type": "object"
+          }
+        },
+        "required": [
+          "debuffs",
+          "soaks",
+          "frontals",
+          "enemy_buffs"
+        ],
+        "title": "ReplayView",
+        "type": "object"
+      },
+      "ReplayViewDebuff": {
+        "additionalProperties": false,
+        "description": "One authored debuff on one difficulty.",
+        "properties": {
+          "dispellable": {
+            "title": "Dispellable",
+            "type": "boolean"
+          },
+          "lasts_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The normal length; null with `no_fixed_length` false: not authored",
+            "title": "Lasts Ms"
+          },
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "no_fixed_length": {
+            "description": "The debuff runs until something ends it",
+            "title": "No Fixed Length",
+            "type": "boolean"
+          },
+          "radius": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplayRadius"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stack_limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplayStackLimit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tank_stacks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplayViewTankStacks"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "then": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplayOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "mechanic_id",
+          "name",
+          "dispellable",
+          "lasts_ms",
+          "no_fixed_length",
+          "then",
+          "radius",
+          "stack_limit",
+          "tank_stacks"
+        ],
+        "title": "ReplayViewDebuff",
+        "type": "object"
+      },
+      "ReplayViewEnemyBuff": {
+        "additionalProperties": false,
+        "description": "A buff on an enemy the replay shows: every ``enemy_aura_applied`` mechanic's (``judged``) and every one listed under\n``enemy_buffs``, which alone gives a ``kind`` and ``label``.",
+        "properties": {
+          "judged": {
+            "description": "The mechanic's rule counts the buff as a failure",
+            "title": "Judged",
+            "type": "boolean"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "shield",
+                  "enrage",
+                  "immunity"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mechanic_id",
+          "name",
+          "judged",
+          "kind",
+          "label"
+        ],
+        "title": "ReplayViewEnemyBuff",
+        "type": "object"
+      },
+      "ReplayViewFrontal": {
+        "additionalProperties": false,
+        "description": "One frontal, with who belongs in it (None when the mechanic's failure rule doesn't say).",
+        "properties": {
+          "cone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplayCone"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meant_for": {
+            "anyOf": [
+              {
+                "enum": [
+                  "target",
+                  "soakers"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who belongs in it; null when no failure rule says",
+            "title": "Meant For"
+          },
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mechanic_id",
+          "name",
+          "cone",
+          "meant_for"
+        ],
+        "title": "ReplayViewFrontal",
+        "type": "object"
+      },
+      "ReplayViewSoak": {
+        "additionalProperties": false,
+        "description": "A soak's head count, from its ``soak_count_lt`` rule; ``phases`` limits it as it limits the rule.",
+        "properties": {
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needed": {
+            "title": "Needed",
+            "type": "integer"
+          },
+          "phases": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phases"
+          }
+        },
+        "required": [
+          "mechanic_id",
+          "name",
+          "needed",
+          "phases"
+        ],
+        "title": "ReplayViewSoak",
+        "type": "object"
+      },
+      "ReplayViewTankStacks": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most stacks that are fine; null when no rule holds a limit",
+            "title": "Limit"
+          }
+        },
+        "required": [
+          "label",
+          "limit"
+        ],
+        "title": "ReplayViewTankStacks",
+        "type": "object"
+      },
       "ReportAbilities": {
         "description": "The abilities of a report's cached metadata, by game ID.",
         "properties": {
@@ -9818,6 +10346,11 @@
             "description": "The encounter file's mechanic that lists the ability",
             "title": "Mechanic Id"
           },
+          "must_kick": {
+            "description": "The encounter file counts it as a failure when nothing interrupts it (`not_interrupted`)",
+            "title": "Must Kick",
+            "type": "boolean"
+          },
           "start_ms": {
             "description": "ms from fight start",
             "title": "Start Ms",
@@ -9840,6 +10373,7 @@
           "caster",
           "ability_id",
           "mechanic_id",
+          "must_kick",
           "start_ms",
           "end_ms",
           "ended",
@@ -9971,6 +10505,66 @@
         "title": "SceneDispel",
         "type": "object"
       },
+      "SceneDrop": {
+        "description": "One debuff that ended and left something behind.",
+        "properties": {
+          "ability_id": {
+            "description": "The debuff; its `drop` is in `mechanics.debuffs`",
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the carrier stood; null when the log placed them too long before"
+          },
+          "by": {
+            "description": "What ended it: `expiry` is any removal no dispel explains",
+            "enum": [
+              "expiry",
+              "dispel"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the debuff's removal",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "player_id": {
+            "description": "Actor ID of the player who carried it",
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms",
+          "player_id",
+          "ability_id",
+          "mechanic_id",
+          "by",
+          "at"
+        ],
+        "title": "SceneDrop",
+        "type": "object"
+      },
       "SceneGap": {
         "description": "A section whose rows the stored pull lacks. An empty section without a gap means there were none.",
         "properties": {
@@ -9980,8 +10574,11 @@
             "type": "boolean"
           },
           "reason": {
-            "const": "truncated",
-            "description": "`truncated`: loading stopped before the end of the log's rows, so later ones are missing",
+            "description": "`truncated`: loading stopped before the end of the log's rows, so later ones are missing. `not_recorded`: the pull was loaded without the rows the section is built from",
+            "enum": [
+              "truncated",
+              "not_recorded"
+            ],
             "title": "Reason",
             "type": "string"
           },
@@ -9995,7 +10592,13 @@
               "control",
               "soaks",
               "merges",
-              "vulnerable"
+              "vulnerable",
+              "kicks",
+              "drops",
+              "holds",
+              "shields",
+              "lethal",
+              "stack_bursts"
             ],
             "title": "Section",
             "type": "string"
@@ -10088,6 +10691,186 @@
           "distance_yd"
         ],
         "title": "SceneGrip",
+        "type": "object"
+      },
+      "SceneHold": {
+        "description": "One span of a boss attacking one player.",
+        "properties": {
+          "boss": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "end_ms": {
+            "description": "ms from fight start",
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the swing or taunt that began it",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "player_id": {
+            "description": "Actor ID of the player the boss was attacking",
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "start_ms": {
+            "description": "ms from fight start",
+            "title": "Start Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "boss",
+          "player_id",
+          "start_ms",
+          "end_ms"
+        ],
+        "title": "SceneHold",
+        "type": "object"
+      },
+      "SceneKick": {
+        "description": "One interrupt of an enemy, or a must-kick cast without a cast bar that got through.",
+        "properties": {
+          "ability_id": {
+            "description": "The enemy ability that was interrupted, or that got through",
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "caster": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the interrupt's row, or of the cast's when it got through",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "kick_ability_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The interrupting spell; null when it got through",
+            "title": "Kick Ability Id"
+          },
+          "must_kick": {
+            "description": "The encounter file counts the ability as a failure when it isn't interrupted",
+            "title": "Must Kick",
+            "type": "boolean"
+          },
+          "outcome": {
+            "enum": [
+              "kicked",
+              "got_through"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The player who interrupted, a pet's owner for a pet; null if unknown or nobody did",
+            "title": "Player Id"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms",
+          "caster",
+          "ability_id",
+          "outcome",
+          "player_id",
+          "kick_ability_id",
+          "must_kick"
+        ],
+        "title": "SceneKick",
+        "type": "object"
+      },
+      "SceneLethal": {
+        "description": "One stack count near the debuff's limit, for as long as a player held it.",
+        "properties": {
+          "ability_id": {
+            "description": "The debuff",
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "end_ms": {
+            "description": "ms from fight start; equal to `start_ms` when it was gone at once",
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the row that set the count",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "limit": {
+            "description": "The count a player can't hold: the stack that would make it brings the outcome",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "What that stack does. `kills` the player; `bursts`: it takes the stacks and hits the player, who can live, so it isn't lethal",
+            "enum": [
+              "kills",
+              "bursts"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "player_id": {
+            "description": "Actor ID of the player",
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "stacks": {
+            "title": "Stacks",
+            "type": "integer"
+          },
+          "start_ms": {
+            "description": "ms from fight start",
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "verified": {
+            "description": "A person has checked the limit",
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "event_ref",
+          "player_id",
+          "ability_id",
+          "mechanic_id",
+          "stacks",
+          "limit",
+          "outcome",
+          "verified",
+          "start_ms",
+          "end_ms"
+        ],
+        "title": "SceneLethal",
         "type": "object"
       },
       "SceneMerge": {
@@ -10209,6 +10992,55 @@
         "title": "SceneMergeSet",
         "type": "object"
       },
+      "SceneShield": {
+        "description": "One buff on one enemy, from its apply to its removal.",
+        "properties": {
+          "ability_id": {
+            "description": "The buff; its kind and label are in `mechanics.enemy_buffs`",
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ms from fight start; null when it was never removed",
+            "title": "End Ms"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the apply; of the removal for a buff already up at the pull",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "start_ms": {
+            "description": "ms from fight start; 0 when it was already up at the pull",
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit"
+          }
+        },
+        "required": [
+          "event_ref",
+          "unit",
+          "ability_id",
+          "mechanic_id",
+          "start_ms",
+          "end_ms"
+        ],
+        "title": "SceneShield",
+        "type": "object"
+      },
       "SceneSoak": {
         "description": "One occurrence of a mechanic players soak.",
         "properties": {
@@ -10293,6 +11125,69 @@
           "missed"
         ],
         "title": "SceneSoak",
+        "type": "object"
+      },
+      "SceneStackBurst": {
+        "description": "One player's stacks bursting.",
+        "properties": {
+          "ability_id": {
+            "description": "The burst's damage",
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "damage": {
+            "description": "Damage of the hit, with what shields absorbed; what went past the player's health isn't in it",
+            "title": "Damage",
+            "type": "integer"
+          },
+          "debuff_id": {
+            "description": "The debuff whose stacks burst",
+            "title": "Debuff Id",
+            "type": "integer"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the hit",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "killed": {
+            "description": "The log credits the player's death to it",
+            "title": "Killed",
+            "type": "boolean"
+          },
+          "mechanic_id": {
+            "description": "The debuff's mechanic",
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "player_id": {
+            "description": "Actor ID of the player who burst, the only one it hit",
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "stacks": {
+            "description": "The stacks held as it burst",
+            "title": "Stacks",
+            "type": "integer"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms",
+          "player_id",
+          "ability_id",
+          "debuff_id",
+          "mechanic_id",
+          "stacks",
+          "damage",
+          "killed"
+        ],
+        "title": "SceneStackBurst",
         "type": "object"
       },
       "SceneUtility": {
@@ -15113,7 +16008,7 @@
     },
     "/v1/reports/{code}/pulls/{fight}/scene": {
       "get": {
-        "description": "What the replay draws beside the pull's positions: each enemy cast with its caster, how it ended, who it was aimed\nat and who it hit; each cast that moves a unit; each dispel on a player; raid and ally utility; and crowd control\non players turned against the raid. Units carry the positions' actor ID and instance. `gaps` names the sections\nwhose rows are missing, so an empty section means there were none. Gzipped when accepted; the ETag changes with the\nstored events and positions, the encounter file, the spell lists and how the scene is worked out.",
+        "description": "What the replay draws beside the pull's positions: each enemy cast with its caster, how it ended, who it was aimed\nat and who it hit; each cast that moves a unit; each dispel on a player; raid and ally utility; crowd control on\nplayers turned against the raid; interrupts and must-kick casts; who each boss was attacking; enemy buffs; debuffs\nthat left something behind, stacks near a limit and those that burst; and the encounter file's replay facts. Units\ncarry the positions' actor ID and instance. `gaps` names the sections whose rows are missing, so an empty section\nnot listed there had none. Gzipped when accepted; the ETag changes with the stored events and positions, what was\nfetched, the encounter file, the spell lists and how the scene is worked out.",
         "operationId": "get_scene_v1_reports__code__pulls__fight__scene_get",
         "parameters": [
           {

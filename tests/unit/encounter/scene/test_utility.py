@@ -377,7 +377,8 @@ def test_crowd_control_one_player_puts_on_another():
 
 def test_cut_short_rows_are_gaps():
     body = scene(dispel(1_000, MAGE), truncated=["Casts", "Dispels", "Debuffs"])
-    assert {(g.section, g.partial) for g in body.gaps} == {
+    own = {"grips", "utility", "dispels", "control"}
+    assert {(g.section, g.partial) for g in body.gaps if g.section in own} == {
         ("grips", False),
         ("utility", False),
         ("dispels", True),

@@ -860,10 +860,12 @@ export interface paths {
         /**
          * Get Scene
          * @description What the replay draws beside the pull's positions: each enemy cast with its caster, how it ended, who it was aimed
-         *     at and who it hit; each cast that moves a unit; each dispel on a player; raid and ally utility; and crowd control
-         *     on players turned against the raid. Units carry the positions' actor ID and instance. `gaps` names the sections
-         *     whose rows are missing, so an empty section means there were none. Gzipped when accepted; the ETag changes with the
-         *     stored events and positions, the encounter file, the spell lists and how the scene is worked out.
+         *     at and who it hit; each cast that moves a unit; each dispel on a player; raid and ally utility; crowd control on
+         *     players turned against the raid; interrupts and must-kick casts; who each boss was attacking; enemy buffs; debuffs
+         *     that left something behind, stacks near a limit and those that burst; and the encounter file's replay facts. Units
+         *     carry the positions' actor ID and instance. `gaps` names the sections whose rows are missing, so an empty section
+         *     not listed there had none. Gzipped when accepted; the ETag changes with the stored events and positions, what was
+         *     fetched, the encounter file, the spell lists and how the scene is worked out.
          */
         get: operations["get_scene_v1_reports__code__pulls__fight__scene_get"];
         put?: never;
@@ -5052,6 +5054,11 @@ export interface components {
              */
             dispels: components["schemas"]["SceneDispel"][];
             /**
+             * Drops
+             * @description Debuffs that ended and left something behind, by player, then time
+             */
+            drops: components["schemas"]["SceneDrop"][];
+            /**
              * Gaps
              * @description Sections with rows missing; an empty section not listed here had none
              */
@@ -5062,6 +5069,23 @@ export interface components {
              */
             grips: components["schemas"]["SceneGrip"][];
             /**
+             * Holds
+             * @description Who each boss was attacking, in start order
+             */
+            holds: components["schemas"]["SceneHold"][];
+            /**
+             * Kicks
+             * @description Every interrupt of an enemy, and each must-kick cast that got through without a cast bar, in log order
+             */
+            kicks: components["schemas"]["SceneKick"][];
+            /**
+             * Lethal
+             * @description Each stack count a player held near a debuff's limit, by player, then time. `outcome` says whether the limit kills or bursts
+             */
+            lethal: components["schemas"]["SceneLethal"][];
+            /** @description What the encounter file says the replay draws; empty without one */
+            mechanics: components["schemas"]["ReplayView"];
+            /**
              * Merges
              * @description Each wave of a debuff two players clear by meeting with counts that add up to a set total
              */
@@ -5069,10 +5093,20 @@ export interface components {
             /** Pull Key */
             pull_key: string;
             /**
+             * Shields
+             * @description Enemy buffs the replay shows, such as shields and enrages
+             */
+            shields: components["schemas"]["SceneShield"][];
+            /**
              * Soaks
              * @description Each occurrence of a mechanic players soak, in log order
              */
             soaks: components["schemas"]["SceneSoak"][];
+            /**
+             * Stack Bursts
+             * @description Each time a debuff's stacks reached a limit that bursts, in log order. It hits that player alone
+             */
+            stack_bursts: components["schemas"]["SceneStackBurst"][];
             /**
              * Unplaced Units
              * @description The NPCs below that the log never places, so the positions don't list them
@@ -5495,6 +5529,203 @@ export interface components {
             spell_id: number;
         };
         /**
+         * ReplayCone
+         * @description A frontal's cone: its full angle and how far it reaches.
+         */
+        ReplayCone: {
+            /** Angle Deg */
+            angle_deg: number;
+            /** Range Yd */
+            range_yd: number;
+            /** Source */
+            source: string;
+            /**
+             * Verified
+             * @default false
+             */
+            verified: boolean;
+        };
+        /**
+         * ReplayOutcome
+         * @description What a debuff leads to. ``when`` says what sets it off: running out, being dispelled, or either. ``label`` names it
+         *     while the debuff runs ("Drops cyst"); ``mark`` names what a ``drop`` leaves on the floor ("Cyst").
+         */
+        ReplayOutcome: {
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "drop" | "spread" | "stack" | "explode" | "scream" | "wave" | "launch" | "control";
+            /** Label */
+            label: string;
+            /** Mark */
+            mark?: string | null;
+            /** When */
+            when: ("expiry" | "dispel")[];
+        };
+        /**
+         * ReplayRadius
+         * @description The circle around the player carrying a debuff.
+         */
+        ReplayRadius: {
+            /** Source */
+            source: string;
+            /**
+             * Verified
+             * @default false
+             */
+            verified: boolean;
+            /** Yd */
+            yd: number;
+        };
+        /**
+         * ReplayStackLimit
+         * @description The stack count a player can't hold, and what comes instead: the application that would make it this many ``kills``
+         *     the player, or ``bursts``, which takes the stacks and hits the player with ``burst_id``, an ability of any mechanic.
+         */
+        ReplayStackLimit: {
+            /**
+             * Burst Id
+             * @description The burst's damage, with `bursts` only
+             */
+            burst_id?: number | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "kills" | "bursts";
+            /** Source */
+            source: string;
+            /** Stacks */
+            stacks: number;
+            /**
+             * Verified
+             * @default false
+             */
+            verified: boolean;
+        };
+        /**
+         * ReplayView
+         * @description What the replay draws from one difficulty's encounter file: ``debuffs`` by aura ability ID, ``soaks`` by each of a
+         *     soak's ability IDs, ``frontals`` by cast ability ID and ``enemy_buffs`` by aura ability ID.
+         */
+        ReplayView: {
+            /**
+             * Debuffs
+             * @default {}
+             */
+            debuffs: {
+                [key: string]: components["schemas"]["ReplayViewDebuff"];
+            };
+            /**
+             * Enemy Buffs
+             * @default {}
+             */
+            enemy_buffs: {
+                [key: string]: components["schemas"]["ReplayViewEnemyBuff"];
+            };
+            /**
+             * Frontals
+             * @default {}
+             */
+            frontals: {
+                [key: string]: components["schemas"]["ReplayViewFrontal"];
+            };
+            /**
+             * Soaks
+             * @default {}
+             */
+            soaks: {
+                [key: string]: components["schemas"]["ReplayViewSoak"];
+            };
+        };
+        /**
+         * ReplayViewDebuff
+         * @description One authored debuff on one difficulty.
+         */
+        ReplayViewDebuff: {
+            /** Dispellable */
+            dispellable: boolean;
+            /**
+             * Lasts Ms
+             * @description The normal length; null with `no_fixed_length` false: not authored
+             */
+            lasts_ms: number | null;
+            /** Mechanic Id */
+            mechanic_id: string;
+            /** Name */
+            name: string;
+            /**
+             * No Fixed Length
+             * @description The debuff runs until something ends it
+             */
+            no_fixed_length: boolean;
+            radius: components["schemas"]["ReplayRadius"] | null;
+            stack_limit: components["schemas"]["ReplayStackLimit"] | null;
+            tank_stacks: components["schemas"]["ReplayViewTankStacks"] | null;
+            then: components["schemas"]["ReplayOutcome"] | null;
+        };
+        /**
+         * ReplayViewEnemyBuff
+         * @description A buff on an enemy the replay shows: every ``enemy_aura_applied`` mechanic's (``judged``) and every one listed under
+         *     ``enemy_buffs``, which alone gives a ``kind`` and ``label``.
+         */
+        ReplayViewEnemyBuff: {
+            /**
+             * Judged
+             * @description The mechanic's rule counts the buff as a failure
+             */
+            judged: boolean;
+            /** Kind */
+            kind: ("shield" | "enrage" | "immunity") | null;
+            /** Label */
+            label: string | null;
+            /** Mechanic Id */
+            mechanic_id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ReplayViewFrontal
+         * @description One frontal, with who belongs in it (None when the mechanic's failure rule doesn't say).
+         */
+        ReplayViewFrontal: {
+            cone: components["schemas"]["ReplayCone"] | null;
+            /**
+             * Meant For
+             * @description Who belongs in it; null when no failure rule says
+             */
+            meant_for: ("target" | "soakers") | null;
+            /** Mechanic Id */
+            mechanic_id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ReplayViewSoak
+         * @description A soak's head count, from its ``soak_count_lt`` rule; ``phases`` limits it as it limits the rule.
+         */
+        ReplayViewSoak: {
+            /** Mechanic Id */
+            mechanic_id: string;
+            /** Name */
+            name: string;
+            /** Needed */
+            needed: number;
+            /** Phases */
+            phases: string[] | null;
+        };
+        /** ReplayViewTankStacks */
+        ReplayViewTankStacks: {
+            /** Label */
+            label: string;
+            /**
+             * Limit
+             * @description The most stacks that are fine; null when no rule holds a limit
+             */
+            limit: number | null;
+        };
+        /**
          * ReportAbilities
          * @description The abilities of a report's cached metadata, by game ID.
          */
@@ -5749,6 +5980,11 @@ export interface components {
              */
             mechanic_id: string | null;
             /**
+             * Must Kick
+             * @description The encounter file counts it as a failure when nothing interrupts it (`not_interrupted`)
+             */
+            must_kick: boolean;
+            /**
              * Start Ms
              * @description ms from fight start
              */
@@ -5834,6 +6070,42 @@ export interface components {
             t_ms: number;
         };
         /**
+         * SceneDrop
+         * @description One debuff that ended and left something behind.
+         */
+        SceneDrop: {
+            /**
+             * Ability Id
+             * @description The debuff; its `drop` is in `mechanics.debuffs`
+             */
+            ability_id: number;
+            /** @description Where the carrier stood; null when the log placed them too long before */
+            at: components["schemas"]["Spot"] | null;
+            /**
+             * By
+             * @description What ended it: `expiry` is any removal no dispel explains
+             * @enum {string}
+             */
+            by: "expiry" | "dispel";
+            /**
+             * Event Ref
+             * @description Evidence ref of the debuff's removal
+             */
+            event_ref: string;
+            /** Mechanic Id */
+            mechanic_id: string;
+            /**
+             * Player Id
+             * @description Actor ID of the player who carried it
+             */
+            player_id: number;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+        };
+        /**
          * SceneGap
          * @description A section whose rows the stored pull lacks. An empty section without a gap means there were none.
          */
@@ -5845,16 +6117,16 @@ export interface components {
             partial: boolean;
             /**
              * Reason
-             * @description `truncated`: loading stopped before the end of the log's rows, so later ones are missing
-             * @constant
+             * @description `truncated`: loading stopped before the end of the log's rows, so later ones are missing. `not_recorded`: the pull was loaded without the rows the section is built from
+             * @enum {string}
              */
-            reason: "truncated";
+            reason: "truncated" | "not_recorded";
             /**
              * Section
              * @description The section's field name
              * @enum {string}
              */
-            section: "casts" | "grips" | "dispels" | "utility" | "control" | "soaks" | "merges" | "vulnerable";
+            section: "casts" | "grips" | "dispels" | "utility" | "control" | "soaks" | "merges" | "vulnerable" | "kicks" | "drops" | "holds" | "shields" | "lethal" | "stack_bursts";
         };
         /**
          * SceneGrip
@@ -5889,6 +6161,126 @@ export interface components {
             target: components["schemas"]["Unit"] | null;
             /** @description Where the moved player landed, or the place a spell that pulls others pulls to. Null when not known: a landing is given only when the positions show the flight, and never for an NPC */
             to_spot: components["schemas"]["Spot"] | null;
+        };
+        /**
+         * SceneHold
+         * @description One span of a boss attacking one player.
+         */
+        SceneHold: {
+            boss: components["schemas"]["Unit"];
+            /**
+             * End Ms
+             * @description ms from fight start
+             */
+            end_ms: number;
+            /**
+             * Event Ref
+             * @description Evidence ref of the swing or taunt that began it
+             */
+            event_ref: string;
+            /**
+             * Player Id
+             * @description Actor ID of the player the boss was attacking
+             */
+            player_id: number;
+            /**
+             * Start Ms
+             * @description ms from fight start
+             */
+            start_ms: number;
+        };
+        /**
+         * SceneKick
+         * @description One interrupt of an enemy, or a must-kick cast without a cast bar that got through.
+         */
+        SceneKick: {
+            /**
+             * Ability Id
+             * @description The enemy ability that was interrupted, or that got through
+             */
+            ability_id: number;
+            caster: components["schemas"]["Unit"];
+            /**
+             * Event Ref
+             * @description Evidence ref of the interrupt's row, or of the cast's when it got through
+             */
+            event_ref: string;
+            /**
+             * Kick Ability Id
+             * @description The interrupting spell; null when it got through
+             */
+            kick_ability_id: number | null;
+            /**
+             * Must Kick
+             * @description The encounter file counts the ability as a failure when it isn't interrupted
+             */
+            must_kick: boolean;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "kicked" | "got_through";
+            /**
+             * Player Id
+             * @description The player who interrupted, a pet's owner for a pet; null if unknown or nobody did
+             */
+            player_id: number | null;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+        };
+        /**
+         * SceneLethal
+         * @description One stack count near the debuff's limit, for as long as a player held it.
+         */
+        SceneLethal: {
+            /**
+             * Ability Id
+             * @description The debuff
+             */
+            ability_id: number;
+            /**
+             * End Ms
+             * @description ms from fight start; equal to `start_ms` when it was gone at once
+             */
+            end_ms: number;
+            /**
+             * Event Ref
+             * @description Evidence ref of the row that set the count
+             */
+            event_ref: string;
+            /**
+             * Limit
+             * @description The count a player can't hold: the stack that would make it brings the outcome
+             */
+            limit: number;
+            /** Mechanic Id */
+            mechanic_id: string;
+            /**
+             * Outcome
+             * @description What that stack does. `kills` the player; `bursts`: it takes the stacks and hits the player, who can live, so it isn't lethal
+             * @enum {string}
+             */
+            outcome: "kills" | "bursts";
+            /**
+             * Player Id
+             * @description Actor ID of the player
+             */
+            player_id: number;
+            /** Stacks */
+            stacks: number;
+            /**
+             * Start Ms
+             * @description ms from fight start
+             */
+            start_ms: number;
+            /**
+             * Verified
+             * @description A person has checked the limit
+             */
+            verified: boolean;
         };
         /**
          * SceneMerge
@@ -5967,6 +6359,35 @@ export interface components {
             total: number;
         };
         /**
+         * SceneShield
+         * @description One buff on one enemy, from its apply to its removal.
+         */
+        SceneShield: {
+            /**
+             * Ability Id
+             * @description The buff; its kind and label are in `mechanics.enemy_buffs`
+             */
+            ability_id: number;
+            /**
+             * End Ms
+             * @description ms from fight start; null when it was never removed
+             */
+            end_ms: number | null;
+            /**
+             * Event Ref
+             * @description Evidence ref of the apply; of the removal for a buff already up at the pull
+             */
+            event_ref: string;
+            /** Mechanic Id */
+            mechanic_id: string;
+            /**
+             * Start Ms
+             * @description ms from fight start; 0 when it was already up at the pull
+             */
+            start_ms: number;
+            unit: components["schemas"]["Unit"];
+        };
+        /**
          * SceneSoak
          * @description One occurrence of a mechanic players soak.
          */
@@ -6012,6 +6433,57 @@ export interface components {
              * @description ms from fight start: the enemy's cast, else the first soak or miss
              */
             start_ms: number;
+        };
+        /**
+         * SceneStackBurst
+         * @description One player's stacks bursting.
+         */
+        SceneStackBurst: {
+            /**
+             * Ability Id
+             * @description The burst's damage
+             */
+            ability_id: number;
+            /**
+             * Damage
+             * @description Damage of the hit, with what shields absorbed; what went past the player's health isn't in it
+             */
+            damage: number;
+            /**
+             * Debuff Id
+             * @description The debuff whose stacks burst
+             */
+            debuff_id: number;
+            /**
+             * Event Ref
+             * @description Evidence ref of the hit
+             */
+            event_ref: string;
+            /**
+             * Killed
+             * @description The log credits the player's death to it
+             */
+            killed: boolean;
+            /**
+             * Mechanic Id
+             * @description The debuff's mechanic
+             */
+            mechanic_id: string;
+            /**
+             * Player Id
+             * @description Actor ID of the player who burst, the only one it hit
+             */
+            player_id: number;
+            /**
+             * Stacks
+             * @description The stacks held as it burst
+             */
+            stacks: number;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
         };
         /**
          * SceneUtility

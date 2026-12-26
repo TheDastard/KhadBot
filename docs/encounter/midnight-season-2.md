@@ -145,6 +145,19 @@ Shadow Breath 28%.
 - **Merges.** Helical Toxins, in the Entombed Sentinels' intermission, is the one merge debuff: 2,045 of them in 45 pulls.
 - **Turned players.** All but 4 of the 951 crowd controls on players in the stored pulls are on The Coiled Altar.
 
+## Stack limits
+
+### Eternal Venom's burst
+
+Over the 7 Normal pulls of The Twin Fangs, Eternal Venom burst 33 times, for 13k to 631k with
+absorbs:
+
+- Every hit was on the player whose stacks went. Where several players were hit in one moment (four at most), each was
+  bursting.
+- The game data gives the burst (1303196) one target and no radius.
+- No raid damage goes with it. The debuff's own ticks hit eight or more others within 300 ms of 26 bursts, as they do at
+  82% of random moments; nothing else did in more than 7.
+
 ## Open questions
 
 - What aims Blighted Sever and Soul Sever, and why the logged facing misses on the tank frontals.

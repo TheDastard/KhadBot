@@ -232,6 +232,8 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   stored ability table has Mana Tide Totem or Symbol of Hope, so neither is announced. A followed player's casts
   include every `cast` row, procs among them (Soul Fragment, Shadowy Apparition), which would crowd a list of recent
   casts.
+- **A debuff applied with several stacks reads as 1** until its next stack row: `applydebuff` carries no count,
+  so the replay's frames and `lethal` show too few until it changes.
 - **Replay gaps** (`apps/web/src/components/replay/`): enemy casts are drawn only for failures on cast rows, since the
   timeline carries no list of every enemy cast; the floor's image loads without CORS, so a canvas with art can't be
   read back by tests; the raid frames show encounter debuffs only (WEB-66): revisit whether a player's own auras

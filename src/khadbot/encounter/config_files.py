@@ -1112,7 +1112,7 @@ class MechanicReplay(_Strict):
 
 class ReplayViewTankStacks(_Strict):
     label: str
-    limit: int | None  # the most stacks that are fine; None when no rule holds a limit
+    limit: int | None = Field(description="The most stacks that are fine; null when no rule holds a limit")
 
 
 class ReplayViewDebuff(_Strict):
@@ -1121,8 +1121,8 @@ class ReplayViewDebuff(_Strict):
     mechanic_id: str
     name: str
     dispellable: bool
-    lasts_ms: int | None  # None with ``no_fixed_length`` false: not authored
-    no_fixed_length: bool
+    lasts_ms: int | None = Field(description="The normal length; null with `no_fixed_length` false: not authored")
+    no_fixed_length: bool = Field(description="The debuff runs until something ends it")
     then: ReplayOutcome | None
     radius: ReplayRadius | None
     stack_limit: ReplayStackLimit | None
@@ -1144,7 +1144,7 @@ class ReplayViewFrontal(_Strict):
     mechanic_id: str
     name: str
     cone: ReplayCone | None
-    meant_for: ReplayFrontalTarget | None
+    meant_for: ReplayFrontalTarget | None = Field(description="Who belongs in it; null when no failure rule says")
 
 
 class ReplayViewEnemyBuff(_Strict):
@@ -1155,7 +1155,7 @@ class ReplayViewEnemyBuff(_Strict):
 
     mechanic_id: str
     name: str
-    judged: bool  # the mechanic's rule counts it as a failure
+    judged: bool = Field(description="The mechanic's rule counts the buff as a failure")
     kind: ReplayBuffKind | None
     label: str | None
 
@@ -1165,6 +1165,9 @@ class ReplayView(_Strict):
     What the replay draws from one difficulty's encounter file: ``debuffs`` by aura ability ID, ``soaks`` by each of a
     soak's ability IDs, ``frontals`` by cast ability ID and ``enemy_buffs`` by aura ability ID.
     """
+
+    # The API serves the view: all four maps are always there, so the client's types say so.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
     debuffs: dict[int, ReplayViewDebuff] = {}
     soaks: dict[int, ReplayViewSoak] = {}

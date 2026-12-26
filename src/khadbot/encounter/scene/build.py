@@ -26,13 +26,21 @@ from collections.abc import Iterator
 
 from pydantic import BaseModel, Field
 
+from khadbot.encounter.config_files import ReplayView
 from khadbot.encounter.scene.casts import CASTS_VERSION, SceneCast, build_casts
 from khadbot.encounter.scene.control import CONTROL_VERSION, SceneControl, build_control
 from khadbot.encounter.scene.dispels import DISPELS_VERSION, SceneDispel, build_dispels
+from khadbot.encounter.scene.drops import DROPS_VERSION, SceneDrop, build_drops
 from khadbot.encounter.scene.grips import GRIPS_VERSION, SceneGrip, build_grips
+from khadbot.encounter.scene.holds import HOLDS_VERSION, SceneHold, build_holds
+from khadbot.encounter.scene.kicks import KICKS_VERSION, SceneKick, build_kicks
+from khadbot.encounter.scene.lethal import LETHAL_VERSION, SceneLethal, build_lethal
+from khadbot.encounter.scene.mechanics import MECHANICS_VERSION, build_mechanics
 from khadbot.encounter.scene.merges import MERGES_VERSION, SceneMergeSet, build_merges
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Unit, UnplacedUnit
+from khadbot.encounter.scene.shields import SHIELDS_VERSION, SceneShield, build_shields
 from khadbot.encounter.scene.soaks import SOAKS_VERSION, SceneSoak, build_soaks
+from khadbot.encounter.scene.stack_bursts import STACK_BURSTS_VERSION, SceneStackBurst, build_stack_bursts
 from khadbot.encounter.scene.utility import UTILITY_VERSION, SceneUtility, build_utility
 from khadbot.encounter.scene.vulnerable import VULNERABLE_VERSION, SceneVulnerableHit, build_vulnerable
 
@@ -45,6 +53,13 @@ _VERSIONS = {
     "soaks": SOAKS_VERSION,
     "merges": MERGES_VERSION,
     "vulnerable": VULNERABLE_VERSION,
+    "kicks": KICKS_VERSION,
+    "drops": DROPS_VERSION,
+    "holds": HOLDS_VERSION,
+    "shields": SHIELDS_VERSION,
+    "lethal": LETHAL_VERSION,
+    "stack_bursts": STACK_BURSTS_VERSION,
+    "mechanics": MECHANICS_VERSION,
 }
 
 
@@ -73,6 +88,21 @@ class PullScene(BaseModel):
     vulnerable: list[SceneVulnerableHit] = Field(
         description="Hits on a player who had a debuff that makes that hit worse, in log order"
     )
+    kicks: list[SceneKick] = Field(
+        description="Every interrupt of an enemy, and each must-kick cast that got through without a cast bar, in log "
+        "order"
+    )
+    drops: list[SceneDrop] = Field(description="Debuffs that ended and left something behind, by player, then time")
+    holds: list[SceneHold] = Field(description="Who each boss was attacking, in start order")
+    shields: list[SceneShield] = Field(description="Enemy buffs the replay shows, such as shields and enrages")
+    lethal: list[SceneLethal] = Field(
+        description="Each stack count a player held near a debuff's limit, by player, then time. `outcome` says whether "
+        "the limit kills or bursts"
+    )
+    stack_bursts: list[SceneStackBurst] = Field(
+        description="Each time a debuff's stacks reached a limit that bursts, in log order. It hits that player alone"
+    )
+    mechanics: ReplayView = Field(description="What the encounter file says the replay draws; empty without one")
 
 
 def scene_versions() -> dict[str, int]:
@@ -109,19 +139,20 @@ def build_scene(src: SceneSource) -> PullScene:
     soak_rows, soak_gaps = build_soaks(src)
     merge_rows, merge_gaps = build_merges(src)
     vulnerable_rows, vulnerable_gaps = build_vulnerable(src)
+    kick_rows, kick_gaps = build_kicks(src, cast_rows)
+    drop_rows, drop_gaps = build_drops(src)
+    hold_rows, hold_gaps = build_holds(src)
+    shield_rows, shield_gaps = build_shields(src)
+    lethal_rows, lethal_gaps = build_lethal(src)
+    stack_rows, stack_gaps = build_stack_bursts(src)
+    view, view_gaps = build_mechanics(src)
+    gaps = [*cast_gaps, *grip_gaps, *dispel_gaps, *utility_gaps, *control_gaps, *soak_gaps, *merge_gaps]
+    gaps += [*vulnerable_gaps, *kick_gaps, *drop_gaps, *hold_gaps, *shield_gaps, *lethal_gaps, *stack_gaps]
+    gaps += [*view_gaps]
     return PullScene(
         pull_key=src.pull.pull_key,
-        unplaced_units=_unplaced(src, [*cast_rows, *grip_rows, *utility_rows]),
-        gaps=[
-            *cast_gaps,
-            *grip_gaps,
-            *dispel_gaps,
-            *utility_gaps,
-            *control_gaps,
-            *soak_gaps,
-            *merge_gaps,
-            *vulnerable_gaps,
-        ],
+        unplaced_units=_unplaced(src, [*cast_rows, *grip_rows, *utility_rows, *kick_rows, *hold_rows, *shield_rows]),
+        gaps=gaps,
         casts=cast_rows,
         grips=grip_rows,
         dispels=dispel_rows,
@@ -130,4 +161,11 @@ def build_scene(src: SceneSource) -> PullScene:
         soaks=soak_rows,
         merges=merge_rows,
         vulnerable=vulnerable_rows,
+        kicks=kick_rows,
+        drops=drop_rows,
+        holds=hold_rows,
+        shields=shield_rows,
+        lethal=lethal_rows,
+        stack_bursts=stack_rows,
+        mechanics=view,
     )

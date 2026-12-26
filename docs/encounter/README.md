@@ -9,10 +9,11 @@ How encounter mode turns a WarcraftLogs report into records, a digest and verifi
 | [analysis-rules.md](analysis-rules.md) | Encounter files, hits and windows, player health, what ended a pull, death verdicts, phases and anomalies, aggro, positions, fixture goldens |
 | [replay-auras.md](replay-auras.md) | The crowd-control and movement-buff requests only the replay reads: when they are fetched, a watch's end, adding them to loaded pulls, their tables |
 | [replay-fields.md](replay-fields.md) | A mechanic's `replay` block: debuff lengths and outcomes, sizes and their sources, frontals, soaks, merges, how the replay reads them |
+| [replay-stacks.md](replay-stacks.md) | A debuff's stack limit in the replay: warning near it, whether it kills or bursts, and each burst |
 | [mechanic-lists.md](mechanic-lists.md) | Which of a pull's failures stand out, which are only counted, and what a list must keep |
 | [damage-taken.md](damage-taken.md) | What each raid cooldown met: covered windows, casts between them, big hits no window covers, damage against healing |
 | [burns-and-tanks.md](burns-and-tanks.md) | How long sets of adds lived, who held each boss, and which stacks rules swap tanks |
-| [replay-scene.md](replay-scene.md) | What the replay draws beside positions: how casts, grips, dispels, utility, crowd control, soaks, merges and hits on vulnerable players are read from the log |
+| [replay-scene.md](replay-scene.md) | What the replay draws beside positions: casts, kicks, grips, dispels, utility, crowd control, soaks, merges, hits on vulnerable players, drops, holds, shields, lethal stacks and the encounter file's facts |
 | [failure-rules.md](failure-rules.md) | Failure rules and blame: when a mechanic's row is a failure and who is charged |
 | [analyst.md](analyst.md) | What refs resolve to, query tool shapes, verify rules, step accounting, the eval harness, findings caching and synthesis |
 | [cooldown-registries.md](cooldown-registries.md) | The cooldown files and the generated cooldown builds: format, how modifiers are found, regenerating |

@@ -30,7 +30,7 @@ from khadbot.encounter.annotate import is_hit, type_is
 from khadbot.encounter.models import Ref, make_ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Unit
 
-CASTS_VERSION = 1  # part of the scene's ETag: raise it when the same rows give another answer
+CASTS_VERSION = 2  # part of the scene's ETag: raise it when the same rows give another answer
 
 LENGTH_SPREAD_MS = 500  # finishes of one spell further apart than this give no usual length
 LENGTH_SLACK_MS = 500  # how far past its usual length a cast can still be running
@@ -60,6 +60,9 @@ class SceneCast(BaseModel):
     caster: Unit
     ability_id: int
     mechanic_id: str | None = Field(description="The encounter file's mechanic that lists the ability")
+    must_kick: bool = Field(
+        description="The encounter file counts it as a failure when nothing interrupts it (`not_interrupted`)"
+    )
     start_ms: int = Field(description="ms from fight start")
     end_ms: int | None = Field(
         description="ms from fight start. For `not_logged`, the last moment it can have been casting (its usual length, "
@@ -306,6 +309,7 @@ def build_casts(src: SceneSource) -> tuple[list[SceneCast], list[SceneGap]]:
                 caster=src.unit(s.caster[0], s.row.instance),
                 ability_id=s.row.ability,
                 mechanic_id=src.mechanic_of.get(s.row.ability),
+                must_kick=src.must_kick(s.row.ability, s.row.t if end_ms is None else end_ms),
                 start_ms=s.row.t,
                 end_ms=end_ms,
                 ended=ended,

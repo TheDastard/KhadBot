@@ -7,7 +7,11 @@ request; no record, digest or review key depends on them. How to add a section i
 
 - **Units** carry the positions route's actor ID and instance. An NPC the log never places is listed in
   `unplaced_units` when an event names it. A player is often a bare actor ID (`by`, `player_id`).
-- **Missing data**: `gaps` names a section whose rows were cut short. An empty section without a gap had none.
+- **Places** (`Spot`) are world yards on a map, as the positions route gives them.
+- **Missing data**: `gaps` names a section whose rows were cut short (`truncated`) or never fetched
+  (`not_recorded`). An empty section without a gap had none.
+- **Encounter facts** come from the file as it is now (`load_replay_view`, and the `not_interrupted` rules), not from
+  the pull's records, so a change reaches pulls already loaded. What the file doesn't say, the scene doesn't show.
 
 Figures below were measured over 480 stored pulls holding 16,556 cast starts.
 
@@ -16,6 +20,9 @@ Figures below were measured over 480 stored pulls holding 16,556 cast starts.
 A cast is a `begincast` row of an NPC. Ingest fetches enemy casts only for the abilities in the encounter file, so an
 ability added to the file later is missing from pulls loaded before it, and no gap says so. A `cast` row with no start is
 an instant or a tick, and is left out.
+
+`must_kick` is true when a `not_interrupted` rule lists the ability, judged at the time the cast ended (its start when it
+has no end) if the rule is limited to `phases`.
 
 ### Endings
 
@@ -188,3 +195,58 @@ Rows of the Casts data type by that player, so never an aura (WEB-57), and not t
   fetched, so an interrupted cast reads this way.
 - `instant`: every other `cast` row, procs included, as the log records them. Rows of one ability in one millisecond
   are one cast.
+
+## Kicks
+
+`kicks` is every interrupt of an enemy, one row per `interrupt` row, so its count matches the pull's own records: 2,315
+of each. Channels and instant casts have no `begincast` and so no bar among the casts, and two players who interrupted at
+once are two rows.
+
+A must-kick ability can also be cast without a bar. A `cast` row of one that no bar finished, with no interrupt of the
+ability on that unit before its next cast of it, is a `got_through` row (6 casts). With a bar, the cast itself says it got
+through: `must_kick`, ended `finished`, no `kick` (725 casts).
+
+## Drops
+
+A debuff whose `replay.debuffs[].then` has the effect `drop` leaves a `drops` row where its carrier stood when it ended.
+`then.when` says which endings count:
+
+- A removal within 100 ms of a dispel of that debuff was dispelled, and counts with `dispel`.
+- A removal within 200 ms of the carrier's death gives none: the log can't show whether it dropped.
+- Any other removal counts with `expiry`, one before the debuff's normal length included.
+- A debuff still on when the pull ended gives none.
+
+`at` is null when the log last placed the carrier more than 1.5 s earlier.
+
+## Holds
+
+`holds` says who each boss was attacking, from the aggro spans the digest uses (`analysis/aggro.py`): a melee swing names
+its target and a taunt hands the boss over. A hold says who had the boss and nothing more, since a tank swap is normal.
+
+- Bosses are the report's `boss` actors. A span on a pet or a totem, and one with no length (a single swing before the
+  boss went quiet), is left out.
+- A boss row without an instance number is read as instance 1, so one boss has one holder at a time.
+- A span doesn't end at its holder's death: it runs to the boss's next switch, its death or 20 s of quiet.
+
+## Shields
+
+`shields` is each buff on an enemy that `mechanics.enemy_buffs` names, from its apply to its removal: the buffs of every
+`enemy_aura_applied` rule, and those listed under a mechanic's `replay.enemy_buffs`, which alone gives a `kind` (shield,
+enrage, immunity) and a label. A second apply while it is up is the same buff. One never removed has no `end_ms`; one
+removed without an apply was up at the pull and starts at 0.
+
+Enemy buffs are a request older pulls lack. A pull has them when its fetch manifest names `Buffs-Enemies` or any NPC has
+a buff row (pets' buffs come with the friendly ones and don't count): 446 pulls. The manifest is needed for a pull where
+no enemy gained a buff, the rows for one stored without a manifest. The other 34 report `not_recorded`.
+
+## Stacks near a limit and stack bursts
+
+`lethal` warns of a debuff's stack limit and `stack_bursts` has each time one that bursts was reached:
+[replay-stacks.md](replay-stacks.md).
+
+## Mechanics
+
+`mechanics` is the encounter file's replay view for the pull's difficulty, as `load_replay_view` builds it
+([replay fields](replay-fields.md)): debuffs, soaks, frontals and enemy buffs. A field added to the view is served with no
+change to the scene. It is empty when no file covers the difficulty. A block's `soak`, `merge` and `worsens` aren't in the
+view: the sections above serve what they find.

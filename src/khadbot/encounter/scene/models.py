@@ -1,28 +1,30 @@
 """
 encounter/scene/models.py
 
-What every section of a pull's scene shares: how a unit is named, how missing data is reported, and ``SceneSource``, the
-stored rows and lookups a section is built from.
+What every section of a pull's scene shares: how a unit and a place are named, how missing data is reported, and
+``SceneSource``, the stored rows and lookups a section is built from.
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
-from typing import Literal
+from collections.abc import Callable, Collection, Mapping, Sequence, Sized
+from dataclasses import dataclass, field
+from typing import Any, Literal, TypeVar
 
 import polars as pl
 from pydantic import BaseModel, ConfigDict, Field
 
 from khadbot.encounter.analysis.units import number_npcs, numbered_npcs
+from khadbot.encounter.annotate.phases import boss_ids_of, detect_phases
 from khadbot.encounter.config_files import (
     CooldownRegistry,
     EncounterFile,
     ReplayUtility,
+    ReplayView,
     load_cooldowns,
     load_replay_utility,
 )
-from khadbot.encounter.models import Actor, Pull
+from khadbot.encounter.models import Actor, PhaseSpan, Pull
 
 # ---------------------------------------------------------------------------
 # Response models
@@ -58,11 +60,25 @@ class UnplacedUnit(Unit):
 class SceneGap(BaseModel):
     """A section whose rows the stored pull lacks. An empty section without a gap means there were none."""
 
-    section: Literal["casts", "grips", "dispels", "utility", "control", "soaks", "merges", "vulnerable"] = Field(
-        description="The section's field name"
-    )
-    reason: Literal["truncated"] = Field(
-        description="`truncated`: loading stopped before the end of the log's rows, so later ones are missing"
+    section: Literal[
+        "casts",
+        "grips",
+        "dispels",
+        "utility",
+        "control",
+        "soaks",
+        "merges",
+        "vulnerable",
+        "kicks",
+        "drops",
+        "holds",
+        "shields",
+        "lethal",
+        "stack_bursts",
+    ] = Field(description="The section's field name")
+    reason: Literal["truncated", "not_recorded"] = Field(
+        description="`truncated`: loading stopped before the end of the log's rows, so later ones are missing. "
+        "`not_recorded`: the pull was loaded without the rows the section is built from"
     )
     partial: bool = Field(description="True when the section holds what was recorded; false when it holds nothing")
 
@@ -70,6 +86,9 @@ class SceneGap(BaseModel):
 # ---------------------------------------------------------------------------
 # What a section is built from
 # ---------------------------------------------------------------------------
+
+
+_Built = TypeVar("_Built")
 
 
 def _is_npc(actor: Actor) -> bool:
@@ -92,6 +111,11 @@ class SceneSource:
     positions: pl.DataFrame  # ``store.POSITION_SCHEMA``, rows on a map only, instances keyed as the positions route's
     cooldowns: tuple[CooldownRegistry, ...]  # the cooldown files the pull's records are built with
     replay_utility: ReplayUtility
+    replay: ReplayView  # what the encounter file says the replay draws; empty without one
+    kick_rules: Mapping[int, frozenset[str] | None]  # must-kick ability ID to its rule's phases; None: every phase
+    phases: tuple[PhaseSpan, ...]  # only worked out when a must-kick rule is limited to phases
+    fetched: frozenset[str]  # keys of the fetch specs the pull's manifest names; empty without a manifest
+    _shared: dict[Callable[..., Any], Any] = field(default_factory=dict, init=False, repr=False, compare=False)
 
     @classmethod
     def of(
@@ -105,6 +129,9 @@ class SceneSource:
         truncated: list[str],
         cooldowns: Sequence[CooldownRegistry] | None = None,
         replay_utility: ReplayUtility | None = None,
+        *,
+        replay: ReplayView | None = None,
+        fetched: Collection[str] = (),
     ) -> SceneSource:
         """
         ``enc`` is the pull's encounter file for its difficulty; ``positions`` is empty when none were stored.
@@ -114,6 +141,16 @@ class SceneSource:
         numbered = number_npcs(positions, numbered_npcs(positions, npcs), "actor_id", "instance")
         on_map = numbered.filter(pl.col("map_id").fill_null(0) > 0)
         live = on_map.filter(pl.col("actor_id").is_in(list(npcs)))
+        kick_rules = {
+            ability: frozenset(m.failure.phases) if m.failure.phases is not None else None
+            for m in (enc.mechanics if enc else [])
+            if m.failure is not None and m.failure.rule == "not_interrupted"
+            for ability in m.ability_ids
+        }
+        phases: list[PhaseSpan] = []
+        if enc is not None and any(limit is not None for limit in kick_rules.values()):
+            game_ids = {a.actor_id: a.game_id for a in actors}
+            phases = detect_phases(pull, events.sort("seq"), enc, boss_ids_of(actors), game_ids)
         if cooldowns is None:
             cooldowns = [load_cooldowns(c) for c in ("defensive", "offensive", "utility")]
         return cls(
@@ -128,7 +165,30 @@ class SceneSource:
             positions=on_map,
             cooldowns=tuple(cooldowns),
             replay_utility=replay_utility or load_replay_utility(),
+            replay=replay or ReplayView(),
+            kick_rules=kick_rules,
+            phases=tuple(phases),
+            fetched=frozenset(fetched),
         )
+
+    def shared(self, build: Callable[[SceneSource], _Built]) -> _Built:
+        """``build(self)``, worked out once and kept with the source: for rows that more than one section reads."""
+        if build not in self._shared:
+            self._shared[build] = build(self)
+        return self._shared[build]
+
+    def must_kick(self, ability_id: int, t_ms: int) -> bool:
+        """Whether an ``not_interrupted`` rule says this cast has to be interrupted, at ``t_ms``."""
+        if ability_id not in self.kick_rules:
+            return False
+        limit = self.kick_rules[ability_id]
+        return limit is None or next((p.phase_id for p in reversed(self.phases) if p.start_ms <= t_ms), None) in limit
+
+    def cut_short(self, section: str, specs: Collection[str], rows: Sized) -> list[SceneGap]:
+        """The section's gap when one of the fetch ``specs`` it reads was cut short; none otherwise."""
+        if not self.truncated & set(specs):
+            return []
+        return [SceneGap(section=section, reason="truncated", partial=bool(len(rows)))]  # type: ignore[arg-type]
 
     def is_npc(self, actor_id: int | None) -> bool:
         actor = self.actors.get(actor_id) if actor_id is not None else None

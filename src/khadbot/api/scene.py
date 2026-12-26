@@ -6,9 +6,9 @@ The answers of ``GET /v1/reports/{code}/pulls/{fight}/scene`` (the pull's ``enco
 calls WCL or stores anything.
 
 The scene's ETag covers everything the body is built from: the pull's events and positions, the report's actors and
-abilities, the pull's own metadata, the data types that were cut short, each section's version, the whole encounter
-file, with the fields ``encfile_hash`` leaves out, the cooldown files and the replay's own spell list. The casts' ETag
-covers the events, positions, actors, pull, cut-short types, its version and the player.
+abilities, the pull's own metadata, the data types that were fetched and those cut short, each section's version, the
+whole encounter file, with the fields ``encfile_hash`` leaves out, the cooldown files and the replay's own spell list.
+The casts' ETag covers the events, positions, actors, pull, cut-short types, its version and the player.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from khadbot.encounter.config_files import (
     cooldowns_hash,
     load_encounter_view,
     load_replay_utility,
+    load_replay_view,
     replay_utility_hash,
 )
 from khadbot.encounter.models import Pull
@@ -59,7 +60,11 @@ def scene_response(ctx: ApiContext, request: Request, code: str, fight: int) -> 
         store = ctx.data.store
         cooldowns = ctx.data.cooldown_registries(pull.encounter_id)
         replay_utility = load_replay_utility()
-        enc = load_encounter_view(pull.encounter_id, pull.difficulty, ctx.data.encounter_root_for(pull.encounter_id))
+        root = ctx.data.encounter_root_for(pull.encounter_id)
+        enc = load_encounter_view(pull.encounter_id, pull.difficulty, root)
+        replay = load_replay_view(pull.encounter_id, pull.difficulty, root)
+        manifest = ctx.raw.manifest(code, fight) if ctx.raw is not None else None
+        fetched = sorted(s.key for s in manifest.fetch_specs()) if manifest is not None else []
         actors, abilities = store.actors(code), store.abilities(code)
         truncated = store.truncated(pull.pull_key)
         inputs = [
@@ -70,6 +75,7 @@ def scene_response(ctx: ApiContext, request: Request, code: str, fight: int) -> 
             [a.model_dump(mode="json") for a in actors],
             abilities,
             truncated,
+            fetched,
             enc.model_dump(mode="json", by_alias=True) if enc is not None else None,
             [cooldowns_hash(r) for r in cooldowns],
             replay_utility_hash(replay_utility),
@@ -87,6 +93,8 @@ def scene_response(ctx: ApiContext, request: Request, code: str, fight: int) -> 
                 truncated,
                 cooldowns,
                 replay_utility,
+                replay=replay,
+                fetched=fetched,
             )
             return build_scene(src).model_dump_json().encode()
 

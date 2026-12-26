@@ -23,7 +23,14 @@ from helpers.encounter.synth import SYNTH_ENCOUNTER_ID, install_synth_encounter
 import khadbot.api.scene
 import khadbot.encounter
 from khadbot.api.schemas import PlayerCasts, PullPositions, PullScene
-from khadbot.encounter.config_files import ReplayUtility, encfile_hash, load_encounter_view, load_replay_utility
+from khadbot.encounter.config_files import (
+    ReplayUtility,
+    encfile_hash,
+    load_encounter_view,
+    load_replay_utility,
+    load_replay_view,
+)
+from khadbot.encounter.models import FetchManifest, ManifestEntry
 from khadbot.encounter.scene import build
 
 LONGEST_RECORDED = (MULTI_GROUP_REPORT, 15)  # Heroic Ula'tek, 618 s
@@ -85,6 +92,8 @@ def test_every_unit_is_the_positions_routes_or_named_as_unplaced(real_dataset):
             named = {(u.actor_id, u.instance) for u in body.unplaced_units}
             units = {(u.actor_id, u.instance) for c in body.casts for u in (c.caster, c.target) if u is not None}
             units |= {(e.target.actor_id, e.target.instance) for e in [*body.grips, *body.utility] if e.target}
+            others = [k.caster for k in body.kicks] + [h.boss for h in body.holds] + [s.unit for s in body.shields]
+            units |= {(u.actor_id, u.instance) for u in others}
             assert units <= placed | named
             assert not named & placed
             assert named <= units  # only the ones an event names
@@ -209,6 +218,31 @@ def test_casts_of_an_unknown_player_pull_or_report(synth_dataset, code, fight, p
 def test_the_longest_recorded_pull_is_small(real_dataset):
     resp = get(real_dataset.client, *LONGEST_RECORDED, **{"accept-encoding": "gzip"})
     assert int(resp.headers["content-length"]) < 80_000
+
+
+def test_recorded_kicks_holds_and_replay_facts(real_dataset):
+    store = real_dataset.store
+    kicks = holds = 0
+    for code in store.reports():
+        npcs = [a.actor_id for a in store.actors(code) if a.kind in ("npc", "boss")]
+        for pull in store.pulls(code):
+            body = parsed(real_dataset.client, code, pull.fight_id)
+            # One kick row per interrupt of an enemy in the pull's own rows.
+            rows = store.events(pull.pull_key, types=["interrupt"]).sort("seq")
+            rows = rows.filter(~pl.col("target_friendly") & pl.col("target_id").is_in(npcs))
+            kicked = [(k.t_ms, k.ability_id) for k in body.kicks if k.outcome == "kicked"]
+            assert kicked == rows.select("t_ms", "extra_ability_id").rows()
+            # A boss attacks one player at a time.
+            assert {h.player_id for h in body.holds} <= set(pull.friendly_player_ids)
+            until: dict[tuple, int] = {}
+            for h in body.holds:
+                boss = (h.boss.actor_id, h.boss.instance)
+                assert until.get(boss, 0) <= h.start_ms < h.end_ms
+                until[boss] = h.end_ms
+            assert body.mechanics == load_replay_view(pull.encounter_id, pull.difficulty)
+            kicks += len(kicked)
+            holds += len(body.holds)
+    assert min(kicks, holds) > 0
 
 
 # ===========================================================================
@@ -347,6 +381,15 @@ def test_the_etag_changes_with_the_fields_no_reviews_key_covers(tmp_path):
     )
     assert etag_of(ds.client) != before[0]
     assert review_hash() == before[1]
+
+
+def test_the_etag_changes_with_what_the_fetch_manifest_names(tmp_path):
+    ds = build_synth(tmp_path)
+    before = etag_of(ds.client)
+    assert ds.ctx.raw is not None
+    entry = ManifestEntry(data_type="Buffs", hostility="Enemies")
+    ds.ctx.raw.write_manifest("SYNTH01", 1, FetchManifest(specs=[entry]))
+    assert etag_of(ds.client) != before
 
 
 def test_a_pull_stored_before_positions_has_a_scene(tmp_path):

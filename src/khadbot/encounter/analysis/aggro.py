@@ -14,7 +14,7 @@ threat table on the reference pull (see docs/wcl/report-data.md). ``aggro_summar
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Sequence
 
 import polars as pl
 
@@ -68,10 +68,15 @@ def _npc_bands(
 
 def aggro_bands(a: Annotated, quiet_ms: int = AGGRO_QUIET_MS) -> list[AggroBand]:
     """Every aggro band in the pull, per NPC instance, in start order."""
+    return bands_of(aggro_events(a.frame).iter_rows(), a.pull.duration_ms, quiet_ms)
+
+
+def bands_of(rows: Iterable[tuple], duration_ms: int, quiet_ms: int = AGGRO_QUIET_MS) -> list[AggroBand]:
+    """``aggro_bands`` of ``aggro_events`` rows the caller already has."""
     by_npc: dict[tuple[int, int | None], list[tuple[int, int, str, int | None]]] = {}
-    for seq, t, npc, inst, player, kind in aggro_events(a.frame).iter_rows():
+    for seq, t, npc, inst, player, kind in rows:
         by_npc.setdefault((npc, inst), []).append((seq, t, kind, player))
-    out = [b for (npc, inst), ev in by_npc.items() for b in _npc_bands(npc, inst, ev, quiet_ms, a.pull.duration_ms)]
+    out = [b for (npc, inst), ev in by_npc.items() for b in _npc_bands(npc, inst, ev, quiet_ms, duration_ms)]
     return sorted(out, key=lambda b: (b.start_ms, b.npc_id, b.npc_instance or 0))
 
 
