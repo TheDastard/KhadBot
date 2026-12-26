@@ -120,6 +120,7 @@ export class OverlayPainter {
       zoom: o.zoom ?? 1,
       pxPerYd: view.pxPerYd,
       followKey: o.followKey,
+      shows: (id) => !!o.layers[id] && overlay.layers.some((l) => l.id === id),
       unitAt,
       spot: (spot) => (spot && spot.uimap_id === o.floor ? view.toScreen(spot.x, spot.y) : null),
       radius: (ref) => {

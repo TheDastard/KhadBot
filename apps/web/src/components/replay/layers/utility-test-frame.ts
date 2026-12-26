@@ -59,6 +59,7 @@ export function frameAt(layer: Layer, from: LayerSource, ms: number, o: { reduce
     zoom: 1,
     pxPerYd: 1,
     followKey: null,
+    shows: () => false,
     unitAt,
     spot: (s) => (s && s.uimap_id === 1 ? [s.x, s.y] : null),
     radius: () => 10,

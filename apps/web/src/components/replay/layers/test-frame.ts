@@ -67,6 +67,7 @@ export function drawAt(prepared: ReturnType<Layer["prepare"]>, ms: number, at: R
     zoom: 1,
     pxPerYd: 4,
     followKey: null,
+    shows: () => false,
     unitAt: (ref) => {
       const p = at[typeof ref === "number" ? ref : ref.actor_id];
       return p ? { x: p.x, y: p.y, unit: {} as Unit, at: { x: p.x, y: p.y, uimapId: 1, ageMs: 0, held: false, dead: p.dead ?? false } } : null;

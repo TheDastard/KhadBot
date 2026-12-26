@@ -73,6 +73,8 @@ export interface LayerFrame {
   zoom: number;
   pxPerYd: number;
   followKey: string | null;
+  /** Whether a layer is switched on and has something in this pull. */
+  shows: (id: LayerId) => boolean;
   /** Where a unit is, or was at `ms`; null when the log doesn't place it then, or places it on another floor. */
   unitAt: (unit: UnitRef, ms?: number) => UnitPoint | null;
   /** A place on the drawn floor in css pixels; null without one, or on another floor. */
