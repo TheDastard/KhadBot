@@ -38,6 +38,7 @@ import { revealTimeline } from "./reveal";
 import { MAX_ZOOM_MS, zoomWindowAround } from "./scale";
 import { sliceHeight, sliceView, type SliceChannel } from "./slice-layout";
 import type { SlicePeak } from "./slice-peaks";
+import type { TankExtras } from "./tank-lanes";
 import { visitParams } from "./visit";
 
 const loadChart = () => import("./slice-chart");
@@ -62,15 +63,17 @@ export interface TimelineSliceProps {
   lanes?: LaneOptions;
   /** Moments to mark on the damage taken line, biggest first; kept stable. */
   peaks?: readonly SlicePeak[];
+  /** The swap hits and holders' defensives under the Tanks row's bands; kept stable. */
+  tanks?: TankExtras;
 }
 
-export function TimelineSlice({ code, fight, label, rows, preset, span, subject, lanes, peaks }: TimelineSliceProps) {
+export function TimelineSlice({ code, fight, label, rows, preset, span, subject, lanes, peaks, tanks }: TimelineSliceProps) {
   const timeline = usePullTimeline(code, fight);
   const data = timeline.data;
   const [open, setOpen] = useState(false);
   const view = useMemo(
-    () => (data ? sliceView(timelineModel(data), data.duration_ms, rows, span, lanes, open) : null),
-    [data, rows, span, lanes, open],
+    () => (data ? sliceView(timelineModel(data), data.duration_ms, rows, span, lanes, open, tanks) : null),
+    [data, rows, span, lanes, open, tanks],
   );
   const keys = useId();
   const painted = useAfterPaint();

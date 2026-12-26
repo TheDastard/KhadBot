@@ -3,7 +3,8 @@
 // The chart's SVG layer (visx Group), over the row backgrounds and under the markers: the phase bands, the shading of
 // each drawn span across every drawn row (raid buffs, damage windows, burn windows, each only while its channel is
 // drawn, each over its exact span), tick lines and labels, the cutoff line and its label, the zoomed window. It takes no
-// pointer events: the brush that picks a window is the track's (track-gestures.ts).
+// pointer events: the brush that picks a window is the track's (track-gestures.ts). The cutoff's label stands at the top
+// of the first row, or on the axis where that row is the tanks', whose bands have names there.
 //
 // Two parts, so the axis rides the rows' motion (motion.ts) instead of jumping: the body (phases, shading, tick lines,
 // cutoff, zoomed window) drawn down to the deepest the rows have reached, in a box that clips it at the axis and whose
@@ -23,6 +24,9 @@ import { H_PHASE, H_TICKS, type ChartLayout } from "./channel-layout";
 import type { BurnMark, CooldownMark, WindowMark } from "./markers";
 import { AXIS_MOTION, HEIGHT_MOTION } from "./motion";
 import { formatTick, tickTimes, type TimeScale } from "./scale";
+
+/** A tick label's drawn width per character, px. */
+const TICK_CHAR_PX = 6.7;
 
 export type Phase = { id: string; name: string | null; start_ms: number; end_ms: number };
 
@@ -57,6 +61,8 @@ export const ChartSvg = memo(function ChartSvg({
 }) {
   const ticks = useMemo(() => tickTimes(durationMs, tickStep), [durationMs, tickStep]);
   const bottom = layout.ticks;
+  const flag = cutoffMs === null ? null : cutoffFlag(cutoffMs, scale);
+  const flagOnAxis = layout.rows[0]?.kind === "tanks";
   // Full-height lines and shading reach the deepest the rows have been; the box around them clips at `bottom` and
   // follows it with the rows' motion, so a shrinking chart never shows them ending short.
   const [reach, setReach] = useState(bottom);
@@ -71,7 +77,10 @@ export const ChartSvg = memo(function ChartSvg({
         style={{ height: bottom }}
       >
         <svg width={width} height={reach} className="block" aria-hidden="true" focusable="false">
-          <ChartBody {...{ width, scale, ticks, durationMs, cutoffMs, phases, bands, windows, burns, zoom, reach }} />
+          <ChartBody
+            {...{ width, scale, ticks, durationMs, cutoffMs, phases, bands, windows, burns, zoom, reach }}
+            flag={flagOnAxis ? null : flag}
+          />
         </svg>
       </div>
       <div
@@ -82,23 +91,49 @@ export const ChartSvg = memo(function ChartSvg({
         style={{ height: H_TICKS, transform: `translateY(${bottom}px)` }}
       >
         <svg width={width} height={H_TICKS} className="block" aria-hidden="true" focusable="false">
-          {ticks.map((t) => (
-            <text
-              key={t}
-              x={scale.toX(t)}
-              y={13}
-              textAnchor={t === 0 ? "start" : "middle"}
-              className="fill-mut"
-              style={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
-            >
-              {formatTick(t)}
-            </text>
-          ))}
+          {ticks.map((t) => {
+            const { x, from, to, anchor } = tickLabel(t, scale);
+            // The flag names a time of its own, so a tick's label under it goes.
+            if (flagOnAxis && flag && to > flag.x && from < flag.x + flag.width) return null;
+            return (
+              <text
+                key={t}
+                x={x}
+                y={13}
+                textAnchor={anchor}
+                className="fill-mut"
+                style={{ fontSize: 11, fontFamily: "var(--font-mono)" }}
+              >
+                {formatTick(t)}
+              </text>
+            );
+          })}
+          {flagOnAxis && flag ? <Flag {...flag} y={0} /> : null}
         </svg>
       </div>
     </>
   );
 });
+
+/** A tick's label, centred on its tick except where the track's start or end would cut it. */
+function tickLabel(t: number, scale: TimeScale): { x: number; from: number; to: number; anchor: "start" | "middle" | "end" } {
+  const w = formatTick(t).length * TICK_CHAR_PX;
+  const x = scale.toX(t);
+  if (t === 0) return { x, from: x, to: x + w, anchor: "start" };
+  if (x + w / 2 > scale.widthPx) return { x: scale.widthPx, from: scale.widthPx - w, to: scale.widthPx, anchor: "end" };
+  return { x, from: x - w / 2, to: x + w / 2, anchor: "middle" };
+}
+
+function Flag({ text, x, width, y }: { text: string; x: number; width: number; y: number }) {
+  return (
+    <g data-cutoff-flag="">
+      <rect x={x} y={y} width={width} height={17} rx={2} className="fill-acc" />
+      <text x={x + 6} y={y + 12} className="fill-s1" style={{ fontSize: 11, fontWeight: 600 }}>
+        {text}
+      </text>
+    </g>
+  );
+}
 
 /** The cutoff's label and where it stands: before its line, or after it where the pull has only begun. */
 export function cutoffFlag(cutoffMs: number, scale: TimeScale): { text: string; x: number; width: number } {
@@ -121,6 +156,7 @@ function ChartBody({
   burns,
   zoom,
   reach,
+  flag,
 }: {
   width: number;
   scale: TimeScale;
@@ -133,10 +169,11 @@ function ChartBody({
   burns: readonly BurnMark[];
   zoom: TimeWindow | null;
   reach: number;
+  /** The cutoff's label, where it stands over the rows. */
+  flag: ReturnType<typeof cutoffFlag> | null;
 }) {
   const top = H_PHASE;
   const cutoffX = cutoffMs === null ? 0 : scale.toX(cutoffMs);
-  const { text: cutoffLabel, x: labelX, width: labelW } = cutoffFlag(cutoffMs ?? 0, scale);
   /** A span's x and width, at least 1 px so a one-hit window still shows. */
   const span = (startMs: number, endMs: number) => {
     const x = scale.toX(startMs);
@@ -226,10 +263,7 @@ function ChartBody({
         {cutoffMs !== null && (
           <g>
             <line x1={cutoffX} x2={cutoffX} y1={0} y2={reach} className="stroke-acc" strokeWidth={2} strokeDasharray="5 3" />
-            <rect x={labelX} y={34} width={labelW} height={17} rx={2} className="fill-acc" />
-            <text x={labelX + 6} y={46} className="fill-s1" style={{ fontSize: 11, fontWeight: 600 }}>
-              {cutoffLabel}
-            </text>
+            {flag ? <Flag {...flag} y={34} /> : null}
           </g>
         )}
       </Group>

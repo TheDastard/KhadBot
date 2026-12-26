@@ -31,6 +31,7 @@ import { DispelsLabel, DispelsMarkers } from "./channel-dispels";
 import { MechanicsLabel, MechanicsMarkers, type MechanicsView } from "./channel-mechanics";
 import { CrosshairSeriesLabel, SeriesLabel, SeriesMarkers } from "./channel-series";
 import { BurnsMarkers, WindowsMarkers } from "./channel-spans";
+import { TankLabels, TankMarkers } from "./channel-tanks";
 import type { MarkerActions } from "./marker-store";
 import type { TimelineModel } from "./markers";
 import type { TimeScale } from "./scale";
@@ -60,6 +61,8 @@ export function ChannelMarkers(props: ChannelMarkersProps) {
       return <WindowsMarkers model={model} scale={scale} actions={actions} />;
     case "burns":
       return <BurnsMarkers model={model} scale={scale} actions={actions} />;
+    case "tanks":
+      return <TankMarkers model={model} scale={scale} actions={actions} icons={icons} />;
     case "healers":
       return <HealerMarkers lanes={model.healers} scale={scale} actions={actions} icons={icons} />;
     case "casts": {
@@ -111,6 +114,7 @@ export function ChannelLabel({
     return crosshair ? <CrosshairSeriesLabel model={model} crosshair={crosshair} /> : <SeriesLabel model={model} />;
   if (row.kind === "dispels") return <DispelsLabel model={model} fixed={fixed} />;
   if (row.kind === "healers") return <HealerLabels lanes={model.healers} code={code} />;
+  if (row.kind === "tanks") return <TankLabels model={model} code={code} />;
   const lane = castChannel(row.id);
   const more = lane ? moreText(model.lanes[lane].hidden, fixed) : null;
   return (

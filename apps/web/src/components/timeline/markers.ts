@@ -39,8 +39,9 @@ import { parseRef } from "@/lib/refs";
 import { DEFAULT_ORDER, type ChannelId } from "./channels";
 import type { PullTimelineData } from "./queries";
 import { buildSeries, type SeriesModel } from "./series";
+import { buildTankRows, type DefensiveRow, type HitRow, type TankRow } from "./tank-lanes";
 
-export type Lane = "mechanic" | "death" | "window" | "cooldown" | "burn" | "dispel";
+export type Lane = "mechanic" | "death" | "window" | "cooldown" | "burn" | "dispel" | "hold" | "hit";
 
 /**
  * Which kind of cast a cast is, from its file's category and target: `band` (raid-wide offensive, Bloodlust and its
@@ -151,6 +152,8 @@ export interface CooldownMark extends MarkerBase {
   note?: LaneNote & { side: "after" | "before" };
   useN: number;
   useOf: number;
+  /** A copy drawn in the Tanks channel, under the player it protected (tank-lanes.ts). */
+  inTanks?: boolean;
 }
 
 /** What a window or burn window row draws for one occurrence besides its block. */
@@ -213,7 +216,39 @@ export interface DispelMark extends MarkerBase {
   row: number;
 }
 
-export type Marker = MechanicMark | DeathMark | CooldownMark | WindowMark | BurnMark | DispelMark;
+/** A stretch in which a player held a boss: a span of the Tanks channel's band. */
+export interface HoldMark extends MarkerBase {
+  lane: "hold";
+  npc: string;
+  player: string;
+  swings: number;
+  /** Whether a swing or a taunt began it. */
+  start: "melee" | "taunt";
+  /** The holder's place by swings, for its colour. */
+  tone: number;
+}
+
+/** A tank swap mechanic landing on a player, in a slice that shows them (tank-lanes.ts). */
+export interface HitMark extends MarkerBase {
+  lane: "hit";
+  name: string;
+  player: string;
+  stacks: number;
+  past: boolean;
+  /** The defensives running as it landed, by name. */
+  up: readonly string[];
+  tone: number;
+}
+
+export type Marker =
+  | MechanicMark
+  | DeathMark
+  | CooldownMark
+  | WindowMark
+  | BurnMark
+  | DispelMark
+  | HoldMark
+  | HitMark;
 
 type WindowIn = PullTimelineData["windows"][number];
 type BurnIn = PullTimelineData["burns"][number];
@@ -287,6 +322,10 @@ export interface TimelineModel {
   burnRows: number;
   /** Every cast, in time order. */
   cooldowns: CooldownMark[];
+  /** Each boss's band of holders; and, in a slice that asks (tank-lanes.ts), the swap hits and holders' defensives. */
+  tanks: TankRow[];
+  tankHits: HitRow[];
+  tankDefensives: DefensiveRow[];
   /** Raid-wide offensive casts (Bloodlust and its kin), shaded across every row; the same marks as in the raid buffs lane. */
   bands: CooldownMark[];
   /** The packed cast lanes, by channel. */
@@ -366,8 +405,11 @@ export function channelOf(m: Marker): MarkerChannel {
       return "burn-windows";
     case "dispel":
       return "dispels";
+    case "hold":
+    case "hit":
+      return "tanks";
     case "cooldown":
-      return CHANNEL_OF_GROUP[m.group];
+      return m.inTanks ? "tanks" : CHANNEL_OF_GROUP[m.group];
   }
 }
 
@@ -987,7 +1029,9 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
     .map(dispelMark);
   const dispelPack = packDispels(dispels, durationMs);
 
+  const tanks = buildTankRows(timeline);
   const ordered = orderMarkers<Marker>([
+    ...tanks.flatMap((r) => r.holds),
     ...rows.flatMap((r) => [...r.marks, ...r.loose]),
     ...deaths,
     ...cooldowns,
@@ -1006,6 +1050,9 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
     burns,
     burnRows,
     cooldowns,
+    tanks,
+    tankHits: [],
+    tankDefensives: [],
     bands: cooldowns.filter((c) => c.group === "band"),
     lanes,
     healers: [],

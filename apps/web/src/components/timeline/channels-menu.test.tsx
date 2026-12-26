@@ -89,7 +89,7 @@ describe("ChannelList", () => {
     // At the top the up button turns off, so focus passes to the row's down button.
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Deaths down" }));
     expect((screen.getByRole("button", { name: "Move Deaths up" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByRole("status").textContent).toBe("Deaths moved to 1 of 13");
+    expect(screen.getByRole("status").textContent).toBe("Deaths moved to 1 of 14");
     fireEvent.click(screen.getByRole("button", { name: "Move Deaths down" }));
     expect(rowNames()).toEqual(DEFAULT_ORDER);
   });
@@ -124,7 +124,7 @@ describe("ChannelList", () => {
     expect(rowNames()[0]).toBe("dispels");
     fireEvent.pointerUp(handle, { pointerId: 1, clientY: 5 });
     expect(rowNames()[0]).toBe("dispels");
-    expect(screen.getByRole("status").textContent).toBe("Dispels moved to 1 of 13");
+    expect(screen.getByRole("status").textContent).toBe("Dispels moved to 1 of 14");
   });
 
   it("Escape cancels a drag", () => {
@@ -191,9 +191,9 @@ describe("ChannelControls", () => {
       "Everything",
       "Custom",
     ]);
-    expect(screen.getByRole("button", { name: /Channels/ }).textContent).toContain("4 of 12");
+    expect(screen.getByRole("button", { name: /Channels/ }).textContent).toContain("4 of 13");
     fireEvent.click(within(group).getByRole("button", { name: "Everything" }));
-    expect(screen.getByRole("button", { name: /Channels/ }).textContent).toContain("12 of 12");
+    expect(screen.getByRole("button", { name: /Channels/ }).textContent).toContain("13 of 13");
     expect(within(group).getByRole("button", { name: "Everything" }).getAttribute("aria-pressed")).toBe("true");
   });
 

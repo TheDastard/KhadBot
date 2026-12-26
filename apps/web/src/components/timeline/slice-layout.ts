@@ -22,6 +22,7 @@ import {
 import { CHANNEL_BY_ID, type ChannelId, type ChannelKind } from "./channels";
 import { isHealerCast, raidLanes, splitHealers, type LaneOptions } from "./healer-lanes";
 import { withoutReady, zoomModel, type CastLane, type CasterLane, type Marker, type TimelineModel } from "./markers";
+import { H_TANK_BAND, H_TANK_ROW, H_TAUNTS, TANK_PAD, withTankExtras, type TankExtras } from "./tank-lanes";
 
 /** The channels a slice can draw: Mechanics has folds of its own, and damage done isn't fetched. */
 export type SliceChannel = Exclude<ChannelId, "mechanics" | "damage-done">;
@@ -57,6 +58,11 @@ function within(model: TimelineModel, { startMs, endMs }: TimeWindow): TimelineM
     burns: only(model.burns),
     dispels: only(model.dispels),
     cooldowns: only(model.cooldowns),
+    tanks: model.tanks.map((r) => ({
+      ...r,
+      holds: r.holds.filter((h) => h.endMs >= startMs && h.tMs <= endMs),
+      taunts: r.taunts.filter((t) => t.tMs >= startMs && t.tMs <= endMs),
+    })),
     bands: only(model.bands),
     offensive: only(model.offensive),
     lanes: {
@@ -79,12 +85,14 @@ export function sliceView(
   asked?: TimeWindow,
   lanes?: LaneOptions,
   open = false,
+  tanks?: TankExtras,
 ): SliceView {
   const span = sliceSpan(durationMs, asked);
   const zoom = durationMs > 0 ? durationMs / (span.endMs - span.startMs) : 1;
   const laidOut = zoom > 1 ? zoomModel(within(base, span), durationMs, zoom) : base;
   const noted = lanes ? raidLanes(withoutReady(laidOut, durationMs, zoom), durationMs, lanes, open, zoom) : null;
-  const model = noted?.model ?? (rows.includes("healer-cooldowns") ? splitHealers(laidOut, durationMs, zoom) : laidOut);
+  const healed = noted?.model ?? (rows.includes("healer-cooldowns") ? splitHealers(laidOut, durationMs, zoom) : laidOut);
+  const model = tanks ? withTankExtras(healed, tanks) : healed;
   return {
     model,
     layout: layoutChannels(rows, model, { offensiveByCaster: false }),
@@ -104,6 +112,8 @@ const TYPICAL: Record<ChannelKind, number> = {
   strip: H_STRIP,
   windows: H_SPAN_ROW + 2 * SPAN_PAD,
   burns: H_SPAN_ROW + 2 * SPAN_PAD,
+  // One boss, a swap mechanic and two holders.
+  tanks: H_TANK_BAND + H_TAUNTS + 3 * H_TANK_ROW + 2 * TANK_PAD,
   healers: 5 * H_CAST_ROW + 2 * CAST_PAD,
   casts: 2 * H_CAST_ROW + 2 * CAST_PAD,
   dispels: 2 * H_CAST_ROW + 2 * CAST_PAD,

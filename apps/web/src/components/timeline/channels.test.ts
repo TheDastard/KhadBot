@@ -42,6 +42,7 @@ describe("presets", () => {
       "healer-cooldowns",
       "raid-defensives",
       "externals",
+      "tanks",
       "deaths",
       "taken-vs-healing",
       "dispels",
@@ -225,13 +226,13 @@ describe("layouts saved before the Healer cooldowns channel", () => {
     expect(settings.enabled.includes("healer-cooldowns")).toBe(preset === "survival" || preset === "everything");
   });
 
-  it("Custom keeps its rows, order, folds and width, with the new channel off after Damage windows", () => {
+  it("Custom keeps its rows, order, folds and width, with the new channels off at their places", () => {
     const before = JSON.parse(SAVED.custom);
     const settings = parseSettings(SAVED.custom);
     expect(settings).toEqual({
       preset: "custom",
       enabled: before.enabled,
-      order: before.order.toSpliced(2, 0, "healer-cooldowns"),
+      order: before.order.toSpliced(6, 0, "tanks").toSpliced(2, 0, "healer-cooldowns"),
       mechanicsOpen: false,
       damageSourcesOpen: true,
       labelWidth: 210,

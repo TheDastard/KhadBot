@@ -26,6 +26,7 @@ export type ChannelKind =
   | "healers"
   | "casts"
   | "burns"
+  | "tanks"
   | "strip"
   | "pending";
 
@@ -45,6 +46,7 @@ export const CHANNELS = [
   { id: "deaths", name: "Deaths", kind: "deaths", note: "Who died, and when" },
   { id: "taken-vs-healing", name: "Damage taken vs healing", kind: "series", note: "Per second, 5 s average" },
   { id: "dispels", name: "Dispels", kind: "dispels", note: "Each dispel and how long it waited" },
+  { id: "tanks", name: "Tanks", kind: "tanks", note: "Who held each boss, and taunts" },
   { id: "damage-windows", name: "Damage windows", kind: "windows", note: "Raid damage and its cover" },
   { id: "healer-cooldowns", name: "Healer cooldowns", kind: "healers", note: "Healers' raid cooldowns, a lane each" },
   { id: "raid-defensives", name: "Raid defensives", kind: "casts", note: "Raid cooldown casts" },
@@ -107,12 +109,13 @@ export const PRESETS: readonly PresetDef[] = [
     id: "survival",
     name: "Survival",
     description:
-      "Damage windows, healer cooldowns, raid defensives, externals, deaths, damage taken vs healing, dispels, mechanics folded",
+      "Damage windows, healer cooldowns, raid defensives, externals, tanks, deaths, damage taken vs healing, dispels, mechanics folded",
     enabled: [
       "damage-windows",
       "healer-cooldowns",
       "raid-defensives",
       "externals",
+      "tanks",
       "deaths",
       "taken-vs-healing",
       "dispels",

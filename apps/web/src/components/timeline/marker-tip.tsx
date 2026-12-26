@@ -92,6 +92,8 @@ export function tipIsCard(m: Marker, mechanic?: MechanicFacts): boolean {
     case "death":
       return m.personalsReady.length > 0;
     case "dispel":
+    case "hold":
+    case "hit":
       return false;
   }
 }
@@ -494,6 +496,31 @@ export function MarkerTip({ marker: m, code, context }: { marker: Marker; code?:
     }
     case "burn":
       return <BurnCard m={m} code={code} context={context} />;
+    case "hold":
+      return (
+        <div className="flex flex-col gap-0.5">
+          <b className="font-semibold">
+            {m.player} held {m.npc}
+          </b>
+          <span>
+            {formatClockTenths(m.tMs)} – {formatClockTenths(m.endMs)} · {m.swings} swing{m.swings === 1 ? "" : "s"}
+          </span>
+          <span className="opacity-75">Began with {m.start === "taunt" ? "a taunt" : "a swing at them"}</span>
+        </div>
+      );
+    case "hit":
+      return (
+        <div className="flex flex-col gap-0.5">
+          <b className="font-semibold">
+            {m.name} · {m.player}
+          </b>
+          <span>
+            {formatClockTenths(m.tMs)} · {m.stacks} stack{m.stacks === 1 ? "" : "s"}
+            {m.past ? " · past the limit" : ""}
+          </span>
+          <span className="opacity-75">{m.up.length ? `Up: ${m.up.join(", ")}` : "No defensive was up"}</span>
+        </div>
+      );
     case "dispel":
       return (
         <div className="flex flex-col gap-0.5">

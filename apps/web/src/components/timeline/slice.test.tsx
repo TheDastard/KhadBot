@@ -12,8 +12,12 @@ import { TimelineSlice, type TimelineSliceProps } from "./slice";
 import SliceChart from "./slice-chart";
 
 const timeline = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
+const roster = vi.hoisted(() => ({ current: undefined as { players: { name: string; class_name: string }[] } | undefined }));
 vi.mock("./queries", () => ({ usePullTimeline: () => timeline.current }));
-vi.mock("@/lib/queries", () => ({ usePlayers: () => ({ data: undefined }), useSpellIcons: () => ({ data: undefined }) }));
+vi.mock("@/lib/queries", () => ({
+  usePlayers: () => ({ data: roster.current }),
+  useSpellIcons: () => ({ data: undefined }),
+}));
 vi.mock("@/lib/api", () => ({ apiBase: () => "http://localhost:8000" }));
 vi.mock("@/components/pull/queries", () => ({ useEvidence: () => ({ data: undefined }) }));
 // The chart at once, where the app loads it after the page.
@@ -52,6 +56,7 @@ let stop = () => {};
 
 beforeEach(() => {
   timeline.current = { data };
+  roster.current = undefined;
   window.history.replaceState(null, "", "/r/T/p/1/throughput?follow=7");
   window.localStorage.clear();
   resetPlayheadForTests();
@@ -165,6 +170,25 @@ describe("TimelineSlice", () => {
     await draw({ span: { startMs: 20_000, endMs: 80_000 } });
     fireEvent.click(screen.getByRole("link", { name: "Open in timeline" }));
     expect(new URLSearchParams(window.location.search).get("t")).toBe("35000-65000");
+  });
+
+  it("colours a holder's marks by class, and by place when two share one", async () => {
+    const hold = (player: string, start_ms: number) => ({
+      npc_id: 21, npc_instance: null, npc: "Boss", player_id: start_ms, player, start_ms, end_ms: start_ms + 40_000,
+      start: "melee" as const, swings: 1, ref: `${R}:event:${start_ms + 1}`,
+    });
+    timeline.current = { data: { ...data, tank_holds: [hold("Ana", 0), hold("Bo", 40_000)] } };
+    const bands = () => markers().filter((m) => m.dataset.player).map((m) => m.style.backgroundColor);
+    roster.current = { players: [{ name: "Ana", class_name: "Druid" }, { name: "Bo", class_name: "Warrior" }] };
+    const { unmount } = await draw({ rows: ["tanks"] });
+    expect(bands()).toEqual([
+      expect.stringContaining("--cls-druid"),
+      expect.stringContaining("--cls-warrior"),
+    ]);
+    unmount();
+    roster.current = { players: [{ name: "Ana", class_name: "Druid" }, { name: "Bo", class_name: "Druid" }] };
+    await draw({ rows: ["tanks"] });
+    expect(bands()).toEqual(["", ""]);
   });
 
   it("has a loading state, an error with a way back, and words for a pull with none of its rows", async () => {

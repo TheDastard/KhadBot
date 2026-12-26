@@ -18,6 +18,7 @@ import { isHealerCast } from "./healer-lanes";
 import { countText, type CastChannel, type TimelineModel } from "./markers";
 import { H_MECH_STRIP, type MechanicsLayout } from "./mechanics-channel";
 import { seriesHasData } from "./series";
+import { tankHeight } from "./tank-lanes";
 
 // ---------------------------------------------------------------------------
 // Heights, px
@@ -82,6 +83,8 @@ export function channelPresent(id: ChannelId, model: TimelineModel): boolean {
       return model.windows.length > 0;
     case "burns":
       return model.burns.length > 0;
+    case "tanks":
+      return model.tanks.length > 0;
     case "healers":
       return model.healers.length > 0 || model.cooldowns.some(isHealerCast);
     case "casts": {
@@ -108,6 +111,8 @@ export function channelHeight(id: ChannelId, model: TimelineModel, view: LayoutV
       return packedHeight(model.windowRows, H_SPAN_ROW, SPAN_PAD);
     case "burns":
       return packedHeight(model.burnRows, H_SPAN_ROW, SPAN_PAD);
+    case "tanks":
+      return tankHeight(model);
     case "healers":
       return packedHeight(model.healers.length, H_CAST_ROW, CAST_PAD);
     case "casts":
@@ -210,6 +215,12 @@ export function channelNotes(model: TimelineModel, healersOn = false): ChannelNo
       case "burns": {
         const held = model.burns.filter((b) => b.held.length > 0).length;
         notes[id] = `${countText(model.burns.length, "window")} · ${held} with holds`;
+        break;
+      }
+      case "tanks": {
+        const holders = new Set(model.tanks.flatMap((r) => r.holds.map((h) => h.player))).size;
+        const taunts = model.tanks.reduce((sum, r) => sum + r.taunts.length, 0);
+        notes[id] = `${countText(holders, "holder")} · ${countText(taunts, "taunt")}`;
         break;
       }
       case "healers":
