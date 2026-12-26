@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { answer, bigHit, pulse, R } from "./fixtures";
-import { BAR_IS_THE_BUFF, BIG_HITS_SHOWN, bigHitGroups, laneNotes, lowest, peaksOf, sameWindowPull, uncoveredCount, windowGroups, windowsTitle } from "./logic";
+import { BAR_IS_THE_BUFF, BIG_HITS_SHOWN, bigHitGroups, laneNotes, lowest, peaksOf, sameSet, sameWindowPull, uncoveredCount, windowGroups, windowsTitle } from "./logic";
 
 const numbers = (ws: readonly { occurrence: number }[]) => ws.map((w) => w.occurrence);
 
@@ -21,6 +21,20 @@ describe("the windows", () => {
     expect(uncoveredCount({ windows, cutoff_ms: 5 })).toBe(1);
     expect(uncoveredCount({ windows, cutoff_ms: null })).toBe(2);
     expect(uncoveredCount(undefined)).toBe(0);
+  });
+});
+
+describe("a burn window beside another pull's", () => {
+  const set = (occurrence: number, unfinished: "split" | null = null) =>
+    ({ burn_id: "adds", occurrence, unfinished }) as Parameters<typeof sameSet>[2];
+
+  it("takes the same number, and none once a split set on either pull has shifted the numbers", () => {
+    const whole = [set(1), set(2), set(3)];
+    const halved = [set(1, "split"), set(2, "split"), set(3)];
+    expect(sameSet(whole, whole, set(3))).toBe(whole[2]);
+    expect(sameSet(halved, whole, halved[2]!)).toBeUndefined();
+    expect(sameSet(whole, halved, set(3))).toBeUndefined();
+    expect(sameSet(whole, [set(1), set(2), set(3, "split")], set(2))?.occurrence).toBe(2);
   });
 });
 

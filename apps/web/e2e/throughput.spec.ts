@@ -96,3 +96,88 @@ test("a hit's page is accessible in both themes", async ({ page }) => {
   await ready();
   await expectAccessible(page, { ready });
 });
+
+// ---------------------------------------------------------------------------
+// The other views
+// ---------------------------------------------------------------------------
+
+const views = (page: Page) => page.getByRole("navigation", { name: "Throughput views" });
+const BOSS = "Synthetic Boss";
+
+test("the views are pages of the tab, each opening with its own sentence", async ({ page }) => {
+  await page.goto(TAB);
+  await views(page).getByRole("link", { name: "Burn windows" }).click();
+  await expect(page).toHaveURL(new RegExp(`${TAB}/burns$`));
+  await expect(page.getByTestId("burns-answer")).toContainText("No burn windows are known for this boss.");
+
+  await views(page).getByRole("link", { name: "Tanks" }).click();
+  await expect(page).toHaveURL(new RegExp(`${TAB}/tanks$`));
+  await expect(page.getByTestId("tanks-answer").getByRole("heading")).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Who held ${BOSS}` })).toBeVisible();
+  await expect(page.locator(`[data-tank-boss="${BOSS}"] [data-marker]`).first()).toBeVisible();
+  await expect(views(page).getByRole("link", { name: "Tanks" })).toHaveAttribute("aria-current", "page");
+
+  await page.goBack();
+  await expect(page.getByTestId("burns-answer")).toBeVisible();
+  await page.goBack();
+  await expect(answer(page)).toBeVisible();
+});
+
+test("the Tanks view is accessible in both themes, and keeps to a phone's width", async ({ page }) => {
+  await page.goto(`${TAB}/tanks`);
+  const ready = async () => {
+    await expect(page.locator(`[data-tank-boss="${BOSS}"] [data-marker]`).first()).toBeVisible();
+  };
+  await ready();
+  await expectAccessible(page, { ready });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await ready();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("each view answers inside its budget", { tag: "@budget" }, async ({ page }, testInfo) => {
+  await page.goto(TAB);
+  await expect(answer(page)).toBeVisible();
+  for (const route of ["burn-windows", "tanks"]) {
+    const url = `${HOSTED_API}/v1/reports/SYNTH01/pulls/1/${route}`;
+    await page.request.get(url);
+    const from = Date.now();
+    expect((await page.request.get(url)).ok()).toBe(true);
+    const took = Date.now() - from;
+    testInfo.annotations.push({ type: "budget", description: `${route} ${took} ms` });
+    expect(took, route).toBeLessThan(200);
+  }
+  // Each view once first: the budget is opening it with its data loaded.
+  for (const name of ["Burn windows", "Tanks", "Damage taken"]) await views(page).getByRole("link", { name }).click();
+  for (const [name, testId] of [["Burn windows", "burns-answer"], ["Tanks", "tanks-answer"]] as const) {
+    const ms = await page.evaluate(
+      async ({ name, testId }) => {
+        const link = [...document.querySelectorAll<HTMLAnchorElement>("nav[aria-label='Throughput views'] a")].find(
+          (a) => a.textContent === name,
+        )!;
+        const from = performance.now();
+        link.click();
+        while (!document.querySelector(`[data-testid='${testId}']`)) await new Promise((r) => requestAnimationFrame(r));
+        await new Promise((r) => setTimeout(r, 0));
+        return performance.now() - from;
+      },
+      { name, testId },
+    );
+    testInfo.annotations.push({ type: "budget", description: `${name} ${ms.toFixed(0)} ms` });
+    expect(ms, name).toBeLessThan(100);
+  }
+});
+
+test("no page but their own asks for the burn windows or the tanks", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const url = request.url();
+    if (url.startsWith(HOSTED_API) && /\/(burn-windows|tanks)$/.test(new URL(url).pathname)) asked.push(url);
+  });
+  const pull = "/r/SYNTH01/p/1";
+  for (const path of [pull, TAB, HIT, `${pull}/mechanics`, `${pull}/deaths`, `${pull}/replay`]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+  }
+  expect(asked).toEqual([]);
+});

@@ -6,8 +6,9 @@
 import { otherPulls } from "@/components/summary/logic";
 import type { LaneNote } from "@/components/timeline/markers";
 import type { SlicePeak } from "@/components/timeline/slice-peaks";
+import type { TankExtras } from "@/components/timeline/tank-lanes";
 
-import type { BigHit, DamageTakenData, DamageWindow, HealthLows, RaidCast } from "./queries";
+import type { BigHit, BurnAnswer, BurnCooldown, DamageTakenData, DamageWindow, HealthLows, RaidCast, TanksData } from "./queries";
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -115,4 +116,65 @@ export function sameWindowPull(pulls: Pulls, fight: number): Pulls[number] | nul
   const kill = pulls.filter((p) => p.outcome === "kill" && p.fight !== fight).at(-1);
   const best = otherPulls(pulls, fight).best;
   return kill ?? (best && best.fight !== fight ? best : null);
+}
+
+// ---------------------------------------------------------------------------
+// Burn windows
+// ---------------------------------------------------------------------------
+
+/** Whether a window's length is a result: it runs as long as its adds live, and opened before the wipe was decided. */
+export const measuredSet = (w: BurnAnswer) => w.ends_with_adds && !w.after_wipe;
+
+/**
+ * The window of another pull to set ``w`` beside: the same window's same number. None where either pull has a set
+ * split in two at or before it, since each number after a split is one ahead of the adds it would name.
+ */
+export function sameSet(own: readonly BurnAnswer[], other: readonly BurnAnswer[], w: BurnAnswer): BurnAnswer | undefined {
+  const upTo = (x: BurnAnswer) => x.burn_id === w.burn_id && x.occurrence <= w.occurrence;
+  if ([...own, ...other].some((x) => upTo(x) && x.unfinished === "split")) return undefined;
+  return other.find((x) => x.burn_id === w.burn_id && x.occurrence === w.occurrence);
+}
+
+/** A window's length in whole seconds: "48 s". */
+export const lasted = (ms: number) => `${Math.round(ms / 1000)} s`;
+
+/** Why a set of adds has no length, in the table's words. */
+export const noLength = (unfinished: NonNullable<BurnAnswer["unfinished"]>) =>
+  ({ kill: "Up at the kill", pull_end: "Up at the end", split: "Split in two" })[unfinished];
+
+/** Casts grouped by player, those with the most first, then by name; each player's in time order. */
+export function byPlayer(casts: readonly BurnCooldown[]): Array<{ player: string; casts: BurnCooldown[] }> {
+  const by = new Map<string, BurnCooldown[]>();
+  for (const c of casts) by.set(c.player, [...(by.get(c.player) ?? []), c]);
+  return [...by]
+    .map(([player, own]) => ({ player, casts: [...own].sort((a, b) => (a.t_ms ?? 0) - (b.t_ms ?? 0)) }))
+    .sort((a, b) => b.casts.length - a.casts.length || a.player.localeCompare(b.player));
+}
+
+// ---------------------------------------------------------------------------
+// Tanks
+// ---------------------------------------------------------------------------
+
+/** What the Tanks view draws under the bands: every swap hit, and whose defensives, those with most swings first. */
+export function tankExtras(data: TanksData): TankExtras {
+  const swings = new Map<string, number>();
+  for (const boss of data.bosses) {
+    for (const h of boss.holders) swings.set(h.player, (swings.get(h.player) ?? 0) + h.swings);
+  }
+  return {
+    hits: data.hits.map((h) => ({
+      ref: h.ref,
+      tMs: h.t_ms,
+      mechanicId: h.mechanic_id,
+      name: h.name,
+      player: h.player,
+      stacks: h.stacks,
+      past: h.past,
+      up: h.up.map((d) => d.name),
+    })),
+    holders: [...swings]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, data.limits.holders)
+      .map(([player]) => player),
+  };
 }

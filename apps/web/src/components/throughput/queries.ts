@@ -1,7 +1,7 @@
 // apps/web/src/components/throughput/queries.ts
 //
-// What Throughput alone reads: whether the pull's raid cooldowns met the damage that needed them, and who was lowest
-// just after a damage window hit. The first is asked for beside the digest (`usePullDamageTakenEarly`, in the route's
+// What Throughput alone reads: whether the pull's raid cooldowns met the damage that needed them, who was lowest
+// just after a damage window hit, the pull's burn windows and who held its bosses. The first is asked for beside the digest (`usePullDamageTakenEarly`, in the route's
 // shell), so the page's first sentence doesn't wait for a page.
 
 "use client";
@@ -17,6 +17,12 @@ export type DamageWindow = DamageTakenData["windows"][number];
 export type WindowCooldown = DamageWindow["up"][number];
 export type BigHit = DamageTakenData["big_hits"][number];
 export type RaidCast = DamageTakenData["casts"][number];
+
+export type BurnWindowsData = ApiGet<"/v1/reports/{code}/pulls/{fight}/burn-windows">;
+export type BurnAnswer = BurnWindowsData["windows"][number];
+export type BurnCooldown = BurnAnswer["used"][number];
+export type TanksData = ApiGet<"/v1/reports/{code}/pulls/{fight}/tanks">;
+export type TankMoment = TanksData["moments"][number];
 
 const retry = (count: number, error: unknown) => {
   const status = (error as { status?: number } | null)?.status ?? 0;
@@ -64,4 +70,29 @@ export function useWindowLows(code: string, fight: number, tMs: number) {
 export function usePullDamageTakenEarly(code: string, fight: number, wanted: boolean): void {
   const { staleTime: _never, ...query } = pullDamageTakenQuery(code, fight);
   useQuery({ ...query, enabled: wanted, notifyOnChangeProps: [] });
+}
+
+/** `GET .../burn-windows`. */
+export function pullBurnWindowsQuery(code: string, fight: number) {
+  return queryOptions({
+    queryKey: [...queryKeys.pull(code, fight), "burn-windows"] as const,
+    queryFn: () =>
+      unwrap(api().GET("/v1/reports/{code}/pulls/{fight}/burn-windows", { params: { path: { code, fight } } })),
+    staleTime: Infinity,
+    retry,
+  });
+}
+
+export function usePullBurnWindows(code: string, fight: number, enabled = true) {
+  return useQuery({ ...pullBurnWindowsQuery(code, fight), enabled });
+}
+
+/** `GET .../tanks`. */
+export function usePullTanks(code: string, fight: number) {
+  return useQuery({
+    queryKey: [...queryKeys.pull(code, fight), "tanks"] as const,
+    queryFn: () => unwrap(api().GET("/v1/reports/{code}/pulls/{fight}/tanks", { params: { path: { code, fight } } })),
+    staleTime: Infinity,
+    retry,
+  });
 }

@@ -21,7 +21,8 @@ The occurrences, and the offensive cooldowns active in, kept back through and sp
   does), so the log can't show that the adds died.
 - **Split sets.** A marked window may name the cast that opens each set (`opens_with`; Vashnik's Imbibe). An
   occurrence without one is adds left from the one before, which went quiet for longer than the gap and hit again:
-  neither occurrence has a length.
+  neither occurrence has a length. It also numbers every later occurrence one ahead, so a window's page is set
+  beside another pull's only when neither pull has a split set up to that number.
 - **Kept back.** Through an `optimal` window a cooldown kept back is a question, never a mistake. Every offensive
   cast before a window is only a question of whether it could have waited. Raid-wide offensives (Bloodlust and its
   kin) are left out of both, since no one player keeps them.

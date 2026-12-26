@@ -27,6 +27,7 @@ import { Answer, Sentences } from "./answer";
 import { BigHitsCard } from "./big-hits";
 import { laneNotes, peaksOf } from "./logic";
 import { usePullDamageTaken, type DamageTakenData } from "./queries";
+import { ViewHead } from "./view-switch";
 import { WindowsCard } from "./window-rows";
 
 /** The damage the raid took, the windows it came in, and every raid cooldown's lane. */
@@ -74,23 +75,25 @@ export function DamageTakenPage() {
   const data = answer.data;
   return (
     <>
-      {data ? (
-        <Answer answer={data.answer} detail={data.detail} />
-      ) : answer.isPending ? (
-        <div role="status" aria-busy="true" aria-label="Working out what the raid's cooldowns met">
-          <SkeletonBlock height={62} />
-        </div>
-      ) : (
-        <ErrorState
-          tone="bad"
-          where="Throughput"
-          code={isApiError(answer.error) ? answer.error.code : "unexpected_error"}
-          error={answer.error}
-          title="What the raid's cooldowns met couldn't be read"
-          body="The chart below is still the pull's own."
-          action={{ label: "Try again", onClick: () => void answer.refetch() }}
-        />
-      )}
+      <ViewHead view="damage">
+        {data ? (
+          <Answer answer={data.answer} detail={data.detail} />
+        ) : answer.isPending ? (
+          <div role="status" aria-busy="true" aria-label="Working out what the raid's cooldowns met">
+            <SkeletonBlock height={62} />
+          </div>
+        ) : (
+          <ErrorState
+            tone="bad"
+            where="Throughput"
+            code={isApiError(answer.error) ? answer.error.code : "unexpected_error"}
+            error={answer.error}
+            title="What the raid's cooldowns met couldn't be read"
+            body="The chart below is still the pull's own."
+            action={{ label: "Try again", onClick: () => void answer.refetch() }}
+          />
+        )}
+      </ViewHead>
       <ChartCard data={data} />
       {data ? (
         <>

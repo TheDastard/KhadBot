@@ -1,60 +1,15 @@
 // apps/web/src/components/pull/sections-more.tsx
 //
-// Aggro (Throughput) and the pull's review on Summary: its cached findings with their confidence and "Out of date" (review answer 12).
+// The pull's review on Summary: its cached findings with their confidence and "Out of date" (review answer 12).
 
 "use client";
 
-import { PlayerName } from "@/components/shared/player-name";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { formatPct } from "@/lib/format";
-import type { PullDigestData } from "@/lib/queries";
 import { parseRef, refShortLabel } from "@/lib/refs";
 
 import type { FindingsData } from "./queries";
 import { RefChip } from "./ref-chip";
 import { SectionCard } from "./section-card";
-
-// ---------------------------------------------------------------------------
-// Aggro
-// ---------------------------------------------------------------------------
-
-export function AggroSection({ code, digest }: { code: string; digest: PullDigestData }) {
-  const aggro = digest.aggro ?? [];
-  return (
-    <SectionCard title="Aggro" testId="section-aggro">
-      {aggro.length === 0 ? (
-        <p className="m-0 text-[13px] text-mut">No enemy swings were recorded on a player.</p>
-      ) : (
-        aggro.map((a) => (
-          <div key={a.npc} className="flex flex-col gap-0.5 border-t border-line pt-1.5 text-[13px]">
-            <b className="font-semibold">
-              {a.npc} · {a.swings} swings
-            </b>
-            <span>
-              {a.targets.map((t, i) => (
-                <span key={t.name}>
-                  {i > 0 ? " · " : ""}
-                  <PlayerName name={t.name} code={code} /> {formatPct(t.share_pct)}
-                </span>
-              ))}
-            </span>
-            {Object.keys(a.taunts).length > 0 ? (
-              <span className="text-mut">
-                Taunts:{" "}
-                {Object.entries(a.taunts).map(([name, n], i) => (
-                  <span key={name}>
-                    {i > 0 ? ", " : ""}
-                    <PlayerName name={name} code={code} /> {n}
-                  </span>
-                ))}
-              </span>
-            ) : null}
-          </div>
-        ))
-      )}
-    </SectionCard>
-  );
-}
 
 // ---------------------------------------------------------------------------
 // Findings

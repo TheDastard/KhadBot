@@ -262,6 +262,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   row and overlap; an offensive selected by URL while the strip shows has no marker to focus; battle rezzes (in the
   Externals channel) stay absent until the rezzes are in the utility file (above); axe runs only on the default view,
   not with the toggles on or a selection.
+- **Burn windows show no damage by target.** The window's page only says whether the pull holds the damage to
+  enemies (`damage_by_target`). It needs that damage per window and target in the burn-windows answer, and, for pulls
+  loaded without it, a route that loads one part of a pull again.
 - **Damage done row** (the Damage done channel, locked in the Channels menu as "Needs a new WCL fetch"): the fetch
   exists (damage taken by NPCs, `docs/wcl/report-data.md`); it needs per-second damage done in the timeline payload,
   a row of its own beside damage taken vs healing, and the channel unlocked.

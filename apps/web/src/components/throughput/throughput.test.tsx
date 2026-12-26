@@ -54,7 +54,9 @@ afterEach(() => {
 describe("Damage taken", () => {
   it("opens with the answer, then the chart, then each window", () => {
     const { container } = show(<DamageTakenPage />);
-    expect(container.firstElementChild!.getAttribute("data-testid")).toBe("throughput-answer");
+    expect(container.firstElementChild!.querySelector('[data-testid="throughput-answer"]')).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Damage taken" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Tanks" }).getAttribute("href")).toBe("/r/A/p/1/throughput/tanks");
     expect(screen.getByRole("heading", { name: "A raid cooldown was up 2 of the 3 times Pulse hit." })).toBeTruthy();
     expect(screen.getByTestId("lanes-sentence").textContent).toContain("1 damage window hit after the wipe.");
     expect(rows()).toEqual(["3", "2"]);

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   parsePullPath,
   parseWindowSubject,
+  burnSubject,
+  parseBurnSubject,
   PULL_TABS,
   pullSearch,
   pullTabPath,
@@ -54,7 +56,18 @@ describe("a pull's addresses", () => {
     expect(recordPagePath(parseRef("ev:A:1:cd:7:1")!)).toBeNull();
   });
 
-  it.each(["players/bob", "players/0", "players/7/8", "summary", "replay/3", "throughput/x", "throughput/windows/imbibe", "throughput/windows/imbibe/0", "throughput/windows/imbibe/2/3", "throughput/spikes/imbibe/2", "deaths/1/2"])("knows %s is no page of a pull", (rest) => {
+  it("reads Throughput's views and one occurrence of a burn window, which is its record's own page", () => {
+    for (const subject of ["burns", "tanks", burnSubject("living_venoms", 4)]) {
+      const path = pullTabPath("A", 1, "throughput", subject);
+      expect(path).toBe(`/r/A/p/1/throughput/${subject}`);
+      expect(parsePullPath(path)).toEqual({ code: "A", fight: 1, tab: "throughput", subject });
+    }
+    expect(parseBurnSubject("burns")).toBeNull();
+    expect(parseBurnSubject("burns/living_venoms/4")).toEqual({ burnId: "living_venoms", n: 4 });
+    expect(recordPagePath(parseRef("ev:A:1:burn:living_venoms:4")!)).toBe("/r/A/p/1/throughput/burns/living_venoms/4");
+  });
+
+  it.each(["throughput/tanks/1", "throughput/burns/venoms", "throughput/burns/venoms/0", "players/bob", "players/0", "players/7/8", "summary", "replay/3", "throughput/x", "throughput/windows/imbibe", "throughput/windows/imbibe/0", "throughput/windows/imbibe/2/3", "throughput/spikes/imbibe/2", "deaths/1/2"])("knows %s is no page of a pull", (rest) => {
     expect(parsePullPath(`/r/A/p/1/${rest}`)).toEqual({ code: "A", fight: 1, tab: null, subject: null });
   });
 

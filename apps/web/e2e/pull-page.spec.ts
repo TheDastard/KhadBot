@@ -354,7 +354,9 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     const cds =
       digest.defensive_cooldowns.length + (digest.offensive_cooldowns?.length ?? 0) + (digest.utility_cooldowns?.length ?? 0);
     await expect(page.getByTestId("section-cooldowns").locator("li")).toHaveCount(cds);
-    await expect(page.getByTestId("section-aggro").locator("b")).toHaveCount(digest.aggro?.length ?? 0);
+    await page.getByRole("navigation", { name: "Throughput views" }).getByRole("link", { name: "Tanks" }).click();
+    await expect(page.getByTestId("tanks-answer")).toBeVisible();
+    await expect(page.locator("[data-tank-boss]")).toHaveCount(digest.aggro?.length ?? 0);
   });
 
   test("each chip kind opens its view in the dialog; reload restores it and Back leaves the tab", async ({ page }) => {

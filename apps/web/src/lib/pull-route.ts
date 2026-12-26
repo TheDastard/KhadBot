@@ -2,9 +2,10 @@
 //
 // The addresses of a pull's pages: /r/{code}/p/{fight} is Summary, and each other tab adds its segment
 // (/r/{code}/p/{fight}/deaths). A tab whose rows get pages of their own takes one more segment, the page's subject
-// (/mechanics/{mechanic_id}, /deaths/{n}, /players/{actor_id}), and one of Throughput's says what it is about first
-// (/throughput/windows/{window_id}/{n}). Pure: the components that follow these addresses are in
-// components/pull/ (tabs.tsx, rail.tsx, tab-navigation.ts).
+// (/mechanics/{mechanic_id}, /deaths/{n}, /players/{actor_id}). Throughput's subject is a view or one page of a view:
+// /throughput is damage taken, /throughput/windows/{window_id}/{n} one hit, /throughput/burns the burn windows,
+// /throughput/burns/{burn_id}/{n} one of them, and /throughput/tanks the tanks. Pure: the components that follow these
+// addresses are in components/pull/ (tabs.tsx, rail.tsx, tab-navigation.ts).
 //
 // The query is the pull's focus (lib/focus.ts). What it keeps:
 //   another tab    t, ref (with c or f), follow, full
@@ -34,7 +35,7 @@ export const PULL_TABS: readonly PullTab[] = [
   { id: "summary", label: "Summary" },
   { id: "deaths", label: "Deaths", subject: "own" },
   { id: "mechanics", label: "Mechanics", subject: "carries" },
-  { id: "throughput", label: "Throughput", subject: "carries", shape: /^windows\/[^/]+\/[1-9]\d{0,8}$/ },
+  { id: "throughput", label: "Throughput", subject: "carries", shape: /^(tanks|burns(\/[^/]+\/[1-9]\d{0,8})?|windows\/[^/]+\/[1-9]\d{0,8})$/ },
   { id: "players", label: "Players", subject: "carries", shape: /^[1-9]\d{0,8}$/ },
   { id: "replay", label: "Replay" },
 ];
@@ -93,12 +94,34 @@ export function parseWindowSubject(subject: string): WindowPageId | null {
   return kind === "windows" && windowId && n ? { windowId, n: Number(n) } : null;
 }
 
+/** Throughput's three views; damage taken is the tab's own address. */
+export type ThroughputView = "damage" | "burns" | "tanks";
+
+/** Each view's subject. */
+export const VIEW_SUBJECT: Record<ThroughputView, string | null> = { damage: null, burns: "burns", tanks: "tanks" };
+
+/** One occurrence of a burn window: which window, and which of its occurrences on the pull, from 1. */
+export interface BurnPageId {
+  burnId: string;
+  n: number;
+}
+
+/** Throughput's subject for one occurrence of a burn window. */
+export const burnSubject = (burnId: string, n: number) => `burns/${burnId}/${n}`;
+
+/** The occurrence a Throughput subject names. */
+export function parseBurnSubject(subject: string): BurnPageId | null {
+  const [kind, burnId, n] = subject.split("/");
+  return kind === "burns" && burnId && n ? { burnId, n: Number(n) } : null;
+}
+
 /** The page a kind of record has of its own, for the kinds that have one. */
 type RecordPages = { [K in RefKind]?: (ref: Extract<ParsedRef, { kind: K }>) => string };
 const RECORD_PAGES: RecordPages = {
   death: (ref) => pullTabPath(ref.report, ref.fight, "deaths", String(ref.n)),
   mech: (ref) => pullTabPath(ref.report, ref.fight, "mechanics", ref.key),
   win: (ref) => pullTabPath(ref.report, ref.fight, "throughput", windowSubject(ref.key, ref.n)),
+  burn: (ref) => pullTabPath(ref.report, ref.fight, "throughput", burnSubject(ref.key, ref.n)),
 };
 
 /** The path of a record's own page; null while its kind has none. */
