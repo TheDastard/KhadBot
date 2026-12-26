@@ -129,6 +129,22 @@ Shadow Breath 28%.
   Soul Sever stays unexplained: in 37 of its 59 casts the finish facing points within 1° of no player's place at the
   start.
 
+## Soaks and merges
+
+- **Missed orbs.** Toxic Droplets taken and missed together make the same number in 127 of 140 Mythic casts and 58 of 70
+  Heroic ones, and 21 of the other 25 began under 30 s before the pull ended.
+- **Standing near a landing proves nothing.** At Catalytic Bile's landings as many players stood within 4 yd (121) as a
+  second before them (119).
+- **An orb read from its debuff can be missing.** 44 of 414 Mythic Frost Bursts had no Frost Orb row within 250 ms.
+- **`max_players` holds** for Stone Breaker: 22 of 346 landings hit more than one player. It is left out for Toxic
+  Droplets, Caustic Globule, Heroic Catalytic Bile and Eclipse Fragment, whose orbs can land together.
+- **`worsens` is left out on Normal** for Mutilated Gash, since the raid takes both Mutilates of a pair with it, and for
+  Feasted, which adds no Feast damage.
+- **Planned hits.** Stone Breaker's three slams build to 3 stacks, and only a fourth counts.
+- **Immune hits.** 12 of the 34 Heroic Feast hits on players with Feasted were immune.
+- **Merges.** Helical Toxins, in the Entombed Sentinels' intermission, is the one merge debuff: 2,045 of them in 45 pulls.
+- **Turned players.** All but 4 of the 951 crowd controls on players in the stored pulls are on The Coiled Altar.
+
 ## Open questions
 
 - What aims Blighted Sever and Soul Sever, and why the logged facing misses on the tank frontals.

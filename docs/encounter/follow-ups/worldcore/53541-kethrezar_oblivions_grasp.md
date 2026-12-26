@@ -45,3 +45,5 @@ Oblivion 31 (4), eruptions 22 (6), Unchecked Anger 19 (1), Abyssal Domain 8, Unc
   Damage window covered on 25, 29, 30, not 24, 28. Madness reached the boss 14 times (0-3 a pull).
 - **Phantasmal Echoes wake** (1308191, 4 applications, 1 hit) is Mythic-only because no Heroic pull logs it. The
   Echo (NPC 271081) is typed as an ownerless pet, so `survey_pulls.py` drops its beam; the digest counts it.
+- **Abyssal Assault's stacks.** Oblivion's End makes the next slam hit harder and stacks to 4, and about half the slams
+  land on a tank who has it. No rule says how many a tank should take, so `worsens` on it would mark them all.

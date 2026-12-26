@@ -4060,6 +4060,63 @@ export interface components {
              */
             t_ms: number;
         };
+        /**
+         * MergeHold
+         * @description One player's debuff. The number to show on them is the latest of `totals` once there is one, else `count`.
+         */
+        MergeHold: {
+            /**
+             * Count
+             * @description The count they started with, worked out; null when it can't be told
+             */
+            count: number | null;
+            /**
+             * End Ms
+             * @description ms from fight start: when it left them, they died or the pull ended
+             */
+            end_ms: number;
+            /**
+             * Ended
+             * @description `merged` with the exact total; `expired`; `died`; `cleared` (removed from them alone before its time); `pull_ended`
+             * @enum {string}
+             */
+            ended: "merged" | "expired" | "died" | "cleared" | "pull_ended";
+            /**
+             * Event Ref
+             * @description Evidence ref of the debuff's application
+             */
+            event_ref: string;
+            /**
+             * Known
+             * @description What `count` rests on: `tick` (the debuff's damage on them); `total` (a logged wrong total less the other player's count); `merge` (the exact total less the other player's count, so it says nothing about whether merges add up); `only` (it can start with no other)
+             */
+            known: ("tick" | "total" | "merge" | "only") | null;
+            /** Player Id */
+            player_id: number;
+            /**
+             * Start Ms
+             * @description ms from fight start
+             */
+            start_ms: number;
+            /**
+             * Totals
+             * @description The wrong totals they were left with, in order. Logged, never worked out. One can follow a death: a body keeps the debuff, and others can still meet it
+             */
+            totals: components["schemas"]["MergeTotal"][];
+        };
+        /**
+         * MergeTotal
+         * @description A wrong total a player was left with, as the log's stack row gives it.
+         */
+        MergeTotal: {
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+            /** Total */
+            total: number;
+        };
         /** MostFailedMechanic */
         MostFailedMechanic: {
             /** Failures */
@@ -5004,8 +5061,18 @@ export interface components {
              * @description Casts that move a unit, in log order
              */
             grips: components["schemas"]["SceneGrip"][];
+            /**
+             * Merges
+             * @description Each wave of a debuff two players clear by meeting with counts that add up to a set total
+             */
+            merges: components["schemas"]["SceneMergeSet"][];
             /** Pull Key */
             pull_key: string;
+            /**
+             * Soaks
+             * @description Each occurrence of a mechanic players soak, in log order
+             */
+            soaks: components["schemas"]["SceneSoak"][];
             /**
              * Unplaced Units
              * @description The NPCs below that the log never places, so the positions don't list them
@@ -5016,6 +5083,11 @@ export interface components {
              * @description Raid and ally utility casts worth announcing, in log order; grips are in `grips`
              */
             utility: components["schemas"]["SceneUtility"][];
+            /**
+             * Vulnerable
+             * @description Hits on a player who had a debuff that makes that hit worse, in log order
+             */
+            vulnerable: components["schemas"]["SceneVulnerableHit"][];
         };
         /**
          * PullStory
@@ -5782,7 +5854,7 @@ export interface components {
              * @description The section's field name
              * @enum {string}
              */
-            section: "casts" | "grips" | "dispels" | "utility" | "control";
+            section: "casts" | "grips" | "dispels" | "utility" | "control" | "soaks" | "merges" | "vulnerable";
         };
         /**
          * SceneGrip
@@ -5819,6 +5891,129 @@ export interface components {
             to_spot: components["schemas"]["Spot"] | null;
         };
         /**
+         * SceneMerge
+         * @description One meeting of two players with the debuff.
+         */
+        SceneMerge: {
+            /**
+             * Counts
+             * @description What each of `players` had just before; null when not known
+             */
+            counts: (number | null)[];
+            /**
+             * Event Ref
+             * @description Evidence ref of the first player's row
+             */
+            event_ref: string;
+            /**
+             * Players
+             * @description Actor IDs of the two. One when the log has no row for the other; more than two when several pairs met in one moment and nothing tells who met whom
+             */
+            players: number[];
+            /**
+             * Right
+             * @description Whether they made the exact total, which cleared both
+             */
+            right: boolean;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+            /**
+             * Total
+             * @description What they made: the exact total, or the wrong one the log gives
+             */
+            total: number;
+        };
+        /**
+         * SceneMergeSet
+         * @description One wave of a debuff players clear by merging to a total.
+         */
+        SceneMergeSet: {
+            /**
+             * Ability Id
+             * @description The debuff
+             */
+            ability_id: number;
+            /**
+             * Holds
+             * @description Each player's debuff, in log order
+             */
+            holds: components["schemas"]["MergeHold"][];
+            /**
+             * Limit Ms
+             * @description How long the debuff lasts when it isn't cleared
+             */
+            limit_ms: number;
+            /** Mechanic Id */
+            mechanic_id: string;
+            /**
+             * Merges
+             * @description Every meeting, in log order
+             */
+            merges: components["schemas"]["SceneMerge"][];
+            /** Name */
+            name: string;
+            /**
+             * Start Ms
+             * @description ms from fight start: the wave's first application
+             */
+            start_ms: number;
+            /**
+             * Total
+             * @description The exact total two players must make
+             */
+            total: number;
+        };
+        /**
+         * SceneSoak
+         * @description One occurrence of a mechanic players soak.
+         */
+        SceneSoak: {
+            /**
+             * End Ms
+             * @description ms from fight start: the last soak or miss
+             */
+            end_ms: number;
+            /**
+             * Event Ref
+             * @description Evidence ref of its first row: the enemy's cast, else the first soak or miss
+             */
+            event_ref: string;
+            /** Landings */
+            landings: components["schemas"]["SoakLanding"][];
+            /**
+             * Max Players
+             * @description The most players a landing should hit; null when more do no harm
+             */
+            max_players: number | null;
+            /** Mechanic Id */
+            mechanic_id: string;
+            /**
+             * Missed
+             * @description The ones nobody soaked, as many as the player hit most often by them. Fewer than really were when nobody lived to be hit by all of them
+             */
+            missed: components["schemas"]["SoakMiss"][];
+            /** Name */
+            name: string;
+            /**
+             * Needed
+             * @description The fewest players a landing needs, from the mechanic's failure rule
+             */
+            needed: number | null;
+            /**
+             * Shared
+             * @description Whether one landing hits everyone in it; false when each is one player's own
+             */
+            shared: boolean;
+            /**
+             * Start Ms
+             * @description ms from fight start: the enemy's cast, else the first soak or miss
+             */
+            start_ms: number;
+        };
+        /**
          * SceneUtility
          * @description One cast of a raid or ally utility spell.
          */
@@ -5842,6 +6037,56 @@ export interface components {
             t_ms: number;
             /** @description The other player an ally spell was cast on; null for a raid spell */
             target: components["schemas"]["Unit"] | null;
+        };
+        /**
+         * SceneVulnerableHit
+         * @description One hit on a player who had a debuff that makes it worse.
+         */
+        SceneVulnerableHit: {
+            /**
+             * Ability Id
+             * @description The hit
+             */
+            ability_id: number;
+            /** @description Where they were; null without a recent position */
+            at: components["schemas"]["Spot"] | null;
+            /**
+             * Aura Ability Id
+             * @description The debuff that made it worse
+             */
+            aura_ability_id: number;
+            /**
+             * Event Ref
+             * @description Evidence ref of the hit
+             */
+            event_ref: string;
+            /**
+             * Immune
+             * @description An immunity stopped the hit, so taking it cost nothing
+             */
+            immune: boolean;
+            /**
+             * Killed
+             * @description They died within half a second of it
+             */
+            killed: boolean;
+            /**
+             * Mechanic Id
+             * @description The mechanic that hit them
+             */
+            mechanic_id: string;
+            /** Player Id */
+            player_id: number;
+            /**
+             * Stacks
+             * @description How many stacks of the debuff they had before the hit
+             */
+            stacks: number;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
         };
         /** SearchCharacter */
         SearchCharacter: {
@@ -5945,6 +6190,68 @@ export interface components {
              * @description WCL's region slug, e.g. us: what the searches take
              */
             slug: string;
+        };
+        /**
+         * SoakLanding
+         * @description One orb taken by one player, or one hit shared by everyone in it.
+         */
+        SoakLanding: {
+            /**
+             * Over Soaked
+             * @description More than `max_players` took it. The log doesn't say which of them was the one too many
+             */
+            over_soaked: boolean;
+            /**
+             * Players
+             * @description Who took it, in log order
+             */
+            players: components["schemas"]["SoakPlayer"][];
+            /**
+             * Short
+             * @description Too few players took it, by the mechanic's own failure rule
+             */
+            short: boolean;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+        };
+        /**
+         * SoakMiss
+         * @description One that nobody soaked. The log records what it did to the raid, never where it was.
+         */
+        SoakMiss: {
+            /**
+             * Event Ref
+             * @description Evidence ref of one player's hit from it
+             */
+            event_ref: string;
+            /**
+             * T Ms
+             * @description When it hit the raid, ms from fight start
+             */
+            t_ms: number;
+        };
+        /**
+         * SoakPlayer
+         * @description One player who soaked.
+         */
+        SoakPlayer: {
+            /** @description Where they were; null without a recent position */
+            at: components["schemas"]["Spot"] | null;
+            /**
+             * Event Ref
+             * @description Evidence ref of the hit or debuff that shows it
+             */
+            event_ref: string;
+            /**
+             * Killed
+             * @description This hit was the killing blow
+             */
+            killed: boolean;
+            /** Player Id */
+            player_id: number;
         };
         /**
          * SpellIconList

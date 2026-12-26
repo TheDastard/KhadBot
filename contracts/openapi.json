@@ -6123,6 +6123,112 @@
         "title": "MechanicTime",
         "type": "object"
       },
+      "MergeHold": {
+        "description": "One player's debuff. The number to show on them is the latest of `totals` once there is one, else `count`.",
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The count they started with, worked out; null when it can't be told",
+            "title": "Count"
+          },
+          "end_ms": {
+            "description": "ms from fight start: when it left them, they died or the pull ended",
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "ended": {
+            "description": "`merged` with the exact total; `expired`; `died`; `cleared` (removed from them alone before its time); `pull_ended`",
+            "enum": [
+              "merged",
+              "expired",
+              "died",
+              "cleared",
+              "pull_ended"
+            ],
+            "title": "Ended",
+            "type": "string"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the debuff's application",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "known": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tick",
+                  "total",
+                  "merge",
+                  "only"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What `count` rests on: `tick` (the debuff's damage on them); `total` (a logged wrong total less the other player's count); `merge` (the exact total less the other player's count, so it says nothing about whether merges add up); `only` (it can start with no other)",
+            "title": "Known"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "start_ms": {
+            "description": "ms from fight start",
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "totals": {
+            "description": "The wrong totals they were left with, in order. Logged, never worked out. One can follow a death: a body keeps the debuff, and others can still meet it",
+            "items": {
+              "$ref": "#/components/schemas/MergeTotal"
+            },
+            "title": "Totals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "event_ref",
+          "player_id",
+          "start_ms",
+          "end_ms",
+          "ended",
+          "count",
+          "known",
+          "totals"
+        ],
+        "title": "MergeHold",
+        "type": "object"
+      },
+      "MergeTotal": {
+        "description": "A wrong total a player was left with, as the log's stack row gives it.",
+        "properties": {
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t_ms",
+          "total"
+        ],
+        "title": "MergeTotal",
+        "type": "object"
+      },
       "MostFailedMechanic": {
         "properties": {
           "failures": {
@@ -8239,9 +8345,25 @@
             "title": "Grips",
             "type": "array"
           },
+          "merges": {
+            "description": "Each wave of a debuff two players clear by meeting with counts that add up to a set total",
+            "items": {
+              "$ref": "#/components/schemas/SceneMergeSet"
+            },
+            "title": "Merges",
+            "type": "array"
+          },
           "pull_key": {
             "title": "Pull Key",
             "type": "string"
+          },
+          "soaks": {
+            "description": "Each occurrence of a mechanic players soak, in log order",
+            "items": {
+              "$ref": "#/components/schemas/SceneSoak"
+            },
+            "title": "Soaks",
+            "type": "array"
           },
           "unplaced_units": {
             "description": "The NPCs below that the log never places, so the positions don't list them",
@@ -8258,6 +8380,14 @@
             },
             "title": "Utility",
             "type": "array"
+          },
+          "vulnerable": {
+            "description": "Hits on a player who had a debuff that makes that hit worse, in log order",
+            "items": {
+              "$ref": "#/components/schemas/SceneVulnerableHit"
+            },
+            "title": "Vulnerable",
+            "type": "array"
           }
         },
         "required": [
@@ -8268,7 +8398,10 @@
           "grips",
           "dispels",
           "utility",
-          "control"
+          "control",
+          "soaks",
+          "merges",
+          "vulnerable"
         ],
         "title": "PullScene",
         "type": "object"
@@ -9859,7 +9992,10 @@
               "grips",
               "dispels",
               "utility",
-              "control"
+              "control",
+              "soaks",
+              "merges",
+              "vulnerable"
             ],
             "title": "Section",
             "type": "string"
@@ -9954,6 +10090,211 @@
         "title": "SceneGrip",
         "type": "object"
       },
+      "SceneMerge": {
+        "description": "One meeting of two players with the debuff.",
+        "properties": {
+          "counts": {
+            "description": "What each of `players` had just before; null when not known",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the first player's row",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "players": {
+            "description": "Actor IDs of the two. One when the log has no row for the other; more than two when several pairs met in one moment and nothing tells who met whom",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "right": {
+            "description": "Whether they made the exact total, which cleared both",
+            "title": "Right",
+            "type": "boolean"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "total": {
+            "description": "What they made: the exact total, or the wrong one the log gives",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms",
+          "right",
+          "total",
+          "players",
+          "counts"
+        ],
+        "title": "SceneMerge",
+        "type": "object"
+      },
+      "SceneMergeSet": {
+        "description": "One wave of a debuff players clear by merging to a total.",
+        "properties": {
+          "ability_id": {
+            "description": "The debuff",
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "holds": {
+            "description": "Each player's debuff, in log order",
+            "items": {
+              "$ref": "#/components/schemas/MergeHold"
+            },
+            "title": "Holds",
+            "type": "array"
+          },
+          "limit_ms": {
+            "description": "How long the debuff lasts when it isn't cleared",
+            "title": "Limit Ms",
+            "type": "integer"
+          },
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "merges": {
+            "description": "Every meeting, in log order",
+            "items": {
+              "$ref": "#/components/schemas/SceneMerge"
+            },
+            "title": "Merges",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "start_ms": {
+            "description": "ms from fight start: the wave's first application",
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "total": {
+            "description": "The exact total two players must make",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mechanic_id",
+          "name",
+          "ability_id",
+          "total",
+          "start_ms",
+          "limit_ms",
+          "holds",
+          "merges"
+        ],
+        "title": "SceneMergeSet",
+        "type": "object"
+      },
+      "SceneSoak": {
+        "description": "One occurrence of a mechanic players soak.",
+        "properties": {
+          "end_ms": {
+            "description": "ms from fight start: the last soak or miss",
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "event_ref": {
+            "description": "Evidence ref of its first row: the enemy's cast, else the first soak or miss",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "landings": {
+            "items": {
+              "$ref": "#/components/schemas/SoakLanding"
+            },
+            "title": "Landings",
+            "type": "array"
+          },
+          "max_players": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most players a landing should hit; null when more do no harm",
+            "title": "Max Players"
+          },
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "missed": {
+            "description": "The ones nobody soaked, as many as the player hit most often by them. Fewer than really were when nobody lived to be hit by all of them",
+            "items": {
+              "$ref": "#/components/schemas/SoakMiss"
+            },
+            "title": "Missed",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fewest players a landing needs, from the mechanic's failure rule",
+            "title": "Needed"
+          },
+          "shared": {
+            "description": "Whether one landing hits everyone in it; false when each is one player's own",
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "start_ms": {
+            "description": "ms from fight start: the enemy's cast, else the first soak or miss",
+            "title": "Start Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "mechanic_id",
+          "name",
+          "shared",
+          "needed",
+          "max_players",
+          "start_ms",
+          "end_ms",
+          "landings",
+          "missed"
+        ],
+        "title": "SceneSoak",
+        "type": "object"
+      },
       "SceneUtility": {
         "description": "One cast of a raid or ally utility spell.",
         "properties": {
@@ -9996,6 +10337,80 @@
           "target"
         ],
         "title": "SceneUtility",
+        "type": "object"
+      },
+      "SceneVulnerableHit": {
+        "description": "One hit on a player who had a debuff that makes it worse.",
+        "properties": {
+          "ability_id": {
+            "description": "The hit",
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where they were; null without a recent position"
+          },
+          "aura_ability_id": {
+            "description": "The debuff that made it worse",
+            "title": "Aura Ability Id",
+            "type": "integer"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the hit",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "immune": {
+            "description": "An immunity stopped the hit, so taking it cost nothing",
+            "title": "Immune",
+            "type": "boolean"
+          },
+          "killed": {
+            "description": "They died within half a second of it",
+            "title": "Killed",
+            "type": "boolean"
+          },
+          "mechanic_id": {
+            "description": "The mechanic that hit them",
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "stacks": {
+            "description": "How many stacks of the debuff they had before the hit",
+            "title": "Stacks",
+            "type": "integer"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms",
+          "player_id",
+          "at",
+          "mechanic_id",
+          "ability_id",
+          "aura_ability_id",
+          "stacks",
+          "immune",
+          "killed"
+        ],
+        "title": "SceneVulnerableHit",
         "type": "object"
       },
       "SearchCharacter": {
@@ -10183,6 +10598,101 @@
           "complete"
         ],
         "title": "ServerRegion",
+        "type": "object"
+      },
+      "SoakLanding": {
+        "description": "One orb taken by one player, or one hit shared by everyone in it.",
+        "properties": {
+          "over_soaked": {
+            "description": "More than `max_players` took it. The log doesn't say which of them was the one too many",
+            "title": "Over Soaked",
+            "type": "boolean"
+          },
+          "players": {
+            "description": "Who took it, in log order",
+            "items": {
+              "$ref": "#/components/schemas/SoakPlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "short": {
+            "description": "Too few players took it, by the mechanic's own failure rule",
+            "title": "Short",
+            "type": "boolean"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t_ms",
+          "players",
+          "short",
+          "over_soaked"
+        ],
+        "title": "SoakLanding",
+        "type": "object"
+      },
+      "SoakMiss": {
+        "description": "One that nobody soaked. The log records what it did to the raid, never where it was.",
+        "properties": {
+          "event_ref": {
+            "description": "Evidence ref of one player's hit from it",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "t_ms": {
+            "description": "When it hit the raid, ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms"
+        ],
+        "title": "SoakMiss",
+        "type": "object"
+      },
+      "SoakPlayer": {
+        "description": "One player who soaked.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where they were; null without a recent position"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the hit or debuff that shows it",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "killed": {
+            "description": "This hit was the killing blow",
+            "title": "Killed",
+            "type": "boolean"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "player_id",
+          "at",
+          "killed"
+        ],
+        "title": "SoakPlayer",
         "type": "object"
       },
       "SpellIconList": {

@@ -9,6 +9,14 @@ the same as for `docs/follow-ups.md` (`.claude/rules/docs.md`).
 - **Hosted buckets.** Staging and production need `scripts/data/upload_art.py` run against their buckets (`docs/game-art.md`, "Uploading to a hosted bucket"), and
   the Blizzard client ID and secret in their secrets.
 
+## The Venomous Abyss, replay values
+
+- **Merges that need only a pair.** Shifting Protovenom and Turbulent Gusts clear when any two players meet, with no
+  total to make, so they have no `merge`: it would call every meeting right and show nothing.
+- **Judge Ravenous Feast by its debuff.** On Heroic and Mythic a player fails for any second strike
+  (`hits_per_cluster_gt`), also under an immunity. A `hit_while_aura` on Feasted that leaves out immune hits would be
+  right; a rule change makes reviews stale, so do it with the next change that does.
+
 ## Ula'tek (3492), Heroic, Normal, Mythic
 
 `config/encounters/53-the_venomous_abyss/3492-ulatek.yaml`, awaiting review. Every pull has coverage `full` and no

@@ -110,6 +110,73 @@ auras are the utility cooldowns whose role is `stun`, `incapacitate`, `knockback
 `control` entries. It ends at the aura's removal, or the pull's end; one removed in the millisecond it landed is left
 out. In the stored pulls these are 951 events.
 
+## Soaks
+
+A mechanic is here when it has a `replay.soak` or a `soak_count_lt` rule ([replay-fields.md](replay-fields.md)). One row
+is one occurrence: from an enemy cast of the mechanic to its next one more than `cluster_window_ms` later, or, with no
+cast in the log, the rows no further apart than that.
+
+- **Landings.** A shared soak's hits at most 250 ms apart are one landing: they fall within 50 ms, and separate strikes
+  come 900 ms apart or more. Otherwise each hit or debuff is one orb.
+- **Missed** orbs are counted from the raid-wide hit of the `missed` mechanic, as many as the player hit most often.
+  Taken and missed together make the same number in 185 of 210 recorded casts of one such soak
+  ([figures](midnight-season-2.md#soaks-and-merges)). It is a minimum: nobody may live to be hit by all of them.
+  The log never says where a missed orb was.
+- **`short`** is the mechanic's own `soak_count_lt` failure, found by the same code as the records.
+- **`over_soaked`** means more players were hit than `max_players`. The row names them all, since the log doesn't say
+  who was the one too many. A player who stood in it and wasn't hit is never shown: as many
+  players stand near a landing as a second before it.
+- **An orb read from its debuff** (`taken_as: debuff`) is one per new application, stack or refresh. It is a minimum
+  too: about one in ten bursts measured had no debuff row within 250 ms.
+
+## Merges
+
+A debuff with a `replay` `merge`: two players clear it by meeting when their counts add up to exactly `total`. One row
+is one wave of applications. Figures are from 45 pulls with one such debuff (2,045 of them).
+
+| Meeting | From |
+|---|---|
+| Right | Two removals within 2 ms, more than 500 ms before the debuff's full length |
+| Wrong | Stack rows within 2 ms with the same total, which isn't `total`. Never concluded from counts |
+
+A single early removal is `cleared`. When several pairs meet in one moment, they are the pairing that contradicts the
+fewest counts, then the one that stands closest by 2 yd or more; failing both, one row lists them all. A dead player's
+body keeps the debuff, and a living one can still meet it (8 stack rows).
+
+### Starting counts
+
+The log never states the count a player starts with. `known` says what it rests on:
+
+| `known` | From | Debuffs |
+|---|---|---|
+| `tick` | The largest tick before their first meeting, within 8% of one of the `starts` times the pull's unit | 1,790 |
+| `total` | A logged wrong total, less what the other player had | 5 |
+| `merge` | The exact total, less what the other player had. It proves nothing about whether totals add up | 56 |
+| none | Nothing settles it, and the nearest count is never given | 194 |
+
+- **The unit** is the tick that explains the most debuffs of the pull. If two explain as many and disagree on a player,
+  that player has no count.
+- **Why 8%.** `unmitigated` still carries some defensives, so ticks can be small. Of the largest ticks, 86.1% are within
+  5% of a count, 87.5% within 8% and 89.5% within 20%, where counts start to contradict merges (the first at 15%).
+- **Agreement**, by ticks and logged totals alone: 801 right and 89 wrong meetings add up and none contradicts, but for
+  3 wrong ones at 99, where the stack stops counting. A tick count that did contradict its meeting is dropped.
+- **What is left:** a player whose every tick is cut by about a third reads as 2 instead of 3. None of 1,611 debuffs
+  whose count the partner alone gives was misread; the smallest largest tick was 0.68 of its true size. Neither the
+  mitigated amount nor an active defensive from the cooldown files marks such ticks.
+
+## Hits on vulnerable players
+
+One event per hit on a player who had a debuff that makes that hit worse (`worsens`), whatever the mechanic: a soak, a
+tank hit. Measured over the stored pulls:
+
+- **Its own debuff.** The hit that applies the debuff or adds a stack logs that up to 120 ms before itself, so rows less
+  than 150 ms before a hit don't count for it. A killing hit's debuff can be removed up to 38 ms before the hit is
+  logged; it still counts.
+- **Planned hits.** Where the mechanic that lists the debuff has a `debuff_stacks_gt` rule, hits below its `value` are
+  the set a player is meant to take: when three slams build to 3 stacks, only a fourth counts.
+- **`immune`** is a hit of type 10 with no damage. It is no mistake.
+- **`killed`** is a death within 500 ms.
+
 ## One player's casts
 
 Rows of the Casts data type by that player, so never an aura (WEB-57), and not their pets' casts.

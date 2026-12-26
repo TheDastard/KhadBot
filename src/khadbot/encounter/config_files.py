@@ -975,6 +975,28 @@ class ReplayTankStacks(_Strict):
         return self
 
 
+class ReplayMerge(_Strict):
+    """
+    Marks a debuff that two players clear by meeting when their counts add up to exactly ``total``; any other sum leaves
+    both with that sum as stacks. ``starts`` are the counts a player can begin with, which the log doesn't record:
+    ``tick_id`` is the debuff's damage, which grows with the count. With one possible start it isn't needed.
+    """
+
+    total: int = Field(ge=2)
+    starts: list[Annotated[int, Field(ge=1)]] = Field(min_length=1)
+    tick_id: int | None = None
+
+    @model_validator(mode="after")
+    def _checks(self) -> ReplayMerge:
+        if len(set(self.starts)) != len(self.starts):
+            raise ValueError(f"duplicate value in 'starts' {self.starts}")
+        if not any(self.total - s in self.starts for s in self.starts):
+            raise ValueError(f"no two of 'starts' {self.starts} add up to 'total' {self.total}")
+        if len(self.starts) > 1 and self.tick_id is None:
+            raise ValueError("'tick_id' is required when 'starts' has more than one value")
+        return self
+
+
 # The fields of a debuff that take a map by difficulty as well as one value for all of its entry's.
 _BY_DIFFICULTY = ("lasts_s", "stack_limit")
 
@@ -999,7 +1021,10 @@ class ReplayDebuff(_Strict):
     """
     One debuff, by the ability ID its aura is applied under, which must be one of its mechanic's ``ability_ids``.
     ``lasts_s`` is its normal length in seconds, or ``no_fixed_length``. It and ``stack_limit`` can be a map, with one
-    value per difficulty of the entry. Unset (or a difficulty the map leaves out) means not authored.
+    value per difficulty of the entry. Unset (or a difficulty the map leaves out) means not authored. A ``merge`` needs it in seconds on every difficulty:
+    it is the time limit, which tells a debuff that ran out from one that was cleared. ``worsens`` lists the abilities,
+    of any mechanic, whose hits do more to a player who has it. The stacks a player is meant to take those hits with are
+    not written here: they are the ``value`` of the mechanic's ``debuff_stacks_gt`` rule, and none without one.
     """
 
     ability_id: int
@@ -1014,6 +1039,28 @@ class ReplayDebuff(_Strict):
         | None
     ) = None
     tank_stacks: ReplayTankStacks | None = None
+    merge: ReplayMerge | None = None
+    worsens: list[int] | None = Field(None, min_length=1)
+
+    def length_s(self, difficulty: Difficulty) -> ReplaySeconds | NoFixedLength | None:
+        """``lasts_s`` on one difficulty."""
+        return _on_difficulty(self.lasts_s, difficulty)
+
+
+class ReplaySoak(_Strict):
+    """
+    What shows that a player soaked. ``ability_id``, one of the mechanic's ``ability_ids``, is the row each soaker gets:
+    the hit, or with ``taken_as: debuff`` the debuff an orb leaves on them, when its damage is a DoT. ``shared`` means
+    one landing hits everyone in it, as every ``soak_count_lt`` mechanic's does; otherwise each row is one player's own
+    orb. ``missed`` is the mechanic whose raid-wide hit follows each one nobody soaked. ``max_players`` is for a landing
+    that hits each player in it in full: the most it should hit.
+    """
+
+    ability_id: int
+    taken_as: Literal["hit", "debuff"] = "hit"
+    shared: bool | None = None
+    missed: str | None = Field(None, min_length=1)
+    max_players: int | None = Field(None, ge=1)
 
 
 class ReplayFrontal(_Strict):
@@ -1050,6 +1097,7 @@ class MechanicReplay(_Strict):
     debuffs: list[ReplayDebuff] = []
     frontal: ReplayFrontal | None = None
     enemy_buffs: list[ReplayEnemyBuff] = []
+    soak: ReplaySoak | None = None
 
     @model_validator(mode="after")
     def _unique_auras(self) -> MechanicReplay:
@@ -1169,7 +1217,7 @@ def _replay_view(enc: EncounterFile) -> ReplayView:
             continue
         limit = rule.value if rule is not None and rule.rule == "debuff_stacks_gt" else None
         for debuff in mech.replay.debuffs:
-            lasts = _on_difficulty(debuff.lasts_s, mech.difficulties[0])
+            lasts = debuff.length_s(mech.difficulties[0])
             stacks = debuff.tank_stacks
             debuffs[debuff.ability_id] = ReplayViewDebuff(
                 mechanic_id=mech.id,
@@ -1243,8 +1291,10 @@ class Mechanic(_Entry):
     def _replay_fits_the_entry(self) -> Mechanic:
         if self.replay is None:
             return self
-        frontal = self.replay.frontal
-        named = [d.ability_id for d in self.replay.debuffs] + ([frontal.ability_id] if frontal else [])
+        frontal, soak = self.replay.frontal, self.replay.soak
+        named = [d.ability_id for d in self.replay.debuffs]
+        named += [d.merge.tick_id for d in self.replay.debuffs if d.merge and d.merge.tick_id is not None]
+        named += [part.ability_id for part in (frontal, soak) if part is not None]
         unknown = sorted(set(named) - set(self.ability_ids))
         if unknown:
             raise ValueError(f"mechanic '{self.id}': 'replay' names ability IDs not in its 'ability_ids': {unknown}")
@@ -1257,7 +1307,29 @@ class Mechanic(_Entry):
                         f"mechanic '{self.id}': '{key}' of {debuff.ability_id} names difficulties the entry doesn't "
                         f"apply to: {', '.join(extra)}"
                     )
+            if debuff.merge and not all(isinstance(debuff.length_s(d), float) for d in self.difficulties):
+                raise ValueError(
+                    f"mechanic '{self.id}': 'merge' of {debuff.ability_id} needs 'lasts_s' in seconds on every difficulty"
+                )
+        if soak is not None:
+            self._check_soak(soak)
         return self
+
+    def _check_soak(self, soak: ReplaySoak) -> None:
+        """A soak must agree with the mechanic's failure rule, and its fields with each other."""
+        rule = self.failure.rule if self.failure is not None else None
+        needed = self.failure.value if self.failure is not None and rule == "soak_count_lt" else None
+        if needed is not None and soak.shared is False:
+            raise ValueError(f"mechanic '{self.id}': its 'soak_count_lt' rule makes the soak a 'shared' one")
+        shared = soak.shared or needed is not None
+        if soak.max_players is not None and (not shared or soak.max_players < (needed or 1)):
+            raise ValueError(
+                f"mechanic '{self.id}': 'max_players' needs a 'shared' soak and can't be under its 'soak_count_lt' value"
+            )
+        if soak.taken_as == "debuff" and shared:
+            raise ValueError(
+                f"mechanic '{self.id}': 'taken_as: debuff' is for orbs one player takes, not a 'shared' soak"
+            )
 
     @model_validator(mode="after")
     def _description(self) -> Mechanic:
@@ -1465,14 +1537,23 @@ def _check_view(enc: EncounterFile, difficulty: Difficulty) -> None:
                 f"{difficulty}: mechanic '{mech.id}' limits its failures to phase(s) {', '.join(unknown)}, which "
                 f"{difficulty} doesn't have"
             )
+        missed = mech.replay.soak.missed if mech.replay and mech.replay.soak else None
+        if missed is not None and (missed == mech.id or missed not in {m.id for m in mechanics}):
+            raise ValueError(
+                f"{difficulty}: mechanic '{mech.id}' has a soak whose 'missed' is '{missed}', which is no other "
+                f"mechanic of {difficulty}"
+            )
         listed = {i for m in mechanics for i in m.ability_ids}
         for debuff in mech.replay.debuffs if mech.replay else ():
             limit = _on_difficulty(debuff.stack_limit, difficulty)
-            if limit is not None and limit.burst_id is not None and limit.burst_id not in listed:
-                raise ValueError(
-                    f"{difficulty}: mechanic '{mech.id}' has a debuff whose 'burst_id' names an ability ID no mechanic "
-                    f"of {difficulty} lists: [{limit.burst_id}]"
-                )
+            bursts = [limit.burst_id] if limit is not None and limit.burst_id is not None else []
+            for key, named in (("worsens", debuff.worsens or []), ("burst_id", bursts)):
+                loose = [i for i in named if i not in listed]
+                if loose:
+                    raise ValueError(
+                        f"{difficulty}: mechanic '{mech.id}' has a debuff whose '{key}' names ability IDs no mechanic "
+                        f"of {difficulty} lists: {loose}"
+                    )
     owner: dict[int, str] = {}
     for mech in mechanics:
         for ability_id in mech.ability_ids:

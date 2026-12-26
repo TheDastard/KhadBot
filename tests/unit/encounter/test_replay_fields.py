@@ -305,6 +305,80 @@ def test_bad_outcome_names_the_file_and_the_mechanic(outcome, match):
     assert "boss.yaml" in str(failed.value) and "mechanic 'froth'" in str(failed.value)
 
 
+MERGE = {"total": 4, "starts": [1, 2, 3], "tick_id": 900702}
+
+
+@pytest.mark.parametrize(
+    ("merge", "lasts_s", "match"),
+    [
+        ({**MERGE, "starts": []}, 28, "at least 1 item"),
+        ({**MERGE, "starts": [0, 4]}, 28, "greater than or equal to 1"),
+        ({**MERGE, "starts": [1, 1, 3]}, 28, "duplicate value in 'starts'"),
+        ({**MERGE, "starts": [1, 2]}, 28, None),
+        ({**MERGE, "total": 9}, 28, "add up to 'total' 9"),
+        ({"total": 4, "starts": [1, 3]}, 28, "'tick_id' is required"),
+        ({"total": 2, "starts": [1]}, 28, None),
+        ({**MERGE, "tick_id": 900999}, 28, "not in its 'ability_ids'.*900999"),
+        (MERGE, None, "'merge' of 900701 needs 'lasts_s' in seconds"),
+        (MERGE, "no_fixed_length", "'merge' of 900701 needs 'lasts_s' in seconds"),
+        (MERGE, {"heroic": 28}, "'merge' of 900701 needs 'lasts_s' in seconds"),
+        (MERGE, {"heroic": 28, "mythic": 20}, None),
+    ],
+)
+def test_a_merge_needs_starts_that_can_make_its_total_and_a_length(merge, lasts_s, match):
+    data = _file(_mechanic(**_debuff(lasts_s=lasts_s, merge=merge)))
+    if match is None:
+        parse_encounter(data)
+        return
+    with pytest.raises(ConfigurationError, match=match):
+        parse_encounter(data)
+
+
+HEAD_COUNT = {"rule": "soak_count_lt", "value": 3}
+
+
+@pytest.mark.parametrize(
+    ("soak", "failure", "match"),
+    [
+        ({"ability_id": 900999}, None, "not in its 'ability_ids'.*900999"),
+        ({"ability_id": 900701, "missed": "burst"}, None, None),
+        ({"ability_id": 900701, "missed": "froth"}, None, "'missed' is 'froth', which is no other mechanic"),
+        ({"ability_id": 900701, "missed": "typo"}, None, "'missed' is 'typo', which is no other mechanic"),
+        ({"ability_id": 900701, "missed": "heroic_only"}, None, "mythic: .*'missed' is 'heroic_only'"),
+        ({"ability_id": 900701, "max_players": 1}, None, "'max_players' needs a 'shared' soak"),
+        ({"ability_id": 900701, "shared": True, "max_players": 1}, None, None),
+        ({"ability_id": 900701, "max_players": 2}, HEAD_COUNT, "can't be under its 'soak_count_lt' value"),
+        ({"ability_id": 900701, "max_players": 3}, HEAD_COUNT, None),
+        ({"ability_id": 900701, "shared": False}, HEAD_COUNT, "makes the soak a 'shared' one"),
+        ({"ability_id": 900701, "taken_as": "debuff"}, None, None),
+        ({"ability_id": 900701, "taken_as": "debuff", "shared": True}, None, "not a 'shared' soak"),
+        ({"ability_id": 900701, "taken_as": "debuff"}, HEAD_COUNT, "not a 'shared' soak"),
+        ({"ability_id": 900701, "radius_yd": 4}, None, "Extra inputs"),  # standing near one is not soaking it
+    ],
+)
+def test_a_soak_agrees_with_its_rule_and_names_a_mechanic_of_the_difficulty(soak, failure, match):
+    more = {"failure": failure, "description": "Synthetic."} if failure else {}
+    data = _file(
+        _mechanic(replay={"soak": soak}, **more),
+        _mechanic("burst", (900703,)),
+        _mechanic("heroic_only", (900704,), difficulties=["heroic"]),
+    )
+    if match is None:
+        parse_encounter(data)
+        return
+    with pytest.raises(ConfigurationError, match=match):
+        parse_encounter(data)
+
+
+def test_a_debuff_worsens_only_abilities_its_difficulties_list():
+    other = _mechanic("strike", (900703,), difficulties=["heroic"])
+    parse_encounter(_file(_mechanic(difficulties=["heroic"], **_debuff(worsens=[900703, 900702])), other))
+    with pytest.raises(ConfigurationError, match=r"mythic: mechanic 'froth'.*'worsens'.*\[900703\]"):
+        parse_encounter(_file(_mechanic(**_debuff(worsens=[900703])), other))
+    with pytest.raises(ConfigurationError, match="at least 1 item"):
+        parse_encounter(_file(_mechanic(**_debuff(worsens=[]))))
+
+
 def test_a_lowercase_tank_label_fails(tmp_path):
     with pytest.raises(ConfigurationError, match=r"mechanic 'froth'.*starts with a capital"):
         parse_encounter(_file(_mechanic(**_debuff(tank_stacks={"label": "fangs"}))))
@@ -357,8 +431,10 @@ def _with_replay(seconds: int) -> str:
                     "radius": {"yd": seconds, "source": MARKER},
                     "stack_limit": {"stacks": seconds, "outcome": "kills", "source": MARKER},
                     "tank_stacks": {"label": f"{MARKER} stacks"},
+                    "worsens": [ability],
                 }
             ],
+            "soak": {"ability_id": ability, "shared": True, "max_players": 20 + seconds},
             "frontal": {"ability_id": ability, "cone": {"angle_deg": 90, "range_yd": seconds, "source": MARKER}},
             "enemy_buffs": [{"ability_id": ability + 1000 + seconds, "kind": "shield", "label": f"{MARKER} buff"}],
         }

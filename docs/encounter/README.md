@@ -8,18 +8,19 @@ How encounter mode turns a WarcraftLogs report into records, a digest and verifi
 | [pipeline.md](pipeline.md) | Each stage (fetch, normalize, event store, annotate, analysis, digest, analyst, read models): what it stores and reads, what invalidates it, retention, cost and size |
 | [analysis-rules.md](analysis-rules.md) | Encounter files, hits and windows, player health, what ended a pull, death verdicts, phases and anomalies, aggro, positions, fixture goldens |
 | [replay-auras.md](replay-auras.md) | The crowd-control and movement-buff requests only the replay reads: when they are fetched, a watch's end, adding them to loaded pulls, their tables |
-| [replay-fields.md](replay-fields.md) | A mechanic's `replay` block: debuff lengths and outcomes, sizes and their sources, frontals, how the replay reads them |
+| [replay-fields.md](replay-fields.md) | A mechanic's `replay` block: debuff lengths and outcomes, sizes and their sources, frontals, soaks, merges, how the replay reads them |
 | [mechanic-lists.md](mechanic-lists.md) | Which of a pull's failures stand out, which are only counted, and what a list must keep |
 | [damage-taken.md](damage-taken.md) | What each raid cooldown met: covered windows, casts between them, big hits no window covers, damage against healing |
 | [burns-and-tanks.md](burns-and-tanks.md) | How long sets of adds lived, who held each boss, and which stacks rules swap tanks |
-| [replay-scene.md](replay-scene.md) | What the replay draws beside positions: how casts, grips, dispels, utility and crowd control are read from the log |
+| [replay-scene.md](replay-scene.md) | What the replay draws beside positions: how casts, grips, dispels, utility, crowd control, soaks, merges and hits on vulnerable players are read from the log |
 | [failure-rules.md](failure-rules.md) | Failure rules and blame: when a mechanic's row is a failure and who is charged |
 | [analyst.md](analyst.md) | What refs resolve to, query tool shapes, verify rules, step accounting, the eval harness, findings caching and synthesis |
 | [cooldown-registries.md](cooldown-registries.md) | The cooldown files and the generated cooldown builds: format, how modifiers are found, regenerating |
 | [recorded-nights.md](recorded-nights.md) | What the recorded Ula'tek nights showed: report facts, log investigations, friendly damage |
 | [ptr-drafting.md](ptr-drafting.md) | Drafting a new raid's files from PTR logs and the Dungeon Journal: sources, ingest, how PTR data differs from live |
 | [spell-shapes.md](spell-shapes.md) | Where the game data states a spell's cone angle, width and range, and how to check one against recorded hits |
-| [midnight-season-2.md](midnight-season-2.md) | Midnight Season 2, The Venomous Abyss: the stated and measured shapes of its frontals |
+| [midnight-season-2.md](midnight-season-2.md) | Midnight Season 2, The Venomous Abyss: its hotfixes, and the measured figures for its frontals, circles, soaks, stack limits and bursts |
+| [midnight-season-3.md](midnight-season-3.md) | Midnight Season 3, The Worldcore: the measured figures for its soaks and bursts |
 
 ## Running the stages
 

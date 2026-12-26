@@ -30,8 +30,11 @@ from khadbot.encounter.scene.casts import CASTS_VERSION, SceneCast, build_casts
 from khadbot.encounter.scene.control import CONTROL_VERSION, SceneControl, build_control
 from khadbot.encounter.scene.dispels import DISPELS_VERSION, SceneDispel, build_dispels
 from khadbot.encounter.scene.grips import GRIPS_VERSION, SceneGrip, build_grips
+from khadbot.encounter.scene.merges import MERGES_VERSION, SceneMergeSet, build_merges
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Unit, UnplacedUnit
+from khadbot.encounter.scene.soaks import SOAKS_VERSION, SceneSoak, build_soaks
 from khadbot.encounter.scene.utility import UTILITY_VERSION, SceneUtility, build_utility
+from khadbot.encounter.scene.vulnerable import VULNERABLE_VERSION, SceneVulnerableHit, build_vulnerable
 
 _VERSIONS = {
     "casts": CASTS_VERSION,
@@ -39,6 +42,9 @@ _VERSIONS = {
     "dispels": DISPELS_VERSION,
     "utility": UTILITY_VERSION,
     "control": CONTROL_VERSION,
+    "soaks": SOAKS_VERSION,
+    "merges": MERGES_VERSION,
+    "vulnerable": VULNERABLE_VERSION,
 }
 
 
@@ -60,6 +66,13 @@ class PullScene(BaseModel):
         description="Raid and ally utility casts worth announcing, in log order; grips are in `grips`"
     )
     control: list[SceneControl] = Field(description="Crowd control on players turned against the raid, in log order")
+    soaks: list[SceneSoak] = Field(description="Each occurrence of a mechanic players soak, in log order")
+    merges: list[SceneMergeSet] = Field(
+        description="Each wave of a debuff two players clear by meeting with counts that add up to a set total"
+    )
+    vulnerable: list[SceneVulnerableHit] = Field(
+        description="Hits on a player who had a debuff that makes that hit worse, in log order"
+    )
 
 
 def scene_versions() -> dict[str, int]:
@@ -93,13 +106,28 @@ def build_scene(src: SceneSource) -> PullScene:
     dispel_rows, dispel_gaps = build_dispels(src)
     utility_rows, utility_gaps = build_utility(src)
     control_rows, control_gaps = build_control(src)
+    soak_rows, soak_gaps = build_soaks(src)
+    merge_rows, merge_gaps = build_merges(src)
+    vulnerable_rows, vulnerable_gaps = build_vulnerable(src)
     return PullScene(
         pull_key=src.pull.pull_key,
         unplaced_units=_unplaced(src, [*cast_rows, *grip_rows, *utility_rows]),
-        gaps=[*cast_gaps, *grip_gaps, *dispel_gaps, *utility_gaps, *control_gaps],
+        gaps=[
+            *cast_gaps,
+            *grip_gaps,
+            *dispel_gaps,
+            *utility_gaps,
+            *control_gaps,
+            *soak_gaps,
+            *merge_gaps,
+            *vulnerable_gaps,
+        ],
         casts=cast_rows,
         grips=grip_rows,
         dispels=dispel_rows,
         utility=utility_rows,
         control=control_rows,
+        soaks=soak_rows,
+        merges=merge_rows,
+        vulnerable=vulnerable_rows,
     )

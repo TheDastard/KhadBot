@@ -58,7 +58,9 @@ class UnplacedUnit(Unit):
 class SceneGap(BaseModel):
     """A section whose rows the stored pull lacks. An empty section without a gap means there were none."""
 
-    section: Literal["casts", "grips", "dispels", "utility", "control"] = Field(description="The section's field name")
+    section: Literal["casts", "grips", "dispels", "utility", "control", "soaks", "merges", "vulnerable"] = Field(
+        description="The section's field name"
+    )
     reason: Literal["truncated"] = Field(
         description="`truncated`: loading stopped before the end of the log's rows, so later ones are missing"
     )
@@ -83,6 +85,7 @@ class SceneSource:
     events: pl.DataFrame  # ``store.EVENT_SCHEMA``, instances as WCL logged them: name units with ``unit``
     actors: Mapping[int, Actor]
     abilities: Mapping[int, str]
+    enc: EncounterFile | None  # the encounter file's entries for the pull's difficulty
     mechanic_of: Mapping[int, str]  # ability ID to the mechanic that lists it; empty without an encounter file
     truncated: frozenset[str]  # keys of the fetch specs whose rows were cut short
     placed: frozenset[tuple[int, int | None]]  # the NPC units the positions route has a track of
@@ -118,6 +121,7 @@ class SceneSource:
             events=events,
             actors={a.actor_id: a for a in actors},
             abilities=abilities,
+            enc=enc,
             mechanic_of={ability: m.id for m in (enc.mechanics if enc else []) for ability in m.ability_ids},
             truncated=frozenset(truncated),
             placed=frozenset(live.select("actor_id", "instance").unique().iter_rows()),

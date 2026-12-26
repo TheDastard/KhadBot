@@ -3,7 +3,7 @@ tests/unit/api/test_scene_route.py
 
 ``GET /v1/reports/{code}/pulls/{fight}/scene`` and its ``/casts`` on the synthetic report and the recorded ones: their
 units against the positions route's, a recorded cast for each ending, recorded grips and dispels, that a player's casts
-never hold an aura, their caching, and that nothing in a review depends on them. The rules on made-up rows are in
+never hold an aura, a made-up boss described by its encounter file alone, their caching, and that nothing in a review depends on them. The rules on made-up rows are in
 ``tests/unit/encounter/scene/``.
 """
 
@@ -15,7 +15,10 @@ from urllib.parse import quote
 
 import polars as pl
 import pytest
+import yaml
 from helpers.api.datasets import MULTI_GROUP_REPORT, build_synth
+from helpers.encounter.made_up_scene import aura, boss_cast, boss_file, hit, mechanic
+from helpers.encounter.synth import SYNTH_ENCOUNTER_ID, install_synth_encounter
 
 import khadbot.api.scene
 import khadbot.encounter
@@ -206,6 +209,75 @@ def test_casts_of_an_unknown_player_pull_or_report(synth_dataset, code, fight, p
 def test_the_longest_recorded_pull_is_small(real_dataset):
     resp = get(real_dataset.client, *LONGEST_RECORDED, **{"accept-encoding": "gzip"})
     assert int(resp.headers["content-length"]) < 80_000
+
+
+# ===========================================================================
+# A boss no code knows
+# ===========================================================================
+
+ORB_CAST, ORB, ORB_BURST, SLAM, SORE, MARK, MARK_TICK = range(990_001, 990_008)
+
+
+def _new_boss() -> dict:
+    """Orbs with a miss, a slam one player should take that leaves them vulnerable, and marks that clear at 6."""
+    mark = {"ability_id": MARK, "lasts_s": 20, "merge": {"total": 6, "starts": [2, 4], "tick_id": MARK_TICK}}
+    data = boss_file(
+        mechanic("orbs", [ORB_CAST, ORB], replay={"soak": {"ability_id": ORB, "missed": "orb_burst"}}),
+        mechanic("orb_burst", [ORB_BURST], kind="avoidable"),
+        mechanic(
+            "slam",
+            [SLAM, SORE],
+            replay={
+                "soak": {"ability_id": SLAM, "shared": True, "max_players": 1},
+                "debuffs": [{"ability_id": SORE, "worsens": [SLAM]}],
+            },
+        ),
+        mechanic("marks", [MARK, MARK_TICK], kind="debuff", replay={"debuffs": [mark]}),
+        encounter_id=SYNTH_ENCOUNTER_ID,
+    )
+    for entry in [*data["phases"], *data["mechanics"]]:
+        entry["difficulties"] = ["mythic"]  # SYNTH01's
+    # The name and zone the file's path is made of.
+    return {**data, "name": "Synthetic Boss", "zone": {"id": 9000, "name": "Synthetic Citadel"}}
+
+
+def test_soaks_merges_and_vulnerable_hits_come_from_the_encounter_file_alone(tmp_path):
+    ds = build_synth(tmp_path)
+    [pull] = [p for p in ds.store.pulls("SYNTH01") if p.fight_id == 1]
+    one, two, three, *_ = sorted(pull.friendly_player_ids)
+    rows = [
+        *(boss_cast(1_000, ORB_CAST), hit(2_000, one, ORB)),
+        *(hit(3_000, p, ORB_BURST) for p in (one, two)),
+        *(hit(4_000, one, SLAM), aura(4_000, one, SORE), hit(4_020, two, SLAM), hit(6_000, one, SLAM)),
+        *(aura(7_000, one, MARK), aura(7_000, two, MARK), aura(7_000, three, MARK)),
+        *(hit(8_000, one, MARK_TICK, 200), hit(8_000, two, MARK_TICK, 400), hit(8_000, three, MARK_TICK, 200)),
+        *(aura(9_000, p, MARK, "removedebuff") for p in (one, two)),
+    ]
+    events = ds.store.events(pull.pull_key)
+    blank = dict.fromkeys(events.columns)
+    raid = {"source_friendly": False, "target_friendly": True}
+    added = pl.DataFrame([{**blank, "seq": 0, **r, **raid} for r in rows], schema=events.schema)
+    merged = pl.concat([events, added]).sort("t_ms", maintain_order=True)
+    merged = merged.with_columns(pl.int_range(merged.height, dtype=events.schema["seq"]).alias("seq"))
+    ds.store.write_pull(pull, merged, "with-the-new-boss", [], ds.store.positions(pull.pull_key))
+
+    before = parsed(ds.client, "SYNTH01", 1)
+    assert before.soaks == before.merges == before.vulnerable == []
+    assert ds.enc_root is not None
+    install_synth_encounter(ds.enc_root, yaml.safe_dump(_new_boss(), sort_keys=False))
+    body = parsed(ds.client, "SYNTH01", 1)
+
+    orbs, *slams = body.soaks
+    assert (orbs.mechanic_id, orbs.start_ms, len(orbs.landings), len(orbs.missed)) == ("orbs", 1_000, 1, 1)
+    landings = [landing for s in slams for landing in s.landings]
+    assert [({p.player_id for p in x.players}, x.over_soaked) for x in landings] == [({one, two}, True), ({one}, False)]
+    [again] = body.vulnerable
+    assert (again.t_ms, again.player_id, again.aura_ability_id) == (6_000, one, SORE)
+    [marks] = body.merges
+    assert [(m.right, m.total, m.players, m.counts) for m in marks.merges] == [(True, 6, [one, two], [2, 4])]
+    refs = [orbs.event_ref, orbs.missed[0].event_ref, again.event_ref, marks.merges[0].event_ref]
+    for ref in refs:
+        assert ds.client.get("/v1/evidence/" + quote(ref, safe="")).status_code == 200
 
 
 # ===========================================================================

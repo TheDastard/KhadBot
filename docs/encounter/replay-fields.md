@@ -35,10 +35,23 @@ to draw and which cast is a frontal. Only the replay reads it. The models are in
 | `then.mark` | What a `drop` leaves on the floor ("Cyst") |
 | `radius` | `yd`: the circle around the carrier |
 | `stack_limit` | `stacks`: the count a player can't hold, so 9 when a hit at 8 brings the outcome. `outcome`: `kills`, or `bursts` when it takes the stacks and hits the player, with that hit's ID, which any mechanic may list, as `burst_id`. One limit, or a map by difficulty |
+| `merge` | A debuff two players clear by meeting: `total`, the exact sum they must make; `starts`, the counts a player can begin with; `tick_id`, its damage's ID, needed when there is more than one start. Needs `lasts_s` in seconds |
+| `worsens` | Ability IDs, of any mechanic, whose hits do more to a player who has the debuff |
 | `tank_stacks` | Marks stacks to count on tanks; `label` defaults to the mechanic's name |
 | `frontal` | `ability_id`, the cast to aim along the caster's facing, and an optional `cone` (`angle_deg`, `range_yd`). Without a `cone` only the aim line is drawn |
 | `enemy_buffs[]` | A buff on an enemy to show: `ability_id`, `kind` (`shield`, `enrage` or `immunity`) and an optional `label` |
+| `soak.ability_id` | The row each soaker gets: the hit, or with `taken_as: debuff` the debuff an orb leaves on them |
+| `soak.shared` | One landing hits everyone in it. Always so with a `soak_count_lt` rule; otherwise each row is one player's own orb |
+| `soak.missed` | The mechanic whose raid-wide hit follows each orb or landing nobody soaked |
+| `soak.max_players` | The most players one shared landing should hit |
 
+- **`max_players` is only for a landing that hits each extra player in full, and only when landings can be told apart.**
+  Leave it out when orbs can land together, since two orbs taken in one moment look like one taken twice. A soak the raid
+  splits has no maximum.
+- **`worsens` names direct hits, not the debuff's own ticks**, and only when taking them with the debuff is a mistake.
+  Leave it out on a difficulty where the raid takes them that way by plan, or where the debuff adds no damage. Hits that
+  build stacks by plan need a `debuff_stacks_gt` rule to say how many are fine; without one, every hit
+  after the first counts.
 - **Length not set and length not fixed are different.** No `lasts_s` (or a difficulty the map leaves out) means not
   authored. `no_fixed_length` means the debuff runs until something ends it.
 - **Sources.** `radius`, `stack_limit` and `cone` require a one-line `source`, and are `verified: false` until a person has
@@ -46,9 +59,9 @@ to draw and which cast is a frontal. Only the replay reads it. The models are in
 - **Per difficulty**, use separate entries, as everywhere in the file. `lasts_s` and `stack_limit` also take a map, for an
   entry that differs between difficulties in nothing else.
 - **Numbers a failure rule already holds are not written again.** A soak's head count is the `value` of
-  `soak_count_lt`, and a tank stack limit the `value` of `debuff_stacks_gt`. A soak or stack with no such rule has no
-  count or limit. Who belongs in a frontal comes from the rule too: `hits_on_non_target` and `hits_on_non_tank` mean
-  the target, `soak_count_lt` the soakers, anything else nothing.
+  `soak_count_lt`, and a tank stack limit (or the stacks `worsens` allows) the `value` of `debuff_stacks_gt`. A soak or
+  stack with no such rule has no count or limit. Who belongs in a frontal comes from the rule too: `hits_on_non_target`
+  and `hits_on_non_tank` mean the target, `soak_count_lt` the soakers, anything else nothing.
 - **Dispellable** is the mechanic's `kind: dispel`.
 - **Every `ability_id` of a debuff or frontal must be in the mechanic's `ability_ids`.** Never add an ID there just
   for the replay: it changes `encfile_hash`, which makes reviews stale, and can change the enemy casts ingest fetches.
@@ -62,6 +75,9 @@ to draw and which cast is a frontal. Only the replay reads it. The models are in
 - A bad value fails at load, naming the file and the mechanic.
 
 ## Hashes and reading
+
+The scene's soaks, merges and vulnerable hits read `soak`, `merge` and `worsens` from the encounter file itself
+([replay-scene.md](replay-scene.md)).
 
 `encfile_hash` leaves `replay` out, as it does `fix` and `verified`, so editing it rebuilds no annotation, digest or
 finding, and no digest or model prompt carries it. Records stay cached across such an edit, so read the fields from
