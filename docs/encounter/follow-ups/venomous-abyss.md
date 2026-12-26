@@ -214,11 +214,12 @@ pulls (three kills), two Normal kills and 29 Mythic pulls (two kills); counts an
   at 4 and 27% at 5, with no clear limit. `debuff_stacks_gt 4` would fire 0 to 2 a pull, charged to no one.
 - **Review**: Shell Spin charges the target (7 of 32 Heroic casts), 20 to 21 players a Normal kill and 2 to 23 stuns
   a Mythic pull; Aftershock `hits_per_cluster_gt 0`, Shredding Shards past 7, Blink Nova's cooldowns; Relic Rupture
-  charges no one (no plan). The Frostfire rules never fired on Mythic (15 volleys, no Elemental Explosion).
+  charges no one (no plan). The Frostfire rules never fired on Mythic (15 volleys, no Elemental Explosion),
+  and that a carried debuff of the same element sets one off rests on one Normal volley and the Journal.
 - **No rule yet** for Mighty Thud (no failed leap, not a damage window; 16 Mythic killing blows), Steady Strikes,
   Splinters, Spreading Flames (149 Mythic hits in 14 wipes, none in the kills; the fire spreads, so no fixed range),
-  Concussive Blast (7 Mythic hits), Hoji's Shadow Breath (one Normal kill); Elemental Explosion's rule is untested
-  on a debuff carried into a volley. United Defense (1297646) is on all three tortollans in every kill: no failure.
+  Concussive Blast (7 Mythic hits), Hoji's Shadow Breath (one Normal kill). United Defense (1297646) is on all three
+  tortollans in every kill: no failure.
 - **Needs more logs**: Fishy Feedback, Haunting Spirits (1310561, from the Environment: deaths follow it on all three;
   on Mythic 210 debuffs in 22 wipes, none in the kills, beside 198 killing blows with no ability), Blink Nova
   placement (median Mythic hit falls smoothly, 714k on the mark to 474k past 45 yd: no edge for a range); Normal

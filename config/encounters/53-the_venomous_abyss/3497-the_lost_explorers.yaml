@@ -259,28 +259,31 @@ mechanics:
 
   # Frostfire Volley is Epu's extra ability, twice per Command, 27 s apart. Fire missiles land first and
   # frost missiles 0.5 s later; each hits the players within 10 yd of its target, gives them Burning
-  # Flames or Piercing Frost, and leaves a patch. A missile that hits a player carrying the opposite
-  # element's debuff sets off Elemental Explosion on the raid, so each such hit is a failure charged to
-  # that player. It fired once, with the only Elemental Explosion in the logs: a player took a fire
-  # missile and then a frost missile of the same volley. No player carried a debuff from one volley into
-  # the next (the longest lasted 23.5 s), so that way of failing is untested. Normal: one kill fed Epu,
-  # with the same timings; both its volleys set off Elemental Explosion (75 and 48 hits), and the frost
-  # rule fired 4 times. Two debuffs were carried into the next volley (29.5 and 61 s), and neither met
-  # the opposite element, so that way of failing is still untested. Mythic: the same timings, 15
-  # volleys in the 8 pulls that fed Epu and no Elemental Explosion, so both rules never fired there.
+  # Flames or Piercing Frost, and leaves a patch. A missile that hits a player already carrying either
+  # debuff sets off Elemental Explosion on the raid (the Dungeon Journal names both), so each such hit is
+  # a failure charged to that player. A missile's own debuff opens with its hit, and a second missile of
+  # the same element up to 20 ms later sets nothing off, while the opposite element 500 ms later does, so
+  # min_age_ms 100 counts only a debuff carried from before. Heroic: one failure, with the only Explosion:
+  # a fire missile, then a frost missile of the same volley. Normal: one kill fed Epu, with the same
+  # timings, and its two volleys set off five Explosions (75 and 48 hits), one for each of its five
+  # failures: four of fire then frost, and a player who carried Burning Flames for 27 s into the next
+  # volley's fire missiles. Mythic: the same timings, 15 volleys in the 8 pulls that fed Epu, no Explosion
+  # and no failure. Both entries share one line: of the six failures, five were frost 0.5 s after fire, too late
+  # to clear, and one a debuff carried between volleys. Of 11 players hit twice in a volley, 7 stood within
+  # 10.5 yd of another player it hit, against 68 of 232 hit once.
   - id: frostfire_volley_fire
     name: Frostfire Volley (fire)
     verified: false
     description: >-
-      Fire missiles from Epu's Frostfire Volley hit players within 10 yd of each target and give Burning Flames. A
-      fire missile that hits a player carrying Piercing Frost sets off Elemental Explosion: a failure charged to
-      that player.
-    fix: Clear Piercing Frost in a Fire Patch before the next fire missiles.
+      Fire missiles from Epu's Frostfire Volley hit players within 10 yd of each target and give Burning Flames. One
+      that hits a player already carrying Burning Flames or Piercing Frost sets off Elemental Explosion: a failure
+      charged to that player.
+    fix: Spread for each volley; clear your fire or frost debuff in between.
     # The cast (1295891) and the fire missiles' damage.
     difficulties: [normal, heroic, mythic]
     ability_ids: [1295891, 1295893]
     kind: unavoidable
-    failure: {rule: hit_while_aura, aura_ids: [1295954]}
+    failure: {rule: hit_while_aura, aura_ids: [1295928, 1295954], min_age_ms: 100}
     cluster_window_ms: 1000
     severity: high
 
@@ -289,13 +292,13 @@ mechanics:
     verified: false
     description: >-
       Frost missiles from Epu's Frostfire Volley land 0.5 s after the fire ones, hit players within 10 yd and give
-      Piercing Frost. One that hits a player carrying Burning Flames sets off Elemental Explosion: a failure
-      charged to that player.
-    fix: Clear Burning Flames in a Frost Patch before the next frost missiles.
+      Piercing Frost. One that hits a player already carrying Burning Flames or Piercing Frost sets off Elemental
+      Explosion: a failure charged to that player.
+    fix: Spread for each volley; clear your fire or frost debuff in between.
     difficulties: [normal, heroic, mythic]
     ability_ids: [1295985]
     kind: unavoidable
-    failure: {rule: hit_while_aura, aura_ids: [1295928]}
+    failure: {rule: hit_while_aura, aura_ids: [1295928, 1295954], min_age_ms: 100}
     cluster_window_ms: 1000
     severity: high
 
@@ -303,8 +306,8 @@ mechanics:
     name: Elemental Explosion
     verified: false
     description: >-
-      Raid hit when a Frostfire Volley missile meets the opposite element's debuff. It is not counted here: the
-      player who caused it is charged by the Frostfire Volley rules.
+      Raid hit when a Frostfire Volley missile hits a player already carrying Burning Flames or Piercing Frost. It
+      is not counted here: the player who caused it is charged by the Frostfire Volley rules.
     difficulties: [normal, heroic, mythic]
     ability_ids: [1295952]
     kind: avoidable
