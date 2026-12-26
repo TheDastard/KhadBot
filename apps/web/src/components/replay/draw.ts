@@ -11,7 +11,7 @@ import type { View } from "./floor";
 import type { Box, LabelPlacer } from "./labels";
 import { OverlayPainter, type Drawn } from "./layers/frame";
 import type { Overlay } from "./layers/index";
-import { CAST_R, castRings, drawMarks, HIT_R } from "./layers/marks";
+import { CAST_R, casterMark, castRings, drawMarks, HIT_R } from "./layers/marks";
 import { drawUnits, npcRadius, RING_R } from "./layers/units";
 import { castRadius, type ActiveMark } from "./marks";
 import type { NpcPortrait } from "./portraits";
@@ -173,11 +173,12 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: SceneOptions): D
 export type Hit =
   | { kind: "mark"; mark: ActiveMark["mark"] }
   | { kind: "player"; placed: Placed }
-  | { kind: "npc"; placed: Placed };
+  /** `mark` is the enemy cast a click on this enemy selects; hovering it still shows the enemy. */
+  | { kind: "npc"; placed: Placed; mark?: ActiveMark["mark"] };
 
 /**
  * What a click at (`sx`, `sy`) lands on: a drawn hit, death or enemy cast mark first (they sit under the players they name), then
- * the nearest player dot, then an NPC; null for the floor.
+ * the nearest player dot, then a cast's caster where no ring is drawn, then an NPC; null for the floor.
  */
 export function hitTest(
   o: Pick<SceneOptions, "view" | "frame" | "marks" | "layers" | "floor" | "npcPortraits" | "zoom" | "overlay"> & { reducedMotion?: boolean },
@@ -211,6 +212,8 @@ export function hitTest(
     if (Math.abs(d - r) <= 4 || (!best && d <= r)) return { kind: "mark", mark };
   }
   if (best) return best;
-  for (const n of o.frame.npcs) if (near(n.sx, n.sy, npcRadius(n, o) + 2)) return { kind: "npc", placed: n };
-  return null;
+  const npc = o.frame.npcs.find((n) => near(n.sx, n.sy, npcRadius(n, o) + 2));
+  const cast = casterMark(o, sx, sy, npc ? { sx: npc.sx, sy: npc.sy, r: npcRadius(npc, o) } : null);
+  if (npc) return { kind: "npc", placed: npc, ...(cast && { mark: cast }) };
+  return cast ? { kind: "mark", mark: cast } : null;
 }

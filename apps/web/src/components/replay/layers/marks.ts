@@ -17,6 +17,26 @@ export function castRings(o: Pick<SceneOptions, "layers" | "overlay">): boolean 
   return o.layers.casts && !o.overlay?.layers.some((l) => l.id === "casts");
 }
 
+/**
+ * The enemy cast clicked at its caster, the latest first, where the casts layer draws instead of the ring: the pointer
+ * is on the cast's spot, or anywhere on the marker of the enemy (`on`, the one under the pointer) standing there.
+ */
+export function casterMark(
+  o: Pick<SceneOptions, "view" | "marks" | "floor" | "layers" | "overlay">,
+  sx: number,
+  sy: number,
+  on: { sx: number; sy: number; r: number } | null,
+): ActiveMark["mark"] | null {
+  if (!o.layers.casts || castRings(o)) return null;
+  for (let i = o.marks.length - 1; i >= 0; i--) {
+    const { mark } = o.marks[i]!;
+    if (mark.kind !== "cast" || !mark.place || mark.place.uimap_id !== o.floor) continue;
+    const [x, y] = o.view.toScreen(mark.place.x, mark.place.y);
+    if (Math.hypot(x - sx, y - sy) <= HIT_R || (on && Math.hypot(x - on.sx, y - on.sy) <= on.r)) return mark;
+  }
+  return null;
+}
+
 export function drawMarks(ctx: CanvasRenderingContext2D, o: SceneOptions) {
   const { view, frame, marks, layers, palette: p, reducedMotion } = o;
   const onFloor = (m: ActiveMark) => m.mark.place && m.mark.place.uimap_id === o.floor;

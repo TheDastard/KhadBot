@@ -202,16 +202,16 @@ test.describe("SYNTH01", () => {
     await expect(page.getByTestId("context-panel")).toHaveCount(0);
     await expect(canvas(page)).toHaveAttribute("data-distance", "2.4 yd");
     await expect(page.getByTestId("replay-moment-check")).toHaveText("Measured by the rule: 2.4 yd");
-    // The cast's ring on the floor selects the cast.
+    // The cast on the floor selects the cast.
     await page.getByRole("button", { name: "Next moment" }).click();
     await expect.poll(() => urlParam(page, "ref")).toBe(CAST);
     expect(urlParam(page, "f")).toBe("1");
     const [cast] = await spots(page);
     expect(cast).toMatchObject({ role: "cast" });
-    // Back at the cast's moment with nothing selected, its ring (22 px out at its first frame) selects it.
+    // Back at the cast's moment with nothing selected, a click on the caster's spot selects it.
     await page.goto(`${SYNTH}?t=36000`);
     await expect(canvas(page)).toHaveAttribute("data-players", /^[1-9]/, { timeout: 30_000 });
-    await clickFloor(page, cast!.x + 22, cast!.y);
+    await clickFloor(page, cast!.x, cast!.y);
     await expect.poll(() => urlParam(page, "ref")).toBe(CAST);
     expect(urlParam(page, "f")).toBe("1");
     await expect(page.getByTestId("replay-moment-card")).toContainText(/e2e bolt/i);

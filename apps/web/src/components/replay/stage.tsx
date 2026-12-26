@@ -390,7 +390,7 @@ export function ReplayStage(props: StageProps) {
     if (!f) return;
     const [x, y] = local(e);
     const hit = hitTest({ view: makeView(boundsByFloor(f.floor)!, size.w, size.h, view), frame: f.frame, marks: f.marks, layers, floor: f.floor, npcPortraits, zoom: view.zoom, overlay, reducedMotion }, x, y);
-    e.currentTarget.style.cursor = hit && hit.kind !== "npc" ? "pointer" : view.zoom > 1 ? "grab" : "default";
+    e.currentTarget.style.cursor = hit && (hit.kind !== "npc" || hit.mark) ? "pointer" : view.zoom > 1 ? "grab" : "default";
     setHoverKey(hit?.kind === "npc" ? hit.placed.unit.key : null);
     linkPlayer(hit?.kind === "player" ? hit.placed.unit.key : null);
   };
@@ -404,7 +404,7 @@ export function ReplayStage(props: StageProps) {
     if (!bounds) return;
     const [x, y] = local(e);
     const hit = hitTest({ view: makeView(bounds, size.w, size.h, clampView(view, bounds, size.w, size.h)), frame: f.frame, marks: f.marks, layers, floor: f.floor, npcPortraits, zoom: view.zoom, overlay, reducedMotion }, x, y);
-    if (hit?.kind === "mark") latest.current.props.onSelectMark?.(hit.mark);
+    if (hit && "mark" in hit && hit.mark) latest.current.props.onSelectMark?.(hit.mark);
     else if (hit?.kind === "player") latest.current.props.onFollow?.(hit.placed.unit);
   };
 

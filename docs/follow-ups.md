@@ -229,9 +229,11 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
 ## Web dashboard
 
 - **The replay's scene data** (`encounter/scene/`). The entries of `replay_utility.yaml` are `verified: false`. No
-  stored ability table has Mana Tide Totem or Symbol of Hope, so neither is announced. A followed player's casts
-  include every `cast` row, procs among them (Soul Fragment, Shadowy Apparition), which would crowd a list of recent
-  casts.
+  stored ability table has Mana Tide Totem or Symbol of Hope, so neither is announced.
+- **Procs fill the followed player's recent casts** (`layers/followed.ts`): the log records a proc as a `cast` row
+  (Soul Fragment, Shadowy Apparition), so the list of five can show little else. Nothing says which casts are procs.
+- **Channels have no cast bar.** A channel has no `begincast`, so the scene's `casts` leaves it out and the replay shows
+  nothing while it runs; a kick on one is only in the kick list.
 - **A debuff applied with several stacks reads as 1** until its next stack row: `applydebuff` carries no count,
   so the replay's frames and `lethal` show too few until it changes.
 - **Talent data for every pull, then delete the talent guessing.** The next task once the replay visuals land.
@@ -256,8 +258,7 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
 - **Spatial Paradox isn't counted in a spell's reach** (406732, another player's Evoker buff). It doubles the cast range
   of spells and the radius of Stampeding Roar (106898, 77764), so a 15 yd ring is too small while it is up. The stored
   pulls have 33 casts of it. `encounter/scene/reach.py` reads only the caster's own talents.
-- **Replay gaps** (`apps/web/src/components/replay/`): enemy casts are drawn only for failures on cast rows, since the
-  timeline carries no list of every enemy cast; the raid frames show encounter debuffs only (WEB-66): revisit whether
+- **Replay gaps** (`apps/web/src/components/replay/`): the raid frames show encounter debuffs only (WEB-66): revisit whether
   a player's own auras (defensives, externals) belong on them, which needs the positions route to send them; the frames
   aren't in raid groups, which the log doesn't carry. Not built: authored mechanic shapes (soak circles, lanes) drawn from encounter
   files with a source and `verified` (WEB-69); later lenses and layers (the kill's ghost over a wipe, one mechanic
@@ -266,6 +267,9 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   casts or swings for a while still goes stale and leaves after 20 s with no death known (WEB-70): Spectral Coils
   and Doomscale Eggs are never placed, and a pull fetched before damage taken by NPCs (every real fixture) keeps the
   sparse tracks. Adds that share a name and appear at once take their numbers by instance (WEB-73).
+- **What the scene doesn't say about enemy casts** (`layers/casts.ts`, `layers/frontals.ts`): `casts[].hit` has no times,
+  so hit rings show at the finish; a kicked frontal has no aim row, so no shape; and `meant_for` can't tell a tank
+  who took a frontal wrongly from one who belonged in it, so a tank is never marked.
 - **Adds hidden under a boss.** The replay draws bosses over adds (`drawNpcs` in
   `apps/web/src/components/replay/layers/units.ts`), so an add standing against a large boss is partly or fully covered, more
   so when zoomed in, since a boss's disc grows with the floor. Seen in part on Vixilath (Mythic). Pointing at the add
