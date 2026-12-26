@@ -123,6 +123,24 @@ def test_a_cast_of_their_own_shows_a_player_alive_again():
     assert [s.alive for s in seconds(pull(rows, players=[1], duration_ms=2_999))] == [0, 0, 1]
 
 
+@pytest.mark.parametrize("ability_id", [203795, 204255, 209693, 228537])
+def test_the_souls_a_dead_demon_hunter_leaves_show_nobody_alive(ability_id):
+    souls = {"t_ms": 1_500, "type": "cast", "source_id": 1, "ability_id": ability_id}
+    rows = [{"t_ms": 500, "type": "death", "target_id": 1}, souls]
+    assert [s.alive for s in seconds(pull(rows, players=[1], duration_ms=2_999))] == [0, 0, 0]
+    rows += [{"t_ms": 2_500, "type": "cast", "source_id": 1, "ability_id": 77}]
+    assert Lives.of(pull(rows, players=[1])).back_at(1, 500) == 2_500
+
+
+@pytest.mark.parametrize(("after_ms", "back"), [(1, None), (200, None), (201, 701)])
+def test_a_cast_that_went_off_as_they_died_shows_nobody_alive(after_ms, back):
+    rows = [
+        {"t_ms": 500, "type": "death", "target_id": 1},
+        {"t_ms": 500 + after_ms, "type": "cast", "source_id": 1, "ability_id": 77},
+    ]
+    assert Lives.of(pull(rows, players=[1])).back_at(1, 500) == back
+
+
 def test_the_living_players_average_leaves_out_the_dead():
     rows = [hit(100, 1, 80), hit(100, 2, 50), {"t_ms": 1_200, "type": "death", "target_id": 2}]
     rows += [{"t_ms": 2_200, "type": "death", "target_id": 1}]

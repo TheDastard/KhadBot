@@ -61,6 +61,12 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 
 ## Encounter analysis
 
+- **What ended a pull can turn on one death's timing** (`analysis/pull_cause.py`): only deaths up to `tie_ms` after half
+  the raid was dead count, so on `xk73VCBywmavDKz9` 23 the early Viscous Cyst pop at 101.5 s, which did much of the
+  killing 2 s later, loses to the Venomous Surge window before it.
+- **A resurrected player reads as dead until they cast** (`analysis/availability.py`, `Lives`): no stored pull has a
+  `resurrect` row, so their first cast is what shows it. In 37 of 396 returns a health reading came more than 2 s
+  before it, and 6 of those players never cast again.
 - **Cooldown availability gaps** ([analysis-rules.md](encounter/analysis-rules.md#cooldown-availability)): healer
   cooldowns used away from their assignment need raid-plan assignments; offensives cast in intermissions, when
   nothing can be hit, need the encounter files to say which phases have no target; cooldown reductions from other

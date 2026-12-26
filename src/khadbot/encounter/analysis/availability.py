@@ -31,7 +31,7 @@ from typing import Literal
 import polars as pl
 
 from khadbot.encounter.analysis.cooldowns import CastSpan, _Cast, _casts, cast_spans
-from khadbot.encounter.annotate import Annotated, is_hit, type_is
+from khadbot.encounter.annotate import DYING_MS, Annotated, is_hit, shows_alive, type_is
 from khadbot.encounter.config_files import (
     CooldownBuild,
     CooldownBuilds,
@@ -54,9 +54,6 @@ from khadbot.encounter.models import (
     WindowCoverage,
 )
 
-# What shows a player who died is alive again: a cast of their own, or a resurrect landing on them (as blame does).
-_ALIVE_AGAIN_SOURCE = ("cast", "begincast")
-_ALIVE_AGAIN_TARGET = ("resurrect",)
 # Modifier kinds valued exactly, and which value they change.
 _COOLDOWN_KINDS = ("cooldown_flat_ms", "cooldown_pct")
 _CHARGE_COOLDOWN_KINDS = ("charge_cooldown_flat_ms", "charge_cooldown_pct")
@@ -201,8 +198,8 @@ def charges_left(uses: Sequence[int], t: int, max_charges: int, recovery_ms: int
 
 class Lives:
     """
-    When each player of a pull was alive: from the pull's start, and again after a death once a cast of their own or a
-    resurrect landing on them shows it.
+    When each player of a pull was alive: from the pull's start, and again after a death once a row more than
+    ``DYING_MS`` after it shows it (``annotate.shows_alive``): a cast of their own, or a resurrect landing on them.
     """
 
     def __init__(self, deaths: dict[int, list[int]], alive_again: dict[int, list[int]]) -> None:
@@ -224,31 +221,26 @@ class Lives:
         ):
             deaths.setdefault(target, []).append(t)
         alive: dict[int, list[int]] = {}
-        rows = f.filter(
-            (type_is(*_ALIVE_AGAIN_SOURCE) & pl.col("source_id").is_in(players))
-            | (type_is(*_ALIVE_AGAIN_TARGET) & pl.col("target_id").is_in(players))
-        ).select("t_ms", pl.col("type").cast(pl.Utf8), "source_id", "target_id")
-        for t, typ, source, target in rows.rows():
-            alive.setdefault(target if typ in _ALIVE_AGAIN_TARGET else source, []).append(t)
+        rows = f.filter(shows_alive(players)).select("t_ms", type_is("resurrect"), "source_id", "target_id")
+        for t, resurrected, source, target in rows.rows():
+            alive.setdefault(target if resurrected else source, []).append(t)
         for v in (*deaths.values(), *alive.values()):
             v.sort()
         return cls(deaths, alive)
 
     def alive_at(self, player: int, t: int) -> bool:
-        """Whether the player was alive just before ``t``: no death before it, or a cast or resurrect after the last."""
+        """Whether the player was alive just before ``t``: no death before it, or seen alive after the last."""
         deaths = self.deaths_of(player)
         i = bisect_left(deaths, t)
         if i == 0:
             return True
-        died = deaths[i - 1]
-        again = self._alive_again.get(player, [])
-        j = bisect_right(again, died)
-        return j < len(again) and again[j] < t
+        back = self.back_at(player, deaths[i - 1])
+        return back is not None and back < t
 
     def back_at(self, player: int, died: int) -> int | None:
         """When the player was next seen alive after a death at ``died``; None if they never were."""
         again = self._alive_again.get(player, [])
-        i = bisect_right(again, died)
+        i = bisect_right(again, died + DYING_MS)
         return again[i] if i < len(again) else None
 
     def deaths_of(self, player: int) -> list[int]:

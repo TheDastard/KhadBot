@@ -1560,7 +1560,7 @@
   "outcome": "wipe",
   "phase_reached": "p1",
   "produced_from": {
-    "annotation_version": "14",
+    "annotation_version": "15",
     "builds_hash": "5dab9fbabd2508885f8b7d6e025a242046245d423e478d05340cc830317e82e5",
     "cooldown_builds_hash": "639080492eda",
     "cutoff_fraction": "0.5",
@@ -1571,7 +1571,7 @@
     "offensive_cooldowns_hash": "2ace2cb3c5fd",
     "positions_hash": "e0bfc6b28686c9aa825b9877eaf079b07ffedf7a452bb7e66fa5b8ea53e772c8",
     "pull_hash": "bee6ea45731ac46a",
-    "records_version": "11",
+    "records_version": "12",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "H7z1fqDXjRTFnbtg:23",

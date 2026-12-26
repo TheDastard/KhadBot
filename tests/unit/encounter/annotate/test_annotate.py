@@ -885,6 +885,14 @@ def test_blame_state_resurrected_holder_is_alive():
     assert context([HELD[0], death, rez, again, *HELD[1:]], positions) == [("dead", None, None)]
 
 
+def test_blame_state_dead_through_casts_that_show_no_life():
+    death = {"t_ms": 2_000, "type": "death", "source_id": BOSS, "target_id": 1}
+    souls = {"t_ms": 3_000, "type": "cast", "source_id": 1, "ability_id": 209693}
+    dying = {"t_ms": 2_033, "type": "cast", "source_id": 1, "ability_id": 77}
+    for row in (souls, dying):
+        assert context([HELD[0], death, row, *HELD[1:]], [NPC_AT_ORIGIN]) == [("dead", None, None)]
+
+
 def test_blame_state_no_position():
     stale = [NPC_AT_ORIGIN, (3_499, 1, 1_500, 0)]  # 1,501 ms old at the hit
     assert context(HELD, stale) == [("no_position", None, None)]

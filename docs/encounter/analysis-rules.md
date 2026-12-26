@@ -171,7 +171,7 @@ nothing is filled in between readings. `GET /v1/reports/{code}/pulls/{fight}/hea
 - **Raid per second.** For each second of the pull, the average of every player's lowest reading in it, and the
   players alive. The lowest, because the last reading of a second hides a hit that was healed within it.
 - **Who is alive** is `availability.Lives`, as for cooldowns: from the pull's start, and after a death once a cast of
-  their own or a resurrect shows it. In a second it means alive at the second's end.
+  their own (not a Demon Hunter's souls, nor within 200 ms: ENC-90) or a resurrect shows it; per second, at its end.
 - **The dead count as 0** in the average.
 - **A living player with no reading in a second** keeps their last second's low, with no time limit, unless they have
   died since: after a resurrection their health is unknown until the next reading. A player whose health is unknown is
@@ -368,7 +368,7 @@ The measurements behind this are in `docs/wcl/positions.md`.
   player's latest sample is 0.1 s old at the median and 0.5 s at p95. NPCs are sampled only on their own swings and
   casts.
 - **Blame context** for aggro-holder blame, in order: `no_holder`; `dead` (a Deaths row at or before the first hit
-  with no cast, begincast or resurrect since); then distance and age, recorded only for living players with a
+  with nothing since that shows them alive again); then distance and age, recorded only for living players with a
   position. A missing NPC sample, or samples on two maps, is `no_position`. The player's sample may be at most
   1,500 ms old; the NPC's latest is used however old, since bosses stand on fixed spots.
 - **Reach.** `reach_yd` is the p95 of the NPC's own swing distances rounded up: Ula'tek 21 yd (p95 20.4, max 30.3,

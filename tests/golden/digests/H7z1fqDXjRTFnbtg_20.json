@@ -2322,7 +2322,7 @@
   "outcome": "kill",
   "phase_reached": "p3",
   "produced_from": {
-    "annotation_version": "14",
+    "annotation_version": "15",
     "builds_hash": "89aef3f91f5549fdcead04a769fbf23fd48ee3ad80bde5bb75c4ff4c6cda848a",
     "cooldown_builds_hash": "639080492eda",
     "cutoff_fraction": "0.5",
@@ -2333,7 +2333,7 @@
     "offensive_cooldowns_hash": "2ace2cb3c5fd",
     "positions_hash": "a15313407a917bd98ee8b7c2361ade20cf3a82e0a158287390052d0bcd867deb",
     "pull_hash": "4e84c41650aec139",
-    "records_version": "11",
+    "records_version": "12",
     "utility_cooldowns_hash": "1949740e6d48"
   },
   "pull_key": "H7z1fqDXjRTFnbtg:20",

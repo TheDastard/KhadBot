@@ -26,7 +26,7 @@ from dataclasses import dataclass
 import polars as pl
 
 from khadbot.encounter.analysis.positions import Sample, distance_yd, latest_per_unit, position_at
-from khadbot.encounter.annotate.frame import is_hit, type_is
+from khadbot.encounter.annotate.frame import DYING_MS, is_hit, shows_alive, type_is
 from khadbot.encounter.annotate.placement import (
     CARRIER_GRACE_MS,
     CarrierBlame,
@@ -50,10 +50,6 @@ AURA_REMOVED_BY_MS = 200
 # Oldest player sample blame_context accepts. A raid-wide hit carries the hit player's own position (age 0);
 # a living aggro holder's latest sample was at most 475 ms old on the 47 Heroic Ula'tek pulls.
 BLAME_POSITION_MAX_AGE_MS = 1_500
-
-# What shows a player who died is alive again: a cast of their own, or a resurrect landing on them.
-_ALIVE_AGAIN_SOURCE = ("cast", "begincast")
-_ALIVE_AGAIN_TARGET = ("resurrect",)
 
 _AURA_OPEN = ("applybuff", "applydebuff", "applybuffstack", "applydebuffstack", "refreshbuff", "refreshdebuff")
 _AURA_CLOSE = ("removebuff", "removedebuff")
@@ -509,19 +505,12 @@ class BlameContext:
 
 
 def _dead_at(frame: pl.DataFrame, player: int, t0: int) -> bool:
-    """True if ``player`` has a Deaths row at or before ``t0`` and no cast or resurrect since."""
+    """True if ``player`` has a Deaths row at or before ``t0`` and no row since that ``shows_alive``."""
     deaths = frame.filter(_is_death() & (pl.col("target_id") == player) & (pl.col("t_ms") <= t0))
     if deaths.is_empty():
         return False
     died = deaths["t_ms"].max()
-    since = frame.filter(
-        (pl.col("t_ms") > died)
-        & (pl.col("t_ms") <= t0)
-        & (
-            ((pl.col("source_id") == player) & type_is(*_ALIVE_AGAIN_SOURCE))
-            | ((pl.col("target_id") == player) & type_is(*_ALIVE_AGAIN_TARGET))
-        )
-    )
+    since = frame.filter((pl.col("t_ms") > died + DYING_MS) & (pl.col("t_ms") <= t0) & shows_alive([player]))
     return since.is_empty()
 
 

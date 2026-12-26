@@ -48,7 +48,7 @@ the frame.
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import Any
 
 import polars as pl
@@ -80,7 +80,7 @@ ANNOTATION_COLUMNS: dict[str, pl.DataType] = {
 }
 
 # Bump when annotation columns or failure rules change, so cached frames are rebuilt.
-ANNOTATION_VERSION = 14
+ANNOTATION_VERSION = 15
 
 
 class Annotated:
@@ -200,6 +200,25 @@ def is_hit() -> pl.Expr:
 
 def type_is(*types: str) -> pl.Expr:
     return pl.col("type").cast(pl.Utf8).is_in(list(types))
+
+
+# Cast rows the log writes under a Demon Hunter's name when nobody pressed anything: the souls their own death leaves
+# behind, Shattered Souls (209693, 228537) and Soul Fragment (203795, 204255), logged up to 4.1 s after it.
+_SOUL_CASTS = (203795, 204255, 209693, 228537)
+
+# A cast this soon after a death went off as the player died. On 8,428 deaths in 480 stored pulls such casts come 1 to
+# 33 ms after it, and the first real one (a Shaman's Reincarnation) after 652 ms.
+DYING_MS = 200
+
+
+def shows_alive(players: Collection[int]) -> pl.Expr:
+    """
+    Rows that show one of ``players`` alive again after a death: a cast of their own, or a resurrect landing on them.
+    Count only those more than ``DYING_MS`` after it.
+    """
+    own = type_is("cast", "begincast") & pl.col("source_id").is_in(list(players))
+    souls = pl.col("ability_id").is_in(_SOUL_CASTS).fill_null(False)
+    return (own & ~souls) | (type_is("resurrect") & pl.col("target_id").is_in(list(players)))
 
 
 def aggro_events(frame: pl.DataFrame) -> pl.DataFrame:

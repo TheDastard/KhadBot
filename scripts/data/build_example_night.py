@@ -36,7 +36,7 @@ from khadbot.encounter.analysis.occurrences import mechanic_occurrences
 from khadbot.encounter.analysis.per_second import per_second
 from khadbot.encounter.analysis.pull_facts import gather, pull_facts
 from khadbot.encounter.analysis.tank_hits import defensives_up
-from khadbot.encounter.annotate import type_is
+from khadbot.encounter.annotate import DYING_MS, shows_alive, type_is
 from khadbot.encounter.config_files import FriendlyDamageRegistry, load_friendly_damage
 from khadbot.encounter.digest import PullRecords, build_pull_records
 from khadbot.encounter.evidence import EncounterData
@@ -154,12 +154,12 @@ def lives(r: PullRecords) -> list[NightLife]:
     acted: dict[int, list[int]] = defaultdict(list)
     for t, i in frame.filter(type_is("resurrect") & pl.col("target_id").is_in(ids)).select("t_ms", "target_id").rows():
         resurrected[i].append(t)
-    casts = frame.filter(type_is("cast", "begincast") & pl.col("source_id").is_in(ids))
+    casts = frame.filter(type_is("cast", "begincast") & shows_alive(ids))
     for t, i in casts.select("t_ms", "source_id").rows():
         acted[i].append(t)
 
     def after(times: list[int], t_ms: int) -> int | None:
-        return min((t for t in times if t > t_ms), default=None)
+        return min((t for t in times if t > t_ms + DYING_MS), default=None)
 
     return [
         NightLife(
