@@ -25,9 +25,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 
 import { formatClock } from "@/lib/format";
 
+import { artWidthPx, useArenaImages, type WantedArena } from "./arena-images";
 import { PAGE_CLOCK, type Clock } from "./clock";
 import { buildFrame, drawScene, FloorCache, hitTest, INITIALS_ZOOM, readPalette, type Frame, type Palette } from "./draw";
-import { clampView, cropBounds, makeView, RESET_VIEW, samplesBounds, usableSource, zoomAt, type Bounds, type FloorSource, type ViewState } from "./floor";
+import { clampView, cropBounds, makeView, MAX_ZOOM, RESET_VIEW, samplesBounds, usableSource, zoomAt, type Bounds, type FloorSource, type ViewState } from "./floor";
 import { describeDistance, describePlaced, drawSelection, placeSelection } from "./draw-selection";
 import { lensKeeps, type LensId } from "./lenses";
 import { activeMarks, type Mark } from "./marks";
@@ -64,6 +65,8 @@ function useThemeKey(): string {
 
 const DRAG_PX = 4;
 const WHEEL_STEP = 1.25;
+/** How long the view rests before the other phases' floors are painted for it. */
+const PAINT_AHEAD_MS = 300;
 
 /** How many NPCs on the floor are fresh, stale and dead, for tests: `fresh:2 stale:1 dead:0`. */
 export function describeNpcStates(frame: Pick<Frame, "npcs">): string {
@@ -125,7 +128,6 @@ export function ReplayStage(props: StageProps) {
   const floorRef = useRef<number | null>(null);
   const sourceRef = useRef<FloorSource["kind"] | null>(null);
   const [floor, setFloor] = useState<number | null>(null);
-  const [images, setImages] = useState<Record<string, HTMLImageElement | "failed">>({});
 
   // Size: the column's width, and a height in proportion (320 to 560 px); or the box it fills.
   useLayoutEffect(() => {
@@ -148,6 +150,22 @@ export function ReplayStage(props: StageProps) {
     return new Map<number, Bounds | null>([...floors].map((f) => [f, crop(f)]));
   }, [units, cropMs]);
   const boundsByFloor = useCallback((floor: number) => boundsMap.get(floor) ?? null, [boundsMap]);
+
+  // Arena backgrounds: the image every phase draws on this floor, loaded and decoded ahead (arena-images.ts), so neither
+  // a scrub nor a change of phase waits for one or shows the grid. Sharp up to 2x, and to 4x once the reader zooms past
+  // that: four times the pixels, which few look at.
+  const sharpTo = fills ? 1 : view.zoom > 2 ? MAX_ZOOM : 2;
+  const wanted = useMemo(() => {
+    const bounds = floor === null ? null : boundsByFloor(floor);
+    if (!bounds || size.w <= 0 || size.h <= 0) return [];
+    const dpr = window.devicePixelRatio || 1;
+    return phaseStarts.map((ms) =>
+      sourcesAt(floor, ms).flatMap((s): WantedArena[] =>
+        "url" in s ? [{ url: s.url, widthPx: artWidthPx(s, bounds, size.w, size.h, dpr, sharpTo) }] : [],
+      ),
+    );
+  }, [floor, boundsByFloor, size, phaseStarts, sourcesAt, sharpTo]);
+  const images = useArenaImages(wanted);
   const playerUnits = useMemo(() => units.filter((u) => u.kind === "player"), [units]);
   const enemyMarks = useMemo(() => npcMarks(units), [units]);
   const npcPortraits = useNpcPortraits(units);
@@ -170,6 +188,36 @@ export function ReplayStage(props: StageProps) {
   useLayoutEffect(() => {
     if (canvasRef.current) setPalette(readPalette(canvasRef.current));
   }, [themeKey]);
+
+  /** What the floor is painted from at a moment, and the painting, kept until something in it changes. */
+  const floorAtMoment = useCallback(
+    (floor: number, bounds: Bounds, ms: number) => {
+      const dpr = window.devicePixelRatio || 1;
+      const v = makeView(bounds, size.w, size.h, clampView(view, bounds, size.w, size.h));
+      const source = usableSource(sourcesAt(floor, ms), (url) => images[url] === "failed");
+      const url = "url" in source ? source.url : null;
+      const art = url ? images[url] : undefined;
+      const image = art && art !== "failed" ? art.image : null;
+      const key = [size.w, size.h, dpr, view.zoom, view.panX, view.panY, themeKey, image?.width].join("|");
+      const paint = (palette: Palette) => floorCache.painted(`${floor}|${url}`, key, v, dpr, bounds, source, image, palette);
+      return { v, source, url, image, paint };
+    },
+    [size, view, sourcesAt, images, themeKey, floorCache],
+  );
+
+  // The other phases' floors, painted while nothing happens, so the first jump into one costs no more than any other.
+  useEffect(() => {
+    const bounds = floor === null ? null : boundsByFloor(floor);
+    if (floor === null || !bounds || !palette || size.w <= 0 || size.h <= 0) return;
+    const left = [...phaseStarts];
+    let timer = window.setTimeout(function next() {
+      const ms = left.shift();
+      if (ms === undefined) return;
+      floorAtMoment(floor, bounds, ms).paint(palette);
+      timer = window.setTimeout(next, 50);
+    }, PAINT_AHEAD_MS);
+    return () => window.clearTimeout(timer);
+  }, [floor, boundsByFloor, palette, size, phaseStarts, floorAtMoment]);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -194,16 +242,12 @@ export function ReplayStage(props: StageProps) {
       frameRef.current = null;
       return;
     }
-    const v = makeView(bounds, size.w, size.h, clampView(view, bounds, size.w, size.h));
-    const source = usableSource(sourcesAt(floor, ms), (url) => images[url] === "failed");
+    const { v, source, url, image, paint } = floorAtMoment(floor, bounds, ms);
     if (source.kind !== sourceRef.current) {
       sourceRef.current = source.kind;
       onSource?.(source.kind);
     }
-    const url = "url" in source ? source.url : null;
-    const image = url && images[url] instanceof HTMLImageElement ? (images[url] as HTMLImageElement) : null;
-    const key = [floor, size.w, size.h, dpr, view.zoom, view.panX, view.panY, themeKey, url, !!image].join("|");
-    floorCache.draw(ctx, key, v, dpr, bounds, source, image, palette);
+    ctx.drawImage(paint(palette), 0, 0, size.w, size.h);
     const frame = buildFrame(units, ms, floor, v, layers.npcs);
     const active = activeMarks(marks, markTimes, ms, reducedMotion);
     const keeps = lensKeeps(lens, { players: playerUnits, selection, followKey, ms });
@@ -244,7 +288,7 @@ export function ReplayStage(props: StageProps) {
     canvas.dataset.bossArt = portrait ? "image" : "fallback";
     // A picture that plays by itself keeps one label, so it isn't read out again and again.
     canvas.setAttribute("aria-label", still ?? `The raid's positions at ${formatClock(ms)}`);
-  }, [clock, still, ringed, durationMs, palette, size, units, playerUnits, boundsByFloor, view, sourcesAt, images, themeKey, floorCache, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, onSource, selection, lens, linkedKey, enemyMarks, npcPortraits, portrait]);
+  }, [clock, still, ringed, durationMs, palette, size, units, playerUnits, boundsByFloor, view, floorAtMoment, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, onSource, selection, lens, linkedKey, enemyMarks, npcPortraits, portrait]);
 
   // The backing store follows the size and the screen's pixel ratio.
   useLayoutEffect(() => {
@@ -259,22 +303,6 @@ export function ReplayStage(props: StageProps) {
     draw();
     return clock.subscribe(draw);
   }, [draw, clock]);
-
-  // Arena backgrounds: load the image every phase draws on this floor, once each, so a change of phase never shows the grid.
-  // One that fails gives way to the next best.
-  const requested = useRef(new Set<string>());
-  useEffect(() => {
-    for (const ms of phaseStarts) {
-      const source = usableSource(sourcesAt(floor, ms), (url) => images[url] === "failed");
-      if (!("url" in source) || requested.current.has(source.url)) continue;
-      const { url } = source;
-      requested.current.add(url);
-      const img = new Image();
-      img.onload = () => setImages((m) => ({ ...m, [url]: img }));
-      img.onerror = () => setImages((m) => ({ ...m, [url]: "failed" }));
-      img.src = url;
-    }
-  }, [floor, phaseStarts, sourcesAt, images]);
 
   // ---- The pointer -------------------------------------------------------
   const press = useRef<{ x: number; y: number; panX: number; panY: number; dragging: boolean; id: number } | null>(null);

@@ -258,10 +258,9 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   of spells and the radius of Stampeding Roar (106898, 77764), so a 15 yd ring is too small while it is up. The stored
   pulls have 33 casts of it. `encounter/scene/reach.py` reads only the caster's own talents.
 - **Replay gaps** (`apps/web/src/components/replay/`): enemy casts are drawn only for failures on cast rows, since the
-  timeline carries no list of every enemy cast; the floor's image loads without CORS, so a canvas with art can't be
-  read back by tests; the raid frames show encounter debuffs only (WEB-66): revisit whether a player's own auras
-  (defensives, externals) belong on them, which needs the positions route to send them; the frames aren't in raid
-  groups, which the log doesn't carry. Not built: authored mechanic shapes (soak circles, lanes) drawn from encounter
+  timeline carries no list of every enemy cast; the raid frames show encounter debuffs only (WEB-66): revisit whether
+  a player's own auras (defensives, externals) belong on them, which needs the positions route to send them; the frames
+  aren't in raid groups, which the log doesn't carry. Not built: authored mechanic shapes (soak circles, lanes) drawn from encounter
   files with a source and `verified` (WEB-69); later lenses and layers (the kill's ghost over a wipe, one mechanic
   across the night, raid-note assignments on the floor). In Beside (WEB-67) the whole-pull strip under the timeline keeps its funnel
   pointing down and its phase names overlap at half width; it wants a compact variant there. An NPC nobody hits,

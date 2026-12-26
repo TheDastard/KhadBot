@@ -113,33 +113,37 @@ export function buildFrame(units: readonly Unit[], ms: number, floor: number, vi
 // The floor, cached
 // ---------------------------------------------------------------------------
 
-/** The floor drawn once per view, size, floor and theme to an offscreen canvas, then copied each frame. */
+/**
+ * Each floor drawn once per view, size and theme to an offscreen canvas, which the stage copies each frame. Every
+ * background keeps its own (a pull has one to three), so going back and forth between two phases repaints neither.
+ */
 export class FloorCache {
-  private canvas: HTMLCanvasElement | null = null;
-  private key = "";
+  private readonly kept = new Map<string, { canvas: HTMLCanvasElement; key: string }>();
 
-  draw(
-    ctx: CanvasRenderingContext2D,
+  /** `floor`'s painting, made again only when `key` changed. */
+  painted(
+    floor: string,
     key: string,
     view: View,
     dpr: number,
     bounds: Bounds,
     source: FloorSource,
-    image: HTMLImageElement | null,
+    image: HTMLCanvasElement | null,
     palette: Palette,
-  ) {
-    if (!this.canvas || key !== this.key) {
-      this.canvas ??= document.createElement("canvas");
-      this.canvas.width = Math.max(1, Math.round(view.width * dpr));
-      this.canvas.height = Math.max(1, Math.round(view.height * dpr));
-      const off = this.canvas.getContext("2d");
+  ): HTMLCanvasElement {
+    let kept = this.kept.get(floor);
+    if (!kept || key !== kept.key) {
+      kept = { canvas: kept?.canvas ?? document.createElement("canvas"), key };
+      kept.canvas.width = Math.max(1, Math.round(view.width * dpr));
+      kept.canvas.height = Math.max(1, Math.round(view.height * dpr));
+      const off = kept.canvas.getContext("2d");
       if (off) {
         off.setTransform(dpr, 0, 0, dpr, 0, 0);
         paintFloor(off, view, bounds, source, image, palette);
       }
-      this.key = key;
+      this.kept.set(floor, kept);
     }
-    ctx.drawImage(this.canvas, 0, 0, view.width, view.height);
+    return kept.canvas;
   }
 }
 
@@ -148,7 +152,7 @@ function paintFloor(
   view: View,
   bounds: Bounds,
   source: FloorSource,
-  image: HTMLImageElement | null,
+  image: HTMLCanvasElement | null,
   p: Palette,
 ) {
   ctx.fillStyle = p.bg;
