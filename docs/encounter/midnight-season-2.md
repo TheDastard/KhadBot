@@ -158,6 +158,20 @@ absorbs:
 - No raid damage goes with it. The debuff's own ticks hit eight or more others within 300 ms of 26 bursts, as they do at
   82% of random moments; nothing else did in more than 7.
 
+## Bursts
+
+Settled as [the scene's rules](replay-scene.md#source) say, over the stored pulls:
+
+| Spell | Settled by | Named |
+|---|---|---|
+| Caustic Explosion (Exploding Infection ends) | Timing alone | 312 of 312 |
+| Overwhelming Fear (the fear ends) | The same name | 113 of 121; 7 of the rest land as the fear is applied, with none ended |
+| Venomous Surge (its debuff ends) | The same name | 242 of 242 |
+| Caustic Surge | The add the log names, once per application | 130 of 130 |
+| Venom Rupture | The boss, once per application: the log doesn't say which globule | 357 of 357 |
+
+The marked player of Guillotine, a soak, is named as its source.
+
 ## Open questions
 
 - What aims Blighted Sever and Soul Sever, and why the logged facing misses on the tank frontals.

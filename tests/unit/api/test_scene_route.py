@@ -2,9 +2,9 @@
 tests/unit/api/test_scene_route.py
 
 ``GET /v1/reports/{code}/pulls/{fight}/scene`` and its ``/casts`` on the synthetic report and the recorded ones: their
-units against the positions route's, a recorded cast for each ending, recorded grips and dispels, that a player's casts
-never hold an aura, a made-up boss described by its encounter file alone, their caching, and that nothing in a review depends on them. The rules on made-up rows are in
-``tests/unit/encounter/scene/``.
+units against the positions route's, a recorded cast for each ending, recorded grips, dispels and raid bursts, that a
+player's casts never hold an aura, a made-up boss described by its encounter file alone, their caching, and that nothing
+in a review depends on them. The rules on made-up rows are in ``tests/unit/encounter/scene/``.
 """
 
 from __future__ import annotations
@@ -81,6 +81,12 @@ def test_a_casts_ref_resolves_to_its_start(synth_dataset):
     assert resp.status_code == 200, resp.text
 
 
+def test_a_bursts_ref_resolves_to_its_first_hit(real_dataset):
+    burst = parsed(real_dataset.client, *EVERY_ENDING).bursts[0]
+    resp = real_dataset.client.get("/v1/evidence/" + quote(burst.event_ref, safe=""))
+    assert resp.status_code == 200, resp.text
+
+
 def test_every_unit_is_the_positions_routes_or_named_as_unplaced(real_dataset):
     unplaced = 0
     for code in real_dataset.store.reports():
@@ -94,11 +100,12 @@ def test_every_unit_is_the_positions_routes_or_named_as_unplaced(real_dataset):
             units |= {(e.target.actor_id, e.target.instance) for e in [*body.grips, *body.utility] if e.target}
             others = [k.caster for k in body.kicks] + [h.boss for h in body.holds] + [s.unit for s in body.shields]
             units |= {(u.actor_id, u.instance) for u in others}
+            units |= {(u.actor_id, u.instance) for b in body.bursts for u in b.sources}
             assert units <= placed | named
             assert not named & placed
             assert named <= units  # only the ones an event names
             players = {a.id for a in actors if a.kind == "player"}
-            assert {p for c in body.casts for p in c.hit} <= players
+            assert {p for c in [*body.casts, *body.bursts] for p in c.hit} <= players
             assert {c.kick.player_id for c in body.casts if c.kick} <= players
             unplaced += len(named)
     assert unplaced  # the recordings do hold such NPCs
@@ -213,6 +220,29 @@ def test_a_players_casts_revalidate_and_differ_by_player(synth_dataset):
 def test_casts_of_an_unknown_player_pull_or_report(synth_dataset, code, fight, player, status, error):
     resp = get_casts(synth_dataset.client, code, fight, player)
     assert (resp.status_code, resp.json()["code"]) == (status, error)
+
+
+def test_the_bursts_of_a_recorded_pull(real_dataset):
+    code, fight = EVERY_ENDING
+    names = real_dataset.store.abilities(code)
+    bursts = {b.t_ms: b for b in parsed(real_dataset.client, code, fight).bursts}
+
+    # Two adds, one hit each: the log names each add, and the scene its instance and place.
+    coils = [b for b in bursts.values() if names[b.ability_id] == "Spectral Coils"]
+    assert [(b.t_ms, b.source, b.sources[0].instance, len(b.hit), b.pulses) for b in coils[:2]] == [
+        (27_681, "add", 1, 22, 1),
+        (30_529, "add", 2, 22, 1),
+    ]
+    assert coils[0].at is not None and (coils[0].at.x, coils[0].at.y) == (1536.0, -44.4)
+
+    # A boss that pulses the raid for two minutes is one burst, not one per pulse.
+    vapors = bursts[1_021]
+    assert (names[vapors.ability_id], vapors.source, vapors.pulses) == ("Necrotic Vapors", "boss", 117)
+    assert vapors.until_ms == 117_011
+
+    # The log names no NPC for this one, so nobody is named.
+    vein = bursts[195_883]
+    assert (names[vein.ability_id], vein.source, vein.sources, vein.at) == ("Blight Vein", "unknown", [], None)
 
 
 def test_the_longest_recorded_pull_is_small(real_dataset):

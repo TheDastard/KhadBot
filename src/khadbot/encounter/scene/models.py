@@ -75,6 +75,7 @@ class SceneGap(BaseModel):
         "shields",
         "lethal",
         "stack_bursts",
+        "bursts",
     ] = Field(description="The section's field name")
     reason: Literal["truncated", "not_recorded"] = Field(
         description="`truncated`: loading stopped before the end of the log's rows, so later ones are missing. "

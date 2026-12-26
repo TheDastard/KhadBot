@@ -213,8 +213,11 @@ class Lives:
     @classmethod
     def of(cls, a: Annotated) -> Lives:
         """The lives of the pull's players, from its death, cast and resurrect rows."""
-        f = a.frame
-        players = list(a.pull.friendly_player_ids)
+        return cls.from_rows(a.frame, a.pull.friendly_player_ids)
+
+    @classmethod
+    def from_rows(cls, f: pl.DataFrame, players: list[int]) -> Lives:
+        """``of`` for event rows that aren't annotated."""
         deaths: dict[int, list[int]] = {}
         for t, target in (
             f.filter(type_is("death") & pl.col("target_id").is_in(players)).select("t_ms", "target_id").rows()

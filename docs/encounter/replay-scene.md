@@ -250,3 +250,61 @@ no enemy gained a buff, the rows for one stored without a manifest. The other 34
 ([replay fields](replay-fields.md)): debuffs, soaks, frontals and enemy buffs. A field added to the view is served with no
 change to the scene. It is empty when no file covers the difficulty. A block's `soak`, `merge` and `worsens` aren't in the
 view: the sections above serve what they find.
+
+## Bursts
+
+A burst is one enemy spell from one source hitting at least two thirds of the living raid, and at least 5 players,
+within 100 ms. The 480 pulls hold 13,146, about 27 a pull.
+
+- **Window**: 81% of the first hits of a raid-wide hit land within 50 ms of its first. Wider windows join separate hits.
+- **Share**: raid-wide hits reach nearly everyone (53,442 at 100%) and few spells stop between 60% and 75% (363 to 768
+  a step), so a mechanic for 2 or 3 players is far below it.
+- **Living** players are those with no death row, or seen acting since.
+
+### Damage over time
+
+- **A debuff's ticks** carry the debuff's own ability ID. A hit is a tick, and left out, when the player has carried
+  that debuff from the same source since an earlier hit and took no new stack within 100 ms. The burst is the first hit
+  of each application or new stack.
+- **A steady pulse with no debuff** (three or more hits, up to 5.2 s apart, each within 50 ms of the beat) is one burst.
+  `pulses` counts its raid hits and `until_ms` is the last. Several sources pulsing in turn stay apart.
+- `damage` is the first hit's, absorbed damage included.
+
+### Source
+
+The log often credits the boss with damage a player set off, so the first of these that holds decides:
+
+1. The logged source finished a cast of the spell as it hit: that NPC.
+2. Something in this pull sets the spell off: whoever it ended on. That is a debuff that ended on a player, or an NPC
+   that died, from 100 ms before the first hit to 50 ms after the last.
+3. The source the log names, `boss` or `add`. The Environment, a pet or none is `unknown`.
+
+**What sets a spell off** is found again in each pull. At least 80% of the spell's raid-wide hits must land as the
+debuff ends, and at least 80% of its ends (those a death didn't cause) must come with a hit. Then:
+
+| The debuff | Needs besides |
+|---|---|
+| Has the damage's name, or shares its mechanic in the encounter file | One end in the pull that no death caused |
+| Has a `then.effect` of `explode`, `scream` or `wave` ([replay-fields.md](replay-fields.md)) | The same |
+| None of these, or it is an NPC's death | 3 raid-wide hits in the pull, and in 80% of them as many players whose debuff ended as times it went off |
+
+- **Never the boss by default.** A spell with such a link names no one when a hit has no ended debuff, and so does one
+  whose link is too thin to settle (fewer than 3 hits, or hits that match only half the time).
+- **Several at once**: all are named when the spell hit players as many times as debuffs ended, and none otherwise. No
+  player is ever picked for being near or being hit first.
+- **An add the log names** keeps its own damage, whichever adds die.
+- `at` is the one source's last position, at most 1 s old. Several sources give none.
+- **`player` is where it came from, not a mistake.** The marked player of a soak is a source too.
+
+A new boss needs nothing authored: all 480 pulls give the same bursts and sources with no encounter file, and only
+`mechanic_id` is lost. The one field that helps is `then.effect` on the debuff. It settles a pull with one or two hits,
+where timing alone gives `unknown`; no file sets it yet.
+
+| `source` | Bursts |
+|---|---|
+| `boss` | 8,250 |
+| `add` | 2,446, of them 6 with several |
+| `player` | 762, of them 14 with several |
+| `unknown` | 1,688 |
+
+What settles each spell of a season is in its own file ([Midnight Season 2](midnight-season-2.md#bursts)).

@@ -5039,6 +5039,11 @@ export interface components {
          */
         PullScene: {
             /**
+             * Bursts
+             * @description Enemy spells that hit most of the living raid at once, in log order. Damage over time is one burst
+             */
+            bursts: components["schemas"]["SceneBurst"][];
+            /**
              * Casts
              * @description Enemy casts with a cast time, in log order. Only of abilities the encounter file listed when the pull was loaded
              */
@@ -5939,6 +5944,65 @@ export interface components {
             value: number | null;
         };
         /**
+         * SceneBurst
+         * @description One hit on most of the raid.
+         */
+        SceneBurst: {
+            /**
+             * Ability Id
+             * @description The damage's ability, often not the cast's
+             */
+            ability_id: number;
+            /** @description Where the one source stood as it hit; null for several, for `unknown` and without a recent position */
+            at: components["schemas"]["Spot"] | null;
+            /**
+             * Damage
+             * @description Damage of this hit on all of them, with what shields absorbed; no later ticks
+             */
+            damage: number;
+            /**
+             * Event Ref
+             * @description Evidence ref of its first hit
+             */
+            event_ref: string;
+            /**
+             * Hit
+             * @description Actor IDs of the players hit, ascending
+             */
+            hit: number[];
+            /**
+             * Mechanic Id
+             * @description The encounter file's mechanic that lists the ability
+             */
+            mechanic_id: string | null;
+            /**
+             * Pulses
+             * @description How many raid-wide hits on a steady beat it stands for, itself included; 1 for a single hit. Ticks of a debuff on the players aren't counted
+             */
+            pulses: number;
+            /**
+             * Source
+             * @description Where it came from. `player`: a debuff ended on them as it hit, which set it off or marked them for it; `add`: an NPC that isn't a boss, also one whose death set it off; `unknown`: the log doesn't settle it
+             * @enum {string}
+             */
+            source: "boss" | "add" | "player" | "unknown";
+            /**
+             * Sources
+             * @description Who that is. Several when several debuffs or deaths set it off in the same moment; empty for `unknown`
+             */
+            sources: components["schemas"]["Unit"][];
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+            /**
+             * Until Ms
+             * @description The last of those pulses, ms from fight start; `t_ms` for a single hit
+             */
+            until_ms: number;
+        };
+        /**
          * SceneCast
          * @description One enemy cast with a cast time.
          */
@@ -6126,7 +6190,7 @@ export interface components {
              * @description The section's field name
              * @enum {string}
              */
-            section: "casts" | "grips" | "dispels" | "utility" | "control" | "soaks" | "merges" | "vulnerable" | "kicks" | "drops" | "holds" | "shields" | "lethal" | "stack_bursts";
+            section: "casts" | "grips" | "dispels" | "utility" | "control" | "soaks" | "merges" | "vulnerable" | "kicks" | "drops" | "holds" | "shields" | "lethal" | "stack_bursts" | "bursts";
         };
         /**
          * SceneGrip

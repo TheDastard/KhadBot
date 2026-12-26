@@ -8305,6 +8305,14 @@
       "PullScene": {
         "description": "What the replay draws beside the pull's positions. Times are ms from fight start; units match the positions'.",
         "properties": {
+          "bursts": {
+            "description": "Enemy spells that hit most of the living raid at once, in log order. Damage over time is one burst",
+            "items": {
+              "$ref": "#/components/schemas/SceneBurst"
+            },
+            "title": "Bursts",
+            "type": "array"
+          },
           "casts": {
             "description": "Enemy casts with a cast time, in log order. Only of abilities the encounter file listed when the pull was loaded",
             "items": {
@@ -8460,7 +8468,8 @@
           "shields",
           "lethal",
           "stack_bursts",
-          "mechanics"
+          "mechanics",
+          "bursts"
         ],
         "title": "PullScene",
         "type": "object"
@@ -10264,6 +10273,106 @@
         "title": "RuleLimit",
         "type": "object"
       },
+      "SceneBurst": {
+        "description": "One hit on most of the raid.",
+        "properties": {
+          "ability_id": {
+            "description": "The damage's ability, often not the cast's",
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the one source stood as it hit; null for several, for `unknown` and without a recent position"
+          },
+          "damage": {
+            "description": "Damage of this hit on all of them, with what shields absorbed; no later ticks",
+            "title": "Damage",
+            "type": "integer"
+          },
+          "event_ref": {
+            "description": "Evidence ref of its first hit",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "hit": {
+            "description": "Actor IDs of the players hit, ascending",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Hit",
+            "type": "array"
+          },
+          "mechanic_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The encounter file's mechanic that lists the ability",
+            "title": "Mechanic Id"
+          },
+          "pulses": {
+            "description": "How many raid-wide hits on a steady beat it stands for, itself included; 1 for a single hit. Ticks of a debuff on the players aren't counted",
+            "title": "Pulses",
+            "type": "integer"
+          },
+          "source": {
+            "description": "Where it came from. `player`: a debuff ended on them as it hit, which set it off or marked them for it; `add`: an NPC that isn't a boss, also one whose death set it off; `unknown`: the log doesn't settle it",
+            "enum": [
+              "boss",
+              "add",
+              "player",
+              "unknown"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "sources": {
+            "description": "Who that is. Several when several debuffs or deaths set it off in the same moment; empty for `unknown`",
+            "items": {
+              "$ref": "#/components/schemas/Unit"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "until_ms": {
+            "description": "The last of those pulses, ms from fight start; `t_ms` for a single hit",
+            "title": "Until Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms",
+          "ability_id",
+          "mechanic_id",
+          "hit",
+          "damage",
+          "pulses",
+          "until_ms",
+          "source",
+          "sources",
+          "at"
+        ],
+        "title": "SceneBurst",
+        "type": "object"
+      },
       "SceneCast": {
         "description": "One enemy cast with a cast time.",
         "properties": {
@@ -10598,7 +10707,8 @@
               "holds",
               "shields",
               "lethal",
-              "stack_bursts"
+              "stack_bursts",
+              "bursts"
             ],
             "title": "Section",
             "type": "string"

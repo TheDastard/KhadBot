@@ -27,6 +27,7 @@ from collections.abc import Iterator
 from pydantic import BaseModel, Field
 
 from khadbot.encounter.config_files import ReplayView
+from khadbot.encounter.scene.bursts import BURSTS_VERSION, SceneBurst, build_bursts
 from khadbot.encounter.scene.casts import CASTS_VERSION, SceneCast, build_casts
 from khadbot.encounter.scene.control import CONTROL_VERSION, SceneControl, build_control
 from khadbot.encounter.scene.dispels import DISPELS_VERSION, SceneDispel, build_dispels
@@ -60,6 +61,7 @@ _VERSIONS = {
     "lethal": LETHAL_VERSION,
     "stack_bursts": STACK_BURSTS_VERSION,
     "mechanics": MECHANICS_VERSION,
+    "bursts": BURSTS_VERSION,
 }
 
 
@@ -103,6 +105,9 @@ class PullScene(BaseModel):
         description="Each time a debuff's stacks reached a limit that bursts, in log order. It hits that player alone"
     )
     mechanics: ReplayView = Field(description="What the encounter file says the replay draws; empty without one")
+    bursts: list[SceneBurst] = Field(
+        description="Enemy spells that hit most of the living raid at once, in log order. Damage over time is one burst"
+    )
 
 
 def scene_versions() -> dict[str, int]:
@@ -146,12 +151,15 @@ def build_scene(src: SceneSource) -> PullScene:
     lethal_rows, lethal_gaps = build_lethal(src)
     stack_rows, stack_gaps = build_stack_bursts(src)
     view, view_gaps = build_mechanics(src)
+    burst_rows, burst_gaps = build_bursts(src)
     gaps = [*cast_gaps, *grip_gaps, *dispel_gaps, *utility_gaps, *control_gaps, *soak_gaps, *merge_gaps]
     gaps += [*vulnerable_gaps, *kick_gaps, *drop_gaps, *hold_gaps, *shield_gaps, *lethal_gaps, *stack_gaps]
-    gaps += [*view_gaps]
+    gaps += [*view_gaps, *burst_gaps]
     return PullScene(
         pull_key=src.pull.pull_key,
-        unplaced_units=_unplaced(src, [*cast_rows, *grip_rows, *utility_rows, *kick_rows, *hold_rows, *shield_rows]),
+        unplaced_units=_unplaced(
+            src, [*cast_rows, *grip_rows, *utility_rows, *kick_rows, *hold_rows, *shield_rows, *burst_rows]
+        ),
         gaps=gaps,
         casts=cast_rows,
         grips=grip_rows,
@@ -168,4 +176,5 @@ def build_scene(src: SceneSource) -> PullScene:
         lethal=lethal_rows,
         stack_bursts=stack_rows,
         mechanics=view,
+        bursts=burst_rows,
     )
