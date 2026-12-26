@@ -68,6 +68,10 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1288772
+          lasts_s: 44
 
   - id: ritual_burn
     name: Ritual Burn
@@ -89,6 +93,10 @@ mechanics:
     failure: {rule: debuff_stacks_gt, value: 5}
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1297624
+          lasts_s: 60
 
   - id: corpse_blight
     name: Corpse Blight
@@ -103,6 +111,10 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1307939
+          lasts_s: 15
 
   - id: uncoiling
     name: Uncoiling
@@ -148,6 +160,9 @@ mechanics:
     kind: unavoidable
     failure: {rule: enemy_aura_applied}
     severity: high
+    replay:
+      enemy_buffs:
+        - {ability_id: 1284034, kind: enrage, label: Uncoiled Rage}
 
   # -- Tanking ---------------------------------------------------------------------------------
   - id: possession_barrage
@@ -172,6 +187,10 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 3000
     severity: high
+    replay:
+      debuffs:
+        - ability_id: 1284103
+          lasts_s: 2
 
   - id: hollowing_strikes
     name: Hollowing Strikes
@@ -194,6 +213,11 @@ mechanics:
     failure: {rule: debuff_stacks_gt, value: 15}
     cluster_window_ms: 15000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1284109
+          lasts_s: 15
+          tank_stacks: {label: Hollowing Strikes}
 
   # -- Avoidable -------------------------------------------------------------------------------
   - id: latent_cultist
@@ -297,6 +321,13 @@ mechanics:
     kind: dispel
     cluster_window_ms: 3000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1287427
+          lasts_s: 5
+        - ability_id: 1287434
+          lasts_s: {heroic: 15, mythic: 15}
+          then: {effect: drop, when: [expiry, dispel], label: Drops cultist, mark: Cultist}
 
   - id: hungering_pyre
     name: Hungering Pyre
@@ -333,6 +364,12 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 3000
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1294933
+          lasts_s: 8
+          then: {effect: explode, when: [expiry], label: Burns corpses}
+          radius: {yd: 4, source: "the description of cremation"}
 
   - id: slithering_flame
     name: Slithering Flame
@@ -347,6 +384,10 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 3000
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1294933
+          lasts_s: 20
 
   - id: cremation
     name: Cremation
@@ -362,6 +403,10 @@ mechanics:
     kind: unavoidable
     cluster_window_ms: 3000
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1289875
+          lasts_s: 20
 
   # -- Adds ------------------------------------------------------------------------------------
   - id: gravebound_advance
@@ -378,6 +423,9 @@ mechanics:
     ability_ids: [1287533]
     kind: unavoidable
     severity: low
+    replay:
+      enemy_buffs:
+        - {ability_id: 1287533, kind: shield, label: Gravebound Advance}
 
   - id: vessel_of_awakening
     name: Vessel of Awakening
@@ -474,6 +522,10 @@ mechanics:
     failure: {rule: aura_applied}
     cluster_window_ms: 2000
     severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1300239
+          lasts_s: 5
 
   - id: soul_exhaustion
     name: Soul Exhaustion
@@ -487,6 +539,10 @@ mechanics:
     ability_ids: [1300235, 1300516]
     kind: debuff
     severity: low
+    replay:
+      debuffs:
+        - ability_id: 1300235
+          lasts_s: 60
 
   - id: soulcoilers_curse
     name: Soulcoiler's Curse
