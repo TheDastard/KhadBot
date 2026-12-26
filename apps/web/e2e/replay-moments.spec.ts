@@ -10,6 +10,8 @@
 //   - a failure judged by position writes the distance its record holds;
 //   - the lens dims who the moment doesn't involve, is remembered in the browser and not the URL, and works from the
 //     keyboard; axe passes with a moment selected, in both themes;
+//   - Moments opens on the key moments: every step the Summary shows is one, and choosing one moves the playhead, opens
+//     no window and says why it mattered, in both layouts, with the Raid and Layers tabs beside it;
 //   - the budget (@budget): a ref opened on the page to the replay drawn at its moment.
 //
 // The findings come from a route that answers SYNTH01's findings request with one finding citing a real death:
@@ -120,6 +122,9 @@ async function openReplay(page: Page, url = SYNTH) {
   await expect(canvas(page)).toHaveAttribute("data-players", /^[1-9]/, { timeout: 30_000 });
 }
 
+/** Moments opens on the key ones; the markers added here are in All. */
+const showAll = (page: Page) => page.getByRole("group", { name: "Show moments" }).getByRole("button", { name: /^All/ }).click();
+
 type DrawnSpot = { role: string; x: number; y: number };
 const spots = async (page: Page): Promise<DrawnSpot[]> => JSON.parse((await canvas(page).getAttribute("data-spots")) ?? "[]");
 
@@ -188,6 +193,7 @@ test.describe("SYNTH01", () => {
     await withAddedMarkers(page);
     await openReplay(page, `${SYNTH}?t=30000`);
     // Select the cluster from its Moments row: the playhead moves and the spots show, the window stays closed.
+    await showAll(page);
     await page.getByTestId("replay-moments").getByRole("button", { name: /E2E Prey/ }).click();
     await expect.poll(() => urlParam(page, "ref")).toBe(MECH);
     expect(urlParam(page, "c")).toBe("1");
@@ -213,6 +219,7 @@ test.describe("SYNTH01", () => {
   test("the lens dims who the moment doesn't involve, from the keyboard, remembered in the browser", async ({ page }) => {
     await withAddedMarkers(page);
     await openReplay(page, `${SYNTH}?t=30000`);
+    await showAll(page);
     await page.getByTestId("replay-moments").getByRole("button", { name: /E2E Prey/ }).click();
     await expect(canvas(page)).toHaveAttribute("data-ms", "33000");
     const lens = page.getByTestId("replay-lens");
@@ -235,9 +242,56 @@ test.describe("SYNTH01", () => {
     await page.getByTestId("replay-lens").getByRole("button", { name: "Everyone" }).click();
   });
 
+  test("the key moments hold every step of the Summary, and choosing one opens no window, in both layouts", async ({ page }) => {
+    await page.goto(SUMMARY);
+    const steps = page.getByTestId("summary-steps").locator("[data-step]");
+    await expect(steps.first()).toBeVisible();
+    const count = await steps.count();
+    await openReplay(page, `${SYNTH}?t=0`);
+    const rows = page.getByTestId("replay-moments").getByRole("button");
+    await expect(page.locator('[data-key^="step:"]')).toHaveCount(count);
+    expect(await rows.count()).toBeLessThanOrEqual(12);
+    for (const layout of ["Stacked", "Beside"]) {
+      await page.getByTestId("layout-switch").getByRole("button", { name: layout }).click();
+      const last = page.locator('[data-key^="step:"]').last();
+      for (const row of [last, rows.first()]) {
+        const key = await row.getAttribute("data-key");
+        const before = urlParam(page, "t");
+        await row.click();
+        await expect.poll(() => urlParam(page, "t")).not.toBe(before);
+        await expect(row).toHaveAttribute("aria-pressed", "true");
+        await expect(page.locator(`[data-why="${key}"]`)).toBeVisible();
+        await expect(row).toBeInViewport({ ratio: 0.95 });
+        await expect(canvas(page)).toHaveAttribute("data-ms", urlParam(page, "t")!);
+        await expect(page.getByTestId("context-panel")).toHaveCount(0);
+      }
+      await page.getByRole("tab", { name: "Raid" }).click();
+      await expect(page.getByTestId("replay-roster")).toBeVisible();
+      await page.getByRole("tab", { name: "Layers" }).click();
+      await expect(page.getByRole("checkbox", { name: /All names/ })).toBeVisible();
+      if (layout === "Stacked") await page.getByRole("tab", { name: "Moments" }).click();
+    }
+  });
+
+  test("the key moments and the Why card have no serious accessibility violations", async ({ page }) => {
+    await openReplay(page, `${SYNTH}?t=0`);
+    const choose = () => page.getByTestId("replay-moments").getByRole("button").last().click();
+    await choose();
+    await expectAccessible(page, {
+      include: "[data-testid=replay]",
+      ready: async () => {
+        await expect(canvas(page)).toHaveAttribute("data-players", /^[1-9]/, { timeout: 30_000 });
+        await page.keyboard.press("Escape");
+        await choose();
+        await expect(page.locator("[data-why]")).toBeVisible();
+      },
+    });
+  });
+
   test("a moment's card has no serious accessibility violations", async ({ page }) => {
     await withAddedMarkers(page);
     await openReplay(page, `${SYNTH}?t=30000`);
+    await showAll(page);
     await page.getByTestId("replay-moments").getByRole("button", { name: /E2E Prey/ }).click();
     await expect(page.getByTestId("replay-moment-card")).toBeVisible();
     // A reload with ?ref opens the window as always; the scan is of the replay, with its card, behind it.
@@ -246,6 +300,7 @@ test.describe("SYNTH01", () => {
       ready: async () => {
         await expect(canvas(page)).toHaveAttribute("data-players", /^[1-9]/, { timeout: 30_000 });
         await page.keyboard.press("Escape");
+        await showAll(page);
         await page.getByTestId("replay-moments").getByRole("button", { name: /E2E Prey/ }).click();
         await expect(page.getByTestId("replay-moment-card")).toBeVisible();
       },

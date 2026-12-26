@@ -1,14 +1,15 @@
 // apps/web/src/components/replay/side-panel.tsx
 //
 // The panel beside the floor, with three tabs:
-//   Moments  failures, deaths, findings and enemy casts in one list, with filters; a row selects its moment (the
-//            playhead moves to it and its ref is selected), the row at or before the playhead is marked current
-//            and the selected one pressed, and the selected moment's card sits under the list;
+//   Moments  opens on Key, the pull's key moments (key-list.tsx, passed in as `keyList`); the other filters show
+//            failures, deaths, findings and enemy casts in one list. A row selects its moment (the playhead moves to
+//            it and its ref is selected), the row at or before the playhead is marked current and the selected one
+//            pressed. The selected moment's card is beside the floor (replay-view.tsx);
 //   Raid     the raid frames (raid-frames.tsx, passed in as `raid`): each player's health, role and encounter
 //            debuffs at the playhead, a click following them;
 //   Layers   the drawing toggles (settings.ts), remembered in this browser.
 // In the Beside layout (layout.tsx) the panel sits under the floor with the Raid frames and Layers tabs only, and the
-// same Moments list is rendered under the timeline, into the layout's slot, with its heading.
+// same Moments list is rendered under the timeline, into the layout's slot, with its heading and the card under it.
 // The tab is the panel's own state, never the URL's. Rows that depend on the playhead re-render at most four times a
 // second (`usePlayhead(250)`).
 
@@ -37,6 +38,9 @@ const BESIDE_TABS: ReadonlyArray<{ id: TabId; label: string }> = [
   { id: "layers", label: "Layers" },
 ];
 
+/** What the Moments list shows: the key moments, or every moment of a kind. */
+export type PanelFilter = "key" | MomentFilter;
+
 const FILTERS: ReadonlyArray<{ id: MomentFilter; label: string }> = [
   { id: "all", label: "All" },
   { id: "failures", label: "Failures" },
@@ -56,8 +60,11 @@ const KIND_TAG: Record<MomentKind, string> = {
 
 export interface SidePanelProps {
   moments: readonly Moment[];
-  filter: MomentFilter;
-  onFilter: (filter: MomentFilter) => void;
+  filter: PanelFilter;
+  onFilter: (filter: PanelFilter) => void;
+  /** The Key filter's list, and how many it has; null while they are read. */
+  keyList: ReactNode;
+  keyCount: number | null;
   onMoment: (moment: Moment) => void;
   /** The Raid tab's content: the raid frames. */
   raid: ReactNode;
@@ -65,11 +72,16 @@ export interface SidePanelProps {
   onToggleLayer: (id: LayerId) => void;
   /** The selected moment's row (`?ref`), marked selected. */
   selectedMomentId?: string | null;
-  /** The selected moment's card (moment-card.tsx), under the list. */
+  /** The selected moment's card, under the list in Beside. */
   momentCard?: ReactNode;
   /** Changes when a selection on the floor should bring the Moments tab forward. */
   showMoments?: number;
 }
+
+/** Stacked: beside the floor, at its left where the selected moment's card has its own column (replay-view.tsx). */
+const SIDE = "flex-[1_1_340px] @[1500px]/replay:order-first @[1500px]/replay:border-r @[1500px]/replay:border-line";
+/** The list's height: short where the selected moment's card follows it beside the floor, so both are in view. */
+export const LIST_HEIGHT = "max-h-[360px] @[900px]/replay:max-h-[240px] @[1500px]/replay:max-h-[430px]";
 
 export function ReplaySidePanel(props: SidePanelProps) {
   const { layout, momentsSlot } = useReplayLayout();
@@ -96,7 +108,7 @@ export function ReplaySidePanel(props: SidePanelProps) {
   };
   return (
     <div
-      className={cn("flex min-w-[300px] flex-col bg-s1", beside ? "basis-full border-t border-line" : "flex-[1_1_340px]")}
+      className={cn("flex min-w-[300px] flex-col bg-s1", beside ? "basis-full border-t border-line" : SIDE)}
       data-testid="replay-side"
     >
       {beside && momentsSlot && createPortal(<MomentsSection {...props} />, momentsSlot)}
@@ -132,32 +144,28 @@ export function ReplaySidePanel(props: SidePanelProps) {
   );
 }
 
-function MomentsTab({ moments, filter, onFilter, onMoment, selectedMomentId, momentCard }: SidePanelProps) {
+function MomentsTab({ moments, filter, onFilter, keyList, keyCount, onMoment, selectedMomentId }: SidePanelProps) {
   const playhead = usePlayhead(250) ?? 0;
-  const shown = useMemo(() => moments.filter((m) => momentMatches(m, filter)), [moments, filter]);
+  const shown = useMemo(() => (filter === "key" ? [] : moments.filter((m) => momentMatches(m, filter))), [moments, filter]);
   const current = currentMoment(shown, playhead);
   return (
     <>
       <div role="group" aria-label="Show moments" className="flex flex-wrap gap-1.5 px-3 pt-2.5">
+        <FilterButton on={filter === "key"} onPress={() => onFilter("key")}>
+          Key {keyCount}
+        </FilterButton>
         {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            aria-pressed={filter === f.id}
-            onClick={() => onFilter(f.id)}
-            className={cn(
-              "rounded-sm border border-line px-2 py-1.5 text-xs",
-              filter === f.id ? "bg-s3 text-ink" : "text-mut hover:text-ink",
-            )}
-          >
+          <FilterButton key={f.id} on={filter === f.id} onPress={() => onFilter(f.id)}>
             {f.label} {moments.filter((m) => momentMatches(m, f.id)).length}
-          </button>
+          </FilterButton>
         ))}
       </div>
-      {shown.length === 0 ? (
+      {filter === "key" ? (
+        keyList
+      ) : shown.length === 0 ? (
         <p className="m-0 px-4 py-3 text-[13px] text-mut">Nothing of this kind on this pull.</p>
       ) : (
-        <ul className="m-0 max-h-[360px] flex-1 list-none overflow-auto p-1.5" aria-label="Moments" data-testid="replay-moments">
+        <ul className={cn("m-0 flex-1 list-none overflow-auto p-1.5", LIST_HEIGHT)} aria-label="Moments" data-testid="replay-moments">
           {shown.map((m) => (
             <li key={m.id}>
               <button
@@ -184,8 +192,20 @@ function MomentsTab({ moments, filter, onFilter, onMoment, selectedMomentId, mom
           ))}
         </ul>
       )}
-      {momentCard}
     </>
+  );
+}
+
+function FilterButton({ on, onPress, children }: { on: boolean; onPress: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onPress}
+      className={cn("rounded-sm border border-line px-2 py-1.5 text-xs", on ? "bg-s3 text-ink" : "text-mut hover:text-ink")}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -204,6 +224,7 @@ function MomentsSection(props: SidePanelProps) {
         <span className="text-xs text-mut">Previous and next moment step through these</span>
       </div>
       <MomentsTab {...props} />
+      {props.momentCard ? <div className="mt-1.5 border-t border-line">{props.momentCard}</div> : null}
     </section>
   );
 }

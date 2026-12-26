@@ -3,7 +3,9 @@
 // The pull page's replay: the pull animated from recorded data only, on the playhead the timeline shares (`?t`,
 // lib/playhead.ts). This component reads the positions route, the timeline and the findings, wires the pure modules
 // (tracks.ts, floor.ts, marks.ts) to the URL, and lays out the floor (stage.tsx) and its controls (controls.tsx) on
-// the left and the side panel (side-panel.tsx) on the right.
+// one side and the side panel (side-panel.tsx) on the other. The selected moment's card says why it mattered for a key
+// moment (key-moments.ts, why-card.tsx), else what its record says (moment-card.tsx). It is under the Moments list,
+// and in a column of its own where Stacked is very wide.
 //
 // Playback is one requestAnimationFrame loop that moves the live playhead (the floor redraws from that); the URL's
 // `?t` is written when it pauses or reaches the end. A scrub anywhere (the slider, the timeline, a moment, ± 5 s) moves
@@ -24,7 +26,7 @@
 
 import { isApiError } from "@khadbot/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { usePullFindings } from "@/components/pull/queries";
 import { usePullContext } from "@/components/pull/use-pull-context";
@@ -32,7 +34,8 @@ import { useArtAttribution } from "@/components/shared/boss-art";
 import { ErrorState } from "@/components/shared/error-state";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { requestLimit } from "@/lib/errors";
-import { selectQuietly } from "@/components/panel/open-request";
+import { openMoment, selectQuietly } from "@/components/panel/open-request";
+import { useAfterPaint } from "@/lib/after-paint";
 import { useFocusActions, useFocusCluster, useFocusFailure, useFocusFollow, useFocusRef } from "@/lib/focus";
 import { commitPlayhead, currentPlayhead, dropLivePlayhead, setLivePlayhead, usePlayhead } from "@/lib/playhead";
 import { pullTimelineQuery } from "@/lib/queries";
@@ -40,7 +43,9 @@ import { cn } from "@/lib/utils";
 
 import { ReplayControls, type Speed } from "./controls";
 import type { FloorSource } from "./floor";
-import { activeMarks, buildMoments, momentMatches, stepMoment, unplacedHits, type Mark, type Moment, type MomentFilter, type PullTimelineData } from "./marks";
+import { activeMarks, buildMoments, momentMatches, stepMoment, unplacedHits, type Mark, type Moment, type PullTimelineData } from "./marks";
+import { KeyList } from "./key-list";
+import { chosenKeyMoment, stepKeyMoment, type KeyMoment } from "./key-moments";
 import { LensSwitch } from "./lens-switch";
 import { lensKeeps } from "./lenses";
 import { useReplayLens } from "./lens-setting";
@@ -50,15 +55,25 @@ import { portraitUrls } from "./portraits";
 import { momentOf } from "./selection";
 import { useReplayLayers } from "./settings";
 import { RaidFrames } from "./raid-frames";
-import { ReplaySidePanel } from "./side-panel";
+import { ReplaySidePanel, type PanelFilter } from "./side-panel";
 import { ReplayStage } from "./stage";
 import { useReplayLayout } from "./layout";
 import { deathAt, playerAt, type PullPositionsData, type Unit } from "./tracks";
+import { useKeyMoments } from "./use-key-moments";
 import { useScene } from "./use-scene";
 import { useReplaySelection } from "./use-selection";
+import { WhyCard } from "./why-card";
 
 const STAGE_HEIGHT = 460;
 const STEP_MS = 5000;
+/**
+ * Stacked: the side panel at the floor's right with the selected moment's card under it, so the card never costs the
+ * floor any width. From 1500 px the three stand in a row: the floor is at its greatest height there (stage.tsx) with
+ * both columns beside it.
+ */
+const STACKED =
+  "@[900px]/replay:grid @[900px]/replay:grid-cols-[minmax(0,1fr)_340px] @[900px]/replay:grid-rows-[auto_1fr] " +
+  "@[1500px]/replay:grid-cols-[300px_minmax(0,1fr)_290px] @[1500px]/replay:grid-rows-1";
 
 export function ReplayView({ code, fight }: { code: string; fight: number }) {
   const positions = usePullPositions(code, fight);
@@ -161,7 +176,7 @@ function ReplayBody({
   const beside = useReplayLayout().layout === "beside";
   const findings = usePullFindings(code, fight);
   const { layers, toggle } = useReplayLayers();
-  const { setFollow } = useFocusActions();
+  const { setFollow, setRef: setFocusRef } = useFocusActions();
   const followId = useFocusFollow();
   const durationMs = timeline.duration_ms;
 
@@ -177,9 +192,12 @@ function ReplayBody({
     () => (layers.findings ? allMoments : allMoments.filter((m) => m.kind !== "finding")),
     [allMoments, layers.findings],
   );
-  const [filter, setFilter] = useState<MomentFilter>("all");
+  const { keys, story, mechanics, loading: keysLoading, missing } = useKeyMoments(code, fight, timeline);
+  // Opening the replay draws the floor first; the list beside it, which has a height of its own, comes a frame later.
+  const painted = useAfterPaint();
+  const [filter, setFilter] = useState<PanelFilter>("key");
   const shownMoments = useMemo(
-    () => moments.filter((m) => momentMatches(m, filter)),
+    () => (filter === "key" ? [] : moments.filter((m) => momentMatches(m, filter))),
     [moments, filter],
   );
 
@@ -257,6 +275,13 @@ function ReplayBody({
   const { selection } = useReplaySelection({ code, fight, timeline, nameOf: names.mechanic, onJump: jumpTo });
   const [picked, setPicked] = useState<Moment | null>(null);
   const selectedMoment = momentOf(moments, focusRef, focusCluster, selection, picked, focusFailure);
+  const [pickedKey, setPickedKey] = useState<KeyMoment | null>(null);
+  const keyAt = { ref: focusRef, cluster: focusCluster, failure: focusFailure };
+  // A finding's row is about the finding, whatever record it cites.
+  const chosenKey =
+    selectedMoment?.kind === "finding" ? null : chosenKeyMoment(keys.moments, keyAt, selection?.tMs ?? null, pickedKey);
+  // The floor answers a choice first: the chosen moment's row and card follow it in a render of their own.
+  const shownKey = useDeferredValue(chosenKey, null);
   const { lens, setLens } = useReplayLens();
   const lensIdle = lensKeeps(lens, { players, selection, followKey, ms: playhead }) === null;
   const [showMoments, setShowMoments] = useState(0);
@@ -264,16 +289,39 @@ function ReplayBody({
     (m: Moment) => {
       jumpTo(m.tMs);
       setPicked(m);
+      setPickedKey(null);
       selectQuietly(m.ref, m.cluster ?? null, m.failure ?? null);
     },
     [jumpTo],
   );
+  const goToKey = useCallback(
+    (m: KeyMoment) => {
+      jumpTo(m.tMs);
+      setPicked(null);
+      setPickedKey(m);
+      if (m.ref === null) setFocusRef(null);
+      // A step's time can differ from its record's, and stands. On this tab a moment opens no window.
+      openMoment({ tMs: m.tMs, ref: m.ref, cluster: m.cluster, failure: m.failure });
+    },
+    [jumpTo, setFocusRef],
+  );
+  // Read when a step is asked for, so choosing a moment doesn't re-render the controls.
+  const chosenRef = useRef(chosenKey);
+  useEffect(() => {
+    chosenRef.current = chosenKey;
+  }, [chosenKey]);
   const stepMoments = useCallback(
     (direction: 1 | -1) => {
-      const next = stepMoment(shownMoments, currentPlayhead() ?? 0, direction);
+      const at = currentPlayhead() ?? 0;
+      if (filter === "key") {
+        const next = stepKeyMoment(keys.moments, chosenRef.current, at, direction);
+        if (next) goToKey(next);
+        return;
+      }
+      const next = stepMoment(shownMoments, at, direction);
       if (next) goToMoment(next);
     },
-    [shownMoments, goToMoment],
+    [filter, keys, goToKey, shownMoments, goToMoment],
   );
   const scrub = useCallback(
     (ms: number) => {
@@ -319,19 +367,36 @@ function ReplayBody({
     }
   };
 
-  const followInfo = followed
-    ? { name: followed.name, dead: !!followed && deathAt(followed, playhead) !== null }
-    : null;
+  const followName = followed?.name ?? null;
+  const followDead = !!followed && deathAt(followed, playhead) !== null;
+  const followInfo = useMemo(
+    () => (followName === null ? null : { name: followName, dead: followDead }),
+    [followName, followDead],
+  );
+  const unfollow = useCallback(() => setFollow(null), [setFollow]);
+
+  const card = chosenKey ? (
+    shownKey && <WhyCard moment={shownKey} story={story} mechanics={mechanics} timeline={timeline} selection={selection} />
+  ) : focusRef && (selectedMoment || selection) ? (
+    <MomentCard
+      evidenceRef={focusRef}
+      cluster={focusCluster}
+      failure={focusFailure}
+      moment={selectedMoment}
+      selection={selection}
+      failureSummary={(id) => names.mechanicFacts(id).failureSummary}
+    />
+  ) : null;
 
   return (
-    <div onKeyDown={onKeyDown} data-playing={playing ? "" : undefined}>
+    <div onKeyDown={onKeyDown} data-playing={playing ? "" : undefined} className="@container/replay">
       <ReplayHeader
         phase={phase}
         floorNote={floorNote}
         lens={<LensSwitch lens={lens} idle={lensIdle} onLens={setLens} />}
       />
-      <div className="flex flex-wrap border-t border-line">
-        <div className={cn("flex min-w-0 flex-[999_1_560px] flex-col", !beside && "border-r border-line")}>
+      <div className={cn("flex flex-wrap border-t border-line", !beside && STACKED)}>
+        <div className={cn("flex min-w-0 flex-[999_1_560px] flex-col", !beside && "border-r border-line @[900px]/replay:row-span-2 @[1500px]/replay:row-span-1")}>
           <ReplayStage
             units={units}
             marks={marks}
@@ -372,7 +437,7 @@ function ReplayBody({
             onStep={step}
             onMoment={stepMoments}
             onSpeed={setSpeed}
-            onUnfollow={() => setFollow(null)}
+            onUnfollow={unfollow}
             onScrub={scrub}
           />
         </div>
@@ -381,6 +446,20 @@ function ReplayBody({
           filter={filter}
           onFilter={setFilter}
           onMoment={goToMoment}
+          keyCount={keysLoading ? null : keys.moments.length}
+          keyList={
+            painted ? (
+              <KeyList
+                keys={keys}
+                story={story}
+                timeline={timeline}
+                chosen={shownKey}
+                onChoose={goToKey}
+                loading={keysLoading}
+                missing={missing}
+              />
+            ) : null
+          }
           raid={
             <RaidFrames
               positions={positions}
@@ -398,19 +477,15 @@ function ReplayBody({
           onToggleLayer={toggle}
           selectedMomentId={selectedMoment?.id ?? null}
           showMoments={showMoments}
-          momentCard={
-            focusRef && (selectedMoment || selection) ? (
-              <MomentCard
-                evidenceRef={focusRef}
-                cluster={focusCluster}
-                failure={focusFailure}
-                moment={selectedMoment}
-                selection={selection}
-                failureSummary={(id) => names.mechanicFacts(id).failureSummary}
-              />
-            ) : null
-          }
+          momentCard={beside ? card : null}
         />
+        {beside ? null : (
+          <div className="min-w-0 basis-full border-t border-line bg-s1 @[1500px]/replay:border-t-0" data-testid="replay-why">
+            {card ?? (
+              <p className="m-0 px-4 py-3.5 text-[13px] text-mut">Choose a moment to see why it mattered and what to do.</p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

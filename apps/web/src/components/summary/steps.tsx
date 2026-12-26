@@ -13,7 +13,7 @@ import { FOCUS_BAR, FocusNote } from "@/components/pull/sections";
 import { TimeLink } from "@/components/shared/time-link";
 import { cn } from "@/lib/utils";
 
-import { refsOf, stepParts, type NumberedStep } from "./logic";
+import { refsOf, stepParts, stepRecord, type NumberedStep } from "./logic";
 import type { StoryData } from "./queries";
 import { Records } from "./records";
 import { sentenceText, Words } from "./words";
@@ -25,8 +25,6 @@ function Step({ step, sure }: { step: NumberedStep; sure: boolean }) {
   const focus = useFocusName(code);
   const refs = refsOf(step.sentences);
   const mine = focus !== null && step.sentences.some((s) => s.parts.some((p) => p.kind === "player" && p.text === focus));
-  // Steps about deaths are timed by the last of them.
-  const record = step.group === "end" || step.subject.kind === "deaths" ? refs.at(-1) : refs[0];
   return (
     <li
       data-step={step.n}
@@ -42,7 +40,7 @@ function Step({ step, sure }: { step: NumberedStep; sure: boolean }) {
       <span className="flex items-baseline gap-2 text-[13px] leading-5 sm:flex-col sm:items-start sm:gap-0.5">
         <TimeLink
           tMs={step.t_ms}
-          evidenceRef={record ?? null}
+          evidenceRef={stepRecord(step)}
           caption={step.sentences[0] ? sentenceText(step.sentences[0]) : null}
         />
         {step.group === "cause" ? (

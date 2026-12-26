@@ -1,6 +1,6 @@
 // apps/web/src/components/replay/moment-card.tsx
 //
-// The card under the Moments list for the selected moment (`?ref`): its kind, title and time (a link back to it, after the replay has moved on); who it involves; the
+// The card for a selected moment (`?ref`) that is no key moment (why-card.tsx has those): its kind, title and time (a link back to it, after the replay has moved on); who it involves; the
 // rule or check behind it (a mechanic's failure rule in plain words, the distance a position rule measured, a
 // finding's confidence, or that the record is a plain recorded event); where it is on the floor, or that its record has
 // no place; its ref chip (which opens the record in the detail window like every chip) and "Open evidence", which opens
@@ -84,6 +84,23 @@ export function cardFacts(
   return { kind, title, tMs, body, check, where };
 }
 
+/** A record's chip, and the button that opens it beside the replay. */
+export function RecordLinks({ evidenceRef, cluster, failure }: { evidenceRef: string; cluster: number | null; failure: number | null }) {
+  const parsed = parseRef(evidenceRef);
+  return (
+    <>
+      <EvidenceChip evidenceRef={evidenceRef} label={parsed ? refShortLabel(parsed) : undefined} />
+      <button
+        type="button"
+        onClick={() => openEvidence(evidenceRef, cluster, failure)}
+        className="ml-auto rounded-sm border border-line px-2.5 py-1 text-[13px] text-ink hover:bg-s3"
+      >
+        Open evidence
+      </button>
+    </>
+  );
+}
+
 export function MomentCard({
   evidenceRef,
   cluster,
@@ -100,7 +117,6 @@ export function MomentCard({
   failureSummary: (mechanicId: string) => string | null;
 }) {
   const facts = cardFacts(moment, selection, failureSummary);
-  const parsed = parseRef(evidenceRef);
   return (
     <section
       aria-label={`Selected moment: ${facts.title}`}
@@ -122,14 +138,7 @@ export function MomentCard({
         <span className="rounded-full border border-ok/40 px-2 py-0.5 text-xs text-ok" data-testid="replay-moment-check">
           {facts.check}
         </span>
-        <EvidenceChip evidenceRef={evidenceRef} label={parsed ? refShortLabel(parsed) : undefined} />
-        <button
-          type="button"
-          onClick={() => openEvidence(evidenceRef, cluster, failure)}
-          className="ml-auto rounded-sm border border-line px-2.5 py-1 text-[13px] text-ink hover:bg-s3"
-        >
-          Open evidence
-        </button>
+        <RecordLinks evidenceRef={evidenceRef} cluster={cluster} failure={failure} />
       </div>
     </section>
   );

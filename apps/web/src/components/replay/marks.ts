@@ -238,7 +238,7 @@ export function momentMatches(m: Moment, filter: MomentFilter): boolean {
 }
 
 /** The step a previous/next press goes to: the first moment after `ms` (or the last before it), else null. */
-export function stepMoment(moments: readonly Moment[], ms: number, direction: 1 | -1): Moment | null {
+export function stepMoment<M extends { tMs: number }>(moments: readonly M[], ms: number, direction: 1 | -1): M | null {
   // A moment within half a second of the playhead counts as the current one, so a press always moves on.
   const EPS = 500;
   if (direction > 0) return moments.find((m) => m.tMs > ms + EPS) ?? null;
@@ -247,8 +247,8 @@ export function stepMoment(moments: readonly Moment[], ms: number, direction: 1 
 }
 
 /** The latest moment at or before `ms` (the row the list highlights), or null. */
-export function currentMoment(moments: readonly Moment[], ms: number): Moment | null {
-  let found: Moment | null = null;
+export function currentMoment<M extends { tMs: number }>(moments: readonly M[], ms: number): M | null {
+  let found: M | null = null;
   for (const m of moments) {
     if (m.tMs <= ms + 50) found = m;
     else break;

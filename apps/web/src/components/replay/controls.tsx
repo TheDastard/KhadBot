@@ -7,7 +7,7 @@
 
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 
 import { formatClock, formatClockTenths } from "@/lib/format";
 import { currentPlayhead, subscribePlayhead } from "@/lib/playhead";
@@ -47,7 +47,8 @@ export interface ControlsProps {
   onScrub: (ms: number) => void;
 }
 
-export function ReplayControls(props: ControlsProps) {
+/** Memoized: a selection re-renders the replay around it and changes nothing here. */
+export const ReplayControls = memo(function ReplayControls(props: ControlsProps) {
   const { durationMs, playing, atEnd, speed, moments, phases, follow } = props;
   const clockRef = useRef<HTMLSpanElement>(null);
   const sliderRef = useRef<HTMLInputElement>(null);
@@ -188,4 +189,4 @@ export function ReplayControls(props: ControlsProps) {
       </div>
     </div>
   );
-}
+});

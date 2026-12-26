@@ -46,6 +46,12 @@ export function refsOf(sentences: readonly Sentence[]): string[] {
   return [...new Set(sentences.flatMap((s) => s.refs))];
 }
 
+/** The record a step stands for: its first, or the last for one about deaths, which is timed by the last of them. */
+export function stepRecord(step: StoryStep): string | null {
+  const refs = refsOf(step.sentences);
+  return (step.group === "end" || step.subject.kind === "deaths" ? refs.at(-1) : refs[0]) ?? null;
+}
+
 /** The refs of the opening lines that no step below shows. */
 export function refsOnlyAbove(story: StoryData): string[] {
   const below = new Set(refsOf(story.steps.flatMap((s) => s.sentences)));
