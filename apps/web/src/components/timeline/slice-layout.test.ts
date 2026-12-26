@@ -22,7 +22,7 @@ const data: PullTimelineData = {
     ...[0, 1, 2, 3, 4, 5].map((i) => cast(42_000 + i * 170, 10 + i, "damage")),
   ],
   windows: [], burns: [], failures: [], dispels: [],
-  damage_taken_per_s: Array.from({ length: 100 }, (_, i) => i), healing_per_s: Array.from({ length: 100 }, () => 5),
+  damage_taken_per_s: Array.from({ length: 100 }, (_, i) => i), tank_holds: [], taunts: [], healing_per_s: Array.from({ length: 100 }, () => 5),
 };
 const ROWS = ["taken-vs-healing", "damage-windows", "healer-cooldowns", "raid-defensives"] as const;
 const refs = (m: TimelineModel) => m.ordered.map((x) => x.tMs);

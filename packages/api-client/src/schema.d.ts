@@ -621,6 +621,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/{code}/pulls/{fight}/burn-windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Burn Windows
+         * @description Each burn window of the pull: how long its adds lived where the encounter file measures that, and the offensive
+         *     cooldowns active in it, kept back through it and cast before it. It grades none of them: through an optimal window
+         *     one kept back is a question. A set of adds still up at the end has no length.
+         */
+        get: operations["get_burn_windows_v1_reports__code__pulls__fight__burn_windows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/{code}/pulls/{fight}/damage-taken": {
         parameters: {
             query?: never;
@@ -842,6 +864,28 @@ export interface paths {
          *     A kill gives its closest calls. A pull whose encounter has no file names abilities and claims no failure.
          */
         get: operations["get_story_v1_reports__code__pulls__fight__story_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/{code}/pulls/{fight}/tanks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tanks
+         * @description Who held each boss, and what that meant for the stacks rules that fall on whoever holds one: each application, the
+         *     defensives running as it landed, and for one past the limit what happened from the hit before. Players are those
+         *     who held a boss in the log; no role is read from class or spec. `limits` are the numbers it was worked out with.
+         */
+        get: operations["get_tanks_v1_reports__code__pulls__fight__tanks_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1626,6 +1670,43 @@ export interface components {
             wait_s: number;
         };
         /**
+         * BurnCooldown
+         * @description An offensive cooldown beside one burn window: active in it, kept back through it or cast before it.
+         */
+        BurnCooldown: {
+            /**
+             * Before Ms
+             * @description Cast before the window: how long before it opened; null for the others
+             */
+            before_ms?: number | null;
+            /** Name */
+            name: string;
+            /** Player */
+            player: string;
+            /** Player Id */
+            player_id?: number | null;
+            /**
+             * Question
+             * @description The log can't settle it, so `words` asks
+             * @default false
+             */
+            question: boolean;
+            /**
+             * Ref
+             * @description The cast; null for one kept back
+             */
+            ref?: string | null;
+            /** Spell Id */
+            spell_id: number;
+            /**
+             * T Ms
+             * @description When it was cast, ms from fight start; null for one kept back
+             */
+            t_ms?: number | null;
+            /** @description What to say of it; null for one active in the window */
+            words?: components["schemas"]["Sentence"] | null;
+        };
+        /**
          * BurnEvidence
          * @description A ``burn`` ref: one occurrence of a burn window and the offensive cooldowns used, held and spent before it.
          */
@@ -1689,6 +1770,75 @@ export interface components {
              * @description ms from fight start of the occurrence's first marker event
              */
             start_ms: number;
+        };
+        /**
+         * BurnWindowAnswer
+         * @description One occurrence of a burn window.
+         */
+        BurnWindowAnswer: {
+            /**
+             * After Wipe
+             * @description It opened once the pull was decided, so no sentence about the pull counts it
+             */
+            after_wipe: boolean;
+            /** @description The sentence its own page opens with */
+            answer: components["schemas"]["Sentence"];
+            /** Burn Id */
+            burn_id: string;
+            /**
+             * Cast Before
+             * @description On cooldown, or maybe, as it opened because of a cast before it; raid-wide offensives left out
+             */
+            cast_before: components["schemas"]["BurnCooldown"][];
+            /**
+             * Detail
+             * @description What else that page opens with
+             */
+            detail: components["schemas"]["Sentence"][];
+            /** End Ms */
+            end_ms: number;
+            /**
+             * Ends With Adds
+             * @description It runs as long as its adds live, so its length is a result
+             */
+            ends_with_adds: boolean;
+            /**
+             * Held
+             * @description Ready for the whole window, their player alive, and not cast in it
+             */
+            held: components["schemas"]["BurnCooldown"][];
+            /**
+             * Length Ms
+             * @description How long the adds lived; null where the window isn't measured so, or `unfinished` says why
+             */
+            length_ms: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Occurrence
+             * @description Which of this window's occurrences in the pull, from 1
+             */
+            occurrence: number;
+            /** Ref */
+            ref: string;
+            /**
+             * Stakes
+             * @description `critical`: missing it wipes the raid. `optimal`: using it only eases or shortens the fight
+             * @enum {string}
+             */
+            stakes: "critical" | "optimal";
+            /** Start Ms */
+            start_ms: number;
+            /**
+             * Unfinished
+             * @description Why a window that ends with its adds has no length: still up at the `kill`, or when the pull was decided or over (`pull_end`), or holding only part of a set whose adds went quiet and hit again (`split`)
+             */
+            unfinished: ("kill" | "pull_end" | "split") | null;
+            /**
+             * Used
+             * @description Offensive casts whose effect covered part of it, in time order
+             */
+            used: components["schemas"]["BurnCooldown"][];
         };
         /**
          * BurnWindowUse
@@ -4198,6 +4348,41 @@ export interface components {
             prompt_version: string;
         };
         /**
+         * PullBurnWindows
+         * @description A pull's burn windows: how long their adds lived and which offensive cooldowns were around them.
+         */
+        PullBurnWindows: {
+            /** @description The sentence the page opens with */
+            answer: components["schemas"]["Sentence"];
+            /**
+             * Damage By Target
+             * @description Damage to enemies isn't served by window. `not_stored`: the pull was loaded without it. `not_shown`: the pull has it, and no page reads it yet
+             * @enum {string}
+             */
+            damage_by_target: "not_stored" | "not_shown";
+            /** Detail */
+            detail: components["schemas"]["Sentence"][];
+            /** Has Encounter File */
+            has_encounter_file: boolean;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "wipe" | "kill";
+            /** Pull Key */
+            pull_key: string;
+            /**
+             * Windows
+             * @description In time order
+             */
+            windows: components["schemas"]["BurnWindowAnswer"][];
+            /**
+             * Windows Known
+             * @description The encounter file names burn windows
+             */
+            windows_known: boolean;
+        };
+        /**
          * PullCauseBrief
          * @description What the pull's story says ended it, as short as a list shows it.
          */
@@ -4755,6 +4940,52 @@ export interface components {
             ref: string;
         };
         /**
+         * PullTanks
+         * @description Who held the bosses, and what that meant for the hits that swap tanks.
+         */
+        PullTanks: {
+            /** @description The sentence the page opens with */
+            answer: components["schemas"]["Sentence"];
+            /**
+             * Bosses
+             * @description Most swings first
+             */
+            bosses: components["schemas"]["TankBoss"][];
+            /** Detail */
+            detail: components["schemas"]["Sentence"][];
+            /** Has Encounter File */
+            has_encounter_file: boolean;
+            /**
+             * Hits
+             * @description In time order
+             */
+            hits: components["schemas"]["TankHitAnswer"][];
+            /** @description The numbers this answer was worked out with */
+            limits: components["schemas"]["TankLimits"];
+            /**
+             * Moments
+             * @description In time order
+             */
+            moments: components["schemas"]["TankMoment"][];
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "wipe" | "kill";
+            /** Pull Key */
+            pull_key: string;
+            /**
+             * Rules
+             * @description Most hits past the limit first
+             */
+            rules: components["schemas"]["TankRuleAnswer"][];
+            /**
+             * Threat Read
+             * @description The log shows a boss swinging at or taunted by a player
+             */
+            threat_read: boolean;
+        };
+        /**
          * PullTimeline
          * @description Digest-level markers for one pull, built from the same uncapped records the digest uses.
          */
@@ -4800,6 +5031,16 @@ export interface components {
             pull_key: string;
             /** Ref */
             ref: string;
+            /**
+             * Tank Holds
+             * @description Who held each boss that swung at a player, in time order per boss; empty without Threat data. Their swings add up to the digest's aggro summary
+             */
+            tank_holds: components["schemas"]["TankHoldMarker"][];
+            /**
+             * Taunts
+             * @description Taunts that landed on those bosses, in time order
+             */
+            taunts: components["schemas"]["TauntMarker"][];
             /** Windows */
             windows: components["schemas"]["WindowMarker"][];
         };
@@ -5465,6 +5706,238 @@ export interface components {
              * @enum {string}
              */
             kind: "mechanic" | "ability" | "window" | "deaths" | "moment";
+        };
+        /**
+         * TankBoss
+         * @description A boss that swung at a player, and who held it. The counts are the digest's aggro summary.
+         */
+        TankBoss: {
+            /**
+             * Holders
+             * @description Most swings first
+             */
+            holders: components["schemas"]["TankHolder"][];
+            /** Npc */
+            npc: string;
+            /** Npc Id */
+            npc_id: number;
+            /** Swings */
+            swings: number;
+        };
+        /** TankDefensiveUp */
+        TankDefensiveUp: {
+            /** Caster */
+            caster: string;
+            /** Name */
+            name: string;
+            /** Ref */
+            ref: string;
+            /** Spell Id */
+            spell_id: number;
+        };
+        /**
+         * TankHitAnswer
+         * @description One application of a swap mechanic to one player.
+         */
+        TankHitAnswer: {
+            /** After Wipe */
+            after_wipe: boolean;
+            /** Mechanic Id */
+            mechanic_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Npc Id
+             * @description A boss they held as it landed; null when they held none
+             */
+            npc_id: number | null;
+            /** Past */
+            past: boolean;
+            /** Player */
+            player: string;
+            /** Player Id */
+            player_id: number;
+            /** Ref */
+            ref: string;
+            /**
+             * Stacks
+             * @description What they had once it landed
+             */
+            stacks: number;
+            /**
+             * T Ms
+             * @description ms from fight start
+             */
+            t_ms: number;
+            /**
+             * Up
+             * @description Their personals, and externals on them, running as it landed
+             */
+            up: components["schemas"]["TankDefensiveUp"][];
+        };
+        /**
+         * TankHoldMarker
+         * @description One stretch in which a player held a boss, from the Threat data: its melee swings and taunts.
+         */
+        TankHoldMarker: {
+            /**
+             * End Ms
+             * @description The next player's first swing or taunt, the player's death, their last one before a quiet gap, or the pull's end
+             */
+            end_ms: number;
+            /** Npc */
+            npc: string;
+            /** Npc Id */
+            npc_id: number;
+            /** Npc Instance */
+            npc_instance: number | null;
+            /** Player */
+            player: string;
+            /** Player Id */
+            player_id: number;
+            /**
+             * Ref
+             * @description The row that began it
+             */
+            ref: string;
+            /**
+             * Start
+             * @description What began it
+             * @enum {string}
+             */
+            start: "melee" | "taunt";
+            /**
+             * Start Ms
+             * @description ms from fight start of the swing or taunt that began it
+             */
+            start_ms: number;
+            /**
+             * Swings
+             * @description The boss's melee swing attempts at them in it
+             */
+            swings: number;
+        };
+        /**
+         * TankHolder
+         * @description One player against one boss over the whole pull.
+         */
+        TankHolder: {
+            /** Player */
+            player: string;
+            /** Player Id */
+            player_id: number;
+            /**
+             * Swings
+             * @description The boss's melee swing attempts at them
+             */
+            swings: number;
+            /**
+             * Taunts
+             * @description Their taunts that landed on it
+             */
+            taunts: number;
+        };
+        /**
+         * TankLimits
+         * @description What a pull's tank view is told by. The API serves these beside the answer.
+         */
+        TankLimits: {
+            /**
+             * Holder Share
+             * @description A stacks rule counts as the tanks' when at least this share of the players it was put on held a boss at that moment, 0 to 1
+             * @default 0.25
+             */
+            holder_share: number;
+            /**
+             * Holders
+             * @description Players who held a boss given a row of defensives before the rest fold
+             * @default 4
+             */
+            holders: number;
+            /**
+             * Moments
+             * @description Hits past the stack limit told step by step before the rest are folded
+             * @default 3
+             */
+            moments: number;
+        };
+        /**
+         * TankMoment
+         * @description A hit past the limit and what the log shows from the player's hit before it.
+         */
+        TankMoment: {
+            answer: components["schemas"]["Sentence"];
+            /** Mechanic Id */
+            mechanic_id: string;
+            /** @description That no other player's taunt landed between the two hits */
+            note: components["schemas"]["Sentence"] | null;
+            /** Player Id */
+            player_id: number;
+            /**
+             * Ref
+             * @description The hit's
+             */
+            ref: string;
+            /**
+             * Steps
+             * @description In time order
+             */
+            steps: components["schemas"]["TankStep"][];
+            /** T Ms */
+            t_ms: number;
+        };
+        /**
+         * TankRuleAnswer
+         * @description A stacks rule that falls on whoever holds a boss. The names route has its fix line.
+         */
+        TankRuleAnswer: {
+            /**
+             * Hits
+             * @description Applications before the wipe was decided
+             */
+            hits: number;
+            /**
+             * Limit
+             * @description The stacks the encounter file allows
+             */
+            limit: number;
+            /** Mechanic Id */
+            mechanic_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Past
+             * @description Those that took the player past the limit
+             */
+            past: number;
+        };
+        /** TankStep */
+        TankStep: {
+            /** Ref */
+            ref: string;
+            /** T Ms */
+            t_ms: number;
+            words: components["schemas"]["Sentence"];
+        };
+        /**
+         * TauntMarker
+         * @description A taunt that landed on a boss.
+         */
+        TauntMarker: {
+            /** Npc */
+            npc: string;
+            /** Npc Id */
+            npc_id: number;
+            /** Npc Instance */
+            npc_instance: number | null;
+            /** Player */
+            player: string;
+            /** Player Id */
+            player_id: number;
+            /** Ref */
+            ref: string;
+            /** T Ms */
+            t_ms: number;
         };
         /**
          * ThroughputLimits
@@ -7201,6 +7674,65 @@ export interface operations {
             };
         };
     };
+    get_burn_windows_v1_reports__code__pulls__fight__burn_windows_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                fight: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullBurnWindows"];
+                };
+            };
+            /** @description Report or pull not ingested, or a report the caller cannot read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path or query parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No WCL points free to check access to the report now (budget_exhausted); see wait_s */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetWaitBody"];
+                };
+            };
+            /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_damage_taken_v1_reports__code__pulls__fight__damage_taken_get: {
         parameters: {
             query?: never;
@@ -7882,6 +8414,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PullStory"];
+                };
+            };
+            /** @description Report or pull not ingested, or a report the caller cannot read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path or query parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No WCL points free to check access to the report now (budget_exhausted); see wait_s */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetWaitBody"];
+                };
+            };
+            /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_tanks_v1_reports__code__pulls__fight__tanks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                fight: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullTanks"];
                 };
             };
             /** @description Report or pull not ingested, or a report the caller cannot read */

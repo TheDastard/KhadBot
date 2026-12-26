@@ -20,6 +20,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
+from khadbot.api.burn_windows import build_burn_windows
 from khadbot.api.damage_taken import build_damage_taken
 from khadbot.api.deps import Caller, Ctx, Directory, readable_ref, readable_report
 from khadbot.api.health_series import health_response
@@ -35,17 +36,20 @@ from khadbot.api.schemas import (
     FindingsList,
     Health,
     NightSummary,
+    PullBurnWindows,
     PullDamageTaken,
     PullDeaths,
     PullHealth,
     PullMechanics,
     PullPositions,
     PullStory,
+    PullTanks,
     PullTimeline,
     ReportDetail,
     ReportList,
 )
 from khadbot.api.story import build_deaths, build_mechanics, build_story
+from khadbot.api.tanks import build_tanks
 from khadbot.api.views import (
     ApiError,
     cached_findings,
@@ -282,6 +286,38 @@ def get_damage_taken(code: str, fight: int, ctx: Ctx) -> PullDamageTaken:
     question. `limits` are the numbers it was worked out with.
     """
     return build_damage_taken(ctx, code, fight)
+
+
+@router.get(
+    "/reports/{code}/pulls/{fight}/burn-windows",
+    response_model=PullBurnWindows,
+    responses=_NOT_FOUND,
+    tags=["pulls"],
+    dependencies=_GATE,
+)
+def get_burn_windows(code: str, fight: int, ctx: Ctx) -> PullBurnWindows:
+    """
+    Each burn window of the pull: how long its adds lived where the encounter file measures that, and the offensive
+    cooldowns active in it, kept back through it and cast before it. It grades none of them: through an optimal window
+    one kept back is a question. A set of adds still up at the end has no length.
+    """
+    return build_burn_windows(ctx, code, fight)
+
+
+@router.get(
+    "/reports/{code}/pulls/{fight}/tanks",
+    response_model=PullTanks,
+    responses=_NOT_FOUND,
+    tags=["pulls"],
+    dependencies=_GATE,
+)
+def get_tanks(code: str, fight: int, ctx: Ctx) -> PullTanks:
+    """
+    Who held each boss, and what that meant for the stacks rules that fall on whoever holds one: each application, the
+    defensives running as it landed, and for one past the limit what happened from the hit before. Players are those
+    who held a boss in the log; no role is read from class or spec. `limits` are the numbers it was worked out with.
+    """
+    return build_tanks(ctx, code, fight)
 
 
 @router.get(

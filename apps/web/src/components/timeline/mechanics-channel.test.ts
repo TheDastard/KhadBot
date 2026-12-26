@@ -76,7 +76,7 @@ function pull(): PullTimelineData {
       { event_ref: `${R}:event:105`, t_ms: 62_000, applied_ms: 61_000, aura_id: 99, aura: "Other", player: "Eve", dispeller: "Ivy", spell_id: 2, spell: "Cleanse" },
     ],
     damage_taken_per_s: [],
-    healing_per_s: [],
+    tank_holds: [], taunts: [], healing_per_s: [],
   };
 }
 

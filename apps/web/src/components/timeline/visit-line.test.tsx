@@ -22,7 +22,7 @@ const data = {
   pull_key: "T:1", ref: `${R}:pull`, duration_ms: 400_000, cutoff_ms: null, phases: [],
   deaths: [{ t_ms: 200_000, name: "Aaa", after_cutoff: false, ref: `${R}:death:1`, personals_ready: [] }],
   mechanics: [cluster(1, 30_000), cluster(2, 90_000)],
-  cooldowns: [], windows: [], burns: [], failures: [], dispels: [], damage_taken_per_s: [], healing_per_s: [],
+  cooldowns: [], windows: [], burns: [], failures: [], dispels: [], damage_taken_per_s: [], tank_holds: [], taunts: [], healing_per_s: [],
 } as unknown as PullTimelineData;
 
 function Section({ openOn = null }: { openOn?: { startMs: number; endMs: number } | null }) {

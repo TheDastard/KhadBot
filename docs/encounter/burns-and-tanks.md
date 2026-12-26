@@ -3,10 +3,10 @@
 The two Throughput views beside [damage taken](damage-taken.md). Both are worked out for each request from a pull's
 records: nothing is stored, and no records version or hash depends on them.
 
-| View | Facts | Words |
-|---|---|---|
-| Burn windows | `analysis/burn_results.py` | `analysis/burn_text.py` |
-| Tanks | `analysis/tank_hits.py` | `analysis/tank_text.py` |
+| View | Facts | Words | Route |
+|---|---|---|---|
+| Burn windows | `analysis/burn_results.py` | `analysis/burn_text.py` | `GET /v1/reports/{code}/pulls/{fight}/burn-windows` |
+| Tanks | `analysis/tank_hits.py` | `analysis/tank_text.py` | `GET /v1/reports/{code}/pulls/{fight}/tanks` |
 
 ## Burn windows
 

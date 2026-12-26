@@ -79,7 +79,7 @@ describe("the view a link opens on", () => {
 it("a response's model is built once", () => {
   const data = {
     duration_ms: 1000, deaths: [], mechanics: [], cooldowns: [], windows: [], burns: [], failures: [], dispels: [],
-    damage_taken_per_s: [], healing_per_s: [], phases: [], cutoff_ms: null,
+    damage_taken_per_s: [], tank_holds: [], taunts: [], healing_per_s: [], phases: [], cutoff_ms: null,
   } as unknown as PullTimelineData;
   expect(timelineModel(data)).toBe(timelineModel(data));
   expect(timelineModel({ ...data })).not.toBe(timelineModel(data));

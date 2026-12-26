@@ -33,8 +33,11 @@ from khadbot.api.schemas import (
     PhaseMarker,
     Place,
     PullTimeline,
+    TankHoldMarker,
+    TauntMarker,
     WindowMarker,
 )
+from khadbot.encounter.analysis.aggro import boss_bands, boss_taunts
 from khadbot.encounter.analysis.cause_limits import DEFAULT_LIMITS
 from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.analysis.dispels import dispels
@@ -285,6 +288,7 @@ def timeline(
             )
     mechanics.sort(key=lambda m: (m.t_ms, m.mechanic_id))
     spans = cast_spans(r.annotated, registries, r.actors)
+    holds, taunts = tank_markers(r)
     cast_roles = caster_roles([(c.spell_id, spans[c.ref].caster_id) for c in r.cooldowns], builds, roles, specs)
     personals = [c for c in r.cooldowns if c.category == "defensive" and spans[c.ref].target == "personal"]
     at_cast = health_at(
@@ -352,6 +356,8 @@ def timeline(
         burns=burn_markers(r.burns, burn_names),
         failures=failure_markers(r, refs, places),
         dispels=[DispelMarker(**d._asdict()) for d in dispels(r.annotated, r.actors, r.abilities)],
+        tank_holds=holds,
+        taunts=taunts,
         damage_taken_per_s=series.damage_taken,
         healing_per_s=series.healing,
     )
@@ -522,6 +528,45 @@ def burn_markers(burns: Sequence[BurnWindowUse], names: dict[str, str]) -> list[
         )
         for b in sorted(burns, key=lambda b: (b.start_ms, b.burn_id, b.occurrence))
     ]
+
+
+def tank_markers(r: PullRecords) -> tuple[list[TankHoldMarker], list[TauntMarker]]:
+    """The timeline's spans of who held each boss, per boss and then in time order, and the taunts that landed."""
+    key = r.pull.pull_key
+    names = {a.actor_id: a.name for a in r.actors}
+    bands = boss_bands(r.annotated, r.actors)
+
+    def name(actor_id: int) -> str:
+        return names.get(actor_id, f"actor-{actor_id}")
+
+    holds = [
+        TankHoldMarker(
+            npc_id=b.npc_id,
+            npc_instance=b.npc_instance,
+            npc=name(b.npc_id),
+            player_id=b.player_id,
+            player=name(b.player_id),
+            start_ms=b.start_ms,
+            end_ms=b.end_ms,
+            start=b.start,
+            swings=b.swings,
+            ref=make_ref(key, "event", b.seq),
+        )
+        for b in sorted(bands, key=lambda b: (b.npc_id, b.npc_instance or 0, b.start_ms, b.seq))
+    ]
+    taunts = [
+        TauntMarker(
+            t_ms=t.t_ms,
+            npc_id=t.npc_id,
+            npc_instance=t.npc_instance,
+            npc=name(t.npc_id),
+            player_id=t.player_id,
+            player=name(t.player_id),
+            ref=make_ref(key, "event", t.seq),
+        )
+        for t in boss_taunts(r.annotated, {b.npc_id for b in bands})
+    ]
+    return holds, taunts
 
 
 def check_window(t_from_ms: int, t_to_ms: int) -> None:

@@ -47,7 +47,7 @@ const data: PullTimelineData = {
   failures: [],
   dispels: [],
   damage_taken_per_s: [],
-  healing_per_s: [],
+  tank_holds: [], taunts: [], healing_per_s: [],
 };
 
 const model = buildTimeline(data);

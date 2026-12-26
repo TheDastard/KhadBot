@@ -38,7 +38,7 @@ const timeline = (cooldowns: Cast[], duration_ms = 100_000): PullTimelineData =>
   failures: [],
   dispels: [],
   damage_taken_per_s: [],
-  healing_per_s: [],
+  tank_holds: [], taunts: [], healing_per_s: [],
 });
 
 /** The refs each of the two channels holds, the raid lane's hidden casts included. */

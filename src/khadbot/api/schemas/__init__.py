@@ -6,7 +6,7 @@ which the frontend's types are generated, so a field change here is a contract c
 ``uv run python scripts/dev/gen_contracts.py``.
 
 Records the encounter pipeline already defines (``PullDigest``, ``PullFindings``, ``PullStory``, ``PullDeaths``,
-``PullMechanics``, ``PullDamageTaken``) are returned as built. Times are fight-relative milliseconds, pulls are addressed
+``PullMechanics``, ``PullDamageTaken``, ``PullBurnWindows``, ``PullTanks``) are returned as built. Times are fight-relative milliseconds, pulls are addressed
 by WCL fight ID, and every ``ref`` is an evidence ref (``ev:<report>:<fight>:...``) that ``GET /v1/evidence/{ref}``
 resolves.
 
@@ -112,6 +112,8 @@ from khadbot.api.schemas.pulls import (
     Place,
     PullEvidence,
     PullTimeline,
+    TankHoldMarker,
+    TauntMarker,
     WindowEvidence,
     WindowMarker,
 )
@@ -143,10 +145,12 @@ from khadbot.api.schemas.reviews import (
     ReviewStatus,
 )
 from khadbot.api.schemas.watch import WatchList, WatchStatus
+from khadbot.encounter.analysis.burn_text import PullBurnWindows
 from khadbot.encounter.analysis.damage_text import PullDamageTaken
 from khadbot.encounter.analysis.death_text import PullDeaths
 from khadbot.encounter.analysis.mechanic_text import PullMechanics
 from khadbot.encounter.analysis.story_text import PullStory, Sentence, StoryChange, StoryPart, StoryStep, StorySubject
+from khadbot.encounter.analysis.tank_text import PullTanks
 
 __all__ = [
     "API_VERSION",
@@ -237,6 +241,7 @@ __all__ = [
     "PullCauseBrief",
     "PullEvidence",
     "PullFirstDeath",
+    "PullBurnWindows",
     "PullDamageTaken",
     "PullDeaths",
     "PullHealth",
@@ -244,6 +249,7 @@ __all__ = [
     "PullPositions",
     "PullStory",
     "PullSummary",
+    "PullTanks",
     "PullTimeline",
     "QuotaExceededBody",
     "RaidEncounter",
@@ -280,4 +286,6 @@ __all__ = [
     "WatchStatus",
     "WindowEvidence",
     "WindowMarker",
+    "TankHoldMarker",
+    "TauntMarker",
 ]

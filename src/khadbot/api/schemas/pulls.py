@@ -265,6 +265,36 @@ class BurnMarker(BaseModel):
     ref: str
 
 
+class TankHoldMarker(BaseModel):
+    """One stretch in which a player held a boss, from the Threat data: its melee swings and taunts."""
+
+    npc_id: int
+    npc_instance: int | None
+    npc: str
+    player_id: int
+    player: str
+    start_ms: int = Field(description="ms from fight start of the swing or taunt that began it")
+    end_ms: int = Field(
+        description="The next player's first swing or taunt, the player's death, their last one before a quiet gap, or "
+        "the pull's end"
+    )
+    start: Literal["melee", "taunt"] = Field(description="What began it")
+    swings: int = Field(description="The boss's melee swing attempts at them in it")
+    ref: str = Field(description="The row that began it")
+
+
+class TauntMarker(BaseModel):
+    """A taunt that landed on a boss."""
+
+    t_ms: int
+    npc_id: int
+    npc_instance: int | None
+    npc: str
+    player_id: int
+    player: str
+    ref: str
+
+
 class PullTimeline(BaseModel):
     """Digest-level markers for one pull, built from the same uncapped records the digest uses."""
 
@@ -282,6 +312,11 @@ class PullTimeline(BaseModel):
         description="Mechanic failures that are not hits, in time order; hit failures are on their cluster"
     )
     dispels: list[DispelMarker] = Field(description="Dispels of auras on friendly actors, in time order")
+    tank_holds: list[TankHoldMarker] = Field(
+        description="Who held each boss that swung at a player, in time order per boss; empty without Threat data. Their "
+        "swings add up to the digest's aggro summary"
+    )
+    taunts: list[TauntMarker] = Field(description="Taunts that landed on those bosses, in time order")
     damage_taken_per_s: list[int] = Field(
         description="Damage players took in each whole second of the pull (index i covers ms [i*1000, (i+1)*1000)), "
         "amount plus absorbed, without the friendly damage the friendly-damage registry lists"

@@ -1194,6 +1194,94 @@
         "title": "BudgetWaitBody",
         "type": "object"
       },
+      "BurnCooldown": {
+        "description": "An offensive cooldown beside one burn window: active in it, kept back through it or cast before it.",
+        "properties": {
+          "before_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cast before the window: how long before it opened; null for the others",
+            "title": "Before Ms"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "player": {
+            "title": "Player",
+            "type": "string"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Id"
+          },
+          "question": {
+            "default": false,
+            "description": "The log can't settle it, so `words` asks",
+            "title": "Question",
+            "type": "boolean"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The cast; null for one kept back",
+            "title": "Ref"
+          },
+          "spell_id": {
+            "title": "Spell Id",
+            "type": "integer"
+          },
+          "t_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was cast, ms from fight start; null for one kept back",
+            "title": "T Ms"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sentence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to say of it; null for one active in the window"
+          }
+        },
+        "required": [
+          "player",
+          "spell_id",
+          "name"
+        ],
+        "title": "BurnCooldown",
+        "type": "object"
+      },
       "BurnEvidence": {
         "description": "A ``burn`` ref: one occurrence of a burn window and the offensive cooldowns used, held and spent before it.",
         "properties": {
@@ -1303,6 +1391,140 @@
           "ref"
         ],
         "title": "BurnMarker",
+        "type": "object"
+      },
+      "BurnWindowAnswer": {
+        "description": "One occurrence of a burn window.",
+        "properties": {
+          "after_wipe": {
+            "description": "It opened once the pull was decided, so no sentence about the pull counts it",
+            "title": "After Wipe",
+            "type": "boolean"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/Sentence",
+            "description": "The sentence its own page opens with"
+          },
+          "burn_id": {
+            "title": "Burn Id",
+            "type": "string"
+          },
+          "cast_before": {
+            "description": "On cooldown, or maybe, as it opened because of a cast before it; raid-wide offensives left out",
+            "items": {
+              "$ref": "#/components/schemas/BurnCooldown"
+            },
+            "title": "Cast Before",
+            "type": "array"
+          },
+          "detail": {
+            "description": "What else that page opens with",
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "title": "Detail",
+            "type": "array"
+          },
+          "end_ms": {
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "ends_with_adds": {
+            "description": "It runs as long as its adds live, so its length is a result",
+            "title": "Ends With Adds",
+            "type": "boolean"
+          },
+          "held": {
+            "description": "Ready for the whole window, their player alive, and not cast in it",
+            "items": {
+              "$ref": "#/components/schemas/BurnCooldown"
+            },
+            "title": "Held",
+            "type": "array"
+          },
+          "length_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long the adds lived; null where the window isn't measured so, or `unfinished` says why",
+            "title": "Length Ms"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "occurrence": {
+            "description": "Which of this window's occurrences in the pull, from 1",
+            "title": "Occurrence",
+            "type": "integer"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "stakes": {
+            "description": "`critical`: missing it wipes the raid. `optimal`: using it only eases or shortens the fight",
+            "enum": [
+              "critical",
+              "optimal"
+            ],
+            "title": "Stakes",
+            "type": "string"
+          },
+          "start_ms": {
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "unfinished": {
+            "anyOf": [
+              {
+                "enum": [
+                  "kill",
+                  "pull_end",
+                  "split"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a window that ends with its adds has no length: still up at the `kill`, or when the pull was decided or over (`pull_end`), or holding only part of a set whose adds went quiet and hit again (`split`)",
+            "title": "Unfinished"
+          },
+          "used": {
+            "description": "Offensive casts whose effect covered part of it, in time order",
+            "items": {
+              "$ref": "#/components/schemas/BurnCooldown"
+            },
+            "title": "Used",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ref",
+          "burn_id",
+          "name",
+          "occurrence",
+          "stakes",
+          "start_ms",
+          "end_ms",
+          "after_wipe",
+          "ends_with_adds",
+          "length_ms",
+          "unfinished",
+          "used",
+          "held",
+          "cast_before",
+          "answer",
+          "detail"
+        ],
+        "title": "BurnWindowAnswer",
         "type": "object"
       },
       "BurnWindowUse": {
@@ -6698,6 +6920,72 @@
         "title": "ProducedBy",
         "type": "object"
       },
+      "PullBurnWindows": {
+        "description": "A pull's burn windows: how long their adds lived and which offensive cooldowns were around them.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/Sentence",
+            "description": "The sentence the page opens with"
+          },
+          "damage_by_target": {
+            "description": "Damage to enemies isn't served by window. `not_stored`: the pull was loaded without it. `not_shown`: the pull has it, and no page reads it yet",
+            "enum": [
+              "not_stored",
+              "not_shown"
+            ],
+            "title": "Damage By Target",
+            "type": "string"
+          },
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "title": "Detail",
+            "type": "array"
+          },
+          "has_encounter_file": {
+            "title": "Has Encounter File",
+            "type": "boolean"
+          },
+          "outcome": {
+            "enum": [
+              "wipe",
+              "kill"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "pull_key": {
+            "title": "Pull Key",
+            "type": "string"
+          },
+          "windows": {
+            "description": "In time order",
+            "items": {
+              "$ref": "#/components/schemas/BurnWindowAnswer"
+            },
+            "title": "Windows",
+            "type": "array"
+          },
+          "windows_known": {
+            "description": "The encounter file names burn windows",
+            "title": "Windows Known",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pull_key",
+          "outcome",
+          "has_encounter_file",
+          "windows_known",
+          "answer",
+          "detail",
+          "windows",
+          "damage_by_target"
+        ],
+        "title": "PullBurnWindows",
+        "type": "object"
+      },
       "PullCauseBrief": {
         "description": "What the pull's story says ended it, as short as a list shows it.",
         "properties": {
@@ -7968,6 +8256,94 @@
         "title": "PullSummary",
         "type": "object"
       },
+      "PullTanks": {
+        "description": "Who held the bosses, and what that meant for the hits that swap tanks.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/Sentence",
+            "description": "The sentence the page opens with"
+          },
+          "bosses": {
+            "description": "Most swings first",
+            "items": {
+              "$ref": "#/components/schemas/TankBoss"
+            },
+            "title": "Bosses",
+            "type": "array"
+          },
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/Sentence"
+            },
+            "title": "Detail",
+            "type": "array"
+          },
+          "has_encounter_file": {
+            "title": "Has Encounter File",
+            "type": "boolean"
+          },
+          "hits": {
+            "description": "In time order",
+            "items": {
+              "$ref": "#/components/schemas/TankHitAnswer"
+            },
+            "title": "Hits",
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/TankLimits",
+            "description": "The numbers this answer was worked out with"
+          },
+          "moments": {
+            "description": "In time order",
+            "items": {
+              "$ref": "#/components/schemas/TankMoment"
+            },
+            "title": "Moments",
+            "type": "array"
+          },
+          "outcome": {
+            "enum": [
+              "wipe",
+              "kill"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "pull_key": {
+            "title": "Pull Key",
+            "type": "string"
+          },
+          "rules": {
+            "description": "Most hits past the limit first",
+            "items": {
+              "$ref": "#/components/schemas/TankRuleAnswer"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "threat_read": {
+            "description": "The log shows a boss swinging at or taunted by a player",
+            "title": "Threat Read",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "pull_key",
+          "outcome",
+          "has_encounter_file",
+          "threat_read",
+          "limits",
+          "answer",
+          "detail",
+          "bosses",
+          "rules",
+          "hits",
+          "moments"
+        ],
+        "title": "PullTanks",
+        "type": "object"
+      },
       "PullTimeline": {
         "description": "Digest-level markers for one pull, built from the same uncapped records the digest uses.",
         "properties": {
@@ -8062,6 +8438,22 @@
             "title": "Ref",
             "type": "string"
           },
+          "tank_holds": {
+            "description": "Who held each boss that swung at a player, in time order per boss; empty without Threat data. Their swings add up to the digest's aggro summary",
+            "items": {
+              "$ref": "#/components/schemas/TankHoldMarker"
+            },
+            "title": "Tank Holds",
+            "type": "array"
+          },
+          "taunts": {
+            "description": "Taunts that landed on those bosses, in time order",
+            "items": {
+              "$ref": "#/components/schemas/TauntMarker"
+            },
+            "title": "Taunts",
+            "type": "array"
+          },
           "windows": {
             "items": {
               "$ref": "#/components/schemas/WindowMarker"
@@ -8083,6 +8475,8 @@
           "burns",
           "failures",
           "dispels",
+          "tank_holds",
+          "taunts",
           "damage_taken_per_s",
           "healing_per_s"
         ],
@@ -9443,6 +9837,441 @@
           "kind"
         ],
         "title": "StorySubject",
+        "type": "object"
+      },
+      "TankBoss": {
+        "description": "A boss that swung at a player, and who held it. The counts are the digest's aggro summary.",
+        "properties": {
+          "holders": {
+            "description": "Most swings first",
+            "items": {
+              "$ref": "#/components/schemas/TankHolder"
+            },
+            "title": "Holders",
+            "type": "array"
+          },
+          "npc": {
+            "title": "Npc",
+            "type": "string"
+          },
+          "npc_id": {
+            "title": "Npc Id",
+            "type": "integer"
+          },
+          "swings": {
+            "title": "Swings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "npc_id",
+          "npc",
+          "swings",
+          "holders"
+        ],
+        "title": "TankBoss",
+        "type": "object"
+      },
+      "TankDefensiveUp": {
+        "properties": {
+          "caster": {
+            "title": "Caster",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "spell_id": {
+            "title": "Spell Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ref",
+          "spell_id",
+          "name",
+          "caster"
+        ],
+        "title": "TankDefensiveUp",
+        "type": "object"
+      },
+      "TankHitAnswer": {
+        "description": "One application of a swap mechanic to one player.",
+        "properties": {
+          "after_wipe": {
+            "title": "After Wipe",
+            "type": "boolean"
+          },
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "npc_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A boss they held as it landed; null when they held none",
+            "title": "Npc Id"
+          },
+          "past": {
+            "title": "Past",
+            "type": "boolean"
+          },
+          "player": {
+            "title": "Player",
+            "type": "string"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "stacks": {
+            "description": "What they had once it landed",
+            "title": "Stacks",
+            "type": "integer"
+          },
+          "t_ms": {
+            "description": "ms from fight start",
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "up": {
+            "description": "Their personals, and externals on them, running as it landed",
+            "items": {
+              "$ref": "#/components/schemas/TankDefensiveUp"
+            },
+            "title": "Up",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ref",
+          "mechanic_id",
+          "name",
+          "t_ms",
+          "player",
+          "player_id",
+          "stacks",
+          "past",
+          "after_wipe",
+          "npc_id",
+          "up"
+        ],
+        "title": "TankHitAnswer",
+        "type": "object"
+      },
+      "TankHoldMarker": {
+        "description": "One stretch in which a player held a boss, from the Threat data: its melee swings and taunts.",
+        "properties": {
+          "end_ms": {
+            "description": "The next player's first swing or taunt, the player's death, their last one before a quiet gap, or the pull's end",
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "npc": {
+            "title": "Npc",
+            "type": "string"
+          },
+          "npc_id": {
+            "title": "Npc Id",
+            "type": "integer"
+          },
+          "npc_instance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npc Instance"
+          },
+          "player": {
+            "title": "Player",
+            "type": "string"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "ref": {
+            "description": "The row that began it",
+            "title": "Ref",
+            "type": "string"
+          },
+          "start": {
+            "description": "What began it",
+            "enum": [
+              "melee",
+              "taunt"
+            ],
+            "title": "Start",
+            "type": "string"
+          },
+          "start_ms": {
+            "description": "ms from fight start of the swing or taunt that began it",
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "swings": {
+            "description": "The boss's melee swing attempts at them in it",
+            "title": "Swings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "npc_id",
+          "npc_instance",
+          "npc",
+          "player_id",
+          "player",
+          "start_ms",
+          "end_ms",
+          "start",
+          "swings",
+          "ref"
+        ],
+        "title": "TankHoldMarker",
+        "type": "object"
+      },
+      "TankHolder": {
+        "description": "One player against one boss over the whole pull.",
+        "properties": {
+          "player": {
+            "title": "Player",
+            "type": "string"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "swings": {
+            "description": "The boss's melee swing attempts at them",
+            "title": "Swings",
+            "type": "integer"
+          },
+          "taunts": {
+            "description": "Their taunts that landed on it",
+            "title": "Taunts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "player",
+          "player_id",
+          "swings",
+          "taunts"
+        ],
+        "title": "TankHolder",
+        "type": "object"
+      },
+      "TankLimits": {
+        "description": "What a pull's tank view is told by. The API serves these beside the answer.",
+        "properties": {
+          "holder_share": {
+            "default": 0.25,
+            "description": "A stacks rule counts as the tanks' when at least this share of the players it was put on held a boss at that moment, 0 to 1",
+            "title": "Holder Share",
+            "type": "number"
+          },
+          "holders": {
+            "default": 4,
+            "description": "Players who held a boss given a row of defensives before the rest fold",
+            "title": "Holders",
+            "type": "integer"
+          },
+          "moments": {
+            "default": 3,
+            "description": "Hits past the stack limit told step by step before the rest are folded",
+            "title": "Moments",
+            "type": "integer"
+          }
+        },
+        "title": "TankLimits",
+        "type": "object"
+      },
+      "TankMoment": {
+        "description": "A hit past the limit and what the log shows from the player's hit before it.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/Sentence"
+          },
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sentence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That no other player's taunt landed between the two hits"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "ref": {
+            "description": "The hit's",
+            "title": "Ref",
+            "type": "string"
+          },
+          "steps": {
+            "description": "In time order",
+            "items": {
+              "$ref": "#/components/schemas/TankStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "t_ms": {
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ref",
+          "mechanic_id",
+          "t_ms",
+          "player_id",
+          "answer",
+          "steps",
+          "note"
+        ],
+        "title": "TankMoment",
+        "type": "object"
+      },
+      "TankRuleAnswer": {
+        "description": "A stacks rule that falls on whoever holds a boss. The names route has its fix line.",
+        "properties": {
+          "hits": {
+            "description": "Applications before the wipe was decided",
+            "title": "Hits",
+            "type": "integer"
+          },
+          "limit": {
+            "description": "The stacks the encounter file allows",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "mechanic_id": {
+            "title": "Mechanic Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "past": {
+            "description": "Those that took the player past the limit",
+            "title": "Past",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mechanic_id",
+          "name",
+          "limit",
+          "hits",
+          "past"
+        ],
+        "title": "TankRuleAnswer",
+        "type": "object"
+      },
+      "TankStep": {
+        "properties": {
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "t_ms": {
+            "title": "T Ms",
+            "type": "integer"
+          },
+          "words": {
+            "$ref": "#/components/schemas/Sentence"
+          }
+        },
+        "required": [
+          "t_ms",
+          "ref",
+          "words"
+        ],
+        "title": "TankStep",
+        "type": "object"
+      },
+      "TauntMarker": {
+        "description": "A taunt that landed on a boss.",
+        "properties": {
+          "npc": {
+            "title": "Npc",
+            "type": "string"
+          },
+          "npc_id": {
+            "title": "Npc Id",
+            "type": "integer"
+          },
+          "npc_instance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npc Instance"
+          },
+          "player": {
+            "title": "Player",
+            "type": "string"
+          },
+          "player_id": {
+            "title": "Player Id",
+            "type": "integer"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "t_ms": {
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t_ms",
+          "npc_id",
+          "npc_instance",
+          "npc",
+          "player_id",
+          "player",
+          "ref"
+        ],
+        "title": "TauntMarker",
         "type": "object"
       },
       "ThroughputLimits": {
@@ -11885,6 +12714,88 @@
         ]
       }
     },
+    "/v1/reports/{code}/pulls/{fight}/burn-windows": {
+      "get": {
+        "description": "Each burn window of the pull: how long its adds lived where the encounter file measures that, and the offensive\ncooldowns active in it, kept back through it and cast before it. It grades none of them: through an optimal window\none kept back is a question. A set of adds still up at the end has no length.",
+        "operationId": "get_burn_windows_v1_reports__code__pulls__fight__burn_windows_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fight",
+            "required": true,
+            "schema": {
+              "title": "Fight",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullBurnWindows"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Report or pull not ingested, or a report the caller cannot read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path or query parameter (bad_request)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetWaitBody"
+                }
+              }
+            },
+            "description": "No WCL points free to check access to the report now (budget_exhausted); see wait_s"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"
+          }
+        },
+        "summary": "Get Burn Windows",
+        "tags": [
+          "pulls"
+        ]
+      }
+    },
     "/v1/reports/{code}/pulls/{fight}/damage-taken": {
       "get": {
         "description": "Whether the raid's defensive cooldowns met the moments that needed them: each known damage window with what was up,\nwhat came after it and what was ready; the big hits no known window covers; and what each cast met. It says what\nthe log shows and grades no cast: one between windows is a fact, and a cooldown that may have been back is a\nquestion. `limits` are the numbers it was worked out with.",
@@ -13014,6 +13925,88 @@
           }
         },
         "summary": "Get Story",
+        "tags": [
+          "pulls"
+        ]
+      }
+    },
+    "/v1/reports/{code}/pulls/{fight}/tanks": {
+      "get": {
+        "description": "Who held each boss, and what that meant for the stacks rules that fall on whoever holds one: each application, the\ndefensives running as it landed, and for one past the limit what happened from the hit before. Players are those\nwho held a boss in the log; no role is read from class or spec. `limits` are the numbers it was worked out with.",
+        "operationId": "get_tanks_v1_reports__code__pulls__fight__tanks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fight",
+            "required": true,
+            "schema": {
+              "title": "Fight",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullTanks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Report or pull not ingested, or a report the caller cannot read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path or query parameter (bad_request)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetWaitBody"
+                }
+              }
+            },
+            "description": "No WCL points free to check access to the report now (budget_exhausted); see wait_s"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"
+          }
+        },
+        "summary": "Get Tanks",
         "tags": [
           "pulls"
         ]

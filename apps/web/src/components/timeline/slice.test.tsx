@@ -33,7 +33,7 @@ const data: PullTimelineData = {
   pull_key: "T:1", ref: `${R}:pull`, duration_ms: 100_000, cutoff_ms: null, phases: [], deaths: [], mechanics: [],
   cooldowns: [cast(20_000, 1, { caster_role: "healer" }), ...[0, 1, 2, 3, 4, 5].map((i) => cast(60_000 + i, 10 + i))],
   windows: [{ t_ms: 40_000, end_ms: 45_000, window_id: "w", name: "Pulse", occurrence: 1, covered: false, defensive_cooldowns_active: [], defensive_cooldowns_late: [], ready_unused: [], spent_before: [], ref: `${R}:win:w:1` }],
-  burns: [], failures: [], dispels: [], damage_taken_per_s: [1, 2, 3], healing_per_s: [1, 1, 1],
+  burns: [], failures: [], dispels: [], damage_taken_per_s: [1, 2, 3], tank_holds: [], taunts: [], healing_per_s: [1, 1, 1],
 };
 const ROWS: TimelineSliceProps["rows"] = ["taken-vs-healing", "damage-windows", "healer-cooldowns", "raid-defensives"];
 

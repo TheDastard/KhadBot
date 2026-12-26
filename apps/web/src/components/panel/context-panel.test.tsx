@@ -38,7 +38,7 @@ const timeline = {
   windows: [],
   burns: [],
   damage_taken_per_s: [],
-  healing_per_s: [],
+  tank_holds: [], taunts: [], healing_per_s: [],
 };
 vi.mock("@/lib/queries", async (original) => ({
   ...(await original<typeof import("@/lib/queries")>()),
