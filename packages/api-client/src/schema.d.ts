@@ -5039,6 +5039,11 @@ export interface components {
          */
         PullScene: {
             /**
+             * Aims
+             * @description Which way each frontal pointed, for those that finished and whose direction is known, in log order. One that isn't here went off in a direction the log doesn't settle
+             */
+            aims: components["schemas"]["SceneAim"][];
+            /**
              * Bursts
              * @description Enemy spells that hit most of the living raid at once, in log order. Damage over time is one burst
              */
@@ -5063,6 +5068,11 @@ export interface components {
              * @description Debuffs that ended and left something behind, by player, then time
              */
             drops: components["schemas"]["SceneDrop"][];
+            /**
+             * Enemy Control
+             * @description Crowd control the raid put on enemies, in the order applied
+             */
+            enemy_control: components["schemas"]["SceneEnemyControl"][];
             /**
              * Gaps
              * @description Sections with rows missing; an empty section not listed here had none
@@ -5534,6 +5544,14 @@ export interface components {
             spell_id: number;
         };
         /**
+         * ReplayAimMark
+         * @description A frontal aimed at the player who has a debuff, one of the mechanic's ``ability_ids``.
+         */
+        ReplayAimMark: {
+            /** Marked By */
+            marked_by: number;
+        };
+        /**
          * ReplayCone
          * @description A frontal's cone: its full angle and how far it reaches.
          */
@@ -5695,6 +5713,11 @@ export interface components {
          * @description One frontal, with who belongs in it (None when the mechanic's failure rule doesn't say).
          */
         ReplayViewFrontal: {
+            /**
+             * Aim
+             * @description What tells its direction; null when nothing is known to
+             */
+            aim: ("facing" | "cast_target" | "melee_target") | components["schemas"]["ReplayAimMark"] | null;
             cone: components["schemas"]["ReplayCone"] | null;
             /**
              * Meant For
@@ -5705,6 +5728,11 @@ export interface components {
             mechanic_id: string;
             /** Name */
             name: string;
+            /**
+             * Turns
+             * @description `locks`: its direction is fixed when the cast starts. `follows`: it turns with its target until the finish. Null when not known, and `aims` then treats it as one that follows
+             */
+            turns: ("locks" | "follows") | null;
         };
         /**
          * ReplayViewSoak
@@ -5944,6 +5972,64 @@ export interface components {
             value: number | null;
         };
         /**
+         * SceneAim
+         * @description Which way one frontal pointed when it went off, from when that holds, and how it is known.
+         */
+        SceneAim: {
+            /**
+             * Ability Id
+             * @description The key of its facts in `mechanics.frontals`
+             */
+            ability_id: number;
+            /**
+             * Cast Ref
+             * @description The `event_ref` of its row in `casts`; null for a frontal the log gives no cast time, which has none
+             */
+            cast_ref: string | null;
+            caster: components["schemas"]["Unit"];
+            /**
+             * End Ms
+             * @description The finish, ms from fight start
+             */
+            end_ms: number;
+            /**
+             * Event Ref
+             * @description Evidence ref of the cast's finish
+             */
+            event_ref: string;
+            /**
+             * Known By
+             * @description What the direction rests on. `facing`: the caster's logged facing. `cast_target`: the player the finish names. `melee_target`: the player the caster was meleeing, which the log never says it aimed at. `marked_player`: the player with the debuff that marks its target
+             * @enum {string}
+             */
+            known_by: "facing" | "cast_target" | "melee_target" | "marked_player";
+            /**
+             * Player Id
+             * @description Actor ID of the player it was aimed at; null for `facing`
+             */
+            player_id: number | null;
+            /**
+             * Preview From Ms
+             * @description From here to `end_ms` the log already says it is aimed at `player_id`, wherever they go, and not yet where it will point: a line to them is a preview, not the recorded aim. Null when only the finish tells, and for a frontal that locks
+             */
+            preview_from_ms: number | null;
+            /**
+             * Settled From Ms
+             * @description `settled_heading` holds from here on, never before. The finish, but for a frontal that locks: then the start of its cast (or the mark, when that came later), and for `facing` the first facing logged since the start that is the one it went off in
+             */
+            settled_from_ms: number;
+            /**
+             * Settled Heading
+             * @description The direction it went off in, in radians from 0 up to 2 pi in the positions' frame: it points along (cos, sin) in (x, y)
+             */
+            settled_heading: number;
+            /**
+             * Start Ms
+             * @description When the cast began, ms from fight start: its start, the mark for a `marked_player` one without a cast time, else the finish
+             */
+            start_ms: number;
+        };
+        /**
          * SceneBurst
          * @description One hit on most of the raid.
          */
@@ -6170,6 +6256,39 @@ export interface components {
             t_ms: number;
         };
         /**
+         * SceneEnemyControl
+         * @description One crowd-control aura on an enemy, for as long as it held. Its fields read as `SceneControl`'s.
+         */
+        SceneEnemyControl: {
+            /**
+             * Ability Id
+             * @description The aura
+             */
+            ability_id: number;
+            /**
+             * By
+             * @description The player who put it on first, a pet's or totem's owner for one of theirs; null if unknown
+             */
+            by: number | null;
+            /**
+             * Effect
+             * @description Null when no spell list says what the aura does
+             */
+            effect: ("stun" | "incapacitate" | "knockback" | "grip" | "root" | "slow") | null;
+            /**
+             * End Ms
+             * @description ms from fight start: when the aura left, or the enemy died; null when it was still on at the pull's end
+             */
+            end_ms: number | null;
+            /**
+             * Start Ms
+             * @description ms from fight start
+             */
+            start_ms: number;
+            /** @description Who was held */
+            unit: components["schemas"]["Unit"];
+        };
+        /**
          * SceneGap
          * @description A section whose rows the stored pull lacks. An empty section without a gap means there were none.
          */
@@ -6190,7 +6309,7 @@ export interface components {
              * @description The section's field name
              * @enum {string}
              */
-            section: "casts" | "grips" | "dispels" | "utility" | "control" | "soaks" | "merges" | "vulnerable" | "kicks" | "drops" | "holds" | "shields" | "lethal" | "stack_bursts" | "bursts";
+            section: "casts" | "aims" | "grips" | "dispels" | "utility" | "control" | "enemy_control" | "soaks" | "merges" | "vulnerable" | "kicks" | "drops" | "holds" | "shields" | "lethal" | "stack_bursts" | "bursts";
         };
         /**
          * SceneGrip

@@ -89,19 +89,6 @@ of 35 casts, Blighted Sever 8 of 12, Soul Sever 18 of 19, Desperate Thrash 11 of
 21, Mutilate 265 of 270. Nearly every exception has a hit within 5 yd of the caster. The angles and the caster's
 position hold; the direction was what was wrong.
 
-### Which to draw as a filled cone
-
-| Frontal | Direction |
-|---|---|
-| Mutilate (70°, 30 yd) | facing, or the line to the cast's target |
-| Ravage (60°, 30 yd) | facing, or the line to the cast's target |
-| Shadow Breath (45°, 15 yd) | the line to the marked player |
-| Sever (60°, 35 yd) | the line to the melee target |
-| Venom Roar (60°, 60 yd) | the line to the melee target |
-| Desperate Thrash (90°, 28 yd) | the line to the melee target, only where the swings before and after agree |
-
-Blighted Sever and Soul Sever have a stated angle and range but no direction that places the hits well enough.
-
 ### The logged facing against the player hit
 
 The angle between the caster's facing at the finish and the player hit, over casts that hit exactly one player, in the
@@ -128,6 +115,68 @@ Shadow Breath 28%.
   holds 96% of hits ([above](#other-directions)), so draw it from that and not from facing. Heroic
   Soul Sever stays unexplained: in 37 of its 59 casts the finish facing points within 1° of no player's place at the
   start.
+
+### Which way they point
+
+Figures are from 480 stored pulls; what the columns mean is in [replay-aims.md](replay-aims.md).
+
+| Frontal | Casts that tell | Others hit: inside from the start, from the finish | Inside and not hit: start, finish | `turns` |
+|---|---|---|---|---|
+| Ravage | 77 | none hit | 225, 0 | follows |
+| Mutilate | 219 | 41 and 2,112 of 2,158 | 54, 2 | follows |
+| Sever | 12 | 0 and 5 of 6 | 43, 0 | follows |
+| Venom Roar | 15 | 0 and 5 of 5 | 13, 0 | follows |
+| Desperate Thrash | 14 | 0 and 6 of 6 | 28, 0 | follows |
+| Shadow Breath | 26 | 7 and 34 of 36 | 9, 2 | follows |
+| Corrosive Spit, as a 20° cone | 218 | 2 and 21 of 26 | 934, 92 | follows |
+| Blighted Sever | 4 | 0 and 2 of 2 | 22, 0 | null |
+
+- **No difficulty differs.** Every one with a telling cast points the same way, though some have few alone (Sever: 1
+  Normal, 6 Heroic, 5 Mythic). Heroic Desperate Thrash is in the recorded fixtures only.
+- **Ravage and Mutilate turn until the last moment.** Where the target moved 8° or more in the last 0.6 s (87
+  casts), the final facing fits their place in the last 0.1 s best.
+- **A caster that stops turning says nothing about its cone.** In all 12 recorded Desperate Thrashes with facings during
+  the cast, the add turns to its target within 32 ms of the start and then never moves, while the hits follow the target.
+  Facing alone would call it, and Sever, a frontal that locks.
+
+### Aims checked against who was hit
+
+| Frontal | `aim` | Casts aimed | Hits inside its cone | On players it wasn't aimed at |
+|---|---|---|---|---|
+| Ravage (60°) | `facing` | 286 of 286 | 310 of 319 | |
+| Mutilate (70°) | `facing` | 286 of 286 | 2,824 of 2,878 | |
+| Sever (60°) | `melee_target` | 270 of 286 | 302 of 308 | 32 of 38 |
+| Venom Roar (60°) | `cast_target` | 64 of 65 | 79 of 84 | 15 of 20 |
+| Desperate Thrash (90°) | `melee_target` | 82 of 91 | 94 of 97 | 13 of 16 |
+| Shadow Breath (45°) | its mark | 31 of 32 | 68 of 72 | 43 of 47 |
+| Corrosive Spit (a line) | its mark | 426 of 445 | 461 of 471 in 20° | 56 of 66 |
+
+The mark and the cast's target of a Corrosive Spit are the same player in all 445 casts; only the mark says so from the
+start.
+
+Requiring the melee swings before and after a cast to agree would keep 84 Severs instead of 270, no better aimed (97% of
+hits inside either way).
+
+### Frontals without an aim
+
+- **Water Jet** is aimed at the tank its debuff marks, but the mark comes with the finish and the jet turns with them
+  for the 6 s after it: of 33 hits on others once the tank had moved 20° or more, 32 lie within 6 yd of the line to
+  where the tank stood at that hit and 6 of the line at the finish. One settled heading would be wrong.
+- **Shell Spin**'s stuns lie in every direction from the caster, whoever the cast names.
+- **Blighted Sever and Soul Sever**: the first has 11 of 20 hits on other players inside its cone; the second's caster
+  never melees and its facing misses ([above](#other-directions)).
+
+### Facing before the finish
+
+The line to the caster's melee target, in degrees from the final facing (median and 90th percentile):
+
+| | At the start | Halfway | 0.5 s before the finish | Casts with a melee target |
+|---|---|---|---|---|
+| Ravage, half its cone 30° | 9 and 31 | 1 and 14 | 0 and 5 | 82 of 286 |
+| Mutilate, half its cone 35° | 83 and 118 | 37 and 84 | 1 and 23 | 73 of 286 |
+
+Nothing in the log tells the two apart, so a rule for both would be wrong for Mutilate until the last moment. The last
+facing logged before the finish is worse: 60 and 149 for Ravage, 106 and 164 for Mutilate.
 
 ## Soaks and merges
 

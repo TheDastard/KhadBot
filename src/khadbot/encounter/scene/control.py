@@ -1,23 +1,36 @@
 """
 encounter/scene/control.py
 
-Crowd control on players who were turned against the raid. The game lets a player put crowd control on another only
+Crowd control, in two sections.
+
+``control`` is on players who were turned against the raid. The game lets a player put crowd control on another only
 while that one is hostile, so a crowd-control aura that one of the raid put on another of the pull's players marks
 such a moment, on any boss. The auras are the utility cooldowns with a crowd-control role and the replay list's
-``control`` entries. An application that ended in the millisecond it landed held nobody and is left out.
+``control`` entries.
+
+``enemy_control`` is on enemies, from a table beside the events that only the replay reads (``store.replay_auras``), so
+its rows have no evidence ref and a pull stored without the table reports a gap.
+
+An application that ended in the millisecond it landed held nobody and is left out of both.
 """
 
 from __future__ import annotations
 
+from typing import NamedTuple
+
 import polars as pl
 from pydantic import BaseModel, Field
 
+from khadbot.encounter.analysis.units import first_instance
 from khadbot.encounter.annotate import type_is
 from khadbot.encounter.config_files import ReplayControlEffect
 from khadbot.encounter.models import Ref, make_ref
-from khadbot.encounter.scene.models import SceneGap, SceneSource
+from khadbot.encounter.scene.casts import UnitKey
+from khadbot.encounter.scene.models import SceneGap, SceneSource, Unit
 
-CONTROL_VERSION = 1  # part of the scene's ETag: raise it when the same rows give another answer
+# Part of the scene's ETag: raise one when the same rows give another answer in its section.
+CONTROL_VERSION = 1
+ENEMY_CONTROL_VERSION = 1
 
 # The utility roles that hold an enemy; the others help an ally.
 _CONTROL_ROLES: frozenset[str] = frozenset({"stun", "incapacitate", "knockback", "grip", "root", "slow"})
@@ -34,6 +47,22 @@ class SceneControl(BaseModel):
     effect: ReplayControlEffect
     start_ms: int = Field(description="ms from fight start")
     end_ms: int = Field(description="ms from fight start: when the aura left, or the pull's end")
+
+
+class SceneEnemyControl(BaseModel):
+    """One crowd-control aura on an enemy, for as long as it held. Its fields read as `SceneControl`'s."""
+
+    unit: Unit = Field(description="Who was held")
+    ability_id: int = Field(description="The aura")
+    by: int | None = Field(
+        description="The player who put it on first, a pet's or totem's owner for one of theirs; null if unknown"
+    )
+    effect: ReplayControlEffect | None = Field(description="Null when no spell list says what the aura does")
+    start_ms: int = Field(description="ms from fight start")
+    end_ms: int | None = Field(
+        description="ms from fight start: when the aura left, or the enemy died; null when it was still on at the "
+        "pull's end"
+    )
 
 
 def _effects(src: SceneSource) -> dict[int, ReplayControlEffect]:
@@ -89,4 +118,94 @@ def build_control(src: SceneSource) -> tuple[list[SceneControl], list[SceneGap]]
     return out, [SceneGap(section="control", reason="truncated", partial=bool(out))] if cut else []
 
 
-__all__ = ["CONTROL_VERSION", "SceneControl", "build_control"]
+# ---------------------------------------------------------------------------
+# On enemies
+# ---------------------------------------------------------------------------
+
+
+def _effects_by_name(src: SceneSource) -> dict[str, ReplayControlEffect]:
+    """What each spell name of the cooldown files does: an aura can have an ID of its own that they don't list."""
+    entries = [e for registry in src.cooldowns for e in registry.cooldowns if e.role in _CONTROL_ROLES]
+    return {e.name: e.role for e in entries}  # type: ignore[misc]
+
+
+_Span = tuple[UnitKey, int]  # the unit and the aura
+
+
+class _Held(NamedTuple):
+    start: int
+    by: int | None
+    instance: int | None  # the unit's, as the row gave it
+    givers: set[UnitKey]  # whose auras are still up
+
+
+def build_enemy_control(src: SceneSource) -> tuple[list[SceneEnemyControl], list[SceneGap]]:
+    """
+    The raid's crowd control on enemies in the order applied, and the gap when the pull was stored without it. An aura
+    put on again while it is up, by anyone, is one span: it ends when the last of them is gone.
+    """
+    if src.control_auras is None:
+        return [], [SceneGap(section="enemy_control", reason="not_recorded", partial=False)]
+    by_id, by_name = _effects(src), _effects_by_name(src)
+    rows = (
+        src.control_auras.filter(pl.col("type").is_in(["applydebuff", "removedebuff"]))
+        .sort("t_ms", maintain_order=True)
+        .select("t_ms", "type", "ability_id", "source_id", "source_instance", "target_id", "target_instance")
+        .rows()
+    )
+    held = {(target, first_instance(instance)) for *_, target, instance in rows}
+    dead = src.events.filter(type_is("death") & pl.col("target_id").is_in([actor for actor, _ in held]))
+    deaths = [
+        (t, (target, first_instance(instance)))
+        for t, target, instance in dead.sort("seq").select("t_ms", "target_id", "target_instance").iter_rows()
+    ]
+    found: list[tuple[int, int | None, _Span, _Held]] = []  # start, end, span and how it began
+    open_: dict[_Span, _Held] = {}
+
+    def close(span: _Span, end: int | None) -> None:
+        first = open_.pop(span)
+        if end is None or end > first.start:
+            found.append((first.start, end, span, first))
+
+    def bury(until: int) -> None:
+        while deaths and deaths[0][0] < until:
+            t, unit = deaths.pop(0)
+            for span in [s for s in open_ if s[0] == unit]:
+                close(span, t)
+
+    for t, kind, aura, source, source_instance, target, instance in rows:
+        bury(t)
+        if not src.is_npc(target):
+            continue  # a player turned against the raid is in ``control``
+        span, giver = ((target, first_instance(instance)), aura), (source, first_instance(source_instance))
+        if kind == "applydebuff":
+            open_.setdefault(span, _Held(t, src.player_behind(source), instance, set())).givers.add(giver)
+        elif span in open_:
+            open_[span].givers.discard(giver)
+            if not open_[span].givers:
+                close(span, t)
+    bury(src.pull.duration_ms + 1)
+    for span in list(open_):
+        close(span, None)
+    out = [
+        SceneEnemyControl(
+            unit=src.unit(actor, first.instance),
+            ability_id=aura,
+            by=first.by,
+            effect=by_id.get(aura) or by_name.get(src.abilities.get(aura, "")),
+            start_ms=start,
+            end_ms=end,
+        )
+        for start, end, ((actor, _), aura), first in sorted(found, key=lambda f: (f[0], f[2]))
+    ]
+    return out, []
+
+
+__all__ = [
+    "CONTROL_VERSION",
+    "ENEMY_CONTROL_VERSION",
+    "SceneControl",
+    "SceneEnemyControl",
+    "build_control",
+    "build_enemy_control",
+]

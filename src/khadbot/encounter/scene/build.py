@@ -27,9 +27,17 @@ from collections.abc import Iterator
 from pydantic import BaseModel, Field
 
 from khadbot.encounter.config_files import ReplayView
+from khadbot.encounter.scene.aims import AIMS_VERSION, SceneAim, build_aims
 from khadbot.encounter.scene.bursts import BURSTS_VERSION, SceneBurst, build_bursts
 from khadbot.encounter.scene.casts import CASTS_VERSION, SceneCast, build_casts
-from khadbot.encounter.scene.control import CONTROL_VERSION, SceneControl, build_control
+from khadbot.encounter.scene.control import (
+    CONTROL_VERSION,
+    ENEMY_CONTROL_VERSION,
+    SceneControl,
+    SceneEnemyControl,
+    build_control,
+    build_enemy_control,
+)
 from khadbot.encounter.scene.dispels import DISPELS_VERSION, SceneDispel, build_dispels
 from khadbot.encounter.scene.drops import DROPS_VERSION, SceneDrop, build_drops
 from khadbot.encounter.scene.grips import GRIPS_VERSION, SceneGrip, build_grips
@@ -47,10 +55,12 @@ from khadbot.encounter.scene.vulnerable import VULNERABLE_VERSION, SceneVulnerab
 
 _VERSIONS = {
     "casts": CASTS_VERSION,
+    "aims": AIMS_VERSION,
     "grips": GRIPS_VERSION,
     "dispels": DISPELS_VERSION,
     "utility": UTILITY_VERSION,
     "control": CONTROL_VERSION,
+    "enemy_control": ENEMY_CONTROL_VERSION,
     "soaks": SOAKS_VERSION,
     "merges": MERGES_VERSION,
     "vulnerable": VULNERABLE_VERSION,
@@ -77,12 +87,19 @@ class PullScene(BaseModel):
         description="Enemy casts with a cast time, in log order. Only of abilities the encounter file listed when the "
         "pull was loaded"
     )
+    aims: list[SceneAim] = Field(
+        description="Which way each frontal pointed, for those that finished and whose direction is known, in log order. "
+        "One that isn't here went off in a direction the log doesn't settle"
+    )
     grips: list[SceneGrip] = Field(description="Casts that move a unit, in log order")
     dispels: list[SceneDispel] = Field(description="Dispels of auras on the pull's players, in log order")
     utility: list[SceneUtility] = Field(
         description="Raid and ally utility casts worth announcing, in log order; grips are in `grips`"
     )
     control: list[SceneControl] = Field(description="Crowd control on players turned against the raid, in log order")
+    enemy_control: list[SceneEnemyControl] = Field(
+        description="Crowd control the raid put on enemies, in the order applied"
+    )
     soaks: list[SceneSoak] = Field(description="Each occurrence of a mechanic players soak, in log order")
     merges: list[SceneMergeSet] = Field(
         description="Each wave of a debuff two players clear by meeting with counts that add up to a set total"
@@ -137,10 +154,12 @@ def _unplaced(src: SceneSource, sections: list[BaseModel]) -> list[UnplacedUnit]
 
 def build_scene(src: SceneSource) -> PullScene:
     cast_rows, cast_gaps = build_casts(src)
+    aim_rows, aim_gaps = build_aims(src, cast_rows)
     grip_rows, grip_gaps = build_grips(src)
     dispel_rows, dispel_gaps = build_dispels(src)
     utility_rows, utility_gaps = build_utility(src)
     control_rows, control_gaps = build_control(src)
+    held_rows, held_gaps = build_enemy_control(src)
     soak_rows, soak_gaps = build_soaks(src)
     merge_rows, merge_gaps = build_merges(src)
     vulnerable_rows, vulnerable_gaps = build_vulnerable(src)
@@ -152,20 +171,27 @@ def build_scene(src: SceneSource) -> PullScene:
     stack_rows, stack_gaps = build_stack_bursts(src)
     view, view_gaps = build_mechanics(src)
     burst_rows, burst_gaps = build_bursts(src)
-    gaps = [*cast_gaps, *grip_gaps, *dispel_gaps, *utility_gaps, *control_gaps, *soak_gaps, *merge_gaps]
+    gaps = [*cast_gaps, *aim_gaps, *grip_gaps, *dispel_gaps, *utility_gaps, *control_gaps, *held_gaps]
+    gaps += [*soak_gaps, *merge_gaps]
     gaps += [*vulnerable_gaps, *kick_gaps, *drop_gaps, *hold_gaps, *shield_gaps, *lethal_gaps, *stack_gaps]
     gaps += [*view_gaps, *burst_gaps]
     return PullScene(
         pull_key=src.pull.pull_key,
         unplaced_units=_unplaced(
-            src, [*cast_rows, *grip_rows, *utility_rows, *kick_rows, *hold_rows, *shield_rows, *burst_rows]
+            src,
+            [
+                *(*cast_rows, *aim_rows, *grip_rows, *utility_rows, *held_rows),
+                *(*kick_rows, *hold_rows, *shield_rows, *burst_rows),
+            ],
         ),
         gaps=gaps,
         casts=cast_rows,
+        aims=aim_rows,
         grips=grip_rows,
         dispels=dispel_rows,
         utility=utility_rows,
         control=control_rows,
+        enemy_control=held_rows,
         soaks=soak_rows,
         merges=merge_rows,
         vulnerable=vulnerable_rows,

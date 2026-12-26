@@ -21,3 +21,5 @@ season's spells is in that season's file ([Midnight Season 2](midnight-season-2.
   holds them all. It nearly always exists, whichever way the cone pointed.
 - **Direction is a question of its own.** The caster's logged facing is not always the cone's direction: on some spells
   most hits lie outside a cone turned to it, some behind the caster. A stale sample is not why.
+
+Which direction the replay draws a frontal in is in [replay-aims.md](replay-aims.md).

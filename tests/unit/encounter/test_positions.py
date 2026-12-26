@@ -145,6 +145,17 @@ def test_facing_is_unknown_where_the_log_disagrees_not_the_one_before():
     assert FACINGS.at(10, 1, 3_000, max_age_ms=None) is not None
 
 
+def test_since_when_a_facing_has_not_changed():
+    rows = [(1_000, -200), (1_250, -300), (1_500, -200), (1_750, -200), (2_000, -200), (2_250, None)]
+    held = FacingIndex(pl.DataFrame([(t, 10, 1, f) for t, f in rows], schema=FACING_SCHEMA, orient="row"))
+    assert held.unchanged_since(10, None, 2_100, since_ms=0) == 1_500  # not the first time it faced there
+    assert held.unchanged_since(10, 1, 2_100, since_ms=1_600) == 1_750  # never before the moment asked from
+    assert held.unchanged_since(10, 1, 1_300, since_ms=0) == 1_250
+    assert held.unchanged_since(10, 1, 2_100, since_ms=2_050) is None  # nothing logged since
+    assert held.unchanged_since(10, 1, 2_250, since_ms=0) is None
+    assert held.unchanged_since(11, 1, 2_100, since_ms=0) is None
+
+
 def test_facing_units_are_apart_and_a_missing_instance_is_the_first():
     assert FACINGS.at(10, None, 2_000, max_age_ms=None) == FACINGS.at(10, 1, 2_000, max_age_ms=None)
     assert FACINGS.at(10, 2, 2_000, max_age_ms=None).t_ms == 1_500

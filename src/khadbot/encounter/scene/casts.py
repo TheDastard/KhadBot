@@ -90,10 +90,10 @@ class SceneCast(BaseModel):
 # Rows
 # ---------------------------------------------------------------------------
 
-_Key = tuple[int, int]  # (actor ID, instance), a missing instance read as 1
+UnitKey = tuple[int, int]  # (actor ID, instance), a missing instance read as 1
 
 
-class _Row(NamedTuple):
+class CastRow(NamedTuple):
     seq: int
     t: int
     kind: str
@@ -120,15 +120,15 @@ class _Hit(NamedTuple):
 class _Start:
     """A cast's start with what ended it: the rows after it, up to the same unit's next start."""
 
-    caster: _Key
-    row: _Row
+    caster: UnitKey
+    row: CastRow
     next_ms: int | None  # the unit's next start
-    finish: _Row | None
+    finish: CastRow | None
     kick: _Interrupt | None
     death_ms: int | None
 
 
-def _enemy_casts(src: SceneSource) -> dict[_Key, list[_Row]]:
+def enemy_casts(src: SceneSource) -> dict[UnitKey, list[CastRow]]:
     """Each NPC unit's ``begincast`` and ``cast`` rows, in log order."""
     rows = (
         src.events.filter(
@@ -141,17 +141,17 @@ def _enemy_casts(src: SceneSource) -> dict[_Key, list[_Row]]:
         .sort("seq")
         .select("source_id", "seq", "t_ms", "type", "source_instance", "ability_id", "target_id", "target_instance")
     )
-    out: dict[_Key, list[_Row]] = defaultdict(list)
+    out: dict[UnitKey, list[CastRow]] = defaultdict(list)
     for actor, *rest in rows.iter_rows():
         if src.is_npc(actor):
-            row = _Row(*rest)
+            row = CastRow(*rest)
             out[(actor, first_instance(row.instance))].append(row)
     return out
 
 
-def _interrupts(src: SceneSource) -> dict[_Key, list[_Interrupt]]:
+def _interrupts(src: SceneSource) -> dict[UnitKey, list[_Interrupt]]:
     rows = src.events.filter(type_is("interrupt") & pl.col("target_id").is_not_null()).sort("seq")
-    out: dict[_Key, list[_Interrupt]] = defaultdict(list)
+    out: dict[UnitKey, list[_Interrupt]] = defaultdict(list)
     for actor, instance, *rest in rows.select(
         "target_id", "target_instance", "t_ms", "source_id", "ability_id", "extra_ability_id"
     ).iter_rows():
@@ -159,15 +159,15 @@ def _interrupts(src: SceneSource) -> dict[_Key, list[_Interrupt]]:
     return out
 
 
-def _deaths(src: SceneSource) -> dict[_Key, list[int]]:
+def _deaths(src: SceneSource) -> dict[UnitKey, list[int]]:
     rows = src.events.filter(type_is("death") & pl.col("target_id").is_not_null()).sort("seq")
-    out: dict[_Key, list[int]] = defaultdict(list)
+    out: dict[UnitKey, list[int]] = defaultdict(list)
     for actor, instance, t in rows.select("target_id", "target_instance", "t_ms").iter_rows():
         out[(actor, first_instance(instance))].append(t)
     return out
 
 
-def _hits(src: SceneSource, casters: set[_Key], spells: set[int]) -> dict[_Key, list[_Hit]]:
+def _hits(src: SceneSource, casters: set[UnitKey], spells: set[int]) -> dict[UnitKey, list[_Hit]]:
     """The hits of ``spells`` each of ``casters`` landed on the pull's players, in time order."""
     rows = src.events.filter(
         is_hit()
@@ -175,7 +175,7 @@ def _hits(src: SceneSource, casters: set[_Key], spells: set[int]) -> dict[_Key, 
         & pl.col("target_id").is_in(src.pull.friendly_player_ids)
         & pl.col("ability_id").is_in(list(spells))  # most of a boss's hits are of no spell it finishes casting
     ).sort("t_ms", "seq")
-    out: dict[_Key, list[_Hit]] = defaultdict(list)
+    out: dict[UnitKey, list[_Hit]] = defaultdict(list)
     for actor, instance, *rest in rows.select(
         "source_id", "source_instance", "t_ms", "ability_id", "target_id"
     ).iter_rows():
@@ -189,7 +189,9 @@ def _hits(src: SceneSource, casters: set[_Key], spells: set[int]) -> dict[_Key, 
 
 
 def _starts(
-    casts: Mapping[_Key, list[_Row]], interrupts: Mapping[_Key, list[_Interrupt]], deaths: Mapping[_Key, list[int]]
+    casts: Mapping[UnitKey, list[CastRow]],
+    interrupts: Mapping[UnitKey, list[_Interrupt]],
+    deaths: Mapping[UnitKey, list[int]],
 ) -> list[_Start]:
     """Every start with the finish, interrupt and death that follow it before the unit's next start."""
     out: list[_Start] = []
@@ -254,15 +256,15 @@ def _ending(s: _Start, usual: int | None, pull_ms: int) -> tuple[Ended, int | No
 # ---------------------------------------------------------------------------
 
 
-def _target(src: SceneSource, s: _Start, finish: _Row, rows: Sequence[_Row]) -> Unit | None:
+def finish_target(src: SceneSource, caster: UnitKey, finish: CastRow, rows: Sequence[CastRow]) -> Unit | None:
     """
     The finishing row's target, a player or another NPC. When it has none, the one player named by the caster's other
-    ``cast`` rows of the spell beside the finish; None when they name several.
+    ``cast`` rows of the spell beside the finish; None when they name several. ``rows`` are the caster's ``enemy_casts``.
     """
     actor = finish.target
     if actor is not None and src.is_player(actor):
         return Unit(actor_id=actor, instance=None)
-    if actor is not None and src.is_npc(actor) and (actor, first_instance(finish.target_instance)) != s.caster:
+    if actor is not None and src.is_npc(actor) and (actor, first_instance(finish.target_instance)) != caster:
         return src.unit(actor, finish.target_instance)
     beside = {
         r.target
@@ -276,7 +278,7 @@ def _target(src: SceneSource, s: _Start, finish: _Row, rows: Sequence[_Row]) -> 
     return Unit(actor_id=beside.pop(), instance=None) if len(beside) == 1 else None
 
 
-def _players_hit(src: SceneSource, finish: _Row, hits: Sequence[_Hit]) -> list[int]:
+def _players_hit(src: SceneSource, finish: CastRow, hits: Sequence[_Hit]) -> list[int]:
     lo = bisect_left(hits, finish.t - HIT_BEFORE_MS, key=lambda h: h.t)
     hi = bisect_right(hits, finish.t + HIT_AFTER_MS, key=lambda h: h.t)
     return sorted({h.player for h in hits[lo:hi] if src.same_spell(h.ability, finish.ability)})
@@ -289,7 +291,7 @@ def _players_hit(src: SceneSource, finish: _Row, hits: Sequence[_Hit]) -> list[i
 
 def build_casts(src: SceneSource) -> tuple[list[SceneCast], list[SceneGap]]:
     """The pull's enemy casts in log order, and the gap when their rows or the interrupts' were cut short."""
-    casts = _enemy_casts(src)
+    casts = src.shared(enemy_casts)
     starts = _starts(casts, _interrupts(src), _deaths(src))
     usual = _usual_lengths(starts)
     finished = {s.row.ability for s in starts if s.finish is not None}
@@ -314,7 +316,7 @@ def build_casts(src: SceneSource) -> tuple[list[SceneCast], list[SceneGap]]:
                 end_ms=end_ms,
                 ended=ended,
                 length_ms=length,
-                target=_target(src, s, finish, casts[s.caster]) if finish is not None else None,
+                target=finish_target(src, s.caster, finish, casts[s.caster]) if finish is not None else None,
                 hit=_players_hit(src, finish, hits.get(s.caster, [])) if finish is not None else [],
                 kick=CastKick(t_ms=s.kick.t, player_id=src.player_behind(s.kick.by), ability_id=s.kick.spell)
                 if s.kick is not None and ended in ("finished", "kicked")
@@ -325,4 +327,14 @@ def build_casts(src: SceneSource) -> tuple[list[SceneCast], list[SceneGap]]:
     return out, [SceneGap(section="casts", reason="truncated", partial=bool(out))] if cut else []
 
 
-__all__ = ["CASTS_VERSION", "CastKick", "Ended", "SceneCast", "build_casts"]
+__all__ = [
+    "CASTS_VERSION",
+    "CastKick",
+    "CastRow",
+    "Ended",
+    "SceneCast",
+    "UnitKey",
+    "build_casts",
+    "enemy_casts",
+    "finish_target",
+]

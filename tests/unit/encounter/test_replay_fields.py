@@ -174,6 +174,13 @@ def test_frontal_without_a_cone_is_still_a_frontal(view_of):
     assert view.frontals[900701].cone is None
 
 
+@pytest.mark.parametrize("aim", ["facing", "cast_target", "melee_target", {"marked_by": 900701}, None])
+def test_frontal_says_what_aims_it(view_of, aim):
+    frontal = {"ability_id": 900702} | ({"aim": aim} if aim else {})
+    served = view_of(_file(_mechanic(replay={"frontal": frontal}))).frontals[900702]
+    assert served.model_dump()["aim"] == aim
+
+
 def test_view_is_empty_without_a_file_or_entries_and_is_built_once(view_of, tmp_path):
     data = _file(_mechanic(**_debuff(lasts_s=6)))
     first = view_of(data)
@@ -245,6 +252,9 @@ KILLS_AT_5 = {"stacks": 5, "outcome": "kills", "source": "s"}
         ({"debuff": []}, "Extra inputs"),
         ({"debuffs": [{"ability_id": 900999}]}, "not in its 'ability_ids'.*900999"),
         ({"frontal": {"ability_id": 900999}}, "not in its 'ability_ids'.*900999"),
+        ({"frontal": {"ability_id": 900701, "aim": {"marked_by": 900999}}}, "not in its 'ability_ids'.*900999"),
+        ({"frontal": {"ability_id": 900701, "aim": "tank"}}, "frontal.aim"),
+        ({"frontal": {"ability_id": 900701, "aim": {"marked": 900701}}}, "frontal.aim"),
         ({"debuffs": [{"ability_id": 900701}, {"ability_id": 900701}]}, "duplicate 'ability_id'"),
         ({"enemy_buffs": [{"ability_id": 900999}]}, "enemy_buffs.0.kind"),
         ({"enemy_buffs": [{"ability_id": 900999, "kind": "buff"}]}, "shield"),
@@ -435,7 +445,12 @@ def _with_replay(seconds: int) -> str:
                 }
             ],
             "soak": {"ability_id": ability, "shared": True, "max_players": 20 + seconds},
-            "frontal": {"ability_id": ability, "cone": {"angle_deg": 90, "range_yd": seconds, "source": MARKER}},
+            "frontal": {
+                "ability_id": ability,
+                "aim": {"marked_by": ability},
+                "turns": "follows",
+                "cone": {"angle_deg": 90, "range_yd": seconds, "source": MARKER},
+            },
             "enemy_buffs": [{"ability_id": ability + 1000 + seconds, "kind": "shield", "label": f"{MARKER} buff"}],
         }
     return yaml.safe_dump(data, sort_keys=False)

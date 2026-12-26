@@ -1063,13 +1063,30 @@ class ReplaySoak(_Strict):
     max_players: int | None = Field(None, ge=1)
 
 
+class ReplayAimMark(_Strict):
+    """A frontal aimed at the player who has a debuff, one of the mechanic's ``ability_ids``."""
+
+    marked_by: int
+
+
+# What a frontal is aimed by: the way its caster faces, the player its finish names, the player its caster was meleeing,
+# or (``ReplayAimMark``) the player a debuff marks.
+ReplayAim = Literal["facing", "cast_target", "melee_target"] | ReplayAimMark
+
+# Whether a frontal's direction is fixed when its cast starts, or turns with its target until the finish.
+ReplayTurns = Literal["locks", "follows"]
+
+
 class ReplayFrontal(_Strict):
     """
-    A frontal the replay aims along the caster's facing: ``ability_id`` is the cast, one of the mechanic's
-    ``ability_ids``. ``cone`` is its sourced shape; without one only the aim line is drawn.
+    A frontal: ``ability_id`` is the cast, one of the mechanic's ``ability_ids``, and ``aim`` what tells its direction.
+    Without an ``aim`` the replay gives it none. ``turns`` is measured, None while unknown. ``cone`` is its sourced
+    shape; without one only the aim line is drawn.
     """
 
     ability_id: int
+    aim: ReplayAim | None = None
+    turns: ReplayTurns | None = None
     cone: ReplayCone | None = None
 
 
@@ -1143,6 +1160,11 @@ class ReplayViewFrontal(_Strict):
 
     mechanic_id: str
     name: str
+    aim: ReplayAim | None = Field(description="What tells its direction; null when nothing is known to")
+    turns: ReplayTurns | None = Field(
+        description="`locks`: its direction is fixed when the cast starts. `follows`: it turns with its target until the "
+        "finish. Null when not known, and `aims` then treats it as one that follows"
+    )
     cone: ReplayCone | None
     meant_for: ReplayFrontalTarget | None = Field(description="Who belongs in it; null when no failure rule says")
 
@@ -1237,6 +1259,8 @@ def _replay_view(enc: EncounterFile) -> ReplayView:
             frontals[frontal.ability_id] = ReplayViewFrontal(
                 mechanic_id=mech.id,
                 name=mech.name,
+                aim=frontal.aim,
+                turns=frontal.turns,
                 cone=frontal.cone,
                 meant_for=_FRONTAL_RULES.get(rule.rule) if rule is not None else None,
             )
@@ -1298,6 +1322,8 @@ class Mechanic(_Entry):
         named = [d.ability_id for d in self.replay.debuffs]
         named += [d.merge.tick_id for d in self.replay.debuffs if d.merge and d.merge.tick_id is not None]
         named += [part.ability_id for part in (frontal, soak) if part is not None]
+        if frontal is not None and isinstance(frontal.aim, ReplayAimMark):
+            named.append(frontal.aim.marked_by)
         unknown = sorted(set(named) - set(self.ability_ids))
         if unknown:
             raise ValueError(f"mechanic '{self.id}': 'replay' names ability IDs not in its 'ability_ids': {unknown}")

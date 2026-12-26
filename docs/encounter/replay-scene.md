@@ -117,6 +117,9 @@ auras are the utility cooldowns whose role is `stun`, `incapacitate`, `knockback
 `control` entries. It ends at the aura's removal, or the pull's end; one removed in the millisecond it landed is left
 out. In the stored pulls these are 951 events.
 
+That is `control`. What the raid puts on enemies is `enemy_control`, from a request of its own
+([replay-auras.md](replay-auras.md#what-the-replay-shows)).
+
 ## Soaks
 
 A mechanic is here when it has a `replay.soak` or a `soak_count_lt` rule ([replay-fields.md](replay-fields.md)). One row
@@ -249,7 +252,8 @@ no enemy gained a buff, the rows for one stored without a manifest. The other 34
 `mechanics` is the encounter file's replay view for the pull's difficulty, as `load_replay_view` builds it
 ([replay fields](replay-fields.md)): debuffs, soaks, frontals and enemy buffs. A field added to the view is served with no
 change to the scene. It is empty when no file covers the difficulty. A block's `soak`, `merge` and `worsens` aren't in the
-view: the sections above serve what they find.
+view: the sections above serve what they find. `aims` serves which way each frontal pointed
+([replay-aims.md](replay-aims.md)); an aim's `cast_ref` can be null, with no row in `casts`.
 
 ## Bursts
 

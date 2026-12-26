@@ -62,10 +62,12 @@ class SceneGap(BaseModel):
 
     section: Literal[
         "casts",
+        "aims",
         "grips",
         "dispels",
         "utility",
         "control",
+        "enemy_control",
         "soaks",
         "merges",
         "vulnerable",
@@ -116,6 +118,10 @@ class SceneSource:
     kick_rules: Mapping[int, frozenset[str] | None]  # must-kick ability ID to its rule's phases; None: every phase
     phases: tuple[PhaseSpan, ...]  # only worked out when a must-kick rule is limited to phases
     fetched: frozenset[str]  # keys of the fetch specs the pull's manifest names; empty without a manifest
+    # The tables beside the events, each None when the pull was stored without it: not recorded, as opposed to empty.
+    facing: pl.DataFrame | None  # ``store.FACING_SCHEMA``
+    control_auras: pl.DataFrame | None  # ``store.REPLAY_AURA_SCHEMA``: crowd control on enemies
+    movement_auras: pl.DataFrame | None  # the same schema: movement buffs on players and pets
     _shared: dict[Callable[..., Any], Any] = field(default_factory=dict, init=False, repr=False, compare=False)
 
     @classmethod
@@ -133,6 +139,9 @@ class SceneSource:
         *,
         replay: ReplayView | None = None,
         fetched: Collection[str] = (),
+        facing: pl.DataFrame | None = None,
+        control_auras: pl.DataFrame | None = None,
+        movement_auras: pl.DataFrame | None = None,
     ) -> SceneSource:
         """
         ``enc`` is the pull's encounter file for its difficulty; ``positions`` is empty when none were stored.
@@ -170,6 +179,9 @@ class SceneSource:
             kick_rules=kick_rules,
             phases=tuple(phases),
             fetched=frozenset(fetched),
+            facing=facing,
+            control_auras=control_auras,
+            movement_auras=movement_auras,
         )
 
     def shared(self, build: Callable[[SceneSource], _Built]) -> _Built:

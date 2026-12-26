@@ -11,7 +11,7 @@ import polars as pl
 from khadbot.encounter.config_files import EncounterFile, ReplayView
 from khadbot.encounter.models import Actor, Pull
 from khadbot.encounter.scene import PullScene, SceneSource, build_scene
-from khadbot.encounter.store import EVENT_SCHEMA, POSITION_SCHEMA
+from khadbot.encounter.store import EVENT_SCHEMA, POSITION_SCHEMA, REPLAY_AURA_SCHEMA
 
 PULL_MS = 60_000
 ALICE, BOB, PET, BOSS, ADD, ENVIRONMENT = 1, 2, 3, 10, 11, -1
@@ -105,7 +105,27 @@ def hit(t: int, player: int, ability: int = BOLT_DAMAGE, caster: int = BOSS, ins
     return _row(t, "DamageTaken", "damage", caster, player, ability, amount=1, source_instance=instance)
 
 
-def scene(
+def swing(t: int, target: int, caster: int = BOSS, instance: int | None = None) -> dict:
+    """An NPC's melee swing, as the Threat data carries it."""
+    return _row(t, "Threat", "cast", caster, target, 1, source_instance=instance)
+
+
+def taunt(t: int, by: int, target: int = BOSS, instance: int | None = None) -> dict:
+    return _row(t, "Threat", "applydebuff", by, target, KICK, target_instance=instance)
+
+
+def debuff(
+    t: int, player: int, ability: int, kind: str = "applydebuff", by: int = BOSS, instance: int | None = None
+) -> dict:
+    return _row(t, "Debuffs", kind, by, player, ability, source_instance=instance)
+
+
+def aura_table(*rows: tuple) -> pl.DataFrame:
+    """A replay aura table of ``(t_ms, type, ability, source, source instance, target, target instance)`` rows."""
+    return pl.DataFrame(list(rows), schema=REPLAY_AURA_SCHEMA, orient="row")
+
+
+def scene_source(
     *rows: dict,
     positions: list[tuple] | None = None,
     enc: EncounterFile | None = None,
@@ -113,18 +133,24 @@ def scene(
     replay: ReplayView | None = None,
     fetched: list[str] | None = None,
     pull: Pull = PULL,
-) -> PullScene:
-    """The scene of ``rows``, numbered in time order; BOSS and ADD have a position unless ``positions`` says else."""
+    **tables: pl.DataFrame | None,
+) -> SceneSource:
+    """A pull of ``rows``, numbered in time order; BOSS and ADD have a position unless ``positions`` says else.
+    ``tables`` are ``SceneSource``'s tables beside the events, not recorded unless given."""
     blank = dict.fromkeys(EVENT_SCHEMA)
     events = pl.DataFrame(
         [{**blank, "seq": i, **r} for i, r in enumerate(sorted(rows, key=lambda r: r["t_ms"]))], schema=EVENT_SCHEMA
     )
     placed = [(0, BOSS, None, 0, 0, 7), (0, ADD, 1, 0, 0, 7)] if positions is None else positions
     table = pl.DataFrame([dict(zip(POSITION_SCHEMA, p, strict=True)) for p in placed], schema=POSITION_SCHEMA)
-    src = SceneSource.of(
-        pull, events, table, ACTORS, ABILITIES, enc, truncated or [], replay=replay, fetched=fetched or []
+    return SceneSource.of(
+        pull, events, table, ACTORS, ABILITIES, enc, truncated or [], replay=replay, fetched=fetched or [], **tables
     )
-    return build_scene(src)
+
+
+def scene(*rows: dict, **kwargs) -> PullScene:
+    """The scene of ``scene_source``."""
+    return build_scene(scene_source(*rows, **kwargs))
 
 
 def mechanic(id: str, ability_ids: list[int], kind: str = "unavoidable", **more) -> dict:

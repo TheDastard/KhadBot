@@ -1,7 +1,7 @@
 # Replay auras
 
 Two event requests that only the replay reads: crowd-control debuffs on enemies and movement buffs on players. Their
-rows never enter the events frame, so no hash, record, digest or analyst tool sees them (ENC-94). Nothing serves them.
+rows never enter the events frame, so no hash, record, digest or analyst tool sees them (ENC-94).
 
 ## Requests
 
@@ -69,3 +69,13 @@ has one. It does not normalize, so stored events, hashes and reviews stay as the
 
 No table (`None`) means the pull was not asked for that kind: not recorded. A table with no rows means it was asked and
 nothing happened.
+
+## What the replay shows
+
+Both are in the scene ([replay-scene.md](replay-scene.md)). The rows have no place in the events frame, so nothing from
+them has an evidence ref.
+
+- **`enemy_control`** is one span per enemy unit and aura, from its first row until nobody's is left on it: two players
+  with the same aura on one add are one span, by the first. The unit's death ends it; one still on at the end has no
+  `end_ms`. `effect` comes from the cooldown files and the replay's list, by ID and then by name. A pull without the
+  table reports `not_recorded`.

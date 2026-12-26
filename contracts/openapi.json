@@ -8305,6 +8305,14 @@
       "PullScene": {
         "description": "What the replay draws beside the pull's positions. Times are ms from fight start; units match the positions'.",
         "properties": {
+          "aims": {
+            "description": "Which way each frontal pointed, for those that finished and whose direction is known, in log order. One that isn't here went off in a direction the log doesn't settle",
+            "items": {
+              "$ref": "#/components/schemas/SceneAim"
+            },
+            "title": "Aims",
+            "type": "array"
+          },
           "bursts": {
             "description": "Enemy spells that hit most of the living raid at once, in log order. Damage over time is one burst",
             "items": {
@@ -8343,6 +8351,14 @@
               "$ref": "#/components/schemas/SceneDrop"
             },
             "title": "Drops",
+            "type": "array"
+          },
+          "enemy_control": {
+            "description": "Crowd control the raid put on enemies, in the order applied",
+            "items": {
+              "$ref": "#/components/schemas/SceneEnemyControl"
+            },
+            "title": "Enemy Control",
             "type": "array"
           },
           "gaps": {
@@ -8455,10 +8471,12 @@
           "unplaced_units",
           "gaps",
           "casts",
+          "aims",
           "grips",
           "dispels",
           "utility",
           "control",
+          "enemy_control",
           "soaks",
           "merges",
           "vulnerable",
@@ -9326,6 +9344,21 @@
         "title": "ReadyRaidCooldown",
         "type": "object"
       },
+      "ReplayAimMark": {
+        "additionalProperties": false,
+        "description": "A frontal aimed at the player who has a debuff, one of the mechanic's ``ability_ids``.",
+        "properties": {
+          "marked_by": {
+            "title": "Marked By",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "marked_by"
+        ],
+        "title": "ReplayAimMark",
+        "type": "object"
+      },
       "ReplayCone": {
         "additionalProperties": false,
         "description": "A frontal's cone: its full angle and how far it reaches.",
@@ -9684,6 +9717,26 @@
         "additionalProperties": false,
         "description": "One frontal, with who belongs in it (None when the mechanic's failure rule doesn't say).",
         "properties": {
+          "aim": {
+            "anyOf": [
+              {
+                "enum": [
+                  "facing",
+                  "cast_target",
+                  "melee_target"
+                ],
+                "type": "string"
+              },
+              {
+                "$ref": "#/components/schemas/ReplayAimMark"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What tells its direction; null when nothing is known to",
+            "title": "Aim"
+          },
           "cone": {
             "anyOf": [
               {
@@ -9717,11 +9770,29 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "turns": {
+            "anyOf": [
+              {
+                "enum": [
+                  "locks",
+                  "follows"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`locks`: its direction is fixed when the cast starts. `follows`: it turns with its target until the finish. Null when not known, and `aims` then treats it as one that follows",
+            "title": "Turns"
           }
         },
         "required": [
           "mechanic_id",
           "name",
+          "aim",
+          "turns",
           "cone",
           "meant_for"
         ],
@@ -10273,6 +10344,106 @@
         "title": "RuleLimit",
         "type": "object"
       },
+      "SceneAim": {
+        "description": "Which way one frontal pointed when it went off, from when that holds, and how it is known.",
+        "properties": {
+          "ability_id": {
+            "description": "The key of its facts in `mechanics.frontals`",
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "cast_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `event_ref` of its row in `casts`; null for a frontal the log gives no cast time, which has none",
+            "title": "Cast Ref"
+          },
+          "caster": {
+            "$ref": "#/components/schemas/Unit"
+          },
+          "end_ms": {
+            "description": "The finish, ms from fight start",
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the cast's finish",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "known_by": {
+            "description": "What the direction rests on. `facing`: the caster's logged facing. `cast_target`: the player the finish names. `melee_target`: the player the caster was meleeing, which the log never says it aimed at. `marked_player`: the player with the debuff that marks its target",
+            "enum": [
+              "facing",
+              "cast_target",
+              "melee_target",
+              "marked_player"
+            ],
+            "title": "Known By",
+            "type": "string"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Actor ID of the player it was aimed at; null for `facing`",
+            "title": "Player Id"
+          },
+          "preview_from_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From here to `end_ms` the log already says it is aimed at `player_id`, wherever they go, and not yet where it will point: a line to them is a preview, not the recorded aim. Null when only the finish tells, and for a frontal that locks",
+            "title": "Preview From Ms"
+          },
+          "settled_from_ms": {
+            "description": "`settled_heading` holds from here on, never before. The finish, but for a frontal that locks: then the start of its cast (or the mark, when that came later), and for `facing` the first facing logged since the start that is the one it went off in",
+            "title": "Settled From Ms",
+            "type": "integer"
+          },
+          "settled_heading": {
+            "description": "The direction it went off in, in radians from 0 up to 2 pi in the positions' frame: it points along (cos, sin) in (x, y)",
+            "title": "Settled Heading",
+            "type": "number"
+          },
+          "start_ms": {
+            "description": "When the cast began, ms from fight start: its start, the mark for a `marked_player` one without a cast time, else the finish",
+            "title": "Start Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "cast_ref",
+          "caster",
+          "ability_id",
+          "known_by",
+          "player_id",
+          "start_ms",
+          "preview_from_ms",
+          "settled_from_ms",
+          "end_ms",
+          "settled_heading"
+        ],
+        "title": "SceneAim",
+        "type": "object"
+      },
       "SceneBurst": {
         "description": "One hit on most of the raid.",
         "properties": {
@@ -10674,6 +10845,79 @@
         "title": "SceneDrop",
         "type": "object"
       },
+      "SceneEnemyControl": {
+        "description": "One crowd-control aura on an enemy, for as long as it held. Its fields read as `SceneControl`'s.",
+        "properties": {
+          "ability_id": {
+            "description": "The aura",
+            "title": "Ability Id",
+            "type": "integer"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The player who put it on first, a pet's or totem's owner for one of theirs; null if unknown",
+            "title": "By"
+          },
+          "effect": {
+            "anyOf": [
+              {
+                "enum": [
+                  "stun",
+                  "incapacitate",
+                  "knockback",
+                  "grip",
+                  "root",
+                  "slow"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no spell list says what the aura does",
+            "title": "Effect"
+          },
+          "end_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ms from fight start: when the aura left, or the enemy died; null when it was still on at the pull's end",
+            "title": "End Ms"
+          },
+          "start_ms": {
+            "description": "ms from fight start",
+            "title": "Start Ms",
+            "type": "integer"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/Unit",
+            "description": "Who was held"
+          }
+        },
+        "required": [
+          "unit",
+          "ability_id",
+          "by",
+          "effect",
+          "start_ms",
+          "end_ms"
+        ],
+        "title": "SceneEnemyControl",
+        "type": "object"
+      },
       "SceneGap": {
         "description": "A section whose rows the stored pull lacks. An empty section without a gap means there were none.",
         "properties": {
@@ -10695,10 +10939,12 @@
             "description": "The section's field name",
             "enum": [
               "casts",
+              "aims",
               "grips",
               "dispels",
               "utility",
               "control",
+              "enemy_control",
               "soaks",
               "merges",
               "vulnerable",

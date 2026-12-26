@@ -265,8 +265,8 @@ therefore first known at the finish, and a cast shown as it happens has no direc
 ### Does the facing give a frontal's aim?
 
 On some spells only. A frontal's cone turned to the caster's facing at the finish holds nearly every recorded hit on
-some, and under a third on others; on a few the facing logged at the finish is an old one. So check it against who was
-hit before drawing from it. A season's figures are in its own file
+some, and under a third on others; on a few the facing logged at the finish is an old one. So each frontal's `aim` is
+measured before it is written ([replay-aims.md](../encounter/replay-aims.md)). A season's figures are in its own file
 ([Midnight Season 2](../encounter/midnight-season-2.md#the-logged-facing-against-the-player-hit)).
 
 ### Arena backgrounds

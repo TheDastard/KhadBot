@@ -173,6 +173,19 @@ class FacingIndex:
             return None
         return Facing(t_ms=times[i], heading=world_heading(facing), age_ms=age)
 
+    def unchanged_since(self, actor_id: int, instance: int | None, t_ms: int, *, since_ms: int) -> int | None:
+        """
+        The first sample from ``since_ms`` on after which every sample up to ``t_ms`` has the facing ``at`` gives for
+        ``t_ms``. None when no sample lies between the two, or the latest is a moment whose rows disagree.
+        """
+        times, facings = self._units.get((actor_id, 1 if instance is None else instance), ([], []))
+        i = last = bisect_right(times, t_ms) - 1
+        if i < 0 or times[i] < since_ms or facings[i] is None:
+            return None
+        while i > 0 and times[i - 1] >= since_ms and facings[i - 1] == facings[last]:
+            i -= 1
+        return times[i]
+
 
 __all__ = [
     "UNITS_PER_YARD",

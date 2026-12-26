@@ -32,6 +32,13 @@ from khadbot.encounter.config_files import (
 )
 from khadbot.encounter.models import FetchManifest, ManifestEntry
 from khadbot.encounter.scene import build
+from khadbot.encounter.store import (
+    EVENT_SCHEMA,
+    FACING_SCHEMA,
+    POSITION_SCHEMA,
+    REPLAY_AURA_KINDS,
+    REPLAY_AURA_SCHEMA,
+)
 
 LONGEST_RECORDED = (MULTI_GROUP_REPORT, 15)  # Heroic Ula'tek, 618 s
 EVERY_ENDING = ("trMgApZCVYkv3jdq", 11)
@@ -63,7 +70,9 @@ def etag_of(client, code: str = "SYNTH01", fight: int = 1) -> str:
 
 def test_synth_casts(synth_dataset):
     body = parsed(synth_dataset.client, "SYNTH01", 1)
-    assert (body.pull_key, body.gaps, body.unplaced_units) == ("SYNTH01:1", [], [])
+    assert (body.pull_key, body.unplaced_units) == ("SYNTH01:1", [])
+    # The recording was made without the replay's own requests.
+    assert [(g.section, g.reason) for g in body.gaps] == [("enemy_control", "not_recorded")]
     bolts = [c for c in body.casts if c.ability_id == 900401]
     # The add's first bolt is kicked, its second lands on the healer.
     assert [(c.start_ms, c.ended, c.end_ms, c.length_ms) for c in bolts] == [
@@ -299,9 +308,13 @@ def _new_boss() -> dict:
         mechanic("marks", [MARK, MARK_TICK], kind="debuff", replay={"debuffs": [mark]}),
         encounter_id=SYNTH_ENCOUNTER_ID,
     )
+    return as_synth_boss(data)
+
+
+def as_synth_boss(data: dict) -> dict:
+    """``data`` as SYNTH01's boss: its difficulty, and the name and zone the file's path is made of."""
     for entry in [*data["phases"], *data["mechanics"]]:
-        entry["difficulties"] = ["mythic"]  # SYNTH01's
-    # The name and zone the file's path is made of.
+        entry["difficulties"] = ["mythic"]
     return {**data, "name": "Synthetic Boss", "zone": {"id": 9000, "name": "Synthetic Citadel"}}
 
 
@@ -342,6 +355,71 @@ def test_soaks_merges_and_vulnerable_hits_come_from_the_encounter_file_alone(tmp
     refs = [orbs.event_ref, orbs.missed[0].event_ref, again.event_ref, marks.merges[0].event_ref]
     for ref in refs:
         assert ds.client.get("/v1/evidence/" + quote(ref, safe="")).status_code == 200
+
+
+CONE_CASTS = CONE_FACED, CONE_NAMED, CONE_MELEE, CONE_MARKED = tuple(range(990_101, 990_105))
+CONE_MARK = 990_105
+
+
+def _boss_of_cones() -> dict:
+    """One frontal for each way to know where one points."""
+    how = {CONE_FACED: "facing", CONE_NAMED: "cast_target", CONE_MELEE: "melee_target"}
+    how |= {CONE_MARKED: {"marked_by": CONE_MARK}}
+    cones = [
+        mechanic(
+            f"cone_{i}", [i, CONE_MARK] if i == CONE_MARKED else [i], replay={"frontal": {"ability_id": i, "aim": a}}
+        )
+        for i, a in how.items()
+    ]
+    return as_synth_boss(boss_file(*cones, encounter_id=SYNTH_ENCOUNTER_ID))
+
+
+def test_each_aim_comes_from_the_encounter_file_alone(tmp_path):
+    ds = build_synth(tmp_path)
+    [pull] = [p for p in ds.store.pulls("SYNTH01") if p.fight_id == 1]
+    player = min(pull.friendly_player_ids)
+    rows = [row for i in CONE_CASTS[:3] for row in (boss_cast(1_000, i, "begincast"), boss_cast(3_000, i))]
+    rows[3]["target_id"] = player
+    rows += [{**hit(500, player, 1), "data_type": "Threat", "type": "cast"}]
+    rows += [aura(1_000, player, CONE_MARK), boss_cast(3_000, CONE_MARKED)]
+    blank = dict.fromkeys(EVENT_SCHEMA)
+    raid = {"source_friendly": False, "target_friendly": True}
+    ordered = sorted(rows, key=lambda r: (r["t_ms"], r["ability_id"]))
+    # One caster each: a unit casts one spell at a time.
+    npcs = [a.actor_id for a in ds.store.actors("SYNTH01") if a.kind in ("npc", "boss") and a.actor_id > 0]
+    for r in ordered:
+        r["source_id"], r["source_instance"] = npcs[0], 1 + max(0, r["ability_id"] - CONE_FACED)
+    swing = next(r for r in ordered if r["data_type"] == "Threat")
+    swing["source_instance"] = 1 + CONE_MELEE - CONE_FACED
+    events = pl.DataFrame([{**blank, "seq": i, **r, **raid} for i, r in enumerate(ordered)], schema=EVENT_SCHEMA)
+    places = [(3_000, npcs[0], n, 0, 0, 7) for n in range(1, 6)] + [(3_000, player, None, 1_000, 0, 7)]
+    positions = pl.DataFrame(places, schema=POSITION_SCHEMA, orient="row")
+    faced = pl.DataFrame([(3_000, npcs[0], 1, -314)], schema=FACING_SCHEMA, orient="row")
+    assert ds.enc_root is not None
+
+    def loaded(facing: pl.DataFrame | None) -> PullScene:
+        ds.store.write_pull(pull, events, "with-the-cones", [], positions, facing=facing)
+        return parsed(ds.client, "SYNTH01", 1)
+
+    assert loaded(faced).aims == []
+    before = ds.enc_root / "none", encfile_hash(load_encounter_view(pull.encounter_id, pull.difficulty, ds.enc_root))
+    assert before[1]
+    install_synth_encounter(ds.enc_root, yaml.safe_dump(_boss_of_cones(), sort_keys=False))
+    body = loaded(faced)
+    assert {a.ability_id: a.known_by for a in body.aims} == {
+        CONE_FACED: "facing",
+        CONE_NAMED: "cast_target",
+        CONE_MELEE: "melee_target",
+        CONE_MARKED: "marked_player",
+    }
+    assert [a.ability_id for a in body.aims if a.cast_ref is None] == [CONE_MARKED]
+    for aim in body.aims:
+        assert ds.client.get("/v1/evidence/" + quote(aim.event_ref, safe="")).status_code == 200
+
+    # Stored before facings were kept: the rest stand, and the scene says what it lacks.
+    old = loaded(None)
+    assert {a.ability_id for a in old.aims} == set(CONE_CASTS) - {CONE_FACED}
+    assert [(g.reason, g.partial) for g in old.gaps if g.section == "aims"] == [("not_recorded", True)]
 
 
 # ===========================================================================
@@ -391,6 +469,25 @@ def test_the_etag_changes_with_the_events_the_positions_and_what_was_cut_short(t
     store.write_pull(pull, events, "other-events", [], positions.head(10))
     seen.append(etag_of(ds.client))
     store.write_pull(pull, events, "other-events", ["Interrupts"], positions.head(10))
+    seen.append(etag_of(ds.client))
+    assert len(set(seen)) == len(seen)
+
+
+def test_the_etag_changes_with_the_facings_and_each_aura_table(tmp_path):
+    ds = build_synth(tmp_path)
+    store, key = ds.store, "SYNTH01:1"
+    store.set_facing(key, pl.DataFrame(schema=FACING_SCHEMA))
+    seen = [etag_of(ds.client)]
+    [boss] = [a.actor_id for a in store.actors("SYNTH01") if a.kind == "boss"]
+    store.set_facing(key, pl.DataFrame([(0, boss, 1, -314)], schema=FACING_SCHEMA, orient="row"))
+    seen.append(etag_of(ds.client))
+    assert "enemy_control" in {g.section for g in parsed(ds.client, "SYNTH01", 1).gaps}
+    for kind in REPLAY_AURA_KINDS:
+        store.write_replay_auras(key, kind, pl.DataFrame(schema=REPLAY_AURA_SCHEMA))
+        seen.append(etag_of(ds.client))
+    assert "enemy_control" not in {g.section for g in parsed(ds.client, "SYNTH01", 1).gaps}  # asked for, and none
+    stun = pl.DataFrame([(5, "applydebuff", 1, 1, None, boss, None)], schema=REPLAY_AURA_SCHEMA, orient="row")
+    store.write_replay_auras(key, "control", stun)
     seen.append(etag_of(ds.client))
     assert len(set(seen)) == len(seen)
 

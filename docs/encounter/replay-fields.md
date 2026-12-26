@@ -20,6 +20,8 @@ to draw and which cast is a frontal. Only the replay reads it. The models are in
   replay:
     frontal:
       ability_id: <cast ID>                   # the cast to aim
+      aim: facing                             # what tells its direction
+      turns: follows                          # or locks; left out while unknown
       cone: {angle_deg: <degrees>, range_yd: <yards>, source: "<where from>"}
 ```
 
@@ -38,7 +40,10 @@ to draw and which cast is a frontal. Only the replay reads it. The models are in
 | `merge` | A debuff two players clear by meeting: `total`, the exact sum they must make; `starts`, the counts a player can begin with; `tick_id`, its damage's ID, needed when there is more than one start. Needs `lasts_s` in seconds |
 | `worsens` | Ability IDs, of any mechanic, whose hits do more to a player who has the debuff |
 | `tank_stacks` | Marks stacks to count on tanks; `label` defaults to the mechanic's name |
-| `frontal` | `ability_id`, the cast to aim along the caster's facing, and an optional `cone` (`angle_deg`, `range_yd`). Without a `cone` only the aim line is drawn |
+| `frontal.ability_id` | The cast of a frontal |
+| `frontal.aim` | What tells its direction: `facing`, `cast_target`, `melee_target` or `marked_by: <debuff ID>`. Without one the replay gives it none |
+| `frontal.turns` | `locks` (fixed when the cast starts) or `follows` (turns with its target until the finish). Left out while nobody has measured it |
+| `frontal.cone` | `angle_deg` and `range_yd`. Without it only the aim line is drawn |
 | `enemy_buffs[]` | A buff on an enemy to show: `ability_id`, `kind` (`shield`, `enrage` or `immunity`) and an optional `label` |
 | `soak.ability_id` | The row each soaker gets: the hit, or with `taken_as: debuff` the debuff an orb leaves on them |
 | `soak.shared` | One landing hits everyone in it. Always so with a `soak_count_lt` rule; otherwise each row is one player's own orb |
@@ -52,6 +57,8 @@ to draw and which cast is a frontal. Only the replay reads it. The models are in
   Leave it out on a difficulty where the raid takes them that way by plan, or where the debuff adds no damage. Hits that
   build stacks by plan need a `debuff_stacks_gt` rule to say how many are fine; without one, every hit
   after the first counts.
+- **`aim` and `turns` are measured**, never taken from a description: [replay-aims.md](replay-aims.md) says how, and
+  `scripts/data/measure_aims.py --frontal` tries a value before it is written.
 - **Length not set and length not fixed are different.** No `lasts_s` (or a difficulty the map leaves out) means not
   authored. `no_fixed_length` means the debuff runs until something ends it.
 - **Sources.** `radius`, `stack_limit` and `cone` require a one-line `source`, and are `verified: false` until a person has
@@ -63,7 +70,7 @@ to draw and which cast is a frontal. Only the replay reads it. The models are in
   stack with no such rule has no count or limit. Who belongs in a frontal comes from the rule too: `hits_on_non_target`
   and `hits_on_non_tank` mean the target, `soak_count_lt` the soakers, anything else nothing.
 - **Dispellable** is the mechanic's `kind: dispel`.
-- **Every `ability_id` of a debuff or frontal must be in the mechanic's `ability_ids`.** Never add an ID there just
+- **Every `ability_id` of a debuff or frontal, and a `marked_by`, must be in the mechanic's `ability_ids`.** Never add an ID there just
   for the replay: it changes `encfile_hash`, which makes reviews stale, and can change the enemy casts ingest fetches.
   A debuff no mechanic lists has no replay fields.
 - **An enemy buff's ID needn't be listed**, so a buff no rule judges can be shown without that cost: ingest fetches
