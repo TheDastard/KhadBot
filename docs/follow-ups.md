@@ -139,8 +139,7 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   Mighty Bash 5211, Typhoon 132469, Landslide 414257, Intimidation 474421, Mass Polymorph 383121, Ring of Frost
   82691, Holy Word: Chastise 200200 and Heroic Leap 6544 and 362043. Confirm each from a log, then add it.
 - **Watched pulls can stay without replay auras** (`docs/encounter/replay-auras.md`, "At the end of a watch"); only
-  `scripts/data/add_replay_auras.py` adds them then. The
-  dashboard draws neither table yet.
+  `scripts/data/add_replay_auras.py` adds them then.
 - **Batched fetch saving unmeasured.** The saving (ENC-22) hasn't been measured through the shipped code path.
 - **Filter Healing to `type in ("heal", "damage")`.** Saves about 20% of Healing's points and kept every record on
   the fixtures apart from one Buffs-filter artifact. Before setting it: probe the `in (...)` form live, pin recorded
