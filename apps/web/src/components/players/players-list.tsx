@@ -11,7 +11,7 @@ import { useState } from "react";
 import { VerdictChip } from "@/components/deaths/verdict-chip";
 import { usePull } from "@/components/pull/pull-context";
 import { SectionCard, TableBox, Th } from "@/components/pull/section-card";
-import { FOCUS_BAR, FocusNote } from "@/components/pull/sections";
+import { FOCUS_BAR, FocusNote } from "@/components/pull/focus-mark";
 import { TabLink } from "@/components/pull/tab-link";
 import { PlayerName } from "@/components/shared/player-name";
 import { TimeLink } from "@/components/shared/time-link";

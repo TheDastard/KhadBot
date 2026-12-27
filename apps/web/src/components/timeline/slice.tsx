@@ -20,11 +20,12 @@ import { isApiError } from "@khadbot/api-client";
 import { ChevronRightIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { startTransition, useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { freshenHref, openTab, tabHrefNow, withSearch } from "@/components/pull/tab-navigation";
 import { ErrorState } from "@/components/shared/error-state";
 import { SkeletonBlock } from "@/components/shared/skeletons";
+import { useAfterPaint } from "@/lib/after-paint";
 import { requestLimit } from "@/lib/errors";
 import { useFocusCarried, type TimeWindow } from "@/lib/focus";
 import { parsePullPath, pullTabPath } from "@/lib/pull-route";
@@ -141,23 +142,6 @@ export function TimelineSlice({ code, fight, label, rows, preset, span, subject,
       </div>
     </div>
   );
-}
-
-/** False until the component's first frame is on screen, then true. */
-function useAfterPaint(): boolean {
-  const [painted, setPainted] = useState(false);
-  useEffect(() => {
-    let timer = 0;
-    // The frame callback runs just before the paint; a task it queues runs after it.
-    const frame = requestAnimationFrame(() => {
-      timer = window.setTimeout(() => startTransition(() => setPainted(true)), 0);
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
-  }, []);
-  return painted;
 }
 
 /** "Open in timeline": the Replay tab in the slice's preset, as a visit (visit.ts), at its span when it has one. */

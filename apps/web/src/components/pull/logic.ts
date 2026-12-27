@@ -1,9 +1,8 @@
 // apps/web/src/components/pull/logic.ts
 //
 // The pull page's pure logic, apart from React so Vitest can test it: the rail's ordering, folding anomaly codes into
-// one line per kind with their explanations, the cutoff note and the digest's cooldown lists merged.
+// one line per kind with their explanations and the cutoff note.
 
-import type { PullDigestData } from "@/lib/queries";
 import { formatClockTenths } from "@/lib/format";
 import { humanize } from "./names";
 
@@ -162,21 +161,10 @@ export function cutoffTail(total: number | null, before: number | null, full: bo
 }
 
 // ---------------------------------------------------------------------------
-// Cooldown uses
+// Deaths
 // ---------------------------------------------------------------------------
 
-export type CooldownUseRow = PullDigestData["defensive_cooldowns"][number];
-
-/** Every category of cooldown use in the digest, merged in time order. */
-export function allCooldownUses(digest: PullDigestData): CooldownUseRow[] {
-  return [
-    ...digest.defensive_cooldowns,
-    ...(digest.offensive_cooldowns ?? []),
-    ...(digest.utility_cooldowns ?? []),
-  ].sort((a, b) => a.t_ms - b.t_ms || a.spell_id - b.spell_id);
-}
-
-/** The death number a death ref carries (`ev:CODE:15:death:2` -> 2), the "#" column. */
+/** The death number a death ref carries (`ev:CODE:15:death:2` -> 2). */
 export function deathNumber(ref: string): number | null {
   const match = /:death:(\d+)$/.exec(ref);
   return match ? Number(match[1]) : null;

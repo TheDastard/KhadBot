@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { allCooldownUses, cutoffSentence, cutoffTail, deathCounts, deathNumber, deathsLine, incompleteData, describeAnomaly, foldAnomalies, ordinal, splitKillsAndWipes } from "./logic";
+import { cutoffSentence, cutoffTail, deathCounts, deathNumber, deathsLine, incompleteData, describeAnomaly, foldAnomalies, ordinal, splitKillsAndWipes } from "./logic";
 import { buildNames, humanize, spellIdOf } from "./names";
-import type { PullDigestData } from "@/lib/queries";
 
 describe("rail ordering", () => {
   it("puts kills first and keeps pull order within each", () => {
@@ -64,19 +63,7 @@ describe("cutoff note", () => {
   });
 });
 
-describe("digest helpers", () => {
-  it("merges cooldown categories in time order", () => {
-    const use = (spell_id: number, t_ms: number, category: "defensive" | "offensive" | "utility") => ({
-      caster: "A", category, phase_id: null, ref: `r${spell_id}`, spell_id, spell_name: "S", t_ms,
-    });
-    const digest = {
-      defensive_cooldowns: [use(1, 300, "defensive")],
-      offensive_cooldowns: [use(2, 100, "offensive")],
-      utility_cooldowns: [use(3, 200, "utility")],
-    } as unknown as PullDigestData;
-    expect(allCooldownUses(digest).map((c) => c.spell_id)).toEqual([2, 3, 1]);
-  });
-
+describe("death numbers", () => {
   it("reads the death number from a ref", () => {
     expect(deathNumber("ev:H7z1fqDXjRTFnbtg:15:death:2")).toBe(2);
     expect(deathNumber("ev:H7z1fqDXjRTFnbtg:15:pull")).toBeNull();

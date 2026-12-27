@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 import { openMoment } from "@/components/panel/open-request";
 import { usePull } from "@/components/pull/pull-context";
 import { RefChip } from "@/components/pull/ref-chip";
-import { FOCUS_BAR, FocusNote } from "@/components/pull/sections";
+import { FOCUS_BAR, FocusNote } from "@/components/pull/focus-mark";
 import { TabLink } from "@/components/pull/tab-link";
 import { UnverifiedTag } from "@/components/pull/unverified-tag";
 import { MechanicIcon, MechanicTooltip } from "@/components/shared/mechanic-tip";

@@ -120,11 +120,11 @@ async function expectViewsKeepMoment(page: Page, url: string, section: string) {
   const address = page.url();
   await view(page, "Evidence").click();
   await expect(win(page).locator("[data-panel-kind]")).toBeVisible();
-  await expect(page.getByTestId("window-time")).toHaveText(at);
+  await expect(page.getByTestId("window-time")).toContainText(at); // to the tenth, where a row says the second
   expect(page.url()).toBe(address);
   await view(page, "Replay").click();
   await expectPlaying(page);
-  await expect(page.getByTestId("window-time")).toHaveText(at);
+  await expect(page.getByTestId("window-time")).toContainText(at); // to the tenth, where a row says the second
   expect(page.url()).toBe(address);
 }
 
@@ -255,8 +255,8 @@ test.describe("the longest pull", () => {
       ["deaths", "section-deaths", 'li[data-death] a[data-ref*=":death:"]', true],
       ["mechanics", "mechanics-rows", "li a[data-ref]", true],
       ["throughput", "section-windows", "li [data-time-link]", false],
-      ["throughput", "section-cooldowns", "li [data-time-link]", false],
-      ["throughput", "section-cooldowns", 'li a[data-ref*=":cd:"]', true],
+      ["throughput", "section-big-hits", "li [data-time-link]", false],
+      ["throughput", "section-big-hits", 'li a[data-ref*=":cd:"]', true],
     ] as const) {
       await openTab(page, `${LONG_PULL}/${path}`, section);
       const all = page.getByTestId(section).locator(controls);
@@ -267,7 +267,7 @@ test.describe("the longest pull", () => {
   });
 
   test("switching views keeps the moment of a cooldown, which has no place of its own", async ({ page }) => {
-    await expectViewsKeepMoment(page, `${LONG_PULL}/throughput`, "section-cooldowns");
+    await expectViewsKeepMoment(page, `${LONG_PULL}/throughput`, "section-big-hits");
   });
 
   test("popped out from a timeline marker, it leaves the marker clear", async ({ page }) => {

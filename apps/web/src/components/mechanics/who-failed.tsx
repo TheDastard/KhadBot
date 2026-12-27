@@ -5,7 +5,7 @@
 "use client";
 
 import { usePull } from "@/components/pull/pull-context";
-import { FOCUS_BAR, FocusNote } from "@/components/pull/sections";
+import { FOCUS_BAR, FocusNote } from "@/components/pull/focus-mark";
 import { PlayerName } from "@/components/shared/player-name";
 import { TimeLink } from "@/components/shared/time-link";
 import { useFocusFollow } from "@/lib/focus";

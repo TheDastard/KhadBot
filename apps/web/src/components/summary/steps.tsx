@@ -9,7 +9,7 @@
 import { useFocusName } from "@/components/pull/focus-player";
 import { usePull } from "@/components/pull/pull-context";
 import { SectionCard } from "@/components/pull/section-card";
-import { FOCUS_BAR, FocusNote } from "@/components/pull/sections";
+import { FOCUS_BAR, FocusNote } from "@/components/pull/focus-mark";
 import { TimeLink } from "@/components/shared/time-link";
 import { cn } from "@/lib/utils";
 

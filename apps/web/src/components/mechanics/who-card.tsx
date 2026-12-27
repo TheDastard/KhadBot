@@ -9,7 +9,7 @@ import { useState } from "react";
 
 import { usePull } from "@/components/pull/pull-context";
 import { SectionCard } from "@/components/pull/section-card";
-import { FOCUS_BAR, FocusNote } from "@/components/pull/sections";
+import { FOCUS_BAR, FocusNote } from "@/components/pull/focus-mark";
 import { PlayerName } from "@/components/shared/player-name";
 import { useFocusFollow } from "@/lib/focus";
 import { formatCompact } from "@/lib/format";

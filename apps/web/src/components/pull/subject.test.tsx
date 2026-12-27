@@ -5,9 +5,6 @@ import { buildNames } from "./names";
 import { MechanicsPage } from "./pages";
 import { PullProvider, type PullValue } from "./pull-context";
 
-vi.mock("./sections", () => ({
-  CooldownsSection: () => null,
-}));
 vi.mock("@/components/mechanics/mechanics-list", () => ({ MechanicsList: () => <p>the mechanics</p> }));
 vi.mock("@/components/mechanics/mechanic-page", () => ({ MechanicPage: ({ id }: { id: string }) => <p>the page of {id}</p> }));
 vi.mock("@/components/replay/replay-view", () => ({ ReplayView: () => null }));

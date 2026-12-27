@@ -1,10 +1,8 @@
 // apps/web/src/components/pull/pages.tsx
 //
-// The pages of a pull, one per tab, each a composition of sections: Summary (what ended the
-// pull: components/summary/), Mechanics (components/mechanics/), Throughput (damage taken, burn windows and tanks:
-// components/throughput/; damage taken has every cooldown use under it) and Replay (the replay and the timeline with
-// its zoomed events, in the reader's layout: components/replay/layout.tsx). Each reads the pull from its frame
-// (`usePull`).
+// The pull's pages that are put together from other areas' parts: Mechanics (components/mechanics/), Throughput (damage
+// taken, burn windows and tanks: components/throughput/) and Replay (the replay and the timeline with its zoomed events,
+// in the reader's layout: components/replay/layout.tsx). Each reads the pull from its frame (`usePull`).
 
 "use client";
 
@@ -25,26 +23,19 @@ import { parseBurnSubject, parseWindowSubject, VIEW_SUBJECT } from "@/lib/pull-r
 
 import { LayoutSwitch } from "./layout-switch";
 import { usePull } from "./pull-context";
-import { CooldownsSection } from "./sections";
 
 export function MechanicsPage({ subject }: { subject: string | null }) {
   return subject === null ? <MechanicsList /> : <MechanicPage id={subject} />;
 }
 
 export function ThroughputPage({ subject }: { subject: string | null }) {
-  const pull = usePull();
   const window = subject === null ? null : parseWindowSubject(subject);
   if (window) return <WindowPage id={window} />;
   const burn = subject === null ? null : parseBurnSubject(subject);
   if (burn) return <BurnPage id={burn} />;
   if (subject === VIEW_SUBJECT.burns) return <BurnWindowsPage />;
   if (subject === VIEW_SUBJECT.tanks) return <TanksPage />;
-  return (
-    <>
-      <DamageTakenPage />
-      <CooldownsSection {...pull} />
-    </>
-  );
+  return <DamageTakenPage />;
 }
 
 export function ReplayPage(): ReactNode {

@@ -17,7 +17,7 @@ import { usePull } from "@/components/pull/pull-context";
 import { useFocusName } from "@/components/pull/focus-player";
 import { RefChip } from "@/components/pull/ref-chip";
 import { SectionCard } from "@/components/pull/section-card";
-import { FOCUS_BAR, FocusNote } from "@/components/pull/sections";
+import { FOCUS_BAR, FocusNote } from "@/components/pull/focus-mark";
 import { Notice } from "@/components/shared/notice";
 import { SkeletonText } from "@/components/shared/skeletons";
 import { TimeLink } from "@/components/shared/time-link";

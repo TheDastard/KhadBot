@@ -329,9 +329,9 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
   test("every section's rows match the digest", async ({ page }) => {
     const digest = await getJson<{
       coverage_windows: unknown[];
-      defensive_cooldowns: unknown[];
-      offensive_cooldowns?: unknown[];
-      utility_cooldowns?: unknown[];
+      defensive_cooldowns: Array<{ ref: string }>;
+      offensive_cooldowns?: Array<{ ref: string }>;
+      utility_cooldowns?: Array<{ ref: string }>;
       unregistered: unknown[];
       aggro?: unknown[];
     }>(page.request, `${base}/digest`);
@@ -351,9 +351,12 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     const folds = windows.locator("button[aria-expanded='false']");
     while (await folds.count()) await folds.first().click();
     await expect(windows.locator("li")).toHaveCount(digest.coverage_windows.length);
-    const cds =
-      digest.defensive_cooldowns.length + (digest.offensive_cooldowns?.length ?? 0) + (digest.utility_cooldowns?.length ?? 0);
-    await expect(page.getByTestId("section-cooldowns").locator("li")).toHaveCount(cds);
+    // The digest holds only the first casts, so no page lists them: every one is in the timeline, which holds them all.
+    const { cooldowns } = await getJson<{ cooldowns: Array<{ ref: string }> }>(page.request, `${base}/timeline`);
+    const all = new Set(cooldowns.map((c) => c.ref));
+    const listed = [digest.defensive_cooldowns, digest.offensive_cooldowns ?? [], digest.utility_cooldowns ?? []].flat();
+    expect(listed.filter((c) => !all.has(c.ref))).toEqual([]);
+    expect(all.size).toBeGreaterThan(listed.length);
     await page.getByRole("navigation", { name: "Throughput views" }).getByRole("link", { name: "Tanks" }).click();
     await expect(page.getByTestId("tanks-answer")).toBeVisible();
     await expect(page.locator("[data-tank-boss]")).toHaveCount(digest.aggro?.length ?? 0);
@@ -367,7 +370,7 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
       ["deaths", "section-deaths", "death"],
       ["mechanics", "section-mechanics", "mech"],
       ["throughput", "section-windows", "win"],
-      ["throughput", "section-cooldowns", "cd"],
+      ["throughput", "section-big-hits", "cd"],
     ] as const) {
       await openTab(page, tab);
       await page.getByTestId(section).locator(`a[data-ref*=":${kind}:"]`).first().click();
