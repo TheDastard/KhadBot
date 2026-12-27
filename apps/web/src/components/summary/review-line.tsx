@@ -6,10 +6,11 @@
 
 "use client";
 
-import { FindingsSection } from "@/components/pull/sections-more";
 import type { FindingsData } from "@/components/pull/queries";
 import { useReview } from "@/components/review/use-review";
 import { useFeature } from "@/lib/capabilities";
+
+import { FindingsSection } from "./findings-section";
 
 function Ask({ code, fight }: { code: string; fight: number }) {
   const { view, start } = useReview(code, fight);

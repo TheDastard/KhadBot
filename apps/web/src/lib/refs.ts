@@ -13,13 +13,8 @@
 //
 // A string that doesn't have one of these shapes parses to null; the API answers it `unresolvable_ref`.
 
-import type { Schema } from "@khadbot/api-client";
-
 /** The ref kinds, matching the API's RefKind. `plan` has no record yet (the API answers 501). */
 export type RefKind = "death" | "mech" | "cd" | "win" | "burn" | "event" | "pull" | "plan";
-
-/** The kinds the evidence route resolves, from the generated union (`Evidence.kind`). */
-export type EvidenceKind = Schema<"Evidence">["kind"];
 
 export type ParsedRef =
   | { kind: "death"; report: string; fight: number; n: number }
@@ -99,16 +94,6 @@ export function buildRef(ref: ParsedRef): string {
     case "pull":
       return `ev:${ref.report}:${ref.fight}:pull`;
   }
-}
-
-/** The pull ref of a fight: its pull summary. */
-export function pullRef(report: string, fight: number): string {
-  return buildRef({ kind: "pull", report, fight });
-}
-
-/** The pull page a ref belongs to (`/r/<code>/p/<fight>`), or null for a plan ref. */
-export function pullPath(ref: ParsedRef): string | null {
-  return ref.kind === "plan" ? null : pullPagePath(ref.report, ref.fight);
 }
 
 /** The pull page of a report's fight. */

@@ -24,7 +24,6 @@ const retryServerErrors = (count: number, error: unknown) => count < 2 && !isCli
 export type ReportDetailData = ApiGet<"/v1/reports/{code}">;
 export type EncounterNamesData = ApiGet<"/v1/encounters/{encounter_id}/names">;
 export type CooldownListData = ApiGet<"/v1/cooldowns">;
-export type ReportAbilitiesData = ApiGet<"/v1/reports/{code}/abilities">;
 export type FindingsData = ApiGet<"/v1/reports/{code}/pulls/{fight}/findings">;
 export type EvidenceData = ApiGet<"/v1/evidence/{ref}">;
 

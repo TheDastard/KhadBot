@@ -34,20 +34,11 @@ export const STATUSES = {
   covered: { label: "Covered", tone: "ok", icon: "check" },
   "came-after": { label: "Came after", tone: "mut" },
   missed: { label: "Missed", tone: "bad", icon: "cross" },
-  // A death against the cutoff
-  "before-cutoff": { label: "Before cutoff", tone: "bad" },
-  "after-cutoff": { label: "After cutoff", tone: "mut" },
   // A cached finding
   "confidence-high": { label: "High confidence", tone: "ink" },
   "confidence-medium": { label: "Medium confidence", tone: "ink" },
   "confidence-low": { label: "Low confidence", tone: "ink" },
   "out-of-date": { label: "Out of date", tone: "warn", icon: "clock" },
-  // One step of opening a pull (JobStep.state)
-  "step-waiting": { label: "Waiting", tone: "mut" },
-  "step-running": { label: "Running", tone: "info" },
-  "step-done": { label: "Done", tone: "ok", icon: "check" },
-  "step-failed": { label: "Failed", tone: "bad", icon: "cross" },
-  "step-skipped": { label: "Skipped", tone: "mut" },
   // A pull or night being loaded, as a player sees it
   waiting: { label: "Waiting", tone: "mut", icon: "clock" },
   loading: { label: "Loading", tone: "info" },
@@ -102,9 +93,4 @@ export function StatusBadge({ status, children, className }: StatusBadgeProps) {
       {children ?? spec.label}
     </span>
   );
-}
-
-/** The badge status of a loading step's state (`JobStep.state`). */
-export function stepStatus(state: "waiting" | "running" | "done" | "failed" | "skipped"): Status {
-  return `step-${state}`;
 }

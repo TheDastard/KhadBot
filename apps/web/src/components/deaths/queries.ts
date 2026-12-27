@@ -15,7 +15,6 @@ import { queryKeys } from "@/lib/queries";
 
 export type DeathsData = ApiGet<"/v1/reports/{code}/pulls/{fight}/deaths">;
 export type DeathData = DeathsData["deaths"][number];
-export type HealthReadingsData = Extract<ApiGet<"/v1/reports/{code}/pulls/{fight}/health">, { kind: "readings" }>;
 
 const retry = (count: number, error: unknown) => {
   const status = (error as { status?: number } | null)?.status ?? 0;

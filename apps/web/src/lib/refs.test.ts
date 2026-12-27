@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildRef, parseRef, pullPagePath, pullPath, pullRef, refShortLabel } from "./refs";
+import { buildRef, parseRef, pullPagePath, refShortLabel } from "./refs";
 
 const R = "H7z1fqDXjRTFnbtg";
 
@@ -61,11 +61,8 @@ describe("parseRef", () => {
 });
 
 describe("paths and labels", () => {
-  it("knows each ref's pull page", () => {
-    expect(pullPath(parseRef(`ev:${R}:15:death:2`)!)).toBe(`/r/${R}/p/15`);
-    expect(pullPath(parseRef("plan:p:1")!)).toBeNull();
+  it("knows a pull's page", () => {
     expect(pullPagePath("a b", 3)).toBe("/r/a%20b/p/3");
-    expect(pullRef(R, 20)).toBe(`ev:${R}:20:pull`);
   });
 
   it("labels chips briefly", () => {

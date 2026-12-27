@@ -14,7 +14,6 @@ import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/queries";
 
 export type PullTimelineData = ApiGet<"/v1/reports/{code}/pulls/{fight}/timeline">;
-export type EventsPageData = ApiGet<"/v1/reports/{code}/pulls/{fight}/events">;
 
 function isClientError(error: unknown): boolean {
   const status = (error as { status?: number } | null)?.status ?? 0;

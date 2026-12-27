@@ -1,19 +1,15 @@
-// apps/web/src/components/pull/sections-more.tsx
+// apps/web/src/components/summary/findings-section.tsx
 //
-// The pull's review on Summary: its cached findings with their confidence and "Out of date" (review answer 12).
+// The pull's review on Summary: its cached findings, each with its confidence and refs, and "Out of date" when the data
+// or the encounter file has changed since.
 
 "use client";
 
+import type { FindingsData } from "@/components/pull/queries";
+import { RefChip } from "@/components/pull/ref-chip";
+import { SectionCard } from "@/components/pull/section-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { parseRef, refShortLabel } from "@/lib/refs";
-
-import type { FindingsData } from "./queries";
-import { RefChip } from "./ref-chip";
-import { SectionCard } from "./section-card";
-
-// ---------------------------------------------------------------------------
-// Findings
-// ---------------------------------------------------------------------------
 
 export function FindingsSection({ findings }: { findings: FindingsData }) {
   const entries = findings.findings.filter((f) => f.findings.length > 0);
