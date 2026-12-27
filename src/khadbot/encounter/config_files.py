@@ -49,6 +49,7 @@ from pydantic import (
 
 from khadbot.encounter.models import Stakes
 from khadbot.errors import ConfigurationError
+from khadbot.yaml_loader import load_yaml
 
 _CONFIG_ROOT = Path(__file__).resolve().parents[3] / "config"
 DEFAULT_DEFENSIVE_COOLDOWNS_PATH = _CONFIG_ROOT / "registries" / "defensive_cooldowns.yaml"
@@ -1057,9 +1058,6 @@ def _unique(label: str, ids: list[str], difficulty: Difficulty) -> None:
 # ---------------------------------------------------------------------------
 
 
-# libyaml's safe loader when installed, about ten times faster than the pure-Python one, with the same results.
-_SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
-
 # Validated models by (kind, [category,] resolved path) -> ((st_mtime_ns, st_size), model). One entry per file.
 # Plain dict operations only: a race between threads costs at most a duplicate parse.
 _CONFIG_CACHE: dict[tuple[Any, ...], tuple[tuple[int, int], BaseModel]] = {}
@@ -1157,7 +1155,7 @@ def _cached_load[M: BaseModel](key: tuple[Any, ...], path: Path, build: Callable
 
 def _read_yaml(path: Path) -> object:
     try:
-        return yaml.load(path.read_text(encoding="utf-8"), Loader=_SAFE_LOADER)
+        return load_yaml(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as e:
         raise ConfigurationError(f"YAML parse error in {path}:\n{e}") from e
 

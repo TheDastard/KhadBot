@@ -17,6 +17,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from khadbot.errors import ConfigurationError
+from khadbot.yaml_loader import load_yaml
 
 # ---------------------------------------------------------------------------
 # Model
@@ -58,7 +59,7 @@ def load_boss_art(path: Path | str = DEFAULT_BOSS_ART_PATH) -> Mapping[int, Boss
     """
     path = Path(path)
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw = load_yaml(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
         raise ConfigurationError(f"{path}: cannot read the boss art registry: {exc}") from None
     try:

@@ -29,6 +29,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from khadbot.errors import ConfigurationError
+from khadbot.yaml_loader import load_yaml
 
 DEFAULT_PORTRAITS_DIR = Path(__file__).resolve().parents[3] / "config" / "portraits"
 
@@ -125,7 +126,7 @@ def load_portrait_file(path: Path) -> PortraitFile:
             twice, or an image belongs to no creature.
     """
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw = load_yaml(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
         raise ConfigurationError(f"{path}: cannot read the portraits: {exc}") from None
     try:

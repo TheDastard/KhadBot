@@ -169,10 +169,22 @@ def real_events(tmp_path_factory) -> Path:
 
 
 @pytest.fixture(scope="session")
-def real_dataset(tmp_path_factory, real_events):
+def real_records(tmp_path_factory, real_events) -> Path:
+    """
+    ``real_events`` with every pull digested: a directory holding ``events/``, ``annotated/`` and ``records/``, built
+    once per run for all xdist workers. Read-only: copy what a test writes to.
+    """
+    from helpers.api.datasets import digest_real
+    from helpers.shared import shared_build
+
+    return shared_build(tmp_path_factory, "real_records", lambda root: digest_real(root, real_events))
+
+
+@pytest.fixture(scope="session")
+def real_dataset(tmp_path_factory, real_records):
     from helpers.api.datasets import build_real
 
-    return build_real(tmp_path_factory.mktemp("api_real"), real_events)
+    return build_real(tmp_path_factory.mktemp("api_real"), real_records)
 
 
 @pytest.fixture(params=["synth", "real"])

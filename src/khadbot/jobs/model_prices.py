@@ -21,6 +21,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from khadbot.errors import ConfigurationError
+from khadbot.yaml_loader import load_yaml
 
 DEFAULT_PRICES_PATH = Path(__file__).resolve().parents[3] / "config" / "pricing" / "models.yaml"
 PER_MILLION = 1_000_000
@@ -113,7 +114,7 @@ def load_price_table(path: Path | str | None = None) -> PriceTable:
     """
     target = Path(path) if path else DEFAULT_PRICES_PATH
     try:
-        raw = yaml.safe_load(target.read_text(encoding="utf-8"))
+        raw = load_yaml(target.read_text(encoding="utf-8"))
         return PriceTable.model_validate(raw)
     except (OSError, yaml.YAMLError, ValidationError) as exc:
         raise ConfigurationError(f"Invalid model price table {target}: {exc}") from exc

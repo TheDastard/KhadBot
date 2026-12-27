@@ -61,7 +61,7 @@ Tasks live in `mise.toml` and run the same from cmd, PowerShell and Git Bash; `m
 
 ## Code conventions
 
-- Layers: each package imports only the packages below it, enforced by `import-linter` with no exceptions. From the top: `main`; `api` and `cli`; `jobs`; `wiring`; `auth`; `db`; `encounter`; `wcl`, `simc` and `blizzard`; then `config`, `errors`, `storage`, `llm_factory`, `llm_fake`, `logging_setup` and `error_reporting`. `encounter` defines the interfaces `db` implements. A new top-level package joins the contract in `pyproject.toml` in the same commit.
+- Layers: each package imports only the packages below it, enforced by `import-linter` with no exceptions. From the top: `main`; `api` and `cli`; `jobs`; `wiring`; `auth`; `db`; `encounter`; `wcl`, `simc` and `blizzard`; then `config`, `errors`, `storage`, `llm_factory`, `llm_fake`, `logging_setup`, `error_reporting` and `yaml_loader`. `encounter` defines the interfaces `db` implements. A new top-level package joins the contract in `pyproject.toml` in the same commit.
 - Optional dependency groups: core holds what local ingest, digest and the analyst need; `cli`, `api`, `hosted` and `providers` are extras, and `dev` includes them all. Import an optional library only on the path that needs it, and when it is missing raise an error naming the group (`errors.missing_group_message`). Add one with `uv add --optional <group>`.
 - Every module starts with a docstring naming its path and purpose, then `from __future__ import annotations`. Separate sections with `# ----` banner comments.
 - Google-style docstrings. Ruff line length 120, double quotes.

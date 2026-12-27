@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +47,7 @@ def no_network(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
+@cache  # every page of every request asks again; callers only read the rows
 def _rows(fight: int, dir_name: str) -> list[dict]:
     """
     Every recorded row of one fight's data type, whichever filter recorded it, once each. SYNTH01's rows have no

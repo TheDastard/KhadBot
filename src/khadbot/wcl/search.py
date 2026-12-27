@@ -27,6 +27,7 @@ from urllib.parse import unquote, urlsplit
 import yaml
 
 from khadbot.errors import ConfigurationError
+from khadbot.yaml_loader import load_yaml
 
 # ---------------------------------------------------------------------------
 # Guild URL or fields
@@ -420,7 +421,7 @@ def load_server_list(path: Path | str = DEFAULT_SERVER_LIST_PATH) -> tuple[Regio
     """
     path = Path(path)
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw = load_yaml(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
         raise ConfigurationError(f"{path}: cannot read the server list: {exc}") from None
     entries = raw.get("regions") if isinstance(raw, dict) else None

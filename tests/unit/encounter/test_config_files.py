@@ -1411,10 +1411,6 @@ class TestLoadCache:
             load_cooldowns("offensive", path)
         assert load_cooldowns("defensive", path).category == "defensive"
 
-    @pytest.mark.skipif(not yaml.__with_libyaml__, reason="PyYAML was built without libyaml")
-    def test_the_c_loader_is_used_when_available(self):
-        assert config_files._SAFE_LOADER is yaml.CSafeLoader
-
 
 # ===========================================================================
 # Cooldown builds

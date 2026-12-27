@@ -115,6 +115,10 @@ required-version = ">=0.13"
 # Many LangChain components are async.
 asyncio_mode = "auto"
 
+# Delete each passing test's tmp_path as it finishes. By default pytest keeps the last three runs' and deletes older ones
+# as some later run exits; the suite leaves some 70,000 files and folders, so that run would stall.
+tmp_path_retention_policy = "failed"
+
 # Where pytest looks for tests
 testpaths = ["tests"]
 
@@ -214,5 +218,5 @@ layers = [
     "db",
     "encounter",
     "wcl | simc | blizzard",
-    "config : errors : storage : llm_factory : llm_fake : logging_setup : error_reporting",
+    "config : errors : storage : llm_factory : llm_fake : logging_setup : error_reporting : yaml_loader",
 ]

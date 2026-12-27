@@ -8,8 +8,10 @@ plus the filter inputs its pages were recorded with. Every unit test gets the ro
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import shutil
+from pathlib import Path
 
 import pytest
 from helpers.encounter.synth import (
@@ -62,13 +64,38 @@ def synth_ingest_kwargs(synth_cache, synth_store) -> dict:
     }
 
 
-@pytest.fixture
-async def synth_ingested(synth_ingest_kwargs, synth_store) -> ParquetEventStore:
-    """SYNTH01 ingested offline into ``synth_store``."""
+@pytest.fixture(scope="session")
+def synth_events(tmp_path_factory) -> Path:
+    """
+    SYNTH01 ingested offline, once per run for all xdist workers (tests/helpers/shared.py): a directory holding
+    ``events/``. Read-only: ``synth_ingested`` gives each test its own copy.
+    """
+    from helpers.shared import shared_build
+
+    return shared_build(tmp_path_factory, "synth_events", _ingest_synth)
+
+
+def _ingest_synth(root: Path) -> None:
     from khadbot.encounter.ingest import ingest_report
 
-    result = await ingest_report("SYNTH01", **synth_ingest_kwargs)
+    result = asyncio.run(
+        ingest_report(
+            "SYNTH01",
+            cache=RawPageCache(FIXTURES / "wcl"),
+            store=ParquetEventStore(root / "events"),
+            offline=True,
+            defensive_spell_ids=SYNTH_DEFENSIVE_COOLDOWN_IDS,
+            offensive_spell_ids=SYNTH_OFFENSIVE_COOLDOWN_IDS,
+            enemy_cast_ids=SYNTH_ENEMY_CAST_IDS,
+        )
+    )
     assert not result.failed
+
+
+@pytest.fixture
+def synth_ingested(synth_events, synth_store, tmp_path) -> ParquetEventStore:
+    """SYNTH01 ingested offline into ``synth_store``, over whatever the test already stored there."""
+    shutil.copytree(synth_events / "events", tmp_path / "events", dirs_exist_ok=True)
     return synth_store
 
 

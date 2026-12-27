@@ -5,7 +5,7 @@ Datasets the API tests run against, each served by ``create_app`` through FastAP
 
 - ``synth``: the synthetic SYNTH01 report with its own encounter file and cooldown registries. Always available.
 - ``real``: the recorded fixture reports, ingested through WCL replay into a data directory the way
-  ``scripts/data/build_fixture_data.py`` builds one (copied from the shared ``real_events`` fixture). Needs the Git
+  ``scripts/data/build_fixture_data.py`` builds one (copied from the shared ``real_records`` fixture). Needs the Git
   LFS pages.
 """
 
@@ -21,7 +21,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from helpers.api.apps import build_app
-from helpers.encounter.real_fixtures import REAL_REPORTS, WCL_FIXTURES
+from helpers.encounter.real_fixtures import REAL_PULLS, REAL_REPORTS, WCL_FIXTURES
 from helpers.encounter.synth import (
     FIXTURES,
     SYNTH_DEFENSIVE_COOLDOWN_IDS,
@@ -30,6 +30,7 @@ from helpers.encounter.synth import (
     install_synth_encounter,
     synth_registries,
 )
+from khadbot import wiring
 from khadbot.api.views import ApiContext
 from khadbot.encounter.annotate import AnnotationCache
 from khadbot.encounter.digest import PullRecords, build_digest, build_pull_records
@@ -39,6 +40,7 @@ from khadbot.encounter.ingest import ingest_report
 from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.models import PullDigest
 from khadbot.encounter.store import ParquetEventStore
+from khadbot.storage import local_blob_store
 
 # A recorded report with two encounter-and-difficulty groups (Heroic Ula'tek and Mythic Nymrissa).
 MULTI_GROUP_REPORT = "H7z1fqDXjRTFnbtg"
@@ -120,9 +122,18 @@ def build_synth(root: Path) -> Dataset:
     return Dataset("synth", TestClient(app), app.state.ctx, "SYNTH01", store, enc_root, registries, cache, root)
 
 
-def build_real(root: Path, ingested: Path) -> Dataset:
-    """The recorded reports over a copy of ``ingested`` (the ``real_events`` fixture), with each one's report.json."""
+def digest_real(root: Path, ingested: Path) -> None:
+    """Copy ``ingested`` (the ``real_events`` fixture) into ``root`` and build every pull's annotations and records."""
     shutil.copytree(ingested / "events", root / "events")
+    data = wiring.encounter_data(local_blob_store(root))
+    for key in REAL_PULLS:
+        data.records(key)
+
+
+def build_real(root: Path, digested: Path) -> Dataset:
+    """The recorded reports over a copy of ``digested`` (the ``real_records`` fixture), with each one's report.json."""
+    for stage in ("events", "annotated", "records"):
+        shutil.copytree(digested / stage, root / stage)
     store = ParquetEventStore(root / "events")
     for code in REAL_REPORTS:
         (root / "raw" / code).mkdir(parents=True)

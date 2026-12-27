@@ -33,6 +33,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from khadbot.errors import ConfigurationError
+from khadbot.yaml_loader import load_yaml
 
 DEFAULT_ARENAS_DIR = Path(__file__).resolve().parents[3] / "config" / "arenas"
 
@@ -112,7 +113,7 @@ def load_arena(path: Path) -> Arena:
             does not start with its encounter ID.
     """
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw = load_yaml(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
         raise ConfigurationError(f"{path}: cannot read the arena background: {exc}") from None
     try:

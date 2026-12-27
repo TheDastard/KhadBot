@@ -48,6 +48,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from khadbot.errors import ConfigurationError
+from khadbot.yaml_loader import load_yaml
 
 # ---------------------------------------------------------------------------
 # Blob keys
@@ -135,7 +136,7 @@ def load_art_files(path: Path | str = DEFAULT_ART_FILES_PATH) -> ArtFiles:
     """
     path = Path(path)
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw = load_yaml(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
         raise ConfigurationError(f"{path}: cannot read the art manifest: {exc}") from None
     try:

@@ -8,7 +8,6 @@ a stub that answers only the rate-limit read, because every page is cached.
 
 from __future__ import annotations
 
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -50,8 +49,7 @@ def synth_env(root: Path, *, blobs: BlobStore | None = None, projector=None) -> 
     """Fixture stores under ``root`` (or in ``blobs``), with SYNTH01's raw pages in place."""
     blobs = blobs or LocalBlobStore(root / "blobs")
     raw = RawPageCache(blobs)
-    shutil.copytree(FIXTURES / "wcl" / "SYNTH01", root / "raw-source" / "SYNTH01")
-    source = LocalBlobStore(root / "raw-source")
+    source = LocalBlobStore(FIXTURES / "wcl")  # only read
     for key in source.list("SYNTH01/"):
         data = source.get(key)
         assert data is not None
