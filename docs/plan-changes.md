@@ -88,14 +88,6 @@ data gets the anomaly `missing_data_type:DamageDone` and no section.
 
 ## web/mechanic-panel-gaps
 
-### Refactor plan 6.5: the `mech` ref record
-
-In the `mech:<id>` row's text, after the `cluster_rows` sentence add: "Then `failure_rows: list[MechanicFailure]`:
-each failure that is no hit (cast, aura, aura-removal and stack rules), numbered from 1 in log order, with
-`event_ref` (the `event:<seq>` ref of its own row), `t_ms`, `player` (the player charged, null when the rule charges
-no one) and `target` (the friendly actor the row lands on). `query_mechanic` leaves them out." In "Resolved record
-models", `MechanicRecord` gains `failure_rows: list[MechanicFailure]`.
-
 ### Web portal plan 4.2: API surface, timeline route
 
 In the `GET /v1/reports/{code}/pulls/{fight}/timeline` row's Returns cell, replace the `failures` entry with
@@ -118,26 +110,11 @@ before the cutoff stay one bar each."
 
 ## encounter/npc-damage-taken
 
-### Refactor plan 6.1: damage taken by NPCs (replaces the spike's "DamageDone fetch")
+### Refactor plan 6.2: kill targets read damage taken by NPCs
 
-Add to the default fetch specs: "**DamageTaken** (Enemies), unfiltered, per pull: every hit by a player or pet on an
-NPC, the same rows as DamageDone (Friendlies) for fewer points. Offline-optional, like enemy Buffs. Normalize keeps
-every row as a `DamageTaken` event (friendly source, NPC target, the NPC's `hp_pct`) and takes the NPC's position
-from each row. Kill targets (6.2) read these rows; there is no `absorbed` field on them." `FetchSpec.data_type`
-needs no `DamageDone`. In 6.2's kill-target text, read "Only DamageDone rows count" as "Only `DamageTaken` rows on an
-NPC target count".
-
-## encounter/missing-defensives
-
-### Refactor plan 6.1: death records
-
-Add to `DeathRecord`: "`short_personals_ready: list[ReadyCooldown]`: as `personals_ready`, for personal defensives
-with a base cooldown under 60 s. The digest text leaves them out." In the verify rules, add `short_personals_ready` to
-the lists that support an availability claim.
-
-### Refactor plan 6.2: window coverage
-
-Add: "A raid defensive with no aura row on the pull is active for its registry duration from each cast."
+**Proposed, with `encounter/spike-logs`.** This replaces that entry's 6.1 "DamageDone fetch": the enemy `DamageTaken`
+fetch in 6.1 already holds the same rows, so `FetchSpec.data_type` needs no `DamageDone`. In the kill-target text, read
+"Only DamageDone rows count" as "Only `DamageTaken` rows on an NPC target count".
 
 ## pull-story
 

@@ -491,7 +491,7 @@ class PullDigest(BaseModel):
     deaths: list[DeathRecord]  # cap 10; before-cutoff first
     mechanics: list[MechanicStat]  # cap 8; by failures desc, then damage
     defensive_cooldowns: list[CooldownUse]  # cap 30
-    offensive_cooldowns: list[CooldownUse] = []  # cap 15; raid, then external, then personal, kept in time order
+    offensive_cooldowns: list[CooldownUse] = []  # cap 15; raid-wide first, then by nth cast of each spell; time order
     utility_cooldowns: list[CooldownUse] = []  # see UTILITY_COOLDOWN_CAP; raid and enemy-side first, time order
     coverage_windows: list[WindowCoverage]
     burn_windows: list[BurnWindowUse] = []

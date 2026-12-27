@@ -2,7 +2,7 @@
 
 An agentic AI assistant for World of Warcraft raiders. It reviews your raid pulls from WarcraftLogs data with an analyst that cites evidence for every claim, and answers your questions from that review.
 
-Encounter review ingests a WarcraftLogs report into a local event store, annotates it with a hand-authored encounter file, builds deterministic per-pull digests, and has the analyst review them. The slash commands `/ingest`, `/digest`, `/pulls` and `/review` run each stage, and any other message is a question about the pulls (see [Run the CLI](#run-the-cli)). Optionally scores pulls against a raid plan.
+Encounter review ingests a WarcraftLogs report into a local event store, annotates it with a hand-authored encounter file, builds deterministic per-pull digests, and has the analyst review them. The slash commands `/ingest`, `/digest`, `/pulls` and `/review` run each stage, and any other message is a question about the pulls (see [Run the CLI](#run-the-cli)).
 
 ---
 

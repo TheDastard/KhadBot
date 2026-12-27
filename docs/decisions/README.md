@@ -22,7 +22,6 @@ subject file adds its prefix to `DECISION_PREFIXES` in `scripts/dev/check_docs.p
 
 Sources: the [Encounter Review Refactor plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE), the
 [hosted architecture](https://claude.ai/artifact/PGYBvboaxK93jt6fo6eU3B) and its
-[work plan](https://claude.ai/artifact/KaomaNz2SSroTk45DSy9zv), the
-[dashboard design canvas](https://claude.ai/artifact/GJLAo3qYdKq24Ro79bN7cr) and the
-[dashboard work plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7). Earlier hosted decisions not in these tables
+[work plan](https://claude.ai/artifact/KaomaNz2SSroTk45DSy9zv), and the
+[dashboard design canvas](https://claude.ai/artifact/GJLAo3qYdKq24Ro79bN7cr). Earlier hosted decisions not in these tables
 are recorded in the hosted work plan's section 2.

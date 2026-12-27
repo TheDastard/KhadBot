@@ -6,18 +6,16 @@ raid, under the encounter's heading, which the encounter file's header comment p
 are in `docs/decisions/`.
 
 Current track: the hosted service ([work plan](https://claude.ai/artifact/KaomaNz2SSroTk45DSy9zv)), then the web
-dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)) and the agents on the web.
+dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD)) and the agents on the web.
 
 ## Owed by a person
 
-- **Cooldown values unverified.** All 62 entries in `defensive_cooldowns.yaml` are `verified: false`. Five have no
+- **Cooldown values unverified.** All 73 entries in `defensive_cooldowns.yaml` are `verified: false`. Five have no
   `duration_s` (Exhilaration, Restoral, Revival, Lay on Hands, Holy Word: Sanctify): instant heals, where null is
   likely right; confirm those and the rest.
 - **Golden questions and eval thresholds.** `tests/golden/questions.yaml` is empty; `expected_refs_any` can only
   come from digests of ingested real pulls (the fixture pulls and the full nights in `KHADBOT_DATA_DIR`).
 - **Engineering-principles doc.** The external doc still predates this design.
-- **Plan section 7 wording.** The encounter-file task names the old `config/encounters/<id>.yaml` path; section
-  6.2 has the current layout.
 
 ## Cooldown registries
 
@@ -110,8 +108,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Positions on encounters that change maps.** No recorded pull has several maps. When one is recorded, check
   `mapID` changes at the move; anything over time must split samples at a map change, and blame assumes an NPC
   stays where it was last sampled.
-- **Failures charged to no one.** Occurrences with no aggro holder and soak failures need raid-plan assignments
-  (plan section 14).
+- **Failures charged to no one.** Occurrences with no aggro holder and soak failures need raid-plan assignments.
 - **The CLI's `/review` doesn't use `ReviewPull`.** It needs the cross-pull synthesis `ReviewPull` leaves out; give
   the graph a way to synthesize from findings it is handed if `/review` should report per-pull progress.
 
@@ -133,7 +130,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   points with batching.
 - **WCL approval for commercial use.** Confirm against the schema that ingest uses no database-point fields, and
   ask WCL before any paid tier, with the questions on storing and serving derived data.
-- **WCL's limit on filter length** is unknown; the defensive Buffs filter holds 95 IDs.
+- **WCL's limit on filter length** is unknown; the defensive Buffs filter holds 100 IDs.
 - **Batched fetch saving unmeasured.** The saving (ENC-22) hasn't been measured through the shipped code path.
 - **Filter Healing to `type in ("heal", "damage")`.** Saves about 20% of Healing's points and kept every record on
   the fixtures apart from one Buffs-filter artifact. Before setting it: probe the `in (...)` form live, pin recorded
@@ -308,8 +305,7 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   move what the reader is on. A reader deep in a tall chart who wheels in may not see the strip above.
 - **More than one detail inspector.** The pull page's detail window pops out into a single inspector, so comparing
   two records means stepping Back and Forward. If that proves common, add a pin that keeps a window and opens the
-  next record beside it: at most two, only the focused one's ref in the URL. Plan: [Pull page detail window: work
-  plan](https://claude.ai/artifact/QZeyDJRQhi9inAkeuuxXgg), "Later: more than one inspector".
+  next record beside it: at most two, only the focused one's ref in the URL.
 
 ## Dev loop
 
@@ -326,6 +322,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   scheduled job that fetches LFS, or add the smallest real pull to a CI LFS fetch, within the bandwidth budget
   `check.yml` describes.
 - **Not verified:** a real WCL sign-in through the dev loop; `dev:smoke` in CI.
+- **Tests of a one-off probe script.** `scripts/wcl/compare_merged_filters.py` runs only by hand and its results are in
+  `docs/wcl/probes.md`, yet it has 679 lines of unit tests. Drop the tests, or the script with them. Keep
+  `probe_wcl_budget.py` and its tests, which choosing a limit scheme still needs.
 
 ## Security (code review, 2026-11)
 

@@ -13,16 +13,16 @@ section 6 of the [design plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE
   pull_key and `digest.records_inputs`). `resolve(ref, data)` takes `EncounterData` or a bare `EventStore`
   (which then uses `config/` files).
 - **What refs resolve to**: `pull` → a summary (outcome, duration, boss %, phase reached, cutoff, death counts,
-  coverage, anomalies); `mech:<id>` → the `MechanicStat`, the encounter file's `description` when it has one, and
-  `cluster_rows` (`MechanicCluster`: per-cluster first/last hit and `event_ref`, the `event:` ref of the first hit
-  row, hits, players, damage, failures), then `failure_rows` (`MechanicFailure`: each failure that is no hit, with
-  the `event:` ref of its row, the player charged and the target; `query_mechanic` leaves them out); `event:<seq>` →
-  the annotated event with actor and ability names instead of actor IDs, nulls dropped, `hp_pct` rounded to 0.1;
-  `win:` → the `WindowCoverage` with its `ready_unused` and `spent_before`; `death:` → the `DeathRecord` with its
-  `personals_ready` and `short_personals_ready`; `burn:` → the `BurnWindowUse` (span, stakes, offensives used, held, spent before), from
-  `PullRecords.burns` (`analysis-rules.md`, "Cooldown availability").
-  Query tools return exactly these dicts, so verify checks claims against what the model saw. `plan:` refs parse
-  but do not resolve until raid plans exist.
+  coverage, anomalies, aggro, friendly damage, unregistered damage); `mech:<id>` → the `MechanicStat`, the encounter
+  file's `description` when it has one, and `cluster_rows` (`MechanicCluster`: per-cluster first/last hit and
+  `event_ref`, the `event:` ref of the first hit row, hits, players, damage, failures), then `failure_rows`
+  (`MechanicFailure`: each failure that is no hit, with the `event:` ref of its row, the player charged and the
+  target; `query_mechanic` leaves them out); `event:<seq>` → the annotated event with actor and ability names
+  instead of actor IDs, nulls dropped, `hp_pct` rounded to 0.1; `win:` → the `WindowCoverage` with its
+  `ready_unused` and `spent_before`; `death:` → the `DeathRecord` with its `personals_ready` and
+  `short_personals_ready`; `burn:` → the `BurnWindowUse` (span, stakes, offensives used, held, spent before), from
+  `PullRecords.burns` (`analysis-rules.md`, "Cooldown availability"). Query tools return exactly these dicts, so
+  verify checks claims against what the model saw. `plan:` refs parse but do not resolve until raid plans exist.
 - **Claim numbers** also accept `2:14` (m:ss), `12.4 seconds`, `250ms`, `1.2k` and `3.4m`; digits inside words
   (`Healbot2`, `p2`, `3rd`) and inside refs are ignored. A number matches if a record value, scaled to the claim's
   unit and rounded to the claim's precision, equals it.
@@ -41,14 +41,14 @@ section 6 of the [design plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE
   `events_hash` and `encfile_hash`. It also hashes the role and each tool's `tool_call_schema` (the schema the
   model is sent, without the injected run config) rather than `args_schema`. `VERIFY_RULES_VERSION` lives in
   `versioning.py` next to `GRAPH_VERSION`.
-- **Verify rules beyond the plan's**: a ref
-  must resolve to a pull inside the request, not just any ingested pull; and the number of refs cited (overall
-  and per kind) counts as a supported value, so "3 players died" citing three death refs passes. Numbers come from
-  every field of the cited records, including IDs and digits inside strings, so a small count can match by
-  coincidence; definitions that are not recorded values (the 90% time-to-die threshold) are rejected. A claim that
-  says a cooldown was ready, unused, held, spent, available or (off) cooldown and names defensive or offensive
-  registry cooldowns (whole name or spell ID) must cite a record whose `ready_unused`, `spent_before`,
-  `personals_ready`, `short_personals_ready` or `held` list holds one of them (`analyst/verify.py`, rule 3).
+- **Verify rules in detail**: a ref must resolve to a pull inside the request, not just any ingested pull; and the
+  number of refs cited (overall and per kind) counts as a supported value, so "3 players died" citing three death
+  refs passes. Numbers come from every field of the cited records, including IDs and digits inside strings, so a
+  small count can match by coincidence; definitions that are not recorded values (the 90% time-to-die threshold) are
+  rejected. A claim that says a cooldown was ready, unused, held, spent, available or (off) cooldown and names
+  defensive or offensive registry cooldowns (whole name or spell ID) must cite a record whose `ready_unused`,
+  `spent_before`, `personals_ready`, `short_personals_ready` or `held` list holds one of them (`analyst/verify.py`,
+  rule 3).
 - **Prompt items are questions.** The system prompt tells the analyst that a `spent_before` item with
   `certainty: prompt` (`?` in the digest) may have come back through a proc or haste the log doesn't show, so a
   finding words it as a question and never counts it against the player.
@@ -89,10 +89,10 @@ section 6 of the [design plan](https://claude.ai/artifact/Q45H17JuH5EXK8oz17CzQE
   `submit_report`), recorded in the final report's `produced_by`.
 - **Not cached**: a per-pull report that is `partial` or has `no structured report` is used for this review but
   not stored, so a transient failure is retried next time. The final report is marked `partial` in that case.
-- **Flagging** is per stored row: `FindingsStore.flag(finding_id)` flags the `PullFindings` that contains the
-  finding. `get` returns flagged rows (with `flagged=True`); the review treats a flagged row as a cache miss,
-  re-analyses the pull, and the new row replaces the flagged one under the same key. `for_pull` hides flagged rows
-  unless asked.
+- **Flagging** has no command or route yet. It is per stored row: `FindingsStore.flag(finding_id)` flags the
+  `PullFindings` that contains the finding. `get` returns flagged rows (with `flagged=True`); the review treats a
+  flagged row as a cache miss, re-analyses the pull, and the new row replaces the flagged one under the same key.
+  `for_pull` hides flagged rows unless asked.
 - **Synthesis wiring**: reuses the analyst graph with `AnalystRun.synthesis` set to the rendered per-pull
   findings, so verify (refs inside the request, numbers match records, one retry) applies unchanged. All
   synthesis findings are forced to `scope="cross_pull"`. If no pull produced findings the model is not called and

@@ -22,8 +22,8 @@ player health is read and what ended a pull. What raid cooldowns met is in [dama
   failed and how). Required on every mechanic with a `failure` rule, optional on the rest; damage windows have none.
   It is in `encfile_hash` when set (an unset one is left out of the dump), and the `mech:` ref, `query_mechanic` and
   `GET /v1/encounters/{id}/names` (`mechanic_descriptions`) carry it. The digest leaves it out: Ula'tek's 30
-  descriptions come to about 1.1k tokens (`len(text) // 4`), which would take its largest digest (2,225 tokens,
-  `recorded-nights.md`) past the 3k ceiling.
+  descriptions come to about 1.1k tokens (`len(text) // 4`), nearly a third of the 3,600-token ceiling
+  (`tests/unit/encounter/test_real_fixtures.py`).
 - **Verified.** Every mechanic carries `verified` (default `false`), as registry entries do: it turns `true` only
   after a person has inspected the entry (IDs, rule, threshold, blame and description) against the logs. Authored
   files write it explicitly. It is left out of `encfile_hash`, so flipping it rebuilds no annotation, digest or

@@ -25,7 +25,7 @@ as `<key>.zst` (`CompressedBlobStore`); the stages use the plain keys and other 
 local store still reads and lists (at stored size, so input fingerprints match) an older directory's plain raw
 files; `scripts/data/compress_raw_pages.py` compresses them. Recorded fixtures stay uncompressed. Every put is
 atomic (a reader sees the old object or the new one), and local listings skip the `*.tmp` files an interrupted write
-leaves. The findings and checkpoint SQLite databases are not blobs and stay files under the data directory.
+leaves. The findings SQLite database is not a blob and stays a file under the data directory.
 
 ## 1. Fetch: raw page cache
 
@@ -183,13 +183,13 @@ The records are stored by `encounter/records_store.py`, so a process that did no
 records/<report>/<fight>__<hash>.json
 ```
 
-`<hash>` is the first 16 hex of SHA-256 over the digest's `produced_from` (`digest.records_inputs`): the events,
-positions, encounter-file, three cooldown-file and friendly-damage hashes, `ANNOTATION_VERSION`, `RECORDS_VERSION`,
-the cutoff fraction and `pull_hash`. A blob is never updated; changed inputs give a new key and the old blob stays
-(nothing deletes them yet). The JSON holds the deaths, mechanics, cooldown uses, window coverage and the capped
-digest (`StoredRecords`). The annotated frame, the pull, the actors and abilities and the encounter file are not in
-it: a load takes the phases and cutoff from the annotation cache's sidecar and reads the frame on first use (ENC-37),
-annotating again if it is missing, and the rest from the event store and `config/`.
+`<hash>` is the first 16 hex of SHA-256 over the digest's `produced_from` (`digest.records_inputs`): a hash of each
+stored table, the pull and each config file analysis reads, `ANNOTATION_VERSION`, `RECORDS_VERSION` and the cutoff
+fraction. A blob is never updated; changed inputs give a new key and the old blob stays (nothing deletes them yet).
+The JSON holds the deaths, mechanics, cooldown uses, window coverage and the capped digest (`StoredRecords`). The
+annotated frame, the pull, the actors and abilities and the encounter file are not in it: a load takes the phases and
+cutoff from the annotation cache's sidecar and reads the frame on first use (ENC-37), annotating again if it is
+missing, and the rest from the event store and `config/`.
 
 `EncounterData.records` reads the pull's `pulls.json` record once (`EventStore.stored_pull`), then its in-process
 cache (32 pulls), the records store, and then builds the records and writes them to the store. A blob that fails to
@@ -198,7 +198,7 @@ write is logged and the read still succeeds. Without a records store (tests, `bu
 
 | Record | From | Holds |
 |---|---|---|
-| `DeathRecord` per player death (`death:<n>`) | `deaths` | killing blow and its killer (the death row's `killerID`, none when WCL gives -1), overkill, time to die, damage taken, healing and self-damage in the last 10 s, top 5 hits, mechanics involved, defensives active |
+| `DeathRecord` per player death (`death:<n>`) | `deaths` | killing blow and its killer (the death row's `killerID`, none when WCL gives -1), overkill, time to die, damage taken, healing and self-damage in the last 10 s, top 5 hits, mechanics involved, defensives active, personal defensives ready and unused (`personals_ready`, and `short_personals_ready` for those with a base cooldown under 60 s) |
 | `MechanicStat` per mechanic (`mech:<id>`) | `mechanics` | hits, clusters, failures, failures by player, damage, deaths whose window it was in, blame states; the ref also resolves to the encounter file's description and per-cluster rows |
 | `CooldownUse` per cast (`cd:<spell>:<n>`) | `cooldowns` | category (defensive, offensive, utility), caster (a pet's cast is its owner's), time, phase. A raid-wide offensive (Bloodlust and its kin) whose buff reached no one, cast while the raid was Sated, is no use and has no record; a pull with no offensive aura row (fetched without offensive Buffs) keeps every cast |
 | `WindowCoverage` per window occurrence (`win:<id>:<n>`) | `cooldowns` | defensive raid cooldowns active at the first hit, the encounter file's expected count, covered or not, late ones; defensive file only |
@@ -224,6 +224,7 @@ span and stakes (`analysis/burn_windows.py`) with the offensives used, held and 
 | DEFENSIVE COOLDOWNS | capped, time order |
 | DAMAGE WINDOWS | every occurrence |
 | OFFENSIVE COOLDOWNS, UTILITY COOLDOWNS | capped separately; raid-wide casts rank first, then one cast per spell at a time; shown in time order |
+| COOLDOWN AVAILABILITY | capped per kind and per list; for each damage window, death and burn window, the cooldowns ready and unused, held or spent before it; `?` marks a question, never a failure |
 | AGGRO, SELF DAMAGE | one line per boss NPC; friendly damage by class and per player |
 | UNREGISTERED DAMAGE, UNCLASSIFIED FRIENDLY DAMAGE | capped, by damage |
 | ANOMALIES | codes, below |
@@ -254,18 +255,17 @@ abilities account for under 10% of friendly damage taken, and `partial` otherwis
 The analyst (`encounter/analyst/graph.py`) answers a question about one or more pulls. It starts from the rendered
 digest (one pull) or the pull list (several), calls the read-only query tools within a step budget set by depth, and
 ends with `submit_report`. Verify (`analyst/verify.py`) rejects a finding whose refs don't resolve to a pull in the
-request, or whose numbers don't appear in the resolved records; the model gets one retry with the reasons.
+request, whose numbers don't appear in the resolved records, or that says a named cooldown was ready, held or spent
+without citing a record that lists it; the model gets one retry with the reasons.
 
 `/review` (`analyst/review_graph.py`) runs the analyst once per pull with a fixed review question, in parallel, then
 synthesizes an answer to the user's question from every pull's findings. Synthesis runs on every review; per-pull
 findings are cached in SQLite at `khadbot.sqlite` under `KHADBOT_DATA_DIR`. Partial reports and reports without a
-structured submission are used but not cached. A flagged finding is left out of synthesis and its pull is
-re-analysed on the next review.
+structured submission are used but not cached. Flagging: `docs/encounter/analyst.md`.
 
-The findings `cache_key` (`findings.py`) hashes the pull key, the events and positions hashes, the encounter-file
-hash, the three cooldown-file hashes, the friendly-damage hash, `prompt_version`, `GRAPH_VERSION`, the model ID and
-the depth. `prompt_version` covers the prompt templates, each tool's name, docstring and argument schema, and
-`VERIFY_RULES_VERSION`, so a tool docstring edit is a prompt change.
+The findings `cache_key` (`findings.py`) hashes the pull key, every input of the records hash (stage 5),
+`prompt_version`, `GRAPH_VERSION`, the model ID and the depth. `prompt_version` covers the prompt templates, each
+tool's name, docstring and argument schema, and `VERIFY_RULES_VERSION`, so a tool docstring edit is a prompt change.
 
 ### What the analyst can reach
 
@@ -279,7 +279,7 @@ reads the raw cache, the event store files, the position table or WCL. Results a
 | `get_digest` | the rendered digest | one pull |
 | `query_deaths` | every `DeathRecord` | filters by player and phase; after-cutoff deaths on request |
 | `query_mechanic` | one `MechanicStat` plus its cluster rows | any mechanic in the encounter file |
-| `cooldown_timeline` | every `CooldownUse` and `WindowCoverage` | filters by phase |
+| `cooldown_timeline` | every `CooldownUse` except short defensives, `WindowCoverage` and `BurnWindowUse` | filters by phase |
 | `query_events` | the annotated frame | a window of at most 30 s, filtered by player, ability and event type |
 
 ## 8. Other consumers
@@ -387,8 +387,8 @@ needs a re-ingest (the "Re-ingest: yes" rows), because that refetches from WCL.
 
 ## Cost and size
 
-WCL bills by points, with a budget of 3,600 points per hour for the app. With the default filters a pull costs about
-14 points, so a full raid night is a small share of the hourly budget. Raw pages dominate disk use: a night is
+WCL bills by points, with a budget of 3,600 points per hour for the app. A pull costs about 14 points fetched alone
+and is budgeted at 7.2 in a batched ingest (`KHADBOT_BUDGET_POINTS_PER_PULL`). Raw pages dominate disk use: a night is
 hundreds of MB of JSON and tens of MB of parquet. Measured costs and their method are in `docs/wcl/costs.md`.
 
 Stored records on a real 21-pull night: 1.66 MB of `records/` (about 79 KB a pull) against 23.2 MB of `annotated/`

@@ -12,8 +12,8 @@ ends detection; ``unmatched_phase`` names it.
 ``unmatched_phases`` compares the spans with WCL's own phase transitions, for the digest's
 ``phase_trigger_unmatched:<phase_id>`` anomaly.
 
-``boss_hp_below`` needs damage events whose target is the boss. The default fetch specs only pull
-damage *taken* by friendlies, so this trigger matches nothing until a DamageDone spec is added.
+``boss_hp_below`` reads the boss's health on the raid's hits on it (the enemy DamageTaken fetch), so it matches
+nothing on a pull fetched without them.
 """
 
 from __future__ import annotations

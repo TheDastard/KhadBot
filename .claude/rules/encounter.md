@@ -19,8 +19,8 @@ Contracts (models, file formats, refs, verify rules) are defined in section 6 of
 - No LLM router: the slash commands `/ingest`, `/digest`, `/pulls` and `/review` (`cli/commands/encounter.py`) run encounter review, and a plain CLI message is answered as `/review <question>` (`ask_command`).
 - Event store: polars + parquet, one file per pull, behind the `EventStore` protocol. Analysis code depends on the protocol, never on polars I/O directly.
 - Stores are arguments: the engine takes a `BlobStore`, an `EventStore` and a `FindingsStore` and never picks one or reads `KHADBOT_MODE`. `khadbot/wiring.py` builds them for the mode.
-- Local mode keeps all runtime data under `KHADBOT_DATA_DIR`: blobs as files, findings and plans in SQLite via stdlib `sqlite3`, conversation checkpoints via `langgraph-checkpoint-sqlite`. Hosted mode keeps the blobs in an S3-compatible bucket and findings and read models in Postgres (`.claude/rules/hosted.md`).
-- LLMs come from `llm_factory.get_llm(role="analyst" | "conversation")`, called through the module attribute.
+- Local mode keeps all runtime data under `KHADBOT_DATA_DIR`: blobs as files, findings in SQLite via stdlib `sqlite3`. Hosted mode keeps the blobs in an S3-compatible bucket and findings and read models in Postgres (`.claude/rules/hosted.md`).
+- LLMs come from `llm_factory.get_llm(role="analyst")`, called through the module attribute. The `conversation` role is configurable, but no agent uses it.
 - The analyst ends by calling a `submit_report` tool. Don't use `with_structured_output`.
 - `prompt_version` hashes prompts, tool docstrings and argument schemas, and `VERIFY_RULES_VERSION`. `GRAPH_VERSION` is bumped by hand when analyst logic changes. Both feed the findings cache key.
 
@@ -28,7 +28,7 @@ Contracts (models, file formats, refs, verify rules) are defined in section 6 of
 
 - Counting, timing, tagging and arithmetic are deterministic Python. The LLM picks which queries to run and writes claims; it never computes numbers.
 - Every finding carries evidence refs that resolve. Every number in a claim must match a resolved record.
-- Analyst tools read only from the store. Neither agent gets a tool that calls WCL directly; ingest is a separate, explicit step.
+- Analyst tools read only from the store. No agent gets a tool that calls WCL directly; ingest is a separate, explicit step.
 - Times inside a pull are fight-relative milliseconds (`t_ms`). Report-absolute times appear only on `Pull.start_ms` / `end_ms`.
 - Ingest is idempotent (`events_hash`) and resumable (raw page cache). Changing a filter refetches only that data type.
 - Query tools return the capped `ToolResult` envelope; nothing returns unbounded rows.

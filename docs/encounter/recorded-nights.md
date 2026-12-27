@@ -206,4 +206,4 @@ Measured on all 62 recorded pulls, read from `KHADBOT_DATA_DIR` without writing 
   encounter-file ability is never unclassified. With an encounter file, unclassified friendly damage at or above
   the 10% coverage threshold raises `unclassified_friendly_damage:<pct>`, because it no longer lowers coverage.
 - **Digest size.** Rendered digests across the 62 pulls are 439 to 2,225 tokens with the new SELF DAMAGE
-  section, inside the 3k ceiling.
+  section, inside the 3,600-token ceiling.
