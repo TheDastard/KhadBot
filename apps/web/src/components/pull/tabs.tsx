@@ -3,11 +3,13 @@
 // The pull's tabs, under its header: a nav of links, the open one with aria-current. A plain click changes the page
 // in place (tab-navigation.ts); a modified or middle click, and the link's own menu, are the browser's. A tab can
 // carry a number, "things worth a look" (never a total); none is drawn for zero or without one. At the row's right
-// end is "Include after the wipe", on a pull that has a death cutoff.
+// end is "Include after the wipe", on a pull that has a death cutoff. Where the row is too narrow for every tab it
+// scrolls, and shows the open one.
 
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 
 import { useFocusActions, useFocusCarried, useFocusFull } from "@/lib/focus";
 import { PULL_TABS, pullTabPath, type PullTabId } from "@/lib/pull-route";
@@ -36,10 +38,20 @@ export function PullTabs({
   const carried = useFocusCarried();
   const full = useFocusFull();
   const { setFull } = useFocusActions();
+  const nav = useRef<HTMLElement>(null);
+  // The numbers come after the tabs and widen them.
+  const widened = Object.values(numbers).filter(Boolean).length;
+  // After the paint, so reading the row's size never holds up the page the tab opens. The row alone scrolls.
+  useEffect(() => {
+    const row = nav.current;
+    const open = row?.querySelector<HTMLElement>("[aria-current]");
+    if (!row || !open || row.scrollWidth <= row.clientWidth) return;
+    row.scrollLeft = open.offsetLeft - (row.clientWidth - open.offsetWidth) / 2;
+  }, [current, widened]);
   return (
     <div className="flex flex-wrap items-stretch justify-between gap-x-4 border-b border-line px-4 md:px-7">
     {/* `relative`, so the numbers' words for screen readers scroll with their tabs and don't widen a narrow page. */}
-    <nav aria-label="Pull pages" data-pull-tabs="" className="relative flex h-10 max-w-full items-stretch gap-1 overflow-x-auto overflow-y-hidden">
+    <nav ref={nav} aria-label="Pull pages" data-pull-tabs="" className="relative flex h-10 max-w-full items-stretch gap-1 overflow-x-auto overflow-y-hidden">
       {PULL_TABS.map((tab) => {
         const path = pullTabPath(code, fight, tab.id);
         const on = tab.id === current;

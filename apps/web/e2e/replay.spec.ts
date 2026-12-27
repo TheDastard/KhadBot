@@ -5,7 +5,8 @@
 //     moves the dots and writes `?t` on pause, a click on the timeline's track moves the replay, following a player
 //     survives a reload, the keys play, pause and step, the side panel's tabs work from the keyboard, enemies are
 //     fresh, stale or dead and leave, a raid frame links to its marker, zooming in writes initials, a pull stored
-//     before positions says how to get them, and axe passes in both themes.
+//     before positions says how to get them, a phone's width never scrolls the page sideways, and axe passes in both
+//     themes.
 //   - H7z1fqDXjRTFnbtg fight 15 (the longest recorded pull, 618 s; E2E_REPORTS=SYNTH01,H7z1fqDXjRTFnbtg): the budgets,
 //     printed as `BUDGET name=value` and enforced: the first replay frame after the pull page renders with the
 //     positions response cached, the frame time at 4x, and a scrub to the redrawn frame.
@@ -49,6 +50,19 @@ test.describe("SYNTH01", () => {
     expect(after).not.toBe(before);
     await expect.poll(() => Number(urlT(page))).toBeGreaterThan(21_500);
     expect(Number(urlT(page))).toBe(await drawnMs(page));
+  });
+
+  test("a phone's width never scrolls the page sideways", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openReplay(page);
+    const presets = page.getByRole("group", { name: "Channel preset" });
+    await expect(presets).toBeVisible({ timeout: 30_000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    // Every preset is on the screen, not cut off or scrolled away.
+    for (const button of await presets.getByRole("button").all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
   });
 
   test("a click on the timeline's track moves the replay's playhead", async ({ page }) => {

@@ -56,6 +56,7 @@ test("on a phone nothing runs off the side", async ({ page }) => {
     await page.goto(path);
     await expect(page.locator("[data-testid=players-list], [data-testid=player-page]")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await expect(page.locator("[data-pull-tabs] [aria-current]")).toBeInViewport({ ratio: 1 });
   }
 });
 

@@ -464,6 +464,19 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     }
   });
 
+  test("on a phone each burn window is lines in view, not a table to scroll", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${pullUrl(LONG.code, LONG.fight, "throughput")}/burns`);
+    const rows = page.getByRole("table", { name: "Each burn window" }).getByRole("row");
+    await expect(rows.first()).toBeVisible();
+    const boxes = await rows.evaluateAll((els) => els.map((el) => ({ wide: el.scrollWidth - el.clientWidth, height: el.getBoundingClientRect().height })));
+    for (const box of boxes) {
+      expect(box.wide).toBeLessThanOrEqual(0);
+      expect(box.height).toBeLessThan(260);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+
   test("measures first paint and chip to dialog", { tag: "@budget" }, async ({ page }, testInfo) => {
     const t0 = Date.now();
     await page.goto(pullUrl(LONG.code, LONG.fight, "deaths"));

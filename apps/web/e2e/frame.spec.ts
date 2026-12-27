@@ -7,6 +7,7 @@
 import type { Page } from "@playwright/test";
 
 import { expectAccessible } from "./support/axe";
+import { HOSTED_API } from "./support/env";
 import { expect, test } from "./support/fixtures";
 
 test.use({ user: "alice" });
@@ -39,6 +40,39 @@ test("the header is one row, and the Review button keeps its place on every tab"
   }
   await expect(page.getByTestId("layout-switch")).toBeVisible();
   await expect(header(page).getByTestId("layout-switch")).toHaveCount(0);
+});
+
+test("the header stays one row on a wipe at 1440 px with a long boss name and the Review button", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const long = "Vashnik the Malignant One";
+  await page.route(`${HOSTED_API}/v1/reports/SYNTH01**`, async (route) => {
+    const response = await route.fetch();
+    if (!response.headers()["content-type"]?.includes("json")) return route.fulfill({ response });
+    const body = (await response.text()).replaceAll(/"encounter_name":\s*"[^"]*"/g, `"encounter_name":"${long}"`);
+    await route.fulfill({ response, body });
+  });
+  await page.goto(WIPE);
+  await expect(header(page).getByRole("heading")).toContainText(long);
+  await expect(header(page).getByTestId("deaths-line")).toContainText("before the wipe");
+  await expect(page.locator('[data-slot="review-button"] button').first()).toBeVisible();
+  expect((await header(page).boundingBox())!.height).toBeLessThanOrEqual(60);
+});
+
+test("on a phone the strip's names stay clear of each other and of the wipe", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const pull of [WIPE, KILL]) {
+    await page.goto(pull);
+    await expect(strip(page)).toBeVisible();
+    const boxes = await strip(page).evaluate((el) =>
+      [...el.querySelectorAll("[data-strip-window] + span, [data-strip-wipe]")]
+        .map((e) => e.getBoundingClientRect())
+        .filter((b) => b.width > 0)
+        .map((b) => [b.left, b.right] as const)
+        .sort((a, b) => a[0] - b[0]),
+    );
+    expect(boxes.length).toBeGreaterThan(0);
+    boxes.forEach(([left], i) => expect(left, pull).toBeGreaterThanOrEqual((boxes[i - 1]?.[1] ?? 0) - 1));
+  }
 });
 
 test("Include after the wipe is offered on a wipe and not on a kill", async ({ page }) => {

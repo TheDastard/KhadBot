@@ -9,7 +9,8 @@ import { buildNames } from "./names";
 import { PullStrip } from "./pull-strip";
 import { stripKeyTarget, stripTicks, stripWindows } from "./strip-logic";
 
-vi.mock("@/lib/queries", () => ({ usePullTimeline: () => ({ data: undefined }) }));
+const timeline = vi.hoisted(() => ({ data: undefined as unknown }));
+vi.mock("@/lib/queries", () => ({ usePullTimeline: () => timeline }));
 
 const win = (ref: string, t_ms: number, covered: boolean) =>
   ({ ref, window_id: "imbibe", occurrence: 1, t_ms, end_ms: t_ms + 5000, covered }) as PullDigestData["coverage_windows"][number];
@@ -30,7 +31,10 @@ beforeEach(() => {
   resetPlayheadForTests();
   window.history.replaceState(null, "", "/r/A/p/1");
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  timeline.data = undefined;
+});
 
 describe("PullStrip", () => {
   it("marks windows, deaths and, on a wipe only, the wipe point", () => {
@@ -42,6 +46,13 @@ describe("PullStrip", () => {
     unmount();
     const kill = render(<PullStrip code="A" fight={1} digest={digest("kill")} names={names} />);
     expect(kill.container.querySelector("[data-strip-wipe]")).toBeNull();
+  });
+
+  it("marks every death the timeline has, not only the digest's first ten", () => {
+    timeline.data = { phases: [], deaths: Array.from({ length: 12 }, (_, i) => ({ ref: `d${i}`, t_ms: 100_000 + i, after_cutoff: false })) };
+    const { container } = render(<PullStrip code="A" fight={1} digest={digest("wipe")} names={names} />);
+    expect(container.querySelectorAll("[data-strip-death]")).toHaveLength(12);
+    expect(container.textContent).toContain("Deaths: 12, the first at 1:40.");
   });
 
   it("moves the playhead by keyboard, and draws nothing again as it moves", () => {
@@ -83,7 +94,14 @@ describe("strip logic", () => {
   it("puts a late window's name before it", () => {
     const [first, late] = stripWindows([win("w2", 108_000, false), win("w1", 24_000, true)], 120_000, (w) => w.ref);
     expect([first!.label, first!.labelBefore, late!.labelBefore]).toEqual(["w1", false, true]);
-    expect(late!.roomPct).toBeCloseTo(90 - (29 / 120) * 100);
+    expect([first!.short, late!.short]).toEqual(["✓ 1", "✗ 1"]);
+  });
+
+  it("halves a gap two names share, and never crosses the next window", () => {
+    const [first, late] = stripWindows([win("w1", 24_000, true), win("w2", 108_000, false)], 120_000, (w) => w.ref);
+    expect([first!.roomPct, late!.roomPct]).toEqual([35, 35]);
+    const [a, b] = stripWindows([win("a", 10_000, true), win("b", 40_000, true)], 100_000, (w) => w.ref);
+    expect([a!.roomPct, b!.roomPct]).toEqual([30, 60]);
   });
 
   it("keeps a name clear of the wipe's line", () => {

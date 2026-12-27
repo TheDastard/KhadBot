@@ -27,7 +27,7 @@ export function CopyLinkButton() {
     }
   };
   return (
-    <>
+    <span className="relative inline-flex">
       {/* The width holds through "Copied", so nothing beside it moves. */}
       <Button variant="outline" size="sm" className="min-w-[78px]" onClick={copy}>
         {result === "copied" ? "Copied" : result === "failed" ? "Not copied" : "Copy link"}
@@ -35,6 +35,6 @@ export function CopyLinkButton() {
       <span role="status" className="sr-only">
         {result === "copied" ? "Link copied" : result === "failed" ? "The link could not be copied" : ""}
       </span>
-    </>
+    </span>
   );
 }

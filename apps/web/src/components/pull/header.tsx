@@ -4,7 +4,8 @@
 // primary figure), length, phase (only on a fight with phases) and deaths; at the right the focus player, Copy link,
 // the review state and Pull details (pull-details.tsx), which holds the rest. A warning that changes how far the page
 // can be trusted stands in the row itself: partial or no mechanic coverage, and events that are missing or cut short.
-// The row is the same on every tab, so nothing in it moves between them.
+// The row is the same on every tab, so nothing in it moves between them. Where the page is under about 1240 px wide (a
+// 1440 px window with the rail open) the difficulty and pull go under the name, which leaves the row its room.
 
 "use client";
 
@@ -53,12 +54,12 @@ export function PullHeader({
   const phase = phases > 1 ? names.phaseShort(digest.phase_reached) : null;
 
   return (
-    <div className="px-4 md:px-7">
+    <div className="@container px-4 md:px-7">
       <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-1" data-testid="pull-header">
         <BossPortrait src={portraitSrc} width={64} />
-        <h1 className="m-0 flex items-baseline gap-2 text-[22px] leading-tight">
+        <h1 className="m-0 flex flex-col text-[22px] leading-tight @min-[1240px]:flex-row @min-[1240px]:items-baseline @min-[1240px]:gap-2">
           {name}
-          {where ? <span className="font-sans text-sm font-normal text-mut">{where}</span> : null}
+          {where ? <span className="font-sans text-sm leading-tight font-normal text-mut">{where}</span> : null}
         </h1>
         {summary?.cause && isReset(summary.cause) ? (
           <StatusBadge status="reset">{summary.cause.short}</StatusBadge>

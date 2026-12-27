@@ -51,6 +51,23 @@ describe("PullTabs", () => {
     ]);
   });
 
+  it("scrolls a row too narrow for every tab to the open one, and leaves a wide one alone", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(80);
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(560);
+    const clientWidth = vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(300);
+    const { rerender } = render(<PullTabs code="A" fight={1} current="players" />);
+    const row = screen.getByRole("navigation", { name: "Pull pages" });
+    expect(row.scrollLeft).toBe(290);
+    row.scrollLeft = 0;
+    rerender(<PullTabs code="A" fight={1} current="players" numbers={{ deaths: 10 }} />);
+    expect(row.scrollLeft).toBe(290);
+    row.scrollLeft = 0;
+    clientWidth.mockReturnValue(900);
+    rerender(<PullTabs code="A" fight={1} current="replay" />);
+    expect(row.scrollLeft).toBe(0);
+  });
+
   it("draws a tab's number only when there is one to draw", () => {
     render(<PullTabs code="A" fight={1} current="summary" numbers={{ deaths: 10, mechanics: 0 }} />);
     expect(screen.getByRole("link", { name: "Deaths, 10 to look at" })).toBeTruthy();

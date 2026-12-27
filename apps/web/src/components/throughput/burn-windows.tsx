@@ -13,7 +13,7 @@
 "use client";
 
 import { usePull } from "@/components/pull/pull-context";
-import { SectionCard, TableBox, Th } from "@/components/pull/section-card";
+import { SectionCard, Th } from "@/components/pull/section-card";
 import { TabLink } from "@/components/pull/tab-link";
 import { AbilityName } from "@/components/shared/ability-name";
 import { PlayerName } from "@/components/shared/player-name";
@@ -109,12 +109,24 @@ function Named({ of: cooldowns, label }: { of: readonly BurnCooldown[]; label: s
   );
 }
 
-function Row({ w }: { w: BurnAnswer }) {
+/** Words a phone's row needs where the table has a heading over the column. */
+function Said({ children }: { children: string }) {
+  return <span className="font-sans text-mut @min-[720px]:hidden">{children} </span>;
+}
+
+const CELL = "@min-[720px]:table-cell @min-[720px]:px-2 @min-[720px]:py-1.5";
+
+/** A table row; where the card is too narrow for the table, a line for the window and one for each thing said of it. */
+function Row({ w, lived }: { w: BurnAnswer; lived: string }) {
   const { code, fight } = usePull();
   const [kept, before] = [w.held, w.cast_before];
   return (
-    <tr data-burn={w.ref} className="border-t border-line align-top">
-      <td className="px-2 py-1.5 whitespace-nowrap">
+    <tr
+      role="row"
+      data-burn={w.ref}
+      className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line py-2 align-top @min-[720px]:table-row"
+    >
+      <td role="cell" className={cn(CELL, "w-full whitespace-nowrap @min-[720px]:w-auto")}>
         <TimeLink tMs={w.start_ms} evidenceRef={w.ref} caption={`${w.name} #${w.occurrence} opens`} />{" "}
         <TabLink
           code={code}
@@ -127,18 +139,24 @@ function Row({ w }: { w: BurnAnswer }) {
         </TabLink>
         {w.after_wipe ? <span className="ml-1.5 text-xs text-mut">After the wipe</span> : null}
       </td>
-      <td className="px-2 py-1.5 font-mono whitespace-nowrap">
+      <td role="cell" className={cn(CELL, "font-mono whitespace-nowrap")}>
         {formatClockTenths(w.start_ms)} to {formatClockTenths(w.end_ms)}
       </td>
-      <td className="px-2 py-1.5 text-right whitespace-nowrap">
+      <td role="cell" className={cn(CELL, "whitespace-nowrap @min-[720px]:text-right")}>
         {w.unfinished ? (
           <span className="text-mut">{noLength(w.unfinished)}</span>
         ) : (
-          <span className="font-mono">{lasted(w.end_ms - w.start_ms)}</span>
+          <span className="font-mono">
+            <Said>{lived}</Said>
+            {lasted(w.end_ms - w.start_ms)}
+          </span>
         )}
       </td>
-      <td className="px-2 py-1.5 text-right font-mono">{w.used.length}</td>
-      <td className="px-2 py-1.5">
+      <td role="cell" className={cn(CELL, "font-mono @min-[720px]:text-right")}>
+        <Said>Offensives active</Said>
+        {w.used.length}
+      </td>
+      <td role="cell" className={cn(CELL, "w-full @min-[720px]:w-auto")}>
         <Named of={kept} label={w.stakes === "optimal" ? "Kept back, to check" : "Ready and not cast"} />
         <Named of={before} label="Cast before" />
         {kept.length || before.length ? null : <span className="text-mut">Nothing the log can show</span>}
@@ -149,25 +167,28 @@ function Row({ w }: { w: BurnAnswer }) {
 
 function WindowsTable({ data }: { data: BurnWindowsData }) {
   // "Adds lived" only where every row is such a result; a column that mixes the two says how long each window lasted.
-  const lived = data.windows.every(measuredSet);
+  const lived = data.windows.every(measuredSet) ? "Adds lived" : "Lasted";
   return (
     <SectionCard title="Each window" testId="section-burn-windows">
-      <TableBox minWidth={720} label="Each burn window">
-        <thead>
-          <tr>
-            <Th>Window</Th>
-            <Th>Span</Th>
-            <Th right>{lived ? "Adds lived" : "Lasted"}</Th>
-            <Th right>Offensives active</Th>
-            <Th>Around it</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.windows.map((w) => (
-            <Row key={w.ref} w={w} />
-          ))}
-        </tbody>
-      </TableBox>
+      <div className="@container">
+        {/* The roles stay a table's when a narrow card draws its rows as lines. */}
+        <table role="table" aria-label="Each burn window" className="block w-full border-collapse text-[13px] @min-[720px]:table">
+          <thead role="rowgroup" className="hidden @min-[720px]:table-header-group">
+            <tr role="row">
+              <Th>Window</Th>
+              <Th>Span</Th>
+              <Th right>{lived}</Th>
+              <Th right>Offensives active</Th>
+              <Th>Around it</Th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup" className="block @min-[720px]:table-row-group">
+            {data.windows.map((w) => (
+              <Row key={w.ref} w={w} lived={lived} />
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="m-0 text-xs text-mut">
         Whether a cooldown cast before a window could have waited is uncertain, so none is counted as kept back. A
         cooldown counts as a player&apos;s once they cast it in this pull, or when their talents are known.

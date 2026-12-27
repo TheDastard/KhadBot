@@ -53,7 +53,7 @@ export function channelNote(id: ChannelId, notes?: ChannelNotes): string {
 
 export function PresetButtons({ preset, onPick }: { preset: PresetId; onPick: (id: PresetId) => void }) {
   return (
-    <div role="group" aria-label="Channel preset" className="flex gap-0.5 rounded-sm border border-line bg-s1 p-[3px]">
+    <div role="group" aria-label="Channel preset" className="flex flex-wrap gap-0.5 rounded-sm border border-line bg-s1 p-[3px]">
       {PRESET_CHOICES.map((choice) => {
         const pressed = choice.id === preset;
         return (

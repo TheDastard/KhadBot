@@ -4,7 +4,8 @@
 // was covered), phase starts, deaths, the point the wipe was decided (wipes only) and the playhead. It is one slider:
 // press or drag, or the arrow keys (1 s; with Shift, or Page Up and Down, 10 s; Home and End), move the playhead and
 // nothing else. The playhead is drawn by writing to the element from a subscription (lib/playhead.ts), so playback and
-// dragging re-render nothing. Its marks come from the digest and the timeline the pull's frame has already loaded.
+// dragging re-render nothing. Its marks come from the digest and the timeline the pull's frame has already loaded; the
+// deaths from the timeline, since the digest lists ten at most. On a phone a window's name is its mark and number.
 
 "use client";
 
@@ -27,13 +28,17 @@ interface Props {
 
 export const PullStrip = memo(function PullStrip({ code, fight, digest, names }: Props) {
   const duration = digest.duration_ms;
-  const phases = usePullTimeline(code, fight).data?.phases ?? [];
+  const timeline = usePullTimeline(code, fight).data;
+  const phases = timeline?.phases ?? [];
+  const deaths = timeline?.deaths ?? digest.deaths;
   const slider = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLSpanElement>(null);
   const dragging = useRef(false);
   const describedBy = useId();
   const pct = (ms: number) => (duration > 0 ? (Math.min(duration, Math.max(0, ms)) / duration) * 100 : 0);
   const wipeAt = digest.outcome === "wipe" ? digest.cutoff_ms : null;
+  // The wipe's own words stand at the end, so no name runs under them.
+  const wipeAtEnd = wipeAt !== null && pct(wipeAt) > 85;
   const windows = stripWindows(
     digest.coverage_windows,
     duration,
@@ -87,7 +92,7 @@ export const PullStrip = memo(function PullStrip({ code, fight, digest, names }:
   };
 
   return (
-    <div className="px-4 md:px-7" data-testid="pull-strip">
+    <div className="@container px-4 md:px-7" data-testid="pull-strip">
       <div
         ref={slider}
         role="slider"
@@ -129,15 +134,16 @@ export const PullStrip = memo(function PullStrip({ code, fight, digest, names }:
                 className={cn("absolute top-0 overflow-hidden px-1 text-ellipsis whitespace-nowrap", w.covered ? "text-mut" : "text-ink")}
                 style={
                   w.labelBefore
-                    ? { right: `${100 - pct(w.startMs)}%`, maxWidth: `${w.roomPct}%` }
+                    ? { right: wipeAtEnd ? `max(${100 - pct(w.startMs)}%, 68px)` : `${100 - pct(w.startMs)}%`, maxWidth: `${w.roomPct}%` }
                     : { left: `${pct(w.startMs)}%`, maxWidth: `${w.roomPct}%` }
                 }
               >
-                {w.covered ? w.label : `${w.label} not covered`}
+                <span className="@min-[640px]:hidden">{w.short}</span>
+                <span className="hidden @min-[640px]:inline">{w.covered ? w.label : `${w.label} not covered`}</span>
               </span>
             </span>
           ))}
-          {digest.deaths.map((d) => (
+          {deaths.map((d) => (
             <span
               key={d.ref}
               data-strip-death={d.ref}
@@ -157,7 +163,7 @@ export const PullStrip = memo(function PullStrip({ code, fight, digest, names }:
                 data-strip-wipe=""
                 className="absolute top-0 bg-s2 px-1 whitespace-nowrap text-ink"
                 style={
-                  pct(wipeAt) > 85
+                  wipeAtEnd
                     ? { right: 0 }
                     : { left: `${pct(wipeAt)}%` }
                 }
@@ -173,7 +179,11 @@ export const PullStrip = memo(function PullStrip({ code, fight, digest, names }:
         {stripTicks(duration).map((ms) => (
           <span
             key={ms}
-            className={cn("absolute top-0", ms === 0 ? "" : ms === duration ? "-translate-x-full" : "-translate-x-1/2")}
+            className={cn(
+              "absolute top-0",
+              ms === 0 ? "" : ms === duration ? "-translate-x-full" : "-translate-x-1/2",
+              ms !== duration && pct(ms) > 86 && "hidden @min-[640px]:inline",
+            )}
             style={{ left: `${pct(ms)}%` }}
           >
             {formatClock(ms)}
@@ -186,8 +196,8 @@ export const PullStrip = memo(function PullStrip({ code, fight, digest, names }:
             ? `Damage windows: ${windows.map((w) => `${w.label} at ${formatClock(w.startMs)}, ${w.covered ? "covered" : "not covered"}`).join("; ")}.`
             : "No damage windows.",
           phases.length > 1 ? `Phases: ${phases.map((p) => `${p.name ?? p.id} at ${formatClock(p.start_ms)}`).join("; ")}.` : "",
-          digest.deaths.length
-            ? `Deaths shown: ${digest.deaths.length}, the first at ${formatClock(digest.deaths[0]!.t_ms)}.`
+          deaths.length
+            ? `Deaths: ${deaths.length}, the first at ${formatClock(deaths[0]!.t_ms)}.`
             : "No deaths.",
           wipeAt !== null ? `Wipe decided at ${formatClock(wipeAt)}.` : "",
           "Arrow keys move the playhead.",

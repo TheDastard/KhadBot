@@ -21,6 +21,8 @@ export function stripTicks(durationMs: number): number[] {
 export interface StripWindow {
   ref: string;
   label: string;
+  /** Its mark and number, for a strip too narrow for names. */
+  short: string;
   covered: boolean;
   startMs: number;
   endMs: number;
@@ -36,7 +38,7 @@ const LATE_PCT = 82;
 /** A name needs about this share of the strip; with less before the wipe's line it goes before its window. */
 const NAME_PCT = 12;
 
-/** The windows in time order, each name given the room up to its neighbour or to the wipe's line. */
+/** The windows in time order, each name given the room up to its neighbour or to the wipe's line; two names that share a gap halve it. */
 export function stripWindows(
   windows: readonly Window[],
   durationMs: number,
@@ -45,17 +47,22 @@ export function stripWindows(
 ): StripWindow[] {
   const sorted = [...windows].sort((a, b) => a.t_ms - b.t_ms);
   const pct = (ms: number) => (durationMs > 0 ? (Math.min(durationMs, ms) / durationMs) * 100 : 0);
+  const toWipeOf = (w: Window) => (wipeMs === null || wipeMs < w.t_ms ? Infinity : pct(wipeMs) - pct(w.t_ms));
+  const before = sorted.map((w) => pct(w.t_ms) > LATE_PCT || toWipeOf(w) < NAME_PCT);
   return sorted.map((w, i) => {
-    const toWipe = wipeMs === null || wipeMs < w.t_ms ? Infinity : pct(wipeMs) - pct(w.t_ms);
-    const labelBefore = pct(w.t_ms) > LATE_PCT || toWipe < NAME_PCT;
+    const toWipe = toWipeOf(w);
+    const labelBefore = before[i]!;
     const previous = sorted[i - 1];
     const next = sorted[i + 1];
-    const roomPct = labelBefore
-      ? pct(w.t_ms) - (previous ? pct(previous.end_ms) : 0)
-      : Math.min((next ? pct(next.t_ms) : 100) - pct(w.t_ms), toWipe);
+    const shared = labelBefore ? previous && !before[i - 1] : next && before[i + 1];
+    const gap = labelBefore
+      ? pct(w.t_ms) - (previous ? pct(shared ? previous.t_ms : previous.end_ms) : 0)
+      : (next ? pct(next.t_ms) : 100) - pct(w.t_ms);
+    const roomPct = Math.min(shared ? gap / 2 : gap, labelBefore ? Infinity : toWipe);
     return {
       ref: w.ref,
       label: name(w),
+      short: `${w.covered ? "✓" : "✗"} ${w.occurrence}`,
       covered: w.covered,
       startMs: w.t_ms,
       endMs: w.end_ms,
