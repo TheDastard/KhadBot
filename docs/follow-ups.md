@@ -233,6 +233,14 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   casts or swings for a while still goes stale and leaves after 20 s with no death known (WEB-70): Spectral Coils
   and Doomscale Eggs are never placed, and a pull fetched before damage taken by NPCs (every real fixture) keeps the
   sparse tracks. Adds that share a name and appear at once take their numbers by instance (WEB-73).
+- **Adds hidden under a boss.** The replay draws bosses over adds (`drawNpcs` in
+  `apps/web/src/components/replay/draw.ts`), so an add standing against a large boss is partly or fully covered, more
+  so when zoomed in, since a boss's disc grows with the floor. Seen in part on Vixilath (Mythic). Pointing at the add
+  only names it; it isn't drawn on top.
+- **Class colours on dark map art in the light theme.** The replay takes the theme's class colours (`readPalette` in
+  `apps/web/src/components/replay/draw.ts`), and the light theme darkens them for text on white, so on the dark arena
+  art markers lose contrast and hunter, monk and rogue look alike. Likely fix: use the dark theme's class colours,
+  outlines and text halos whenever map art is drawn, and keep the light ones on the plain grid.
 - **Replay moments** (`apps/web/src/components/replay/`, WEB-62 to WEB-65): under `nearest_carrier` blame the line
   starts at the failed hit's own row, since the marker doesn't carry the occurrence's victim's sample when the victim
   is another player; under a range rule the measured other end isn't in the marker, so no line is drawn; an evidence
@@ -252,6 +260,9 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
   preparation, output, comparing with another player or pull, and a player over a night. The API relates only raid
   cooldowns to what they met, so a personal or external says which damage window it was up for and nothing of one it
   came after.
+- **The breadcrumb names a pull by its report code and fight number**, not its raid and pull number
+  (`pull-route.tsx`).
+- **Healing by player** in a damage window is not on Throughput: the damage-taken answer has no healing by player.
 - **Phone layouts.** The 390-wide artboards: rail selector, panel as bottom sheet, account sheet, phone sizes,
   phone-width Playwright and axe runs.
 - **Not deployed.** Add the web app as its own service with the deploy pipeline (`NEXT_PUBLIC_API_BASE` per
@@ -274,6 +285,13 @@ dashboard ([first-round plan](https://claude.ai/artifact/9Ns4vbDzBAjpq3Fy96LVC7)
 - **Damage done row** (the Damage done channel, locked in the Channels menu as "Needs a new WCL fetch"): the fetch
   exists (damage taken by NPCs, `docs/wcl/report-data.md`); it needs per-second damage done in the timeline payload,
   a row of its own beside damage taken vs healing, and the channel unlocked.
+- **Tunable checks**: let a reader change what counts as a failure and what is shown, filter what feeds it (short
+  cooldowns, by length or by spell), add and remove checks, and build queries to grade any pull against, alone or
+  shared with their raid. The encounter files' failure rules become each boss's default set. To settle: where sets are
+  stored and who may change them; which set reviews, the wipe's cause and shared links use; how a changed rule number
+  (a soak count) is judged when the records keep only the verdict. Until then, so little is redone: filter over the
+  stored records and never change them or a hash; keep default limits as data in one place, applied by one function;
+  serve the measured number beside a verdict; key by mechanic, rule and spell ID; always count what is hidden.
 - **What ended a pull, where the encounter files say too little** ([rule](encounter/analysis-rules.md#what-ended-a-pull)).
   - No field says a mechanic is meant to happen in a phase, so its damage there can be named as the cause: Sszorak's
     Viscous Cyst has to be popped in the Howling Maelstrom intermission. Its failure rule can be limited to phases, its
