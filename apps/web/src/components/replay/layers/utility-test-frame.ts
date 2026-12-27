@@ -67,6 +67,7 @@ export function frameAt(layer: Layer, from: LayerSource, ms: number, o: { reduce
     label: (l) => void labels.push(l),
     solid: () => undefined,
     clear: (box) => box,
+    free: () => true,
     corner: (_, w, h) => ({ x: 0, y: 0, w, h }),
   };
   const prepared = layer.prepare(from);

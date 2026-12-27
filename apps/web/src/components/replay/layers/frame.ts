@@ -136,6 +136,7 @@ export class OverlayPainter {
       },
       label: (label) => void this.requests.push(label),
       solid: (box) => void shapes.push(box),
+      free: (box) => !shapes.some((s) => overlaps(box, s)),
       clear: (box, direction) => {
         const x = Math.max(0, Math.min(view.width - box.w, box.x));
         const step = (direction === "up" ? -1 : 1) * (box.h + BETWEEN);

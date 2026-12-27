@@ -78,6 +78,7 @@ export function drawAt(prepared: ReturnType<Layer["prepare"]>, ms: number, at: R
     label: (l) => void labels.push(l),
     solid: (b) => void solids.push(b),
     clear: (b) => b,
+    free: () => true,
     corner: (_, w, h) => {
       const box = { x: 10, y: 10 + corners.length * 44, w, h };
       corners.push(box);

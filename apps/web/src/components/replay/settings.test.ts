@@ -9,7 +9,7 @@ describe("layer switches", () => {
   it("loads a choice saved before the scene's layers existed, with their defaults", () => {
     const saved = '{"layers":{"trails":false,"names":true,"npcs":true,"hits":true,"casts":false,"judged":true,"findings":true}}';
     expect(parseLayers(saved)).toEqual({ ...DEFAULT_LAYERS, trails: false, names: true, casts: false });
-    expect(parseLayers(saved)).toMatchObject({ frontals: true, lethal: true, feed: false, shields: false });
+    expect(parseLayers(saved)).toMatchObject({ frontals: true, lethal: true, feed: true, soaks: true, drops: false, shields: false });
   });
   it("lists a scene layer only once it draws something", () => {
     expect(ids(() => false)).toEqual([

@@ -88,6 +88,8 @@ export interface LayerFrame {
   solid: (box: Box) => void;
   /** `box` moved up or down to the nearest free place, and kept free from then on: a bar under a marker. */
   clear: (box: Box, direction: "up" | "down") => Box;
+  /** Whether nothing has taken any of this box yet. */
+  free: (box: Box) => boolean;
   /** A box in a corner, stacked on the ones already there, and kept free from then on. */
   corner: (corner: Corner, w: number, h: number) => Box;
 }

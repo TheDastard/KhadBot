@@ -115,13 +115,13 @@ export const DEFAULT_LAYERS: Layers = {
   dispels: true,
   control: true,
   lethal: true,
-  soaks: false,
+  soaks: true,
   merges: true,
   drops: false,
   placed: true,
   grips: true,
   followed: true,
-  feed: false,
+  feed: true,
 };
 
 /** Saved layers over the defaults; anything malformed reads as the default. */

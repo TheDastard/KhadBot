@@ -113,6 +113,15 @@ describe("soaks", () => {
     expect(layer([], [hit({ immune: true })])).toBeNull();
   });
 
+  it("boxes only the latest mechanic on a small floor", () => {
+    const two = layer([
+      soak({ name: "Orbs", landings: [landing(1000, [player(1, 100, 100)])] }),
+      soak({ name: "Pools", event_ref: "ev:2", landings: [landing(1200, [player(2, 200, 200)])] }),
+    ]);
+    expect(drawAt(two, 1500, AT).texts).toEqual(["Orbs", "Soaked: 1", "Pools", "Soaked: 1"]);
+    expect(drawAt(two, 1500, AT, { width: 446 }).texts).toEqual(["Pools", "Soaked: 1"]);
+  });
+
   it("adds the hits on vulnerable players to the mechanic's box", () => {
     const both = layer([soak({ shared: true, landings: [landing(900, [player(1, 100, 100)])] })], [hit({})]);
     expect(drawAt(both, 1100, AT).texts).toEqual(["Orbs", "Strikes: 1", "Hit with Spell 7: 1"]);

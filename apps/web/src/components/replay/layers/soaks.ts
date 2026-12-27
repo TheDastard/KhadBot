@@ -23,6 +23,8 @@ const HIT_MS = 3500;
 /** Ticks and the box stay this long after an occurrence's last row, the ticks fading. */
 const TAIL_MS = 5000;
 const TICK_R = 7.5;
+/** Below this width the floor has room for one box. */
+const SMALL_W = 500;
 
 const BOX_FONT = "600 13px 'IBM Plex Sans', sans-serif";
 const BOX_PAD = 10;
@@ -311,10 +313,11 @@ function flashes(data: Soaks, f: LayerFrame) {
   }
 }
 
-/** What each occurrence under way has counted so far. */
+/** What each occurrence under way has counted so far; on a small floor, the latest one alone. */
 function counts(data: Soaks, f: LayerFrame) {
-  for (const o of data.occurrences) {
-    if (f.ms < o.first || f.ms > o.end + TAIL_MS) continue;
+  const under = data.occurrences.filter((o) => f.ms >= o.first && f.ms <= o.end + TAIL_MS);
+  const boxed: Array<readonly [string, Array<readonly [string, BoxTone]>]> = [];
+  for (const o of under) {
     const landed = o.landings.filter((l) => l.t <= f.ms);
     const missed = o.missed.filter((t) => t <= f.ms).length;
     const short = landed.filter((l) => l.short).length;
@@ -328,8 +331,9 @@ function counts(data: Soaks, f: LayerFrame) {
     if (short) parts.push([`Short: ${short}`, "bad"]);
     if (over) parts.push([`Too many: ${over}`, "bad"]);
     if (hits.length) parts.push([`Hit with ${hits[0]!.debuff}: ${hits.length}`, "bad"]);
-    if (parts.length) summaryBox(f, o.name, parts);
+    if (parts.length) boxed.push([o.name, parts]);
   }
+  for (const [name, parts] of f.width < SMALL_W ? boxed.slice(-1) : boxed) summaryBox(f, name, parts);
 }
 
 export const soaks = defineLayer({
