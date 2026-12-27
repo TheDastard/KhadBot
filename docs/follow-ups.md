@@ -270,6 +270,8 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
 - **What the scene doesn't say about enemy casts** (`layers/casts.ts`, `layers/frontals.ts`): `casts[].hit` has no times,
   so hit rings show at the finish; a kicked frontal has no aim row, so no shape; and `meant_for` can't tell a tank
   who took a frontal wrongly from one who belonged in it, so a tank is never marked.
+- **A totem's dispel is its owner's** in the scene (`encounter/scene/dispels.py`), with nothing saying a totem did it, so
+  the replay's line comes from the shaman.
 - **Adds hidden under a boss.** The replay draws bosses over adds (`drawNpcs` in
   `apps/web/src/components/replay/layers/units.ts`), so an add standing against a large boss is partly or fully covered, more
   so when zoomed in, since a boss's disc grows with the floor. Seen in part on Vixilath (Mythic). Pointing at the add
