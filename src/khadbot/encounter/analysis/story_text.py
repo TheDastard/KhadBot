@@ -134,8 +134,8 @@ def clock(ms: int) -> str:
 
 
 def clock_tenths(ms: int) -> str:
-    """m:ss.s, to the nearest tenth, as the web's ``formatClockTenths``."""
-    tenths = max(0, (ms + 50) // 100)
+    """m:ss.s, down to the tenth, as the web's ``formatClockTenths``: ``clock`` is this cut short."""
+    tenths = max(0, ms) // 100
     minutes, rest = divmod(tenths, 600)
     return f"{minutes}:{rest // 10:02d}.{rest % 10}"
 

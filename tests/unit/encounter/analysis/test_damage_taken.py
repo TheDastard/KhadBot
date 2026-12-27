@@ -356,7 +356,7 @@ def test_what_each_cast_met_in_order_of_what_says_most():
         "between windows",
     ]
     assert d.casts[-1].met == [] and d.windows[1].state == "uncovered"
-    assert d.windows[1].row[1].text == "Revival was cast 2.0 s before."
+    assert d.windows[1].row[1].text == "Revival was cast 2.0 s before it hit."
 
 
 def test_a_long_window_names_the_first_to_come_and_counts_the_rest():

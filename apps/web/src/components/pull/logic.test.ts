@@ -53,7 +53,7 @@ describe("cutoff note", () => {
   });
 
   it("names the death and the time", () => {
-    expect(cutoffSentence(11, 577773)).toBe("Analysis stops at the 11th death, 9:37.8, when half the raid had died.");
+    expect(cutoffSentence(11, 577773)).toBe("Analysis stops at the 11th death, 9:37.7, when half the raid had died.");
   });
 
   it("says what the switch changes", () => {

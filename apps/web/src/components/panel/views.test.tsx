@@ -506,7 +506,7 @@ describe("BurnView", () => {
   it("titles the occurrence and tags its span and how many were held", () => {
     renderIn(<BurnView record={BURN} evidenceRef={BURN.ref} code="A" fight={1} names={burnNames} />);
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Venomous Heart · 2");
-    expect(document.body.textContent).toContain("4:44.5 – 5:04.6");
+    expect(document.body.textContent).toContain("4:44.5 – 5:04.5");
     expect(document.body.textContent).toContain("1 held");
     expect(document.body.textContent).toContain("Critical window");
     expect(document.body.textContent).toContain("Missing this window wipes the raid");

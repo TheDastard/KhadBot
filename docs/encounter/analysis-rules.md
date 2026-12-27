@@ -248,7 +248,7 @@ How often it is right:
 - **A sentence is parts and refs**, never a bare string: each name, time, count and health figure is a part with its
   ID, time or value, and the sentence carries the refs of the records it rests on. One with neither a ref nor a health
   or alive figure can't be built.
-- **Times** to a tenth are a record's own; a time to the second is a health reading's.
+- **Times** to a tenth are a record's own, never rounded (WEB-108); one to the second is a health reading's.
 - **A wipe** gets a verdict, at most five steps and at most three things to do. A mechanic's comes from its `fix` line
   or its rule's default; an uncovered damage window's from which raid cooldowns were up. A cooldown the log can't say
   was back is asked about (`check`), never stated. When deaths added up, the cause's step is at its failure or hit.

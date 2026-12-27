@@ -463,14 +463,14 @@ class _Story:
         unsure = [c for c in spent.values() if c.certainty == "prompt"][: self.limits.checks]
         ask: list[str | StoryPart] = []
         for c in unsure:
-            used = [cooldown(c.spell_id, c.spell_name), " (used ", seconds_of(c.before_ms), " before)"]
+            used = [cooldown(c.spell_id, c.spell_name), " (cast ", seconds_of(c.before_ms), " before)"]
             ask += [*([" or "] if ask else []), *used]
         check = say([w.ref, *(c.cast_ref for c in unsure)], "Was ", ask, " back?") if unsure else None
         if sure is None:
             up = ["Only ", *self.active(w), " was up"] if w.active else ["None was up"]
             return say([w.ref], *up, " when it hit at ", time(w.t_ms), "."), check
         name = cooldown(sure.spell_id, sure.spell_name)
-        return say([w.ref, sure.cast_ref], name, " had gone out ", seconds_of(sure.before_ms), " before it."), check
+        return say([w.ref, sure.cast_ref], name, " was cast ", seconds_of(sure.before_ms), " before it hit."), check
 
     def changes(self) -> list[StoryChange]:
         c = self.cause

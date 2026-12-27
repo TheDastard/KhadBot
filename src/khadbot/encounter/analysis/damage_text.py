@@ -508,7 +508,7 @@ class _Words:
             return None
         c, x = min(w.ended_before, key=lambda e: e[1].gap_ms)
         how = " was cast " if x.from_cast else " had ended "
-        return say([w.w.ref, c.ref], self.spell(c.spell_id), how, seconds_of(x.gap_ms), " before.")
+        return say([w.w.ref, c.ref], self.spell(c.spell_id), how, seconds_of(x.gap_ms), " before it hit.")
 
     def _row(self, w: WindowFacts) -> list[Sentence]:
         active, refs = w.w.defensive_cooldowns_active, self._up_refs(w)

@@ -70,7 +70,7 @@ const STORY = {
     },
   ],
   changes: [
-    { text: "Have a raid cooldown up for Imbibe #2.", window_id: "imbibe", mechanic_id: null, why: said("Tranquility had gone out before it.", [WIN]), check: null },
+    { text: "Have a raid cooldown up for Imbibe #2.", window_id: "imbibe", mechanic_id: null, why: said("Tranquility was cast 6.2 s before it hit.", [WIN]), check: null },
   ],
 } as unknown as StoryData;
 const MECHANICS = {
@@ -146,7 +146,7 @@ describe("WhyCard", () => {
     const card = why(imbibe);
     expect(card.textContent).toContain("Nothing was up for Imbibe #2");
     expect(card.textContent).toContain("Not covered");
-    expect(advice()).toContain("Have a raid cooldown up for Imbibe #2. Tranquility had gone out before it.");
+    expect(advice()).toContain("Have a raid cooldown up for Imbibe #2. Tranquility was cast 6.2 s before it hit.");
     expect(screen.getByRole("link", { name: "Open full page" }).getAttribute("href")).toContain("/throughput/windows/imbibe/2");
   });
 

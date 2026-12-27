@@ -1,7 +1,7 @@
 // apps/web/src/lib/format.ts
 //
-// Number and time formatting, with the canvas's rounding: fight-relative clocks (m:ss, m:ss.s), percentages to one
-// decimal, amounts with thousands separators or compact (12.3k, 1.2M). Pure functions, no locale guessing: the
+// Number and time formatting, with the canvas's rounding: fight-relative clocks (m:ss, m:ss.s; the shorter is always
+// the longer cut short, and story_text.py's clocks say the same), percentages to one decimal, amounts with thousands separators or compact (12.3k, 1.2M). Pure functions, no locale guessing: the
 // dashboard writes numbers the way the canvas does (en-US grouping).
 
 /** Fight-relative time as m:ss, truncating to the second ("10:18" for 618 s). Negative times clamp to 0:00. */
@@ -12,18 +12,21 @@ export function formatClock(ms: number): string {
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
-/** Fight-relative time as m:ss.s, rounded to the tenth ("7:05.3"). */
+/** Fight-relative time as m:ss.s, cut to the tenth as `formatClock` cuts to the second, so both name one moment. */
 export function formatClockTenths(ms: number): string {
-  const tenths = Math.max(0, Math.round(ms / 100));
+  const tenths = Math.max(0, Math.floor(ms / 100));
   const minutes = Math.floor(tenths / 600);
   const rest = tenths - minutes * 600;
   const seconds = Math.floor(rest / 10);
   return `${minutes}:${String(seconds).padStart(2, "0")}.${rest % 10}`;
 }
 
-/** A duration in seconds as m:ss ("10:18"). */
-export function formatDuration(seconds: number): string {
-  return formatClock(seconds * 1000);
+/** m:ss.mmm, for a single event's exact time. */
+export function formatClockMillis(ms: number): string {
+  const total = Math.max(0, Math.round(ms));
+  const minutes = Math.floor(total / 60_000);
+  const seconds = Math.floor((total % 60_000) / 1000);
+  return `${minutes}:${String(seconds).padStart(2, "0")}.${String(total % 1000).padStart(3, "0")}`;
 }
 
 /**

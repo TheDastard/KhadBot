@@ -162,11 +162,11 @@ def test_a_story_claims_what_the_rule_found(fight):
 def test_malignance():
     s = tell(example_pull(1))
     assert s.verdict.text == (
-        "Probably lost to Malignance at 1:52.3: it killed or badly hurt 12 of the 13 players who died between 2:06.3 and 2:45.5."
+        "Probably lost to Malignance at 1:52.2: it killed or badly hurt 12 of the 13 players who died between 2:06.3 and 2:45.4."
     )
     assert s.short == "Malignance" and s.sources[0].id == "malignance"
     assert [x.group for x in s.steps] == ["before", "cause", "followed", "end"]
-    assert s.steps[1].sentences[0].text == "Malignance finished casting at 1:52.3. The log charges no one."
+    assert s.steps[1].sentences[0].text == "Malignance finished casting at 1:52.2. The log charges no one."
     assert s.changes[0].mechanic_id == "malignance" and s.changes[0].authored
 
 
@@ -178,7 +178,7 @@ def test_damage_nobody_failed_is_timed_from_when_the_raid_was_last_fine():
 
 def test_with_no_clear_cause_it_says_what_happened():
     s = tell(example_pull(23))
-    assert s.verdict.text == "No clear cause: 16 players died between 1:54.1 and 1:59.3, to several things at once."
+    assert s.verdict.text == "No clear cause: 16 players died between 1:54.0 and 1:59.2, to several things at once."
     assert (s.cause, s.sure, s.sources, s.short) == (None, False, [], "No clear cause")
     assert "cause" not in {x.group for x in s.steps}
 
@@ -251,7 +251,7 @@ def test_pushed_off_says_how_many_and_what_shows_it(dying):
     p, facts, c = dying
     off = tuple(replace(d, off=True, raid_moved=11.2) for d in c.deaths)
     s = tell(p, facts=facts, cause=PullCause(kind="off", sure=True, t_ms=off[0].t_ms, deaths=off, hurt=off[:8]))
-    assert s.verdict.text == "Lost when 8 players went off the platform from 1:59.8."
+    assert s.verdict.text == "Lost when 8 players went off the platform from 1:59.7."
     assert "11 yards a second, faster than players run" in s.detail[0].text
     assert (s.short, s.changes) == ("Pushed off", [])
 
@@ -261,11 +261,11 @@ def test_a_called_wipe_claims_nothing(dying):
     jumped = tuple(replace(d, unexplained=True, off=True) for d in c.deaths)
     s = tell(p, facts=facts, cause=PullCause(reason="called", t_ms=jumped[0].t_ms, deaths=jumped, hurt=jumped))
     assert s.verdict.text == (
-        "The wipe looks called: 11 players died with no hit to explain it from 1:59.8, all off the platform."
+        "The wipe looks called: 11 players died with no hit to explain it from 1:59.7, all off the platform."
     )
     assert (s.basis, s.cause, s.short) == ("facts", None, "Called")
     some = tell(p, facts=facts, cause=PullCause(reason="called", t_ms=jumped[0].t_ms, deaths=c.deaths, hurt=c.deaths))
-    assert some.verdict.text.endswith("from 1:59.8.")
+    assert some.verdict.text.endswith("from 1:59.7.")
 
 
 def test_what_threw_the_raid_off_is_named_with_how_many_it_threw(dying):
@@ -277,7 +277,7 @@ def test_what_threw_the_raid_off_is_named_with_how_many_it_threw(dying):
     )  # fmt: skip
     s = tell(p, facts=facts, cause=cause)
     assert s.verdict.text == (
-        "Lost to Malignance at 1:51.7: it threw 8 players off the platform, of the 11 who died between 1:59.8 and 2:38.1."
+        "Lost to Malignance at 1:51.7: it threw 8 players off the platform, of the 11 who died between 1:59.7 and 2:38.0."
     )
 
 
@@ -373,7 +373,7 @@ def test_a_tanks_death_and_the_melee_after_it(dying):
     tank = c.deaths[0]
     s = tell(p, facts=facts, cause=replace(c, kind="tanks", sure=False, t_ms=tank.t_ms, tank=tank, hurt=c.deaths[1:5]))
     assert s.verdict.text == (
-        f"Probably lost when {tank.name} died to Malignance at 1:59.8: "
+        f"Probably lost when {tank.name} died to Malignance at 1:59.7: "
         "melee hits then killed or badly hurt 4 more players."
     )
     assert s.short == "Tank died"
@@ -418,9 +418,10 @@ def test_a_sentence_with_no_record_is_refused():
 
 def test_clocks_read_as_the_pages_do():
     assert [clock_tenths(t) for t in (0, 49, 50, 59_949, 59_950, 112_290)] == [
-        "0:00.0", "0:00.0", "0:00.1", "0:59.9", "1:00.0", "1:52.3",
+        "0:00.0", "0:00.0", "0:00.0", "0:59.9", "0:59.9", "1:52.2",
     ]  # fmt: skip
     assert [clock(t) for t in (0, 59_999, 60_000)] == ["0:00", "0:59", "1:00"]
+    assert all(clock_tenths(t).startswith(clock(t)) for t in range(59_000, 61_100, 7))
 
 
 def test_the_limits_shape_the_story_not_the_cause():

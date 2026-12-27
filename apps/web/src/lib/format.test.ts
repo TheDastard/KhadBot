@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatClock,
+  formatClockMillis,
   formatClockTenths,
   formatCompact,
   formatCountdown,
-  formatDuration,
   formatNumber,
   formatPct,
 } from "./format";
@@ -16,14 +16,27 @@ describe("clocks", () => {
     expect(formatClock(9_999)).toBe("0:09");
     expect(formatClock(425_341)).toBe("7:05");
     expect(formatClock(-500)).toBe("0:00");
-    expect(formatDuration(618)).toBe("10:18");
   });
 
-  it("formats m:ss.s, rounding to the tenth", () => {
+  it("formats m:ss.s, truncating to the tenth", () => {
     expect(formatClockTenths(425_341)).toBe("7:05.3");
-    expect(formatClockTenths(59_960)).toBe("1:00.0");
-    expect(formatClockTenths(457_080)).toBe("7:37.1");
+    expect(formatClockTenths(59_960)).toBe("0:59.9");
+    expect(formatClockTenths(457_080)).toBe("7:37.0");
     expect(formatClockTenths(0)).toBe("0:00.0");
+    expect(formatClockTenths(-50)).toBe("0:00.0");
+  });
+
+  it("formats an event's exact time as m:ss.mmm", () => {
+    expect(formatClockMillis(424_722)).toBe("7:04.722");
+    expect(formatClockMillis(5)).toBe("0:00.005");
+  });
+
+  it("reads one moment the same at every length", () => {
+    for (const ms of [0, 999, 59_949, 59_950, 59_999, 113_960, 113_999, 114_000, 618_049]) {
+      const [short, tenths, full] = [formatClock(ms), formatClockTenths(ms), formatClockMillis(ms)];
+      expect(tenths.startsWith(short), `${short} ${tenths}`).toBe(true);
+      expect(full.startsWith(tenths), `${tenths} ${full}`).toBe(true);
+    }
   });
 
   it("counts down rounding up", () => {

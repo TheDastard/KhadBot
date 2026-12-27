@@ -44,7 +44,7 @@ import { useLazyDigest, useReportAbilities, type EvidenceData } from "@/componen
 import { MechanicChip } from "@/components/pull/ref-chip";
 import { useFocusActions, useFocusCluster, useFocusFailure } from "@/lib/focus";
 import { usePullTimeline } from "@/lib/queries";
-import { formatClockTenths, formatNumber, formatPct } from "@/lib/format";
+import { formatClockMillis, formatClockTenths, formatNumber, formatPct } from "@/lib/format";
 import { parseRef } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 import { SkeletonBlock } from "@/components/shared/skeletons";
@@ -66,14 +66,6 @@ export interface ViewProps<K extends EvidenceKindName> {
   code: string;
   fight: number;
   names: Names;
-}
-
-/** m:ss.mmm, for a single event's exact time. */
-export function formatClockMillis(ms: number): string {
-  const total = Math.max(0, Math.round(ms));
-  const minutes = Math.floor(total / 60_000);
-  const seconds = Math.floor((total % 60_000) / 1000);
-  return `${minutes}:${String(seconds).padStart(2, "0")}.${String(total % 1000).padStart(3, "0")}`;
 }
 
 /** A time of the record as a link to its moment; plain text in another pull's record, which has no replay here. */
