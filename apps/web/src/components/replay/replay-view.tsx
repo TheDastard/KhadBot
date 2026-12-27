@@ -172,7 +172,13 @@ function ReplayBody({
 }) {
   const { names } = usePullContext(code, fight);
   const followId = useFocusFollow();
-  const { units, players, marks, markTimes, sourcesAt, phaseStarts, arenas, portraitSrc, overlay } = useScene(code, fight, positions, timeline, followId);
+  const { units, players, marks, markTimes, sourcesAt, phaseStarts, arenas, portraitSrc, overlay, lengthMs } = useScene(
+    code,
+    fight,
+    positions,
+    timeline,
+    followId,
+  );
   const [linkedKey, setLinkedKey] = useState<string | null>(null);
   const beside = useReplayLayout().layout === "beside";
   const findings = usePullFindings(code, fight);
@@ -470,6 +476,7 @@ function ReplayBody({
               mechanicName={names.mechanic}
               mechanicFacts={names.mechanicFacts}
               mechanicOfAbility={names.mechanicCount ? names.mechanicOfAbility : null}
+              lengthMs={lengthMs}
               linkedKey={linkedKey}
               onLinkPlayer={setLinkedKey}
             />

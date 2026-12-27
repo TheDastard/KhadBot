@@ -4,7 +4,8 @@
 // is the player's health filled in their class colour, their name, "Dead" once dead, the game's shield or cross icon
 // for a tank or a healer (their spec's role, from the positions route, as on the floor; damage dealers get none), and
 // their encounter debuffs at the
-// playhead (debuffs.ts): the newest three with stacks and time left, then "+n". Only encounter debuffs are ever
+// playhead (debuffs.ts): the newest three with stacks and time left, then "+n". The time left is counted from the
+// debuff's normal length, never from its logged end, which would give a dispel away; without a length there is none. Only encounter debuffs are ever
 // shown; a player's buffs and other debuffs never are (the route doesn't send them). A debuff's icon comes from
 // `GET /v1/art/spells`, its two-letter stand-in without one.
 //
@@ -41,6 +42,7 @@ import {
   debuffsByActor,
   formatLeft,
   frameDebuffs,
+  timeLeft,
   type ActiveDebuff,
 } from "./debuffs";
 import { healthAt, playerAt, roleName, roleShape, type PullPositionsData, type RoleShape, type Unit } from "./tracks";
@@ -76,6 +78,8 @@ export interface RaidFramesProps {
   mechanicFacts?: (id: string) => MechanicFacts;
   /** The mechanic an ability belongs to in the encounter's names lookup; null while the lookup is unknown or empty. */
   mechanicOfAbility: ((abilityId: number) => string | null) | null;
+  /** A debuff's normal length, ms; null when it isn't known, and the frames then show no time left. */
+  lengthMs: (abilityId: number) => number | null;
   /** The player pointed at on the floor or here, whose frame is highlighted. */
   linkedKey?: string | null;
   /** A frame was pointed at or focused (its player's key), or left (null). */
@@ -93,9 +97,14 @@ export function frameOrder(players: readonly Unit[]): Unit[] {
   return [...players].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 }
 
+/** What is known of a debuff beside its name: "2 stacks", "12.4 s left", both or neither. */
+function debuffFacts(d: ActiveDebuff): string[] {
+  return [d.stacks > 1 ? `${d.stacks} stacks` : null, formatLeft(d.leftMs)].filter((x) => x !== null);
+}
+
 /** One debuff in words: "Curse, 2 stacks, 12.4 s left". */
 export function debuffWords(d: ActiveDebuff, name: string): string {
-  return [name, d.stacks > 1 ? `${d.stacks} stacks` : null, formatLeft(d.leftMs)].filter(Boolean).join(", ");
+  return [name, ...debuffFacts(d)].join(", ");
 }
 
 /** A frame's accessible name: name, role, health or "dead", then its debuffs. */
@@ -134,6 +143,7 @@ export function RaidFrames({
   mechanicName,
   mechanicFacts,
   mechanicOfAbility,
+  lengthMs,
   linkedKey = null,
   onLinkPlayer,
 }: RaidFramesProps) {
@@ -146,7 +156,10 @@ export function RaidFrames({
     const at = playerAt(u, ms);
     const dead = at?.dead ?? false;
     const health = dead ? 0 : healthAt(u, ms);
-    const active = debuffsAt(byActor.get(u.actorId) ?? [], ms, { dead, mechanicOfAbility });
+    const active = debuffsAt(byActor.get(u.actorId) ?? [], ms, { dead, mechanicOfAbility }).map((d) => ({
+      ...d,
+      leftMs: timeLeft(d, ms, lengthMs(d.abilityId)),
+    }));
     return { unit: u, seen: at !== null, dead, health, active };
   });
   const followed = frames.find((f) => f.unit.key === followKey) ?? null;
@@ -311,10 +324,7 @@ function FollowedCard({
           {active.map((d, i) => (
             <li key={`${d.abilityId}:${d.startMs}:${i}`} className="flex items-center gap-2 text-[13px]">
               <AbilityName spellId={d.abilityId} name={mechanicName(d.mechanicId)} />
-              <span className="ml-auto font-mono text-xs text-mut">
-                {d.stacks > 1 ? `${d.stacks} stacks · ` : ""}
-                {formatLeft(d.leftMs)}
-              </span>
+              <span className="ml-auto font-mono text-xs text-mut">{debuffFacts(d).join(" · ")}</span>
             </li>
           ))}
         </ul>
@@ -325,16 +335,14 @@ function FollowedCard({
 
 /** A frame icon's hover tooltip: the mechanic, its stacks and time left, then what the names lookup says about it. */
 function DebuffTip({ debuff, facts, children }: { debuff: ActiveDebuff; facts: MechanicFacts; children: ReactElement }) {
+  const known = debuffFacts(debuff).join(" · ");
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent className="w-72">
         <span className="flex flex-col gap-0.5" data-debuff-tip={debuff.abilityId}>
           <b className="font-semibold">{facts.name}</b>
-          <span>
-            {debuff.stacks > 1 ? `${debuff.stacks} stacks · ` : ""}
-            {formatLeft(debuff.leftMs)}
-          </span>
+          {known ? <span>{known}</span> : null}
           {facts.description ? <span>{facts.description}</span> : null}
           {facts.failureSummary ? <span className="opacity-80">{facts.failureSummary}</span> : null}
         </span>

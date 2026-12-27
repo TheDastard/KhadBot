@@ -4,10 +4,13 @@ import {
   debuffAbbr,
   debuffKey,
   debuffsAt,
+  endingOf,
   formatLeft,
   frameDebuffs,
   isEncounterDebuff,
+  refreshedAt,
   stacksAt,
+  timeLeft,
   type DebuffInterval,
 } from "./debuffs";
 
@@ -54,6 +57,37 @@ describe("debuffsAt", () => {
     // Without the lookup the route's own filter stands, but an interval with no mechanic is never shown.
     expect(debuffsAt([curse, own, noMechanic], 20_000).map((d) => d.abilityId).sort()).toEqual([12345, 900601]);
     expect(isEncounterDebuff(noMechanic, null)).toBe(false);
+  });
+});
+
+describe("the normal length", () => {
+  const debuff = { startMs: 1000, refreshedMs: null };
+
+  it("counts down from the application, rests at zero, then shows no number", () => {
+    expect(timeLeft(debuff, 1000, 6000)).toBe(6000);
+    expect(timeLeft(debuff, 4500, 6000)).toBe(2500);
+    expect(timeLeft(debuff, 7400, 6000)).toBe(0);
+    expect(timeLeft(debuff, 7501, 6000)).toBeNull();
+    expect(timeLeft(debuff, 2000, null)).toBeNull();
+  });
+
+  it("shows no number once reapplied, and doesn't know of it before", () => {
+    const stacked = interval(5, 1000, 9000, [[1000, 1], [3000, 2]]);
+    expect(refreshedAt(stacked)).toBe(3000);
+    expect(refreshedAt(interval(5, 1000, 9000, [[1000, 1], [1000, 3], [4000, 2]]))).toBeNull();
+    expect(debuffsAt([stacked], 2999)[0]).toMatchObject({ refreshedMs: null });
+    expect(timeLeft(debuffsAt([stacked], 2999)[0]!, 2999, 6000)).toBe(4001);
+    expect(timeLeft(debuffsAt([stacked], 3000)[0]!, 3000, 6000)).toBeNull();
+    expect(formatLeft(null)).toBeNull();
+  });
+
+  it("tells an ended debuff's length against the normal one", () => {
+    expect(endingOf(interval(5, 1000, 3000), 6000)).toBe("early");
+    expect(endingOf(interval(5, 1000, 6600), 6000)).toBe("ran_out");
+    expect(endingOf(interval(5, 1000, 12_000), 6000)).toBe("ran_out");
+    expect(endingOf(interval(5, 1000, 9000, [[1000, 1], [3000, 2]]), 6000)).toBe("ran_out");
+    expect(endingOf(interval(5, 1000, 7000, [[1000, 1], [3000, 2]]), 6000)).toBeNull();
+    expect(endingOf(interval(5, 1000, 3000), null)).toBeNull();
   });
 });
 

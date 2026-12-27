@@ -1,7 +1,7 @@
 // apps/web/src/components/replay/debuffs.ts
 //
-// The encounter debuffs on a player at the playhead, for the raid frames (raid-frames.tsx). The positions route sends
-// only debuffs a mechanic of the pull's encounter file lists (`PullPositions.debuffs`); this module never shows any
+// The encounter debuffs on a player at the playhead, for the raid frames (raid-frames.tsx) and the floor's layers
+// (layers/marked.ts). The positions route sends only debuffs a mechanic of the pull's encounter file lists (`PullPositions.debuffs`); this module never shows any
 // other aura, and drops an interval the encounter's names lookup doesn't know as one of its mechanics' abilities, so
 // a stale response can't put a player's own aura on a frame.
 //
@@ -9,6 +9,9 @@
 //   - its stacks are the last stack change at or before the playhead (the apply's count before any);
 //   - a dead player carries none: death clears them in the game, and the frame says "Dead" instead;
 //   - a frame shows the newest three, then "+n" for the rest (`frameDebuffs`).
+//
+// A countdown never runs to `end_ms`, which the replay shows before it happens. `timeLeft` counts from the debuff's
+// normal length (the scene's `mechanics.debuffs`) and `endingOf` says afterwards how the two compared.
 //
 // Pure functions over arrays, tested on their own (debuffs.test.ts).
 
@@ -19,6 +22,10 @@ export type DebuffInterval = PlayerDebuffs["intervals"][number];
 
 /** How many debuffs a frame shows before "+n". */
 export const FRAME_DEBUFFS = 3;
+/** A debuff that ends this close to its normal length ran it out, and a countdown rests at zero this long. */
+export const LENGTH_SLACK_MS = 500;
+/** A stack gained this soon after the application is part of it. */
+const SAME_APPLY_MS = 50;
 
 export interface ActiveDebuff {
   abilityId: number;
@@ -26,8 +33,13 @@ export interface ActiveDebuff {
   startMs: number;
   endMs: number;
   stacks: number;
-  /** ms until it ends (until the pull's end when it was never removed). */
-  leftMs: number;
+  /** When the log showed it reapplied, if it has by now (`refreshedAt`). */
+  refreshedMs: number | null;
+  /**
+   * ms until it ends (until the pull's end when it was never removed). This is the logged end, which hasn't happened
+   * yet: replace it with `timeLeft` before showing it, null where no number may be shown.
+   */
+  leftMs: number | null;
 }
 
 /**
@@ -50,6 +62,53 @@ export function stacksAt(stacks: DebuffInterval["stacks"], ms: number): number {
   return Math.max(1, stacks[Math.max(0, i)]!.n);
 }
 
+// ---------------------------------------------------------------------------
+// The normal length
+// ---------------------------------------------------------------------------
+
+/**
+ * When the log first shows the debuff reapplied: a stack gained after it was put on. Null when none was; a refresh
+ * that adds no stack isn't logged.
+ */
+export function refreshedAt(interval: Pick<DebuffInterval, "start_ms" | "stacks">): number | null {
+  let had = interval.stacks[0]?.n ?? 1;
+  for (const s of interval.stacks) {
+    if (s.n > had && s.t_ms > interval.start_ms + SAME_APPLY_MS) return s.t_ms;
+    had = s.n;
+  }
+  return null;
+}
+
+/**
+ * The time left a debuff may show at `ms`, from its normal length and never from when the log says it ended. Null when
+ * no number may be shown: its length isn't known, it has been reapplied, or it has outlived its length.
+ */
+export function timeLeft(
+  debuff: Pick<ActiveDebuff, "startMs" | "refreshedMs">,
+  ms: number,
+  lastsMs: number | null,
+): number | null {
+  if (lastsMs === null || (debuff.refreshedMs !== null && ms >= debuff.refreshedMs)) return null;
+  const left = debuff.startMs + lastsMs - ms;
+  return left < -LENGTH_SLACK_MS ? null : Math.max(0, left);
+}
+
+/**
+ * How an ended debuff compares with its normal length: `early`, or `ran_out` (also counted from a refresh). Null
+ * when the length isn't known, or a reapplied one ended between the two, which nothing explains. Ask only once it has
+ * ended, and only when neither a dispel nor a death removed it.
+ */
+export function endingOf(interval: DebuffInterval, lastsMs: number | null): "early" | "ran_out" | null {
+  if (lastsMs === null) return null;
+  if (interval.end_ms - interval.start_ms < lastsMs - LENGTH_SLACK_MS) return "early";
+  const from = refreshedAt(interval) ?? interval.start_ms;
+  return interval.end_ms - from >= lastsMs - LENGTH_SLACK_MS ? "ran_out" : null;
+}
+
+// ---------------------------------------------------------------------------
+// The raid frames
+// ---------------------------------------------------------------------------
+
 /**
  * The debuffs up on a player at `ms`, newest first (the latest start; ties by ability ID). None for a dead player.
  */
@@ -64,12 +123,14 @@ export function debuffsAt(
   for (const i of intervals) {
     if (ms < i.start_ms || ms >= i.end_ms) continue;
     if (!isEncounterDebuff(i, known)) continue;
+    const refreshed = refreshedAt(i);
     out.push({
       abilityId: i.ability_id,
       mechanicId: i.mechanic_id,
       startMs: i.start_ms,
       endMs: i.end_ms,
       stacks: stacksAt(i.stacks, ms),
+      refreshedMs: refreshed !== null && refreshed <= ms ? refreshed : null,
       leftMs: i.end_ms - ms,
     });
   }
@@ -116,8 +177,9 @@ export function debuffAbbr(name: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
 }
 
-/** "12.4 s left", one decimal under a minute, else m:ss. */
-export function formatLeft(ms: number): string {
+/** "12.4 s left", one decimal under a minute, else m:ss; null without a number. */
+export function formatLeft(ms: number | null): string | null {
+  if (ms === null) return null;
   const s = Math.max(0, ms) / 1000;
   if (s < 60) return `${s.toFixed(1)} s left`;
   const m = Math.floor(s / 60);

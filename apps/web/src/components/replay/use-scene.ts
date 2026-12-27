@@ -55,6 +55,8 @@ export interface Scene {
   portraitSrc: string | undefined;
   /** What the scene's layers draw; null until the scene is here. */
   overlay: Overlay | null;
+  /** A debuff's normal length, ms; null when it isn't known, or the scene isn't here yet. */
+  lengthMs: (abilityId: number) => number | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -167,5 +169,7 @@ export function useScene(
   );
   const phaseStarts = useMemo(() => [0, ...timeline.phases.map((p) => p.start_ms)], [timeline.phases]);
   const overlay = useOverlay(code, fight, { positions, timeline, units, names, followId });
-  return { units, players, marks, markTimes, sourcesAt, phaseStarts, arenas, portraitSrc, overlay };
+  const debuffs = usePullScene(code, fight).data?.mechanics.debuffs;
+  const lengthMs = useCallback((abilityId: number) => debuffs?.[abilityId]?.lasts_ms ?? null, [debuffs]);
+  return { units, players, marks, markTimes, sourcesAt, phaseStarts, arenas, portraitSrc, overlay, lengthMs };
 }

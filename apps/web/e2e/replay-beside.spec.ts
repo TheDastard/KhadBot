@@ -72,7 +72,7 @@ test.describe("raid frames", () => {
     await openReplay(page, `${SYNTH}?t=20000`);
     await page.getByRole("tab", { name: "Raid" }).click();
     const tank = frame(page, "Tankyboi");
-    await expect(tank).toHaveAccessibleName(/^Tankyboi, Tank, \d+% health, Synth Curse, 10\.0 s left$/);
+    await expect(tank).toHaveAccessibleName(/^Tankyboi, Tank, \d+% health, Synth Curse$/); // no time left: its length isn't known
     await expect(tank.locator("[data-role-icon]")).toHaveAttribute("data-role-icon", "shield");
     await expect(tank.locator(`[data-icon-ability-id="${CURSE}"]`)).toBeVisible();
     await expect(frame(page, "Healz")).toHaveAccessibleName(/no encounter debuffs$/);
@@ -109,7 +109,7 @@ test.describe("Beside", () => {
     await expect(label).toHaveAttribute("data-start", "5000");
     await expect(label).toContainText("0:05 – 0:35, following the playhead");
     const tank = frame(page, "Tankyboi");
-    await expect(tank).toHaveAccessibleName(/Curse, 10\.0 s left$/);
+    await expect(tank).toHaveAccessibleName(/Synth Curse$/);
     const viewport = page.getByTestId("timeline-viewport");
     const scrollAt20 = await viewport.evaluate((el) => el.scrollLeft);
     expect(scrollAt20).toBeGreaterThan(0);

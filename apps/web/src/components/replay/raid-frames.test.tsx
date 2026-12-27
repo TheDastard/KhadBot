@@ -71,6 +71,10 @@ const positions = {
 };
 const names: Record<string, string> = { curse: "Curse", venom: "Stone Venom", a: "Alpha", b: "Beta", c: "Gamma", d: "Delta" };
 
+/** Normal lengths: a dispel ends the curse 4 s early, and Alpha to Delta have none. */
+const LENGTHS: Record<number, number> = { 900601: 20_000, 77: 30_000 };
+const lengthMs = (id: number) => LENGTHS[id] ?? null;
+
 const render = (ui: ReactElement) => rtlRender(<TooltipProvider delayDuration={0}>{ui}</TooltipProvider>);
 
 const facts = (id: string): MechanicFacts => ({
@@ -94,6 +98,7 @@ function renderFrames(followKey: string | null = null, onFollow = vi.fn()) {
       mechanicName={(id) => names[id] ?? id}
       mechanicFacts={facts}
       mechanicOfAbility={null}
+      lengthMs={lengthMs}
     />,
   );
   return onFollow;
@@ -106,13 +111,14 @@ describe("RaidFrames", () => {
     expect(frameOrder(players).map((u) => u.name)).toEqual(["Tankyboi", "Healz", "Alphadps", "Betadps"]);
   });
 
-  it("names each frame's player, role, health and debuffs", () => {
+  it("names each frame's player, role, health and debuffs, with the time left of a normal length alone", () => {
+    // The curse was dispelled at 0:30, 4 s early; the venom gained a stack; nothing says how long the others last.
     act(() => commitPlayhead(20_000));
     renderFrames();
-    expect(frame(/^Tankyboi/).querySelector("[data-frame-label]")?.textContent).toBe("Tankyboi, Tank, 64% health, Curse, 10.0 s left");
-    expect(frame(/^Healz/).querySelector("[data-frame-label]")?.textContent).toBe("Healz, Healer, 64% health, Stone Venom, 2 stacks, 20.0 s left");
+    expect(frame(/^Tankyboi/).querySelector("[data-frame-label]")?.textContent).toBe("Tankyboi, Tank, 64% health, Curse, 14.0 s left");
+    expect(frame(/^Healz/).querySelector("[data-frame-label]")?.textContent).toBe("Healz, Healer, 64% health, Stone Venom, 2 stacks");
     expect(frame(/^Alphadps/).querySelector("[data-frame-label]")?.textContent).toBe("Alphadps, Damage, dead");
-    expect(frame(/^Betadps/).querySelector("[data-frame-label]")?.textContent).toMatch(/^Betadps, 64% health, Delta, 20.0 s left; Gamma/);
+    expect(frame(/^Betadps/).querySelector("[data-frame-label]")?.textContent).toMatch(/^Betadps, 64% health, Delta; Gamma/);
   });
 
   it("marks tanks with the shield and healers with the cross, never damage dealers, and names the role in words", () => {
@@ -137,6 +143,7 @@ describe("RaidFrames", () => {
         onFollow={vi.fn()}
         mechanicName={(id) => names[id] ?? id}
         mechanicOfAbility={null}
+        lengthMs={lengthMs}
         onLinkPlayer={onLink}
       />,
     );
@@ -157,6 +164,7 @@ describe("RaidFrames", () => {
           onFollow={vi.fn()}
           mechanicName={(id) => names[id] ?? id}
           mechanicOfAbility={null}
+          lengthMs={lengthMs}
           linkedKey={key}
           onLinkPlayer={onLink}
         />
@@ -195,7 +203,11 @@ describe("RaidFrames", () => {
     expect(card.textContent).toContain("Healz");
     expect(card.textContent).toContain("Warrior · Healer");
     expect(card.textContent).toContain("Stone Venom");
-    expect(card.textContent).toContain("2 stacks · 20.0 s left");
+    expect(card.textContent).toContain("2 stacks");
+    expect(card.textContent).not.toContain("left");
+    cleanup();
+    renderFrames("1");
+    expect(screen.getByTestId("followed-card").textContent).toContain("14.0 s left");
   });
 
   it("draws two applications of one ability from the same moment as two icons", () => {
@@ -211,6 +223,7 @@ describe("RaidFrames", () => {
         onFollow={vi.fn()}
         mechanicName={(id) => names[id] ?? id}
         mechanicOfAbility={null}
+        lengthMs={lengthMs}
       />,
     );
     expect(frame(/^Tankyboi/).querySelectorAll("[data-icon-ability-id='900601']")).toHaveLength(2);
@@ -237,7 +250,7 @@ describe("RaidFrames", () => {
     expect(cardLink.getAttribute("data-ability-id")).toBe("77");
   });
 
-  it("opens a tooltip on a frame's debuff icon with the mechanic, stacks, time left and rule", async () => {
+  it("opens a tooltip on a frame's debuff icon with the mechanic, stacks and rule", async () => {
     act(() => commitPlayhead(20_000));
     renderFrames();
     const icon = frame(/^Healz/).querySelector("[data-icon-ability-id='77']")!;
@@ -245,7 +258,8 @@ describe("RaidFrames", () => {
     fireEvent.pointerMove(icon);
     const tip = await screen.findByRole("tooltip");
     expect(tip.textContent).toContain("Stone Venom");
-    expect(tip.textContent).toContain("2 stacks · 20.0 s left");
+    expect(tip.textContent).toContain("2 stacks");
+    expect(tip.textContent).not.toContain("left");
     expect(tip.textContent).toContain("Stacking poison on the healers.");
     expect(tip.textContent).toContain("Failed at 3 stacks or more");
   });
