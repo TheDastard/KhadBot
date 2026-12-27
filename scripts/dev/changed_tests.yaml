@@ -1,0 +1,128 @@
+# What `mise run test:changed` runs beyond the tests pytest-testmon selects (scripts/dev/changed_tests.py).
+#
+# testmon follows the Python code each test executes, in its own process. This file covers the rest: data files, and
+# Python that tests run in a subprocess.
+#
+#   always   tests that check the whole repository, run every time
+#   rules    the first rule with a glob matching a changed file decides:
+#              paths  globs over repo-relative paths (`*` within a segment, `**` across segments)
+#              tests  test files or folders, `all` for the whole suite, or [] for none
+#
+# A changed file that is not Python and matches no rule runs the whole suite. tests/unit/scripts/dev/
+# test_changed_tests.py fails when a tracked data file matches no rule or a rule names a test path that is gone. A new
+# test that reads a data file belongs in that file's rule.
+
+always:
+  - tests/unit/scripts/dev/test_changed_tests.py
+  - tests/unit/scripts/dev/test_check_docs.py
+  - tests/unit/scripts/dev/test_commit_tags.py
+
+rules:
+  # ── Everything depends on it ─────────────────────────────────────────────
+  - paths: [pyproject.toml, uv.lock, .python-version]
+    tests: all
+
+  # ── No unit test reads it (the `always` checks still run) ────────────────
+  - paths:
+      - "**/*.md"
+      - docs/**
+      - .claude/**
+      - .github/**
+      - .vscode/**
+      - apps/**
+      - packages/**
+      - package.json
+      - pnpm-*.yaml
+      - mise.toml
+      - .dockerignore
+      - .gitattributes
+      - .gitignore
+      - .pre-commit-config.yaml
+      - scripts/**/*.ps1
+      - scripts/dev/*.yaml
+    tests: []
+
+  # ── Python a test runs in a subprocess ───────────────────────────────────
+  - paths: [src/khadbot/error_reporting.py, src/khadbot/logging_setup.py, src/khadbot/main.py]
+    tests: [tests/unit/test_error_reporting.py]
+
+  # ── Settings and deployment ──────────────────────────────────────────────
+  - paths: [.env.example, deploy/**]
+    tests:
+      - tests/unit/deploy
+      - tests/unit/scripts/dev
+      - tests/unit/test_config_env.py
+  - paths: [src/khadbot/db/migrations/**]
+    tests: [tests/unit/db, tests/unit/jobs/test_queue_schema.py]
+  - paths: [contracts/**]
+    tests: [tests/unit/api/test_app.py]
+  - paths: [scripts/data/arena_capture/**]
+    tests: [tests/unit/scripts/data/arena_capture]
+
+  # ── Config ───────────────────────────────────────────────────────────────
+  - paths: [config/pricing/**]
+    tests: [tests/unit/jobs, tests/unit/test_llm_fake.py, tests/unit/test_main.py]
+  - paths:
+      - config/encounters/**
+      - config/registries/cooldown_*.yaml
+      - config/registries/*_cooldowns.yaml
+      - config/registries/dispel_spells.yaml
+      - config/registries/friendly_damage.yaml
+      - config/registries/spec_roles.yaml
+    tests:
+      - tests/unit/api
+      - tests/unit/auth/test_wiring.py
+      - tests/unit/cli
+      - tests/unit/db/test_read_models.py
+      - tests/unit/encounter
+      - tests/unit/jobs
+      - tests/unit/scripts/data
+      - tests/unit/storage
+      - tests/unit/test_wiring_dev_encounters.py
+  - paths:
+      - config/arenas/**
+      - config/portraits/**
+      - config/registries/art_files.yaml
+      - config/registries/boss_art.yaml
+      - config/registries/servers.yaml
+    tests:
+      - tests/unit/api
+      - tests/unit/auth/test_wiring.py
+      - tests/unit/db/test_read_models.py
+      - tests/unit/encounter/analysis
+      - tests/unit/scripts/data
+      - tests/unit/test_wiring_dev_encounters.py
+      - tests/unit/wcl/test_search_queries.py
+
+  # ── Fixtures and goldens ─────────────────────────────────────────────────
+  # SYNTH01 and the synthetic encounter file and registries feed about a third of the test files.
+  - paths:
+      - tests/fixtures/encounter/wcl/SYNTH01/**
+      - tests/fixtures/encounter/encounters/**
+      - tests/fixtures/encounter/registries/**
+    tests: all
+  - paths: [tests/fixtures/encounter/wcl_views/**]
+    tests: [tests/unit/encounter/test_analysis.py]
+  - paths: [tests/fixtures/encounter/wcl/**]
+    tests:
+      - tests/unit/api
+      - tests/unit/db/test_read_models.py
+      - tests/unit/encounter/analysis
+      - tests/unit/encounter/ingest
+      - tests/unit/encounter/test_analysis.py
+      - tests/unit/encounter/test_real_fixtures.py
+      - tests/unit/encounter/test_records_store.py
+      - tests/unit/jobs/test_queue_replay.py
+      - tests/unit/scripts/data
+      - tests/unit/storage/test_data_dir_compat.py
+      - tests/unit/storage/test_factory.py
+  - paths: [tests/golden/digests/**, tests/golden/normalized/**, tests/golden/storage/**]
+    tests:
+      - tests/unit/encounter/ingest/test_normalize_store_ingest.py
+      - tests/unit/encounter/test_digest.py
+      - tests/unit/encounter/test_real_fixtures.py
+      - tests/unit/storage/test_data_dir_compat.py
+  - paths: [tests/fixtures/encounter/example_night/**, tests/golden/damage_taken/**, tests/golden/night/**]
+    tests: [tests/unit/encounter]
+  - paths: [tests/golden/questions.yaml]
+    tests: [tests/unit/encounter/test_golden_harness.py]

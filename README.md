@@ -94,6 +94,7 @@ Examples:
 | `mise run check` | All read-only gates: lint + typecheck + unit tests. Run before every commit. |
 | `mise run test` | Every test suite |
 | `mise run test:unit` | Unit tests only (no LLM inference, no network) |
+| `mise run test:changed` | Only the unit tests your changes affect, for quick feedback; `check` is still the gate |
 | `mise run test:integ` | Integration tests; needs a running LLM backend (Ollama by default, or `LLM_PROVIDER=groq`) |
 | `mise run test:eval` | Golden-question eval via LangSmith (Anthropic only, expensive) |
 | `mise run lint` / `mise run format` / `mise run typecheck` | ruff check, ruff format + fix, mypy |
