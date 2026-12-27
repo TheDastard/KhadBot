@@ -6,7 +6,7 @@
 
 "use client";
 
-import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { usePull } from "@/components/pull/pull-context";
@@ -52,8 +52,8 @@ function Neighbours({ all, at }: { all: PullMechanicsData["mechanics"]; at: numb
     ) : null;
   return (
     <nav aria-label="Mechanics" className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-      <TabLink code={code} fight={fight} tab="mechanics" className="inline-flex min-h-8 items-center gap-1.5">
-        <ArrowLeftIcon aria-hidden className="size-3.5" /> All mechanics
+      <TabLink code={code} fight={fight} tab="mechanics" className="inline-flex min-h-8 items-center gap-1">
+        <span aria-hidden>‹ </span>All mechanics
       </TabLink>
       <span className="flex gap-2">
         {link(all[at - 1], "Previous", <ChevronLeftIcon aria-hidden className="size-4" />)}

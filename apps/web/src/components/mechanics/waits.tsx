@@ -5,9 +5,9 @@
 
 "use client";
 
+import { PlayerLink } from "@/components/pull/player-link";
 import { usePull } from "@/components/pull/pull-context";
 import { SectionCard } from "@/components/pull/section-card";
-import { PlayerName } from "@/components/shared/player-name";
 import { TimeLink } from "@/components/shared/time-link";
 import { usePullTimeline } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -30,12 +30,12 @@ export function WaitsSection({ mechanic }: { mechanic: PullMechanic }) {
     <SectionCard title="How long each one stayed on" note={`${seconds(limit)} allowed`} testId="mechanic-waits">
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px]" data-keep-clear="chart">
         {waits.map((w) => {
-          const { name, playerClass } = player(w.actorId);
+          const { name } = player(w.actorId);
           return (
             <li key={w.key} className="grid grid-cols-1 items-center gap-x-3 gap-y-1 @[620px]:grid-cols-[190px_minmax(0,1fr)_230px]">
               <span className="flex min-w-0 items-center gap-2">
                 <TimeLink tMs={w.tMs} evidenceRef={w.ref} className="min-h-6" />
-                <PlayerName name={name} playerClass={playerClass} className="truncate" />
+                <PlayerLink name={name} className="inline-flex min-h-6 min-w-0 items-center" nameClass="truncate" />
               </span>
               <span aria-hidden className="relative h-3.5 rounded-xs bg-s3">
                 <span className={cn("absolute inset-y-0 left-0 rounded-xs", w.late ? "bg-bad" : "bg-ok")} style={{ width: at(w.ms) }} />

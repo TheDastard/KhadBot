@@ -21,6 +21,7 @@ vi.mock("@/lib/queries", () => ({
 vi.mock("@/lib/api", () => ({ apiBase: () => "http://localhost:8000" }));
 vi.mock("@/components/pull/queries", () => ({ useEvidence: () => ({ data: undefined }) }));
 // The chart at once, where the app loads it after the page.
+vi.mock("@/components/pull/player-link", () => ({ PlayerLink: ({ name }: { name: string }) => <span>{name}</span> }));
 vi.mock("next/dynamic", () => ({ default: () => (props: ComponentProps<typeof SliceChart>) => <SliceChart {...props} /> }));
 vi.mock("next/link", () => ({
   default: ({ onNavigate, prefetch: _p, scroll: _s, ...rest }: Omit<ComponentProps<"a">, "ref"> & { onNavigate: (e: { preventDefault: () => void }) => void; prefetch?: boolean; scroll?: boolean }) => (

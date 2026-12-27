@@ -9,10 +9,10 @@
 
 import { useState } from "react";
 
+import { PlayerLink } from "@/components/pull/player-link";
 import { usePull } from "@/components/pull/pull-context";
 import { RefChip } from "@/components/pull/ref-chip";
 import { SectionCard, TableBox, Th } from "@/components/pull/section-card";
-import { PlayerName } from "@/components/shared/player-name";
 import { TimeLink } from "@/components/shared/time-link";
 import { useFocusActions, useFocusFollow } from "@/lib/focus";
 import { cn } from "@/lib/utils";
@@ -49,11 +49,11 @@ function Row({ time: o, mechanic, measured }: { time: MechanicTime; mechanic: Pu
             <p key={g.words} className="m-0">
               <span className="text-mut">{g.words}: </span>
               {g.players.map((p, i) => {
-                const { name, playerClass } = player(p.actorId);
+                const { name } = player(p.actorId);
                 return (
                   <span key={p.actorId} className={cn(p.actorId === follow && "underline decoration-acc decoration-2 underline-offset-2")}>
                     {i > 0 ? ", " : ""}
-                    <PlayerName name={name} playerClass={playerClass} />
+                    <PlayerLink name={name} />
                     {p.failures > 1 ? ` ×${p.failures}` : ""}
                   </span>
                 );

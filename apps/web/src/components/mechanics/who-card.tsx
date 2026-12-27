@@ -10,7 +10,7 @@ import { useState } from "react";
 import { usePull } from "@/components/pull/pull-context";
 import { SectionCard } from "@/components/pull/section-card";
 import { FOCUS_BAR, FocusNote } from "@/components/pull/focus-mark";
-import { PlayerName } from "@/components/shared/player-name";
+import { PlayerLink } from "@/components/pull/player-link";
 import { useFocusFollow } from "@/lib/focus";
 import { formatCompact } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -64,12 +64,12 @@ export function WhoCard({ mechanic, night, ready }: { mechanic: PullMechanic; ni
           </thead>
           <tbody>
             {shown.map((p) => {
-              const { name, playerClass } = player(p.actorId);
+              const { name } = player(p.actorId);
               const mine = p.actorId === follow;
               return (
                 <tr key={p.actorId} data-focus-player={mine || undefined} className="border-t border-line">
                   <th scope="row" className={cn("py-1.5 pr-2 text-left font-medium", mine && cn(FOCUS_BAR, "pl-2"))}>
-                    <PlayerName name={name} playerClass={playerClass} />
+                    <PlayerLink name={name} />
                     {mine ? <FocusNote /> : null}
                   </th>
                   <td className="px-2 py-1.5 text-right whitespace-nowrap">

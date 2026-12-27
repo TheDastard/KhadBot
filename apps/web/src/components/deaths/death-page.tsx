@@ -8,9 +8,9 @@
 
 import { useEffect, useRef } from "react";
 
+import { PlayerLink } from "@/components/pull/player-link";
 import { usePull } from "@/components/pull/pull-context";
 import { TabLink } from "@/components/pull/tab-link";
-import { PlayerName } from "@/components/shared/player-name";
 import { TimeLink } from "@/components/shared/time-link";
 import { Records } from "@/components/summary/records";
 import { Words } from "@/components/summary/words";
@@ -79,7 +79,7 @@ export function DeathPage({ data, death: d }: { data: DeathsData; death: DeathDa
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-col gap-1.5">
             <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]" data-testid="death-who">
-              <PlayerName name={d.player.name} code={code} />
+              <PlayerLink name={d.player.name} />
               <TimeLink tMs={d.t_ms} evidenceRef={d.ref} />
               {d.verdict ? <VerdictChip verdict={d.verdict} /> : null}
               {d.life > 1 ? <span className="text-xs text-mut">Death after a resurrection</span> : null}
@@ -100,7 +100,6 @@ export function DeathPage({ data, death: d }: { data: DeathsData; death: DeathDa
           <Checks death={d} />
           <HealthGraph
             key={d.ref}
-            code={code}
             player={d.player.name}
             health={{ data: health.data, isPending: health.isPending, error: health.error, refetch: () => void health.refetch() }}
             events={{ data: events.data, isPending: events.isPending, error: events.error, refetch: () => void events.refetch() }}

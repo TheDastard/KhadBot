@@ -58,6 +58,21 @@ test("the header stays one row on a wipe at 1440 px with a long boss name and th
   expect((await header(page).boundingBox())!.height).toBeLessThanOrEqual(60);
 });
 
+test("a player's name opens their page from Deaths and from Throughput", async ({ page }) => {
+  for (const [path, inside] of [
+    ["/deaths/2", "death-graph"],
+    ["/throughput", "section-damage-taken"],
+    ["/throughput/windows/cataclysm/1", "window-cooldowns"],
+  ] as const) {
+    await page.goto(`${WIPE}${path}`);
+    const link = page.getByTestId(inside).locator('a[href*="/players/"]').first();
+    const name = (await link.textContent())!;
+    await link.click();
+    await expect(page).toHaveURL(/\/players\/\d+/);
+    await expect(page.getByTestId("player-page")).toContainText(name);
+  }
+});
+
 test("on a phone the strip's names stay clear of each other and of the wipe", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const pull of [WIPE, KILL]) {

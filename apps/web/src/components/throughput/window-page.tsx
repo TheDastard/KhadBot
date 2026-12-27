@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useMemo, type ReactNode } from "react";
 
 import { useFocusName } from "@/components/pull/focus-player";
+import { PlayerLink } from "@/components/pull/player-link";
 import { usePull } from "@/components/pull/pull-context";
 import { RefChip } from "@/components/pull/ref-chip";
 import { SectionCard } from "@/components/pull/section-card";
@@ -20,7 +21,6 @@ import { SubjectPage } from "@/components/pull/subject";
 import { TabLink } from "@/components/pull/tab-link";
 import { withSearch } from "@/components/pull/tab-navigation";
 import { AbilityName } from "@/components/shared/ability-name";
-import { PlayerName } from "@/components/shared/player-name";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { sentenceText, Words } from "@/components/summary/words";
 import { TimelineSlice } from "@/components/timeline/slice";
@@ -55,11 +55,10 @@ function Group({ title, children, name }: { title: ReactNode; children: ReactNod
 }
 
 function CooldownLine({ c, when }: { c: WindowCooldown; when?: string }) {
-  const { code } = usePull();
   return (
     <div className="flex items-center justify-between gap-2">
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-        {c.player ? <PlayerName name={c.player} code={code} /> : null}
+        {c.player ? <PlayerLink name={c.player} /> : null}
         <AbilityName spellId={c.spell_id} name={c.name} />
         {c.player ? null : <span className="text-mut">{c.procced ? "procced, with no cast in the log" : "with no cast in the log"}</span>}
         {when ? <span className="text-mut">{when}</span> : null}
@@ -76,12 +75,11 @@ function Lines({ of: cooldowns, when }: { of: readonly WindowCooldown[]; when?: 
 }
 
 function Question({ c }: { c: WindowCooldown }) {
-  const { code } = usePull();
   return c.question ? (
     <p data-question="" className="m-0 text-[13px] text-mut [&_a]:text-mut">
       {c.player ? (
         <>
-          <PlayerName name={c.player} code={code} />:{" "}
+          <PlayerLink name={c.player} />:{" "}
         </>
       ) : null}
       <Words sentence={c.question} />
@@ -90,7 +88,6 @@ function Question({ c }: { c: WindowCooldown }) {
 }
 
 function CooldownsCard({ w }: { w: DamageWindow }) {
-  const { code } = usePull();
   const [asked, more] = [w.to_check.slice(0, ASKED), w.to_check.slice(ASKED)];
   return (
     <SectionCard title="Raid cooldowns" testId="window-cooldowns">
@@ -117,7 +114,7 @@ function CooldownsCard({ w }: { w: DamageWindow }) {
                   {r.players.map((p, i) => (
                     <span key={p}>
                       {i ? ", " : ""}
-                      <PlayerName name={p} code={code} />
+                      <PlayerLink name={p} />
                     </span>
                   ))}
                 </span>
@@ -169,7 +166,7 @@ function LowestCard({ w }: { w: DamageWindow }) {
         <ul className="m-0 flex list-none flex-col p-0 text-sm">
           {players.map((p) => (
             <li key={p.actor_id} className="flex justify-between gap-2 border-t border-line py-1.5">
-              <PlayerName name={p.name} code={code} />
+              <PlayerLink name={p.name} />
               <span className="font-mono">{p.dead ? "Died" : `${Math.round(p.pct!)}%`}</span>
             </li>
           ))}

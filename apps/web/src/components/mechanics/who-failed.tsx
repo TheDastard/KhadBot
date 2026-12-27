@@ -6,7 +6,7 @@
 
 import { usePull } from "@/components/pull/pull-context";
 import { FOCUS_BAR, FocusNote } from "@/components/pull/focus-mark";
-import { PlayerName } from "@/components/shared/player-name";
+import { PlayerLink } from "@/components/pull/player-link";
 import { TimeLink } from "@/components/shared/time-link";
 import { useFocusFollow } from "@/lib/focus";
 import { cn } from "@/lib/utils";
@@ -32,7 +32,7 @@ export function FailedByList({ by }: { by: readonly FailedBy[] }) {
           >
             <span className="min-w-28">
               {who ? (
-                <PlayerName name={who.name} playerClass={who.playerClass} />
+                <PlayerLink name={who.name} className="inline-flex min-h-6 min-w-0 items-center" />
               ) : (
                 <span className="text-mut">Charged to no one</span>
               )}

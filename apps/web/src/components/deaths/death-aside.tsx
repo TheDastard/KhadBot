@@ -9,13 +9,13 @@ import { Fragment, type ReactNode } from "react";
 
 import { openInTimeline } from "@/components/panel/frame";
 import { spellIdOf } from "@/components/pull/names";
+import { PlayerLink } from "@/components/pull/player-link";
 import { usePull } from "@/components/pull/pull-context";
 import { SectionCard } from "@/components/pull/section-card";
 import { captionFor } from "@/components/replay/caption";
 import { MiniReplay } from "@/components/replay/mini-replay";
 import { useRecordSelection } from "@/components/replay/use-selection";
 import { AbilityName } from "@/components/shared/ability-name";
-import { PlayerName } from "@/components/shared/player-name";
 import { SkeletonBlock, SkeletonText } from "@/components/shared/skeletons";
 import type { EventRow } from "@/components/events/event-rows";
 import { windowAround } from "@/lib/focus";
@@ -144,7 +144,7 @@ export function OthersCard({ death: d, deaths, rows, rowsPending, limits }: {
       ) : lived.length > 0 ? (
         <Names testId="hit-with" label={`${lived.length} ${died.length > 0 ? "more " : ""}${lived.length === 1 ? "was" : "were"} hit with them, and didn't die then`}>
           {lived.map((name) => (
-            <PlayerName key={name} name={name} code={code} />
+            <PlayerLink key={name} name={name} />
           ))}
         </Names>
       ) : (

@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 
+import { PlayerLink } from "@/components/pull/player-link";
 import { usePull } from "@/components/pull/pull-context";
 import { RefChip } from "@/components/pull/ref-chip";
 import { SectionCard, TableBox, Th } from "@/components/pull/section-card";
@@ -19,7 +20,6 @@ import { withSearch } from "@/components/pull/tab-navigation";
 import { spellIdOf } from "@/components/pull/names";
 import { AbilityName } from "@/components/shared/ability-name";
 import { STAKES_TEXT } from "@/components/shared/availability";
-import { PlayerName } from "@/components/shared/player-name";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { TimeLink } from "@/components/shared/time-link";
 import { sentenceText, Words } from "@/components/summary/words";
@@ -46,7 +46,6 @@ const NAV = "rounded-sm border border-line px-3 py-1.5 text-[13px] text-ink no-u
 // ---------------------------------------------------------------------------
 
 function PlayerRows({ players }: { players: ReadonlyArray<{ player: string; casts: BurnCooldown[] }> }) {
-  const { code } = usePull();
   return (
     <TableBox minWidth={360} label="Offensive casts by player">
       <thead>
@@ -59,7 +58,7 @@ function PlayerRows({ players }: { players: ReadonlyArray<{ player: string; cast
         {players.map((p) => (
           <tr key={p.player} data-player={p.player} className="border-t border-line align-top">
             <td className="px-2 py-1.5">
-              <PlayerName name={p.player} code={code} />
+              <PlayerLink name={p.player} />
             </td>
             <td className="px-2 py-1.5">
               <span className="flex flex-wrap gap-x-4 gap-y-1">

@@ -12,9 +12,9 @@ import { useRef, useState } from "react";
 
 import { rowFlag, type EventRow } from "@/components/events/event-rows";
 import { spellIdOf } from "@/components/pull/names";
+import { PlayerLink } from "@/components/pull/player-link";
 import { SectionCard, TableBox, Th } from "@/components/pull/section-card";
 import { AbilityName } from "@/components/shared/ability-name";
-import { PlayerName } from "@/components/shared/player-name";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { TimeLink } from "@/components/shared/time-link";
 import { markGroups } from "@/components/summary/logic";
@@ -117,7 +117,7 @@ function Plot({ readings, marks, fromMs, toMs, lowPct, label }: {
   );
 }
 
-function What({ mark: m, code }: { mark: GraphMark; code: string }) {
+function What({ mark: m }: { mark: GraphMark }) {
   const name = <AbilityName spellId={spellIdOf(m.abilityId)} name={m.name} />;
   switch (m.kind) {
     case "death":
@@ -129,7 +129,7 @@ function What({ mark: m, code }: { mark: GraphMark; code: string }) {
           {m.from ? (
             <>
               {" "}
-              from <PlayerName name={m.from} code={code} />
+              from <PlayerLink name={m.from} />
             </>
           ) : (
             " pressed"
@@ -139,7 +139,7 @@ function What({ mark: m, code }: { mark: GraphMark; code: string }) {
     case "heal":
       return (
         <>
-          Heal from {m.from ? <PlayerName name={m.from} code={code} /> : "an unknown source"} ({name}){" "}
+          Heal from {m.from ? <PlayerLink name={m.from} /> : "an unknown source"} ({name}){" "}
           <span className="font-mono text-mut">{formatNumber(m.amount ?? 0)}</span>
         </>
       );
@@ -152,7 +152,7 @@ function What({ mark: m, code }: { mark: GraphMark; code: string }) {
   }
 }
 
-function Marks({ marks, code }: { marks: readonly GraphMark[]; code: string }) {
+function Marks({ marks }: { marks: readonly GraphMark[] }) {
   return (
     <ol className="m-0 flex list-none flex-col p-0 text-[13px]" aria-label="Marked on the graph" data-testid="graph-marks">
       {marks.map((m, i) => (
@@ -167,7 +167,7 @@ function Marks({ marks, code }: { marks: readonly GraphMark[]; code: string }) {
             <TimeLink tMs={m.t_ms} evidenceRef={m.ref} />
           </span>
           <span className="min-w-0">
-            <What mark={m} code={code} />
+            <What mark={m} />
           </span>
           <span className="col-start-3 font-mono text-xs text-mut @[520px]:col-start-4">{m.pct === null || m.kind === "death" ? "" : `${Math.round(m.pct)}% after`}</span>
         </li>
@@ -176,7 +176,7 @@ function Marks({ marks, code }: { marks: readonly GraphMark[]; code: string }) {
   );
 }
 
-function EveryEvent({ rows, code }: { rows: readonly EventRow[]; code: string }) {
+function EveryEvent({ rows }: { rows: readonly EventRow[] }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="border-t border-line pt-2" data-testid="every-event">
@@ -216,7 +216,7 @@ function EveryEvent({ rows, code }: { rows: readonly EventRow[]; code: string })
                     <td className="px-2 py-1">
                       {row.ability ? <AbilityName spellId={row.ability_id} name={row.ability} /> : null}
                     </td>
-                    <td className="px-2 py-1">{row.source ? <PlayerName name={row.source} code={code} className="font-normal" /> : null}</td>
+                    <td className="px-2 py-1">{row.source ? <PlayerLink name={row.source} nameClass="font-normal" /> : null}</td>
                     <td className="px-2 py-1 text-right">{row.amount == null ? "" : formatNumber(row.amount)}</td>
                     <td className="px-2 py-1 text-right">{row.hp_pct == null ? "" : `${row.hp_pct.toFixed(1)}%`}</td>
                     <td className={cn("px-2 py-1 text-xs", flag.tone === "bad" ? "font-semibold text-bad" : "text-mut")}>{flag.text}</td>
@@ -249,8 +249,7 @@ function Failed({ what, error, onRetry }: { what: string; error: unknown; onRetr
   );
 }
 
-export function HealthGraph({ code, player, health, events, marks, deathMs, lowPct }: {
-  code: string;
+export function HealthGraph({ player, health, events, marks, deathMs, lowPct }: {
   player: string;
   health: QueryState<Readings | null>;
   events: QueryState<EventRow[]>;
@@ -291,8 +290,8 @@ export function HealthGraph({ code, player, health, events, marks, deathMs, lowP
         <Failed what="The events before this death" error={events.error} onRetry={events.refetch} />
       ) : (
         <>
-          <Marks marks={marks} code={code} />
-          <EveryEvent rows={events.data ?? []} code={code} />
+          <Marks marks={marks} />
+          <EveryEvent rows={events.data ?? []} />
         </>
       )}
     </SectionCard>

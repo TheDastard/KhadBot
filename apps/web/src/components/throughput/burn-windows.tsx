@@ -12,11 +12,11 @@
 
 "use client";
 
+import { PlayerLink } from "@/components/pull/player-link";
 import { usePull } from "@/components/pull/pull-context";
 import { SectionCard, Th } from "@/components/pull/section-card";
 import { TabLink } from "@/components/pull/tab-link";
 import { AbilityName } from "@/components/shared/ability-name";
-import { PlayerName } from "@/components/shared/player-name";
 import { TimeLink } from "@/components/shared/time-link";
 import { TimelineSlice } from "@/components/timeline/slice";
 import { spellIdOf } from "@/components/pull/names";
@@ -84,10 +84,9 @@ export function LifetimeBars({ windows, current = null }: { windows: readonly Bu
 }
 
 export function CooldownName({ c }: { c: BurnCooldown }) {
-  const { code } = usePull();
   return (
     <span className="whitespace-nowrap">
-      <PlayerName name={c.player} code={code} /> <AbilityName spellId={spellIdOf(c.spell_id)} name={c.name} />
+      <PlayerLink name={c.player} /> <AbilityName spellId={spellIdOf(c.spell_id)} name={c.name} />
     </span>
   );
 }

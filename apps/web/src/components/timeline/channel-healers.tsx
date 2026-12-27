@@ -4,13 +4,14 @@
 // cast its spell's icon with a tail as long as the effect lasted and the spell's name. Every lane is drawn, however
 // many: a cast folded away here would be the gap a reader is looking for.
 //
-// A noted lane (`raidLanes`, for a slice) names the spell in its label too, says after each bar what the cast met, and
+// A noted lane (`raidLanes`, for a slice on a pull's page) links the player and names the spell in its label too, says after each bar what the cast met, and
 // at the track's end how often it was cast (`LaneCounts`).
 
 "use client";
 
 import { memo } from "react";
 
+import { PlayerLink } from "@/components/pull/player-link";
 import { PlayerName } from "@/components/shared/player-name";
 import { cn } from "@/lib/utils";
 
@@ -65,7 +66,11 @@ export function HealerLabels({ lanes, code }: { lanes: readonly CasterLane[]; co
           )}
           style={{ height: H_CAST_ROW }}
         >
-          <PlayerName name={lane.caster} code={code} className={cn("truncate", lane.noted && "sm:w-[42%] sm:shrink-0")} />
+          {lane.noted ? (
+            <PlayerLink name={lane.caster} className="truncate sm:w-[42%] sm:shrink-0" />
+          ) : (
+            <PlayerName name={lane.caster} code={code} className="truncate" />
+          )}
           {lane.focus ? <span className="sr-only">(your focus player)</span> : null}
           {lane.noted ? <span className="min-w-0 truncate max-sm:sr-only">{lane.spell}</span> : null}
         </span>

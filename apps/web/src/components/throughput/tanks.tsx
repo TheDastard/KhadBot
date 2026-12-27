@@ -16,11 +16,11 @@
 
 import { useMemo } from "react";
 
+import { PlayerLink } from "@/components/pull/player-link";
 import { usePull } from "@/components/pull/pull-context";
 import { useEncounterNames } from "@/components/pull/queries";
 import { SectionCard } from "@/components/pull/section-card";
 import { UnverifiedTag } from "@/components/pull/unverified-tag";
-import { PlayerName } from "@/components/shared/player-name";
 import { TimeLink } from "@/components/shared/time-link";
 import { Words } from "@/components/summary/words";
 import { TimelineSlice } from "@/components/timeline/slice";
@@ -34,7 +34,6 @@ import { ViewAnswer, ViewHead } from "./view-switch";
 const TANK_ROWS = ["tanks"] as const;
 
 function Swings({ data }: { data: TanksData }) {
-  const { code } = usePull();
   return (
     <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
       {data.bosses.map((b) => (
@@ -44,7 +43,7 @@ function Swings({ data }: { data: TanksData }) {
           </span>
           {b.holders.map((h) => (
             <span key={h.player_id} className="whitespace-nowrap">
-              <PlayerName name={h.player} code={code} />{" "}
+              <PlayerLink name={h.player} />{" "}
               <span className="text-mut">
                 {h.swings} · {h.taunts} taunt{h.taunts === 1 ? "" : "s"}
               </span>
