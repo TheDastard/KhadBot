@@ -288,7 +288,7 @@ interpolated between samples at most 0.6 s apart; hits (p95, farthest) by diffic
 ## Stack limits
 
 The game data's value matches every limit measured: Eternal Venom (1290336) 11 on Normal and 10 on Heroic, Nullify
-(1308875) 5 on Heroic and 3 on Mythic. Eternal Venom has no Mythic value of its own there, though the tenth stack kills.
+(1308875) 6, 5 and 3. Eternal Venom has no Mythic value of its own there, though the tenth stack kills.
 
 ### How Nullify kills
 
@@ -299,10 +299,10 @@ no damage that grows with stacks: the DoT (1308876) does, by 39k a stack on Hero
 |---|---|---|---|
 | Limit | 5 | 3 | 6 |
 | Client value | 5 | 3 | 6 |
-| Pulls with the debuff | 2, on Oct 13 and 27, 24 and 20 players | 1, on Nov 18, 25 players | none stored |
-| Applications | 111 | 43 | |
-| Kill hits, by stacks held | 10 at 4, 2 at 5 | 12 at 2, 1 at 3 | |
-| Nullshards hits at those stacks that didn't kill | 0 | 0 | |
+| Pulls with the debuff | 2, on Oct 13 and 27, 24 and 20 players | 1, on Nov 18, 25 players | 1 kill of 23 players |
+| Applications | 111 | 43 | not counted |
+| Kill hits, by stacks held | 10 at 4, 2 at 5 | 12 at 2, 1 at 3 | 1 at 5 |
+| Nullshards hits at those stacks that didn't kill | 0 | 0 | 0 |
 
 - **The kill replaces the stack.** So the log shows 4 on Heroic, not 5. On Mythic three kills logged a third stack in the
   same millisecond.
@@ -312,7 +312,8 @@ no damage that grows with stacks: the DoT (1308876) does, by 39k a stack on Hero
   before the hit that killed them.
 - **Three of the 12 players hit on Mythic lived through it**, on a cheat death or absorbs. One got away; Eightfold Eclipse
   killed one within 60 ms, and a second hit, the one at 3 stacks, killed the other.
-- Normal's 6 is the client's and the guides', not a log's. The encounter file has no Normal, so no limit is written.
+- **Normal's 6 has one kill behind it.** Its player reached 5 stacks one at a time, and the hit 0.8 s later killed them.
+  Nobody else passed 3.
 
 ### Eternal Venom's burst
 

@@ -30,7 +30,7 @@ from khadbot.encounter.config_files import (
 from khadbot.encounter.fix_lines import default_fix, fix_line
 
 ULATEK, HEROIC = 3492, 4
-KITHIX, NORMAL = 3513, 3  # Kith'ix's file covers Heroic and Mythic only
+KITHIX, LFR = 3513, 1  # no boss file covers LFR
 
 
 def _assert_error(response, status: int, code: str) -> None:
@@ -158,13 +158,13 @@ def test_names_serve_an_authored_fix_line_and_the_default_without_one(tmp_path):
 
 
 def test_a_difficulty_without_an_encounter_file_is_an_empty_lookup(real_dataset):
-    assert load_encounter_view(KITHIX, NORMAL) is None
-    response = real_dataset.client.get(f"/v1/encounters/{KITHIX}/names?difficulty={NORMAL}")
+    assert load_encounter_view(KITHIX, LFR) is None
+    response = real_dataset.client.get(f"/v1/encounters/{KITHIX}/names?difficulty={LFR}")
     assert response.status_code == 200
     assert response.json() == {
         "encounter_id": KITHIX,
-        "difficulty": NORMAL,
-        "difficulty_name": "normal",
+        "difficulty": LFR,
+        "difficulty_name": "lfr",
         "encounter_name": None,
         "phases": {},
         "mechanics": {},

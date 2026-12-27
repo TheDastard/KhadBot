@@ -15,6 +15,10 @@
 # The report's enemy casts were fetched only for the ability IDs already in this file, so Mythic-only
 # entries rest on damage and aura rows (enemy buffs included).
 #
+# Normal: one kill of the same raid night as Heroic, GaxN3yPwk4YQ16D7 fight 1 (23 players, 175 s, one
+# intermission). The Dungeon Journal has no Mindstinger eggs, Voidscar, Eclipse Fragment or Lost Refulgence on
+# Normal. Entries without Normal for want of a row: Suffocation, Blood of the Old Ones, Nightfall, Dark Frenzy.
+#
 # Failures are charged to the player responsible. For most rules that is the player who was hit or who
 # carried the debuff. Rules on raid-wide debuffs (stacks past a limit, Lost Refulgence) count one failure per
 # occurrence and charge no one.
@@ -27,28 +31,29 @@ file_version: 6
 # sets and the Suffocating Darkness intermission, which WarcraftLogs does not report as a phase. The
 # intermission starts on the Suffocating Darkness cast and ends when Exhausted (1307662) lands on Lady
 # Liadrin (friendly NPC 268181) about 1 s after the last tick: an apply the first time, a stack after.
-# Both difficulties: intermissions at 56.9 to 57.0 and 166.0 s, Stage One resumed at 101.0 and 210.0 s, in
+# Normal: intermission at 62.0 s, Stage One resumed at 111.0 s, phase 2 at 154.8 s.
+# Heroic and Mythic: intermissions at 56.9 to 57.0 and 166.0 s, Stage One resumed at 101.0 and 210.0 s, in
 # every pull that got there. Stage Two ends the repeating block.
 phases:
   - id: p1
     name: "Stage One: Darkness' Domain"
-    difficulties: [heroic, mythic]
+    difficulties: [normal, heroic, mythic]
     start: {trigger: pull}
   - id: intermission
     name: "Intermission: Suffocating Darkness"
-    difficulties: [heroic, mythic]
+    difficulties: [normal, heroic, mythic]
     start: {trigger: boss_cast, ability_id: 1302951}
     repeat: true
   - id: p1_resumed
     name: "Stage One: Darkness' Domain (after an intermission)"
-    difficulties: [heroic, mythic]
+    difficulties: [normal, heroic, mythic]
     start: {trigger: npc_aura_applied, ability_id: 1307662, npc_game_id: 268181}
     repeat: true
   - id: p2
     name: "Stage Two: Last Light"
     # Kith'ix reaches 25% health. The WCL transition lands on the Eightfold Eclipse cast, 8 s after
     # Stygian Howl stuns the raid (Mythic kill: Howl at 245.7 s, phase 2 at 253.7 s).
-    difficulties: [heroic, mythic]
+    difficulties: [normal, heroic, mythic]
     start: {trigger: wcl_phase, phase: 2}
 
 mechanics:
@@ -61,7 +66,8 @@ mechanics:
     # logged for it. Mythic: the same three ticks at 7, 9 and 11 s and every 109 s after. It killed 9
     # players at 9.1 s in Mythic fight 9 because the raid pulled at 1 to 39% health with no shields up
     # (the first tick left them at 1 to 22%), so it stays without a rule.
-    difficulties: [heroic, mythic]
+    # Normal: the same three ticks at 7 and 126 s.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1301668]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -83,7 +89,11 @@ mechanics:
     # of those players died and no protected player did. The deep wipes end on it: 5 to 10 players killed
     # by the shockwave at 254 s in fights 4, 7 and 11, and 10 and 12 at the first one (36 s) in fights 6
     # and 8.
-    difficulties: [heroic, mythic]
+    # Normal: two shockwaves; 15 of 43 hits unprotected, all at the first, and none killed (up to 604k with
+    # absorbs, against 125k protected). The maintainer's call: a tank may take it unprotected while dropping
+    # their tank debuff (Devastated), as long as they survive. The rule doesn't know that yet, so it still
+    # charges them (follow-ups).
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1304424, 1304526]
     kind: unavoidable
     failure: {rule: hit_without_aura, aura_ids: [1304526]}
@@ -99,7 +109,8 @@ mechanics:
     # The intermission: cast (1302951) at 100 energy, then a raid-wide tick every second (1303165, also the
     # debuff) until Liadrin's Divine Radiance clears it 44 s later. Mythic: cast at 57 and 166 s, last
     # tick 43 to 44 s later.
-    difficulties: [heroic, mythic]
+    # Normal: one cast, at 62 s; the last tick 48 s later, the debuff off after 48.9 s.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1302951, 1303165]
     kind: unavoidable
     cluster_window_ms: 3000
@@ -107,13 +118,14 @@ mechanics:
     replay:
       debuffs:
         - ability_id: 1303165
-          lasts_s: 44
+          lasts_s: {normal: 49, heroic: 44, mythic: 44}
 
   - id: stygian_howl
     name: Stygian Howl
     verified: false
     description: "Raid-wide stun that opens Stage Two. It is not counted as a failure."
-    difficulties: [heroic, mythic]
+    # Normal: at 146.8 s, for 7.0 s, as on Heroic.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1301110]
     kind: unavoidable
     severity: low
@@ -137,7 +149,8 @@ mechanics:
     # 6 of the 28 casts under hits_on_non_tank. The hit lands 0.25 to 0.71 s after the cast row, so the 8 s
     # window finds it and stays clear of the next cast 20 s later. 4 failures (3 in fight 6, 1 in fight 7).
     # Mythic: casts at 23, 43 and 66 s, then every 20 to 23 s; 5 failures over 50 casts (2 in fight 5).
-    difficulties: [heroic, mythic]
+    # Normal: casts at 26, 49, 71, 91 and 145 s; 5 failures, one of them a death.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1304930, 1304946, 1304947]
     kind: avoidable
     failure: {rule: hits_on_non_target, ms: 8000}
@@ -154,7 +167,8 @@ mechanics:
     # Debuff from Dark Devastation: more damage taken for 25 s. Casts come 20 s apart, so the tanks swap on
     # each one; a second stack means a tank took two in a row. One failure per second stack, charged to no
     # one. Mythic: 52 applications, never a second stack.
-    difficulties: [heroic, mythic]
+    # Normal: one second stack, on a tank who took two casts 23 s apart: 1 failure.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1304948]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 1}
@@ -195,7 +209,8 @@ mechanics:
     # by touching a Null Gate; left to run its 8 s, it explodes (1320010). Both Negations that ran out in
     # the kill lasted 7.9 and 8.0 s and killed their tank. No pull shows one removed early, so the limit
     # is untested from that side.
-    difficulties: [heroic]
+    # Normal: one, which ran 8.0 s; the explosion killed its tank.
+    difficulties: [normal, heroic]
     ability_ids: [1318467, 1320010]
     kind: debuff
     failure: {rule: debuff_duration_gt, ms: 7900}
@@ -250,7 +265,8 @@ mechanics:
       that player.
     fix: Get out of the marked area before a Twisted Appendage slaps it.
     # Mythic: 92 hits, 70 failures, 19 killing blows over 10 of the 11 pulls.
-    difficulties: [heroic, mythic]
+    # Normal: 5 hits, 5 failures, no deaths.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1303685]
     kind: avoidable
     failure: {rule: hits_per_cluster_gt, value: 0}
@@ -291,6 +307,29 @@ mechanics:
     kind: avoidable
     cluster_window_ms: 2000
     severity: medium
+
+  - id: null_gate
+    name: Null Gate
+    verified: false
+    description: >-
+      Stage Two: three players are marked for 5 s, then a gate opens on each and hits anyone close by. A player hit
+      without the mark stood too close: a failure charged to the player hit.
+    fix: Keep away from players marked for a Null Gate.
+    # Normal: as on Heroic, three players marked, at 157.8 and 167.8 s. One of the 7 gate hits was on a player
+    # without the mark: 1 failure, and the only sample. A gate hits its own player 0 to 14 ms after the mark ends,
+    # so a 200 ms grace keeps that player out.
+    difficulties: [normal]
+    ability_ids: [1308873, 1308874]
+    kind: debuff
+    failure: {rule: hit_without_aura, aura_ids: [1308873], grace_ms: 200}
+    cluster_window_ms: 2000
+    severity: medium
+    replay:
+      debuffs:
+        - ability_id: 1308873
+          lasts_s: 5
+          then: {effect: drop, when: [expiry], label: Opens gate, mark: Gate}
+          radius: {yd: 5, source: "client tables 12.1.7.71586, radius of spell 1310702"}
 
   - id: null_gate
     name: Null Gate
@@ -342,7 +381,8 @@ mechanics:
     # Shards scattered by Null Gates; each contact adds a Nullify stack. No rule: the kill is the only
     # sample and 21 of 23 players were hit (78 hits), so it would charge nearly everyone. The lethal stack
     # is the failure instead (nullify_death). Mythic kill: 49 hits on 22 of 25 players.
-    difficulties: [heroic, mythic]
+    # Normal kill: 33 hits on 18 of 23 players.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1308881]
     kind: avoidable
     severity: medium
@@ -354,7 +394,8 @@ mechanics:
       Stacking debuff and DoT from Null Gates and Nullshards. Its lethal stack is counted under Nullify (lethal stack).
     # Stacking debuff (1308875) and its DoT (1308876) from Null Gates and Nullshards. The replay's limits are in
     # docs/encounter/midnight-season-2.md, "How Nullify kills".
-    difficulties: [heroic, mythic]
+    # Normal: 18 players had it.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1308875, 1308876]
     kind: debuff
     severity: medium
@@ -362,6 +403,7 @@ mechanics:
       debuffs:
         - ability_id: 1308875
           stack_limit:
+            normal: {stacks: 6, outcome: kills, source: "client data (6); the one stored kill came on a hit at 5"}
             heroic: {stacks: 5, outcome: kills, source: "client data (5); all 12 stored kills came on a hit at 4 or 5"}
             mythic: {stacks: 3, outcome: kills, source: "client data (3); all 12 players it hit were at 2"}
 
@@ -375,7 +417,9 @@ mechanics:
     # Mythic, by the client data and the logs (docs/encounter/midnight-season-2.md, "How Nullify kills"). Heroic: 12 hits,
     # all killing blows, on players at 4 stacks or, twice, 5. Mythic kill: 13 hits on 12 players and 10 killing blows,
     # all at 2 stacks but for the second hit on one player.
-    difficulties: [heroic, mythic]
+    # Normal: one hit, a killing blow, on a player whose stacks had reached 5 one at a time; nobody else passed
+    # 3.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1308877]
     kind: avoidable
     failure: {rule: any_hit}
@@ -389,7 +433,8 @@ mechanics:
       Marks three players for 6 s, after which each gets Overwhelming Fear; they should leave the group first. It is not
       counted as a failure.
     # Mythic: three players per cast, as on Heroic.
-    difficulties: [heroic, mythic]
+    # Normal: three players per cast, two casts.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1304045]
     kind: debuff
     severity: low
@@ -411,7 +456,8 @@ mechanics:
     # its full 6 s was never dispelled: 7 of 47 did, the other 40 ended within 3.5 s. Whether the player
     # was out of the group needs positions (follow-ups). Mythic: 15 of 82 ran the full 6.0 s; 13 killing
     # blows, 4 of them at 96 s in fight 12.
-    difficulties: [heroic, mythic]
+    # Normal: 2 of 5 ran the full 6.0 s.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1304046, 1304047]
     kind: dispel
     failure: {rule: debuff_duration_gt, ms: 5900}
@@ -436,7 +482,8 @@ mechanics:
     # healers'. Mythic: 3 of 144 ran the full 8.0 s (none in the kill); the longest healed off lasted
     # 7.8 s, close under the limit. Every failure on both difficulties falls in the intermission phase,
     # so the rule is limited to it.
-    difficulties: [heroic, mythic]
+    # Normal: 13 in two waves (67 and 97 s), none ran the full 8 s; the longest lasted 7.2 s.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1303406]
     kind: debuff
     failure: {rule: debuff_duration_gt, ms: 7900, phases: [intermission]}
@@ -498,7 +545,8 @@ mechanics:
     # Venomous Hulk (NPC 268190) frontal cone with a knockback: cast (1302884), then two hits (1302914,
     # 1302917). Anyone hit other than the Hulk's aggro holder fails, once per cone. Mythic: 7 failures over
     # 47 casts, 3 killing blows.
-    difficulties: [heroic, mythic]
+    # Normal: 3 casts, each hitting only the tank.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1302884, 1302914, 1302917]
     kind: avoidable
     failure: {rule: hits_on_non_tank, ms: 8000}
@@ -519,7 +567,8 @@ mechanics:
       counted as a failure.
     # Voidweaver (NPC 268192) channel: cast (1302333), debuff on seven random players (1302334) and its
     # damage each second for 8 s (1302336).
-    difficulties: [heroic]
+    # Normal: ten channels, seven players each but for one of six.
+    difficulties: [normal, heroic]
     ability_ids: [1302333, 1302334, 1302336]
     kind: debuff
     cluster_window_ms: 2000
@@ -579,7 +628,8 @@ mechanics:
     # add set that takes the raid past 3 stacks is one failure, charged to no one. The limit of 3 comes
     # from these pulls, not from a guide: the kill reached 3 in each of its three sets, and the three sets
     # that reached 4 or 5 killed 3 to 5 players each (follow-ups).
-    difficulties: [heroic]
+    # Normal: neither set (3 and 4 beetles) passed 3 stacks, so no failures.
+    difficulties: [normal, heroic]
     ability_ids: [1302319]
     kind: debuff
     failure: {rule: debuff_stacks_gt, value: 3}
@@ -687,7 +737,8 @@ damage_windows:
     # 290.5 s and Mythic 254.7 to 297.9 s; no wipe reached Stage Two. Coverage is judged at the first
     # eclipse only, so expected_defensive_cooldowns says how many raid cooldowns the first hit needs; the
     # value is a guess (see its follow-ups), and the later eclipses go ungraded.
-    difficulties: [heroic, mythic]
+    # Normal kill: three eclipses, 155.9 to 173.2 s.
+    difficulties: [normal, heroic, mythic]
     ability_ids: [1305876]
     cluster_window_ms: 10000
     expected_defensive_cooldowns: 1
@@ -701,7 +752,8 @@ burn_windows:
     # apart and there is one Stage Two per pull, so a 10 s gap keeps it as one occurrence. Each kill gives one,
     # Heroic 247.3 to 290.5 s and Mythic 254.7 to 297.9 s; no wipe reached Stage Two. Critical: missing the
     # window wipes the raid directly, since the last Eightfold Eclipse kills everyone.
-    difficulties: [heroic, mythic]
+    # Normal kill: three eclipses, 155.9 to 173.2 s.
+    difficulties: [normal, heroic, mythic]
     stakes: critical
     ability_ids: [1305876]
     cluster_window_ms: 10000
@@ -717,10 +769,11 @@ burn_windows:
     # 21.3 s and sets are 59 s apart, so a 30 s gap keeps each set as one occurrence. No phase limit, since the
     # Suffocating Darkness cast opens the intermission phase. Optimal (the maintainer's call): killing a set in time
     # eases the fight; a set left alive adds raid damage.
-    difficulties: [heroic, mythic]
+    # Normal: Voidswarm at 7 and 126 s and Suffocating Darkness at 62 s, so the first set runs 55 s.
+    difficulties: [normal, heroic, mythic]
     stakes: optimal
     ability_ids: [1301668, 1302333, 1302705, 1302884, 1302951]
     cluster_window_ms: 30000
 
 ignored_abilities:
-  - {ability_id: 1, name: Melee, difficulties: [heroic, mythic]}         # boss on the tanks, and adds
+  - {ability_id: 1, name: Melee, difficulties: [normal, heroic, mythic]}         # boss on the tanks, and adds

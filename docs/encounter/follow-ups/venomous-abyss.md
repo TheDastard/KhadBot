@@ -102,10 +102,10 @@ Noxious Shell 8, Noxious Splash 4, Dread Roar 1.
   increase is unsettled: 1304498 (23 s) would make the real window about 12 s shorter, 1304033 lasts the whole
   intermission. Also unsettled: whether the burn target is Zul'jan or Malacrass (Deathguard cuts his damage taken).
 
-## Kith'ix (3513), Heroic, Mythic
+## Kith'ix (3513), Heroic, Normal, Mythic
 
 `config/encounters/53-the_venomous_abyss/3513-kithix.yaml`, first pass awaiting review; five Heroic pulls (one
-kill) and eleven Mythic pulls of one raid (one kill).
+kill), one Normal kill and eleven Mythic pulls of one raid (one kill).
 
 - **Judgment calls to confirm**: Extinguish when a tank survives it by a planned immunity or defensive, Dark
   Devastation's 8 s window, Digestive Juices' 3-stack limit (a 3-stack set also wiped), Voidscar hits on the tanks
@@ -117,7 +117,12 @@ kill) and eleven Mythic pulls of one raid (one kill).
   Mythic expiry explosion is unseen, and Lost Refulgence (1308675) isn't in any Mythic pull, so it stays Heroic-only.
 - **Mythic Hatch and Dark Frenzy** charge no one (12 hatched eggs in 4 of 11 pulls; 9 frenzied adds in 3);
   charging the adds' killers needs assignments.
-- **No Normal.** Once the file covers it, Nullify's `stack_limit` there is 6 (client data; no Normal pull is stored).
+- **Extinguish charges a tank who takes it unprotected while dropping their tank debuff**, which is fine as long as they
+  live. If that debuff is Devastated (1304948, to confirm), it charges 11 such hits: 1 Normal, 8 Heroic, 2 Mythic. The
+  ID in the rule's `aura_ids` would excuse them, but also a carrier who dies and a non-tank Dark Devastation hit.
+- **Normal rests on one 175 s kill.** Digestive Juices' limit of 3 is Heroic's (both sets peaked at 3), and Null Gate's
+  rule has one sample. Suffocation, Blood of the Old Ones, Nightfall, Dark Frenzy and Explosive Restabilization never
+  came up, so they have no Normal.
 - **Suffocation double counts** an unhealed Abyssal Grasp (9 of 21; Mythic 2 of 43). `hit_without_aura` on the Grasp
   with 2 s of grace removes those 11 and 15 others, so it needs an option to skip an application that follows an aura.
 - **Heroic Stage Two rests on one pull**: Null Gate rules are unconfirmed; Hatch, Mindsting and Dark Frenzy never appear.
