@@ -2,10 +2,11 @@
 //
 // The pull page's timeline section and, under it, the zoomed events. It reads the timeline (one request), loads the
 // chart in the browser only (next/dynamic, ssr: false, behind a placeholder of the chart's height), and ties the
-// chart to the URL through useFocus: the selected marker is `?ref=` (and a mechanic marker's cluster `?c=`, set in
-// the same replace, so the panel opens the mechanic at that cluster), a brushed or keyed window is `?t=`. What the
-// chart draws is not the URL's either: the channels are saved in this browser (channels.ts), and the view toggles
-// (offensives per player, every player's personals) are the chart's own state.
+// chart to the URL through the focus slices (lib/focus.ts), so the playhead moving doesn't re-render it: the selected
+// marker is `?ref=` (and a mechanic marker's cluster `?c=`, set in the same replace, so the panel opens the mechanic at
+// that cluster), a brushed or keyed window is `?t=`. What the chart draws is not the URL's either: the channels are saved
+// in this browser (channels.ts), and the view toggles (offensives per player, every player's personals) are the
+// chart's own state.
 //
 // Mechanic facts (descriptions, rules, icons) come from the pull page's names lookup (usePullContext, cached), for
 // the row labels' and mechanic markers' tooltips and for the mechanic chips beside the zoomed events' abilities.
@@ -33,7 +34,7 @@ import { FOLLOW_WINDOWS, followWindow, windowLabel } from "@/components/replay/l
 import { ErrorState } from "@/components/shared/error-state";
 import { requestLimit } from "@/lib/errors";
 import { SkeletonBlock } from "@/components/shared/skeletons";
-import { useFocus, useFocusSlice } from "@/lib/focus";
+import { useFocusActions, useFocusRef, useFocusSlice, useFocusWindow } from "@/lib/focus";
 import { formatClock } from "@/lib/format";
 import { commitPlayhead, usePlayhead } from "@/lib/playhead";
 import { cn } from "@/lib/utils";
@@ -69,15 +70,16 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
   useTimelineReveal(section, heading);
   const timeline = usePullTimeline(code, fight);
   const { names } = usePullContext(code, fight);
-  const focus = useFocus();
+  const selectedRef = useFocusRef();
+  const timeWindow = useFocusWindow();
+  const { setWindow, setRef, setRefAtCluster, setRefAtFailure } = useFocusActions();
   const { layout, windowMs, setWindow: setFollowWindow } = useReplayLayout();
   const followMs = layout === "beside" ? windowMs : null;
   const data = timeline.data;
   const model = data ? timelineModel(data) : null;
   const linked = useFocusSlice((p) => parseVisit(p) !== null);
-  const zoom = useMemo(() => (data && focus.t ? fitWindow(focus.t, data.duration_ms) : null), [data, focus.t]);
+  const zoom = useMemo(() => (data && timeWindow ? fitWindow(timeWindow, data.duration_ms) : null), [data, timeWindow]);
   const durationMs = data?.duration_ms ?? 0;
-  const { setWindow, setRef, setRefAtCluster, setRefAtFailure } = focus;
   const select = useCallback(
     (ref: string | null, place?: MechanicPlace) => {
       if (!ref || !place) setRef(ref);
@@ -90,10 +92,10 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
   const clearZoom = useCallback(() => setWindow(null), [setWindow]);
   // A selected death names the player the events table starts filtered to.
   const actor = useMemo(() => {
-    if (!model || !focus.ref || !zoom) return null;
-    const death = model.deaths.find((d) => d.ref === focus.ref);
+    if (!model || !selectedRef || !zoom) return null;
+    const death = model.deaths.find((d) => d.ref === selectedRef);
     return death && death.tMs >= zoom.startMs && death.tMs <= zoom.endMs ? death.player : null;
-  }, [model, focus.ref, zoom]);
+  }, [model, selectedRef, zoom]);
 
   return (
     <>
@@ -164,10 +166,10 @@ export function PullTimeline({ code, fight }: PullTimelineProps) {
             durationMs={data.duration_ms}
             cutoffMs={data.cutoff_ms}
             phases={data.phases}
-            selectedRef={focus.ref}
+            selectedRef={selectedRef}
             zoom={zoom}
             onSelect={select}
-            onZoom={focus.setWindow}
+            onZoom={setWindow}
             onZoomAround={zoomAround}
             onScrub={commitPlayhead}
             mechanics={names.mechanicFacts}

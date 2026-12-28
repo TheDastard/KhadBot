@@ -307,7 +307,7 @@ describe("redraws as the pointer crosses raid frames", () => {
 });
 
 describe("a drag of the slider", () => {
-  it("writes the address once, on release", async () => {
+  it("writes the address once, on release, and never renders the timeline's section", async () => {
     await openReplay();
     const slider = screen.getByTestId("replay-slider");
     const writes = vi.spyOn(window.history, "replaceState");
@@ -321,8 +321,7 @@ describe("a drag of the slider", () => {
     fireEvent.pointerUp(slider);
     expect(window.location.search).toBe("?t=10000");
     expect(writes).toHaveBeenCalledTimes(1);
-    // The section reads the whole focus, so the one write renders it.
-    expect(renders.of("PullTimeline", "TimelineChart")).toEqual({ PullTimeline: 1, TimelineChart: 0 });
+    expect(renders.of("PullTimeline", "TimelineChart")).toEqual({ PullTimeline: 0, TimelineChart: 0 });
     // One per step of the live playhead, and one for the address gaining its first `t` on release.
     expect(renders.of("ReplayBody", "ReplayControls")).toEqual({ ReplayBody: 51, ReplayControls: 0 });
   });
