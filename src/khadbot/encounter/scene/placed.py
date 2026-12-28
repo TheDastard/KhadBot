@@ -10,8 +10,8 @@ The replay list's ``placed`` (``config/registries/replay_utility.yaml``) says ho
 - ``cast_from``: the log shows only where it was cast from, which is not where it landed.
 
 A spell whose place isn't known has no spot, and says so: the caster's place never stands in for it. A totem moved by its
-caster has a spot for each place it stood. The caster's talents or spec settle its size and time (``reach``); one that
-stays open is never drawn or counted down. The figures behind the windows below are in
+caster has a spot for each place it stood. The caster's talents settle its size and time (``reach``); one that
+stays open is never fitted, drawn or counted down. The figures behind the windows below are in
 ``docs/encounter/replay-placed.md``.
 """
 
@@ -31,10 +31,10 @@ from khadbot.encounter.annotate import type_is
 from khadbot.encounter.config_files import PlacedSpellEntry
 from khadbot.encounter.models import Ref, make_ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Spot
-from khadbot.encounter.scene.reach import Reach, reach_of, specs_of
+from khadbot.encounter.scene.reach import Reach, reach_of
 from khadbot.encounter.scene.ring_fit import MIN_INSIDE, SAMPLE_SCHEMA, RingAsk, RingFit, fit_rings
 
-PLACED_VERSION = 3  # part of the scene's ETag: raise it when the same rows give another answer
+PLACED_VERSION = 4  # part of the scene's ETag: raise it when the same rows give another answer
 
 STEP_MS = 250
 MAX_GAP_MS = 1200  # a player's place is read between two samples at most this far apart
@@ -69,13 +69,13 @@ class PlacedSpot(BaseModel):
     at: Spot
     found: Found = Field(description="`fitted`: worked out from who had its buff; `caster`: centred on the caster")
     fit: Literal["good", "loose"] | None = Field(
-        description="For a `fitted` spot: `loose` when the ring misjudges some players (`misfit_pct`) or could have "
-        "another size. Its place is sure to within `spread_yd` either way"
+        description="For a `fitted` spot: `loose` when the ring misjudges some players (`misfit_pct`) or a talent "
+        "changes its size by an unknown amount. Its place is sure to within `spread_yd` either way"
     )
     misfit_pct: float | None = Field(description="Share of the samples a `fitted` ring puts on the wrong side")
     spread_yd: float | None = Field(
-        description="How far from `at` the centre of a `fitted` ring can be, at any size it can have, and match the "
-        "players almost as well: 5 at most"
+        description="How far from `at` the centre of a `fitted` ring can be and match the players almost as well: "
+        "5 at most"
     )
 
 
@@ -107,8 +107,8 @@ class PlacedSpell(BaseModel):
         "settled"
     )
     talents_known: bool = Field(
-        description="Whether the pull was loaded with the caster's talents. Without them the sizes and times come from "
-        "their spec at most, so more is left open"
+        description="Whether the pull was loaded with the caster's talents. Without them every size and time a talent "
+        "can give stays open"
     )
     place: PlaceKnown = Field(
         description="`known`: `spots` says where it was the whole time; `part`: only some of the time, as when its "
@@ -193,12 +193,11 @@ def _casts(src: SceneSource, entries: Mapping[int, PlacedSpellEntry]) -> list[_C
         out.append(
             _Cast(seq, t, by, entry, [m for _, m, who, a in rows if who == by and a in entry.moved_by and m > t])
         )
-    specs = specs_of(src, {c.by for c in out})
     known: dict[tuple[int, int], Reach] = {}
     for cast in out:
         key = (cast.by, cast.entry.spell_id)
         if key not in known:
-            known[key] = reach_of(src, cast.entry, src.builds.get(cast.by), specs.get(cast.by))
+            known[key] = reach_of(src, cast.entry, src.builds.get(cast.by))
         cast.reach = known[key]
         cast.lengths = cast.reach.lengths_ms
     return out
@@ -380,7 +379,7 @@ class _Ring:
     uimap_id: int
 
     def pinned(self) -> bool:
-        """Whether the ring says where the spell was: no centre that fits as well is far from it, at any size."""
+        """Whether the ring says where the spell was: no centre that fits as well is far from it."""
         return self.fit.spread <= PINNED_YD and self.fit.misfit <= PINNED_MISFIT
 
     def holds(self, x: float, y: float, uimap_id: int) -> bool:
@@ -407,8 +406,8 @@ def _all_moments(src: SceneSource, casts: Sequence[_Cast]) -> pl.DataFrame:
 
 def _rings(casts: Sequence[_Cast], placed: pl.DataFrame) -> _Rings:
     """
-    The ring of each stretch that has one. Only moments the spell stood alone count, and only those on the map most of
-    the players inside were on: coordinates on two maps share no frame.
+    The ring of each stretch that has one, for the spells whose size is settled. Only moments the spell stood alone
+    count, and only those on the map most of the players inside were on: coordinates on two maps share no frame.
     """
     alone = placed.filter("alone")
     maps = (
@@ -419,20 +418,15 @@ def _rings(casts: Sequence[_Cast], placed: pl.DataFrame) -> _Rings:
         .sort("cast", "stretch", "len", "map", descending=[False, False, True, False])
         .unique(["cast", "stretch"], keep="first", maintain_order=True)
     )
-    maps = maps.filter(pl.Series([casts[i].entry.find == "fit" for i in maps["cast"]], dtype=pl.Boolean))
+    sized = [c.entry.find == "fit" and len(c.reach.radii_yd) == 1 for c in casts]
+    maps = maps.filter(pl.Series([sized[i] for i in maps["cast"]], dtype=pl.Boolean))
     if maps.is_empty():
         return {}
     maps = maps.select(pl.row_index("spot").cast(SAMPLE_SCHEMA["spot"]), "cast", "stretch", "map")
     samples = alone.join(maps, on=["cast", "stretch", "map"]).select(
         "spot", pl.col("x") / UNITS_PER_YARD, pl.col("y") / UNITS_PER_YARD, "inside"
     )
-    sizes: dict[tuple[int, int], int] = {}
-    asks: list[RingAsk] = []
-    for spot, i in maps.select("spot", "cast").iter_rows():
-        cast = casts[i]
-        # One player's talents, and so the spell's size, don't change during a pull.
-        size_group = sizes.setdefault((cast.by, cast.entry.spell_id), len(sizes))
-        asks.append(RingAsk(spot, size_group, cast.reach.radii_yd))
+    asks = [RingAsk(spot, casts[i].reach.radii_yd[0]) for spot, i in maps.select("spot", "cast").iter_rows()]
     fits = fit_rings(samples, asks)
     return {
         (i, stretch): _Ring(fits[spot], uimap_id)
@@ -494,7 +488,7 @@ def _placed_spot(cast: _Cast, stretch: int, ring: _Ring | None, stood: Spot | No
     if cast.entry.find != "fit" or ring is None or not ring.pinned():
         return None
     fit = ring.fit
-    good = fit.misfit < GOOD_MISFIT and len(fit.radii) == 1 and cast.reach.radii_complete
+    good = fit.misfit < GOOD_MISFIT and cast.reach.radii_complete
     return PlacedSpot(
         from_ms=span.start,
         to_ms=to_ms,
@@ -506,13 +500,6 @@ def _placed_spot(cast: _Cast, stretch: int, ring: _Ring | None, stood: Spot | No
     )
 
 
-def _sizes(cast: _Cast, rings: Sequence[_Ring]) -> list[float]:
-    """The sizes the cast can have had: the ones its rings fit, or the ones its caster's talents allow."""
-    if not cast.reach.radii_complete:
-        return []
-    return list(rings[0].fit.radii if rings else cast.reach.radii_yd)
-
-
 def _placed_spell(
     src: SceneSource, cast: _Cast, rings: Mapping[int, _Ring], stood: Mapping[int, Spot], reached: list[int] | None
 ) -> PlacedSpell:
@@ -521,9 +508,9 @@ def _placed_spell(
     places = [_placed_spot(cast, k, rings.get(k), stood.get(k)) for k in range(len(cast.stretches))]
     spots = [p for p in places if p is not None]
     place: PlaceKnown = "known" if len(spots) == len(places) else "part" if spots else "unknown"
-    if entry.find == "caster" and not cast.lengths and not entry.radii_yd:
+    if entry.find == "caster" and not cast.lengths and not entry.radius_yd:
         spots, place = [], "wide"
-    sizes = _sizes(cast, list(rings.values()))
+    sizes = list(cast.reach.radii_yd) if cast.reach.radii_complete else []
     return PlacedSpell(
         event_ref=make_ref(src.pull.pull_key, "event", cast.seq),
         t_ms=cast.t,

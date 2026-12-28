@@ -408,24 +408,12 @@ class SpellReach(_Strict):
         return {"radius": self.radius_yd, "range": self.range_yd, "duration": self.duration_ms}[what]
 
 
-class SpecSpells(_Strict):
-    """Spells only these specs of a class have, so that a cast of one tells the caster's spec."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
-
-    class_name: str = Field(alias="class")
-    spec_ids: list[int] = Field(min_length=1)
-    spell_ids: list[int] = Field(min_length=1)
-
-
 class SpellReaches(_Strict):
     """``config/registries/spell_reach.yaml``, generated from SimC by ``scripts/data/build_cooldown_builds.py``."""
 
     simc_commit: str
     wow_build: str
     spells: list[SpellReach]
-    # Only the classes with a placed spell that some of their specs change.
-    spec_spells: list[SpecSpells] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _unique_spell_ids(self) -> SpellReaches:
@@ -637,10 +625,10 @@ class PlacedSpellEntry(_Strict):
     find: PlacedFind
     # The buffs a player has for standing in it, or gets from it.
     aura_ids: list[int] = Field(default_factory=list)
-    # Every size and time talents can give it, checked against the spell-reach file where the game data states them.
-    # No size for one that is only cast from a known place; no time for a spell that is over at once.
-    radii_yd: list[float] = Field(default_factory=list)
-    stands_s: list[float] = Field(default_factory=list)
+    # Its size and time before talents, the spell-reach file's where the game data states them. No size for one that is
+    # only cast from a known place or covers most of a room; no time for a spell that is over at once.
+    radius_yd: float | None = None
+    stands_s: float | None = None
     # Casts of the same player that move it while it stands.
     moved_by: list[int] = Field(default_factory=list)
     source: str = Field(min_length=1)  # where the radius and the time come from
@@ -648,13 +636,13 @@ class PlacedSpellEntry(_Strict):
 
     @model_validator(mode="after")
     def _fits_how_it_is_found(self) -> PlacedSpellEntry:
-        if any(not 0 < r < ROOM_WIDE_YD for r in self.radii_yd):
+        if self.radius_yd is not None and not 0 < self.radius_yd < ROOM_WIDE_YD:
             raise ValueError(f"placed spell {self.spell_id}: a radius must be over 0 and under {ROOM_WIDE_YD} yd")
-        if self.find == "fit" and not (self.aura_ids and self.radii_yd and self.stands_s):
-            raise ValueError(f"placed spell {self.spell_id}: a fit needs aura_ids, radii_yd and stands_s")
-        if any(s <= 0 for s in self.stands_s):
+        if self.find == "fit" and not (self.aura_ids and self.radius_yd and self.stands_s):
+            raise ValueError(f"placed spell {self.spell_id}: a fit needs aura_ids, radius_yd and stands_s")
+        if self.stands_s is not None and self.stands_s <= 0:
             raise ValueError(f"placed spell {self.spell_id}: a time must be over 0 s")
-        if self.find == "cast_from" and self.radii_yd:
+        if self.find == "cast_from" and self.radius_yd:
             raise ValueError(f"placed spell {self.spell_id}: a radius without a spot can't be drawn; leave it out")
         if self.moved_by and not self.stands_s:
             raise ValueError(f"placed spell {self.spell_id}: moved_by needs stands_s")
@@ -2026,8 +2014,8 @@ def parse_replay_utility(data: object, label: str = "replay utility list") -> Re
 
 def parse_spell_reach(data: object, utility: ReplayUtility, label: str = "spell reach") -> SpellReaches:
     """
-    Validate the spell-reach file. It must hold every placed spell of ``utility``, whose listed sizes and times must be
-    the ones the game data and its talents give wherever the data states one.
+    Validate the spell-reach file. It must hold every placed spell of ``utility``, whose listed size and time must be
+    the ones the game data gives before talents, where it states one.
     """
     try:
         reaches = SpellReaches.model_validate(data)
@@ -2037,11 +2025,13 @@ def parse_spell_reach(data: object, utility: ReplayUtility, label: str = "spell 
         reach = reaches.get(entry.spell_id)
         if reach is None:
             raise ConfigurationError(f"{label}: placed spell {entry.spell_id} ({entry.name}) is missing; regenerate it")
-        for what, listed in (("radius", entry.radii_yd), ("duration", [s * 1000 for s in entry.stands_s])):
-            given = reach_values(reach, what)  # type: ignore[arg-type]
-            if listed and given and sorted(listed) != given:
+        for what, listed, given in (
+            ("radius", entry.radius_yd, reach.radius_yd),
+            ("duration", entry.stands_s and entry.stands_s * 1000, reach.duration_ms),
+        ):
+            if listed is not None and given is not None and listed != given:
                 raise ConfigurationError(
-                    f"{label}: {entry.name} ({entry.spell_id}) lists {sorted(listed)} as its {what}, the game data "
+                    f"{label}: {entry.name} ({entry.spell_id}) lists {listed:g} as its {what}, the game data "
                     f"gives {given}"
                 )
     return reaches

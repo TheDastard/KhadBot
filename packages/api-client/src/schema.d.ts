@@ -4347,7 +4347,7 @@ export interface components {
             t_ms: number;
             /**
              * Talents Known
-             * @description Whether the pull was loaded with the caster's talents. Without them the sizes and times come from their spec at most, so more is left open
+             * @description Whether the pull was loaded with the caster's talents. Without them every size and time a talent can give stays open
              */
             talents_known: boolean;
         };
@@ -4359,7 +4359,7 @@ export interface components {
             at: components["schemas"]["Spot"];
             /**
              * Fit
-             * @description For a `fitted` spot: `loose` when the ring misjudges some players (`misfit_pct`) or could have another size. Its place is sure to within `spread_yd` either way
+             * @description For a `fitted` spot: `loose` when the ring misjudges some players (`misfit_pct`) or a talent changes its size by an unknown amount. Its place is sure to within `spread_yd` either way
              */
             fit: ("good" | "loose") | null;
             /**
@@ -4380,7 +4380,7 @@ export interface components {
             misfit_pct: number | null;
             /**
              * Spread Yd
-             * @description How far from `at` the centre of a `fitted` ring can be, at any size it can have, and match the players almost as well: 5 at most
+             * @description How far from `at` the centre of a `fitted` ring can be and match the players almost as well: 5 at most
              */
             spread_yd: number | null;
             /**

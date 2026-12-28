@@ -47,13 +47,13 @@ def entry(spell_id: int, find: str, **more) -> PlacedSpellEntry:
 
 
 SPELLS = [
-    entry(LINK, "fit", aura_ids=[LINK_BUFF], radii_yd=[10], stands_s=[6], moved_by=[MOVE]),
-    entry(ZONE, "fit", aura_ids=[ZONE_BUFF], radii_yd=[8], stands_s=[8]),
-    entry(DARK, "caster", radii_yd=[8], stands_s=[8]),
-    entry(TIDE, "caster", stands_s=[10], moved_by=[MOVE]),
+    entry(LINK, "fit", aura_ids=[LINK_BUFF], radius_yd=10, stands_s=6, moved_by=[MOVE]),
+    entry(ZONE, "fit", aura_ids=[ZONE_BUFF], radius_yd=8, stands_s=8),
+    entry(DARK, "caster", radius_yd=8, stands_s=8),
+    entry(TIDE, "caster", stands_s=10, moved_by=[MOVE]),
     entry(RALLY, "caster", aura_ids=[RALLY_BUFF]),
-    entry(ROAR, "caster", radii_yd=[15]),
-    entry(VORTEX, "cast_from", stands_s=[10]),
+    entry(ROAR, "caster", radius_yd=15),
+    entry(VORTEX, "cast_from", stands_s=10),
 ]
 
 
@@ -239,15 +239,6 @@ def test_a_spot_that_could_be_elsewhere_is_not_served():
 RING = [(d * math.cos(p * 0.9), d * math.sin(p * 0.9)) for p in range(6) for d in (9.5, 13.5)]
 AROUND = {p: standing(*RING[p - 1]) for p in PLAYERS}
 IN_RING = [cast(5_000, LINK), *buffs(AROUND, (0, 0), 10, 5_000, 11_000, LINK_BUFF, TOTEM)]
-
-
-def test_a_spot_whose_size_alone_is_open_has_no_ring_to_draw():
-    two_sizes = [entry(LINK, "fit", aura_ids=[LINK_BUFF], radii_yd=[10, 11], stands_s=[6])]
-    [spell] = placed(IN_RING, AROUND, spells=two_sizes)
-    assert (spell.radius_yd, spell.sizes_yd, spell.spots[0].fit) == (None, [11, 10], "loose")
-    assert off_by(spell.spots[0], (0, 0)) <= 5
-    one_size = [entry(LINK, "fit", aura_ids=[LINK_BUFF], radii_yd=[10], stands_s=[6])]
-    assert placed(IN_RING, AROUND, spells=one_size)[0].spots[0].fit == "good"
 
 
 def test_buffs_that_linger_do_not_move_the_spot():
@@ -465,7 +456,6 @@ def test_only_a_spell_centred_on_its_caster_is_ever_where_they_stood():
 
 RESTORATION, ENHANCEMENT, ELEMENTAL = 264, 263, 262
 FOCUS, OVERSIZED, LASTING, SCRIPTED = 501, 502, 503, 504
-CHAIN_HEAL, LAVA_LASH = 900_901, 900_902
 
 
 def modifier(node: int, kind: str, value: float | None, specs: tuple[int, ...] = (), proc: bool = False) -> dict:
@@ -479,9 +469,7 @@ def reaches(*spells: tuple[int, float | None, int | None, list[dict]]) -> SpellR
         | {"area_spell_id": i if yd else None, "modifiers": mods}
         for i, yd, ms, mods in spells
     ]
-    told = [([RESTORATION], [CHAIN_HEAL]), ([ELEMENTAL, ENHANCEMENT], [LAVA_LASH])]
-    only = [{"class": "Shaman", "spec_ids": specs, "spell_ids": ids} for specs, ids in told]
-    return SpellReaches.model_validate({"simc_commit": "c", "wow_build": "b", "spells": rows, "spec_spells": only})
+    return SpellReaches.model_validate({"simc_commit": "c", "wow_build": "b", "spells": rows})
 
 
 def player_build(*nodes: int, spec: int = RESTORATION) -> list[PlayerBuild]:
@@ -489,10 +477,10 @@ def player_build(*nodes: int, spec: int = RESTORATION) -> list[PlayerBuild]:
 
 
 BIGGER = [modifier(FOCUS, "radius_pct", 15), modifier(OVERSIZED, "radius_pct", 15, (ENHANCEMENT, RESTORATION))]
-SIZED_LINK = [entry(LINK, "fit", aura_ids=[LINK_BUFF], radii_yd=[13.2, 11.5, 10], stands_s=[6])]
-SIZED_ROAR = [entry(ROAR, "caster", radii_yd=[19.5, 15])]
+SIZED_LINK = [entry(LINK, "fit", aura_ids=[LINK_BUFF], radius_yd=10, stands_s=6)]
+SIZED_ROAR = [entry(ROAR, "caster", radius_yd=15)]
 ROARS = reaches((ROAR, 15, None, [modifier(OVERSIZED, "radius_pct", 30, (RESTORATION,))]))
-ZONES = [entry(ZONE, "fit", aura_ids=[ZONE_BUFF], radii_yd=[8], stands_s=[8, 6])]
+ZONES = [entry(ZONE, "fit", aura_ids=[ZONE_BUFF], radius_yd=8, stands_s=6)]
 LONGER = reaches((ZONE, 8, 6_000, [modifier(LASTING, "duration_flat_ms", 2_000)]))
 
 
@@ -522,40 +510,30 @@ def test_a_known_size_is_the_ring_and_good():
 
 def test_a_modifier_without_a_value_leaves_the_size_open():
     scripted = reaches((LINK, 10, 6_000, [modifier(SCRIPTED, "radius_other", None)]))
-    spells = [entry(LINK, "fit", aura_ids=[LINK_BUFF], radii_yd=[10], stands_s=[6])]
+    spells = [entry(LINK, "fit", aura_ids=[LINK_BUFF], radius_yd=10, stands_s=6)]
     [held] = placed(IN_RING, AROUND, spells=spells, reach=scripted, builds=player_build(SCRIPTED))
     assert (held.sizes_yd, held.spots[0].fit) == ([], "loose")
     [without] = placed(IN_RING, AROUND, spells=spells, reach=scripted, builds=player_build())
     assert (without.sizes_yd, without.spots[0].fit) == ([10], "good")
 
 
-@pytest.mark.parametrize(
-    ("told_by", "radius", "sizes"),
-    [
-        ([], None, [19.5, 15]),
-        ([LAVA_LASH], 15, [15]),  # a spec that can't have the talent
-        ([CHAIN_HEAL], None, [19.5, 15]),  # the spec that can
-        ([LAVA_LASH, CHAIN_HEAL], None, [19.5, 15]),  # casts that contradict each other tell nothing
-    ],
-    ids=["nothing cast", "another spec", "its spec", "contradiction"],
-)
-def test_the_casters_own_casts_tell_their_spec(told_by, radius, sizes):
-    rows = [cast(5_000, ROAR), *(cast(1_000 + i, spell) for i, spell in enumerate(told_by))]
-    rows.append(cast(900, LAVA_LASH, by=SECOND_SHAMAN))  # someone else's says nothing of them
+def test_a_spell_whose_size_is_open_is_not_fitted():
+    [spell] = placed(IN_RING, AROUND, spells=SIZED_LINK, reach=reaches((LINK, 10, 6_000, BIGGER)))
+    assert (spell.place, spell.spots, spell.radius_yd, spell.sizes_yd) == ("unknown", [], None, [13.2, 11.5, 10])
+    assert spell.reached  # who had its buff is logged all the same
+
+
+def test_an_open_size_leaves_a_place_that_is_logged():
+    rows = [cast(5_000, ROAR)]
     [spell] = placed(rows, walking_off(), spells=SIZED_ROAR, reach=ROARS)
-    assert (spell.radius_yd, spell.sizes_yd) == (radius, sizes)
-    assert [(s.at.x, s.at.y) for s in spell.spots] == [(10, -5)]  # its place is sure whatever its size
-
-
-def test_a_builds_spec_goes_before_what_was_cast():
-    rows = [cast(1_000, LAVA_LASH), cast(5_000, ROAR)]
-    build = player_build(OVERSIZED)
-    [spell] = placed(rows, walking_off(), spells=SIZED_ROAR, reach=ROARS, builds=build)
-    assert (spell.radius_yd, spell.sizes_yd) == (19.5, [19.5])
+    assert (spell.radius_yd, spell.sizes_yd, spell.talents_known) == (None, [19.5, 15], False)
+    assert [(s.at.x, s.at.y) for s in spell.spots] == [(10, -5)]
+    [known] = placed(rows, walking_off(), spells=SIZED_ROAR, reach=ROARS, builds=player_build(OVERSIZED))
+    assert (known.radius_yd, known.sizes_yd) == (19.5, [19.5])
 
 
 def test_a_time_that_is_open_has_no_countdown():
-    dark = {"spells": [entry(DARK, "caster", radii_yd=[8], stands_s=[11, 8])]}
+    dark = {"spells": [entry(DARK, "caster", radius_yd=8, stands_s=8)]}
     longer = reaches((DARK, None, 8_000, [modifier(LASTING, "duration_flat_ms", 3_000)]))
     [spell] = placed([cast(5_000, DARK)], walking_off(), reach=longer, **dark)
     assert (spell.length_ms, spell.end_ms, spell.spots[0].to_ms, spell.radius_yd) == (None, 13_000, 13_000, 8)
@@ -572,7 +550,7 @@ def test_buffs_that_drop_at_one_of_the_possible_times_settle_nothing():
 
 
 def test_a_buff_that_outlives_its_spell_says_nothing_of_its_time():
-    spells = [entry(ROAR, "caster", aura_ids=[RALLY_BUFF], stands_s=[10])]
+    spells = [entry(ROAR, "caster", aura_ids=[RALLY_BUFF], stands_s=10)]
     rows = [cast(5_000, ROAR), *(r for p in (3, 4) for r in buff(5_050, 9_000, p, RALLY_BUFF, SHAMAN))]
     assert placed(rows, walking_off(), spells=spells)[0].end_ms == 15_000
 
@@ -601,14 +579,14 @@ def test_a_players_buffs_never_leave_as_a_list():
 @pytest.mark.parametrize(
     ("find", "more"),
     [
-        ("fit", {"aura_ids": [1], "stands_s": [6]}),
-        ("fit", {"radii_yd": [8], "stands_s": [6]}),
-        ("fit", {"aura_ids": [1], "radii_yd": [8]}),
-        ("caster", {"stands_s": [0]}),
-        ("caster", {"radii_yd": [40]}),
-        ("caster", {"radii_yd": [0]}),
+        ("fit", {"aura_ids": [1], "stands_s": 6}),
+        ("fit", {"radius_yd": 8, "stands_s": 6}),
+        ("fit", {"aura_ids": [1], "radius_yd": 8}),
+        ("caster", {"stands_s": 0}),
+        ("caster", {"radius_yd": 40}),
+        ("caster", {"radius_yd": 0}),
         ("caster", {"moved_by": [2]}),
-        ("cast_from", {"radii_yd": [8]}),
+        ("cast_from", {"radius_yd": 8}),
         ("guess", {}),
     ],
 )
@@ -622,7 +600,7 @@ def test_an_entry_that_cannot_be_found_that_way_is_refused(find, more):
 # ---------------------------------------------------------------------------
 
 RUSH, RUSH_BUFF, SPRINT = 900_871, 900_872, 900_881
-MOVERS = [entry(RUSH, "cast_from", aura_ids=[RUSH_BUFF]), entry(SPRINT, "caster", aura_ids=[SPRINT], radii_yd=[15])]
+MOVERS = [entry(RUSH, "cast_from", aura_ids=[RUSH_BUFF]), entry(SPRINT, "caster", aura_ids=[SPRINT], radius_yd=15)]
 STILL = everyone(lambda p: standing(p, 0))
 
 

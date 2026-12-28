@@ -197,7 +197,7 @@ LINK, FIRST, SECOND, LEAP = 900011, 900012, 900013, 900014
 
 def _utility(**more) -> ReplayUtility:
     link = {"spell_id": LINK, "name": "Link", "class": "Shaman", "find": "caster", "source": "made up"}
-    link |= {"radii_yd": [13.2, 11.5, 10], "stands_s": [8, 6], **more}
+    link |= {"radius_yd": 10, "stands_s": 6, **more}
     return parse_replay_utility({"placed": [link], "grips": [{"spell_id": LEAP, "name": "Leap", "moves": "ally"}]})
 
 
@@ -253,22 +253,14 @@ def test_reach_file_has_each_size_and_time_talents_give(tmp_path: Path) -> None:
     assert reach_values(link, "duration") == [6000, 8000]
 
 
-def test_reach_file_says_which_spells_tell_a_spec(tmp_path: Path) -> None:
-    # Only for the class whose placed spell a spec's talent changes.
-    assert _reach(tmp_path / "simc")["spec_spells"] == [
-        {"class": "Shaman", "spec_ids": [262], "spell_ids": [LEAP]},
-        {"class": "Shaman", "spec_ids": [264], "spell_ids": [SECOND]},
-    ]
-
-
 def test_reach_file_loads_back_and_must_match_the_replays_list(tmp_path: Path) -> None:
     file = _reach(tmp_path / "simc")
     out = tmp_path / "spell_reach.yaml"
     out.write_text(script.reach_header(COMMIT, "12.1.7.71401") + yaml.safe_dump(file, sort_keys=False))
     assert [s.spell_id for s in load_spell_reach(out, _utility()).spells] == [WALL, LINK, LEAP]
     with pytest.raises(ConfigurationError, match="as its radius"):
-        parse_spell_reach(file, _utility(radii_yd=[10]))
+        parse_spell_reach(file, _utility(radius_yd=11.5))
     with pytest.raises(ConfigurationError, match="as its duration"):
-        parse_spell_reach(file, _utility(stands_s=[6]))
+        parse_spell_reach(file, _utility(stands_s=8))
     with pytest.raises(ConfigurationError, match="is missing; regenerate it"):
         parse_spell_reach({**file, "spells": []}, _utility())

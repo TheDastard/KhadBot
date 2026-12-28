@@ -202,22 +202,10 @@ def build_reach_entry(data: ClientData, spell_id: int, name: str, class_name: st
     }
 
 
-def build_spec_spells(data: ClientData, classes: set[str]) -> list[dict[str, Any]]:
-    """The spells only some specs of each class have, grouped by those specs."""
-    groups: dict[tuple[str, tuple[int, ...]], list[int]] = {}
-    for spell_id, (class_id, specs) in sorted(data.player_spells.items()):
-        if specs and CLASS_NAMES[class_id] in classes:
-            groups.setdefault((CLASS_NAMES[class_id], tuple(sorted(specs))), []).append(spell_id)
-    return [
-        {"class": name, "spec_ids": list(specs), "spell_ids": spells}
-        for (name, specs), spells in sorted(groups.items())
-    ]
-
-
 def build_reach(data: ClientData, utility: ReplayUtility, defensive: CooldownRegistry, commit: str) -> dict[str, Any]:
     """
     The reach file's data: the replay's placed spells, grips and announced spells, and the raid and external
-    defensives, sorted by ID. ``spec_spells`` covers the classes with a placed spell that some of their specs change.
+    defensives, sorted by ID.
     """
     listed: dict[int, tuple[str, str | None]] = {}
     for entry in (*utility.placed, *(c for c in defensive.cooldowns if c.target != "personal")):
@@ -225,14 +213,7 @@ def build_reach(data: ClientData, utility: ReplayUtility, defensive: CooldownReg
     for other in (*utility.grips, *utility.announce):
         listed.setdefault(other.spell_id, (other.name, None))
     spells = [build_reach_entry(data, spell_id, *names) for spell_id, names in sorted(listed.items())]
-    placed = {e.spell_id for e in utility.placed}
-    by_spec = {s["class"] for s in spells if s["spell_id"] in placed and any(m.get("spec_ids") for m in s["modifiers"])}
-    return {
-        "simc_commit": commit,
-        "wow_build": data.build,
-        "spells": spells,
-        "spec_spells": build_spec_spells(data, by_spec),
-    }
+    return {"simc_commit": commit, "wow_build": data.build, "spells": spells}
 
 
 def reach_header(commit: str, build: str) -> str:

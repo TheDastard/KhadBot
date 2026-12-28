@@ -7,9 +7,9 @@ source of the figures under ``docs/encounter/replay-placed.md``. It calls no API
     uv run python scripts/data/measure_placed.py          # every eighth pull and the longest, under a minute
     uv run python scripts/data/measure_placed.py --all
 
-- ``fit``: per fitted spell, how many spots are drawn and how many are not known, the sizes that stay open, the moves,
+- ``fit``: per fitted spell, how many spots are drawn and how many are not known, the moves,
   the casts that stood beside another, and the farthest a good ring is from its caster.
-- ``settled``: per spell, how many casts have one size and one time, from the talents, the spec or the buffs.
+- ``settled``: per spell, how many casts have one size and one time, from the caster's talents.
 - ``made up``: rings put at a known place near each fitted one, on the same recorded tracks and with the buffs a ring
   there would log, then found again: how far off the answer is.
 - ``time``: CPU and wall time of the section per pull. Polars gets one thread, so that CPU time says what a build costs
@@ -130,8 +130,9 @@ def made_up(src: SceneSource, spell: PlacedSpell, entry: PlacedSpellEntry, rng: 
     at = spell.spots[0].at
     angle, away = rng.uniform(0, 2 * math.pi), rng.uniform(0, RING_OFF_YD)
     centre = (-at.y + away * math.cos(angle), at.x + away * math.sin(angle))
-    radius = spell.radius_yd or entry.radii_yd[0]
-    start, end = spell.t_ms, spell.t_ms + round(max(entry.stands_s) * 1000)
+    # A drawn spot has one size; a caster without a build can leave the time open, and then the base time does.
+    radius, stands_s = spell.sizes_yd[0], spell.length_ms / 1000 if spell.length_ms else entry.stands_s or 0
+    start, end = spell.t_ms, spell.t_ms + round(stands_s * 1000)
     rows: list[dict[str, object]] = [
         {"t_ms": start, "data_type": "Casts", "type": "cast", "source_id": spell.by, "ability_id": entry.spell_id}
     ]
@@ -152,7 +153,7 @@ def made_up(src: SceneSource, spell: PlacedSpell, entry: PlacedSpellEntry, rng: 
     blank = dict.fromkeys(EVENT_SCHEMA)
     ordered = sorted(rows, key=lambda r: r["t_ms"])  # type: ignore[arg-type,return-value]
     events = pl.DataFrame([{**blank, "seq": i, **r} for i, r in enumerate(ordered)], schema=EVENT_SCHEMA)
-    made = entry.model_copy(update={"radii_yd": [radius], "stands_s": [max(entry.stands_s)]})
+    made = entry.model_copy(update={"radius_yd": radius, "stands_s": stands_s})
     lists = src.replay_utility.model_copy(update={"placed": [made]})
     reach = src.reach.model_copy(update={"spells": []})
     [found] = build_placed(replace(src, events=events, replay_utility=lists, reach=reach))[0]
@@ -184,7 +185,6 @@ def print_fits(name: str, spells: Sequence[PlacedSpell], from_caster: Sequence[f
     print(f"\n{name}: {len(spells)} casts")
     print(f"  place: {dict(Counter(x.place for x in spells))}")
     print(f"  spots drawn: {len(rings)}, {dict(Counter(str(s.fit) for s in rings))}")
-    print(f"  sizes open, of the drawn: {sum(len(x.sizes_yd) != 1 for x in spells for _ in x.spots)}")
     print(f"  moved: {sum(len(x.spots) > 1 or x.place == 'part' for x in spells)}")
     print(f"  beside another: {beside(spells)}; nobody could be tied to: {sum(x.reached is None for x in spells)}")
     if from_caster:
@@ -193,7 +193,7 @@ def print_fits(name: str, spells: Sequence[PlacedSpell], from_caster: Sequence[f
 
 def print_settled(name: str, spells: Sequence[PlacedSpell], entry: PlacedSpellEntry) -> None:
     said = []
-    if entry.radii_yd:
+    if entry.radius_yd:
         said.append(f"size {dict(Counter(tuple(x.sizes_yd) for x in spells))}")
     if entry.stands_s:
         said.append(f"time {dict(Counter(x.length_ms for x in spells))}")
@@ -261,7 +261,7 @@ def main() -> int:
             print_errors(tries[spell_id])
     print("\nsettled")
     for entry in entries:
-        if spells[entry.spell_id] and (entry.radii_yd or entry.stands_s):
+        if spells[entry.spell_id] and (entry.radius_yd or entry.stands_s):
             print_settled(entry.name, spells[entry.spell_id], entry)
     print_times(times)
     return 0

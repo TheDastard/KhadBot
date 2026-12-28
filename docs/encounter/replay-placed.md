@@ -22,47 +22,40 @@ whether they had the buff. A centre's misfit is the share of these on the wrong 
 
 - **Left out:** 400 ms around each gain and loss of the buff, which are logged after the step in or out (median 20 to
   60 ms, up to about 300), the first 400 ms, the last 300 ms, and the dead.
-- **Spread** is how far the centre can move, at any size the spell can have had, before misfit rises by over 1 point. A
-  raid that never leaves the ring has no misfit at all and a wide spread.
+- **Spread** is how far the centre can move before misfit rises by over 1 point. A raid that never leaves the
+  ring has no misfit at all and a wide spread.
 - **Served** only with a spread of at most 5 yd and at most 5% misfit; otherwise the place is not known. It is `good`
-  with a misfit under 2% and one size, else `loose`. Under 8 places inside (2 s of one player) nothing is fitted.
+  with a misfit under 2%, else `loose`, as when a talent changes its size by an unknown amount. Under 8 places inside
+  (2 s of one player) nothing is fitted.
 
-`scripts/data/measure_placed.py --all` prints the figures here, and what the section costs: 13 ms on the median pull and
-40 ms on the worst, or 45 ms of CPU.
+`scripts/data/measure_placed.py --all` prints the figures here, and what the section costs: 9 ms on the median pull and
+23 ms on the worst, or 31 ms of CPU.
 
 | | Spirit Link Totem | Anti-Magic Zone |
 |---|---|---|
 | Casts | 306 | 328 |
-| Casts whose place is known the whole time | 168 | 242 |
-| Served spots, and those with one size, so a ring | 186, 87 | 242, 242 |
-| Farthest served spot from the caster (the client's cast range) | 34.5 yd (40) | 31.0 yd (30) |
-| Made-up rings on the recorded tracks, served: error, median and p95 | 0.6 and 1.5 yd | 0.5 and 1.3 yd |
+| Casts whose place is known the whole time | 181 | 257 |
+| Served spots, each with its ring | 200 | 257 |
+| Farthest served spot from the caster (the client's cast range) | 32.9 yd (40) | 30.9 yd (30) |
+| Made-up rings on the recorded tracks, served: error, median and p95 | 0.6 and 1.7 yd | 0.5 and 1.8 yd |
 
 ## Size, time and range
 
 `config/registries/spell_reach.yaml` has each spell's client values and the talents that change them
 ([cooldown-registries.md](cooldown-registries.md#spell-reach)); `encounter/scene/reach.py` leaves out what the caster
-can't have had. A talent of another specialization never applies, and the caster's build settles the rest. No stored pull
-has builds (`talents_known` false), so much stays open:
+can't have had. A talent of another specialization never applies, and the caster's build settles the rest: over the
+stored pulls every cast has one size and one time. Without a build (`talents_known` false) what a talent can change
+stays open, and nothing else in the log is read to guess it
+([adding builds](../wcl/report-data.md#builds-for-pulls-already-loaded)):
 
-- **Size.** `sizes_yd` holds every size still possible, and `radius_yd`, the ring to draw, is null unless there is one.
-  Spirit Link Totem is 10 yd (spell 98007), and 15% more for each of Totemic Focus (382201) and Oversized Totems
-  (445026): 10, 11.5 or 13.2 yd.
+- **Size.** `sizes_yd` holds every size still possible, and `radius_yd`, the ring to draw, is null unless there is one. A
+  `fit` spell with several is not fitted, so it has no spot. Spirit Link Totem is 10 yd (spell 98007),
+  and 15% more for each of Totemic Focus (382201) and Oversized Totems (445026): 10, 11.5 or 13.2 yd.
 - **Time.** `length_ms` is null unless one is possible, and `end_ms` is then the shortest. Anti-Magic Zone stands 6 s, or
   8 with Assimilation (374383); Darkness, Healing Tide, Wind Rush and Earthgrab Totem are open too.
 - **Range.** `range_yd` is null unless one is possible.
 
 A modifier the data can't value leaves its property open: no size is claimed and there is no countdown.
-
-`encounter/scene/talent_guess.py` holds what works a player's spec or talents out from the log instead, until every pull
-has talents:
-
-- **Spec from casts:** the specs that have every spec-only spell a player cast. Against the 7 recorded pulls that log
-  specs it named 148 players right and none wrong, and left the rest unknown. It settles 410 of 582 Stampeding Roars at
-  15 yd, as Front of the Pack (377835) is Guardian only. Long Night, for Darkness, is open to every Demon Hunter, and
-  every Healing Tide caster is Restoration, who can have Preeminence, so those settle none.
-- **Size from the fit:** a caster's casts in a pull settle the size together, since talents don't change during one; sizes
-  within 1 point of misfit of the best stay possible. Of 162 made-up rings it gave one size, 161 had it.
 
 ## Moved totems
 
@@ -78,7 +71,7 @@ which names nobody, and 50 of the 328 zones stood beside another. Each is fitted
 
 `reached` then lists a player who had the buff while the zone stood alone, or who stood in its ring and in no other. A
 player who can't be tied to one zone is left out of both, so `reached` can miss people. It's null when nobody can be
-tied to the zone (21 zones).
+tied to the zone (14 zones).
 
 ## Reached
 

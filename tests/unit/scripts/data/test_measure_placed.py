@@ -25,7 +25,7 @@ script = load_script("data", "measure_placed")
 PLAYERS = list(range(1, 13))
 ZONE = PlacedSpellEntry.model_validate(
     {"spell_id": 900_811, "name": "Made up", "class": "Shaman", "find": "fit", "source": "made up"}
-    | {"aura_ids": [900_812], "radii_yd": [8], "stands_s": [8]}
+    | {"aura_ids": [900_812], "radius_yd": 8, "stands_s": 8}
 )
 
 

@@ -124,7 +124,7 @@ Mistweavers alone, but logs show Windwalkers casting it too.
 The replay reads `spell_reach.yaml` for how big a placed spell was and how long it stood
 ([replay-placed.md](replay-placed.md#size-time-and-range)). Only the scene's ETag hashes it, so regenerating it leaves
 reviews current. `load_spell_reach` fails when a `placed` entry of `replay_utility.yaml` is missing from it, or lists
-other sizes (`radii_yd`) or times (`stands_s`) than the data and its talents give.
+another size (`radius_yd`) or time (`stands_s`) than the data gives before talents.
 
 - `range_yd`, `duration_ms` and `radius_yd` are the base values, null when the data has none. A radius is the larger of
   the client's two, from the spell the description reads it from (`area_spell_id`), else the spell itself, else one it
@@ -134,8 +134,6 @@ other sizes (`radii_yd`) or times (`stands_s`) than the data and its talents giv
   `area_spell_id`. `*_other` has no value: a modifier of 0, which the client fills in elsewhere, or a scripted source
   with a sentence that names the spell and the property.
 - Flat changes apply before percentages. Two talents that no one spec can have are never combined.
-- `spec_spells` lists the spells only some specs of a class have, for the classes with a placed spell that a spec's
-  talent changes.
 
 ## Open questions
 

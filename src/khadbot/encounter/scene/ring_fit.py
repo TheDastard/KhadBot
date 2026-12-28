@@ -18,8 +18,6 @@ from typing import NamedTuple
 
 import polars as pl
 
-from khadbot.encounter.scene.talent_guess import sizes_that_fit
-
 MIN_INSIDE = 8  # fewer samples inside than this place nothing
 TOLERANCE = 0.01  # misfits closer than this can't be told apart: a sample or two either way
 
@@ -38,11 +36,10 @@ SAMPLE_SCHEMA: dict[str, pl.DataType] = {
 
 @dataclass(frozen=True)
 class RingAsk:
-    """A ring to place. Rings of one ``size_group`` have one size, so they settle it together."""
+    """A ring to place."""
 
     spot: int
-    size_group: int
-    radii: tuple[float, ...]  # the sizes it can have
+    radius: float
 
 
 @dataclass(frozen=True)
@@ -51,8 +48,7 @@ class RingFit:
     y: float
     radius: float
     misfit: float  # share of samples on the wrong side, 0 to 1
-    spread: float  # how far from (x, y) a centre can be, at any of ``radii``, and still fit within TOLERANCE
-    radii: tuple[float, ...]  # every size that fits, largest first; ``radius`` is the first
+    spread: float  # how far from (x, y) a centre can be and still fit within TOLERANCE
 
 
 class _Centre(NamedTuple):
@@ -61,7 +57,7 @@ class _Centre(NamedTuple):
     y: float
 
 
-_Centres = dict[tuple[int, float], list[_Centre]]  # by spot and radius
+_Centres = dict[int, list[_Centre]]  # by spot
 
 
 # ---------------------------------------------------------------------------
@@ -79,33 +75,32 @@ def _grid(step: float, reach: float) -> list[tuple[float, float]]:
     ]
 
 
-def _count(samples: pl.DataFrame, centres: list[tuple[int, float, float]], radii: Sequence[float]) -> _Centres:
+def _count(samples: pl.DataFrame, centres: list[tuple[int, float, float]], radius: Mapping[int, float]) -> _Centres:
     """
-    For each (spot, x, y) centre and each radius, how many of the spot's samples (``n`` a row) are on the wrong side:
-    all of those inside, less the ones the ring holds, and the ones outside that it holds.
+    For each (spot, x, y) centre, how many of the spot's samples (``n`` a row) are on the wrong side of its ring: all of
+    those inside, less the ones the ring holds, and the ones outside that it holds.
     """
     table = pl.DataFrame(
-        centres, schema={"spot": pl.Int64, "cx": pl.Float32, "cy": pl.Float32}, orient="row"
+        [(spot, x, y, radius[spot] ** 2) for spot, x, y in centres],
+        schema={"spot": pl.Int64, "cx": pl.Float32, "cy": pl.Float32, "within": pl.Float32},
+        orient="row",
     ).with_row_index("centre")
     weighed = samples.with_columns(n=pl.when("inside").then(-pl.col("n")).otherwise("n"))
     dx, dy = pl.col("x") - pl.col("cx"), pl.col("y") - pl.col("cy")
     held = (
         weighed.lazy()
         .join(table.lazy(), on="spot")
-        .select("centre", "n", apart=dx * dx + dy * dy)
-        .filter(pl.col("apart") <= max(radii) ** 2)
-        .select("centre", *((pl.col("n") * (pl.col("apart") <= r * r)).alias(str(i)) for i, r in enumerate(radii)))
+        .select("centre", "n", "within", apart=dx * dx + dy * dy)
+        .filter(pl.col("apart") <= pl.col("within"))
         .group_by("centre")
-        .agg(pl.all().sum())
+        .agg(pl.col("n").sum())
         .collect()
     )
-    changes = {centre: change for centre, *change in held.iter_rows()}
+    changes = dict(held.iter_rows())
     inside = dict(samples.filter("inside").group_by("spot").agg(pl.col("n").sum()).iter_rows())
     out: _Centres = defaultdict(list)
-    none = [0] * len(radii)
     for centre, (spot, x, y) in enumerate(centres):
-        for r, change in zip(radii, changes.get(centre, none), strict=True):
-            out[(spot, r)].append(_Centre(inside[spot] + change, x, y))
+        out[spot].append(_Centre(inside[spot] + changes.get(centre, 0), x, y))
     return out
 
 
@@ -127,26 +122,24 @@ def _coarse(samples: pl.DataFrame, reach: Mapping[int, float]) -> list[tuple[int
 
 
 def _search(samples: pl.DataFrame, asks: Sequence[RingAsk]) -> _Centres:
-    """Candidate centres per spot and radius, relative to the spot's origin: a coarse grid, and a fine one around its
-    best where few centres are as good."""
-    reach = {ask.spot: max(ask.radii) for ask in asks}
-    radii = sorted({r for ask in asks for r in ask.radii})
+    """Candidate centres per spot, relative to the spot's origin: a coarse grid, and a fine one around its best where few
+    centres are as good."""
+    radius = {ask.spot: ask.radius for ask in asks}
     # A player outside and farther than this is outside every candidate ring.
-    far = 2 * pl.col("spot").replace_strict(reach, return_dtype=pl.Float64) + 1
+    far = 2 * pl.col("spot").replace_strict(radius, return_dtype=pl.Float64) + 1
     near = samples.filter(pl.col("inside") | (pl.col("x") ** 2 + pl.col("y") ** 2 <= far**2))
     # Players often stand still: counting a place once, with its number of samples, leaves under half as many.
     counted = near.group_by("spot", "inside", "x", "y").agg(pl.len().cast(pl.Int32).alias("n"))
-    out = _count(counted, _coarse(near, reach), radii)
+    out = _count(counted, _coarse(near, radius), radius)
     around = _grid(FINE_YD, COARSE_YD * 0.75)
     seeds = set()
-    for ask in asks:
-        for r in ask.radii:
-            found = out[(ask.spot, r)] = sorted(out[(ask.spot, r)])
-            if sum(c.wrong == found[0].wrong for c in found) <= FEW_CENTRES:
-                seeds |= {(ask.spot, c.x + dx, c.y + dy) for c in found[:FEW_CENTRES] for dx, dy in around}
+    for spot in radius:
+        found = out[spot] = sorted(out[spot])
+        if sum(c.wrong == found[0].wrong for c in found) <= FEW_CENTRES:
+            seeds |= {(spot, c.x + dx, c.y + dy) for c in found[:FEW_CENTRES] for dx, dy in around}
     if seeds:
-        for key, centres in _count(counted, sorted(seeds), radii).items():
-            out[key] = out[key] + centres
+        for spot, centres in _count(counted, sorted(seeds), radius).items():
+            out[spot] = out[spot] + centres
     return out
 
 
@@ -189,34 +182,22 @@ def fit_rings(samples: pl.DataFrame, asks: Sequence[RingAsk]) -> dict[int, RingF
     )
     centres = _search(local, asks)
 
-    groups: dict[int, list[RingAsk]] = defaultdict(list)
-    for ask in asks:
-        groups[ask.size_group].append(ask)
     out: dict[int, RingFit] = {}
-    for group in groups.values():
-        total = sum(origins[a.spot][2] for a in group)
-        shared = [r for r in group[0].radii if all(r in a.radii for a in group)]
-        wrong = {r: sum(min(centres[(a.spot, r)]).wrong for a in group) for r in shared}
-        radii = sizes_that_fit(wrong, TOLERANCE * total)
-        for ask in group:
-            ox, oy, n = origins[ask.spot]
-            found = centres[(ask.spot, radii[0])]
-            least = min(found).wrong
-            best = [c for c in found if c.wrong == least]
-            mx, my = sum(c.x for c in best) / len(best), sum(c.y for c in best) / len(best)
-            x, y = min(((c.x - mx) ** 2 + (c.y - my) ** 2, c.x, c.y) for c in best)[1:]
-            almost = []
-            for each in (centres[(ask.spot, r)] for r in radii):
-                fewest = min(each).wrong
-                almost += [c for c in each if c.wrong - fewest <= TOLERANCE * n]
-            out[ask.spot] = RingFit(
-                x=ox + x,
-                y=oy + y,
-                radius=radii[0],
-                misfit=least / n,
-                spread=max(((c.x - x) ** 2 + (c.y - y) ** 2) ** 0.5 for c in almost),
-                radii=radii,
-            )
+    for ask in asks:
+        ox, oy, n = origins[ask.spot]
+        found = centres[ask.spot]
+        least = min(found).wrong
+        best = [c for c in found if c.wrong == least]
+        mx, my = sum(c.x for c in best) / len(best), sum(c.y for c in best) / len(best)
+        x, y = min(((c.x - mx) ** 2 + (c.y - my) ** 2, c.x, c.y) for c in best)[1:]
+        almost = [c for c in found if c.wrong - least <= TOLERANCE * n]
+        out[ask.spot] = RingFit(
+            x=ox + x,
+            y=oy + y,
+            radius=ask.radius,
+            misfit=least / n,
+            spread=max(((c.x - x) ** 2 + (c.y - y) ** 2) ** 0.5 for c in almost),
+        )
     return out
 
 
