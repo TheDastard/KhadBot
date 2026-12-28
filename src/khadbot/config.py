@@ -1,8 +1,8 @@
 """
 config.py
 
-Application settings read from the environment: one frozen dataclass per area (LLM, WCL, Blizzard, encounter
-review, hosted database, storage, queue, budget, sign-in, API, logging and the development switches), each field
+Application settings read from the environment: one frozen dataclass per area (LLM, WCL, encounter review,
+hosted database, storage, queue, budget, sign-in, API, logging and the development switches), each field
 reading its variable when the dataclass is built. ``get_config()`` builds the ``AppConfig`` singleton on first call,
 so importing this module reads nothing; ``reset_config()`` makes the next call re-read the environment.
 ``.env.example`` documents the variables.
@@ -77,31 +77,6 @@ class LLMConfig:
     # The fake provider (development only): which script it plays and how long each reply takes.
     fake_script: str = field(default_factory=lambda: _optional("FAKE_LLM_SCRIPT", "default"))
     fake_delay_seconds: float = field(default_factory=lambda: float(_optional("FAKE_LLM_DELAY_SECONDS", "0")))
-
-
-# The regions Blizzard's API serves from ``{region}.api.blizzard.com``; China has its own host and is not supported.
-BLIZZARD_REGIONS = ("us", "eu", "kr", "tw")
-
-
-@dataclass(frozen=True)
-class BlizzardConfig:
-    """
-    Blizzard Game Data API credentials, used for boss thumbnails (``docs/game-art.md``). Both are optional: with
-    either empty KhadBot serves no Blizzard art and the web app shows its fallbacks. That is never an error at start.
-    """
-
-    client_id: str = field(default_factory=lambda: _optional("BLIZZARD_CLIENT_ID"))
-    client_secret: str = field(default_factory=lambda: _optional("BLIZZARD_CLIENT_SECRET"), repr=False)
-    region: str = field(default_factory=lambda: _optional("BLIZZARD_REGION", "us").strip().lower())
-
-    def __post_init__(self) -> None:
-        if self.region not in BLIZZARD_REGIONS:
-            raise ValueError(f"BLIZZARD_REGION must be one of {', '.join(BLIZZARD_REGIONS)}, not {self.region!r}.")
-
-    @property
-    def enabled(self) -> bool:
-        """True when both the client ID and the secret are set."""
-        return bool(self.client_id and self.client_secret)
 
 
 @dataclass(frozen=True)
@@ -488,7 +463,6 @@ class ApiConfig:
 class AppConfig:
     llm: LLMConfig = field(default_factory=LLMConfig)
     warcraftlogs: WarcraftLogsConfig = field(default_factory=WarcraftLogsConfig)
-    blizzard: BlizzardConfig = field(default_factory=BlizzardConfig)
     encounter: EncounterConfig = field(default_factory=EncounterConfig)
     database: DatabaseConfig = field(default_factory=DatabaseConfig)
     storage: StorageConfig = field(default_factory=StorageConfig)

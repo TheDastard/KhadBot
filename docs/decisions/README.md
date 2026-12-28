@@ -8,7 +8,7 @@ the reference docs: `docs/encounter/`, `docs/hosting/`, `docs/wcl/`, `docs/game-
 |---|---|---|
 | [repo.md](repo.md) | `REPO-` | CLI input, runtime, tooling, CI, layers, dependency groups, model roles and tools, the fake model, WCL replay, how tests run |
 | [encounter.md](encounter.md) | `ENC-` | Ingest, the event store, annotation, cooldown registries, the digest, failure rules, phases, the analyst's output and cache keys |
-| [game-data.md](game-data.md) | `DATA-` | SimC client data, published and extracted game data, game art and the Blizzard client |
+| [game-data.md](game-data.md) | `DATA-` | SimC client data, published and extracted game data and game art |
 | [hosting.md](hosting.md) | `HOST-` | Postgres, blob storage, the image, jobs and the worker, the WCL budget, sign-in and security, logs and error tracking |
 | [web.md](web.md) | `WEB-` | The API's read routes, the web workspace, sign-in, and the Raids and opening-a-pull screens |
 | [web-pull.md](web-pull.md) | `WEB-` | The pull pages: the rail, header, tabs, focus and detail window, and Summary, Deaths, Mechanics and Throughput |

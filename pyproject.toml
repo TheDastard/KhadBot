@@ -217,6 +217,6 @@ layers = [
     "auth",
     "db",
     "encounter",
-    "wcl | simc | blizzard",
+    "wcl | simc",
     "config : errors : storage : llm_factory : llm_fake : logging_setup : error_reporting : yaml_loader",
 ]

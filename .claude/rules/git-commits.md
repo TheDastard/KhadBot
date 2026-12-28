@@ -43,7 +43,7 @@ it owns. `mise run lint:tags` lists them. The broad shape:
 | `encounter` | Encounter mode, its config and data | `ingest`, `config`, `annotate`, `analysis`, `scene`, `digest`, `evidence`, `analyst`, `findings`, `tests`, `fixtures`, `eval`, `authoring` |
 | `raid` | Authored per-boss encounter files (`config/encounters/`); the summary names the boss | one per raid zone: `venomous-abyss`, `worldcore` |
 | `llm`, `config` | `llm_factory.py` and model prices; `config.py` and `.env.example` | |
-| `wcl`, `simc`, `blizzard`, `storage` | The shared WCL client, SimC data, the Blizzard API client, blob stores | `wcl`: `probes` (`scripts/wcl/`) |
+| `wcl`, `simc`, `storage` | The shared WCL client, SimC data, blob stores | `wcl`: `probes` (`scripts/wcl/`) |
 | `db`, `jobs`, `auth` | Hosted mode | `db`: `migrations`, `read-models`; `jobs`: `queue`, `budget`, `watch` |
 | `cli`, `api`, `web` | The apps | `api`: `art`, `raids`, `contracts`, `client`; `web`: `pull`, `timeline`, `replay`, `raids`, `account`, `ui`, `e2e` |
 | `deploy` | Image, compose stack, dev loop, observability | `image`, `compose`, `dev-loop`, `tests`, `observability` |

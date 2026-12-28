@@ -17,7 +17,7 @@ Every store has a local and a hosted implementation behind one interface; `khadb
 
 ## Where things are
 
-- `src/khadbot/`: `main.py` (subcommands), `wiring.py`, `config.py`, `llm_factory.py`, `llm_fake.py` (the `fake` model provider), and the packages `encounter/` (`ingest/`, `annotate/`, `analysis/`, `scene/`, `analyst/`), `storage/`, `db/`, `jobs/`, `auth/`, `wcl/`, `simc/`, `blizzard/`, `cli/`, `api/`.
+- `src/khadbot/`: `main.py` (subcommands), `wiring.py`, `config.py`, `llm_factory.py`, `llm_fake.py` (the `fake` model provider), and the packages `encounter/` (`ingest/`, `annotate/`, `analysis/`, `scene/`, `analyst/`), `storage/`, `db/`, `jobs/`, `auth/`, `wcl/`, `simc/`, `cli/`, `api/`.
 - `config/`: encounter files (`encounters/<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml`), arena backgrounds (`arenas/`, `docs/arena-backgrounds/`), NPC portraits (`portraits/`, `docs/npc-portraits.md`), registries, model prices.
 - `apps/web/` (Next.js dashboard) and `packages/api-client/` (generated from `contracts/openapi.json`) form a pnpm workspace.
 - `deploy/` (image, compose stack), `scripts/` (`dev/`, `data/`, `wcl/`), `tests/` (`unit/`, `integration/`, `eval/`, `fixtures/`, `golden/`, `helpers/`).
@@ -61,7 +61,7 @@ Tasks live in `mise.toml` and run the same from cmd, PowerShell and Git Bash; `m
 
 ## Code conventions
 
-- Layers: each package imports only the packages below it, enforced by `import-linter` with no exceptions. From the top: `main`; `api` and `cli`; `jobs`; `wiring`; `auth`; `db`; `encounter`; `wcl`, `simc` and `blizzard`; then `config`, `errors`, `storage`, `llm_factory`, `llm_fake`, `logging_setup`, `error_reporting` and `yaml_loader`. `encounter` defines the interfaces `db` implements. A new top-level package joins the contract in `pyproject.toml` in the same commit.
+- Layers: each package imports only the packages below it, enforced by `import-linter` with no exceptions. From the top: `main`; `api` and `cli`; `jobs`; `wiring`; `auth`; `db`; `encounter`; `wcl` and `simc`; then `config`, `errors`, `storage`, `llm_factory`, `llm_fake`, `logging_setup`, `error_reporting` and `yaml_loader`. `encounter` defines the interfaces `db` implements. A new top-level package joins the contract in `pyproject.toml` in the same commit.
 - Optional dependency groups: core holds what local ingest, digest and the analyst need; `cli`, `api`, `hosted` and `providers` are extras, and `dev` includes them all. Import an optional library only on the path that needs it, and when it is missing raise an error naming the group (`errors.missing_group_message`). Add one with `uv add --optional <group>`.
 - Every module starts with a docstring naming its path and purpose, then `from __future__ import annotations`. Separate sections with `# ----` banner comments.
 - Google-style docstrings. Ruff line length 120, double quotes.

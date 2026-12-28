@@ -224,10 +224,9 @@ Logs, Wowhead, Raider.IO and warcraft.wiki.gg show the same images. KhadBot show
 
 ## Raid and class images: Blizzard's Game Data API
 
-No art uses it now: the art routes serve the manifest's client files instead, which also cover boss spells and
-portraits the API lacks. `khadbot.blizzard.BlizzardClient` (an achievement's and a spell's `icon` asset) is kept for
-what only the API offers, raid tiles and class and spec icons (`docs/follow-ups.md` asks whether to keep it). The facts
-marked "probed" come from live calls against namespace `static-12.1.5_70077-us`.
+KhadBot has no client for this API: the art routes serve the manifest's client files, which also cover boss spells and
+portraits the API lacks. Only the API offers raid tiles and class and spec icons. The facts marked "probed" come from
+live calls against namespace `static-12.1.5_70077-us`.
 
 Sources: the endpoint list at https://develop.battle.net/documentation/world-of-warcraft/game-data-apis, the guides
 at https://community.developer.battle.net/documentation/guides/getting-started and
@@ -241,10 +240,8 @@ https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizza
   (journal, media, spells, achievements, classes) is `static-{region}`.
 - Auth is the OAuth client credentials flow (`POST https://oauth.battle.net/token`,
   `grant_type=client_credentials`), which gives a bearer token for these public endpoints.
-- **The client is the maintainer's:** a Battle.net account with an authenticator, the API terms accepted, and a
-  client registered in the developer portal. Its ID and secret are the settings `BLIZZARD_CLIENT_ID` and
-  `BLIZZARD_CLIENT_SECRET` (and `BLIZZARD_REGION`, default `us`), optional and read by nothing the API serves now.
-  With either empty there is no client, never an error at start. A token lasts 24 hours (probed).
+- Using it takes a client registered in the developer portal, with a Battle.net account that has an authenticator and
+  has accepted the API terms. A token lasts 24 hours (probed).
 - Limits: 36,000 requests an hour per client and 100 a second. Over the hourly quota service slows; over the
   per-second limit the API answers 429 until the next second.
 

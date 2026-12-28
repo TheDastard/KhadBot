@@ -202,10 +202,6 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
 - **No hosting platform chosen** for the API, the worker and the web app. Every hosted item in "Logs and
   observability" and the web app's "Not deployed" wait on it;
   `docs/hosting/observability.md` ("Open questions") lists the decisions due with it.
-- **Unused Blizzard client.** Game art no longer uses Blizzard's Game Data API (`docs/game-art.md`). Review
-  removing the `blizzard` package and its tests, `BlizzardConfig` and the `BLIZZARD_*` settings (`.env.example`,
-  `docs/hosting/configuration.md`), its import-linter layer and `CLAUDE.md` mention, and the `blizzard` commit tag;
-  keep it only if raid tiles or class and spec icons are wanted from it.
 - **Game art uploads are manual.** Each environment's bucket is filled by running `scripts/data/upload_art.py`
   by hand (`docs/game-art.md`). A deploy step could run it, since it skips unchanged files, but it would need
   Pillow outside the `dev` group and would make a deploy reach wago.tools, so a wago outage must only warn.

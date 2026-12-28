@@ -6,8 +6,7 @@ the same as for `docs/follow-ups.md` (`.claude/rules/docs.md`).
 
 ## The Venomous Abyss, game art
 
-- **Hosted buckets.** Staging and production need `scripts/data/upload_art.py` run against their buckets (`docs/game-art.md`, "Uploading to a hosted bucket"), and
-  the Blizzard client ID and secret in their secrets.
+- **Hosted buckets.** Staging and production need `scripts/data/upload_art.py` run against their buckets (`docs/game-art.md`, "Uploading to a hosted bucket").
 
 ## The Venomous Abyss, replay values
 

@@ -5,8 +5,8 @@ The game art routes over a hand-made local blob store: the encounter listing's p
 and absent, the spell listing (manifest spells whose file is uploaded), the index re-read every five minutes and a
 missing or malformed one meaning nothing is stored, one warning per distinct index that lacks manifest files, and the
 file route's PNG, cache header and 404s (a file ID outside the manifest, one not uploaded, a malformed name). No
-request leaves the process, and no Blizzard client is built. The arena listing and images (only
-with the image each background's file names) are at the end.
+request leaves the process. The arena listing and images (only with the image each background's file names) are at
+the end.
 """
 
 from __future__ import annotations
@@ -249,15 +249,8 @@ def test_a_file_is_served_without_the_index(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_no_blizzard_client_is_built(tmp_path, monkeypatch):
-    import khadbot.blizzard as blizzard
-
-    def _boom(*_a: object, **_k: object) -> None:
-        raise AssertionError("the art routes must not build a Blizzard client")
-
-    monkeypatch.setattr(blizzard.BlizzardClient, "from_config", _boom)
-    monkeypatch.setattr(blizzard.BlizzardClient, "__init__", _boom)
-    with TestClient(build_app(data_dir=tmp_path, boss_art=REGISTRY)) as client:  # the shipped manifest
+def test_the_listings_answer_with_the_shipped_manifest(tmp_path):
+    with TestClient(build_app(data_dir=tmp_path, boss_art=REGISTRY)) as client:
         assert client.get("/v1/art/encounters").status_code == 200
         assert client.get("/v1/art/spells").status_code == 200
 
