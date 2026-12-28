@@ -4,13 +4,16 @@
 // the speed (½x, 1x, 2x, 4x), the follow chip, and the playhead slider with the pull's moments as ticks and its phases
 // as bands. The clock and the slider follow the playhead by writing to their elements from a subscription, so playback
 // re-renders no React component here.
+//
+// While the slider is held (a pointer down on it, or one of its keys), it moves the playhead live, as the pull strip
+// does, and the address is written once, on letting go: some browsers limit how often a page may write its history.
 
 "use client";
 
 import { memo, useLayoutEffect, useRef } from "react";
 
 import { formatClock, formatClockTenths } from "@/lib/format";
-import { currentPlayhead, subscribePlayhead } from "@/lib/playhead";
+import { currentPlayhead, setLivePlayhead, subscribePlayhead } from "@/lib/playhead";
 import { cn } from "@/lib/utils";
 
 import type { Moment, MomentKind } from "./marks";
@@ -26,6 +29,9 @@ export const TICK_FILL: Record<MomentKind, string> = {
   finding: "fill-info",
   cast: "fill-warn",
 };
+
+/** The keys that move a range input. */
+const SLIDER_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
 
 const ICON_BUTTON =
   "inline-flex size-9 items-center justify-center rounded-sm border border-line bg-s2 text-ink hover:bg-s3 disabled:text-mut";
@@ -43,7 +49,7 @@ export interface ControlsProps {
   onMoment: (direction: 1 | -1) => void;
   onSpeed: (speed: Speed) => void;
   onUnfollow: () => void;
-  /** The slider moved: the playhead goes there (paused). */
+  /** The playhead goes there (paused) and into the address: the slider let go, or moved without being held. */
   onScrub: (ms: number) => void;
 }
 
@@ -65,6 +71,27 @@ export const ReplayControls = memo(function ReplayControls(props: ControlsProps)
     update();
     return subscribePlayhead(update);
   }, [durationMs]);
+
+  // The slider's gesture: whether it is held, and whether it has moved the playhead without writing the address.
+  const held = useRef(false);
+  const unwritten = useRef(false);
+  const input = (ms: number) => {
+    // A move nothing is held for (an assistive technology's) is written at once, as is the first one during
+    // playback, which pauses it.
+    if (!held.current || playing) {
+      unwritten.current = false;
+      props.onScrub(ms);
+      return;
+    }
+    unwritten.current = true;
+    setLivePlayhead(ms);
+  };
+  const release = () => {
+    held.current = false;
+    if (!unwritten.current) return;
+    unwritten.current = false;
+    props.onScrub(currentPlayhead() ?? 0);
+  };
 
   const playLabel = playing ? "Pause" : atEnd ? "Play from the start" : "Play";
   return (
@@ -174,8 +201,25 @@ export const ReplayControls = memo(function ReplayControls(props: ControlsProps)
           defaultValue={0}
           aria-label="Playhead"
           data-testid="replay-slider"
-          onChange={(e) => props.onScrub(Number(e.currentTarget.value))}
-          className="absolute inset-0 m-0 size-full cursor-pointer opacity-0"
+          onChange={(e) => input(Number(e.currentTarget.value))}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            held.current = true;
+            // The release comes here even from outside the slider.
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+          }}
+          onPointerUp={release}
+          onPointerCancel={release}
+          onLostPointerCapture={release}
+          onKeyDown={(e) => {
+            // With Alt or Meta the key is the browser's (Back), not the slider's.
+            if (SLIDER_KEYS.has(e.key) && !e.altKey && !e.metaKey) held.current = true;
+          }}
+          onKeyUp={(e) => {
+            if (SLIDER_KEYS.has(e.key)) release();
+          }}
+          onBlur={release}
+          className="absolute inset-0 m-0 size-full cursor-pointer touch-pan-y opacity-0"
         />
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-mut">

@@ -307,19 +307,23 @@ describe("redraws as the pointer crosses raid frames", () => {
 });
 
 describe("a drag of the slider", () => {
-  it("writes the address, and renders the timeline's section, on every step of the drag", async () => {
+  it("writes the address once, on release", async () => {
     await openReplay();
     const slider = screen.getByTestId("replay-slider");
     const writes = vi.spyOn(window.history, "replaceState");
-    // The counter does see the chart: it rendered as the page opened.
+    // The counter does see the section and the chart: they rendered as the page opened.
+    expect(renders.of("PullTimeline", "TimelineChart").PullTimeline).toBeGreaterThan(0);
     expect(renders.of("TimelineChart").TimelineChart).toBeGreaterThan(0);
     renders.reset();
+    fireEvent.pointerDown(slider, { button: 0 });
     for (let i = 1; i <= 50; i++) fireEvent.change(slider, { target: { value: String(i * 200) } });
+    expect(writes).not.toHaveBeenCalled();
+    fireEvent.pointerUp(slider);
     expect(window.location.search).toBe("?t=10000");
-    // TOO_OFTEN: for each input event, one write of the address and one render of the timeline's section. The chart is
-    // memoized and its props hold through a change of the playhead.
-    expect(writes).toHaveBeenCalledTimes(50);
-    expect(renders.of("PullTimeline", "TimelineChart")).toEqual({ PullTimeline: 50, TimelineChart: 0 });
-    expect(renders.of("ReplayBody", "ReplayControls")).toEqual({ ReplayBody: 50, ReplayControls: 0 });
+    expect(writes).toHaveBeenCalledTimes(1);
+    // The section reads the whole focus, so the one write renders it.
+    expect(renders.of("PullTimeline", "TimelineChart")).toEqual({ PullTimeline: 1, TimelineChart: 0 });
+    // One per step of the live playhead, and one for the address gaining its first `t` on release.
+    expect(renders.of("ReplayBody", "ReplayControls")).toEqual({ ReplayBody: 51, ReplayControls: 0 });
   });
 });
