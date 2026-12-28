@@ -234,7 +234,7 @@ class TestProcessPull:
 
         assert seen[0] is not None and seen[0].key == data.night_key(data.pull("SYNTH01:1").encounter_id, 5)
         assert seen[1] is None and result.projected
-        assert "night data" in caplog.text
+        assert "Could not work out the night data of SYNTH01:1" in caplog.text
 
     async def test_projector_runs_on_repeat_runs_too(self, make_data):
         calls: list[int] = []

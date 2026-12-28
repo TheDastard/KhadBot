@@ -751,6 +751,7 @@ class JobQueue:
             job_id=job_id,
             user_id=row.requested_by if row else None,
             report_code=row.report_code if row else None,
+            pull_key=row.pull_key if row else None,
         ):
             queue_job = context.job
             run = _Run(

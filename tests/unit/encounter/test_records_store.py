@@ -109,6 +109,16 @@ def test_a_second_instance_serves_records_it_did_not_build(make_data, monkeypatc
     assert second.records("SYNTH01:2").digest.pull_key == "SYNTH01:2"
 
 
+def test_building_records_logs_one_line_and_reading_them_logs_none(make_data, caplog):
+    caplog.set_level(logging.INFO, logger=evidence.__name__)
+    data = make_data()
+    data.records("SYNTH01:1")
+    data.records("SYNTH01:1")  # held in memory
+    make_data().records("SYNTH01:1")  # read from the records store
+    (line,) = [r for r in caplog.records if getattr(r, "event", None) == "records.build"]
+    assert "SYNTH01:1" in line.getMessage() and isinstance(line.duration_ms, int)
+
+
 def test_the_blob_key_names_the_report_fight_and_inputs_hash(make_data, blobs):
     r = make_data().records("SYNTH01:1")
     keys = blobs.list("records/")

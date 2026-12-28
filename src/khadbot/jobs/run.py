@@ -66,7 +66,7 @@ from khadbot.jobs.specs import AppAuth, Auth, IngestReport, JobSpec, ProcessPull
 from khadbot.jobs.usage import UsageLedger, record_llm_usage
 from khadbot.wcl.client import WarcraftLogsClient
 
-log = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "JobContext",
@@ -422,7 +422,7 @@ def _night(data: EncounterData, records: PullRecords) -> PullNight | None:
     try:
         return data.night(records)
     except Exception:
-        log.exception("could not work out the pull's night data")
+        logger.exception("Could not work out the night data of %s", records.pull.pull_key)
         return None
 
 

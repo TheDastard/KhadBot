@@ -14,6 +14,8 @@ variable set here covers the whole request, which ``BaseHTTPMiddleware`` would n
 - **The user.** The request runs inside ``log_context_holder()``; ``auth.routes.optional_user`` adds the signed-in
   user with ``add_log_ids(user_id=...)``, so every line logged after it in the request, this one included, carries
   ``user_id``. (A context variable set inside a dependency would not reach the handler or this middleware.)
+- **The report and pull.** The report access check (``deps.require_readable``) adds ``report_code`` the same way, and
+  ``pull_key`` for a route that names a pull, so a slow or failed request says which pull it was for.
 - **The error code.** The error handlers leave ``log_error_code`` on ``request.state``; the line carries it as
   ``error_code``.
 - **An unhandled exception** is logged with its traceback as status 500. When no response has started, the middleware

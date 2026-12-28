@@ -21,6 +21,7 @@ The API mounts the sign-in service (``create_app(auth=...)``); then
 - ``readable_report`` and ``readable_ref`` call ``ReportAccess.require_readable``, the one access rule, for the
   report a route names. A report the caller cannot read answers 404 ``report_not_found``, so the API never confirms
   that a private report exists. When WCL cannot answer the check, nothing is cached and the route answers 503.
+  Once the check passes, the request's log lines carry ``report_code``, and ``pull_key`` when the route names a pull.
 
 An app built without sign-in (the API's unit tests) has no ``app.state.auth``: ``caller`` is always None and
 ``readable_report`` lets every request through. The sign-in modules load the crypto library, so they are imported
@@ -42,6 +43,7 @@ from khadbot.auth.clock import Clock, utc_now
 from khadbot.auth.errors import NotSignedInError
 from khadbot.auth.store import AccessRecord, AccessVia, User
 from khadbot.encounter.evidence import UnresolvableRef, parse_ref
+from khadbot.logging_setup import add_log_ids
 
 if TYPE_CHECKING:
     from psycopg_pool import ConnectionPool
@@ -172,17 +174,23 @@ SignedIn = Annotated[User, Depends(signed_in)]
 
 
 async def require_readable(request: Request, code: str) -> None:
-    """Raise ``ReportNotFoundError`` (404) unless the caller may read report ``code``. A no-op without sign-in."""
+    """
+    Raise ``ReportNotFoundError`` (404) unless the caller may read report ``code``; without sign-in, let everyone
+    through. The request's later log lines carry a code that passed, never one that was only asked for.
+    """
     service = auth_service(request)
-    if service is None:
-        return
-    user = await caller(request)
-    await service.access.require_readable(user.id if user is not None else None, code)
+    if service is not None:
+        user = await caller(request)
+        await service.access.require_readable(user.id if user is not None else None, code)
+    add_log_ids(report_code=code)
 
 
 async def readable_report(request: Request, code: str) -> None:
     """The dependency of every route with a ``{code}`` path parameter."""
     await require_readable(request, code)
+    fight = request.path_params.get("fight")
+    if isinstance(fight, str) and fight.isascii() and fight.isdigit():  # anything else is a 422
+        add_log_ids(pull_key=f"{code}:{int(fight)}")
 
 
 async def readable_ref(request: Request, ref: str) -> None:
@@ -196,6 +204,7 @@ async def readable_ref(request: Request, ref: str) -> None:
         return
     if parsed.pull_key is not None:
         await require_readable(request, parsed.pull_key.rpartition(":")[0])
+        add_log_ids(pull_key=parsed.pull_key)
 
 
 # ---------------------------------------------------------------------------

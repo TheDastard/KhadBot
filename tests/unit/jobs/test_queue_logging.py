@@ -146,6 +146,7 @@ class TestLifecycleLines:
             assert line.context["request_id"] == REQUEST_ID
             assert line.context["report_code"] == "SYNTH01"
             assert line.attempt == 1
+            assert line.context.get("pull_key") == backend.rows[line.context["job_id"]].pull_key
 
         start = next(line for line in starts if line.context["job_id"] == ingest_id)
         assert (start.levelno, start.job_kind, start.queue) == (logging.INFO, "ingest", "ingest")

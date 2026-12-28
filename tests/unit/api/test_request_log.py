@@ -243,6 +243,43 @@ def test_a_visitor_request_has_no_user_id(h, stream):
     assert "user_id" not in only_request_line(stream)
 
 
+def test_a_report_request_carries_the_report_and_the_pull(h, stream):
+    h.ingest_offline()
+    h.wcl.readable["app"] = {CODE}
+    visitor = h.actor()
+    ref = f"ev:{CODE}:1:pull"
+    for url in (f"/v1/reports/{CODE}", f"/v1/reports/{CODE}/pulls/1/story", f"/v1/evidence/{ref}"):
+        assert visitor.get(url).status_code == 200, url
+    assert visitor.get(f"/v1/reports/{CODE}/pulls/one/story").status_code == 422
+    assert [(line["report_code"], line.get("pull_key")) for line in request_lines(stream)] == [
+        (CODE, None),
+        (CODE, f"{CODE}:1"),
+        (CODE, f"{CODE}:1"),
+        (CODE, None),
+    ]
+
+
+def test_a_failure_on_a_pull_route_names_the_pull(h, stream, monkeypatch):
+    h.ingest_offline()
+    h.wcl.readable["app"] = {CODE}
+
+    def broken(*args, **kw):
+        raise RuntimeError("the story broke")
+
+    monkeypatch.setattr("khadbot.api.routes.build_story", broken)
+    assert h.actor().get(f"/v1/reports/{CODE}/pulls/1/story").status_code == 500
+    line = only_request_line(stream)
+    assert (line["pull_key"], line["error_code"]) == (f"{CODE}:1", "internal_error")
+    assert "the story broke" in line["exc"]
+
+
+def test_a_report_the_caller_cannot_read_is_not_named(h, stream):
+    h.ingest_offline()
+    assert h.actor().get(f"/v1/reports/{CODE}/pulls/1/story").status_code == 404
+    line = only_request_line(stream)
+    assert "report_code" not in line and "pull_key" not in line
+
+
 @pytest.mark.parametrize("kind", ["async", "sync"])
 def test_lines_a_handler_logs_carry_the_signed_in_user(h, stream, kind):
     h.app.include_router(signed)

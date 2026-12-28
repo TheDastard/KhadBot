@@ -27,7 +27,9 @@ a resolved dict dumps back unchanged through it (``extra="forbid"`` catches a fi
 
 from __future__ import annotations
 
+import logging
 import re
+import time
 from collections import OrderedDict
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -79,6 +81,8 @@ from khadbot.encounter.models import (
 from khadbot.encounter.records_store import RecordsStore
 from khadbot.encounter.spec_roles import load_spec_roles
 from khadbot.encounter.store import EventStore, StoredPull, split_pull_key
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "ClaimNumber",
@@ -599,6 +603,7 @@ class EncounterData:
                 stored, inputs, store=self.store, enc=enc, cache=self.cache, cutoff_fraction=fraction
             )
         if records is None:
+            started = time.perf_counter()
             records = build_pull_records(
                 pull_key,
                 self.store,
@@ -611,6 +616,14 @@ class EncounterData:
                 cache=self.cache,
                 cutoff_fraction=self.cutoff_fraction,
                 stored=stored,
+            )
+            # Expected in a process job. In an API request it means the pull's stored records are missing or out of date.
+            took = round((time.perf_counter() - started) * 1000)
+            logger.info(
+                "Built the records of %s in %d ms",
+                pull_key,
+                took,
+                extra={"event": "records.build", "duration_ms": took},
             )
             if self.records_store is not None:
                 self.records_store.put(records)

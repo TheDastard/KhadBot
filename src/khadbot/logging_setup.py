@@ -115,9 +115,13 @@ def _checked(ids: dict[str, str | None]) -> dict[str, str]:
 
 
 @contextlib.contextmanager
-def log_context(**ids: str | None) -> Iterator[None]:
-    """Add IDs (``request_id``, ``job_id``, ``user_id``, ``report_code``, ``pull_key``) to the records logged inside."""
-    token = _context.set({**(_context.get() or {}), **_checked(ids)})
+def log_context(*, without: tuple[str, ...] = (), **ids: str | None) -> Iterator[None]:
+    """
+    Add IDs (``request_id``, ``job_id``, ``user_id``, ``report_code``, ``pull_key``) to the records logged inside. An
+    ID given as None keeps the enclosing block's; ``without`` names those that must not carry over.
+    """
+    outer = {name: value for name, value in (_context.get() or {}).items() if name not in without}
+    token = _context.set({**outer, **_checked(ids)})
     try:
         yield
     finally:

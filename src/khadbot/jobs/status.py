@@ -474,8 +474,12 @@ def _log_settled(settled: list[JobRecord]) -> None:
     """
     for rec in settled:
         error_code = rec.error_code if rec.state is not JobState.DONE else None
-        with log_context(
-            request_id=rec.request_id, job_id=rec.id, user_id=rec.requested_by, report_code=rec.report_code
+        with log_context(  # often called inside the run of the ingest's last pull, which this line is not about
+            without=("pull_key",),
+            request_id=rec.request_id,
+            job_id=rec.id,
+            user_id=rec.requested_by,
+            report_code=rec.report_code,
         ):
             logger.log(
                 logging.ERROR if rec.state is JobState.FAILED else logging.INFO,
