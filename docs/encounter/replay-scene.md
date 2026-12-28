@@ -265,6 +265,10 @@ began with a swap. Nothing judges a swap: it is normal.
 enrage, immunity) and a label. A second apply while it is up is the same buff. One never removed has no `end_ms`; one
 removed without an apply was up at the pull and starts at 0.
 
+`ended_by_death` is true when the log has the unit's death within 500 ms of the removal. The death is logged 0 to 54 ms
+after the removal it causes, and the next nearest death 601 ms after (200 of 1,599 removals over 494 stored pulls). The
+log gives no other reason for a removal, so nothing says a shield was broken.
+
 Enemy buffs are a request older pulls lack. A pull has them when its fetch manifest names `Buffs-Enemies` or any NPC has
 a buff row (pets' buffs come with the friendly ones and don't count): 446 pulls. The manifest is needed for a pull where
 no enemy gained a buff, the rows for one stored without a manifest. The other 34 report `not_recorded`.

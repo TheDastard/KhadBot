@@ -6715,6 +6715,11 @@ export interface components {
              */
             end_ms: number | null;
             /**
+             * Ended By Death
+             * @description Whether its unit's death is what ended it: the log has that death within half a second of the removal. False doesn't say the buff was broken: the log gives no reason. Null when it was never removed
+             */
+            ended_by_death: boolean | null;
+            /**
              * Event Ref
              * @description Evidence ref of the apply; of the removal for a buff already up at the pull
              */

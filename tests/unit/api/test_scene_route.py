@@ -347,6 +347,15 @@ def test_recorded_kicks_holds_and_replay_facts(real_dataset):
             assert len({(c.cast, c.by) for c in catches if c.cast is not None}) == len(
                 {c.cast for c in catches} - {None}
             )
+            # A shield said to end with its unit has that unit's death beside its end, as the positions route has it.
+            drawn = real_dataset.client.get(f"/v1/reports/{code}/pulls/{pull.fight_id}/positions")
+            actors = PullPositions.model_validate(drawn.json()).actors
+            deaths = {(a.id, a.instance): a.death_ms or [] for a in actors}
+            for s in body.shields:
+                assert (s.ended_by_death is None) == (s.end_ms is None)
+                died = deaths.get((s.unit.actor_id, s.unit.instance), [])
+                if s.ended_by_death:
+                    assert any(abs(t - s.end_ms) <= 500 for t in died) or not died
             day = pull_day(real_dataset.ctx.report_start_ms(code), pull.start_ms)
             assert body.mechanics == load_replay_view(pull.encounter_id, pull.difficulty, day=day)
             kicks += len(kicked)

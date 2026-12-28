@@ -7,7 +7,7 @@ import { shields } from "./shields";
 
 type Row = SceneData["shields"][number];
 const row = (ability_id: number, o: Partial<Row> = {}) =>
-  ({ event_ref: `s${ability_id}${o.unit?.actor_id ?? 9}`, unit: npcRef(9), ability_id, mechanic_id: "m", start_ms: 1000, end_ms: 9000, ...o }) as Row;
+  ({ event_ref: `s${ability_id}${o.unit?.actor_id ?? 9}`, unit: npcRef(9), ability_id, mechanic_id: "m", start_ms: 1000, end_ms: 9000, ended_by_death: false, ...o }) as Row;
 const mechanics = {
   enemy_buffs: {
     1: { name: "Ward", kind: "shield", label: "Ward" },
@@ -43,9 +43,15 @@ describe("shields and enrages", () => {
   it("says how long a shield held, unless the unit died with it or the buff is no shield", () => {
     expect(draw([row(1)], 9000).texts).toEqual(["Ward: Ended, 8.0 s"]);
     expect(draw([row(2)], 9000).texts).toEqual([]);
+    // The death is logged just after the removal: the end is not announced even before it.
     const units = [...UNITS.slice(0, 3), unit("9", 60, 70, { npc: true, diedMs: 9100 })];
-    expect(draw([row(1)], 9050, units).texts).toEqual([]);
-    expect(draw([row(1, { end_ms: null })], 99_000).texts).toEqual(["Ward: Up 98.0 s"]);
+    expect(draw([row(1, { ended_by_death: true })], 9050, units).texts).toEqual([]);
+    expect(draw([row(1, { end_ms: null, ended_by_death: null })], 99_000).texts).toEqual(["Ward: Up 98.0 s"]);
+  });
+  it("announces nothing on a unit that has died since", () => {
+    const units = [...UNITS.slice(0, 3), unit("9", 60, 70, { npc: true, diedMs: 10_000 })];
+    expect(draw([row(1)], 9500, units).texts).toEqual(["Ward: Ended, 8.0 s"]);
+    expect(draw([row(1)], 10_500, units).texts).toEqual([]);
   });
   it("greys its switch out with why when the pull has none or never loaded them", () => {
     expect(layerNotes(source().scene, [shields])).toEqual({ shields: "None in this pull" });

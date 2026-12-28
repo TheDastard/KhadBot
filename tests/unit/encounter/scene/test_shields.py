@@ -6,7 +6,7 @@ tests/unit/encounter/scene/test_shields.py
 
 from __future__ import annotations
 
-from helpers.encounter.scene_rows import ADD, BOSS, PET, _row, scene
+from helpers.encounter.scene_rows import ADD, BOSS, PET, _row, death, scene
 
 from khadbot.encounter.config_files import ReplayView, ReplayViewEnemyBuff
 from khadbot.encounter.scene import PullScene
@@ -42,6 +42,30 @@ def test_a_listed_buff_runs_from_its_apply_to_its_removal():
 def test_one_never_removed_has_no_end_and_one_already_up_starts_at_the_pull():
     rows = [_buff(1_000, target=ADD, instance=1), _buff(5_000, "removebuff")]
     assert _spans(_scene(*rows)) == [(BOSS, 0, 5_000), (ADD, 1_000, None)]
+
+
+def test_a_death_within_half_a_second_of_the_removal_is_what_ended_it():
+    def ended(*rows: dict) -> bool | None:
+        [shield] = _scene(_buff(1_000), _buff(5_000, "removebuff"), *rows).shields
+        return shield.ended_by_death
+
+    assert ended() is False
+    assert [ended(death(t)) for t in (4_499, 4_500, 5_000, 5_054, 5_500, 5_501)] == [
+        False,
+        True,
+        True,
+        True,
+        True,
+        False,
+    ]
+    assert ended(death(5_000, ADD)) is False  # another unit's death
+    assert ended(death(5_000, instance=2)) is False  # another instance's
+    assert ended(death(5_000, instance=1)) is True  # no instance reads as 1
+
+
+def test_one_never_removed_doesnt_say_what_ended_it():
+    [shield] = _scene(_buff(1_000), death(30_000)).shields
+    assert (shield.end_ms, shield.ended_by_death) == (None, None)
 
 
 def test_a_pull_without_enemy_buffs_says_not_recorded_rather_than_none():

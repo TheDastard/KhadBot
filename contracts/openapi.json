@@ -11629,6 +11629,18 @@
             "description": "ms from fight start; null when it was never removed",
             "title": "End Ms"
           },
+          "ended_by_death": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether its unit's death is what ended it: the log has that death within half a second of the removal. False doesn't say the buff was broken: the log gives no reason. Null when it was never removed",
+            "title": "Ended By Death"
+          },
           "event_ref": {
             "description": "Evidence ref of the apply; of the removal for a buff already up at the pull",
             "title": "Event Ref",
@@ -11653,7 +11665,8 @@
           "ability_id",
           "mechanic_id",
           "start_ms",
-          "end_ms"
+          "end_ms",
+          "ended_by_death"
         ],
         "title": "SceneShield",
         "type": "object"

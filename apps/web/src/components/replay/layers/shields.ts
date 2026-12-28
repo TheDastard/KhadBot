@@ -3,7 +3,7 @@
 // Shields and enrages: a ring round an enemy for as long as the log says a buff the encounter file names holds, with the
 // file's label and the time it has been up. The kind sets the shape, so it never rests on colour: a shield is a filled
 // bubble, an enrage a jagged ring, an immunity two rings, and a buff with no kind one thin ring. A shield or immunity
-// that ends with its unit still alive says how long it held; the log doesn't say whether it was broken or ran out.
+// whose end wasn't its unit's death says how long it held; the log doesn't say whether it was broken or ran out.
 
 import type { Tone } from "../labels";
 import { unitKey } from "../tracks";
@@ -14,8 +14,6 @@ import { ring } from "./paint";
 
 /** How long an ended shield is announced. */
 export const ENDED_MS = 2000;
-/** How far past its end a unit must still live for the end not to be its death. */
-const DEATH_MS = 500;
 /** From the unit's marker to the first ring, and between the rings of two buffs on one unit. */
 const GAP = 5;
 const NEXT = 9;
@@ -32,6 +30,8 @@ export interface Shield {
   start: number;
   /** Infinity when it was never removed. */
   end: number;
+  /** The unit's death is what ended it, so its end isn't announced. */
+  endedByDeath: boolean;
 }
 
 export function prepareShields({ scene }: LayerSource): Shield[] | null {
@@ -46,6 +46,7 @@ export function prepareShields({ scene }: LayerSource): Shield[] | null {
       label: buff?.label ?? buff?.name ?? "Buff",
       start: s.start_ms,
       end: s.end_ms ?? Infinity,
+      endedByDeath: s.ended_by_death === true,
     };
   });
   return out.length ? out.sort((a, b) => a.start - b.start) : null;
@@ -119,9 +120,9 @@ export const shields = defineLayer({
       }
       for (const s of data) {
         const age = f.ms - s.end;
-        if (age < 0 || age >= ENDED_MS || (s.kind !== "shield" && s.kind !== "immunity")) continue;
+        if (age < 0 || age >= ENDED_MS || s.endedByDeath || (s.kind !== "shield" && s.kind !== "immunity")) continue;
         const at = f.unitAt(s.unit);
-        if (!at || at.at.dead || f.unitAt(s.unit, s.end + DEATH_MS)?.at.dead) continue;
+        if (!at || at.at.dead) continue;
         const r = f.radius(s.unit) + GAP + (f.reducedMotion ? 4 : age / 80);
         ring(f.ctx, at.x, at.y, r, { colour: f.palette.ok, width: 3, alpha: 1 - age / ENDED_MS });
         f.label({ key: `ended:${s.key}`, what: s.label, detail: `Ended, ${seconds(s.end - s.start)}`, x: at.x, y: at.y, gap: r + 2, tone: "ok", priority: 1, alpha: 1 - age / ENDED_MS });
