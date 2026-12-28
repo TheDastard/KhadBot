@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   artRect,
-  artUv,
   clampView,
   cropBounds,
   floorSources,
@@ -111,11 +110,6 @@ describe("arena backgrounds", () => {
   const urls = (l: ArenaList | null, uimapId: number | null, at: ArenaMoment = boss) =>
     floorSources(l, uimapId, at).map((s) => ("url" in s ? s.url : s.kind));
 
-  it("places a world point on the image", () => {
-    expect(artUv(area, 100, 200)).toEqual([0, 0]);
-    expect(artUv(area, 0, 0)).toEqual([1, 1]);
-    expect(artUv(area, 25, 150)).toEqual([0.25, 0.75]);
-  });
   it("covers the image's bounds on the canvas", () => {
     expect(artRect(area, makeView(bounds, 400, 400))).toEqual({ x: 0, y: 100, w: 400, h: 200 });
   });

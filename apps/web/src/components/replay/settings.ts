@@ -205,14 +205,6 @@ function subscribe(listener: () => void): () => void {
 
 const serverLayers = () => DEFAULT_LAYERS;
 
-/** Forget the in-memory fallback and cache (tests only). */
-export function resetReplayStoreForTests() {
-  memoryRaw = null;
-  storageRefused = false;
-  cachedRaw = undefined;
-  cachedLayers = DEFAULT_LAYERS;
-}
-
 /** The reader's layers and a toggle, saved in this browser; the defaults on the server and during hydration. */
 export function useReplayLayers(): { layers: Layers; toggle: (id: LayerId) => void } {
   const layers = useSyncExternalStore(subscribe, readLayers, serverLayers);

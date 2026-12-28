@@ -6,7 +6,6 @@
 //
 // - MechanicTooltip: the compact ink tooltip (name, description, the failure rule in plain words) on any focusable
 //   trigger, opening on hover and keyboard focus. Without a description or a rule it adds nothing.
-// - MechanicName: a mechanic's name as a hover and focus target (dotted underline: not a link), with its icon.
 // - MechanicIcon: the mechanic's icon, a plain image of its icon ability served by the KhadBot API (`SpellIcon`), the
 //   neutral square without one; every mechanic icon (names, chips, lane labels, the panel) is this component.
 // - BLAME_STATE: the words for where the player charged with a `per_cluster` failure was at the cluster's first hit,
@@ -20,7 +19,6 @@ import type { Schema } from "@khadbot/api-client";
 import type { ReactElement } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
 
 import { SpellIcon } from "./spell-icon";
 
@@ -100,22 +98,4 @@ export function MechanicIcon({
   className?: string;
 }) {
   return <SpellIcon spellId={facts.iconAbilityId} size={size} className={className} />;
-}
-
-/** A mechanic's name with its icon; a focusable tooltip target when there is more to say than the name. */
-export function MechanicName({ facts, className }: { facts: MechanicFacts; className?: string }) {
-  const tip = hasMechanicTip(facts);
-  return (
-    <span className={cn("inline-flex min-w-0 items-baseline gap-1.5", className)}>
-      <MechanicIcon facts={facts} className="self-center" />
-      <MechanicTooltip facts={facts}>
-        <span
-          tabIndex={tip ? 0 : undefined}
-          className={cn("min-w-0 truncate", tip && "cursor-help border-b border-dotted border-mut")}
-        >
-          {facts.name}
-        </span>
-      </MechanicTooltip>
-    </span>
-  );
 }

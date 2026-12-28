@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { EvidenceChip } from "./evidence-chip";
-import { MechanicIcon, MechanicName, MechanicTooltip, type MechanicFacts } from "./mechanic-tip";
+import { MechanicIcon, MechanicTooltip, type MechanicFacts } from "./mechanic-tip";
 
 const icons = vi.hoisted(() => ({ data: undefined as { attribution: string; icons: Record<string, string> } | undefined }));
 vi.mock("@/lib/queries", () => ({ useSpellIcons: () => icons }));
@@ -29,37 +29,6 @@ const FACTS: MechanicFacts = {
 };
 
 const tip = () => document.querySelector("[data-slot=tooltip-content]");
-
-describe("MechanicName", () => {
-  it("opens KhadBot's description tooltip on keyboard focus", () => {
-    render(
-      <TooltipProvider>
-        <MechanicName facts={FACTS} />
-      </TooltipProvider>,
-    );
-    const name = screen.getByText("Unchecked Rage");
-    expect(name.tabIndex).toBe(0);
-    expect(tip()).toBeNull();
-    act(() => name.focus());
-    expect(tip()?.textContent).toContain(FACTS.description);
-    expect(tip()?.textContent).toContain(FACTS.failureSummary);
-    // Never a link, and the tooltip holds none.
-    expect(screen.queryByRole("link")).toBeNull();
-    expect(tip()?.querySelector("a")).toBeNull();
-  });
-
-  it("is plain text when there is nothing more to say than the name", () => {
-    render(
-      <TooltipProvider>
-        <MechanicName facts={{ ...FACTS, description: null, failureSummary: null }} />
-      </TooltipProvider>,
-    );
-    const name = screen.getByText("Unchecked Rage");
-    expect(name.hasAttribute("tabindex")).toBe(false);
-    act(() => name.focus());
-    expect(tip()).toBeNull();
-  });
-});
 
 describe("MechanicIcon", () => {
   it("is the neutral square, marked with the icon ability, without an icon", () => {

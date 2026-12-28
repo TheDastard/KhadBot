@@ -10,9 +10,8 @@
 //   - the reader zooms (1x to `MAX_ZOOM`, around the pointer) and pans; the pan is clamped so the floor never leaves;
 //   - the grid's step and the yard scale's length are round numbers of yards (`gridStepYd`, `scaleBarYd`);
 //   - an arena background (`GET /v1/art/arenas`) is an image of the boss's room that covers its bounds exactly, placed
-//     by `artUv`/`artRect`: u = (max_y - Y) / (max_y - min_y) left to right, v = (max_x - X) / (max_x - min_x) top to
-//     bottom. The one for the phase comes first, in an arena that changes shape; a boss without one gets a plain grid
-//     (`floorSources`).
+//     by `artRect`. The one for the phase comes first, in an arena that changes shape; a boss without one gets a plain
+//     grid (`floorSources`).
 //
 // Pure functions, tested in floor.test.ts.
 
@@ -228,11 +227,6 @@ export function phaseIdAt(phases: readonly { id: string; start_ms: number }[], m
   let id: string | null = null;
   for (const p of phases) if (p.start_ms <= ms) id = p.id;
   return id;
-}
-
-/** Where world (X, Y) falls on an image cropped to `bounds`: u left to right, v top to bottom, 0 to 1 inside. */
-export function artUv(bounds: ArenaArt["bounds"], x: number, y: number): [number, number] {
-  return [(bounds.max_y - y) / (bounds.max_y - bounds.min_y), (bounds.max_x - x) / (bounds.max_x - bounds.min_x)];
 }
 
 /** The canvas rectangle an image cropped to `bounds` covers in `view`. */
