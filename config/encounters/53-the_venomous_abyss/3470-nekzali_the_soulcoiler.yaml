@@ -325,6 +325,7 @@ mechanics:
       debuffs:
         - ability_id: 1287427
           lasts_s: 5
+          dispellable: false  # the pull itself: none of 304 was dispelled
         - ability_id: 1287434
           lasts_s: {heroic: 15, mythic: 15}
           then: {effect: drop, when: [expiry, dispel], label: Drops cultist, mark: Cultist}

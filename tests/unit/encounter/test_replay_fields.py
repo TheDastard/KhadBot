@@ -105,6 +105,13 @@ def test_each_ability_of_one_mechanic_has_its_own_fields(view_of):
     assert {(d.mechanic_id, d.name, d.dispellable) for d in debuffs.values()} == {("froth", "Froth", False)}
 
 
+@pytest.mark.parametrize(("kind", "says", "expected"), [("dispel", False, False), ("debuff", True, True)])
+def test_a_debuff_can_differ_from_its_mechanic_on_dispels(view_of, kind, says, expected):
+    replay = {"debuffs": [{"ability_id": 900701, "dispellable": says}, {"ability_id": 900702}]}
+    debuffs = view_of(_file(_mechanic(kind=kind, replay=replay))).debuffs
+    assert {i: d.dispellable for i, d in debuffs.items()} == {900701: expected, 900702: kind == "dispel"}
+
+
 def test_outcome_sizes_and_their_sources(view_of):
     authored = _debuff(
         then={"effect": "drop", "when": ["expiry", "dispel"], "label": "Drops cyst", "mark": "Cyst"},
@@ -553,6 +560,7 @@ def _with_replay(seconds: int) -> str:
                 {
                     "ability_id": ability,
                     "lasts_s": {"mythic": seconds},
+                    "dispellable": seconds > 6,
                     "then": {"effect": "drop", "when": ["expiry"], "label": f"{MARKER} drop", "mark": MARKER},
                     "radius": {"yd": seconds, "source": MARKER},
                     "stack_limit": {"stacks": seconds, "outcome": "kills", "source": MARKER},

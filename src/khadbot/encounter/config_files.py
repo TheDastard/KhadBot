@@ -1186,7 +1186,9 @@ class ReplayDebuff(_Strict):
     One debuff, by the ability ID its aura is applied under, which must be one of its mechanic's ``ability_ids``.
     ``lasts_s`` is its normal length in seconds, or ``no_fixed_length``. It and ``stack_limit`` can be a map, with one
     value per difficulty of the entry. Unset (or a difficulty the map leaves out) means not authored. A ``merge`` needs it in seconds on every difficulty:
-    it is the time limit, which tells a debuff that ran out from one that was cleared. ``worsens`` lists the abilities,
+    it is the time limit, which tells a debuff that ran out from one that was cleared. ``dispellable`` is whether a
+    dispel can take it off, for a debuff that differs from its mechanic: unset, it can under ``kind: dispel`` and can't
+    under any other. ``worsens`` lists the abilities,
     of any mechanic, whose hits do more to a player who has it. The stacks a player is meant to take those hits with are
     not written here: they are the ``value`` of the mechanic's ``debuff_stacks_gt`` rule, and none without one. The other
     fields hold what the game does now; ``was`` holds what hotfixes replaced, earliest first.
@@ -1194,6 +1196,7 @@ class ReplayDebuff(_Strict):
 
     ability_id: int
     lasts_s: ReplaySeconds | NoFixedLength | dict[Difficulty, ReplaySeconds | NoFixedLength] | None = None
+    dispellable: bool | None = None
     then: ReplayOutcome | None = None
     radius: ReplayRadius | None = None
     stack_limit: (
@@ -1450,7 +1453,7 @@ def _replay_view(enc: EncounterFile, day: date | None) -> ReplayView:
             debuffs[debuff.ability_id] = ReplayViewDebuff(
                 mechanic_id=mech.id,
                 name=mech.name,
-                dispellable=mech.kind == "dispel",
+                dispellable=mech.kind == "dispel" if debuff.dispellable is None else debuff.dispellable,
                 lasts_ms=round(lasts * 1000) if isinstance(lasts, float) else None,
                 no_fixed_length=lasts == "no_fixed_length",
                 then=debuff.then,
