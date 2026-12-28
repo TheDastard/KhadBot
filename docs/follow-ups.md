@@ -344,9 +344,6 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   scheduled job that fetches LFS, or add the smallest real pull to a CI LFS fetch, within the bandwidth budget
   `check.yml` describes.
 - **Not verified:** a real WCL sign-in through the dev loop; `dev:smoke` in CI.
-- **Tests of a one-off probe script.** `scripts/wcl/compare_merged_filters.py` runs only by hand and its results are in
-  `docs/wcl/probes.md`, yet it has 679 lines of unit tests. Drop the tests, or the script with them. Keep
-  `probe_wcl_budget.py` and its tests, which choosing a limit scheme still needs.
 
 ## Security (code review, 2026-11)
 
