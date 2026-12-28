@@ -2,8 +2,8 @@
 api/positions.py
 
 The builder behind ``GET /v1/reports/{code}/pulls/{fight}/positions``: one pull's position table, health and encounter
-debuffs as columnar series in world yards. It reads the event store's position table and event rows and the pull's
-encounter file, and never calls WCL.
+debuffs as columnar series in world yards. It reads the event store's position table and event rows, the pull's
+encounter file and its fetch manifest, and never calls WCL.
 
 - Positions go through ``analysis.positions.to_world`` and are rounded to one decimal; WCL's map units stop here. A
   sample on map 0 (WCL's "no map") is dropped.
@@ -12,13 +12,14 @@ encounter file, and never calls WCL.
   takes (the damage taken by NPCs), often many times in one ``TRACK_THIN_MS``.
 - Health is the ``hp_pct`` of rows that target the unit, the last one in each second.
 - The response is gzipped when the client accepts it. Its ETag is the position table's hash plus a short hash of
-  what else the body depends on (the pull's event rows, its encounter file and ``DEBUFF_VERSION``), so a 304 never
-  hides a changed debuff, and ``RESPONSE_VERSION``, so a browser never keeps a response of an older shape;
+  what else the body depends on (the pull's event rows, its encounter file with the replay fields ``encfile_hash``
+  leaves out, whether every row a debuff's end rests on was loaded, and ``DEBUFF_VERSION``), so a 304 never hides a
+  changed debuff, and ``RESPONSE_VERSION``, so a browser never keeps a response of an older shape;
   ``Cache-Control`` is ``private, no-cache`` (revalidate every time, on a report that may be
   private).
 - Debuffs are only those on a player whose ability a mechanic of the encounter file lists, built from the stored
-  ``applydebuff``, ``applydebuffstack``, ``removedebuffstack`` and ``removedebuff`` rows. No other player aura leaves
-  this module.
+  ``applydebuff``, ``applydebuffstack``, ``removedebuffstack`` and ``removedebuff`` rows, each with how it ended
+  (``analysis/debuff_ends.py``). No other player aura leaves this module.
 - A player's role is their specialization's in the pull (the stored build's ``spec_id``), looked up in the
   specialization registry (``encounter/spec_roles.py``); the ETag carries the builds' hash and the registry's.
 - An NPC is ``boss`` when its actor is the log's boss (WCL subType ``Boss``). Its ``death_ms`` are the stored
@@ -32,6 +33,7 @@ encounter file, and never calls WCL.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Mapping
 
 import polars as pl
 from fastapi import Request, Response
@@ -47,19 +49,27 @@ from khadbot.api.schemas import (
     StackPoint,
 )
 from khadbot.api.views import ApiContext, ApiError
+from khadbot.encounter.analysis.debuff_ends import debuff_ends, ends_recorded
 from khadbot.encounter.analysis.debuffs import debuff_spans
 from khadbot.encounter.analysis.positions import to_world
 from khadbot.encounter.analysis.units import first_instance, number_npcs, numbered_npcs
-from khadbot.encounter.config_files import EncounterFile, encfile_hash, load_encounter_view
+from khadbot.encounter.config_files import (
+    EncounterFile,
+    ReplayView,
+    ReplayViewDebuff,
+    encfile_hash,
+    load_encounter_view,
+    replay_hash,
+)
 from khadbot.encounter.models import Actor, PlayerBuild, Pull
 from khadbot.encounter.spec_roles import SpecRoles
 from khadbot.encounter.store import EventStore
 
-RESPONSE_VERSION = 2  # part of the ETag: raise it when the response gains or changes a field
+RESPONSE_VERSION = 3  # part of the ETag: raise it when the response gains or changes a field
 TRACK_THIN_MS = 200  # a unit's samples are kept this far apart at least
 HEALTH_BUCKET_MS = 1000  # at most one health point per unit per bucket
 
-DEBUFF_VERSION = 3  # bump when the intervals built from the same rows change, so cached answers are refetched
+DEBUFF_VERSION = 4  # bump when the intervals built from the same rows change, so cached answers are refetched
 Unit = tuple[int, int | None]  # (actor ID, instance)
 
 # ---------------------------------------------------------------------------
@@ -171,11 +181,20 @@ def npc_deaths(events: pl.DataFrame, npcs: set[int]) -> dict[tuple[int, int], li
 
 
 def _debuffs(
-    events: pl.DataFrame, players: set[int], mechanic_of: dict[int, str], end_ms: int
+    events: pl.DataFrame,
+    players: set[int],
+    mechanic_of: dict[int, str],
+    end_ms: int,
+    authored: Mapping[int, ReplayViewDebuff],
+    recorded: bool,
 ) -> dict[int, list[DebuffInterval]]:
-    """The encounter file's debuffs on players (``analysis.debuffs.debuff_spans``), each with its mechanic."""
+    """
+    The encounter file's debuffs on players (``analysis.debuffs.debuff_spans``), each with its mechanic and how it
+    ended, for which ``authored`` has the replay fields; ``recorded`` is ``ends_recorded``.
+    """
     out: dict[int, list[DebuffInterval]] = {}
-    for span in debuff_spans(events, players, mechanic_of, end_ms):
+    spans = debuff_spans(events, players, mechanic_of, end_ms)
+    for span, end in zip(spans, debuff_ends(events, spans, authored, end_ms, recorded=recorded), strict=True):
         out.setdefault(span.player_id, []).append(
             DebuffInterval(
                 ability_id=span.ability_id,
@@ -183,6 +202,8 @@ def _debuffs(
                 start_ms=span.start_ms,
                 end_ms=span.end_ms,
                 stacks=[StackPoint(t_ms=s.t_ms, n=s.n) for s in span.stacks],
+                reapplied_ms=end.reapplied_ms,
+                outcome=end.outcome,
             )
         )
     return out
@@ -198,14 +219,18 @@ def build_positions(
     pull: Pull,
     actors: list[Actor],
     enc: EncounterFile | None,
+    replay: ReplayView,
     positions_hash: str,
     roles: SpecRoles | None = None,
     builds: list[PlayerBuild] | None = None,
+    *,
+    recorded: bool,
 ) -> PullPositions:
     """
     The pull's positions, health, debuffs and NPC deaths. Pets are left out. ``enc`` is the pull's encounter file
-    for its difficulty (None: no debuff is an encounter debuff, so there are none). A player's role is their build's
-    spec in ``roles``; without either, every role is null.
+    for its difficulty (None: no debuff is an encounter debuff, so there are none) and ``replay`` its replay fields on
+    the pull's day. ``recorded`` is false when rows that tell how a debuff ended weren't all loaded. A player's role is
+    their build's spec in ``roles``; without either, every role is null.
     """
     spec_of = {b.actor_id: b.spec_id for b in builds or []}
     known = {a.actor_id: a for a in actors if a.kind != "pet"}
@@ -217,7 +242,7 @@ def build_positions(
     events = store.events(pull.pull_key)
     mechanic_of = {ability: m.id for m in (enc.mechanics if enc else []) for ability in m.ability_ids}
     players = {i for i, k in kinds.items() if k == "player"}
-    debuffs = _debuffs(events, players, mechanic_of, pull.duration_ms)
+    debuffs = _debuffs(events, players, mechanic_of, pull.duration_ms, replay.debuffs, recorded)
     health = _health(
         number_npcs(events, numbered, "target_id", "target_instance"), {(t.actor_id, t.instance) for t in tracks}
     )
@@ -260,6 +285,7 @@ def positions_response(
     ``roles`` is the specialization registry (None: every role is null). Raises ``pull_not_found``,
     ``report_not_found`` and 404 ``positions_unavailable`` (the pull has no position table).
     """
+    began = ctx.report_start_ms(code)
     with ctx.lock:
         pull = next((p for p in ctx.pulls(code) if p.fight_id == fight), None)
         if pull is None:
@@ -273,10 +299,14 @@ def positions_response(
                 f"Fight {fight} of report {code} was ingested before positions were stored; ingest it again.",
             )
         enc = load_encounter_view(pull.encounter_id, pull.difficulty, ctx.data.encounter_root_for(pull.encounter_id))
+        replay = ctx.replay_view(pull, began)
+        recorded = ends_recorded(store.truncated(pull.pull_key), ctx.fetched(code, fight))
         inputs = [
             RESPONSE_VERSION,
             store.events_hash(pull.pull_key),
             encfile_hash(enc),
+            replay_hash(replay),
+            recorded,
             store.builds_hash(pull.pull_key),
             roles.digest if roles is not None else None,
             DEBUFF_VERSION,
@@ -286,7 +316,9 @@ def positions_response(
 
         def build() -> bytes:
             builds = store.builds(pull.pull_key) if roles is not None else None
-            positions = build_positions(store, pull, store.actors(code), enc, pos_hash, roles, builds)
+            positions = build_positions(
+                store, pull, store.actors(code), enc, replay, pos_hash, roles, builds, recorded=recorded
+            )
             return positions.model_dump_json().encode()
 
         return revalidated_response(request, etag, build)

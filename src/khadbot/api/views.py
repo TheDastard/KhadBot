@@ -55,8 +55,11 @@ from khadbot.encounter.config_files import (
     CooldownRegistry,
     CooldownSpecs,
     FriendlyDamageRegistry,
+    ReplayView,
     encfile_hash,
     load_encounter_view,
+    load_replay_view,
+    pull_day,
 )
 from khadbot.encounter.digest import PullRecords, unregistered_damage
 from khadbot.encounter.evidence import EncounterData, event_row
@@ -137,6 +140,20 @@ class ApiContext:
         if isinstance(start, int | float):
             return start
         return self.read_source.start_ms(code)
+
+    def replay_view(self, pull: Pull, began: float | None) -> ReplayView:
+        """
+        What the replay reads from the pull's encounter file, with the values of the day the pull was played;
+        ``began`` is the report's start (``report_start_ms``), and without it they are those of now.
+        """
+        root = self.data.encounter_root_for(pull.encounter_id)
+        day = pull_day(began, pull.start_ms) if began is not None else None
+        return load_replay_view(pull.encounter_id, pull.difficulty, root, day)
+
+    def fetched(self, code: str, fight: int) -> list[str]:
+        """The fetch specs the pull's manifest names, sorted; empty without a manifest or a page cache."""
+        manifest = self.raw.manifest(code, fight) if self.raw is not None else None
+        return sorted(s.key for s in manifest.fetch_specs()) if manifest is not None else []
 
     def ordinals(self, code: str) -> dict[int, int]:
         """

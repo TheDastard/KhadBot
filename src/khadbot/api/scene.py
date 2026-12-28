@@ -26,9 +26,7 @@ from khadbot.encounter.config_files import (
     cooldowns_hash,
     load_encounter_view,
     load_replay_utility,
-    load_replay_view,
     load_spell_reach,
-    pull_day,
     replay_hash,
     replay_utility_hash,
     spell_reach_hash,
@@ -68,10 +66,8 @@ def scene_response(ctx: ApiContext, request: Request, code: str, fight: int) -> 
         replay_utility, reach = load_replay_utility(), load_spell_reach()
         root = ctx.data.encounter_root_for(pull.encounter_id)
         enc = load_encounter_view(pull.encounter_id, pull.difficulty, root)
-        day = pull_day(began, pull.start_ms) if began is not None else None
-        replay = load_replay_view(pull.encounter_id, pull.difficulty, root, day)
-        manifest = ctx.raw.manifest(code, fight) if ctx.raw is not None else None
-        fetched = sorted(s.key for s in manifest.fetch_specs()) if manifest is not None else []
+        replay = ctx.replay_view(pull, began)
+        fetched = ctx.fetched(code, fight)
         actors, abilities = store.actors(code), store.abilities(code)
         truncated = store.truncated(pull.pull_key)
         facing_hash = store.facing_hash(pull.pull_key)

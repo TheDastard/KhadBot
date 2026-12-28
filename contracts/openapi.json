@@ -3026,6 +3026,33 @@
             "title": "Mechanic Id",
             "type": "string"
           },
+          "outcome": {
+            "description": "How it ended, which isn't known before `end_ms`. `dispelled`; `carrier_died`; `pull_ended`; `reapplied` (put straight on again); `early`: gone before its normal length, and the log doesn't say why; `not_dispelled`: it ran its length though a dispel could have taken it off; `ran_out`: it ran its length; `unknown`: the length isn't known, or rows that could explain the end weren't loaded",
+            "enum": [
+              "dispelled",
+              "carrier_died",
+              "pull_ended",
+              "reapplied",
+              "early",
+              "not_dispelled",
+              "ran_out",
+              "unknown"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reapplied_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ms from fight start: when a stack or a refresh first renewed it; null if none did. From then on its normal length no longer says when it ends",
+            "title": "Reapplied Ms"
+          },
           "stacks": {
             "description": "The stack count at the apply and at each stack change",
             "items": {
@@ -3045,7 +3072,9 @@
           "mechanic_id",
           "start_ms",
           "end_ms",
-          "stacks"
+          "stacks",
+          "reapplied_ms",
+          "outcome"
         ],
         "title": "DebuffInterval",
         "type": "object"
@@ -3164,6 +3193,18 @@
             "description": "The encounter file's mechanic that lists the aura",
             "title": "Mechanic Id"
           },
+          "on_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long the player had had it at the dispel's `t_ms`, in ms; null when the log doesn't show the debuff going on or off, as when a buff was purged off a player turned against the raid",
+            "title": "On Ms"
+          },
           "player_id": {
             "title": "Player Id",
             "type": "integer"
@@ -3173,7 +3214,8 @@
           "event_ref",
           "player_id",
           "aura_id",
-          "mechanic_id"
+          "mechanic_id",
+          "on_ms"
         ],
         "title": "DispelRemoved",
         "type": "object"
@@ -16342,7 +16384,7 @@
     },
     "/v1/reports/{code}/pulls/{fight}/positions": {
       "get": {
-        "description": "The pull's unit tracks (players at one sample per 200 ms, NPCs whole), health at most once a second, the\nencounter file's debuffs on players, all in world yards, and each player's role from their specialization.\nGzipped when accepted; the ETag changes with the stored positions, events, builds or encounter file. Answers 404\n``positions_unavailable`` for a pull ingested before positions were stored.",
+        "description": "The pull's unit tracks (players at one sample per 200 ms, NPCs whole), health at most once a second, the\nencounter file's debuffs on players with how each ended, all in world yards, and each player's role from their\nspecialization. Gzipped when accepted; the ETag changes with the stored positions, events, builds, encounter file or\nwhat of the log was fetched. Answers 404 ``positions_unavailable`` for a pull ingested before positions were stored.",
         "operationId": "get_positions_v1_reports__code__pulls__fight__positions_get",
         "parameters": [
           {

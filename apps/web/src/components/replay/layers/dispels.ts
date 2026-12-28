@@ -1,16 +1,16 @@
 // apps/web/src/components/replay/layers/dispels.ts
 //
 // Dispels (docs/encounter/replay-scene.md, "Dispels"). A debuff the file says to dispel counts down like any marked one
-// (marked.ts): "Screams: 3.7 s", then "Not dispelled" if it ran out. At the dispel, who lost an aura flashes; for one of
-// those debuffs a line comes from the dispeller and "Dispelled: Purify, 4.7 s" says how long it was on. One cast that
-// removes several is a pulse from the dispeller with the count. Any other cleanse is the flash alone. Nothing is called
-// late or early: no file has a rule for that.
+// (marked.ts): "Screams: 3.7 s", then "Not dispelled" when the API says so. At the dispel, who lost an aura flashes;
+// for one of those debuffs a line comes from the dispeller and "Dispelled: Purify, 4.7 s" says how long it was on. One
+// cast that removes several is a pulse from the dispeller with the count. Any other cleanse is the flash alone.
+// Nothing is called late or early: no file has a rule for that.
 
 import { LABEL_PRIORITY } from "../labels";
 import { acted, received, seconds } from "../wording";
 
 import { defineLayer, type LayerFrame, type LayerSource } from "./layer";
-import { DISPEL_MATCH_MS, drawAreas, drawRings, marksOf, type Mark } from "./marked";
+import { drawAreas, drawRings, marksOf, type Mark } from "./marked";
 import { line, ring } from "./paint";
 
 export const FLASH_MS = 1800;
@@ -21,7 +21,7 @@ interface Removed {
   player: number;
   /** A debuff the file says to dispel, which is named; any other is only flashed. */
   worded: boolean;
-  /** How long it had been on; null when no interval of it ends here. */
+  /** How long it had been on; null when the log doesn't show it. */
   onMs: number | null;
 }
 
@@ -39,24 +39,18 @@ interface Dispels {
 }
 
 function prepare(source: LayerSource): Dispels | null {
-  const { scene, positions, names } = source;
+  const { scene, names } = source;
   const debuffs = scene.mechanics?.debuffs ?? {};
-  const intervals = new Map((positions.debuffs ?? []).map((d) => [d.actor_id, d.intervals]));
   const casts = (scene.dispels ?? []).map((event): Cast => ({
     key: event.event_ref,
     t: event.t_ms,
     by: event.by,
     spell: names.spell(event.ability_id),
-    removed: event.removed.map((r) => {
-      const ended = intervals
-        .get(r.player_id)
-        ?.find((i) => i.ability_id === r.aura_id && Math.abs(i.end_ms - event.t_ms) <= DISPEL_MATCH_MS);
-      return {
-        player: r.player_id,
-        worded: debuffs[String(r.aura_id)]?.dispellable ?? false,
-        onMs: ended ? event.t_ms - ended.start_ms : null,
-      };
-    }),
+    removed: event.removed.map((r) => ({
+      player: r.player_id,
+      worded: debuffs[String(r.aura_id)]?.dispellable ?? false,
+      onMs: r.on_ms,
+    })),
   }));
   const marks = marksOf(source).filter((m) => m.dispellable);
   return marks.length || casts.length ? { marks, casts: casts.sort((a, b) => a.t - b.t) } : null;

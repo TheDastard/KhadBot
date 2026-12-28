@@ -326,6 +326,34 @@ def test_two_dispellers_at_once_stay_apart():
     assert [len(d.removed) for d in scene(*rows).dispels] == [1, 1, 1]
 
 
+def test_each_aura_taken_off_has_how_long_it_had_been_on():
+    rows = [
+        debuff(1_000, "applydebuff", MAGE, CURSE, BOSS),
+        debuff(5_700, "removedebuff", MAGE, CURSE, BOSS),
+        dispel(5_710, MAGE),
+        debuff(9_000, "removedebuff", DK, CURSE, BOSS),  # up since before the pull
+        dispel(9_000, DK),
+        dispel(12_000, PRIEST),  # a buff purged off them, whose rows aren't debuffs
+    ]
+    assert [r.on_ms for d in scene(*rows).dispels for r in d.removed] == [4_710, None, None]
+
+
+def test_a_joined_casts_auras_are_timed_to_the_events_own_moment():
+    rows = [
+        r for p in PLAYERS for r in (debuff(1_000, "applydebuff", p, CURSE), debuff(2_000, "removedebuff", p, CURSE))
+    ]
+    [joined] = scene(*rows, dispel(2_000, PRIEST), dispel(2_000, MAGE), dispel(2_032, DK)).dispels
+    assert (joined.t_ms, [r.on_ms for r in joined.removed]) == (2_000, [1_000, 1_000, 1_000])
+
+
+def test_two_copies_of_an_aura_taken_off_one_player_count_once():
+    # Four rows, but two auras: no joined event, and its pet's own copy counts for nobody.
+    rows = [dispel(2_000, MAGE), dispel(2_000, MAGE), dispel(2_000, DK), dispel(2_000, DK), dispel(2_000, PET)]
+    body = scene(*rows)
+    assert [[r.player_id for r in d.removed] for d in body.dispels] == [[MAGE], [DK]]
+    assert len({d.event_ref for d in body.dispels}) == 2
+
+
 def test_an_aura_taken_off_a_non_player_is_left_out():
     assert scene(dispel(1_000, PET), dispel(1_000, ADD)).dispels == []
 

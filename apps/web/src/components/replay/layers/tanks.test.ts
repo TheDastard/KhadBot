@@ -9,7 +9,7 @@ const hold = (player_id: number, start_ms: number, end_ms: number, boss = 9, swa
   ({ event_ref: `h${boss}:${start_ms}`, boss: npcRef(boss), player_id, start_ms, end_ms, swapped_from }) as SceneData["holds"][number];
 const mechanics = { debuffs: { 7: { tank_stacks: { label: "Fangs", limit: 1 } } } } as unknown as SceneData["mechanics"];
 const debuffs = [
-  { actor_id: 2, intervals: [{ ability_id: 7, mechanic_id: "m", start_ms: 1000, end_ms: 9000, stacks: [{ t_ms: 1000, n: 1 }, { t_ms: 3000, n: 2 }] }] },
+  { actor_id: 2, intervals: [{ ability_id: 7, mechanic_id: "m", start_ms: 1000, end_ms: 9000, stacks: [{ t_ms: 1000, n: 1 }, { t_ms: 3000, n: 2 }], reapplied_ms: 3000, outcome: "unknown" as const }] },
 ];
 
 describe("tanks", () => {

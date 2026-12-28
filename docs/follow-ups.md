@@ -265,6 +265,9 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   who took a frontal wrongly from one who belonged in it, so a tank is never marked.
 - **A totem's dispel is its owner's** in the scene (`encounter/scene/dispels.py`), with nothing saying a totem did it, so
   the replay's line comes from the shaman.
+- **The timeline's dispels have a rule of their own** (`encounter/analysis/dispels.py`): the application is the latest
+  one before the dispel, not the one it removed ([rule](encounter/replay-scene.md#how-a-debuff-ended)), which gives
+  another time on 8 of 3,309 stored dispels, and a player with two copies of an aura is listed twice (7 of them).
 - **Adds hidden under a boss.** The replay draws bosses over adds (`drawNpcs` in
   `apps/web/src/components/replay/layers/units.ts`), so an add standing against a large boss is partly or fully covered, more
   so when zoomed in, since a boss's disc grows with the floor. Seen in part on Vixilath (Mythic). Pointing at the add

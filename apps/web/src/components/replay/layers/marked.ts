@@ -5,15 +5,15 @@
 //   - a ring that runs down over the debuff's normal length, never to the logged end, with what comes next ("Waves:
 //     3.7 s") and, where a radius is sourced, the circle it reaches. Without a length the ring stays full and the label
 //     counts up; once reapplied or past its length it shows no number (debuffs.ts, `timeLeft`);
-//   - one gone before its length breaks off as "Ended early", unless a dispel or its carrier's death removed it;
+//   - once it is gone, one whose `outcome` is `early` breaks off as "Ended early", and `not_dispelled` as "Not
+//     dispelled". The API decides both; any other outcome says nothing;
 //   - with more than `CROWD` of one mechanic on at once, rings only.
 //
 // A debuff the file says to dispel is drawn the same way by dispels.ts, which builds on this file. One with a
 // `stack_limit` or `tank_stacks`, or that players merge, is the business of the layers that draw those.
 
-import { endingOf, refreshedAt, timeLeft } from "../debuffs";
+import { timeLeft, type DebuffInterval } from "../debuffs";
 import { LABEL_PRIORITY, type Tone } from "../labels";
-import { deathAt, type Unit } from "../tracks";
 import { say, seconds } from "../wording";
 
 import { defineLayer, type LayerFrame, type LayerSource, type SceneData } from "./layer";
@@ -27,12 +27,6 @@ export const CROWD = 5;
 /** How long a debuff that ended too soon, or wasn't dispelled, is still marked. */
 export const EARLY_MS = 1200;
 export const NOT_DISPELLED_MS = 1500;
-/** A removal this close to a dispel of it was that dispel's. */
-export const DISPEL_MATCH_MS = 100;
-/** A removal this close to the carrier's death was the death's. */
-const DIED_MS = 200;
-/** An interval that ends this close to the pull's end wasn't removed. */
-const OVER_MS = 50;
 /** A countdown ring's radius, and how much further out each other ring on the same player sits. */
 const MARK_R = 15;
 const SLOT_PX = 5;
@@ -55,6 +49,16 @@ const TONES: Record<Effect, Tone> = {
 /** A countdown to one of these is a warning to act on, which is never dropped for room. */
 const URGENT: ReadonlySet<Effect> = new Set<Effect>(["drop", "explode", "scream"]);
 
+/** The outcomes that are said, and for how long. */
+const ENDINGS = {
+  early: { what: "Ended early", ms: EARLY_MS },
+  not_dispelled: { what: "Not dispelled", ms: NOT_DISPELLED_MS },
+} as const;
+
+function endingOf({ outcome }: DebuffInterval): Mark["ending"] {
+  return outcome === "early" || outcome === "not_dispelled" ? outcome : null;
+}
+
 /** One debuff on one player. */
 export interface Mark {
   key: string;
@@ -62,15 +66,15 @@ export interface Mark {
   start: number;
   end: number;
   lastsMs: number | null;
-  refreshedMs: number | null;
+  reappliedMs: number | null;
   dispellable: boolean;
   /** What it leads to, or that it needs a dispel. */
   words: string;
   tone: Tone;
   urgent: boolean;
   radiusYd: number | null;
-  /** What may be said once it is gone; null when the log doesn't settle it. */
-  ending: "early" | "not_dispelled" | null;
+  /** What is said once it is gone, never before; null for nothing. */
+  ending: keyof typeof ENDINGS | null;
   /** From when more than `CROWD` had it, so it is only ringed; Infinity when never. */
   crowdedMs: number;
   /** How many other rings its player already had when it went on. */
@@ -119,35 +123,17 @@ function ringsTaken(scene: LayerSource["scene"]): Map<number, Mark["taken"]> {
 }
 
 /** Every mark of the pull, in the order they went on. */
-export function marksOf({ scene, positions, timeline, units }: LayerSource): Mark[] {
+export function marksOf({ scene, positions, units }: LayerSource): Mark[] {
   const taken = ringsTaken(scene);
   const debuffs = scene.mechanics?.debuffs ?? {};
   const merged = new Set((scene.merges ?? []).map((m) => m.ability_id));
-  const dispels = new Map<string, number[]>();
-  for (const event of scene.dispels ?? []) {
-    for (const r of event.removed) {
-      const key = `${r.player_id}:${r.aura_id}`;
-      dispels.set(key, [...(dispels.get(key) ?? []), event.t_ms]);
-    }
-  }
-  // With dispels missing, one that was dispelled would read as not.
-  const dispelsMissing = (scene.gaps ?? []).some((g) => g.section === "dispels");
   const marks: Array<Mark & { mechanicId: string }> = [];
   for (const { actor_id: player, intervals } of positions.debuffs ?? []) {
-    const unit: Unit | undefined = units.get(String(player));
+    if (!units.has(String(player))) continue;
     for (const interval of intervals) {
       const { ability_id: ability, start_ms: start, end_ms: end } = interval;
       const debuff = debuffs[String(ability)];
-      if (!unit || !debuff || !drawn(debuff, ability, merged)) continue;
-      const lastsMs = debuff.lasts_ms;
-      const removed =
-        end >= timeline.duration_ms - OVER_MS ||
-        (dispels.get(`${player}:${ability}`) ?? []).some((t) => Math.abs(t - end) <= DISPEL_MATCH_MS) ||
-        unit.deaths.some((t) => Math.abs(t - end) <= DIED_MS) ||
-        deathAt(unit, end) !== null ||
-        intervals.some((o) => o !== interval && o.ability_id === ability && Math.abs(o.start_ms - end) <= DISPEL_MATCH_MS);
-      const how = removed ? null : endingOf(interval, lastsMs);
-      const notDispelled = how === "ran_out" && debuff.dispellable && !dispelsMissing;
+      if (!debuff || !drawn(debuff, ability, merged)) continue;
       const then = debuff.then;
       marks.push({
         key: `mark:${player}:${ability}:${start}`,
@@ -155,14 +141,14 @@ export function marksOf({ scene, positions, timeline, units }: LayerSource): Mar
         player,
         start,
         end,
-        lastsMs,
-        refreshedMs: refreshedAt(interval),
+        lastsMs: debuff.lasts_ms,
+        reappliedMs: interval.reapplied_ms,
         dispellable: debuff.dispellable,
         words: wordsFor(debuff),
         tone: debuff.dispellable ? "bad" : TONES[then!.effect],
         urgent: !!then && URGENT.has(then.effect),
         radiusYd: debuff.radius?.yd ?? null,
-        ending: how === "early" ? "early" : notDispelled ? "not_dispelled" : null,
+        ending: endingOf(interval),
         crowdedMs: Infinity,
         slot: 0,
         taken: taken.get(player) ?? [],
@@ -216,8 +202,8 @@ export function drawRings(marks: readonly Mark[], f: LayerFrame) {
   for (const m of marks) {
     if (f.ms < m.start) break; // in start order
     const on = f.ms < m.end;
-    const gone = m.ending === "early" ? EARLY_MS : NOT_DISPELLED_MS;
-    if (!on && (m.ending === null || f.ms >= m.end + gone)) continue;
+    const ending = on || m.ending === null ? null : ENDINGS[m.ending];
+    if (!on && (!ending || f.ms >= m.end + ending.ms)) continue;
     const u = f.unitAt(m.player);
     if (!u || u.at.dead) continue;
     const room = m.taken.reduce((px, t) => (f.ms >= t.start && f.ms < t.end ? Math.max(px, t.px) : px), 0);
@@ -225,15 +211,14 @@ export function drawRings(marks: readonly Mark[], f: LayerFrame) {
     const alpha = f.alpha(m.player);
     const crowded = (on ? f.ms : m.end) >= m.crowdedMs;
     const at = { x: u.x, y: u.y, gap: r + 3 };
-    if (!on) {
-      const fade = alpha * (1 - (f.ms - m.end) / gone);
+    if (ending) {
+      const fade = alpha * (1 - (f.ms - m.end) / ending.ms);
       ring(f.ctx, u.x, u.y, r, { colour: f.palette.mut, width: 2, sure: false, alpha: fade });
       if (crowded) continue;
-      const what = m.ending === "early" ? "Ended early" : "Not dispelled";
-      f.label({ key: `${m.key}:end`, what, ...at, tone: "mut", priority: LABEL_PRIORITY.note, alpha: fade });
+      f.label({ key: `${m.key}:end`, what: ending.what, ...at, tone: "mut", priority: LABEL_PRIORITY.note, alpha: fade });
       continue;
     }
-    const left = timeLeft({ startMs: m.start, refreshedMs: m.refreshedMs }, f.ms, m.lastsMs);
+    const left = timeLeft({ startMs: m.start, reappliedMs: m.reappliedMs }, f.ms, m.lastsMs);
     const part = left === null ? 1 : left / m.lastsMs!;
     ring(f.ctx, u.x, u.y, r, { colour: f.palette[m.tone], width: crowded ? 2 : 4, alpha }, part);
     if (crowded) continue;

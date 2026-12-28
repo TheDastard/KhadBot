@@ -36,6 +36,7 @@ import polars as pl
 import yaml
 
 from khadbot import wiring
+from khadbot.encounter.analysis.debuff_ends import DISPEL_MATCH_MS
 from khadbot.encounter.analysis.debuffs import DebuffSpan, debuff_spans
 from khadbot.encounter.analysis.dispels import friendly_dispel_rows
 from khadbot.encounter.annotate import is_hit, type_is
@@ -43,7 +44,6 @@ from khadbot.encounter.annotate.failures import AURA_REMOVED_BY_MS
 from khadbot.encounter.config_files import EncounterFile, load_encounter_view, pull_day
 from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.models import Pull
-from khadbot.encounter.scene.drops import DISPEL_MATCH_MS
 from khadbot.encounter.scene.vulnerable import HIT_TYPE_IMMUNE, SELF_MS
 from khadbot.storage import local_blob_store
 

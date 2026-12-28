@@ -10,8 +10,8 @@ const draw = (from: ReturnType<typeof made>, ms: number, reducedMotion = false) 
 const said = (from: ReturnType<typeof made>, ms: number) => draw(from, ms).texts;
 
 describe("a debuff to dispel", () => {
-  const taken = made({ debuffs, held: { 1: [on(5, 1000, 5700)] }, dispels: [dispel(5700, [[1, 5]])] });
-  const ran = made({ debuffs, held: { 1: [on(5, 1000, 7000)] } });
+  const taken = made({ debuffs, held: { 1: [on(5, 1000, 5700, "dispelled")] }, dispels: [dispel(5700, [[1, 5, 4700]])] });
+  const ran = made({ debuffs, held: { 1: [on(5, 1000, 7000, "not_dispelled")] } });
 
   it("counts down like a marked one, never to when it was dispelled", () => {
     const [label] = draw(taken, 3300).labels;
@@ -37,33 +37,28 @@ describe("a debuff to dispel", () => {
     expect(said(taken, 5700 + FLASH_MS)).toEqual([]);
   });
 
-  it("says Not dispelled when it ran its length", () => {
+  it("says Not dispelled once it has gone, when the API says so", () => {
+    expect(said(ran, 6999)).toEqual(["Screams"]);
     expect(said(ran, 7000)).toEqual(["Not dispelled"]);
     expect(said(ran, 8500)).toEqual([]);
   });
 
   it("says Ended early when something else removed it", () => {
-    expect(said(made({ debuffs, held: { 1: [on(5, 1000, 3000)] } }), 3100)).toEqual(["Ended early"]);
+    expect(said(made({ debuffs, held: { 1: [on(5, 1000, 3000, "early")] } }), 3100)).toEqual(["Ended early"]);
   });
 
-  it("says neither of one its carrier's death ended", () => {
-    for (const end of [3000, 7000]) {
-      const dead = made({ debuffs, held: { 1: [on(5, 1000, end)] }, deaths: { 1: [end + 100] } });
-      expect(said(dead, end + 200)).toEqual([]);
+  it("says neither of one its carrier's death ended, or that nothing explains", () => {
+    for (const outcome of ["carrier_died", "unknown"] as const) {
+      expect(said(made({ debuffs, held: { 1: [on(5, 1000, 7000, outcome)] } }), 7100)).toEqual([]);
     }
   });
 
-  it("can't say Not dispelled when dispels weren't all recorded", () => {
-    const cut = made({
-      debuffs,
-      held: { 1: [on(5, 1000, 7000)] },
-      scene: { gaps: [{ section: "dispels", reason: "truncated", partial: true }] },
-    });
-    expect(said(cut, 7100)).toEqual([]);
+  it("is told as dispelled without a time when the log doesn't show it going on", () => {
+    expect(said(made({ debuffs, held: {}, dispels: [dispel(5700, [[1, 5]])] }), 5900)).toEqual(["Dispelled: S77"]);
   });
 
   it("keeps a crowd to rings", () => {
-    const wave = made({ debuffs, held: Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [i, [on(5, 1000, 7000)]])) });
+    const wave = made({ debuffs, held: Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => [i, [on(5, 1000, 7000, "not_dispelled")]])) });
     expect(draw(wave, 2000).labels).toEqual([]);
     expect(radii(draw(wave, 2000).calls)).toHaveLength(6);
     expect(said(wave, 7100)).toEqual([]);
@@ -92,7 +87,7 @@ describe("a cleanse", () => {
   });
 
   it("by an unknown player draws no line", () => {
-    const from = made({ debuffs, held: { 1: [on(5, 100, 1000)] }, dispels: [dispel(1000, [[1, 5]], null)] });
+    const from = made({ debuffs, held: { 1: [on(5, 100, 1000, "dispelled")] }, dispels: [dispel(1000, [[1, 5, 900]], null)] });
     expect(draw(from, 1100).count("moveTo")).toBe(0);
     expect(said(from, 1100)).toEqual(["Dispelled: S77, 0.9 s"]);
   });

@@ -13,6 +13,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from khadbot.encounter.analysis.debuff_ends import DebuffOutcome
+
 
 class PositionActor(BaseModel):
     """A unit that has a track or, for a player, an encounter debuff."""
@@ -73,6 +75,16 @@ class DebuffInterval(BaseModel):
     start_ms: int = Field(description="ms from fight start; 0 when the debuff was already up at the pull")
     end_ms: int = Field(description="ms from fight start; the pull's end when it was never removed")
     stacks: list[StackPoint] = Field(description="The stack count at the apply and at each stack change")
+    reapplied_ms: int | None = Field(
+        description="ms from fight start: when a stack or a refresh first renewed it; null if none did. From then on its "
+        "normal length no longer says when it ends"
+    )
+    outcome: DebuffOutcome = Field(
+        description="How it ended, which isn't known before `end_ms`. `dispelled`; `carrier_died`; `pull_ended`; "
+        "`reapplied` (put straight on again); `early`: gone before its normal length, and the log doesn't say why; "
+        "`not_dispelled`: it ran its length though a dispel could have taken it off; `ran_out`: it ran its length; "
+        "`unknown`: the length isn't known, or rows that could explain the end weren't loaded"
+    )
 
 
 class PlayerDebuffs(BaseModel):

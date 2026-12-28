@@ -8,13 +8,17 @@ tests/unit/api/test_positions.py
 from __future__ import annotations
 
 import polars as pl
+import pytest
+import yaml
 from helpers.api.datasets import MULTI_GROUP_REPORT, build_synth
+from helpers.encounter.synth import SYNTH_ENCOUNTER_FILE, install_synth_encounter
 
 from khadbot.api.positions import TRACK_THIN_MS, _debuffs, _tracks, npc_deaths, thin_track
 from khadbot.api.schemas import PullPositions
 from khadbot.encounter.analysis.positions import to_world
 from khadbot.encounter.analysis.units import number_npcs, numbered_npcs
 from khadbot.encounter.config_files import load_encounter_view
+from khadbot.encounter.models import FetchManifest, ManifestEntry
 from khadbot.encounter.spec_roles import Spec, SpecRoles
 from khadbot.encounter.store import EVENT_SCHEMA, POSITION_SCHEMA
 
@@ -117,7 +121,7 @@ def test_debuff_intervals_with_stacks_open_ends_and_removals_before_the_pull():
             (900, "applydebuff", 50, 10, None),  # not a player
         ]
     )
-    out = _debuffs(ev, {1, 2}, {10: "mech_a", 11: "mech_b"}, end_ms=9000)
+    out = _debuffs(ev, {1, 2}, {10: "mech_a", 11: "mech_b"}, 9000, {}, recorded=True)
     assert sorted(out) == [1, 2]
     first, second = out[1]
     assert (first.ability_id, first.mechanic_id, first.start_ms, first.end_ms) == (10, "mech_a", 1000, 4000)
@@ -141,7 +145,7 @@ def test_debuff_stacks_fall_as_they_are_removed():
             (800, "removedebuff", 2, 10, None),
         ]
     )
-    out = _debuffs(ev, {1, 2}, {10: "mech_a"}, end_ms=9000)
+    out = _debuffs(ev, {1, 2}, {10: "mech_a"}, 9000, {}, recorded=True)
     [falling] = out[1]
     assert [(s.t_ms, s.n) for s in falling.stacks] == [(1000, 1), (2000, 4), (3000, 2), (4000, 3), (5000, 1)]
     [before] = out[2]
@@ -166,7 +170,7 @@ def test_npc_deaths_read_a_missing_instance_as_the_first_and_skip_players():
 
 def test_no_encounter_file_means_no_debuffs():
     ev = _debuff_events([(1000, "applydebuff", 1, 10, None)])
-    assert _debuffs(ev, {1}, {}, end_ms=5000) == {}
+    assert _debuffs(ev, {1}, {}, 5000, {}, recorded=True) == {}
 
 
 # ===========================================================================
@@ -244,7 +248,63 @@ def test_synth_debuffs_are_the_encounter_files_curse_only(synth_dataset):
     [curse] = player.intervals
     assert (curse.ability_id, curse.mechanic_id, curse.start_ms, curse.end_ms) == (900601, "curse", 14_000, 30_000)
     assert [s.n for s in curse.stacks] == [1]
+    assert (curse.outcome, curse.reapplied_ms) == ("dispelled", None)
     # The flask every player has up, Battle Cry and the add's shield are auras outside the file.
+
+
+def _curse_end(ds) -> tuple[str, str]:
+    """How fight 1's one encounter debuff ended, and the answer's ETag."""
+    [player] = parsed(ds.client, "SYNTH01", 1).debuffs
+    [curse] = player.intervals
+    return curse.outcome, get(ds.client, "SYNTH01", 1).headers["etag"]
+
+
+def _without_the_dispel(ds) -> None:
+    """Fight 1 as if nobody had dispelled the curse, which lasts 16 s by its encounter file."""
+    [pull] = [p for p in ds.store.pulls("SYNTH01") if p.fight_id == 1]
+    events, positions = ds.store.events(pull.pull_key), ds.store.positions(pull.pull_key)
+    ds.store.write_pull(pull, events.filter(pl.col("type") != "dispel"), "no-dispel", [], positions)
+    _lasting(ds, 16)
+
+
+def _lasting(ds, seconds: int, dispellable: bool = True) -> None:
+    """The synthetic boss's file with its curse lasting ``seconds``."""
+    data = yaml.safe_load(SYNTH_ENCOUNTER_FILE.read_text(encoding="utf-8"))
+    [curse] = [m for m in data["mechanics"] if m["id"] == "curse"]
+    curse["replay"] = {"debuffs": [{"ability_id": 900601, "lasts_s": seconds, "dispellable": dispellable}]}
+    install_synth_encounter(ds.enc_root, yaml.safe_dump(data, sort_keys=False))
+
+
+def test_how_a_debuff_ended_follows_the_file_and_the_etag_follows_both(tmp_path):
+    ds = build_synth(tmp_path)
+    _without_the_dispel(ds)
+    said = [_curse_end(ds)]
+    _lasting(ds, 16, dispellable=False)
+    said.append(_curse_end(ds))
+    _lasting(ds, 30)
+    said.append(_curse_end(ds))
+    assert [outcome for outcome, _ in said] == ["not_dispelled", "ran_out", "early"]
+    assert len({etag for _, etag in said}) == 3
+
+
+@pytest.mark.parametrize("stream", ["Debuffs", "Dispels", "Deaths"])
+def test_nobody_is_blamed_when_rows_are_missing(tmp_path, stream):
+    ds = build_synth(tmp_path)
+    _without_the_dispel(ds)
+    [pull] = [p for p in ds.store.pulls("SYNTH01") if p.fight_id == 1]
+    events, positions = ds.store.events(pull.pull_key), ds.store.positions(pull.pull_key)
+    outcome, whole = _curse_end(ds)
+    assert outcome == "not_dispelled"
+
+    ds.store.write_pull(pull, events, "no-dispel", [stream], positions)  # cut short
+    outcome, cut = _curse_end(ds)
+    assert outcome == "unknown" and cut != whole
+
+    ds.store.write_pull(pull, events, "no-dispel", [], positions)  # never asked for
+    others = [ManifestEntry(data_type=s) for s in ("Debuffs", "Dispels", "Deaths") if s != stream]
+    ds.ctx.raw.write_manifest("SYNTH01", 1, FetchManifest(specs=others))
+    outcome, unasked = _curse_end(ds)
+    assert outcome == "unknown" and unasked != whole
 
 
 def test_roles_come_from_each_players_spec(synth_dataset, monkeypatch):

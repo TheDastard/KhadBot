@@ -4,22 +4,22 @@ import {
   debuffAbbr,
   debuffKey,
   debuffsAt,
-  endingOf,
   formatLeft,
   frameDebuffs,
   isEncounterDebuff,
-  refreshedAt,
   stacksAt,
   timeLeft,
   type DebuffInterval,
 } from "./debuffs";
 
-const interval = (ability: number, start: number, end: number, stacks: Array<[number, number]> = [], mechanic = "curse"): DebuffInterval => ({
+const interval = (ability: number, start: number, end: number, stacks: Array<[number, number]> = [], mechanic = "curse", reapplied: number | null = null): DebuffInterval => ({
   ability_id: ability,
   mechanic_id: mechanic,
   start_ms: start,
   end_ms: end,
   stacks: (stacks.length ? stacks : ([[start, 1]] as Array<[number, number]>)).map(([t_ms, n]) => ({ t_ms, n })),
+  reapplied_ms: reapplied,
+  outcome: "unknown",
 });
 
 describe("debuffsAt", () => {
@@ -61,7 +61,7 @@ describe("debuffsAt", () => {
 });
 
 describe("the normal length", () => {
-  const debuff = { startMs: 1000, refreshedMs: null };
+  const debuff = { startMs: 1000, reappliedMs: null };
 
   it("counts down from the application, rests at zero, then shows no number", () => {
     expect(timeLeft(debuff, 1000, 6000)).toBe(6000);
@@ -72,22 +72,17 @@ describe("the normal length", () => {
   });
 
   it("shows no number once reapplied, and doesn't know of it before", () => {
-    const stacked = interval(5, 1000, 9000, [[1000, 1], [3000, 2]]);
-    expect(refreshedAt(stacked)).toBe(3000);
-    expect(refreshedAt(interval(5, 1000, 9000, [[1000, 1], [1000, 3], [4000, 2]]))).toBeNull();
-    expect(debuffsAt([stacked], 2999)[0]).toMatchObject({ refreshedMs: null });
-    expect(timeLeft(debuffsAt([stacked], 2999)[0]!, 2999, 6000)).toBe(4001);
-    expect(timeLeft(debuffsAt([stacked], 3000)[0]!, 3000, 6000)).toBeNull();
+    const renewed = interval(5, 1000, 9000, [], "curse", 3000); // by a refresh, which adds no stack
+    expect(debuffsAt([renewed], 2999)[0]).toMatchObject({ reappliedMs: null });
+    expect(timeLeft(debuffsAt([renewed], 2999)[0]!, 2999, 6000)).toBe(4001);
+    expect(debuffsAt([renewed], 3000)[0]).toMatchObject({ reappliedMs: 3000 });
+    expect(timeLeft(debuffsAt([renewed], 3000)[0]!, 3000, 6000)).toBeNull();
     expect(formatLeft(null)).toBeNull();
   });
 
-  it("tells an ended debuff's length against the normal one", () => {
-    expect(endingOf(interval(5, 1000, 3000), 6000)).toBe("early");
-    expect(endingOf(interval(5, 1000, 6600), 6000)).toBe("ran_out");
-    expect(endingOf(interval(5, 1000, 12_000), 6000)).toBe("ran_out");
-    expect(endingOf(interval(5, 1000, 9000, [[1000, 1], [3000, 2]]), 6000)).toBe("ran_out");
-    expect(endingOf(interval(5, 1000, 7000, [[1000, 1], [3000, 2]]), 6000)).toBeNull();
-    expect(endingOf(interval(5, 1000, 3000), null)).toBeNull();
+  it("takes the API's word for a reapplication, whatever the stacks say", () => {
+    const stacked = interval(5, 1000, 9000, [[1000, 1], [3000, 2]]);
+    expect(timeLeft(debuffsAt([stacked], 4000)[0]!, 4000, 6000)).toBe(3000);
   });
 });
 

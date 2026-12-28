@@ -102,9 +102,32 @@ only 50 of 1,034 Death Grips on adds have its place.
 ## Dispels
 
 Every `dispel` row that takes an aura off one of the pull's players; spellsteals are not included. The log writes one
-row per aura. Rows with the same dispelling actor and spell within 200 ms of the first are one cast's (the widest
-measured spread is 70 ms). A cast with three or more rows is one event with them all in `removed`; with fewer, each row
-is its own event.
+row per aura, and one per copy when a player had it twice, which counts once. Rows with the same dispelling actor and
+spell within 200 ms of the first are one cast's (the widest measured spread is 70 ms). A cast with three or more rows is
+one event with them all in `removed`; with fewer, each row is its own event.
+
+`on_ms` is how long the player had had the aura: from its application to the event's `t_ms`. Each removal belongs to
+the nearest dispel of that aura on that player within 100 ms and to no other. It is null without a debuff row for either
+end (13 of 3,302, buffs purged off a player among them).
+
+## How a debuff ended
+
+`encounter/analysis/debuff_ends.py` is the one rule. The positions route serves it with each of the encounter file's
+debuffs (`outcome`), and `dispels` and `drops` read it. The first that holds:
+
+| `outcome` | When |
+|---|---|
+| `dispelled` | A dispel took it off, as above |
+| `carrier_died` | Its player died within 200 ms of its removal, or was dead when it ended |
+| `pull_ended` | It was never removed, or was in the pull's last 50 ms |
+| `reapplied` | It was put on the player again within 100 ms |
+| `unknown` | The file gives no length, the log has no application, or Debuffs, Dispels or Deaths rows were cut short or never fetched |
+| `early` | It went more than 500 ms before its normal length |
+| `not_dispelled`, `ran_out` | It ran its length: the first when the file says a dispel could have taken it off |
+
+A stack or a refresh may start the length again, which no field states. So a renewed debuff ran its length only when it
+lasted that long after the last one, and is `unknown` when it went between the two. `reapplied_ms` is the first renewal,
+from which no countdown holds. Neither field is to be shown before its moment: `outcome` is of `end_ms`.
 
 ## Utility
 
@@ -239,12 +262,11 @@ its `outcome` and its `kickers`. The browser only lists and draws them.
 ## Drops
 
 A debuff whose `replay.debuffs[].then` has the effect `drop` leaves a `drops` row where its carrier stood when it ended.
-`then.when` says which endings count:
+`then.when` says which [endings](#how-a-debuff-ended) count:
 
-- A removal within 100 ms of a dispel of that debuff was dispelled, and counts with `dispel`.
-- A removal within 200 ms of the carrier's death gives none: the log can't show whether it dropped.
+- `dispelled` counts with `dispel`.
+- `carrier_died` gives none, since the log can't show whether it dropped, and neither does `pull_ended`.
 - Any other removal counts with `expiry`, one before the debuff's normal length included.
-- A debuff still on when the pull ended gives none.
 
 `at` is null when the log last placed the carrier more than 1.5 s earlier.
 

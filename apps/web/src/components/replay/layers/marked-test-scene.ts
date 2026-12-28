@@ -20,17 +20,27 @@ export function debuff(o: Partial<Debuff> = {}): Debuff {
   }; // prettier-ignore
 }
 
-export function on(ability: number, start: number, end: number, stacks: Array<[number, number]> = []): Interval {
+/** A debuff on a player, with what the API says of its end. */
+export function on(
+  ability: number,
+  start: number,
+  end: number,
+  outcome: Interval["outcome"] = "unknown",
+  reapplied: number | null = null,
+): Interval {
   return {
-    ability_id: ability, mechanic_id: "waves", start_ms: start, end_ms: end,
-    stacks: (stacks.length ? stacks : ([[start, 1]] as Array<[number, number]>)).map(([t_ms, n]) => ({ t_ms, n })),
+    ability_id: ability, mechanic_id: "waves", start_ms: start, end_ms: end, stacks: [{ t_ms: start, n: 1 }],
+    reapplied_ms: reapplied, outcome,
   }; // prettier-ignore
 }
 
-export function dispel(t: number, auras: Array<[player: number, aura: number]>, by: number | null = 9): Dispel {
+/** One dispel, with how long each aura had been on; null when the log doesn't show it. */
+export function dispel(t: number, auras: Array<[player: number, aura: number, on?: number]>, by: number | null = 9): Dispel {
   return {
     event_ref: `ev:${t}`, t_ms: t, ability_id: 77, by,
-    removed: auras.map(([player_id, aura_id]) => ({ event_ref: `ev:${t}:${player_id}`, player_id, aura_id, mechanic_id: null })),
+    removed: auras.map(([player_id, aura_id, on_ms = null]) => ({
+      event_ref: `ev:${t}:${player_id}`, player_id, aura_id, mechanic_id: null, on_ms,
+    })),
   }; // prettier-ignore
 }
 

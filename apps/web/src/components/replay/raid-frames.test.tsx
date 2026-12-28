@@ -40,12 +40,14 @@ const player = (id: number, name: string, role: Unit["role"], extra: Partial<Uni
   ...extra,
 });
 
-const interval = (ability: number, mechanic: string, start: number, end: number, stacks: Array<[number, number]> = []): DebuffInterval => ({
+const interval = (ability: number, mechanic: string, start: number, end: number, stacks: Array<[number, number]> = [], reapplied: number | null = null): DebuffInterval => ({
   ability_id: ability,
   mechanic_id: mechanic,
   start_ms: start,
   end_ms: end,
   stacks: (stacks.length ? stacks : ([[start, 1]] as Array<[number, number]>)).map(([t_ms, n]) => ({ t_ms, n })),
+  reapplied_ms: reapplied,
+  outcome: "unknown",
 });
 
 const players = [
@@ -57,7 +59,7 @@ const players = [
 const positions = {
   debuffs: [
     { actor_id: 1, intervals: [interval(900601, "curse", 14_000, 30_000)] },
-    { actor_id: 2, intervals: [interval(77, "venom", 10_000, 40_000, [[10_000, 1], [12_000, 2]])] },
+    { actor_id: 2, intervals: [interval(77, "venom", 10_000, 40_000, [[10_000, 1], [12_000, 2]], 12_000)] },
     {
       actor_id: 4,
       intervals: [

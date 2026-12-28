@@ -808,9 +808,9 @@ export interface paths {
         /**
          * Get Positions
          * @description The pull's unit tracks (players at one sample per 200 ms, NPCs whole), health at most once a second, the
-         *     encounter file's debuffs on players, all in world yards, and each player's role from their specialization.
-         *     Gzipped when accepted; the ETag changes with the stored positions, events, builds or encounter file. Answers 404
-         *     ``positions_unavailable`` for a pull ingested before positions were stored.
+         *     encounter file's debuffs on players with how each ended, all in world yards, and each player's role from their
+         *     specialization. Gzipped when accepted; the ETag changes with the stored positions, events, builds, encounter file or
+         *     what of the log was fetched. Answers 404 ``positions_unavailable`` for a pull ingested before positions were stored.
          */
         get: operations["get_positions_v1_reports__code__pulls__fight__positions_get"];
         put?: never;
@@ -2638,6 +2638,17 @@ export interface components {
              */
             mechanic_id: string;
             /**
+             * Outcome
+             * @description How it ended, which isn't known before `end_ms`. `dispelled`; `carrier_died`; `pull_ended`; `reapplied` (put straight on again); `early`: gone before its normal length, and the log doesn't say why; `not_dispelled`: it ran its length though a dispel could have taken it off; `ran_out`: it ran its length; `unknown`: the length isn't known, or rows that could explain the end weren't loaded
+             * @enum {string}
+             */
+            outcome: "dispelled" | "carrier_died" | "pull_ended" | "reapplied" | "early" | "not_dispelled" | "ran_out" | "unknown";
+            /**
+             * Reapplied Ms
+             * @description ms from fight start: when a stack or a refresh first renewed it; null if none did. From then on its normal length no longer says when it ends
+             */
+            reapplied_ms: number | null;
+            /**
              * Stacks
              * @description The stack count at the apply and at each stack change
              */
@@ -2713,6 +2724,11 @@ export interface components {
              * @description The encounter file's mechanic that lists the aura
              */
             mechanic_id: string | null;
+            /**
+             * On Ms
+             * @description How long the player had had it at the dispel's `t_ms`, in ms; null when the log doesn't show the debuff going on or off, as when a buff was purged off a player turned against the raid
+             */
+            on_ms: number | null;
             /** Player Id */
             player_id: number;
         };

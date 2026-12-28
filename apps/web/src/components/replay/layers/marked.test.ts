@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { marked, marksOf } from "./marked";
-import { debuff, dispel, DURATION_MS, made, on } from "./marked-test-scene";
+import { debuff, made, on } from "./marked-test-scene";
 import { frameAt, radii } from "./utility-test-frame";
 
 const waves = { "5": debuff() };
@@ -15,7 +15,7 @@ const words = (from: ReturnType<typeof made>, ms: number) =>
   draw(from, ms).labels.map((l) => [l.what, l.detail && typeof l.detail === "object" ? l.detail.leftMs : (l.detail ?? null)]);
 
 describe("a marked player", () => {
-  const one = made({ debuffs: waves, held: { 1: [on(5, 1000, 7000)] } });
+  const one = made({ debuffs: waves, held: { 1: [on(5, 1000, 7000, "ran_out")] } });
 
   it("has a ring that runs down over the normal length, named for what comes next", () => {
     expect(words(one, 2500)).toEqual([["Waves", 4500]]);
@@ -25,32 +25,33 @@ describe("a marked player", () => {
   });
 
   it("never counts to the logged end: one removed early reads the same until it is gone", () => {
-    const early = made({ debuffs: waves, held: { 1: [on(5, 1000, 3000)] } });
+    const early = made({ debuffs: waves, held: { 1: [on(5, 1000, 3000, "early")] } });
     expect(words(early, 2999)).toEqual(words(one, 2999));
     expect(draw(early, 2999).calls).toEqual(draw(one, 2999).calls);
   });
 
-  it("breaks off as Ended early when it goes before its length", () => {
-    const early = made({ debuffs: waves, held: { 1: [on(5, 1000, 3000)] } });
+  it("breaks off as Ended early once it has gone, when the API says so", () => {
+    const early = made({ debuffs: waves, held: { 1: [on(5, 1000, 3000, "early")] } });
     expect(words(early, 3000)).toEqual([["Ended early", null]]);
     expect(draw(early, 3000).calls).toContain("setLineDash(6,5)");
     expect(draw(early, 4200).labels).toEqual([]);
     expect(words(one, 7000)).toEqual([]);
   });
 
-  it("says nothing of one its carrier's death ended", () => {
-    const dead = (at: number) => made({ debuffs: waves, held: { 1: [on(5, 1000, 3000)] }, deaths: { 1: [at] } });
-    for (const at of [2850, 3000, 3150]) {
-      expect(marksOf(dead(at))[0]!.ending).toBeNull();
-      expect(draw(dead(at), 3300).labels).toEqual([]);
+  it("says nothing of any other outcome, however soon it went", () => {
+    for (const outcome of ["dispelled", "carrier_died", "pull_ended", "reapplied", "ran_out", "unknown"] as const) {
+      const other = made({ debuffs: waves, held: { 1: [on(5, 1000, 3000, outcome)] } });
+      expect(marksOf(other)[0]!.ending).toBeNull();
+      expect(draw(other, 3000).labels).toEqual([]);
     }
   });
 
-  it("says nothing of one dispelled, put straight back on, or still on at the pull's end", () => {
-    const dispelled = made({ debuffs: waves, held: { 1: [on(5, 1000, 3000)] }, dispels: [dispel(3000, [[1, 5]])] });
-    const again = made({ debuffs: waves, held: { 1: [on(5, 1000, 3000), on(5, 3000, 9000)] } });
-    const cut = made({ debuffs: waves, held: { 1: [on(5, DURATION_MS - 2000, DURATION_MS)] } });
-    expect([dispelled, again, cut].map((s) => marksOf(s)[0]!.ending)).toEqual([null, null, null]);
+  it("shows nothing of any outcome before it happened", () => {
+    const drawn = (["early", "not_dispelled", "dispelled", "carrier_died", "unknown"] as const).map((outcome) => {
+      const from = made({ debuffs: waves, held: { 1: [on(5, 1000, 3000, outcome)] } });
+      return [1000, 2000, 2999].map((ms) => [words(from, ms), draw(from, ms).calls]);
+    });
+    for (const other of drawn) expect(other).toEqual(drawn[0]);
   });
 
   it("shows no number once it is past its length or has been reapplied", () => {
@@ -58,11 +59,10 @@ describe("a marked player", () => {
     expect(words(long, 7300)).toEqual([["Waves", 0]]);
     expect(words(long, 7600)).toEqual([["Waves", null]]);
     expect(sweep(draw(long, 7600).calls)).toBe(1);
-    const stacked = made({ debuffs: waves, held: { 1: [on(5, 1000, 9000, [[1000, 1], [3000, 2]])] } });
+    const stacked = made({ debuffs: waves, held: { 1: [on(5, 1000, 9000, "ran_out", 3000)] } });
     expect(words(stacked, 2999)).toEqual([["Waves", 4001]]);
     expect(words(stacked, 3000)).toEqual([["Waves", null]]);
     expect(words(stacked, 8000)).toEqual([["Waves", null]]);
-    expect(marksOf(stacked)[0]!.ending).toBeNull();
   });
 
   it("counts up with a full ring when there is no length, and says nothing when it goes", () => {
@@ -82,7 +82,7 @@ describe("a marked player", () => {
 
   it("is only ringed while more than five have the mechanic, and stays so", () => {
     const six = (n: number) =>
-      made({ debuffs: waves, held: Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, [on(5, 1000, i < 2 ? 3000 : 7000)]])) });
+      made({ debuffs: waves, held: Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, [on(5, 1000, i < 2 ? 3000 : 7000, i < 2 ? "early" : "ran_out")]])) });
     expect(draw(six(5), 2000).labels).toHaveLength(5);
     expect(draw(six(6), 2000).labels).toEqual([]);
     expect(radii(draw(six(6), 2000).calls)).toHaveLength(6);

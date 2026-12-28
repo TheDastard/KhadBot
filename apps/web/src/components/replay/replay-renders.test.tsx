@@ -102,7 +102,7 @@ const FIXTURE = vi.hoisted(() => {
     health: ids.map((id) => ({ actor_id: id, instance: null, t_ms: times, pct: times.map((t) => 100 - ((t / 1000 + id) % 50)) })),
     debuffs: ids.slice(0, 5).map((id) => ({
       actor_id: id,
-      intervals: [{ ability_id: 900_001, mechanic_id: "venom", start_ms: 1000, end_ms: 40_000, stacks: [{ t_ms: 1000, n: 1 }] }],
+      intervals: [{ ability_id: 900_001, mechanic_id: "venom", start_ms: 1000, end_ms: 40_000, stacks: [{ t_ms: 1000, n: 1 }], reapplied_ms: null, outcome: "ran_out" }],
     })),
   };
   const timeline = {

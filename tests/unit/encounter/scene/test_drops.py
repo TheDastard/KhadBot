@@ -7,7 +7,7 @@ tests/unit/encounter/scene/test_drops.py
 
 from __future__ import annotations
 
-from helpers.encounter.scene_rows import ADD, ALICE, BOB, BOSS, _row, scene
+from helpers.encounter.scene_rows import ADD, ALICE, BOB, BOSS, PULL_MS, _row, scene
 
 from khadbot.encounter.analysis.positions import to_world
 from khadbot.encounter.annotate.failures import BLAME_POSITION_MAX_AGE_MS
@@ -105,7 +105,17 @@ def test_a_dispel_of_another_player_or_at_another_time_is_not_this_ones():
 def test_a_carrier_that_died_and_a_debuff_still_on_give_no_drop():
     assert _drops(_on(1_000), _off(5_000), _died(5_100)).drops == []
     assert _drops(_on(1_000)).drops == []
+    assert _drops(_on(50_000), _off(PULL_MS)).drops == []  # the pull's end took it off
     assert [d.player_id for d in _drops(_on(1_000), _off(5_000), _died(9_000)).drops] == [ALICE]
+
+
+def test_one_gone_early_or_put_straight_back_on_drops_all_the_same():
+    assert [d.t_ms for d in _drops(_on(1_000), _off(4_000), _on(4_050), _off(14_050)).drops] == [4_000, 14_050]
+
+
+def test_rows_cut_short_still_give_the_drops_the_log_shows():
+    body = scene(_on(1_000), _off(10_000), positions=AT, replay=_view("expiry"), truncated=["Debuffs", "Dispels"])
+    assert [d.by for d in body.drops] == ["expiry"]
 
 
 def test_a_debuff_that_leaves_nothing_behind_gives_no_drop():
