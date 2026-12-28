@@ -10,10 +10,10 @@ type EnemyHeld = SceneData["enemy_control"][number];
 const stands = (x: number) => Array.from({ length: 100 }, () => [x, 0] as const);
 const units = [walker("1", "player", stands(10)), walker("9:1", "npc", stands(20))];
 const held = (o: Partial<Held> = {}): Held => ({
-  event_ref: "ev:1", t_ms: 1000, ability_id: 5, player_id: 1, by: 2, effect: "stun", start_ms: 1000, end_ms: 4000, ...o,
+  event_ref: "ev:1", t_ms: 1000, ability_id: 5, player_id: 1, by: 2, effect: "stun", start_ms: 1000, end_ms: 4000, cast: 0, ...o,
 }); // prettier-ignore
 const onEnemy = (o: Partial<EnemyHeld> = {}): EnemyHeld => ({
-  unit: { actor_id: 9, instance: 1 }, ability_id: 7, by: 1, effect: "root", start_ms: 1000, end_ms: null, ...o,
+  unit: { actor_id: 9, instance: 1 }, ability_id: 7, by: 1, effect: "root", start_ms: 1000, end_ms: null, cast: 1, ...o,
 }); // prettier-ignore
 const draw = (rows: Partial<SceneData>, ms: number, reducedMotion = false) =>
   frameAt(control, source(rows, units), ms, { reducedMotion });

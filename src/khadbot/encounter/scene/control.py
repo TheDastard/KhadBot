@@ -12,6 +12,10 @@ such a moment, on any boss. The auras are the utility cooldowns with a crowd-con
 its rows have no evidence ref and a pull stored without the table reports a gap.
 
 An application that ended in the millisecond it landed held nobody and is left out of both.
+
+Each row says which cast caught the unit (``cast``): no row of the log ties two catches together, so one player's
+catches with one spell name, within ``SAME_CAST_MS`` of the first of them, are one cast's. The two sections share the
+numbering, since one cast can catch a turned player and an enemy.
 """
 
 from __future__ import annotations
@@ -29,11 +33,18 @@ from khadbot.encounter.scene.casts import UnitKey
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Unit
 
 # Part of the scene's ETag: raise one when the same rows give another answer in its section.
-CONTROL_VERSION = 1
-ENEMY_CONTROL_VERSION = 1
+CONTROL_VERSION = 2
+ENEMY_CONTROL_VERSION = 2
+
+SAME_CAST_MS = 700  # one player's catches with one spell this close to the first of them are one cast's
 
 # The utility roles that hold an enemy; the others help an ally.
 _CONTROL_ROLES: frozenset[str] = frozenset({"stun", "incapacitate", "knockback", "grip", "root", "slow"})
+
+_CAST = (
+    "Which cast caught them: catches with one number are one cast's, in `control` and `enemy_control` alike. Null when "
+    "who held them isn't known"
+)
 
 
 class SceneControl(BaseModel):
@@ -47,6 +58,7 @@ class SceneControl(BaseModel):
     effect: ReplayControlEffect
     start_ms: int = Field(description="ms from fight start")
     end_ms: int = Field(description="ms from fight start: when the aura left, or the pull's end")
+    cast: int | None = Field(description=_CAST)
 
 
 class SceneEnemyControl(BaseModel):
@@ -63,6 +75,7 @@ class SceneEnemyControl(BaseModel):
         description="ms from fight start: when the aura left, or the enemy died; null when it was still on at the "
         "pull's end"
     )
+    cast: int | None = Field(description=_CAST)
 
 
 def _effects(src: SceneSource) -> dict[int, ReplayControlEffect]:
@@ -77,8 +90,8 @@ def _effects(src: SceneSource) -> dict[int, ReplayControlEffect]:
     return out
 
 
-def build_control(src: SceneSource) -> tuple[list[SceneControl], list[SceneGap]]:
-    """The pull's crowd control on its players in the order applied, and the gap when debuff rows were cut short."""
+def _on_players(src: SceneSource) -> tuple[list[SceneControl], list[SceneGap]]:
+    """``build_control``'s rows before their casts are numbered."""
     effects = _effects(src)
     rows = (
         src.events.filter(
@@ -110,6 +123,7 @@ def build_control(src: SceneSource) -> tuple[list[SceneControl], list[SceneGap]]
             effect=effects[aura],
             start_ms=start,
             end_ms=end,
+            cast=None,
         )
         for seq, start, end, player, aura, by in sorted(spans)
         if end > start
@@ -139,11 +153,8 @@ class _Held(NamedTuple):
     givers: set[UnitKey]  # whose auras are still up
 
 
-def build_enemy_control(src: SceneSource) -> tuple[list[SceneEnemyControl], list[SceneGap]]:
-    """
-    The raid's crowd control on enemies in the order applied, and the gap when the pull was stored without it. An aura
-    put on again while it is up, by anyone, is one span: it ends when the last of them is gone.
-    """
+def _on_enemies(src: SceneSource) -> tuple[list[SceneEnemyControl], list[SceneGap]]:
+    """``build_enemy_control``'s rows before their casts are numbered."""
     if src.control_auras is None:
         return [], [SceneGap(section="enemy_control", reason="not_recorded", partial=False)]
     by_id, by_name = _effects(src), _effects_by_name(src)
@@ -195,10 +206,67 @@ def build_enemy_control(src: SceneSource) -> tuple[list[SceneEnemyControl], list
             effect=by_id.get(aura) or by_name.get(src.abilities.get(aura, "")),
             start_ms=start,
             end_ms=end,
+            cast=None,
         )
         for start, end, ((actor, _), aura), first in sorted(found, key=lambda f: (f[0], f[2]))
     ]
     return out, []
+
+
+# ---------------------------------------------------------------------------
+# Which cast caught whom
+# ---------------------------------------------------------------------------
+
+
+_Catch = tuple[int, int, str]  # (when, the player who held them, the spell's name)
+
+
+def _catch(src: SceneSource, row: SceneControl | SceneEnemyControl) -> _Catch | None:
+    """The row as a catch; None when who held the unit isn't known. An aura can share its spell's name, not its ID."""
+    if row.by is None:
+        return None
+    return (row.start_ms, row.by, src.abilities.get(row.ability_id) or str(row.ability_id))
+
+
+def _casts(src: SceneSource) -> dict[_Catch, int]:
+    """The number of the cast behind each catch of the two sections, counted in the order the casts first caught."""
+    rows: list[SceneControl | SceneEnemyControl] = [*src.shared(_on_players)[0], *src.shared(_on_enemies)[0]]
+    out: dict[_Catch, int] = {}
+    latest: dict[tuple[int, str], tuple[int, int]] = {}  # (player, spell) -> (their latest cast, its first catch)
+    count = 0
+    for catch in sorted({c for row in rows if (c := _catch(src, row)) is not None}):
+        t, by, spell = catch
+        opened = latest.get((by, spell))
+        if opened is None or t - opened[1] > SAME_CAST_MS:
+            opened = latest[(by, spell)] = (count, t)
+            count += 1
+        out[catch] = opened[0]
+    return out
+
+
+def _numbered[Row: (SceneControl, SceneEnemyControl)](src: SceneSource, rows: list[Row]) -> list[Row]:
+    casts = src.shared(_casts)
+    return [r.model_copy(update={"cast": casts.get(c) if (c := _catch(src, r)) else None}) for r in rows]
+
+
+# ---------------------------------------------------------------------------
+# The sections
+# ---------------------------------------------------------------------------
+
+
+def build_control(src: SceneSource) -> tuple[list[SceneControl], list[SceneGap]]:
+    """The pull's crowd control on its players in the order applied, and the gap when debuff rows were cut short."""
+    rows, gaps = src.shared(_on_players)
+    return _numbered(src, rows), gaps
+
+
+def build_enemy_control(src: SceneSource) -> tuple[list[SceneEnemyControl], list[SceneGap]]:
+    """
+    The raid's crowd control on enemies in the order applied, and the gap when the pull was stored without it. An aura
+    put on again while it is up, by anyone, is one span: it ends when the last of them is gone.
+    """
+    rows, gaps = src.shared(_on_enemies)
+    return _numbered(src, rows), gaps
 
 
 __all__ = [

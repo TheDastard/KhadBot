@@ -6,8 +6,8 @@
 //   - raid cooldowns and spells on another player (`utility`), grips, and every placed spell. One whose place the log
 //     doesn't give says so: this line is the only place it shows;
 //   - a dispel that removed three or more at once (a single one is the dispels layer's);
-//   - crowd control, counted per cast ("4 caught"), but none on a boss and none of a placed spell or a grip, which have
-//     their own lines.
+//   - crowd control, counted per cast as the scene numbers them ("4 caught"), but none on a boss and none of a placed
+//     spell or a grip, which have their own lines.
 
 import { feedLine, PLACE_NOT_KNOWN } from "../wording";
 
@@ -19,8 +19,6 @@ export const LINE_MS = 4500;
 export const MAX_LINES = 6;
 /** A dispel that takes this many at once is a group dispel. */
 const GROUP_DISPEL = 3;
-/** Crowd control by one player with one spell this close together is one cast's. */
-const SAME_CAST_MS = 700;
 
 const FONT = "500 13px 'IBM Plex Sans', sans-serif";
 const PAD = 10;
@@ -72,26 +70,21 @@ export function entriesOf({ scene, names, units }: LayerSource): Entry[] {
   // Their spells' own control auras would say them twice.
   const said = new Set([...scene.placed, ...scene.grips].map((s) => names.spell(s.ability_id)));
   const holds = [
-    ...scene.control.map((c) => ({ by: c.by, ability: c.ability_id, start: c.start_ms, unit: c.player_id as UnitRef })),
-    ...scene.enemy_control.map((c) => ({ by: c.by, ability: c.ability_id, start: c.start_ms, unit: c.unit as UnitRef })),
+    ...scene.control.map((c) => ({ by: c.by, cast: c.cast, ability: c.ability_id, start: c.start_ms, unit: c.player_id as UnitRef })),
+    ...scene.enemy_control.map((c) => ({ by: c.by, cast: c.cast, ability: c.ability_id, start: c.start_ms, unit: c.unit as UnitRef })),
   ].sort((a, b) => a.start - b.start);
-  const casts = new Map<string, { t: number; by: number; spell: string; units: Set<string>; caught: number[] }>();
-  const done: Array<{ t: number; by: number; spell: string; caught: number[] }> = [];
+  // One line a cast, as the scene numbers them, from the first it shows.
+  const casts = new Map<number, { t: number; by: number; spell: string; units: Set<string>; caught: number[] }>();
   for (const h of holds) {
     const spell = names.spell(h.ability);
-    if (h.by === null || said.has(spell) || units.get(refKey(h.unit))?.boss) continue;
-    const key = `${h.by}:${spell}`;
-    let cast = casts.get(key);
-    if (!cast || h.start - cast.t > SAME_CAST_MS) {
-      cast = { t: h.start, by: h.by, spell, units: new Set(), caught: [] };
-      casts.set(key, cast);
-      done.push(cast);
-    }
+    if (h.by === null || h.cast === null || said.has(spell) || units.get(refKey(h.unit))?.boss) continue;
+    let cast = casts.get(h.cast);
+    if (!cast) casts.set(h.cast, (cast = { t: h.start, by: h.by, spell, units: new Set(), caught: [] }));
     if (cast.units.has(refKey(h.unit))) continue;
     cast.units.add(refKey(h.unit));
     cast.caught.push(h.start);
   }
-  for (const c of done) out.push({ t: c.t, tone: "cc", words: feedLine(who(c.by), c.spell), caught: c.caught });
+  for (const c of casts.values()) out.push({ t: c.t, tone: "cc", words: feedLine(who(c.by), c.spell), caught: c.caught });
 
   return out.sort((a, b) => a.t - b.t);
 }

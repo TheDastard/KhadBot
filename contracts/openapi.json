@@ -10881,6 +10881,18 @@
             "description": "The player who held them, a pet's owner for a pet; null if unknown",
             "title": "By"
           },
+          "cast": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which cast caught them: catches with one number are one cast's, in `control` and `enemy_control` alike. Null when who held them isn't known",
+            "title": "Cast"
+          },
           "effect": {
             "enum": [
               "stun",
@@ -10927,7 +10939,8 @@
           "by",
           "effect",
           "start_ms",
-          "end_ms"
+          "end_ms",
+          "cast"
         ],
         "title": "SceneControl",
         "type": "object"
@@ -11061,6 +11074,18 @@
             "description": "The player who put it on first, a pet's or totem's owner for one of theirs; null if unknown",
             "title": "By"
           },
+          "cast": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which cast caught them: catches with one number are one cast's, in `control` and `enemy_control` alike. Null when who held them isn't known",
+            "title": "Cast"
+          },
           "effect": {
             "anyOf": [
               {
@@ -11109,7 +11134,8 @@
           "by",
           "effect",
           "start_ms",
-          "end_ms"
+          "end_ms",
+          "cast"
         ],
         "title": "SceneEnemyControl",
         "type": "object"

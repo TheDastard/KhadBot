@@ -6290,6 +6290,11 @@ export interface components {
              */
             by: number | null;
             /**
+             * Cast
+             * @description Which cast caught them: catches with one number are one cast's, in `control` and `enemy_control` alike. Null when who held them isn't known
+             */
+            cast: number | null;
+            /**
              * Effect
              * @enum {string}
              */
@@ -6402,6 +6407,11 @@ export interface components {
              * @description The player who put it on first, a pet's or totem's owner for one of theirs; null if unknown
              */
             by: number | null;
+            /**
+             * Cast
+             * @description Which cast caught them: catches with one number are one cast's, in `control` and `enemy_control` alike. Null when who held them isn't known
+             */
+            cast: number | null;
             /**
              * Effect
              * @description Null when no spell list says what the aura does

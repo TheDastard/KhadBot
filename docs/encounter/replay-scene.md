@@ -115,10 +115,14 @@ A player can be crowd controlled by another only while turned against the raid, 
 that one of the raid (or their pet) put on another of the pull's players. No boss or mind-control aura is named. The
 auras are the utility cooldowns whose role is `stun`, `incapacitate`, `knockback`, `grip`, `root` or `slow`, and the
 `control` entries. It ends at the aura's removal, or the pull's end; one removed in the millisecond it landed is left
-out. In the stored pulls these are 951 events.
+out.
 
 That is `control`. What the raid puts on enemies is `enemy_control`, from a request of its own
 ([replay-auras.md](replay-auras.md#what-the-replay-shows)).
+
+Both give each catch a `cast` number: no row ties two catches together, so one player's catches with one spell name
+within 700 ms of the first are one cast's, in either section. The replay's feed counts them ("4 caught") and leaves out
+bosses. The 494 stored pulls hold 951 catches from 391 casts.
 
 ## Soaks
 

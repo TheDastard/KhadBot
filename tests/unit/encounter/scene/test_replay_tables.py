@@ -19,6 +19,7 @@ from helpers.encounter.scene_rows import (
     PET,
     aura_table,
     death,
+    debuff,
     scene,
 )
 from helpers.encounter.synth import FIXTURES
@@ -69,6 +70,24 @@ def test_crowd_control_on_enemies():
 def test_an_aura_up_without_a_break_is_one_span(rows, spans):
     table = [(t, kind, HOWL, by, None, ADD, 1) for t, kind, by in rows]
     assert [(s.by, s.start_ms, s.end_ms) for s in held(*table)] == spans
+
+
+def test_one_players_catches_with_a_spell_are_one_cast_in_both_sections(monkeypatch):
+    import helpers.encounter.scene_rows as rows
+
+    # A cast, its aura and its twin have one name and IDs of their own.
+    monkeypatch.setattr(rows, "ABILITIES", {STORM_BOLT: "Storm Bolt", STORM_BOLT_AURA: "Storm Bolt", HOWL: "Howl"})
+    table = [
+        (1_000, ON, STORM_BOLT, ALICE, None, ADD, 1),
+        (1_100, ON, HOWL, ALICE, None, ADD, 2),  # another spell
+        (1_200, ON, STORM_BOLT, BOB, None, ADD, 3),  # another player
+        (1_700, ON, STORM_BOLT_AURA, ALICE, None, ADD, 4),  # 700 ms after the first
+        (1_701, ON, STORM_BOLT, ALICE, None, ADD, 5),  # more than that: a cast of its own
+        (1_800, ON, STORM_BOLT, 99, None, ADD, 6),  # nobody known
+    ]
+    body = scene(debuff(1_500, BOB, STORM_BOLT, by=ALICE), control_auras=aura_table(*table))
+    assert [c.cast for c in body.enemy_control] == [0, 1, 2, 0, 3, None]
+    assert [c.cast for c in body.control] == [0]  # the turned player the same cast caught
 
 
 def test_the_enemys_death_ends_it():

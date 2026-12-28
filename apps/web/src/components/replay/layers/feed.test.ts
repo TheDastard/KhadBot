@@ -46,8 +46,8 @@ describe("the utility feed", () => {
   });
 
   it("counts who one cast of crowd control caught, as the log has them", () => {
-    const hold = (start_ms: number, player_id: number) => ({ ability_id: 6, by: 1, player_id, start_ms });
-    const scene = { control: [hold(100, 2), hold(500, 3), hold(500, 3), hold(2000, 4)] };
+    const hold = (start_ms: number, player_id: number, cast = 0) => ({ ability_id: 6, by: 1, player_id, start_ms, cast });
+    const scene = { control: [hold(100, 2), hold(500, 3), hold(500, 3), hold(2000, 4, 1)] };
     expect(words(scene, 200)).toEqual(["P1: Spell 6, 1 caught"]);
     expect(words(scene, 2100)).toEqual(["P1: Spell 6, 1 caught", "P1: Spell 6, 2 caught"]);
   });
@@ -56,8 +56,8 @@ describe("the utility feed", () => {
     const s = source({
       placed: [placed("a", 100, 1, "unknown")],
       enemy_control: [
-        { ability_id: 6, by: 2, unit: to(9), start_ms: 0 },
-        { ability_id: 1, by: 2, unit: to(8), start_ms: 0 },
+        { ability_id: 6, by: 2, unit: to(9), start_ms: 0, cast: 0 },
+        { ability_id: 1, by: 2, unit: to(8), start_ms: 0, cast: 1 },
       ],
     });
     const boss = new Map(s.units).set("9", { kind: "npc", boss: true } as never);

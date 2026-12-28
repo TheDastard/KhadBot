@@ -339,6 +339,12 @@ def test_recorded_kicks_holds_and_replay_facts(real_dataset):
                     assert h.swapped_from != h.player_id and h.start_ms - until[boss] <= 2000
                     swaps += 1
                 until[boss] = h.end_ms
+            # A catch has a cast whenever who held them is known, and a cast's catches are one player's.
+            catches = [*body.control, *body.enemy_control]
+            assert all((c.cast is None) == (c.by is None) for c in catches)
+            assert len({(c.cast, c.by) for c in catches if c.cast is not None}) == len(
+                {c.cast for c in catches} - {None}
+            )
             day = pull_day(real_dataset.ctx.report_start_ms(code), pull.start_ms)
             assert body.mechanics == load_replay_view(pull.encounter_id, pull.difficulty, day=day)
             kicks += len(kicked)
