@@ -13,7 +13,7 @@ const add = walker("9:1", "npc", Array.from({ length: 30 }, () => [300, 300] as 
 const spot = (x: number, y = 0) => ({ x, y, uimap_id: 1 });
 const grip = (o: Partial<Grip> = {}): Grip => ({
   event_ref: "ev:1", t_ms: 1000, ability_id: 5, by: 1, target: { actor_id: 2, instance: null }, from_spot: spot(100),
-  to_spot: spot(200), distance_yd: 100, ...o,
+  to_spot: spot(200), distance_yd: 100, landed_ms: 1400, ...o,
 }); // prettier-ignore
 const draw = (row: Grip, ms: number, reducedMotion = false) =>
   frameAt(grips, source({ grips: [row] }, [player, priest, add]), ms, { reducedMotion });
@@ -22,6 +22,7 @@ const arrowTips = (calls: readonly string[]) => calls.filter((c) => c.startsWith
 describe("a gripped player", () => {
   it("gets an arrow that follows their marker until they land, then the yards", () => {
     const flying = draw(grip(), 1250);
+    expect(draw(grip(), 1399).texts).toEqual(["Gripped: S5, P1"]); // nothing of the landing before its time
     expect(flying.count("closePath")).toBe(1);
     expect(flying.texts).toEqual(["Gripped: S5, P1"]);
     expect(arrowTips(flying.calls)).toContain("152.5,0"); // ten short of where they are at 1250, not of the landing
@@ -36,7 +37,7 @@ describe("a gripped player", () => {
     expect(short.texts).toEqual(["Gripped: S5, P1, 4 yd"]);
   });
   it("with an open end gets no arrow, only words at the one who cast it", () => {
-    const open = draw(grip({ from_spot: null, to_spot: null, distance_yd: null }), 2000);
+    const open = draw(grip({ from_spot: null, to_spot: null, distance_yd: null, landed_ms: null }), 2000);
     expect(open.count("closePath") + open.count("arc(")).toBe(0);
     expect(open.labels).toMatchObject([{ what: "Grip: S5, P2", x: 200, y: 40 }]);
   });
@@ -46,7 +47,7 @@ describe("a gripped player", () => {
 });
 
 describe("a gripped add", () => {
-  const onAdd = grip({ target: { actor_id: 9, instance: 1 }, from_spot: null, to_spot: null, distance_yd: null });
+  const onAdd = grip({ target: { actor_id: 9, instance: 1 }, from_spot: null, to_spot: null, distance_yd: null, landed_ms: null });
 
   it("gets a line from whoever gripped it", () => {
     const d = draw(onAdd, 2000);
@@ -62,7 +63,7 @@ describe("a gripped add", () => {
 });
 
 describe("a spell that pulls others", () => {
-  const around = grip({ target: null, from_spot: null, to_spot: spot(10, 10), distance_yd: null });
+  const around = grip({ target: null, from_spot: null, to_spot: spot(10, 10), distance_yd: null, landed_ms: null });
 
   it("pulses where it pulls to, still when motion is off", () => {
     expect(draw(around, 1100).labels).toMatchObject([{ what: "Grip: S5, P1", x: 10, y: 10 }]);

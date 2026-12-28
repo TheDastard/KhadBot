@@ -184,9 +184,11 @@ def test_recorded_grips(real_dataset):
     rescue, *death_grips = parsed(real_dataset.client, code, fight).grips
     assert (names[rescue.ability_id], rescue.t_ms, rescue.distance_yd) == ("Rescue", 224_265, 29.6)
     assert rescue.from_spot is not None and rescue.to_spot is not None
+    assert rescue.landed_ms is not None and rescue.t_ms < rescue.landed_ms <= rescue.t_ms + 2_500
     assert (rescue.from_spot.x, rescue.from_spot.y, rescue.to_spot.x, rescue.to_spot.y) == (1624.4, 75.7, 1603.5, 96.6)
     assert [(names[g.ability_id], g.t_ms) for g in death_grips] == [("Death Grip", 383_402), ("Death Grip", 385_945)]
     assert all(g.from_spot is not None and g.to_spot is None for g in death_grips)  # an add's landing is never read
+    assert [g.landed_ms for g in death_grips] == [None, None]
 
 
 def test_every_recorded_dispel_of_a_player_is_in_the_scene(real_dataset):

@@ -11231,6 +11231,18 @@
             ],
             "description": "Where the moved unit stood at the cast. Null when not known, and for a spell that pulls others"
           },
+          "landed_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the moved player landed, ms from fight start: the time of their sample at `to_spot`, so nothing of the landing is known before it. Null when no landing was read, and for a spell that pulls others",
+            "title": "Landed Ms"
+          },
           "t_ms": {
             "description": "When it was cast, ms from fight start",
             "title": "T Ms",
@@ -11267,7 +11279,8 @@
           "target",
           "from_spot",
           "to_spot",
-          "distance_yd"
+          "distance_yd",
+          "landed_ms"
         ],
         "title": "SceneGrip",
         "type": "object"

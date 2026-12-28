@@ -6478,6 +6478,11 @@ export interface components {
             /** @description Where the moved unit stood at the cast. Null when not known, and for a spell that pulls others */
             from_spot: components["schemas"]["Spot"] | null;
             /**
+             * Landed Ms
+             * @description When the moved player landed, ms from fight start: the time of their sample at `to_spot`, so nothing of the landing is known before it. Null when no landing was read, and for a spell that pulls others
+             */
+            landed_ms: number | null;
+            /**
              * T Ms
              * @description When it was cast, ms from fight start
              */

@@ -2,11 +2,11 @@
 encounter/scene/grips.py
 
 Who moved whom: the casts of the replay list's ``grips`` (``config/registries/replay_utility.yaml``), with where the
-moved unit stood and where it landed when the stored positions show both.
+moved unit stood, and where and when it landed, when the stored positions show both.
 
 - No log row says where a unit was moved to. A landing is read from the moved player's own samples: a run of steps
   faster than anyone moves on foot, starting soon after the cast, and ending in a sample they are no longer flying from.
-  Without all of that both spots are null. The figures are in ``docs/encounter/replay-scene.md``.
+  Without all of that both spots and the landing's time are null. The figures are in ``docs/encounter/replay-scene.md``.
 - An NPC is placed only when it swings, casts or is hit, so a gripped add's landing is never read: only where it stood.
 - A grip that pulls others (Gorefiend's Grasp, Abomination Limb) gives the place they are pulled to and no one's track.
 """
@@ -28,7 +28,7 @@ from khadbot.encounter.config_files import ReplayGrip
 from khadbot.encounter.models import Ref, make_ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Spot, Unit
 
-GRIPS_VERSION = 2  # part of the scene's ETag: raise it when the same rows give another answer
+GRIPS_VERSION = 3  # part of the scene's ETag: raise it when the same rows give another answer
 
 FRESH_MS = 1000  # an older sample doesn't say where a unit is at a cast
 FLIGHT_YD_S = 20.0  # faster than this is no one's running speed
@@ -60,6 +60,10 @@ class SceneGrip(BaseModel):
         "known: a landing is given only when the positions show the flight, and never for an NPC"
     )
     distance_yd: float | None = Field(description="Yards from `from_spot` to `to_spot`; null without both")
+    landed_ms: int | None = Field(
+        description="When the moved player landed, ms from fight start: the time of their sample at `to_spot`, so "
+        "nothing of the landing is known before it. Null when no landing was read, and for a spell that pulls others"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -175,6 +179,7 @@ def _grip(src: SceneSource, grip: ReplayGrip, c: _Cast, by: int, tracks: dict[_K
     target: Unit | None = None
     start: _Sample | None = None
     end: _Sample | None = None
+    landed: int | None = None
     if grip.moves in ("ally", "unit") and player is not None:
         target = Unit(actor_id=player, instance=None)
         track = tracks.get((player, 1), [])
@@ -182,6 +187,8 @@ def _grip(src: SceneSource, grip: ReplayGrip, c: _Cast, by: int, tracks: dict[_K
         end = _landing(track, c.t, start) if start is not None else None
         if end is None:
             start = None  # half a move says nothing
+        else:
+            landed = end.t
     elif grip.moves == "unit" and npc is not None and src.actors[npc].kind != "boss":
         target = src.unit(npc, c.target_instance)
         start = _at(tracks.get((npc, first_instance(c.target_instance)), []), c.t)
@@ -203,6 +210,7 @@ def _grip(src: SceneSource, grip: ReplayGrip, c: _Cast, by: int, tracks: dict[_K
         from_spot=_spot(start) if start is not None else None,
         to_spot=_spot(end) if end is not None else None,
         distance_yd=round(_yards(start, end), 1) if start is not None and end is not None else None,
+        landed_ms=landed,
     )
 
 

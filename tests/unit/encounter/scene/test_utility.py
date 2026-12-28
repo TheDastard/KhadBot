@@ -209,6 +209,14 @@ def test_a_moved_player_has_where_they_stood_and_landed(spell):
     # World yards: the map's x axis is the world's -y, so 30 yd along it is y = -30.
     assert (g.from_spot.x, g.from_spot.y, g.from_spot.uimap_id) == (0.0, -30.0, 7)
     assert (g.to_spot.y, g.distance_yd) == (-2.0, 28.0)
+    assert g.landed_ms == 10_800  # the sample the flight ends at, not the one after it that confirms it
+
+
+def test_a_landing_has_the_time_of_the_sample_it_is_read_from():
+    # Samples 20 ms apart: one is kept per 100 ms, and the landing is timed by the one kept.
+    samples = ((9_900, 30), (10_180, 30), (10_280, 24), (10_380, 18), (10_400, 17), (10_480, 12), (10_780, 12))
+    [g] = grips(cast(10_000, LEAP, PRIEST, MAGE), positions=track(MAGE, *samples))
+    assert (g.landed_ms, g.distance_yd) == (10_480, 18.0)
 
 
 @pytest.mark.parametrize(
@@ -226,7 +234,7 @@ def test_a_moved_player_has_where_they_stood_and_landed(spell):
 )
 def test_a_landing_the_samples_dont_show_leaves_both_spots_null(samples, why):
     [g] = grips(cast(10_000, LEAP, PRIEST, MAGE), positions=track(MAGE, *samples))
-    assert (g.from_spot, g.to_spot, g.distance_yd) == (None, None, None), why
+    assert (g.from_spot, g.to_spot, g.distance_yd, g.landed_ms) == (None, None, None, None), why
     assert g.target is not None, why
 
 
@@ -241,6 +249,7 @@ def test_death_grip_on_an_add_has_its_place_and_no_landing():
     [g] = grips(cast(10_000, GRIP, DK, ADD), positions=positions)
     assert g.target is not None and (g.target.actor_id, g.target.instance) == (ADD, 1)
     assert g.from_spot is not None and (g.from_spot.y, g.to_spot, g.distance_yd) == (-12.0, None, None)
+    assert g.landed_ms is None
 
 
 def test_death_grip_on_an_add_the_log_never_placed():
@@ -268,6 +277,7 @@ def test_grips_that_pull_others_give_where_to():
     rows = (cast(10_000, GRASP, DK, DK), cast(10_100, GRASP, DK, MAGE), cast(10_200, LIMB, DK))
     own, on_ally, limb = grips(*rows, positions=positions)
     assert [g.from_spot for g in (own, on_ally, limb)] == [None, None, None]
+    assert [g.landed_ms for g in (own, on_ally, limb)] == [None, None, None]  # a place to pull to, and no one's track
     assert own.target is None and own.to_spot is not None and own.to_spot.y == -5.0
     assert on_ally.target is not None and on_ally.target.actor_id == MAGE
     assert on_ally.to_spot is not None and on_ally.to_spot.y == -9.0  # pulled to the unit it names

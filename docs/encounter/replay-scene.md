@@ -90,11 +90,14 @@ last of each 100 ms:
 - the flight's first fast step starts within 800 ms of the cast, and later ones join it up to 300 ms apart;
 - it has landed within 2.5 s, and a next sample within 800 ms of the landing is not another fast step.
 
-Without all three, and a fresh sample at the cast, both spots and `distance_yd` are null. Over 480 stored pulls this
-reads 78 of 84 Leaps of Faith, 75 of 87 Rescues and 31 of 90 Death Grips on players. A Leap lands a median 1.3 yd from
-where its priest stands. Run on moments with no grip, the same rule finds a "landing" in 2% of them (dashes, blinks and
-the like), so a failed grip can rarely show one. An add is placed only when it swings, casts or is hit, so only 50 of
-1,034 Death Grips on adds have its place.
+`landed_ms` is the time of the sample the flight ends at, the one `to_spot` is, and the replay draws nothing of the
+landing before it. The 185 landings of 494 stored pulls come 49 to 2,457 ms after their casts.
+
+Without all three, and a fresh sample at the cast, both spots, `distance_yd` and `landed_ms` are null. Over 480 stored
+pulls this reads 78 of 84 Leaps of Faith, 75 of 87 Rescues and 31 of 90 Death Grips on players. A Leap lands a median
+1.3 yd from where its priest stands. Run on moments with no grip, the same rule finds a "landing" in 2% of them (dashes,
+blinks and the like), so a failed grip can rarely show one. An add is placed only when it swings, casts or is hit, so
+only 50 of 1,034 Death Grips on adds have its place.
 
 ## Dispels
 

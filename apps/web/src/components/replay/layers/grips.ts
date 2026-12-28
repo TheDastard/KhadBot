@@ -1,16 +1,16 @@
 // apps/web/src/components/replay/layers/grips.ts
 //
 // Grips (docs/encounter/replay-scene.md, "Grips"). A gripped player gets an arrow from where they stood to where they
-// landed, followed by their own marker while in the air; under `SHORT_YD` yards only words. A gripped add gets a line
-// to whoever gripped it, and a spell that pulls others a pulse where it pulls to. With an end the log doesn't settle
-// there is no arrow, only words at the one who cast it.
+// landed, followed by their own marker until the scene's landing time; under `SHORT_YD` yards only words. A gripped
+// add gets a line to whoever gripped it, and a spell that pulls others a pulse where it pulls to. With an end the log
+// doesn't settle there is no arrow, only words at the one who cast it.
 
 import { LABEL_PRIORITY } from "../labels";
 import { NPC_FRESH_MS, type Unit } from "../tracks";
 import { acted, received } from "../wording";
 
 import { refKey } from "./frame";
-import { defineLayer, type LayerFrame, type LayerSource, type SceneData, type Spot, type UnitRef } from "./layer";
+import { defineLayer, type LayerFrame, type LayerSource, type SceneData, type UnitRef } from "./layer";
 import { line, ring } from "./paint";
 
 type Grip = SceneData["grips"][number];
@@ -19,33 +19,15 @@ export const GRIP_MS = 3500;
 const FADE_FROM_MS = 2200;
 /** A shorter pull is told in words. */
 const SHORT_YD = 5;
-/** By when a flight has landed, when the player's samples don't show the moment. */
-const FLIGHT_MS = 2500;
-/** A track sample this close to the landing spot is the landing: the track is coarser than the samples it came from. */
-const LANDED_YD = 2;
 
 type Kind = "player" | "add" | "around" | "words";
 
 interface Pull {
   grip: Grip;
   kind: Kind;
-  /** From when the landing is drawn. */
-  landedMs: number;
   spell: string;
   by: string;
   target: string | null;
-}
-
-/** When the player was first where the log says they landed: nothing about the landing is drawn before. */
-function landed(grip: Grip, unit: Unit | undefined, to: Spot | null): number {
-  const late = grip.t_ms + FLIGHT_MS;
-  const track = unit?.track;
-  if (!track || !to) return late;
-  for (let i = 0; i < track.t_ms.length && track.t_ms[i]! <= late; i++) {
-    const near = Math.hypot(track.x[i]! - to.x, track.y[i]! - to.y) < LANDED_YD;
-    if (track.t_ms[i]! >= grip.t_ms && track.uimap_id[i] === to.uimap_id && near) return track.t_ms[i]!;
-  }
-  return late;
 }
 
 /**
@@ -65,7 +47,6 @@ function pullsOf({ scene, units, names }: LayerSource): Pull[] | null {
     return {
       grip,
       kind: kindOf(grip, unit),
-      landedMs: landed(grip, unit, grip.to_spot),
       spell: names.spell(grip.ability_id),
       by: names.unit(grip.by),
       target: grip.target ? names.unit(grip.target) : null,
@@ -102,11 +83,11 @@ function arrow(ctx: CanvasRenderingContext2D, from: Point, to: Point, colour: st
 }
 
 /** Where the moved player stood, the way they went, and where they are now or landed, with the yards once down. */
-function drawPlayer({ grip, landedMs, spell, by }: Pull, f: LayerFrame, alpha: number) {
+function drawPlayer({ grip, spell, by }: Pull, f: LayerFrame, alpha: number) {
   const { ctx } = f;
   const yd = grip.distance_yd;
   const target = grip.target!;
-  const down = f.ms >= landedMs;
+  const down = grip.landed_ms !== null && f.ms >= grip.landed_ms;
   const landing = down ? f.spot(grip.to_spot) : null;
   const now = landing ?? pointOf(f, target);
   if (yd !== null && yd >= SHORT_YD) {
