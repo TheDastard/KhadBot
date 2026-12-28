@@ -334,12 +334,6 @@ def wait_tree(proc: subprocess.Popen[str]) -> None:
         proc.kill()
 
 
-def stop_tree(proc: subprocess.Popen[str]) -> None:
-    """Stop ``proc`` and everything it started, and wait for it."""
-    signal_tree(proc)
-    wait_tree(proc)
-
-
 def ignore_stop_requests() -> None:
     """Ignore Ctrl-C and terminate requests from now on: the loop is already stopping its children."""
     import signal

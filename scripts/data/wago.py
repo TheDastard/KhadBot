@@ -17,7 +17,6 @@ from pathlib import Path
 import httpx
 
 WAGO = "https://wago.tools"
-PRODUCTS = ("wow", "wowxptr")  # live, then the PTR
 
 Row = dict[str, str]
 
@@ -68,4 +67,4 @@ def load(raw: Path, table: str) -> list[Row]:
     return list(rows(raw, table))
 
 
-__all__ = ["PRODUCTS", "WAGO", "Row", "builds", "client", "download", "load", "rows"]
+__all__ = ["WAGO", "Row", "builds", "client", "download", "load", "rows"]

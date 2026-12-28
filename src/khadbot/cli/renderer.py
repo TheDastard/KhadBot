@@ -65,15 +65,10 @@ def render_response(response: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Error / warning helpers
+# Error helpers
 # ---------------------------------------------------------------------------
 
 
 def render_error(message: str, title: str = "Error") -> None:
     console.print(Panel(message, title=f"[ui.error]{title}[/ui.error]", border_style="red"))
-    console.print()
-
-
-def render_warning(message: str) -> None:
-    console.print(f"[ui.warning]⚠  {message}[/ui.warning]")
     console.print()

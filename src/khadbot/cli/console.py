@@ -23,7 +23,6 @@ WOW_THEME = Theme(
         "ui.muted": "dim white",
         "ui.prompt": "bold bright_yellow",
         "ui.success": "bold green",
-        "ui.warning": "bold yellow",
         "ui.error": "bold red",
         # Agent / tool states
         "tool.pending": "dim white",

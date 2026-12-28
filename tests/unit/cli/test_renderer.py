@@ -4,7 +4,7 @@ tests/unit/cli/test_renderer.py
 Unit tests for cli/renderer.py.
 
 What we test:
-  - render_error() / render_warning(): console.print called with content
+  - render_error(): console.print called with content
   - render_response(): the markdown is printed in one titled panel
 
 What we don't test:
@@ -19,7 +19,7 @@ from unittest.mock import patch
 
 from rich.panel import Panel
 
-from khadbot.cli.renderer import render_error, render_response, render_warning
+from khadbot.cli.renderer import render_error, render_response
 
 # ===========================================================================
 # render_response
@@ -37,15 +37,15 @@ class TestRenderResponse:
 
 
 # ===========================================================================
-# render_error / render_warning
+# render_error
 # ===========================================================================
 
 
-class TestRenderErrorAndWarning:
+class TestRenderError:
     """
-    These functions are thin console.print wrappers, but they're worth
-    smoke-testing: they appear in the REPL error handler path and a bad
-    import or argument error would silently swallow exceptions at runtime.
+    A thin console.print wrapper, but worth smoke-testing: it appears in the REPL
+    error handler path and a bad import or argument error would silently swallow
+    exceptions at runtime.
     """
 
     def test_render_error_calls_print(self) -> None:
@@ -58,14 +58,3 @@ class TestRenderErrorAndWarning:
             render_error("Timeout", title="SimC Error")
         panel = mock_console.print.call_args_list[0][0][0]
         assert "SimC Error" in panel.title
-
-    def test_render_warning_calls_print(self) -> None:
-        with patch("khadbot.cli.renderer.console") as mock_console:
-            render_warning("Rate limit approaching")
-        assert mock_console.print.called
-
-    def test_render_warning_includes_message(self) -> None:
-        with patch("khadbot.cli.renderer.console") as mock_console:
-            render_warning("Rate limit approaching")
-        printed = str(mock_console.print.call_args_list)
-        assert "Rate limit approaching" in printed

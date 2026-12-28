@@ -1854,11 +1854,6 @@ def _check_repeat(phases: list[Phase], difficulty: Difficulty) -> None:
             )
 
 
-def repeat_block(enc: EncounterFile) -> list[Phase]:
-    """The phases with ``repeat: true`` (one difficulty's view), in order; empty when none repeat."""
-    return [p for p in enc.phases if p.repeat]
-
-
 def _unique(label: str, ids: list[str], difficulty: Difficulty) -> None:
     dupes = sorted({i for i in ids if ids.count(i) > 1})
     if dupes:

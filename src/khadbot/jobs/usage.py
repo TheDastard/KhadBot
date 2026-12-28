@@ -33,7 +33,6 @@ if TYPE_CHECKING:
     from psycopg_pool import ConnectionPool
 
 GroupBy = Literal["user", "guild", "kind"]
-GROUPINGS: tuple[GroupBy, ...] = ("user", "guild", "kind")
 NO_KEY = "(none)"
 
 # ---------------------------------------------------------------------------
@@ -347,7 +346,6 @@ def format_usage_report(totals: list[UsageTotal], by: GroupBy, since: datetime) 
 
 
 __all__ = [
-    "GROUPINGS",
     "LlmUsage",
     "PostgresUsageLedger",
     "UsageEntry",

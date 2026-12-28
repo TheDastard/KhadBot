@@ -40,8 +40,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-NOTIFY_CHANNEL = "job_events"
-
 # ---------------------------------------------------------------------------
 # Models
 # ---------------------------------------------------------------------------
@@ -814,7 +812,6 @@ async def _pg_listen(conninfo: str, kwargs: dict[str, Any]) -> AsyncIterator[Asy
 
 __all__ = [
     "ACTIVE_STATES",
-    "NOTIFY_CHANNEL",
     "JobBackend",
     "JobKind",
     "JobProgress",
