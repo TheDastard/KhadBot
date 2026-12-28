@@ -6,6 +6,7 @@
 //   missing (Wowhead's script then never loads, and ability names show their fallbacks). `blockedHosts` lists them.
 // - signs in: `test.use({ user: "alice" })` loads that test user's session (made by global-setup.ts); the default
 //   is signed out.
+// - drops the page's route handlers when a test ends, so an answer still on its way can't fail the run.
 // - `setTheme(page, "dark")` picks a theme choice before the page loads.
 //
 //   import { expect, test } from "./support/fixtures";
@@ -42,6 +43,9 @@ export const test = base.extend<Fixtures>({
   page: async ({ page, blockedHosts: _ }, use) => {
     // Depending on blockedHosts installs the offline guard for every test, even one that doesn't ask for the list.
     await use(page);
+    // A test can end while a route handler of its own still waits for the API. That handler's error belongs to no test
+    // and would fail the whole run.
+    if (!page.isClosed()) await page.unrouteAll({ behavior: "ignoreErrors" });
   },
 });
 
