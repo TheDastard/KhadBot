@@ -32,7 +32,7 @@ vi.mock("./queries", () => ({
 }));
 
 const value = {
-  code: "A", fight: 1, full: false, names: buildNames(undefined, undefined), digest: { duration_ms: 100_000, deaths: [], outcome: "wipe" },
+  code: "A", fight: 1, full: false, names: buildNames(undefined, undefined), overview: { duration_ms: 100_000, deaths: [], outcome: "wipe" },
   group: { pulls: [{ fight: 1, label: "P1", outcome: "wipe", boss_pct: 50, cause: null }, { fight: 2, label: "P2", outcome: "kill", boss_pct: 0, cause: null }] },
 } as unknown as PullValue;
 const show = (page: React.ReactNode, over: Partial<PullValue> = {}) =>

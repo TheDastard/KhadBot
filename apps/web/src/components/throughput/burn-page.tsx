@@ -162,10 +162,10 @@ function Elsewhere({ w, own }: { w: BurnAnswer; own: readonly BurnAnswer[] }) {
 // ---------------------------------------------------------------------------
 
 function Found({ data, w }: { data: BurnWindowsData; w: BurnAnswer }) {
-  const { code, fight, digest } = usePull();
+  const { code, fight, overview } = usePull();
   const span = useMemo(
-    () => ({ startMs: Math.max(0, w.start_ms - AROUND_MS), endMs: Math.min(digest.duration_ms, w.end_ms + AROUND_MS) }),
-    [w, digest.duration_ms],
+    () => ({ startMs: Math.max(0, w.start_ms - AROUND_MS), endMs: Math.min(overview.duration_ms, w.end_ms + AROUND_MS) }),
+    [w, overview.duration_ms],
   );
   const at = data.windows.indexOf(w);
   const [before, after] = [data.windows[at - 1], data.windows[at + 1]];

@@ -40,7 +40,7 @@ import { UnverifiedTag } from "@/components/pull/unverified-tag";
 import { Button } from "@/components/ui/button";
 import { spellIdOf, type Names } from "@/components/pull/names";
 import { deathNumber } from "@/components/pull/logic";
-import { useLazyDigest, useReportAbilities, type EvidenceData } from "@/components/pull/queries";
+import { useLazyOverview, useReportAbilities, type EvidenceData } from "@/components/pull/queries";
 import { MechanicChip } from "@/components/pull/ref-chip";
 import { useFocusActions, useFocusCluster, useFocusFailure } from "@/lib/focus";
 import { usePullTimeline } from "@/lib/queries";
@@ -249,8 +249,8 @@ const SUB_HEAD = "flex justify-between gap-2 text-xs text-mut";
 export function MechanicView({ record: m, evidenceRef, code, fight, names }: ViewProps<"mech">) {
   const facts = names.mechanicFacts(m.mechanic_id);
   const description = m.description ?? facts.description;
-  const digest = useLazyDigest(code, fight, true, true);
-  const deaths = (digest.data?.deaths ?? []).filter((d) => d.mechanic_ids.includes(m.mechanic_id));
+  const overview = useLazyOverview(code, fight, true);
+  const deaths = (overview.data?.deaths ?? []).filter((d) => d.mechanic_ids.includes(m.mechanic_id));
   const focusedN = useFocusCluster();
   const focused = focusedN === null ? undefined : m.cluster_rows.find((c) => c.cluster === focusedN);
   const focusedFN = useFocusFailure();
@@ -525,12 +525,7 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names }: Vie
 export function CooldownView({ record: c, evidenceRef, code, fight, names }: ViewProps<"cd">) {
   const parsed = parseRef(evidenceRef);
   const thisUse = parsed?.kind === "cd" ? parsed.n : null;
-  const digest = useLazyDigest(code, fight, true, true);
-  const all = [
-    ...(digest.data?.defensive_cooldowns ?? []),
-    ...(digest.data?.offensive_cooldowns ?? []),
-    ...(digest.data?.utility_cooldowns ?? []),
-  ].filter((u) => u.spell_id === c.spell_id && u.ref !== evidenceRef);
+  const all = (usePullTimeline(code, fight).data?.cooldowns ?? []).filter((u) => u.spell_id === c.spell_id && u.ref !== evidenceRef);
   const verified = names.spellVerified(c.spell_id);
   return (
     <PanelLayout
@@ -713,8 +708,8 @@ function PersonalsReady({
 // ---------------------------------------------------------------------------
 
 export function WindowView({ record: w, evidenceRef, code, fight, names }: ViewProps<"win">) {
-  const digest = useLazyDigest(code, fight, true, true);
-  const others = (digest.data?.coverage_windows ?? []).filter((o) => o.window_id === w.window_id && o.ref !== evidenceRef);
+  const overview = useLazyOverview(code, fight, true);
+  const others = (overview.data?.windows ?? []).filter((o) => o.window_id === w.window_id && o.ref !== evidenceRef);
   return (
     <PanelLayout kind="win" evidenceRef={evidenceRef} title={`${names.window(w.window_id)} · ${w.occurrence}`}>
       <span className="self-start">

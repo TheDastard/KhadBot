@@ -1,8 +1,8 @@
 // apps/web/src/components/summary/queries.ts
 //
 // What the Summary alone reads: the pull's story, its health per second, and its boss's mechanics over the night. The
-// story is asked for beside the digest (`usePullStoryEarly`, in the route's shell), so the page's first sentence
-// doesn't wait for the digest to draw a page first.
+// story is asked for beside the overview (`usePullStoryEarly`, in the route's shell), so the page's first sentence
+// doesn't wait for the overview to draw a page first.
 
 "use client";
 
@@ -43,7 +43,7 @@ export function usePullStory(code: string, fight: number) {
   return useQuery(pullStoryQuery(code, fight));
 }
 
-/** Starts the story while the digest is still on its way, when the Summary is the page being opened. */
+/** Starts the story while the overview is still on its way, when the Summary is the page being opened. */
 export function usePullStoryEarly(code: string, fight: number, wanted: boolean): void {
   const { staleTime: _never, ...story } = pullStoryQuery(code, fight);
   useQuery({ ...story, enabled: wanted, notifyOnChangeProps: [] });

@@ -1,7 +1,7 @@
 // apps/web/e2e/tabs.spec.ts
 //
 // Moving around a pull's pages, on SYNTH01 (the dev loop with WCL replay; fight 1 is a 60 s wipe, fight 2 an 80 s kill):
-//   - a tab change asks for neither the digest nor the timeline again, however long the page has been open, and keeps
+//   - a tab change asks for neither the overview nor the timeline again, however long the page has been open, and keeps
 //     the playhead, the followed player and an open inspector; leaving Replay stops playback;
 //   - links to a pull made before it had tabs open their record over Summary;
 //   - the rail keeps the tab, the moment and the followed player, and says so when the new pull lacks the subject;
@@ -58,11 +58,11 @@ async function openTab(page: Page, tab: Tab) {
   await expect(page.getByTestId(TABS[tab].shows)).toBeVisible();
 }
 
-test("a tab change never asks for the digest or the timeline again, minutes later either", async ({ page }) => {
+test("a tab change never asks for the overview or the timeline again, minutes later either", async ({ page }) => {
   const asked: string[] = [];
   page.on("request", (r) => {
-    const read = /\/pulls\/1\/(digest|timeline)(\?|$)/.exec(r.url());
-    if (read) asked.push(read[1]!);
+    const read = /\/v1\/reports\/[^/]+\/pulls\/1(\/timeline)?$/.exec(r.url());
+    if (read) asked.push(read[1] ? "timeline" : "overview");
   });
   // A review ending does ask again (lib/queries.test.tsx), and the review spec runs some on this pull beside this test.
   await page.route(/\/pulls\/1\/review$/, (route) => route.abort());
@@ -70,11 +70,11 @@ test("a tab change never asks for the digest or the timeline again, minutes late
   await page.goto(PULL);
   await expect(page.getByTestId("section-findings")).toBeVisible();
   for (const tab of [...ORDER, "summary" as const]) await openTab(page, tab);
-  expect(asked.sort()).toEqual(["digest", "timeline"]);
+  expect(asked.sort()).toEqual(["overview", "timeline"]);
   // Past the default stale time, and past the time a query nothing reads is kept.
   await page.clock.fastForward("06:00");
   for (const tab of [...ORDER, "summary" as const]) await openTab(page, tab);
-  expect(asked).toEqual(["digest", "timeline"]);
+  expect(asked).toEqual(["overview", "timeline"]);
 });
 
 test("the playhead, the followed player and an open inspector stay across tabs", async ({ page }) => {

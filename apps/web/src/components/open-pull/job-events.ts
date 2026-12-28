@@ -84,7 +84,7 @@ export function pullOfJob(job: Job | null, fight: number): JobPull | null {
   return job?.pulls.find((p) => p.fight === fight) ?? null;
 }
 
-/** True when the pull's last step is done: its digest is written and the pull page can open. */
+/** True when the pull's last step is done: it is loaded and the pull page can open. */
 export function isOpened(job: Job | null, fight: number): boolean {
   if (!job) return false;
   const pull = pullOfJob(job, fight);

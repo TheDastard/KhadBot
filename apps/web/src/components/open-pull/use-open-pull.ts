@@ -3,7 +3,7 @@
 // Opens one pull and follows its job: `POST /v1/reports` for the pull (after the page renders, never from a link),
 // then `GET /v1/jobs/{id}/events` through the API client. A pull that is already loading answers with that job, so a
 // reload, or a second visitor, picks it up. When the pull's last step is done the pull's queries are invalidated,
-// which makes the route shell's digest query succeed and swap the pull page in (no reload, `?ref=` untouched).
+// which makes the route shell's overview query succeed and swap the pull page in (no reload, `?ref=` untouched).
 
 "use client";
 

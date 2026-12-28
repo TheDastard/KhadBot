@@ -54,12 +54,12 @@ function healthPath(avg: HealthData["avg_pct"], from: number, to: number, x: (ms
 }
 
 export function CollapseChart({ health, steps }: { health: HealthData; steps: readonly StoryStep[] }) {
-  const { digest } = usePull();
+  const { overview } = usePull();
   const box = useRef<HTMLDivElement>(null);
   const width = useElementWidth(box);
   const [read, setRead] = useState<number | null>(null);
-  const kill = digest.outcome === "kill";
-  const span = chartSpan(steps, digest.duration_ms, kill);
+  const kill = overview.outcome === "kill";
+  const span = chartSpan(steps, overview.duration_ms, kill);
   const from = Math.floor(span.startMs / 1000);
   const to = Math.min(health.avg_pct.length - 1, Math.max(from, Math.ceil(span.endMs / 1000) - 1));
   const alive = health.alive.slice(from, to + 1);
@@ -75,7 +75,7 @@ export function CollapseChart({ health, steps }: { health: HealthData; steps: re
   const bottom = showAlive ? aliveTop + ALIVE : MARKS + HEALTH;
   const height = bottom + AXIS;
 
-  const decided = !kill && digest.cutoff_ms !== null && digest.cutoff_ms < span.endMs ? Math.max(span.startMs, digest.cutoff_ms) : null;
+  const decided = !kill && overview.cutoff_ms !== null && overview.cutoff_ms < span.endMs ? Math.max(span.startMs, overview.cutoff_ms) : null;
   // Its label stands to the right of the shade's edge if there's room, else to the left, clear of "Players alive".
   const decidedAfter = decided !== null && right - x(decided) > 118;
   const decidedLow = decided !== null && showAlive && !decidedAfter && x(decided) < LEFT + 200;
@@ -147,7 +147,7 @@ export function CollapseChart({ health, steps }: { health: HealthData; steps: re
                   strokeWidth={4}
                   paintOrder="stroke"
                 >
-                  Wipe decided {formatClock(digest.cutoff_ms!)}
+                  Wipe decided {formatClock(overview.cutoff_ms!)}
                 </text>
               </>
             ) : null}

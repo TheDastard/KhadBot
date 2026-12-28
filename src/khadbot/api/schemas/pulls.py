@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, RootModel
 
+from khadbot.api.schemas.common import Coverage, Outcome
 from khadbot.encounter.analysis.cause_limits import DEFAULT_LIMITS
 from khadbot.encounter.config_files import CooldownTarget, UtilityRole
 from khadbot.encounter.evidence import EventRecord, MechanicRecord, PullRecord
@@ -24,6 +25,7 @@ from khadbot.encounter.models import (
     ReadyCooldown,
     SpentCooldown,
     Stakes,
+    UnregisteredAbility,
     UsedCooldown,
     WindowCoverage,
 )
@@ -295,8 +297,41 @@ class TauntMarker(BaseModel):
     ref: str
 
 
+class PullDeathBrief(BaseModel):
+    """One player death, without its hits and defensives (``GET .../deaths`` and the death's ref have those)."""
+
+    ref: str
+    name: str
+    t_ms: int
+    phase_id: str | None
+    after_cutoff: bool
+    mechanic_ids: list[str] = Field(description="Mechanics that hit the player in the window before the death")
+
+
+class PullOverview(BaseModel):
+    """What every page of a pull shows around its own content. No list is capped."""
+
+    pull_key: str
+    encounter_name: str
+    outcome: Outcome
+    duration_ms: int
+    phase_reached: str | None = Field(
+        description="The encounter file's ID of the last phase reached; WCL's name for it without a file"
+    )
+    boss_pct: float | None = Field(description="WCL's fightPercentage: how much of the whole fight was left")
+    boss_hp_pct: float | None = Field(description="WCL's bossPercentage: the main boss's own health")
+    cutoff_ms: int | None = Field(description="When the pull was decided, half the raid dead; null when it never was")
+    deaths: list[PullDeathBrief] = Field(description="Every player death, in time order")
+    windows: list[WindowCoverage] = Field(description="Every damage window's occurrences and what covered them")
+    unregistered: list[UnregisteredAbility] = Field(
+        description="Every ability that damaged players and that the encounter file does not name, by damage"
+    )
+    coverage: Coverage = Field(description="How much of the damage taken the encounter file names")
+    anomalies: list[str] = Field(description="What is missing or unsure in the pull's data, as `kind` or `kind:detail`")
+
+
 class PullTimeline(BaseModel):
-    """Digest-level markers for one pull, built from the same uncapped records the digest uses."""
+    """Markers for one pull, built from its uncapped records."""
 
     pull_key: str
     duration_ms: int
@@ -314,7 +349,7 @@ class PullTimeline(BaseModel):
     dispels: list[DispelMarker] = Field(description="Dispels of auras on friendly actors, in time order")
     tank_holds: list[TankHoldMarker] = Field(
         description="Who held each boss that swung at a player, in time order per boss; empty without Threat data. Their "
-        "swings add up to the digest's aggro summary"
+        "swings add up to its total for each player"
     )
     taunts: list[TauntMarker] = Field(description="Taunts that landed on those bosses, in time order")
     damage_taken_per_s: list[int] = Field(

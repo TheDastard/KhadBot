@@ -37,7 +37,6 @@ vi.mock("@/components/pull/queries", async (original) => ({
   ...(await original<typeof import("@/components/pull/queries")>()),
   useEncounterNames: () => ({ data: { mechanic_info: { waves: { fix: { text: "Step out of the waves.", authored: true } } } } }),
 }));
-vi.mock("@/components/summary/deaths", () => ({ usePullDeaths: () => [] }));
 vi.mock("@/components/timeline/slice", () => ({
   TimelineSlice: ({ lanes }: { lanes: { only?: string } }) => <div data-testid="slice" data-only={lanes.only} />,
 }));
@@ -55,7 +54,7 @@ const pull = {
   fight: 2,
   full: false,
   group: { encounter_id: 1, difficulty: 5 },
-  digest: { outcome: "wipe", cutoff_ms: 90_000 },
+  overview: { outcome: "wipe", cutoff_ms: 90_000, deaths: [] },
   names: buildNames({ mechanics: { waves: "Waves" }, mechanic_verified: {}, mechanic_info: {} } as unknown as EncounterNamesData, undefined),
 } as unknown as PullValue;
 

@@ -18,7 +18,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatClock } from "@/lib/format";
-import { usePullTimeline, type PullDigestData } from "@/lib/queries";
+import { usePullTimeline, type PullOverviewData } from "@/lib/queries";
 
 import { isReset } from "./cause";
 import { CoverageBadge } from "./coverage-badge";
@@ -35,23 +35,23 @@ export const FIGHT_PCT_HELP =
 export function PullHeader({
   code,
   fight,
-  digest,
+  overview,
   context,
 }: {
   code: string;
   fight: number;
-  digest: PullDigestData;
+  overview: PullOverviewData;
   context: PullContext;
 }) {
   const { group, summary, names } = context;
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const kill = digest.outcome === "kill";
-  const name = group?.encounter_name ?? digest.encounter_name;
+  const kill = overview.outcome === "kill";
+  const name = group?.encounter_name ?? overview.encounter_name;
   const where = [group ? difficultyLabel(group) : "", summary?.label ?? ""].filter(Boolean).join(" · ");
   const { portraitSrc } = useBossArt(group?.encounter_id);
-  const { total, before } = deathCounts(digest, summary);
+  const { total, before } = deathCounts(overview, summary);
   const phases = usePullTimeline(code, fight).data?.phases.length ?? 0;
-  const phase = phases > 1 ? names.phaseShort(digest.phase_reached) : null;
+  const phase = phases > 1 ? names.phaseShort(overview.phase_reached) : null;
 
   return (
     <div className="@container px-4 md:px-7">
@@ -66,11 +66,11 @@ export function PullHeader({
         ) : (
           <StatusBadge status={kill ? "kill" : "wipe"} />
         )}
-        {digest.boss_pct !== null && !kill ? (
+        {overview.boss_pct !== null && !kill ? (
           <Tooltip>
             <TooltipTrigger asChild>
               <span tabIndex={0} data-testid="fight-pct" className="cursor-help text-sm font-semibold whitespace-nowrap">
-                <FightPct pct={digest.boss_pct} kill={kill} /> <span className="font-normal text-mut">left</span>
+                <FightPct pct={overview.boss_pct} kill={kill} /> <span className="font-normal text-mut">left</span>
               </span>
             </TooltipTrigger>
             <TooltipContent>{FIGHT_PCT_HELP}</TooltipContent>
@@ -78,10 +78,10 @@ export function PullHeader({
         ) : null}
         <span className="text-sm font-semibold">
           <span className="sr-only">Length </span>
-          {formatClock(digest.duration_ms)}
+          {formatClock(overview.duration_ms)}
         </span>
         {phase ? (
-          <span className="text-sm whitespace-nowrap" title={names.phase(digest.phase_reached) ?? undefined}>
+          <span className="text-sm whitespace-nowrap" title={names.phase(overview.phase_reached) ?? undefined}>
             <span className="sr-only">Phase reached </span>
             {phase}
           </span>
@@ -89,17 +89,17 @@ export function PullHeader({
         <span className="text-sm whitespace-nowrap text-mut" data-testid="deaths-line">
           {deathsLine(total, before)}
         </span>
-        {digest.coverage !== "full" ? (
+        {overview.coverage !== "full" ? (
           <CoverageBadge
             code={code}
             fight={fight}
-            coverage={digest.coverage}
-            digest={digest}
-            label={digest.coverage === "none" ? "No encounter file" : "Coverage: partial"}
+            coverage={overview.coverage}
+            overview={overview}
+            label={overview.coverage === "none" ? "No encounter file" : "Coverage: partial"}
             focusable
           />
         ) : null}
-        {incompleteData(digest.anomalies) ? (
+        {incompleteData(overview.anomalies) ? (
           <button type="button" className="cursor-pointer" onClick={() => setDetailsOpen(true)}>
             <StatusBadge status="stopped">Data incomplete</StatusBadge>
             <span className="sr-only">, open pull details</span>
@@ -113,7 +113,7 @@ export function PullHeader({
           <ReviewButton code={code} fight={fight} />
           <PullDetails
             fight={fight}
-            digest={digest}
+            overview={overview}
             names={names}
             total={total}
             before={before}

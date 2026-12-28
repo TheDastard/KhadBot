@@ -3,7 +3,7 @@ import { Profiler } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { currentPlayhead, resetPlayheadForTests, setLivePlayhead } from "@/lib/playhead";
-import type { PullDigestData } from "@/lib/queries";
+import type { PullOverviewData } from "@/lib/queries";
 
 import { buildNames } from "./names";
 import { PullStrip } from "./pull-strip";
@@ -13,16 +13,16 @@ const timeline = vi.hoisted(() => ({ data: undefined as unknown }));
 vi.mock("@/lib/queries", () => ({ usePullTimeline: () => timeline }));
 
 const win = (ref: string, t_ms: number, covered: boolean) =>
-  ({ ref, window_id: "imbibe", occurrence: 1, t_ms, end_ms: t_ms + 5000, covered }) as PullDigestData["coverage_windows"][number];
+  ({ ref, window_id: "imbibe", occurrence: 1, t_ms, end_ms: t_ms + 5000, covered }) as PullOverviewData["windows"][number];
 
-const digest = (outcome: "kill" | "wipe") =>
+const overview = (outcome: "kill" | "wipe") =>
   ({
     outcome,
     duration_ms: 120_000,
     cutoff_ms: 113_000,
-    coverage_windows: [win("w1", 24_000, true), win("w2", 108_000, false)],
+    windows: [win("w1", 24_000, true), win("w2", 108_000, false)],
     deaths: [{ ref: "d1", t_ms: 112_000, after_cutoff: false }],
-  }) as unknown as PullDigestData;
+  }) as unknown as PullOverviewData;
 
 const names = buildNames(undefined, undefined);
 const slider = () => screen.getByRole("slider", { name: "Pull timeline" });
@@ -38,19 +38,20 @@ afterEach(() => {
 
 describe("PullStrip", () => {
   it("marks windows, deaths and, on a wipe only, the wipe point", () => {
-    const { container, unmount } = render(<PullStrip code="A" fight={1} digest={digest("wipe")} names={names} />);
+    const { container, unmount } = render(<PullStrip code="A" fight={1} overview={overview("wipe")} names={names} />);
     expect(container.querySelectorAll("[data-strip-window]")).toHaveLength(2);
     expect(container.querySelectorAll("[data-strip-death]")).toHaveLength(1);
     expect(container.querySelector("[data-strip-wipe]")?.textContent).toBe("Wipe 1:53");
     expect(container.textContent).toContain("Imbibe #1 not covered");
     unmount();
-    const kill = render(<PullStrip code="A" fight={1} digest={digest("kill")} names={names} />);
+    const kill = render(<PullStrip code="A" fight={1} overview={overview("kill")} names={names} />);
     expect(kill.container.querySelector("[data-strip-wipe]")).toBeNull();
   });
 
-  it("marks every death the timeline has, not only the digest's first ten", () => {
-    timeline.data = { phases: [], deaths: Array.from({ length: 12 }, (_, i) => ({ ref: `d${i}`, t_ms: 100_000 + i, after_cutoff: false })) };
-    const { container } = render(<PullStrip code="A" fight={1} digest={digest("wipe")} names={names} />);
+  it("marks every death", () => {
+    const deaths = Array.from({ length: 12 }, (_, i) => ({ ref: `d${i}`, t_ms: 100_000 + i, after_cutoff: false }));
+    const all = { ...overview("wipe"), deaths } as unknown as PullOverviewData;
+    const { container } = render(<PullStrip code="A" fight={1} overview={all} names={names} />);
     expect(container.querySelectorAll("[data-strip-death]")).toHaveLength(12);
     expect(container.textContent).toContain("Deaths: 12, the first at 1:40.");
   });
@@ -59,7 +60,7 @@ describe("PullStrip", () => {
     const drawn = vi.fn();
     render(
       <Profiler id="strip" onRender={drawn}>
-        <PullStrip code="A" fight={1} digest={digest("wipe")} names={names} />
+        <PullStrip code="A" fight={1} overview={overview("wipe")} names={names} />
       </Profiler>,
     );
     drawn.mockClear();
@@ -75,7 +76,7 @@ describe("PullStrip", () => {
   });
 
   it("moves it to a press, writing the address on release", () => {
-    render(<PullStrip code="A" fight={1} digest={digest("wipe")} names={names} />);
+    render(<PullStrip code="A" fight={1} overview={overview("wipe")} names={names} />);
     vi.spyOn(slider(), "getBoundingClientRect").mockReturnValue({ left: 100, width: 1000 } as DOMRect);
     fireEvent.pointerDown(slider(), { button: 0, clientX: 350 });
     expect(currentPlayhead()).toBe(30_000);

@@ -32,7 +32,7 @@ CODE = "SYNTH01"
 REPORT_ROUTES = [
     f"/v1/reports/{CODE}",
     f"/v1/reports/{CODE}/night",
-    f"/v1/reports/{CODE}/pulls/1/digest",
+    f"/v1/reports/{CODE}/pulls/1",
     f"/v1/reports/{CODE}/pulls/1/timeline",
     f"/v1/reports/{CODE}/pulls/1/positions",
     f"/v1/reports/{CODE}/pulls/1/scene",

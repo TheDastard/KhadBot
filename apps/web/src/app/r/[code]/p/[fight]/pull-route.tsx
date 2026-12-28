@@ -1,9 +1,9 @@
 // apps/web/src/app/r/[code]/p/[fight]/pull-route.tsx
 //
-// The pull route shell: reads the pull's digest and picks what the page shows.
+// The pull route shell: reads the pull's overview and picks what the page shows.
 //
-//   digest loading         a skeleton the size of the pull page
-//   digest written (200)   the pull's frame (components/pull/pull-frame.tsx) around the tab's page (`children`)
+//   overview loading       a skeleton the size of the pull page
+//   pull loaded (200)      the pull's frame (components/pull/pull-frame.tsx) around the tab's page (`children`)
 //   not written (404)      pull-not-loaded, when the server can open pulls (`features.ingest_jobs`); otherwise
 //                          "Not available on this server yet"
 //   any other error        an error state with the API's code
@@ -29,9 +29,8 @@ import { usePullStoryEarly } from "@/components/summary/queries";
 import { SummarySkeleton } from "@/components/summary/summary-skeleton";
 import { usePullDamageTakenEarly } from "@/components/throughput/queries";
 import { useFeature } from "@/lib/capabilities";
-import { useFocusFull } from "@/lib/focus";
 import { parsePullPath } from "@/lib/pull-route";
-import { usePullDigest } from "@/lib/queries";
+import { usePullOverview } from "@/lib/queries";
 
 const NOT_LOADED = new Set(["pull_not_found", "report_not_found"]);
 
@@ -68,11 +67,10 @@ export function PullRoute({ code, fightParam, children }: { code: string; fightP
 }
 
 function PullRouteFor({ code, fight, children }: { code: string; fight: number; children: ReactNode }) {
-  const full = useFocusFull();
   const canOpen = useFeature("ingest_jobs");
   const tab = parsePullPath(usePathname())?.tab;
   const summary = tab === "summary";
-  const digest = usePullDigest(code, fight, { full, timelineAfter: summary });
+  const overview = usePullOverview(code, fight, { timelineAfter: summary });
   usePullStoryEarly(code, fight, summary);
   usePullDamageTakenEarly(code, fight, tab === "throughput");
 
@@ -80,10 +78,10 @@ function PullRouteFor({ code, fight, children }: { code: string; fight: number; 
     <Breadcrumb items={[{ label: "Raids", href: "/" }, { label: code, mono: true }, { label: `fight ${fight}` }]} />
   );
 
-  if (digest.isPending) return <PullRouteSkeleton breadcrumb={pullCrumbs} summary={summary} />;
+  if (overview.isPending) return <PullRouteSkeleton breadcrumb={pullCrumbs} summary={summary} />;
 
-  if (digest.isError) {
-    const error = digest.error;
+  if (overview.isError) {
+    const error = overview.error;
     if (isApiError(error) && error.status === 404 && NOT_LOADED.has(error.code)) {
       if (canOpen) {
         return (
@@ -128,7 +126,7 @@ function PullRouteFor({ code, fight, children }: { code: string; fight: number; 
                   : "This pull couldn't be shown"
             }
             body={limit ? limit.body : unreachable ? "Check your connection, then try again." : (error as Error).message}
-            action={{ label: unreachable ? "Retry" : "Try again", onClick: () => void digest.refetch() }}
+            action={{ label: unreachable ? "Retry" : "Try again", onClick: () => void overview.refetch() }}
           />
         </PageColumn>
       </>
@@ -139,14 +137,14 @@ function PullRouteFor({ code, fight, children }: { code: string; fight: number; 
     <>
       <TopBar breadcrumb={pullCrumbs} />
       {/* Slot: pull-body, filled by the pull's frame (components/pull/), which places the tab's page. */}
-      <PullFrame code={code} fight={fight} digest={digest.data}>
+      <PullFrame code={code} fight={fight} overview={overview.data}>
         {children}
       </PullFrame>
     </>
   );
 }
 
-/** The pull page's shape while its digest loads: rail, header, then the Summary's shape or a timeline and sections. */
+/** The pull page's shape while its overview loads: rail, header, then the Summary's shape or a timeline and sections. */
 export function PullRouteSkeleton({ breadcrumb, summary = false }: { breadcrumb?: ReactNode; summary?: boolean }) {
   const { collapsed: railSetting } = useRailCollapsed();
   const collapsed = useNarrowWindow() || railSetting;

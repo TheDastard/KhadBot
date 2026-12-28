@@ -5,7 +5,7 @@ Response models of the dashboard API, one module per area. They are the source o
 which the frontend's types are generated, so a field change here is a contract change: regenerate it with
 ``uv run python scripts/dev/gen_contracts.py``.
 
-Records the encounter pipeline already defines (``PullDigest``, ``PullFindings``, ``PullStory``, ``PullDeaths``,
+Records the encounter pipeline already defines (``PullFindings``, ``PullStory``, ``PullDeaths``,
 ``PullMechanics``, ``PullDamageTaken``, ``PullBurnWindows``, ``PullTanks``, ``PullScene``, ``PlayerCasts``) are returned
 as built. Times are fight-relative milliseconds, pulls are addressed by WCL fight ID, and every ``ref`` is an evidence ref
 (``ev:<report>:<fight>:...``) that ``GET /v1/evidence/{ref}`` resolves.
@@ -110,7 +110,9 @@ from khadbot.api.schemas.pulls import (
     MechanicMarker,
     PhaseMarker,
     Place,
+    PullDeathBrief,
     PullEvidence,
+    PullOverview,
     PullTimeline,
     TankHoldMarker,
     TauntMarker,
@@ -244,7 +246,9 @@ __all__ = [
     "PullFirstDeath",
     "PullBurnWindows",
     "PullDamageTaken",
+    "PullDeathBrief",
     "PullDeaths",
+    "PullOverview",
     "PullHealth",
     "PlayerCasts",
     "PullMechanics",

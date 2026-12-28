@@ -2,9 +2,9 @@
 //
 // The pull strip's pure logic (pull-strip.tsx): the axis's ticks, where each window's name goes and what a key does.
 
-import type { PullDigestData } from "@/lib/queries";
+import type { PullOverviewData } from "@/lib/queries";
 
-type Window = PullDigestData["coverage_windows"][number];
+type Window = PullOverviewData["windows"][number];
 
 const STEPS_S = [5, 10, 15, 30, 60, 120, 300];
 

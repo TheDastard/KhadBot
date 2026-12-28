@@ -621,6 +621,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/{code}/pulls/{fight}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Pull
+         * @description The pull's outcome, length, phase reached and boss health, every death and damage window, and how far its data can
+         *     be trusted: coverage, every ability the encounter file does not name, and anomalies.
+         */
+        get: operations["get_pull_v1_reports__code__pulls__fight__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/{code}/pulls/{fight}/burn-windows": {
         parameters: {
             query?: never;
@@ -681,26 +702,6 @@ export interface paths {
          *     charged to that player. Deaths after the pull was decided carry their checks and no verdict.
          */
         get: operations["get_deaths_v1_reports__code__pulls__fight__deaths_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/reports/{code}/pulls/{fight}/digest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Digest
-         * @description The pull's digest as built. ``full=true`` replaces the capped lists with every record.
-         */
-        get: operations["get_digest_v1_reports__code__pulls__fight__digest_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3973,38 +3974,6 @@ export interface components {
             /** Ref */
             ref: string;
         };
-        /** MechanicStat */
-        MechanicStat: {
-            /** Blame Dist Yd */
-            blame_dist_yd?: {
-                [key: string]: [
-                    number,
-                    number
-                ];
-            };
-            /** Blame States */
-            blame_states?: {
-                [key: string]: number;
-            };
-            /** Clusters */
-            clusters: number;
-            /** Damage Taken */
-            damage_taken: number;
-            /** Deaths In Window */
-            deaths_in_window: number;
-            /** Failures */
-            failures: number;
-            /** Failures By Player */
-            failures_by_player: {
-                [key: string]: number;
-            };
-            /** Hits */
-            hits: number;
-            /** Mechanic Id */
-            mechanic_id: string;
-            /** Ref */
-            ref: string;
-        };
         /**
          * MechanicTime
          * @description One time the mechanic's rule was put to the raid.
@@ -4775,6 +4744,27 @@ export interface components {
             windows_known: boolean;
         };
         /**
+         * PullDeathBrief
+         * @description One player death, without its hits and defensives (``GET .../deaths`` and the death's ref have those).
+         */
+        PullDeathBrief: {
+            /** After Cutoff */
+            after_cutoff: boolean;
+            /**
+             * Mechanic Ids
+             * @description Mechanics that hit the player in the window before the death
+             */
+            mechanic_ids: string[];
+            /** Name */
+            name: string;
+            /** Phase Id */
+            phase_id: string | null;
+            /** Ref */
+            ref: string;
+            /** T Ms */
+            t_ms: number;
+        };
+        /**
          * PullDeaths
          * @description Every death of a pull and whether it could have been avoided.
          */
@@ -4804,70 +4794,6 @@ export interface components {
             outcome: "wipe" | "kill";
             /** Pull Key */
             pull_key: string;
-        };
-        /** PullDigest */
-        PullDigest: {
-            /**
-             * Aggro
-             * @default []
-             */
-            aggro: components["schemas"]["AggroSummary"][];
-            /** Anomalies */
-            anomalies: string[];
-            /** Boss Hp Pct */
-            boss_hp_pct?: number | null;
-            /** Boss Pct */
-            boss_pct: number | null;
-            /**
-             * Burn Windows
-             * @default []
-             */
-            burn_windows: components["schemas"]["BurnWindowUse"][];
-            /**
-             * Coverage
-             * @enum {string}
-             */
-            coverage: "full" | "partial" | "none";
-            /** Coverage Windows */
-            coverage_windows: components["schemas"]["WindowCoverage"][];
-            /** Cutoff Ms */
-            cutoff_ms: number | null;
-            /** Deaths */
-            deaths: components["schemas"]["DeathRecord"][];
-            /** Defensive Cooldowns */
-            defensive_cooldowns: components["schemas"]["CooldownUse"][];
-            /** Duration Ms */
-            duration_ms: number;
-            /** Encounter Name */
-            encounter_name: string;
-            friendly_damage?: components["schemas"]["FriendlyDamage"];
-            /** Mechanics */
-            mechanics: components["schemas"]["MechanicStat"][];
-            /**
-             * Offensive Cooldowns
-             * @default []
-             */
-            offensive_cooldowns: components["schemas"]["CooldownUse"][];
-            /**
-             * Outcome
-             * @enum {string}
-             */
-            outcome: "kill" | "wipe";
-            /** Phase Reached */
-            phase_reached: string | null;
-            /** Produced From */
-            produced_from: {
-                [key: string]: string;
-            };
-            /** Pull Key */
-            pull_key: string;
-            /** Unregistered */
-            unregistered: components["schemas"]["UnregisteredAbility"][];
-            /**
-             * Utility Cooldowns
-             * @default []
-             */
-            utility_cooldowns: components["schemas"]["CooldownUse"][];
         };
         /**
          * PullEvidence
@@ -5047,6 +4973,69 @@ export interface components {
             summary: components["schemas"]["Sentence"];
             /** @description Damage by ability, only without an encounter file */
             taken: components["schemas"]["AbilitiesTaken"] | null;
+        };
+        /**
+         * PullOverview
+         * @description What every page of a pull shows around its own content. No list is capped.
+         */
+        PullOverview: {
+            /**
+             * Anomalies
+             * @description What is missing or unsure in the pull's data, as `kind` or `kind:detail`
+             */
+            anomalies: string[];
+            /**
+             * Boss Hp Pct
+             * @description WCL's bossPercentage: the main boss's own health
+             */
+            boss_hp_pct: number | null;
+            /**
+             * Boss Pct
+             * @description WCL's fightPercentage: how much of the whole fight was left
+             */
+            boss_pct: number | null;
+            /**
+             * Coverage
+             * @description How much of the damage taken the encounter file names
+             * @enum {string}
+             */
+            coverage: "full" | "partial" | "none";
+            /**
+             * Cutoff Ms
+             * @description When the pull was decided, half the raid dead; null when it never was
+             */
+            cutoff_ms: number | null;
+            /**
+             * Deaths
+             * @description Every player death, in time order
+             */
+            deaths: components["schemas"]["PullDeathBrief"][];
+            /** Duration Ms */
+            duration_ms: number;
+            /** Encounter Name */
+            encounter_name: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "kill" | "wipe";
+            /**
+             * Phase Reached
+             * @description The encounter file's ID of the last phase reached; WCL's name for it without a file
+             */
+            phase_reached: string | null;
+            /** Pull Key */
+            pull_key: string;
+            /**
+             * Unregistered
+             * @description Every ability that damaged players and that the encounter file does not name, by damage
+             */
+            unregistered: components["schemas"]["UnregisteredAbility"][];
+            /**
+             * Windows
+             * @description Every damage window's occurrences and what covered them
+             */
+            windows: components["schemas"]["WindowCoverage"][];
         };
         /**
          * PullPlayer
@@ -5402,7 +5391,7 @@ export interface components {
         };
         /**
          * PullTimeline
-         * @description Digest-level markers for one pull, built from the same uncapped records the digest uses.
+         * @description Markers for one pull, built from its uncapped records.
          */
         PullTimeline: {
             /**
@@ -5448,7 +5437,7 @@ export interface components {
             ref: string;
             /**
              * Tank Holds
-             * @description Who held each boss that swung at a player, in time order per boss; empty without Threat data. Their swings add up to the digest's aggro summary
+             * @description Who held each boss that swung at a player, in time order per boss; empty without Threat data. Their swings add up to its total for each player
              */
             tank_holds: components["schemas"]["TankHoldMarker"][];
             /**
@@ -9189,6 +9178,65 @@ export interface operations {
             };
         };
     };
+    get_pull_v1_reports__code__pulls__fight__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                fight: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullOverview"];
+                };
+            };
+            /** @description Report or pull not ingested, or a report the caller cannot read */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid path or query parameter (bad_request) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No WCL points free to check access to the report now (budget_exhausted); see wait_s */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetWaitBody"];
+                };
+            };
+            /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_burn_windows_v1_reports__code__pulls__fight__burn_windows_get: {
         parameters: {
             query?: never;
@@ -9326,67 +9374,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PullDeaths"];
-                };
-            };
-            /** @description Report or pull not ingested, or a report the caller cannot read */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description Invalid path or query parameter (bad_request) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description No WCL points free to check access to the report now (budget_exhausted); see wait_s */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetWaitBody"];
-                };
-            };
-            /** @description Warcraft Logs could not answer the access check (wcl_unavailable) */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    get_digest_v1_reports__code__pulls__fight__digest_get: {
-        parameters: {
-            query?: {
-                full?: boolean;
-            };
-            header?: never;
-            path: {
-                code: string;
-                fight: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PullDigest"];
                 };
             };
             /** @description Report or pull not ingested, or a report the caller cannot read */

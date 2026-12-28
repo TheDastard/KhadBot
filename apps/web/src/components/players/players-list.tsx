@@ -171,7 +171,7 @@ export function PlayersList({
   players: readonly PlayerFacts[];
   deathsKnown: boolean;
 }) {
-  const { digest } = usePull();
+  const { overview } = usePull();
   const columns = columnsOf(mechanics, players);
   const groups = playerGroups(players);
   const unknown = players.filter((p) => p.role === null).length;
@@ -179,7 +179,7 @@ export function PlayersList({
   return (
     <div className="@container flex flex-col gap-3" data-testid="players-list">
       <div className="flex flex-col gap-1.5">
-        <h2 className="m-0 font-display text-[26px] leading-[1.25] font-semibold">{listAnswer(mechanics, players, deathsKnown, digest.cutoff_ms)}</h2>
+        <h2 className="m-0 font-display text-[26px] leading-[1.25] font-semibold">{listAnswer(mechanics, players, deathsKnown, overview.cutoff_ms)}</h2>
         {unknown > 0 ? (
           <p className="m-0 text-sm text-mut" data-testid="roles-unknown">
             {unknown === players.length

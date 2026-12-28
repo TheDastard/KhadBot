@@ -5937,101 +5937,6 @@
         "title": "MechanicRecord",
         "type": "object"
       },
-      "MechanicStat": {
-        "properties": {
-          "blame_dist_yd": {
-            "additionalProperties": {
-              "maxItems": 2,
-              "minItems": 2,
-              "prefixItems": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "number"
-                }
-              ],
-              "type": "array"
-            },
-            "propertyNames": {
-              "enum": [
-                "beyond_reach",
-                "in_reach",
-                "dead",
-                "alive",
-                "no_position",
-                "no_holder"
-              ]
-            },
-            "title": "Blame Dist Yd",
-            "type": "object"
-          },
-          "blame_states": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "propertyNames": {
-              "enum": [
-                "beyond_reach",
-                "in_reach",
-                "dead",
-                "alive",
-                "no_position",
-                "no_holder"
-              ]
-            },
-            "title": "Blame States",
-            "type": "object"
-          },
-          "clusters": {
-            "title": "Clusters",
-            "type": "integer"
-          },
-          "damage_taken": {
-            "title": "Damage Taken",
-            "type": "integer"
-          },
-          "deaths_in_window": {
-            "title": "Deaths In Window",
-            "type": "integer"
-          },
-          "failures": {
-            "title": "Failures",
-            "type": "integer"
-          },
-          "failures_by_player": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Failures By Player",
-            "type": "object"
-          },
-          "hits": {
-            "title": "Hits",
-            "type": "integer"
-          },
-          "mechanic_id": {
-            "title": "Mechanic Id",
-            "type": "string"
-          },
-          "ref": {
-            "title": "Ref",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ref",
-          "mechanic_id",
-          "clusters",
-          "hits",
-          "failures",
-          "failures_by_player",
-          "damage_taken",
-          "deaths_in_window"
-        ],
-        "title": "MechanicStat",
-        "type": "object"
-      },
       "MechanicTime": {
         "description": "One time the mechanic's rule was put to the raid.",
         "properties": {
@@ -7657,6 +7562,56 @@
         "title": "PullDamageTaken",
         "type": "object"
       },
+      "PullDeathBrief": {
+        "description": "One player death, without its hits and defensives (``GET .../deaths`` and the death's ref have those).",
+        "properties": {
+          "after_cutoff": {
+            "title": "After Cutoff",
+            "type": "boolean"
+          },
+          "mechanic_ids": {
+            "description": "Mechanics that hit the player in the window before the death",
+            "items": {
+              "type": "string"
+            },
+            "title": "Mechanic Ids",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phase_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase Id"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "t_ms": {
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ref",
+          "name",
+          "t_ms",
+          "phase_id",
+          "after_cutoff",
+          "mechanic_ids"
+        ],
+        "title": "PullDeathBrief",
+        "type": "object"
+      },
       "PullDeaths": {
         "description": "Every death of a pull and whether it could have been avoided.",
         "properties": {
@@ -7715,186 +7670,6 @@
           "deaths"
         ],
         "title": "PullDeaths",
-        "type": "object"
-      },
-      "PullDigest": {
-        "properties": {
-          "aggro": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/AggroSummary"
-            },
-            "title": "Aggro",
-            "type": "array"
-          },
-          "anomalies": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Anomalies",
-            "type": "array"
-          },
-          "boss_hp_pct": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Boss Hp Pct"
-          },
-          "boss_pct": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Boss Pct"
-          },
-          "burn_windows": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/BurnWindowUse"
-            },
-            "title": "Burn Windows",
-            "type": "array"
-          },
-          "coverage": {
-            "enum": [
-              "full",
-              "partial",
-              "none"
-            ],
-            "title": "Coverage",
-            "type": "string"
-          },
-          "coverage_windows": {
-            "items": {
-              "$ref": "#/components/schemas/WindowCoverage"
-            },
-            "title": "Coverage Windows",
-            "type": "array"
-          },
-          "cutoff_ms": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cutoff Ms"
-          },
-          "deaths": {
-            "items": {
-              "$ref": "#/components/schemas/DeathRecord"
-            },
-            "title": "Deaths",
-            "type": "array"
-          },
-          "defensive_cooldowns": {
-            "items": {
-              "$ref": "#/components/schemas/CooldownUse"
-            },
-            "title": "Defensive Cooldowns",
-            "type": "array"
-          },
-          "duration_ms": {
-            "title": "Duration Ms",
-            "type": "integer"
-          },
-          "encounter_name": {
-            "title": "Encounter Name",
-            "type": "string"
-          },
-          "friendly_damage": {
-            "$ref": "#/components/schemas/FriendlyDamage"
-          },
-          "mechanics": {
-            "items": {
-              "$ref": "#/components/schemas/MechanicStat"
-            },
-            "title": "Mechanics",
-            "type": "array"
-          },
-          "offensive_cooldowns": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/CooldownUse"
-            },
-            "title": "Offensive Cooldowns",
-            "type": "array"
-          },
-          "outcome": {
-            "enum": [
-              "kill",
-              "wipe"
-            ],
-            "title": "Outcome",
-            "type": "string"
-          },
-          "phase_reached": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Phase Reached"
-          },
-          "produced_from": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Produced From",
-            "type": "object"
-          },
-          "pull_key": {
-            "title": "Pull Key",
-            "type": "string"
-          },
-          "unregistered": {
-            "items": {
-              "$ref": "#/components/schemas/UnregisteredAbility"
-            },
-            "title": "Unregistered",
-            "type": "array"
-          },
-          "utility_cooldowns": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/CooldownUse"
-            },
-            "title": "Utility Cooldowns",
-            "type": "array"
-          }
-        },
-        "required": [
-          "pull_key",
-          "encounter_name",
-          "outcome",
-          "duration_ms",
-          "phase_reached",
-          "boss_pct",
-          "cutoff_ms",
-          "deaths",
-          "mechanics",
-          "defensive_cooldowns",
-          "coverage_windows",
-          "unregistered",
-          "coverage",
-          "anomalies",
-          "produced_from"
-        ],
-        "title": "PullDigest",
         "type": "object"
       },
       "PullEvidence": {
@@ -8274,6 +8049,138 @@
           "players"
         ],
         "title": "PullMechanics",
+        "type": "object"
+      },
+      "PullOverview": {
+        "description": "What every page of a pull shows around its own content. No list is capped.",
+        "properties": {
+          "anomalies": {
+            "description": "What is missing or unsure in the pull's data, as `kind` or `kind:detail`",
+            "items": {
+              "type": "string"
+            },
+            "title": "Anomalies",
+            "type": "array"
+          },
+          "boss_hp_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "WCL's bossPercentage: the main boss's own health",
+            "title": "Boss Hp Pct"
+          },
+          "boss_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "WCL's fightPercentage: how much of the whole fight was left",
+            "title": "Boss Pct"
+          },
+          "coverage": {
+            "description": "How much of the damage taken the encounter file names",
+            "enum": [
+              "full",
+              "partial",
+              "none"
+            ],
+            "title": "Coverage",
+            "type": "string"
+          },
+          "cutoff_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the pull was decided, half the raid dead; null when it never was",
+            "title": "Cutoff Ms"
+          },
+          "deaths": {
+            "description": "Every player death, in time order",
+            "items": {
+              "$ref": "#/components/schemas/PullDeathBrief"
+            },
+            "title": "Deaths",
+            "type": "array"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "encounter_name": {
+            "title": "Encounter Name",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "kill",
+              "wipe"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "phase_reached": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The encounter file's ID of the last phase reached; WCL's name for it without a file",
+            "title": "Phase Reached"
+          },
+          "pull_key": {
+            "title": "Pull Key",
+            "type": "string"
+          },
+          "unregistered": {
+            "description": "Every ability that damaged players and that the encounter file does not name, by damage",
+            "items": {
+              "$ref": "#/components/schemas/UnregisteredAbility"
+            },
+            "title": "Unregistered",
+            "type": "array"
+          },
+          "windows": {
+            "description": "Every damage window's occurrences and what covered them",
+            "items": {
+              "$ref": "#/components/schemas/WindowCoverage"
+            },
+            "title": "Windows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pull_key",
+          "encounter_name",
+          "outcome",
+          "duration_ms",
+          "phase_reached",
+          "boss_pct",
+          "boss_hp_pct",
+          "cutoff_ms",
+          "deaths",
+          "windows",
+          "unregistered",
+          "coverage",
+          "anomalies"
+        ],
+        "title": "PullOverview",
         "type": "object"
       },
       "PullPlayer": {
@@ -9054,7 +8961,7 @@
         "type": "object"
       },
       "PullTimeline": {
-        "description": "Digest-level markers for one pull, built from the same uncapped records the digest uses.",
+        "description": "Markers for one pull, built from its uncapped records.",
         "properties": {
           "burns": {
             "description": "Burn-window occurrences in time order; empty without burn windows",
@@ -9148,7 +9055,7 @@
             "type": "string"
           },
           "tank_holds": {
-            "description": "Who held each boss that swung at a player, in time order per boss; empty without Threat data. Their swings add up to the digest's aggro summary",
+            "description": "Who held each boss that swung at a player, in time order per boss; empty without Threat data. Their swings add up to its total for each player",
             "items": {
               "$ref": "#/components/schemas/TankHoldMarker"
             },
@@ -15459,6 +15366,88 @@
         ]
       }
     },
+    "/v1/reports/{code}/pulls/{fight}": {
+      "get": {
+        "description": "The pull's outcome, length, phase reached and boss health, every death and damage window, and how far its data can\nbe trusted: coverage, every ability the encounter file does not name, and anomalies.",
+        "operationId": "get_pull_v1_reports__code__pulls__fight__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fight",
+            "required": true,
+            "schema": {
+              "title": "Fight",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Report or pull not ingested, or a report the caller cannot read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid path or query parameter (bad_request)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetWaitBody"
+                }
+              }
+            },
+            "description": "No WCL points free to check access to the report now (budget_exhausted); see wait_s"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"
+          }
+        },
+        "summary": "Get Pull",
+        "tags": [
+          "pulls"
+        ]
+      }
+    },
     "/v1/reports/{code}/pulls/{fight}/burn-windows": {
       "get": {
         "description": "Each burn window of the pull: how long its adds lived where the encounter file measures that, and the offensive\ncooldowns active in it, kept back through it and cast before it. It grades none of them: through an optimal window\none kept back is a question. A set of adds still up at the end has no length.",
@@ -15700,98 +15689,6 @@
           }
         },
         "summary": "Get Deaths",
-        "tags": [
-          "pulls"
-        ]
-      }
-    },
-    "/v1/reports/{code}/pulls/{fight}/digest": {
-      "get": {
-        "description": "The pull's digest as built. ``full=true`` replaces the capped lists with every record.",
-        "operationId": "get_digest_v1_reports__code__pulls__fight__digest_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "code",
-            "required": true,
-            "schema": {
-              "title": "Code",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "fight",
-            "required": true,
-            "schema": {
-              "title": "Fight",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "full",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Full",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PullDigest"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Report or pull not ingested, or a report the caller cannot read"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Invalid path or query parameter (bad_request)"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BudgetWaitBody"
-                }
-              }
-            },
-            "description": "No WCL points free to check access to the report now (budget_exhausted); see wait_s"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "Warcraft Logs could not answer the access check (wcl_unavailable)"
-          }
-        },
-        "summary": "Get Digest",
         "tags": [
           "pulls"
         ]

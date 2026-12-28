@@ -134,8 +134,8 @@ function Rest({ data }: { data: PullMechanicsData }) {
 }
 
 export function MechanicsList() {
-  const { digest } = usePull();
-  const cut = digest.outcome !== "kill" && digest.cutoff_ms !== null;
+  const { overview } = usePull();
+  const cut = overview.outcome !== "kill" && overview.cutoff_ms !== null;
   return (
     <div className="flex flex-col gap-4" data-testid="section-mechanics">
       <WithMechanics>

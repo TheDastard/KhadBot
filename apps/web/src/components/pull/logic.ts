@@ -180,11 +180,11 @@ export function deathNumber(ref: string): number | null {
  * one, else `total`.
  */
 export function deathCounts(
-  digest: { outcome: string; cutoff_ms: number | null; deaths: readonly unknown[] },
+  overview: { outcome: string; cutoff_ms: number | null; deaths: readonly unknown[] },
   summary: { deaths: number; deaths_before_cutoff: number } | undefined,
 ): { total: number; before: number | null; counted: number } {
-  const total = summary?.deaths ?? digest.deaths.length;
-  const before = digest.cutoff_ms !== null && digest.outcome !== "kill" ? (summary?.deaths_before_cutoff ?? null) : null;
+  const total = summary?.deaths ?? overview.deaths.length;
+  const before = overview.cutoff_ms !== null && overview.outcome !== "kill" ? (summary?.deaths_before_cutoff ?? null) : null;
   return { total, before, counted: before ?? total };
 }
 

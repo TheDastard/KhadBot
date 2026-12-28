@@ -65,10 +65,9 @@ def test_the_builds_roles_say_who_tanks(synth_dataset, monkeypatch):
 
 
 def test_a_story_moves_nothing_a_review_depends_on(dataset, client):
-    url = f"/v1/reports/{dataset.code}/pulls/{dataset.fights[0]}/digest"
-    before = client.get(url).json()["produced_from"]
+    before = dataset.produced_from()
     told(client, dataset.code, dataset.fights[0])
-    assert client.get(url).json()["produced_from"] == before
+    assert dataset.produced_from() == before
     assert not any("cause" in k or "story" in k for k in before)
 
 

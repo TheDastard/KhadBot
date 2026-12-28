@@ -6,7 +6,7 @@
 //     (the page stays clickable, the grip and title bar move it), Open in timeline goes on with its marker, axe passes with either open.
 //   - H7z1fqDXjRTFnbtg fight 15 (the longest recorded pull; E2E_REPORTS=SYNTH01,H7z1fqDXjRTFnbtg lets the test users
 //     read it, and the describe's beforeAll loads the pull through replay if it isn't loaded): every section's rows
-//     match the digest response, each chip kind opens its view in the dialog, reload restores it, Back leaves the
+//     match the API, each chip kind opens its view in the dialog, reload restores it, Back leaves the
 //     tab rather than stepping through selections, a mechanic's timeline marker opens the mechanic at its cluster
 //     (and so does a reload of that URL), and the budgets are measured and enforced (they are printed as test
 //     annotations).
@@ -326,15 +326,8 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
   });
 
 
-  test("every section's rows match the digest", async ({ page }) => {
-    const digest = await getJson<{
-      coverage_windows: unknown[];
-      defensive_cooldowns: Array<{ ref: string }>;
-      offensive_cooldowns?: Array<{ ref: string }>;
-      utility_cooldowns?: Array<{ ref: string }>;
-      unregistered: unknown[];
-      aggro?: unknown[];
-    }>(page.request, `${base}/digest`);
+  test("every section's rows match the API", async ({ page }) => {
+    const overview = await getJson<{ windows: unknown[]; unregistered: unknown[] }>(page.request, base);
     await page.goto(pullUrl(LONG.code, LONG.fight));
     await waitForPage(page);
     await openTab(page, "mechanics");
@@ -350,16 +343,13 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     await expect(windows.locator("li").first()).toBeVisible();
     const folds = windows.locator("button[aria-expanded='false']");
     while (await folds.count()) await folds.first().click();
-    await expect(windows.locator("li")).toHaveCount(digest.coverage_windows.length);
-    // The digest holds only the first casts, so no page lists them: every one is in the timeline, which holds them all.
-    const { cooldowns } = await getJson<{ cooldowns: Array<{ ref: string }> }>(page.request, `${base}/timeline`);
-    const all = new Set(cooldowns.map((c) => c.ref));
-    const listed = [digest.defensive_cooldowns, digest.offensive_cooldowns ?? [], digest.utility_cooldowns ?? []].flat();
-    expect(listed.filter((c) => !all.has(c.ref))).toEqual([]);
-    expect(all.size).toBeGreaterThan(listed.length);
+    await expect(windows.locator("li")).toHaveCount(overview.windows.length);
     await page.getByRole("navigation", { name: "Throughput views" }).getByRole("link", { name: "Tanks" }).click();
     await expect(page.getByTestId("tanks-answer")).toBeVisible();
-    await expect(page.locator("[data-tank-boss]")).toHaveCount(digest.aggro?.length ?? 0);
+    const { bosses } = await getJson<{ bosses: unknown[] }>(page.request, `${base}/tanks`);
+    await expect(page.locator("[data-tank-boss]")).toHaveCount(bosses.length);
+    await page.getByRole("button", { name: "Pull details" }).click();
+    await expect(page.locator("[data-unregistered]")).toHaveCount(overview.unregistered.length);
   });
 
   test("each chip kind opens its view in the dialog; reload restores it and Back leaves the tab", async ({ page }) => {

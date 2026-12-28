@@ -24,7 +24,6 @@ vi.mock("@/lib/queries", async (original) => ({
   usePullTimeline: () => ({ data: timeline() }),
 }));
 vi.mock("@/components/replay/queries", () => ({ useArenaList: () => undefined }));
-vi.mock("@/components/summary/deaths", () => ({ usePullDeaths: () => [] }));
 const names = {
   mechanics: { waves: "Waves", vapor: "Vapor", gust: "Gust" },
   mechanic_descriptions: { waves: "Waves roll out." },
@@ -109,7 +108,7 @@ const pull = {
   fight: 2,
   full: false,
   group: { encounter_id: 1, difficulty: 5 },
-  digest: { outcome: "wipe", cutoff_ms: 50_000 },
+  overview: { outcome: "wipe", cutoff_ms: 50_000, deaths: [] },
   names: buildNames(names, undefined),
 } as unknown as PullValue;
 const show = (id = "waves", value: Partial<PullValue> = {}) =>

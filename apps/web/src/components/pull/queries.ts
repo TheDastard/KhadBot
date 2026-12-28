@@ -11,7 +11,7 @@ import { unwrap, type ApiGet } from "@khadbot/api-client";
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
-import { queryKeys } from "@/lib/queries";
+import { pullOverviewQuery, queryKeys } from "@/lib/queries";
 import { parseRef } from "@/lib/refs";
 
 function isClientError(error: unknown): boolean {
@@ -74,22 +74,9 @@ export function useReportAbilities(code: string, enabled = true) {
   });
 }
 
-/**
- * A pull's digest, fetched only when `enabled` (a rail row's coverage tooltip opening). `full` selects the complete
- * digest (the panel's other-uses lists); the key is lib/queries.ts's, so the page's own digest is shared.
- */
-export function useLazyDigest(code: string, fight: number, enabled: boolean, full = false) {
-  return useQuery({
-    queryKey: [...queryKeys.digest(code, fight), { full }],
-    queryFn: () =>
-      unwrap(
-        api().GET("/v1/reports/{code}/pulls/{fight}/digest", {
-          params: { path: { code, fight }, query: full ? { full: true } : {} },
-        }),
-      ),
-    enabled,
-    retry: retryServerErrors,
-  });
+/** A pull's overview, fetched only when `enabled` (a rail row's coverage tooltip opening); an open pull's is shared. */
+export function useLazyOverview(code: string, fight: number, enabled: boolean) {
+  return useQuery({ ...pullOverviewQuery(code, fight), enabled });
 }
 
 /** `GET /v1/reports/{code}/pulls/{fight}/findings`: cached findings; empty when none. Never runs the analyst. */

@@ -67,7 +67,7 @@ function Item({ change, night }: { change: Change; night: BossMechanicsData | un
 }
 
 export function ChangesCard({ story, night }: { story: StoryData; night: BossMechanicsData | undefined }) {
-  const { digest } = usePull();
+  const { overview } = usePull();
   return (
     <SectionCard title={story.basis === "kill" ? "Clean up" : "Change before the next pull"} testId="summary-changes" className="gap-1.5">
       {story.changes.length > 0 ? (
@@ -78,7 +78,7 @@ export function ChangesCard({ story, night }: { story: StoryData; night: BossMec
         </ol>
       ) : (
         <p className="m-0 border-t border-line px-2 pt-2.5 text-[13px] text-mut">
-          {digest.coverage === "none"
+          {overview.coverage === "none"
             ? "KhadBot has no rules for this boss yet, so it can say what killed players but not what to do about it."
             : "KhadBot has no specific change to suggest from this pull."}
         </p>

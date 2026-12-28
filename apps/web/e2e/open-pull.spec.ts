@@ -27,7 +27,7 @@ test.use({ user: "alice" });
 
 async function skipIfLoaded(page: Page, fight: number): Promise<void> {
   test.skip(!E2E_REPORTS.includes(REAL), `${REAL} is not in E2E_REPORTS (it must be readable and not seeded)`);
-  const res = await page.request.get(`${HOSTED_API}/v1/reports/${REAL}/pulls/${fight}/digest`);
+  const res = await page.request.get(`${HOSTED_API}/v1/reports/${REAL}/pulls/${fight}`);
   test.skip(res.status() === 200, `fight ${fight} of ${REAL} is already loaded: reset the stack to run this`);
 }
 

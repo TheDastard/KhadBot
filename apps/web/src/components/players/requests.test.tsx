@@ -16,7 +16,6 @@ vi.mock("next/link", () => ({
   default: ({ onNavigate: _n, prefetch: _p, scroll: _s, ...rest }: ComponentProps<"a"> & Record<string, unknown>) => <a {...rest} />,
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/r/A/p/2/players/2", useSearchParams: () => new URLSearchParams() }));
-vi.mock("@/components/summary/deaths", () => ({ usePullDeaths: () => [] }));
 vi.mock("@/components/timeline/slice", () => ({ TimelineSlice: () => <div data-testid="slice" /> }));
 
 const get = vi.fn();
@@ -44,7 +43,7 @@ const pull = {
   fight: 2,
   full: false,
   group: { encounter_id: 1, difficulty: 5 },
-  digest: { outcome: "wipe", cutoff_ms: 90_000 },
+  overview: { outcome: "wipe", cutoff_ms: 90_000, deaths: [] },
   names: buildNames({ mechanics: { waves: "Waves" }, mechanic_verified: {}, mechanic_info: {} } as unknown as EncounterNamesData, undefined),
 } as unknown as PullValue;
 

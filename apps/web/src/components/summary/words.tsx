@@ -20,7 +20,6 @@ import { TabLink } from "@/components/pull/tab-link";
 import { windowSubject } from "@/lib/pull-route";
 import { cn } from "@/lib/utils";
 
-import { usePullDeaths } from "./deaths";
 import { recordAt } from "./logic";
 import type { Sentence, StoryPart } from "./queries";
 
@@ -30,8 +29,8 @@ const NAME = "font-semibold text-ink decoration-line hover:decoration-info";
 export const sentenceText = (s: Sentence) => s.parts.map((p) => p.text).join("");
 
 function Part({ part, sentence, headline }: { part: StoryPart; sentence: Sentence; headline: boolean }) {
-  const { code, fight, names } = usePull();
-  const deaths = usePullDeaths();
+  const { code, fight, names, overview } = usePull();
+  const deaths = overview.deaths;
   switch (part.kind) {
     case "time":
       return part.t_ms === null ? (

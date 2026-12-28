@@ -2,13 +2,13 @@
 //
 // TanStack Query keys and the hooks more than one area reads. A key starts with the route's resource and its path
 // parameters, so `invalidateQueries({ queryKey: queryKeys.pull(code, fight) })` refreshes everything about a pull
-// (the opening-a-pull flow does this when the digest is written, which swaps the pull page in without a reload).
+// (the opening-a-pull flow does this when the pull is loaded, which swaps the pull page in without a reload).
 // Area-specific queries live with their components and build their keys from these prefixes.
 
 "use client";
 
 import { unwrap, type ApiGet } from "@khadbot/api-client";
-import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { api, healthApi } from "./api";
 
@@ -17,7 +17,7 @@ export const queryKeys = {
   me: ["me"] as const,
   report: (code: string) => ["report", code] as const,
   pull: (code: string, fight: number) => ["report", code, "pull", fight] as const,
-  digest: (code: string, fight: number) => ["report", code, "pull", fight, "digest"] as const,
+  overview: (code: string, fight: number) => ["report", code, "pull", fight, "overview"] as const,
   players: (code: string) => ["report", code, "players"] as const,
   encounterArt: ["art", "encounters"] as const,
   spellIcons: ["art", "spells"] as const,
@@ -35,8 +35,8 @@ export function useHealth() {
 
 /**
  * `GET /v1/reports/{code}/pulls/{fight}/timeline`: the timeline's markers, one request per pull, started beside the
- * digest by `usePullDigest`. Never stale to the components that read it: they come and go with the pull's tabs, and a
- * tab change must not ask again. `usePullDigest`, mounted for as long as the pull is open, decides when it is old.
+ * overview by `usePullOverview`. Never stale to the components that read it: they come and go with the pull's tabs, and a
+ * tab change must not ask again. `usePullOverview`, mounted for as long as the pull is open, decides when it is old.
  */
 export function pullTimelineQuery(code: string, fight: number) {
   return queryOptions({
@@ -53,36 +53,33 @@ export function usePullTimeline(code: string, fight: number) {
   return useQuery(pullTimelineQuery(code, fight));
 }
 
+/** `GET /v1/reports/{code}/pulls/{fight}`: the query behind `usePullOverview` and `useLazyOverview`. */
+export function pullOverviewQuery(code: string, fight: number) {
+  return queryOptions({
+    queryKey: queryKeys.overview(code, fight),
+    queryFn: () => unwrap(api().GET("/v1/reports/{code}/pulls/{fight}", { params: { path: { code, fight } } })),
+    retry: (count, error) => count < 2 && !isClientError(error),
+  });
+}
+
 /**
- * `GET /v1/reports/{code}/pulls/{fight}/digest`: the pull page's main payload. A 404 (`pull_not_found`, or
- * `report_not_found` for a report this server holds nothing of) means the pull isn't loaded here; the pull route
- * shell shows its "not loaded" slot then. Not retried on a 4xx.
+ * The pull's overview: its outcome and length, every death and damage window, and how far its data can be trusted. A
+ * 404 (`pull_not_found`, or `report_not_found` for a report this server holds nothing of) means the pull isn't loaded
+ * here; the pull route shell shows its "not loaded" slot then. Not retried on a 4xx.
  *
  * Mount it once per open pull, in the route's layout. It also holds the pull's timeline: requested now rather than
- * once the digest has rendered a page (for a pull that isn't loaded it answers 404 like the digest, and opening the
+ * once the overview has rendered a page (for a pull that isn't loaded it answers 404 like the overview, and opening the
  * pull refetches both), and kept in the cache on tabs that draw none of it. Opening a pull again once its data is
  * older than the default stale time refetches both; `invalidateQueries(queryKeys.pull(...))` does at once.
  *
- * `timelineAfter` starts the timeline once the digest is in, for a page whose first content is another request
+ * `timelineAfter` starts the timeline once the overview is in, for a page whose first content is another request
  * (Summary's story): the API works a pull's answers out one at a time, and the timeline is the slowest.
  */
-export function usePullDigest(code: string, fight: number, options: { full?: boolean; timelineAfter?: boolean } = {}) {
-  const digest = useQuery({
-    queryKey: [...queryKeys.digest(code, fight), { full: !!options.full }],
-    queryFn: () =>
-      unwrap(
-        api().GET("/v1/reports/{code}/pulls/{fight}/digest", {
-          params: { path: { code, fight }, query: options.full ? { full: true } : {} },
-        }),
-      ),
-    retry: (count, error) => count < 2 && !isClientError(error),
-    // "Include after the wipe" changes the key: keep the page on screen (the capped digest) while the full one loads,
-    // rather than swapping the whole pull page for its skeleton.
-    placeholderData: keepPreviousData,
-  });
+export function usePullOverview(code: string, fight: number, options: { timelineAfter?: boolean } = {}) {
+  const overview = useQuery(pullOverviewQuery(code, fight));
   const { staleTime: _never, ...timeline } = pullTimelineQuery(code, fight);
-  useQuery({ ...timeline, enabled: !options.timelineAfter || digest.isSuccess, notifyOnChangeProps: [] });
-  return digest;
+  useQuery({ ...timeline, enabled: !options.timelineAfter || overview.isSuccess, notifyOnChangeProps: [] });
+  return overview;
 }
 
 /** `GET /v1/reports/{code}/players`: the report's players and their classes (PlayerName colours). */
@@ -133,5 +130,5 @@ function isClientError(error: unknown): boolean {
   return status >= 400 && status < 500;
 }
 
-/** The digest as the client reads it. */
-export type PullDigestData = ApiGet<"/v1/reports/{code}/pulls/{fight}/digest">;
+/** The overview as the client types it. */
+export type PullOverviewData = ApiGet<"/v1/reports/{code}/pulls/{fight}">;

@@ -1,7 +1,7 @@
 // apps/web/src/components/replay/queries.ts
 //
 // The replay's reads, keyed under the pull's prefix (`queryKeys.pull`), so opening a pull that was loading refreshes
-// them with the digest:
+// them with the overview:
 //   GET /v1/reports/{code}/pulls/{fight}/positions   the tracks, health and encounter debuffs (404
 //                                                    `positions_unavailable` for a pull stored before positions)
 //   GET /v1/art/arenas                               the arena backgrounds, once per session (`useArenaList`)

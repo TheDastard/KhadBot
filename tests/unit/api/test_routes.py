@@ -8,16 +8,18 @@ numbers, so the tests survive changes to ingest and analysis.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from urllib.parse import quote
 
 import polars as pl
 import pytest
 from helpers.api.datasets import MULTI_GROUP_REPORT
 
-from khadbot.api.views import EVENT_ROW_CAP, MAX_EVENT_WINDOW_MS, burn_markers
+from khadbot.api.views import EVENT_ROW_CAP, MAX_EVENT_WINDOW_MS, burn_markers, pull_overview
 from khadbot.encounter.analysis.cause_limits import DEFAULT_LIMITS
 from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.analysis.health import health_readings
+from khadbot.encounter.digest import UNREGISTERED_CAP, unregistered_damage
 from khadbot.encounter.evidence import pull_summary
 
 
@@ -108,63 +110,55 @@ def test_report_and_night_answer_while_records_are_built(dataset, client):
 
 
 def test_unknown_report(client):
-    for path in ("", "/night", "/pulls/1/digest", "/pulls/1/timeline", "/pulls/1/findings"):
+    for path in ("", "/night", "/pulls/1", "/pulls/1/timeline", "/pulls/1/findings"):
         assert_error(client.get(f"/v1/reports/NOPE{path}"), 404, "report_not_found")
     assert_error(client.get("/v1/reports/NOPE/pulls/1/events?t_from_ms=0&t_to_ms=1000"), 404, "report_not_found")
 
 
 @pytest.mark.parametrize("code", ["bad:code", "bad*code", "bad|code"])
 def test_code_no_storage_key_can_hold_is_an_unknown_report(client, code):
-    for path in ("", "/night", "/pulls/1/digest"):
+    for path in ("", "/night", "/pulls/1"):
         assert_error(client.get(f"/v1/reports/{code}{path}"), 404, "report_not_found")
 
 
 def test_unknown_pull(dataset, client):
-    for path in ("digest", "timeline", "findings", "events?t_from_ms=0&t_to_ms=1000"):
-        assert_error(client.get(f"/v1/reports/{dataset.code}/pulls/9999/{path}"), 404, "pull_not_found")
+    for path in ("", "/timeline", "/findings", "/events?t_from_ms=0&t_to_ms=1000"):
+        assert_error(client.get(f"/v1/reports/{dataset.code}/pulls/9999{path}"), 404, "pull_not_found")
 
 
 def test_bad_parameter_uses_the_error_body(dataset, client):
-    assert_error(client.get(f"/v1/reports/{dataset.code}/pulls/abc/digest"), 422, "bad_request")
+    assert_error(client.get(f"/v1/reports/{dataset.code}/pulls/abc"), 422, "bad_request")
     assert_error(client.get(f"/v1/reports/{dataset.code}/pulls/{dataset.fights[0]}/events"), 422, "bad_request")
 
 
 # ===========================================================================
-# Digest and timeline
+# Pull overview and timeline
 # ===========================================================================
 
 
-def test_digest_equals_build_digest(dataset, client):
-    for fight in dataset.fights:
-        expected = dataset.digest(fight)
-        got = client.get(f"/v1/reports/{dataset.code}/pulls/{fight}/digest").json()
-        assert got == expected.model_dump(mode="json")
-
-
-def test_full_digest_has_every_record(dataset, client):
+def test_pull_overview_hold_every_record_uncapped(dataset, client):
+    friendly = client.app.state.ctx.data.friendly_registry()
     for fight in dataset.fights:
         r = records(dataset, fight)
-        got = client.get(f"/v1/reports/{dataset.code}/pulls/{fight}/digest?full=true").json()
-        assert sorted(d["ref"] for d in got["deaths"]) == sorted(d.ref for d in r.deaths)
-        assert [d["after_cutoff"] for d in got["deaths"]] == sorted(d.after_cutoff for d in r.deaths)
-        assert sorted(m["ref"] for m in got["mechanics"]) == sorted(m.ref for m in r.mechanics)
-        for category in ("defensive", "offensive", "utility"):
-            uses = [c.ref for c in r.cooldowns if c.category == category]
-            assert [c["ref"] for c in got[f"{category}_cooldowns"]] == uses
-        assert [w["ref"] for w in got["coverage_windows"]] == [w.ref for w in r.windows]
-        assert [b["ref"] for b in got["burn_windows"]] == [b.ref for b in r.burns]
+        got = client.get(f"/v1/reports/{dataset.code}/pulls/{fight}").json()
+        assert [(d["ref"], d["name"], d["t_ms"], d["after_cutoff"], d["mechanic_ids"]) for d in got["deaths"]] == [
+            (d.ref, d.name, d.t_ms, d.after_cutoff, d.mechanic_ids) for d in r.deaths
+        ]
+        assert got["windows"] == [w.model_dump(mode="json") for w in r.windows]
+        unregistered, _ = unregistered_damage(r.annotated, r.enc, r.abilities, friendly)
+        assert got["unregistered"] == [u.model_dump(mode="json") for u in unregistered]
         capped = r.digest.model_dump(mode="json")
-        for field in (
-            "pull_key",
-            "outcome",
-            "coverage",
-            "anomalies",
-            "produced_from",
-            "unregistered",
-            "aggro",
-            "friendly_damage",
-        ):
-            assert got[field] == capped[field]
+        assert got["unregistered"][: len(capped["unregistered"])] == capped["unregistered"]
+        same = ("pull_key", "encounter_name", "outcome", "duration_ms", "phase_reached", "boss_pct", "boss_hp_pct")
+        for name in (*same, "cutoff_ms", "coverage", "anomalies"):
+            assert got[name] == capped[name], name
+
+
+def test_pull_overview_lists_every_unregistered_ability(real_dataset):
+    # Without its encounter file, every ability that hit a player is unregistered.
+    r = replace(records(real_dataset, real_dataset.fights[0]), enc=None)
+    got = pull_overview(r, real_dataset.ctx.data.friendly_registry())
+    assert len(got.unregistered) > UNREGISTERED_CAP
 
 
 def test_timeline_mechanic_markers_carry_blame(real_dataset):
@@ -612,7 +606,7 @@ def test_labels_fall_back_to_the_loaded_pulls_without_cached_metadata():
 
 def test_pull_health_gives_the_raid_per_second(dataset, client):
     base = f"/v1/reports/{dataset.code}/pulls/{dataset.fights[0]}"
-    duration_ms = client.get(f"{base}/digest").json()["duration_ms"]
+    duration_ms = client.get(base).json()["duration_ms"]
     body = client.get(f"{base}/health").json()
     assert body["kind"] == "raid"
     assert len(body["avg_pct"]) == len(body["alive"]) == duration_ms // 1000 + 1

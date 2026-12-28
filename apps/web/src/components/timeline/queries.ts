@@ -1,7 +1,7 @@
 // apps/web/src/components/timeline/queries.ts
 //
 // The timeline's two reads, with keys under the pull's prefix (`queryKeys.pull`), so opening a pull that was loading
-// refreshes them with the digest:
+// refreshes them with the overview:
 //   GET /v1/reports/{code}/pulls/{fight}/timeline   the markers, one request per pull
 //   GET /v1/reports/{code}/pulls/{fight}/events     the zoomed window's rows (30 s at most, 200 rows at most)
 
@@ -20,7 +20,7 @@ function isClientError(error: unknown): boolean {
   return status >= 400 && status < 500;
 }
 
-/** The timeline's markers (lib/queries.ts's query, which the pull route starts beside the digest). */
+/** The timeline's markers (lib/queries.ts's query, which the pull route starts beside the overview). */
 export { usePullTimeline } from "@/lib/queries";
 
 export interface EventsQuery {

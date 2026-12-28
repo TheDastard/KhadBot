@@ -26,7 +26,7 @@ import { ArtFooter } from "@/components/shared/boss-art";
 import { uncoveredCount } from "@/components/throughput/logic";
 import { FocusSync, useFocusFull, useRememberedFocus } from "@/lib/focus";
 import { parsePullPath } from "@/lib/pull-route";
-import { usePullTimeline, type PullDigestData } from "@/lib/queries";
+import { usePullTimeline, type PullOverviewData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { PullHeader } from "./header";
@@ -47,22 +47,22 @@ function RememberedFocus({ code }: { code: string }) {
 export function PullFrame({
   code,
   fight,
-  digest,
+  overview,
   children,
 }: {
   code: string;
   fight: number;
-  digest: PullDigestData;
+  overview: PullOverviewData;
   children: ReactNode;
 }) {
   const full = useFocusFull();
   const context = usePullContext(code, fight);
   const { group, summary, names } = context;
-  // The header's count, from what is loaded already; none until the pull's summary is in (the digest's list is capped).
-  const deaths = summary ? deathCounts(digest, summary).counted : undefined;
+  // The header's count, from what is loaded already; none until the pull's summary, which says how many came before the wipe, is in.
+  const deaths = summary ? deathCounts(overview, summary).counted : undefined;
   const pull = useMemo<PullValue>(
-    () => ({ code, fight, digest, group, summary, names, full }),
-    [code, fight, digest, group, summary, names, full],
+    () => ({ code, fight, overview, group, summary, names, full }),
+    [code, fight, overview, group, summary, names, full],
   );
   const tab = parsePullPath(usePathname())?.tab ?? null;
   const mechanics = useMechanicsToLookAt(code, fight, tab === "mechanics");
@@ -96,15 +96,15 @@ export function PullFrame({
       <PullRail code={code} fight={fight} collapsed={collapsed} onToggle={held ? null : toggleRail} heldNote={beside ? "Folded beside" : null} />
       <main className="flex min-w-0 flex-col gap-4 px-4 pt-6 pb-16 md:px-7">
         <div className="-mx-4 -mt-6 flex flex-col border-b border-line md:-mx-7">
-          <PullHeader code={code} fight={fight} digest={digest} context={context} />
+          <PullHeader code={code} fight={fight} overview={overview} context={context} />
           <PullTabs
             code={code}
             fight={fight}
             current={tab}
             numbers={{ deaths, mechanics, throughput }}
-            hasCutoff={digest.outcome !== "kill" && digest.cutoff_ms !== null}
+            hasCutoff={overview.outcome !== "kill" && overview.cutoff_ms !== null}
           />
-          <PullStrip code={code} fight={fight} digest={digest} names={names} />
+          <PullStrip code={code} fight={fight} overview={overview} names={names} />
         </div>
         <PullProvider value={pull}>{children}</PullProvider>
         <ContextPanel code={code} fight={fight} />

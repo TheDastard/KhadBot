@@ -1,6 +1,6 @@
 // apps/web/src/components/pull/names.ts
 //
-// Display names for the IDs the digest and the records carry. The encounter's names lookup gives mechanics, phases
+// Display names for the IDs the overview and the records carry. The encounter's names lookup gives mechanics, phases
 // and damage windows; the cooldown registry gives spells. When a lookup is missing (an encounter without a file, a
 // request that failed) the ID itself is shown, made readable ("caustic_waves" -> "Caustic waves"). The lookup also
 // gives each mechanic's description, failure rule in plain words and abilities (`mechanicFacts`), and which mechanic

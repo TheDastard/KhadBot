@@ -120,7 +120,7 @@ const pull = {
   fight: 1,
   full: false,
   group: { encounter_id: 1, difficulty: 5 },
-  digest: { deaths: [] },
+  overview: { deaths: [] },
   names: buildNames(NAMES, undefined),
 } as unknown as PullValue;
 const show = (node: React.ReactNode) =>

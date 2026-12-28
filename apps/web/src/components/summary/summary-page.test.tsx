@@ -84,7 +84,7 @@ const value = {
   full: false,
   names: buildNames(undefined, undefined),
   group: { encounter_id: 1, difficulty: 5, pulls },
-  digest: {
+  overview: {
     outcome: "wipe",
     duration_ms: 120_000,
     cutoff_ms: null,
@@ -93,10 +93,10 @@ const value = {
   },
 } as unknown as PullValue;
 
-const show = (over: Partial<PullValue["digest"]> = {}) =>
+const show = (over: Partial<PullValue["overview"]> = {}) =>
   render(
     <TooltipProvider>
-      <PullProvider value={{ ...value, digest: { ...value.digest, ...over } as PullValue["digest"] }}>
+      <PullProvider value={{ ...value, overview: { ...value.overview, ...over } as PullValue["overview"] }}>
         <SummaryPage />
       </PullProvider>
     </TooltipProvider>,

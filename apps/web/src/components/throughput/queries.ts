@@ -1,7 +1,7 @@
 // apps/web/src/components/throughput/queries.ts
 //
 // What Throughput alone reads: whether the pull's raid cooldowns met the damage that needed them, who was lowest
-// just after a damage window hit, the pull's burn windows and who held its bosses. The first is asked for beside the digest (`usePullDamageTakenEarly`, in the route's
+// just after a damage window hit, the pull's burn windows and who held its bosses. The first is asked for beside the overview (`usePullDamageTakenEarly`, in the route's
 // shell), so the page's first sentence doesn't wait for a page.
 
 "use client";
@@ -66,7 +66,7 @@ export function useWindowLows(code: string, fight: number, tMs: number) {
   });
 }
 
-/** Starts it while the digest is still on its way, when Throughput is the page being opened. */
+/** Starts it while the overview is still on its way, when Throughput is the page being opened. */
 export function usePullDamageTakenEarly(code: string, fight: number, wanted: boolean): void {
   const { staleTime: _never, ...query } = pullDamageTakenQuery(code, fight);
   useQuery({ ...query, enabled: wanted, notifyOnChangeProps: [] });

@@ -4,8 +4,8 @@
 // was covered), phase starts, deaths, the point the wipe was decided (wipes only) and the playhead. It is one slider:
 // press or drag, or the arrow keys (1 s; with Shift, or Page Up and Down, 10 s; Home and End), move the playhead and
 // nothing else. The playhead is drawn by writing to the element from a subscription (lib/playhead.ts), so playback and
-// dragging re-render nothing. Its marks come from the digest and the timeline the pull's frame has already loaded; the
-// deaths from the timeline, since the digest lists ten at most. On a phone a window's name is its mark and number.
+// dragging re-render nothing. Its marks come from the overview and the timeline the pull's frame has already loaded.
+// On a phone a window's name is its mark and number.
 
 "use client";
 
@@ -13,7 +13,7 @@ import { memo, useCallback, useId, useLayoutEffect, useRef, type KeyboardEvent, 
 
 import { formatClock, formatClockTenths } from "@/lib/format";
 import { commitPlayhead, currentPlayhead, setLivePlayhead, subscribePlayhead } from "@/lib/playhead";
-import { usePullTimeline, type PullDigestData } from "@/lib/queries";
+import { usePullTimeline, type PullOverviewData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import type { Names } from "./names";
@@ -22,25 +22,25 @@ import { stripKeyTarget, stripTicks, stripWindows } from "./strip-logic";
 interface Props {
   code: string;
   fight: number;
-  digest: PullDigestData;
+  overview: PullOverviewData;
   names: Names;
 }
 
-export const PullStrip = memo(function PullStrip({ code, fight, digest, names }: Props) {
-  const duration = digest.duration_ms;
+export const PullStrip = memo(function PullStrip({ code, fight, overview, names }: Props) {
+  const duration = overview.duration_ms;
   const timeline = usePullTimeline(code, fight).data;
   const phases = timeline?.phases ?? [];
-  const deaths = timeline?.deaths ?? digest.deaths;
+  const deaths = overview.deaths;
   const slider = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLSpanElement>(null);
   const dragging = useRef(false);
   const describedBy = useId();
   const pct = (ms: number) => (duration > 0 ? (Math.min(duration, Math.max(0, ms)) / duration) * 100 : 0);
-  const wipeAt = digest.outcome === "wipe" ? digest.cutoff_ms : null;
+  const wipeAt = overview.outcome === "wipe" ? overview.cutoff_ms : null;
   // The wipe's own words stand at the end, so no name runs under them.
   const wipeAtEnd = wipeAt !== null && pct(wipeAt) > 85;
   const windows = stripWindows(
-    digest.coverage_windows,
+    overview.windows,
     duration,
     (w) => `${names.window(w.window_id)} #${w.occurrence}`,
     wipeAt,

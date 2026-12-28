@@ -27,14 +27,14 @@ vi.mock("@/lib/queries", () => ({
   }),
 }));
 vi.mock("@/components/pull/queries", () => ({
-  useLazyDigest: () => ({
+  useLazyOverview: () => ({
     data: {
       deaths: [
         { ref: "ev:A:1:death:3", name: "Fay", phase_id: "p1", mechanic_ids: ["rage"], t_ms: 75_600 },
         { ref: "ev:A:1:death:4", name: "Gus", phase_id: null, mechanic_ids: ["waves"], t_ms: 90_000 },
         { ref: "ev:A:1:death:5", name: "Hal", phase_id: null, mechanic_ids: ["rage"], t_ms: 242_300 },
       ],
-      coverage_windows: [
+      windows: [
         { ref: "ev:A:1:win:rots:1", window_id: "rots", occurrence: 1, t_ms: 135_500, covered: true, defensive_cooldowns_active: [357170, 196718], ready_unused: [] },
         { ref: "ev:A:1:win:rots:2", window_id: "rots", occurrence: 2, t_ms: 284_542, covered: false, defensive_cooldowns_active: [], ready_unused: [] },
         {
@@ -178,7 +178,7 @@ describe("MechanicView", () => {
     expect(rows[0]!.textContent).toContain("1:12.4–1:12.9");
   });
 
-  it("chips the deaths in its window, from the digest", () => {
+  it("chips the deaths in its window, from the overview", () => {
     renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
     const deaths = within(screen.getByTestId("mechanic-deaths")).getAllByRole("link");
     expect(deaths.map((d) => d.textContent)).toEqual(["Stage One · death 3 · Fay", "death 5 · Hal"]);

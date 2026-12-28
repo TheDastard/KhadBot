@@ -1,7 +1,7 @@
 // apps/web/src/components/summary/you.tsx
 //
 // One line for the focus player: when they died and the failures charged to them on this pull before it was
-// decided. The failures come from the night's mechanics, which has every mechanic (the digest lists only some), and
+// decided. The failures come from the night's mechanics, which has every mechanic, and
 // are left out while that data can't say. Nothing without a focus player.
 
 "use client";
@@ -14,18 +14,16 @@ import { TimeLink } from "@/components/shared/time-link";
 import { useFocusFollow } from "@/lib/focus";
 import { usePlayers } from "@/lib/queries";
 
-import { usePullDeaths } from "./deaths";
 import { playerFailures } from "./logic";
 import { useBossMechanics } from "./queries";
 
 export function YouLine() {
-  const { code, fight, group } = usePull();
-  const all = usePullDeaths();
+  const { code, fight, group, overview } = usePull();
   const follow = useFocusFollow();
   const night = useBossMechanics(code, group?.encounter_id, group?.difficulty, follow !== null).data;
   const player = usePlayers(code).data?.players.find((p) => p.id === follow);
   if (!player) return null;
-  const deaths = all.filter((d) => d.name === player.name);
+  const deaths = overview.deaths.filter((d) => d.name === player.name);
   const failures = playerFailures(night, fight, player.id);
   return (
     <p

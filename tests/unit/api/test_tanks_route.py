@@ -67,10 +67,9 @@ def test_every_ref_opens(dataset, client):
 
 
 def test_it_moves_nothing_a_review_depends_on(dataset, client):
-    url = f"/v1/reports/{dataset.code}/pulls/{dataset.fights[0]}/digest"
-    before = client.get(url).json()["produced_from"]
+    before = dataset.produced_from()
     served(client, dataset.code, dataset.fights[0])
-    assert client.get(url).json()["produced_from"] == before
+    assert dataset.produced_from() == before
 
 
 @pytest.mark.parametrize(("path", "code"), [("NOPE/pulls/1", "report_not_found"), ("{}/pulls/999", "pull_not_found")])

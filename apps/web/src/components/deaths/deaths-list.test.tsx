@@ -22,7 +22,6 @@ vi.mock("@/lib/queries", () => ({
   useSpellIcons: () => ({ data: undefined }),
 }));
 vi.mock("@/components/summary/queries", () => ({ usePullStory: () => ({ isPending: false, data: undefined }) }));
-vi.mock("@/components/summary/deaths", () => ({ usePullDeaths: () => [] }));
 
 afterEach(() => {
   cleanup();
@@ -33,7 +32,7 @@ const pull = {
   code: "A",
   fight: 1,
   full: false,
-  digest: { deaths: [], mechanics: [] },
+  overview: { deaths: [], mechanics: [] },
   names: buildNames({ mechanics: { waves: "Caustic Waves" } } as unknown as EncounterNamesData, undefined),
 } as unknown as PullValue;
 

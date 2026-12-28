@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useOpenPull } from "@/components/open-pull/use-open-pull";
 import { POLL_MS, useReview } from "@/components/review/use-review";
 
-import { usePullDigest, usePullTimeline } from "./queries";
+import { usePullOverview, usePullTimeline } from "./queries";
 
 // The API's answers by route, and how often each was asked for.
 const answers: Record<string, () => { status: number; data: unknown }> = {};
@@ -20,16 +20,16 @@ vi.mock("./api", () => {
 });
 
 const PULL = "/v1/reports/{code}/pulls/{fight}";
-const DIGEST = `${PULL}/digest`;
+const OVERVIEW = PULL;
 const TIMELINE = `${PULL}/timeline`;
-const reads = () => [asked[DIGEST] ?? 0, asked[TIMELINE] ?? 0];
+const reads = () => [asked[OVERVIEW] ?? 0, asked[TIMELINE] ?? 0];
 
 /** The route's layout: it holds the pull's queries while `children`, a tab, come and go. */
 function Layout({ children }: { children?: React.ReactNode }) {
-  const digest = usePullDigest("A", 1);
+  const overview = usePullOverview("A", 1);
   return (
     <>
-      <p>{digest.isError ? "not loaded" : digest.data ? "loaded" : "loading"}</p>
+      <p>{overview.isError ? "not loaded" : overview.data ? "loaded" : "loading"}</p>
       {children}
     </>
   );
@@ -49,7 +49,7 @@ beforeEach(() => {
   // The app's own defaults (app/providers.tsx).
   client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false } } });
   for (const key of Object.keys(asked)) delete asked[key];
-  answers[DIGEST] = () => ({ status: 200, data: {} });
+  answers[OVERVIEW] = () => ({ status: 200, data: {} });
   answers[TIMELINE] = () => ({ status: 200, data: {} });
 });
 afterEach(() => {
@@ -59,7 +59,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("how long a pull's digest and timeline are good for", () => {
+describe("how long a pull's overview and timeline are good for", () => {
   it("asks once however long the pull stays open and whichever tab is shown", async () => {
     const { rerender } = render(app(<Layout />));
     await wait();
@@ -109,7 +109,7 @@ describe("how long a pull's digest and timeline are good for", () => {
     let loaded = false;
     const pull = () =>
       loaded ? { status: 200, data: {} } : { status: 404, data: { code: "pull_not_found", message: "No such pull." } };
-    answers[DIGEST] = pull;
+    answers[OVERVIEW] = pull;
     answers[TIMELINE] = pull;
     answers["POST /v1/reports"] = () => ({ status: 200, data: { ready: true, job: null } });
     function Opening() {

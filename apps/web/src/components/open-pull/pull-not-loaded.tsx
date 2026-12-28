@@ -1,7 +1,7 @@
 // apps/web/src/components/open-pull/pull-not-loaded.tsx
 //
 // The pull route's not-loaded slot: opens the pull, follows its job and draws "Opening a pull, loading". The pull
-// page replaces it when the digest is written (use-open-pull.ts invalidates the pull's queries).
+// page replaces it when the pull is loaded (use-open-pull.ts invalidates the pull's queries).
 
 "use client";
 

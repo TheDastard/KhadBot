@@ -2,7 +2,7 @@
 //
 // The Summary page on the seeded SYNTH01 pulls (one wipe, one kill): each time, name and record goes where the rest of
 // the pull's pages send it, by mouse and by keyboard; the page fits a desktop window's fold and a phone's width; axe
-// passes in both themes; and the answer is readable under 300 ms after the digest arrives (@budget).
+// passes in both themes; and the answer is readable under 300 ms after the overview arrives (@budget).
 
 import type { Page } from "@playwright/test";
 
@@ -94,7 +94,7 @@ for (const [name, url] of [
   });
 }
 
-test("the answer is readable under 300 ms after the digest", { tag: "@budget" }, async ({ page }, testInfo) => {
+test("the answer is readable under 300 ms after the overview", { tag: "@budget" }, async ({ page }, testInfo) => {
   await page.addInitScript(() => {
     const w = window as unknown as { __verdictAt?: number };
     new MutationObserver((_, seen) => {
@@ -106,10 +106,10 @@ test("the answer is readable under 300 ms after the digest", { tag: "@budget" },
   await page.goto(WIPE);
   await page.waitForFunction(() => (window as unknown as { __verdictAt?: number }).__verdictAt !== undefined);
   const ms = await page.evaluate(() => {
-    const digest = performance.getEntriesByType("resource").find((e) => /\/pulls\/1\/digest/.test(e.name));
-    return (window as unknown as { __verdictAt: number }).__verdictAt - (digest as PerformanceResourceTiming).responseEnd;
+    const overview = performance.getEntriesByType("resource").find((e) => /\/pulls\/1$/.test(e.name));
+    return (window as unknown as { __verdictAt: number }).__verdictAt - (overview as PerformanceResourceTiming).responseEnd;
   });
-  testInfo.annotations.push({ type: "budget", description: `digest to verdict ${ms.toFixed(0)} ms` });
+  testInfo.annotations.push({ type: "budget", description: `overview to verdict ${ms.toFixed(0)} ms` });
   console.log(testInfo.annotations.at(-1)?.description);
   expect(ms).toBeLessThan(300);
 });

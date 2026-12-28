@@ -71,6 +71,10 @@ class Dataset:
     def digest(self, fight: int) -> PullDigest:
         return build_digest(f"{self.code}:{fight}", self.store, self.enc_root, cache=self.cache, **self.registries)
 
+    def produced_from(self) -> dict[str, str]:
+        """What the app's records of the first pull were built from, which a cached review is keyed by."""
+        return dict(self.ctx.records(self.code, self.fights[0]).digest.produced_from)
+
     def ordinals(self, code: str | None = None) -> dict[int, int]:
         """
         Each boss fight's place within its encounter and difficulty in the whole report, read here straight from the

@@ -2,7 +2,7 @@
 api/views.py
 
 Pure builders behind the read endpoints: the cached report metadata (``ApiContext.report_meta``), a report's boss
-pulls (``boss_pulls``) and their grouping, the pull digest and timeline, capped event rows and cached findings with
+pulls (``boss_pulls``) and their grouping, the pull overview and timeline, capped event rows and cached findings with
 their staleness. They read through ``EncounterData`` (records, cached in its LRU), the ``FindingsStore`` and the
 raw page cache, and never call WCL or an LLM. The report list is ``deps.SqlReportDirectory``; the report detail
 and night summary are in ``night.py``, which reads them from the read-model tables.
@@ -32,6 +32,8 @@ from khadbot.api.schemas import (
     MechanicMarker,
     PhaseMarker,
     Place,
+    PullDeathBrief,
+    PullOverview,
     PullTimeline,
     TankHoldMarker,
     TauntMarker,
@@ -55,12 +57,12 @@ from khadbot.encounter.config_files import (
     encfile_hash,
     load_encounter_view,
 )
-from khadbot.encounter.digest import PullRecords
+from khadbot.encounter.digest import PullRecords, unregistered_damage
 from khadbot.encounter.evidence import EncounterData, event_row
 from khadbot.encounter.findings import FindingsStore
 from khadbot.encounter.ingest.fetch import RawPageCache
 from khadbot.encounter.ingest.normalize import parse_report_meta
-from khadbot.encounter.models import BurnWindowUse, PlayerBuild, Pull, PullDigest, make_ref
+from khadbot.encounter.models import BurnWindowUse, PlayerBuild, Pull, make_ref
 from khadbot.encounter.spec_roles import SpecRoles
 from khadbot.encounter.store import empty_positions
 from khadbot.storage import InvalidKeyError
@@ -231,22 +233,36 @@ def difficulty_name(difficulty: int | None) -> DifficultyName | None:
 # ---------------------------------------------------------------------------
 
 
-def full_digest(r: PullRecords) -> PullDigest:
+def pull_overview(r: PullRecords, friendly: FriendlyDamageRegistry) -> PullOverview:
     """
-    The digest with its capped lists replaced by every record (``?full=true``): every death, mechanic, cooldown cast
-    of each category, damage window and burn window, in time order (deaths and mechanics in the digest's own order).
+    The pull's own facts and its uncapped lists. The digest is the analyst's, with lists cut short to fit a prompt, so
+    only its uncut fields are read here.
     """
-    mechanics = sorted(r.mechanics, key=lambda m: (-m.failures, -m.damage_taken))
-    return r.digest.model_copy(
-        update={
-            "deaths": sorted(r.deaths, key=lambda d: (d.after_cutoff, d.t_ms)),
-            "mechanics": mechanics,
-            "defensive_cooldowns": [c for c in r.cooldowns if c.category == "defensive"],
-            "offensive_cooldowns": [c for c in r.cooldowns if c.category == "offensive"],
-            "utility_cooldowns": [c for c in r.cooldowns if c.category == "utility"],
-            "coverage_windows": list(r.windows),
-            "burn_windows": list(r.burns),
-        }
+    unregistered, _ = unregistered_damage(r.annotated, r.enc, r.abilities, friendly)
+    return PullOverview(
+        pull_key=r.pull.pull_key,
+        encounter_name=r.pull.encounter_name,
+        outcome=r.digest.outcome,
+        duration_ms=r.pull.duration_ms,
+        phase_reached=r.digest.phase_reached,
+        boss_pct=r.pull.boss_pct,
+        boss_hp_pct=r.pull.boss_hp_pct,
+        cutoff_ms=r.annotated.cutoff_ms,
+        deaths=[
+            PullDeathBrief(
+                ref=d.ref,
+                name=d.name,
+                t_ms=d.t_ms,
+                phase_id=d.phase_id,
+                after_cutoff=d.after_cutoff,
+                mechanic_ids=d.mechanic_ids,
+            )
+            for d in r.deaths
+        ],
+        windows=r.windows,
+        unregistered=unregistered,
+        coverage=r.digest.coverage,
+        anomalies=r.digest.anomalies,
     )
 
 

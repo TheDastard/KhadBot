@@ -213,13 +213,13 @@ function ElsewhereCard({ w }: { w: DamageWindow }) {
 // ---------------------------------------------------------------------------
 
 function Found({ data, w }: { data: DamageTakenData; w: DamageWindow }) {
-  const { code, fight, digest } = usePull();
+  const { code, fight, overview } = usePull();
   const focus = useFocusName(code);
   const lanes = useMemo(() => ({ notes: laneNotes(data, w.ref), focus }), [data, w.ref, focus]);
   const peaks = useMemo(() => peaksOf(data.big_hits), [data]);
   const span = useMemo(
-    () => ({ startMs: Math.max(0, w.t_ms - AROUND_MS), endMs: Math.min(digest.duration_ms, w.end_ms + AROUND_MS) }),
-    [w, digest.duration_ms],
+    () => ({ startMs: Math.max(0, w.t_ms - AROUND_MS), endMs: Math.min(overview.duration_ms, w.end_ms + AROUND_MS) }),
+    [w, overview.duration_ms],
   );
   const at = data.windows.indexOf(w);
   const [before, after] = [data.windows[at - 1], data.windows[at + 1]];

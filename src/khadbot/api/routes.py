@@ -43,6 +43,7 @@ from khadbot.api.schemas import (
     PullDeaths,
     PullHealth,
     PullMechanics,
+    PullOverview,
     PullPositions,
     PullScene,
     PullStory,
@@ -57,11 +58,10 @@ from khadbot.api.views import (
     ApiError,
     cached_findings,
     events_page,
-    full_digest,
+    pull_overview,
     timeline,
 )
 from khadbot.encounter.evidence import UnresolvableRef, parse_ref
-from khadbot.encounter.models import PullDigest
 
 REPORT_CAP = 200
 FINDINGS_CAP = 50
@@ -135,17 +135,19 @@ def get_night(code: str, ctx: Ctx) -> NightSummary:
 
 
 @router.get(
-    "/reports/{code}/pulls/{fight}/digest",
-    response_model=PullDigest,
+    "/reports/{code}/pulls/{fight}",
+    response_model=PullOverview,
     responses=_NOT_FOUND,
     tags=["pulls"],
     dependencies=_GATE,
 )
-def get_digest(code: str, fight: int, ctx: Ctx, full: bool = False) -> PullDigest:
-    """The pull's digest as built. ``full=true`` replaces the capped lists with every record."""
+def get_pull(code: str, fight: int, ctx: Ctx) -> PullOverview:
+    """
+    The pull's outcome, length, phase reached and boss health, every death and damage window, and how far its data can
+    be trusted: coverage, every ability the encounter file does not name, and anomalies.
+    """
     with ctx.lock:
-        r = ctx.records(code, fight)
-        return full_digest(r) if full else r.digest
+        return pull_overview(ctx.records(code, fight), ctx.data.friendly_registry())
 
 
 @router.get(
