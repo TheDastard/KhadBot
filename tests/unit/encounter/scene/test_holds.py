@@ -30,8 +30,29 @@ def test_a_tank_swap_is_two_holds_and_nothing_more():
     # The second runs to the boss's last swing: it went quiet long before the pull ended.
     assert _short(result.holds) == [(BOSS, ALICE, 1_000, 5_000), (BOSS, BOB, 5_000, 7_000)]
     assert [h.event_ref for h in result.holds] == ["ev:MADEUP01:1:event:0", "ev:MADEUP01:1:event:2"]
-    # A hold states who had the boss: nothing in it judges the swap.
-    assert set(SceneHold.model_fields) == {"event_ref", "boss", "player_id", "start_ms", "end_ms"}
+    assert [h.swapped_from for h in result.holds] == [None, ALICE]
+    # A hold states who had the boss and whom it left: nothing in it judges the swap.
+    assert set(SceneHold.model_fields) == {"event_ref", "boss", "player_id", "start_ms", "end_ms", "swapped_from"}
+
+
+def test_a_swap_is_from_a_hold_that_ran_to_within_2_s_of_it():
+    # Alice's hold ends at her last swing, when the boss goes quiet for more than 20 s.
+    def after(quiet_ms: int) -> list[int | None]:
+        rows = [_swing(1_000, ALICE), _swing(2_000, ALICE), _swing(2_000 + quiet_ms, BOB), _swing(40_000, BOB)]
+        return [h.swapped_from for h in scene(*rows).holds][:2]
+
+    assert after(20_000) == [None, ALICE]  # not quiet for long enough to end her hold early
+    assert after(20_001) == [None, None]  # it ended 20 s ago: the boss only picks somebody
+
+
+def test_the_same_player_again_is_no_swap_and_each_boss_has_its_own():
+    second = [_swing(1_500, BOB, instance=2), _swing(2_500, ALICE, instance=2), _swing(9_000, ALICE, instance=2)]
+    rows = [_swing(1_000, ALICE), _swing(2_000, ALICE), _swing(9_000, ALICE), *second]
+    assert [(h.boss.instance, h.player_id, h.swapped_from) for h in scene(*rows).holds] == [
+        (None, ALICE, None),
+        (2, BOB, None),
+        (2, ALICE, BOB),
+    ]
 
 
 def test_a_boss_row_without_an_instance_is_the_same_unit_as_instance_1():

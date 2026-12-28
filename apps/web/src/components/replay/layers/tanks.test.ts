@@ -5,20 +5,20 @@ import { layerNotes } from "./index";
 import type { SceneData } from "./layer";
 import { prepareTanks, stackWords, tanks } from "./tanks";
 
-const hold = (player_id: number, start_ms: number, end_ms: number, boss = 9) =>
-  ({ event_ref: `h${boss}:${start_ms}`, boss: npcRef(boss), player_id, start_ms, end_ms }) as SceneData["holds"][number];
+const hold = (player_id: number, start_ms: number, end_ms: number, boss = 9, swapped_from: number | null = null) =>
+  ({ event_ref: `h${boss}:${start_ms}`, boss: npcRef(boss), player_id, start_ms, end_ms, swapped_from }) as SceneData["holds"][number];
 const mechanics = { debuffs: { 7: { tank_stacks: { label: "Fangs", limit: 1 } } } } as unknown as SceneData["mechanics"];
 const debuffs = [
   { actor_id: 2, intervals: [{ ability_id: 7, mechanic_id: "m", start_ms: 1000, end_ms: 9000, stacks: [{ t_ms: 1000, n: 1 }, { t_ms: 3000, n: 2 }] }] },
 ];
 
 describe("tanks", () => {
-  it("announces a swap only where one hold ran into another's", () => {
-    const data = prepareTanks(source({ holds: [hold(1, 0, 5000), hold(2, 5000, 9000), hold(1, 40_000, 50_000)] }))!;
+  it("announces the swaps the holds name, and no other change of holder", () => {
+    const data = prepareTanks(source({ holds: [hold(1, 0, 5000), hold(2, 5000, 9000, 9, 1), hold(1, 40_000, 50_000)] }))!;
     expect(data.swaps.map((s) => `${s.t} ${s.from} to ${s.to}`)).toEqual(["5000 U1 to U2"]);
   });
   it("marks whoever the boss is on, and words a swap without blame", () => {
-    const src = source({ holds: [hold(1, 0, 5000), hold(2, 5000, 9000)] });
+    const src = source({ holds: [hold(1, 0, 5000), hold(2, 5000, 9000, 9, 1)] });
     const holder = (ms: number) => arcs(render(tanks, src, ms).calls)[0]!.slice(0, 2);
     const { view } = render(tanks, src, 100);
     expect(holder(100)).toEqual(view.toScreen(40, 40));

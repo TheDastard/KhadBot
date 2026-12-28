@@ -6503,6 +6503,11 @@ export interface components {
              * @description ms from fight start
              */
             start_ms: number;
+            /**
+             * Swapped From
+             * @description Actor ID of the player the boss left for this one: a tank swap, which is normal and never a mistake. A hold is one when the boss's last listed hold was another player's and ran to within 2 s of this one's start; null otherwise
+             */
+            swapped_from: number | null;
         };
         /**
          * SceneKick

@@ -241,12 +241,15 @@ A debuff whose `replay.debuffs[].then` has the effect `drop` leaves a `drops` ro
 ## Holds
 
 `holds` says who each boss was attacking, from the aggro spans the digest uses (`analysis/aggro.py`): a melee swing names
-its target and a taunt hands the boss over. A hold says who had the boss and nothing more, since a tank swap is normal.
+its target and a taunt hands the boss over. A hold says who had the boss, and `swapped_from` whom it left when the hold
+began with a swap. Nothing judges a swap: it is normal.
 
 - Bosses are the report's `boss` actors. A span on a pet or a totem, and one with no length (a single swing before the
   boss went quiet), is left out.
 - A boss row without an instance number is read as instance 1, so one boss has one holder at a time.
 - A span doesn't end at its holder's death: it runs to the boss's next switch, its death or 20 s of quiet.
+- A swap is a change of holder where the last listed hold ran to within 2 s of the new one. After longer the boss only
+  picked somebody, and `swapped_from` is null.
 
 ## Shields
 

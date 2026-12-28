@@ -1,8 +1,8 @@
 // apps/web/src/components/replay/layers/tanks.ts
 //
 // Tanks: a ring and a shield badge on whoever each boss is attacking, their stacks of the debuffs the encounter file
-// marks as tank stacks, and a notice when a boss changes target. A swap is normal, so it is never worded or coloured as
-// a mistake; only a count past the file's limit is.
+// marks as tank stacks, and a notice for each swap the scene's holds name. A swap is normal, so it is never worded or
+// coloured as a mistake; only a count past the file's limit is.
 
 import { stacksAt, type DebuffInterval } from "../debuffs";
 import { unitKey } from "../tracks";
@@ -12,22 +12,19 @@ import { line, ring } from "./paint";
 
 /** How long a swap is announced. */
 export const SWAP_MS = 2500;
-/** A new holder is a swap when the last one's hold ran to here; after a longer quiet the boss only picks somebody. */
-const SWAP_GAP_MS = 2000;
 const HOLD_R = 13;
 /** The shield badge, from the holder's marker: its lower left, clear of a stack badge on the upper left. */
 const BADGE = { dx: -14, dy: 8, r: 6 };
 
 interface Hold {
   boss: UnitRef;
-  /** The boss's key, for swaps and for telling how many bosses are held. */
-  key: string;
   player: number;
   start: number;
   end: number;
 }
 
 interface Swap {
+  /** The boss and the moment. */
   key: string;
   boss: UnitRef;
   from: string;
@@ -51,18 +48,13 @@ export interface TankData {
 }
 
 export function prepareTanks({ scene, positions, names }: LayerSource): TankData | null {
-  const holds: Hold[] = (scene.holds ?? []).map((h) => ({
-    boss: h.boss, key: unitKey(h.boss.actor_id, h.boss.instance), player: h.player_id, start: h.start_ms, end: h.end_ms,
-  })); // prettier-ignore
-  const last = new Map<string, Hold>();
-  const swaps: Swap[] = [];
-  for (const h of [...holds].sort((a, b) => a.start - b.start)) {
-    const before = last.get(h.key);
-    if (before && before.player !== h.player && h.start - before.end <= SWAP_GAP_MS) {
-      swaps.push({ key: `${h.key}:${h.start}`, boss: h.boss, from: names.unit(before.player), to: names.unit(h.player), player: h.player, t: h.start });
-    }
-    last.set(h.key, h);
-  }
+  const rows = scene.holds ?? [];
+  const holds: Hold[] = rows.map((h) => ({ boss: h.boss, player: h.player_id, start: h.start_ms, end: h.end_ms }));
+  const swaps = rows.flatMap((h): Swap[] => {
+    if (h.swapped_from === null) return [];
+    const key = `${unitKey(h.boss.actor_id, h.boss.instance)}:${h.start_ms}`;
+    return [{ key, boss: h.boss, from: names.unit(h.swapped_from), to: names.unit(h.player_id), player: h.player_id, t: h.start_ms }];
+  });
   const debuffs = scene.mechanics?.debuffs ?? {};
   const stacked = (positions.debuffs ?? []).flatMap((p) =>
     p.intervals.flatMap((interval): Stacked[] => {

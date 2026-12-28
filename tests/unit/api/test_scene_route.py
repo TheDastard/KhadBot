@@ -306,7 +306,7 @@ def test_the_longest_recorded_pull_is_small(real_dataset):
 
 def test_recorded_kicks_holds_and_replay_facts(real_dataset):
     store = real_dataset.store
-    kicks = holds = 0
+    kicks = holds = swaps = 0
     for code in store.reports():
         npcs = [a.actor_id for a in store.actors(code) if a.kind in ("npc", "boss")]
         for pull in store.pulls(code):
@@ -334,12 +334,16 @@ def test_recorded_kicks_holds_and_replay_facts(real_dataset):
             for h in body.holds:
                 boss = (h.boss.actor_id, h.boss.instance)
                 assert until.get(boss, 0) <= h.start_ms < h.end_ms
+                # A swap takes the boss from another player, whose own hold on it had just run out.
+                if h.swapped_from is not None:
+                    assert h.swapped_from != h.player_id and h.start_ms - until[boss] <= 2000
+                    swaps += 1
                 until[boss] = h.end_ms
             day = pull_day(real_dataset.ctx.report_start_ms(code), pull.start_ms)
             assert body.mechanics == load_replay_view(pull.encounter_id, pull.difficulty, day=day)
             kicks += len(kicked)
             holds += len(body.holds)
-    assert min(kicks, holds) > 0
+    assert min(kicks, holds, swaps) > 0
 
 
 # ===========================================================================

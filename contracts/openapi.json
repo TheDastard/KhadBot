@@ -11271,6 +11271,18 @@
             "description": "ms from fight start",
             "title": "Start Ms",
             "type": "integer"
+          },
+          "swapped_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Actor ID of the player the boss left for this one: a tank swap, which is normal and never a mistake. A hold is one when the boss's last listed hold was another player's and ran to within 2 s of this one's start; null otherwise",
+            "title": "Swapped From"
           }
         },
         "required": [
@@ -11278,7 +11290,8 @@
           "boss",
           "player_id",
           "start_ms",
-          "end_ms"
+          "end_ms",
+          "swapped_from"
         ],
         "title": "SceneHold",
         "type": "object"
