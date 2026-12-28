@@ -1,6 +1,15 @@
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { commitPlayhead, currentPlayhead, dropLivePlayhead, resetPlayheadForTests, setLivePlayhead, subscribePlayhead } from "./playhead";
+import {
+  commitPlayhead,
+  currentPlayhead,
+  dropLivePlayhead,
+  resetPlayheadForTests,
+  setLivePlayhead,
+  subscribePlayhead,
+  usePlayheadSlice,
+} from "./playhead";
 import { replaceFocus } from "./focus";
 
 function at(search: string) {
@@ -61,6 +70,29 @@ describe("the shared playhead", () => {
     setLivePlayhead(5000);
     dropLivePlayhead();
     expect(currentPlayhead()).toBe(5000);
+  });
+
+  it("renders a slice's reader only when its value changes, and reads a new selector at once", () => {
+    let renders = 0;
+    const { result, rerender } = renderHook(
+      ({ from }) => {
+        renders += 1;
+        return usePlayheadSlice((ms) => (ms ?? 0) >= from);
+      },
+      { initialProps: { from: 1000 } },
+    );
+    expect(result.current).toBe(false);
+    act(() => setLivePlayhead(500));
+    act(() => setLivePlayhead(999));
+    expect(renders).toBe(1);
+    act(() => setLivePlayhead(1000));
+    expect([result.current, renders]).toEqual([true, 2]);
+    rerender({ from: 2000 });
+    expect(result.current).toBe(false);
+    act(() => setLivePlayhead(2000));
+    expect(result.current).toBe(true);
+    act(() => commitPlayhead(1500));
+    expect(result.current).toBe(false);
   });
 
   it("keeps a window the playhead stops inside, and replaces one it leaves", () => {

@@ -99,6 +99,18 @@ export function usePlayhead(stepMs = 0): number | null {
   );
 }
 
+/**
+ * A value read off the playhead; re-renders only when that value changes. `select` may close over props: a render
+ * always reads it afresh. It gets null without a playhead, and on the server.
+ */
+export function usePlayheadSlice<T extends string | number | boolean | null>(select: (ms: number | null) => T): T {
+  return useSyncExternalStore(
+    subscribePlayhead,
+    () => select(currentPlayhead()),
+    () => select(null),
+  );
+}
+
 /** Forget the live playhead (tests only). */
 export function resetPlayheadForTests(): void {
   live = null;
