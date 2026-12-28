@@ -34,6 +34,8 @@ tags:
           - src/khadbot/encounter/store.py
           - src/khadbot/encounter/records_store.py
           - tests/unit/encounter/ingest/**
+          - scripts/data/add_builds.py
+          - tests/unit/scripts/data/test_add_builds.py
           - scripts/data/add_facing.py
           - tests/unit/scripts/data/test_add_facing.py
           - scripts/data/add_replay_auras.py

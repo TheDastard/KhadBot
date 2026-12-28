@@ -131,9 +131,9 @@ events/<report>/builds/<fight>.json        # [PlayerBuild]; absent (builds() is 
 
 `events_hash`, `positions_hash`, `builds_hash` and `facing_hash` are content hashes. A normalize whose first three and
 pull metadata match rewrites nothing but a missing or outdated facing table. `facing_hash` is in no records or review
-key. Only the process job, `ingest_report`, `scripts/data/add_facing.py` and [`add_replay_auras`](replay-auras.md) write
-the event store; actors and abilities are rewritten only when they differ. `pulls.json` is rewritten under a per-report
-lock (`ReportLock`), in hosted mode a Postgres advisory lock (`db/locks.py`): its process jobs run in parallel.
+key. Only the process job, `ingest_report` and `scripts/data/add_*.py` ([auras](replay-auras.md),
+[builds](../wcl/report-data.md#builds-for-pulls-already-loaded)) write the event store; actors and abilities only when
+they differ, `pulls.json` under a per-report lock (`ReportLock`; hosted, a Postgres advisory lock, `db/locks.py`).
 
 `input_fingerprint` hashes what a pull's stored data is made from: `NORMALIZE_VERSION`, the pull metadata, the actors,
 and for each fetch spec its key, filter hash and the name and size of every cached page. It is computed from the raw

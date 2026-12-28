@@ -37,7 +37,7 @@ empty table; ``set_facing`` adds the table without touching the pull's events, p
 ``pulls.json`` is rewritten by every ``write_pull``, and process jobs for different pulls of one report write in
 parallel, so the read-modify-write runs under a per-report lock (``ReportLock``). The default is a lock within this
 process; hosted mode passes a Postgres advisory lock, which holds across worker processes (``khadbot.db.locks``).
-``set_input_fingerprint`` and ``set_facing`` take the same lock.
+``set_input_fingerprint``, ``set_facing`` and ``set_builds`` take the same lock.
 
 ``stored_pull`` returns a pull with the hashes and truncation its record holds, from one read of ``pulls.json``, so a
 lookup that needs all of them (the records key, the annotation cache check) reads the record once. ``stored_pulls``
@@ -240,6 +240,8 @@ class EventStore(Protocol):
 
     def set_facing(self, pull_key: str, facing: pl.DataFrame) -> None: ...
 
+    def set_builds(self, pull_key: str, builds: list[PlayerBuild]) -> None: ...
+
     def write_actors(self, code: str, actors: list[Actor]) -> None: ...
 
     def write_abilities(self, code: str, abilities: dict[int, str]) -> None: ...
@@ -435,6 +437,16 @@ class ParquetEventStore:
         if self._record(pull_key) is None:
             raise KeyError(f"pull {pull_key} is not stored")
         self._update_record(pull_key, self._put_facing(pull_key, facing))
+
+    def set_builds(self, pull_key: str, builds: list[PlayerBuild]) -> None:
+        """
+        Store the builds of a pull stored without them; nothing else of the pull changes. Raises ``KeyError`` if the pull
+        is not stored.
+        """
+        if self._record(pull_key) is None:
+            raise KeyError(f"pull {pull_key} is not stored")
+        self.blobs.put(self._builds_key(pull_key), _builds_bytes(builds))
+        self._update_record(pull_key, {"builds_hash": _builds_hash(builds)})
 
     def _put_facing(self, pull_key: str, facing: pl.DataFrame | None) -> dict[str, str | int | None]:
         """Write (None: remove) the pull's facing table; returns its fields of the ``pulls.json`` record."""

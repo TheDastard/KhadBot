@@ -144,12 +144,27 @@ request chain per channel, each page 10,000 rows:
 - `dataType: CombatantInfo` returns one `combatantinfo` event per player at the pull's start: spec, `talentTree`
   (SimC trait node entries with rank), `gear` (with `setID`), the `auras` already up and stats. Field list and the
   node-entry check: `probes.md`, "Combatant info results".
-- KhadBot fetches it unfiltered, as a batched spec, for about 1 point per pull (measured on `H7z1fqDXjRTFnbtg:10`,
-  `scripts/wcl/probe_combatant_info.py`); a multi-fight request splits by each row's `fight` like the other data
-  types. Every recorded fixture pull has it, and each pull's events name exactly its `friendlyPlayers`.
+- KhadBot fetches it unfiltered, as a batched spec, for about 1 point for a pull alone (measured on
+  `H7z1fqDXjRTFnbtg:10`, `scripts/wcl/probe_combatant_info.py`); a multi-fight request splits by each row's `fight`
+  like the other data types. Every recorded fixture pull has it, and each pull's events name exactly its
+  `friendlyPlayers`.
+- **Batched it is far cheaper:** 480 pulls of 27 reports took 32 requests and 90 points, reading the counter included
+  (`scripts/data/add_builds.py`). A report of 2 to 25 pulls costs 2 to 5, one of 26 to 50 about 4.
 - Normalize keeps `sourceID`, `specID`, each talent's `id` and `rank`, the number of items per `setID` and each
   aura's `ability` and `source` (`PlayerBuild`, `docs/encounter/pipeline.md`). The rest (stats, item and bonus
   IDs, PvP talents) is dropped. An aura's `source` can be another player: a raid buff cast before the pull.
+
+#### Builds for pulls already loaded
+
+A pull loaded before builds were fetched has none, and loading its report again would fetch every request added since.
+`scripts/data/add_builds.py` fetches `CombatantInfo` alone, up to 25 pulls a request, and writes only the builds, their
+hash and the pull's manifest. It spends WCL points on the app's token (2 to 4 for a report of up to 25 pulls), stops
+before `--max-points`, and never splits a failed request into one per pull. Stored reviews of those pulls go out of date.
+
+```
+uv run python scripts/data/add_builds.py --dry-run
+uv run python scripts/data/add_builds.py --max-points 50 [--report <report code>]
+```
 
 ## Threat data
 
