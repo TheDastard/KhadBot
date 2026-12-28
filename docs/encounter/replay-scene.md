@@ -206,13 +206,25 @@ Rows of the Casts data type by that player, so never an aura (WEB-57), and not t
 
 ## Kicks
 
-`kicks` is every interrupt of an enemy, one row per `interrupt` row, so its count matches the pull's own records: 2,315
-of each. Channels and instant casts have no `begincast` and so no bar among the casts, and two players who interrupted at
-once are two rows.
+`kicks` is one row for each enemy cast, channel or instant that is `must_kick` or was interrupted, in log order, with
+its `outcome` and its `kickers`. The browser only lists and draws them.
 
-A must-kick ability can also be cast without a bar. A `cast` row of one that no bar finished, with no interrupt of the
-ability on that unit before its next cast of it, is a `got_through` row (6 casts). With a bar, the cast itself says it got
-through: `must_kick`, ended `finished`, no `kick` (725 casts).
+| `outcome` | Rows |
+|---|---|
+| `kicked` | A cast with a bar that carries a `kick`, and each interrupted channel or instant |
+| `went_off` | A must-kick cast that finished with no `kick`, or one without a bar that nothing interrupted |
+| `caster_died` | A must-kick cast ended `caster_died` |
+| `open` | A must-kick cast ended `not_logged` or `pull_ended`: never counted as missed |
+
+- **Times.** `end_ms` is when the outcome is known (the first interrupt, the finish or the death), so nothing says it
+  earlier. Each kicker has their own `t_ms`.
+- **Rows.** A cast with a bar is `casts`' row, under the same `event_ref`. Channels and instant casts have no
+  `begincast` and so no bar: their `start_ms` and `end_ms` are the moment itself.
+- **Kickers.** A cast's row holds the interrupt its `kick` names. Any other interrupt joins the row on the same unit and
+  ability whose first interrupt was at most 100 ms before it, and otherwise has a row of its own. So a cast that starts
+  within 100 ms of the last one's kick keeps its own kicker. A player is on a row once, a pet counting as its owner.
+- **A must-kick cast without a bar** got through when no bar finished its `cast` row and nothing interrupted the ability
+  on that unit before its next cast of it (6 casts). With a bar, 725 casts went off.
 
 ## Drops
 

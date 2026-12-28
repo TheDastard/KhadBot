@@ -311,11 +311,23 @@ def test_recorded_kicks_holds_and_replay_facts(real_dataset):
         npcs = [a.actor_id for a in store.actors(code) if a.kind in ("npc", "boss")]
         for pull in store.pulls(code):
             body = parsed(real_dataset.client, code, pull.fight_id)
-            # One kick row per interrupt of an enemy in the pull's own rows.
+            # Every interrupt of an enemy in the pull's own rows is on one kick row, and only once.
             rows = store.events(pull.pull_key, types=["interrupt"]).sort("seq")
             rows = rows.filter(~pl.col("target_friendly") & pl.col("target_id").is_in(npcs))
-            kicked = [(k.t_ms, k.ability_id) for k in body.kicks if k.outcome == "kicked"]
-            assert kicked == rows.select("t_ms", "extra_ability_id").rows()
+            kicked = sorted((k.t_ms, r.ability_id, k.event_ref) for r in body.kicks for k in r.kickers)
+            assert [(t, ability) for t, ability, _ in kicked] == sorted(rows.select("t_ms", "extra_ability_id").rows())
+            assert len({ref for _, _, ref in kicked}) == len(kicked)
+            assert all(bool(r.kickers) == (r.outcome == "kicked") for r in body.kicks)
+            # A row for each cast that must be kicked or was, saying how the cast ended.
+            listed = {r.event_ref: r for r in body.kicks}
+            for c in body.casts:
+                if not (c.must_kick or c.kick):
+                    assert c.event_ref not in listed
+                    continue
+                row = listed[c.event_ref]
+                ending = {"finished": "went_off", "caster_died": "caster_died"}.get(c.ended, "open")
+                assert row.outcome == ("kicked" if c.kick else ending)
+                assert (row.start_ms, row.end_ms) == (c.start_ms, c.kick.t_ms if c.kick else c.end_ms)
             # A boss attacks one player at a time.
             assert {h.player_id for h in body.holds} <= set(pull.friendly_player_ids)
             until: dict[tuple, int] = {}

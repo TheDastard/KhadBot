@@ -110,8 +110,8 @@ class PullScene(BaseModel):
         description="Hits on a player who had a debuff that makes that hit worse, in log order"
     )
     kicks: list[SceneKick] = Field(
-        description="Every interrupt of an enemy, and each must-kick cast that got through without a cast bar, in log "
-        "order"
+        description="Each enemy cast, channel or instant that must be kicked or was interrupted, with its outcome and "
+        "who interrupted it, in log order"
     )
     drops: list[SceneDrop] = Field(description="Debuffs that ended and left something behind, by player, then time")
     holds: list[SceneHold] = Field(description="Who each boss was attacking, in start order")

@@ -3518,6 +3518,32 @@ export interface components {
             pct: number;
             state: components["schemas"]["StepState"];
         };
+        /**
+         * Kicker
+         * @description One interrupt of a row's cast.
+         */
+        Kicker: {
+            /**
+             * Ability Id
+             * @description The interrupting spell
+             */
+            ability_id: number | null;
+            /**
+             * Event Ref
+             * @description Evidence ref of the interrupt's row
+             */
+            event_ref: string;
+            /**
+             * Player Id
+             * @description The player who interrupted, a pet's owner for a pet; null if unknown
+             */
+            player_id: number | null;
+            /**
+             * T Ms
+             * @description ms from fight start; not before this may the player be named
+             */
+            t_ms: number;
+        };
         /** KilledPlayer */
         KilledPlayer: {
             /** Actor Id */
@@ -5186,7 +5212,7 @@ export interface components {
             holds: components["schemas"]["SceneHold"][];
             /**
              * Kicks
-             * @description Every interrupt of an enemy, and each must-kick cast that got through without a cast bar, in log order
+             * @description Each enemy cast, channel or instant that must be kicked or was interrupted, with its outcome and who interrupted it, in log order
              */
             kicks: components["schemas"]["SceneKick"][];
             /**
@@ -6475,25 +6501,35 @@ export interface components {
         };
         /**
          * SceneKick
-         * @description One interrupt of an enemy, or a must-kick cast without a cast bar that got through.
+         * @description One enemy cast, channel or instant that must be kicked or was interrupted.
          */
         SceneKick: {
             /**
              * Ability Id
-             * @description The enemy ability that was interrupted, or that got through
+             * @description The enemy ability
              */
             ability_id: number;
             caster: components["schemas"]["Unit"];
             /**
+             * End Ms
+             * @description ms from fight start; the outcome isn't known before it: the first interrupt, the finish or the caster's death. For `open`, the last moment it can have been casting, null when that isn't known
+             */
+            end_ms: number | null;
+            /**
              * Event Ref
-             * @description Evidence ref of the interrupt's row, or of the cast's when it got through
+             * @description Evidence ref of the cast's start when it has a cast bar, the same as in `casts`; else of the first interrupt's row, or of the cast's when nothing interrupted it
              */
             event_ref: string;
             /**
-             * Kick Ability Id
-             * @description The interrupting spell; null when it got through
+             * Kickers
+             * @description Who interrupted it, in log order, each player once; empty unless `kicked`
              */
-            kick_ability_id: number | null;
+            kickers: components["schemas"]["Kicker"][];
+            /**
+             * Length Ms
+             * @description The cast's `length_ms` in `casts`; null without a cast bar
+             */
+            length_ms: number | null;
             /**
              * Must Kick
              * @description The encounter file counts the ability as a failure when it isn't interrupted
@@ -6501,19 +6537,15 @@ export interface components {
             must_kick: boolean;
             /**
              * Outcome
+             * @description `kicked`; `went_off` (nothing interrupted it); `caster_died`; `open` (the log has no ending)
              * @enum {string}
              */
-            outcome: "kicked" | "got_through";
+            outcome: "kicked" | "went_off" | "caster_died" | "open";
             /**
-             * Player Id
-             * @description The player who interrupted, a pet's owner for a pet; null if unknown or nobody did
+             * Start Ms
+             * @description ms from fight start: the cast's start, or the moment itself without a cast bar
              */
-            player_id: number | null;
-            /**
-             * T Ms
-             * @description ms from fight start
-             */
-            t_ms: number;
+            start_ms: number;
         };
         /**
          * SceneLethal

@@ -4950,6 +4950,53 @@
         "title": "JobStep",
         "type": "object"
       },
+      "Kicker": {
+        "description": "One interrupt of a row's cast.",
+        "properties": {
+          "ability_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The interrupting spell",
+            "title": "Ability Id"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the interrupt's row",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The player who interrupted, a pet's owner for a pet; null if unknown",
+            "title": "Player Id"
+          },
+          "t_ms": {
+            "description": "ms from fight start; not before this may the player be named",
+            "title": "T Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_ref",
+          "t_ms",
+          "player_id",
+          "ability_id"
+        ],
+        "title": "Kicker",
+        "type": "object"
+      },
       "KilledPlayer": {
         "properties": {
           "actor_id": {
@@ -8514,7 +8561,7 @@
             "type": "array"
           },
           "kicks": {
-            "description": "Every interrupt of an enemy, and each must-kick cast that got through without a cast bar, in log order",
+            "description": "Each enemy cast, channel or instant that must be kicked or was interrupted, with its outcome and who interrupted it, in log order",
             "items": {
               "$ref": "#/components/schemas/SceneKick"
             },
@@ -11225,22 +11272,17 @@
         "type": "object"
       },
       "SceneKick": {
-        "description": "One interrupt of an enemy, or a must-kick cast without a cast bar that got through.",
+        "description": "One enemy cast, channel or instant that must be kicked or was interrupted.",
         "properties": {
           "ability_id": {
-            "description": "The enemy ability that was interrupted, or that got through",
+            "description": "The enemy ability",
             "title": "Ability Id",
             "type": "integer"
           },
           "caster": {
             "$ref": "#/components/schemas/Unit"
           },
-          "event_ref": {
-            "description": "Evidence ref of the interrupt's row, or of the cast's when it got through",
-            "title": "Event Ref",
-            "type": "string"
-          },
-          "kick_ability_id": {
+          "end_ms": {
             "anyOf": [
               {
                 "type": "integer"
@@ -11249,8 +11291,33 @@
                 "type": "null"
               }
             ],
-            "description": "The interrupting spell; null when it got through",
-            "title": "Kick Ability Id"
+            "description": "ms from fight start; the outcome isn't known before it: the first interrupt, the finish or the caster's death. For `open`, the last moment it can have been casting, null when that isn't known",
+            "title": "End Ms"
+          },
+          "event_ref": {
+            "description": "Evidence ref of the cast's start when it has a cast bar, the same as in `casts`; else of the first interrupt's row, or of the cast's when nothing interrupted it",
+            "title": "Event Ref",
+            "type": "string"
+          },
+          "kickers": {
+            "description": "Who interrupted it, in log order, each player once; empty unless `kicked`",
+            "items": {
+              "$ref": "#/components/schemas/Kicker"
+            },
+            "title": "Kickers",
+            "type": "array"
+          },
+          "length_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The cast's `length_ms` in `casts`; null without a cast bar",
+            "title": "Length Ms"
           },
           "must_kick": {
             "description": "The encounter file counts the ability as a failure when it isn't interrupted",
@@ -11258,40 +11325,32 @@
             "type": "boolean"
           },
           "outcome": {
+            "description": "`kicked`; `went_off` (nothing interrupted it); `caster_died`; `open` (the log has no ending)",
             "enum": [
               "kicked",
-              "got_through"
+              "went_off",
+              "caster_died",
+              "open"
             ],
             "title": "Outcome",
             "type": "string"
           },
-          "player_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The player who interrupted, a pet's owner for a pet; null if unknown or nobody did",
-            "title": "Player Id"
-          },
-          "t_ms": {
-            "description": "ms from fight start",
-            "title": "T Ms",
+          "start_ms": {
+            "description": "ms from fight start: the cast's start, or the moment itself without a cast bar",
+            "title": "Start Ms",
             "type": "integer"
           }
         },
         "required": [
           "event_ref",
-          "t_ms",
           "caster",
           "ability_id",
+          "must_kick",
+          "start_ms",
+          "end_ms",
+          "length_ms",
           "outcome",
-          "player_id",
-          "kick_ability_id",
-          "must_kick"
+          "kickers"
         ],
         "title": "SceneKick",
         "type": "object"
