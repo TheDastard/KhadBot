@@ -8,8 +8,8 @@
 //     shared hit ("3 in", "4 in, 6 needed", "2 in, 1 needed"). A small group also has a dashed circle round it; one
 //     of more than `MANY_HIT` would cover the raid, so it has its rings and its count alone.
 //   - A player hit while a debuff made that hit worse is ringed: "Hit with <debuff>".
-//   - A box in the top left counts the mechanic: taken, and missed ("Missed: 2"). The log never says where a missed one
-//     was, so nothing marks it on the floor.
+//   - A box in the top left counts the mechanic: taken, missed ("Missed: 2"), and hit while vulnerable where the
+//     scene says a landing lists the hit. The log never says where a missed one was, so nothing marks it on the floor.
 
 import { LABEL_PRIORITY, type Box } from "../labels";
 
@@ -83,7 +83,8 @@ interface Hit {
   key: string;
   t: number;
   player: number;
-  mechanicId: string;
+  /** The soak whose landing lists this hit, if any: only its box counts it. */
+  soakRef: string | null;
   debuff: string;
   at: Spot | null;
   killed: boolean;
@@ -121,7 +122,7 @@ function prepare({ scene, names }: LayerSource): Soaks | null {
       key: `vuln:${v.event_ref}`,
       t: v.t_ms,
       player: v.player_id,
-      mechanicId: v.mechanic_id,
+      soakRef: v.soak_ref,
       debuff: names.spell(v.aura_ability_id),
       at: v.at,
       killed: v.killed,
@@ -148,7 +149,7 @@ function prepare({ scene, names }: LayerSource): Soaks | null {
         max: s.max_players,
       };
     });
-    const mine = hits.filter((h) => h.mechanicId === s.mechanic_id && h.t >= first && h.t <= end + TAIL_MS);
+    const mine = hits.filter((h) => h.soakRef === s.event_ref);
     return [{ name: s.name, shared: s.shared, first, end, landings, missed, hits: mine }];
   });
   return occurrences.length || hits.length ? { occurrences, hits } : null;

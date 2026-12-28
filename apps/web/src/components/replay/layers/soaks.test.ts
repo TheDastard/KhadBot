@@ -18,7 +18,7 @@ const soak = (o: Partial<Soak>): Soak => ({
 }); // prettier-ignore
 const hit = (o: Partial<Hit>): Hit => ({
   event_ref: "ev:hit", t_ms: 1000, player_id: 1, at: spot(100, 100), mechanic_id: "orbs", ability_id: 5,
-  aura_ability_id: 7, stacks: 1, immune: false, killed: false, ...o,
+  aura_ability_id: 7, stacks: 1, immune: false, killed: false, soak_ref: null, ...o,
 }); // prettier-ignore
 
 const layer = (list: Soak[], vulnerable: Hit[] = []) => soaks.prepare(makeSource([1, 2, 3], { soaks: list, vulnerable }));
@@ -123,7 +123,28 @@ describe("soaks", () => {
   });
 
   it("adds the hits on vulnerable players to the mechanic's box", () => {
-    const both = layer([soak({ shared: true, landings: [landing(900, [player(1, 100, 100)])] })], [hit({})]);
+    const list = [soak({ shared: true, landings: [landing(900, [player(1, 100, 100)])] })];
+    const both = layer(list, [hit({ soak_ref: "ev:cast" })]);
     expect(drawAt(both, 1100, AT).texts).toEqual(["Orbs", "Strikes: 1", "Hit with Spell 7: 1"]);
+  });
+
+  it("counts a hit in the soak that lists it, not in an earlier cast's box still up", () => {
+    const twice = layer(
+      [
+        soak({ event_ref: "ev:first", shared: true, landings: [landing(1000, [player(1, 100, 100)])] }),
+        soak({ event_ref: "ev:second", shared: true, landings: [landing(5000, [player(1, 100, 100)])] }),
+      ],
+      [hit({ t_ms: 5000, soak_ref: "ev:second" })],
+    );
+    // The first cast's box would say something had it counted the hit: a lone clean strike alone has none.
+    expect(drawAt(twice, 5500, AT).texts).toEqual(["Orbs", "Strikes: 1", "Hit with Spell 7: 1"]);
+  });
+
+  it("rings and names a hit that no landing lists, and counts it in no box", () => {
+    const list = [soak({ landings: [landing(900, [player(2, 120, 100)])] })];
+    const d = drawAt(layer(list, [hit({})]), 1100, AT);
+    expect(d.said).toContain("Hit with Spell 7");
+    expect(d.calls.some((c) => c.startsWith("arc(100,100,15,"))).toBe(true);
+    expect(d.texts).toEqual(["Orbs", "Soaked: 1"]);
   });
 });

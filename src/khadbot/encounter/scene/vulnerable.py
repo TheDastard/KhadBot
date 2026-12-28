@@ -9,6 +9,7 @@ or ID.
 - Where the mechanic's own ``debuff_stacks_gt`` rule says how many stacks are fine, the hits that build them up are the
   plan, and only a hit on a player already at that many counts.
 - A hit an immunity stopped is logged as one, so it is sent as ``immune`` and is no mistake.
+- A hit a soak's landing lists carries that soak's ref. No other hit is part of one, however close in time.
 - The figures behind the windows below are in ``docs/encounter/replay-scene.md``.
 """
 
@@ -26,8 +27,9 @@ from khadbot.encounter.config_files import EncounterFile
 from khadbot.encounter.models import Ref, make_ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Spot
 from khadbot.encounter.scene.places import samples_at, spot
+from khadbot.encounter.scene.soaks import SceneSoak
 
-VULNERABLE_VERSION = 1  # part of the scene's ETag: raise it when the same rows give another answer
+VULNERABLE_VERSION = 2  # part of the scene's ETag: raise it when the same rows give another answer
 
 SELF_MS = 150  # a debuff row this soon before a hit is the hit's own: a stack it adds, or the end when it kills
 KILLED_MS = 500  # a death this soon after the hit is laid to it
@@ -47,6 +49,10 @@ class SceneVulnerableHit(BaseModel):
     stacks: int = Field(description="How many stacks of the debuff they had before the hit")
     immune: bool = Field(description="An immunity stopped the hit, so taking it cost nothing")
     killed: bool = Field(description="They died within half a second of it")
+    soak_ref: Ref | None = Field(
+        description="The soak whose landing lists this hit, by that soak's `event_ref`; null when the hit is not "
+        "part of a soak's landing"
+    )
 
 
 @dataclass(frozen=True)
@@ -72,7 +78,7 @@ def _had(changes: Sequence[tuple[int, int]], t: int) -> int:
     return next((stacks for at, stacks in reversed(changes) if at < t - SELF_MS), 0)
 
 
-def build_vulnerable(src: SceneSource) -> tuple[list[SceneVulnerableHit], list[SceneGap]]:
+def build_vulnerable(src: SceneSource, soaks: Sequence[SceneSoak]) -> tuple[list[SceneVulnerableHit], list[SceneGap]]:
     """The pull's hits on players a debuff had made vulnerable, in log order, and the gap when rows were cut short."""
     debuffs = _debuffs(src.enc) if src.enc is not None else []
     if not debuffs:
@@ -118,16 +124,17 @@ def build_vulnerable(src: SceneSource) -> tuple[list[SceneVulnerableHit], list[S
         else:
             stacks[(player, ability)].append((t, 1 if stack is None else stack))
 
-    found: list[tuple[int, int, int, int, int, int, bool]] = []
+    found: list[tuple[Ref, int, int, int, int, int, bool]] = []
     for seq, t, player, ability, immune in hits:
         for d in worsened_by[ability]:
             had = _had(stacks[(player, d.aura)], t)
             if had >= d.fine:
-                found.append((seq, t, player, ability, d.aura, had, immune))
+                found.append((make_ref(src.pull.pull_key, "event", seq), t, player, ability, d.aura, had, immune))
     places = samples_at(src, {(player, t) for _, t, player, *_ in found})
+    listed = {p.event_ref: s.event_ref for s in soaks for landing in s.landings for p in landing.players}
     out = [
         SceneVulnerableHit(
-            event_ref=make_ref(src.pull.pull_key, "event", seq),
+            event_ref=ref,
             t_ms=t,
             player_id=player,
             at=spot(places.get((player, t))),
@@ -137,8 +144,9 @@ def build_vulnerable(src: SceneSource) -> tuple[list[SceneVulnerableHit], list[S
             stacks=had,
             immune=immune,
             killed=not immune and any(0 <= died - t <= KILLED_MS for died in deaths.get(player, ())),
+            soak_ref=listed.get(ref),
         )
-        for seq, t, player, ability, aura, had, immune in found
+        for ref, t, player, ability, aura, had, immune in found
     ]
     cut = bool(src.truncated & {"DamageTaken", "Debuffs", "Deaths"})
     return out, [SceneGap(section="vulnerable", reason="truncated", partial=bool(out))] if cut else []

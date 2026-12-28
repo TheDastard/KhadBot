@@ -168,7 +168,7 @@ def build_scene(src: SceneSource) -> PullScene:
     held_rows, held_gaps = build_enemy_control(src)
     soak_rows, soak_gaps = build_soaks(src)
     merge_rows, merge_gaps = build_merges(src)
-    vulnerable_rows, vulnerable_gaps = build_vulnerable(src)
+    vulnerable_rows, vulnerable_gaps = build_vulnerable(src, soak_rows)
     kick_rows, kick_gaps = build_kicks(src, cast_rows)
     drop_rows, drop_gaps = build_drops(src)
     hold_rows, hold_gaps = build_holds(src)

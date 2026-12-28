@@ -356,6 +356,9 @@ def test_recorded_kicks_holds_and_replay_facts(real_dataset):
                 died = deaths.get((s.unit.actor_id, s.unit.instance), [])
                 if s.ended_by_death:
                     assert any(abs(t - s.end_ms) <= 500 for t in died) or not died
+            # A vulnerable hit is a soak's only where one of its landings lists that hit.
+            listed = {p.event_ref: s.event_ref for s in body.soaks for x in s.landings for p in x.players}
+            assert [v.soak_ref for v in body.vulnerable] == [listed.get(v.event_ref) for v in body.vulnerable]
             day = pull_day(real_dataset.ctx.report_start_ms(code), pull.start_ms)
             assert body.mechanics == load_replay_view(pull.encounter_id, pull.difficulty, day=day)
             kicks += len(kicked)
@@ -429,6 +432,7 @@ def test_soaks_merges_and_vulnerable_hits_come_from_the_encounter_file_alone(tmp
     assert [({p.player_id for p in x.players}, x.over_soaked) for x in landings] == [({one, two}, True), ({one}, False)]
     [again] = body.vulnerable
     assert (again.t_ms, again.player_id, again.aura_ability_id) == (6_000, one, SORE)
+    assert again.soak_ref == slams[-1].event_ref
     [marks] = body.merges
     assert [(m.right, m.total, m.players, m.counts) for m in marks.merges] == [(True, 6, [one, two], [2, 4])]
     refs = [orbs.event_ref, orbs.missed[0].event_ref, again.event_ref, marks.merges[0].event_ref]

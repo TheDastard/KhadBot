@@ -11912,6 +11912,18 @@
             "title": "Player Id",
             "type": "integer"
           },
+          "soak_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The soak whose landing lists this hit, by that soak's `event_ref`; null when the hit is not part of a soak's landing",
+            "title": "Soak Ref"
+          },
           "stacks": {
             "description": "How many stacks of the debuff they had before the hit",
             "title": "Stacks",
@@ -11933,7 +11945,8 @@
           "aura_ability_id",
           "stacks",
           "immune",
-          "killed"
+          "killed",
+          "soak_ref"
         ],
         "title": "SceneVulnerableHit",
         "type": "object"

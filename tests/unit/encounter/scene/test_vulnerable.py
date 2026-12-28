@@ -6,15 +6,25 @@ tests/unit/encounter/scene/test_vulnerable.py
 
 from __future__ import annotations
 
-from helpers.encounter.made_up_scene import RAID, aura, boss_file, death, hit, mechanic, source
+from helpers.encounter.made_up_scene import RAID, aura, boss_cast, boss_file, death, hit, mechanic, source
 
+from khadbot.encounter.scene.soaks import build_soaks
 from khadbot.encounter.scene.vulnerable import SceneVulnerableHit, build_vulnerable
 
 STRIKE, SORE, SLAM, BRUISE = 720_001, 720_002, 720_003, 720_004
+CAST, SHARE, DRIP = 720_005, 720_006, 720_007
 
 STRIKES = mechanic("strikes", [STRIKE], kind="unavoidable")
 SORES = mechanic("sores", [SORE], kind="debuff", replay={"debuffs": [{"ability_id": SORE, "worsens": [STRIKE]}]})
 FILE = boss_file(STRIKES, SORES)
+# A shared soak with a second ability of its own, and a debuff that worsens both and the strike.
+SHARED = boss_file(
+    mechanic("share", [CAST, SHARE, DRIP], replay={"soak": {"ability_id": SHARE, "shared": True}}),
+    STRIKES,
+    mechanic(
+        "sores", [SORE], kind="debuff", replay={"debuffs": [{"ability_id": SORE, "worsens": [STRIKE, SHARE, DRIP]}]}
+    ),
+)
 
 
 def slams(**more) -> dict:
@@ -24,7 +34,8 @@ def slams(**more) -> dict:
 
 
 def found(file: dict | None, *rows: dict, **more) -> list[SceneVulnerableHit]:
-    return build_vulnerable(source(file, *rows, **more))[0]
+    src = source(file, *rows, **more)
+    return build_vulnerable(src, build_soaks(src)[0])[0]
 
 
 def test_the_hit_that_gives_the_debuff_never_counts_itself():
@@ -78,7 +89,35 @@ def test_a_player_outside_the_pull_is_not_here():
 
 def test_rows_cut_short_leave_a_gap_only_when_a_debuff_worsens_something():
     for key in ("DamageTaken", "Debuffs", "Deaths"):
-        [gap] = build_vulnerable(source(FILE, truncated=(key,)))[1]
+        [gap] = build_vulnerable(source(FILE, truncated=(key,)), [])[1]
         assert (gap.section, gap.partial) == ("vulnerable", False)
-    assert build_vulnerable(source(boss_file(STRIKES), truncated=("Debuffs",))) == ([], [])
-    assert build_vulnerable(source(None, truncated=("Debuffs",))) == ([], [])
+    assert build_vulnerable(source(boss_file(STRIKES), truncated=("Debuffs",)), []) == ([], [])
+    assert build_vulnerable(source(None, truncated=("Debuffs",)), []) == ([], [])
+
+
+def soaked(*rows: dict) -> tuple[list[str], list[SceneVulnerableHit]]:
+    """The refs of the shared soak's occurrences, and the pull's vulnerable hits."""
+    src = source(SHARED, *rows)
+    soaks = build_soaks(src)[0]
+    return [s.event_ref for s in soaks], build_vulnerable(src, soaks)[0]
+
+
+def test_a_hit_belongs_to_the_cast_whose_landing_lists_it():
+    # Four seconds apart, so the first cast's box is still up when the second lands.
+    rows = [aura(9_000, 1, SORE), boss_cast(10_000, CAST), hit(11_000, 1, SHARE)]
+    refs, hits = soaked(*rows, boss_cast(14_000, CAST), hit(15_000, 1, SHARE))
+    assert len(set(refs)) == 2 and [v.soak_ref for v in hits] == refs
+
+
+def test_a_hit_no_landing_lists_is_part_of_no_soak():
+    # A landing lists a player's first hit in it; a second one, the mechanic's other ability and a hit of a
+    # mechanic that isn't a soak are in none. All are still hits on a vulnerable player.
+    rows = [aura(9_000, 1, SORE), boss_cast(10_000, CAST), hit(11_000, 1, SHARE), hit(11_100, 1, SHARE)]
+    [ref], hits = soaked(*rows, hit(11_200, 1, DRIP), hit(11_300, 1, STRIKE))
+    assert [(v.ability_id, v.soak_ref) for v in hits] == [(SHARE, ref), (SHARE, None), (DRIP, None), (STRIKE, None)]
+
+
+def test_an_immune_hit_in_a_landing_is_still_that_soaks():
+    rows = [aura(9_000, 1, SORE), boss_cast(10_000, CAST), hit(11_000, 1, SHARE, 0, hit_type=10)]
+    [ref], [immune] = soaked(*rows)
+    assert (immune.immune, immune.soak_ref) == (True, ref)

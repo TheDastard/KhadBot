@@ -253,6 +253,13 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   casts or swings for a while still goes stale and leaves after 20 s with no death known (WEB-70): Spectral Coils
   and Doomscale Eggs are never placed, and a pull fetched before damage taken by NPCs (every real fixture) keeps the
   sparse tracks. Adds that share a name and appear at once take their numbers by instance (WEB-73).
+- **A soak mechanic's hits that no landing lists are in no soak's box** (`soak_ref`, `encounter/scene/vulnerable.py`):
+  on a vulnerable player they keep their ring and label, uncounted. They are another of the mechanic's abilities than
+  `soak.ability_id`, the damage of a `taken_as: debuff` soak, and a player's second hit within one shared landing. No
+  encounter file's `worsens` names the first two, and none of the 494 stored pulls has any such hit (94 vulnerable
+  hits checked). Revisit when a stored pull shows one, or a file's `worsens` names one of the first two. A fix gives
+  such a hit its cast's soak by the split the soak's own rows use (`_occurrences`, `scene/soaks.py`), never by a time
+  after the last row, which counts a second cast's hits in the first cast's box too.
 - **What the scene doesn't say about enemy casts** (`layers/casts.ts`, `layers/frontals.ts`): `casts[].hit` has no times,
   so hit rings show at the finish; a kicked frontal has no aim row, so no shape; and `meant_for` can't tell a tank
   who took a frontal wrongly from one who belonged in it, so a tank is never marked.

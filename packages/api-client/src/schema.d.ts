@@ -6896,6 +6896,11 @@ export interface components {
             /** Player Id */
             player_id: number;
             /**
+             * Soak Ref
+             * @description The soak whose landing lists this hit, by that soak's `event_ref`; null when the hit is not part of a soak's landing
+             */
+            soak_ref: string | null;
+            /**
              * Stacks
              * @description How many stacks of the debuff they had before the hit
              */

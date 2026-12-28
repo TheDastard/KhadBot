@@ -193,6 +193,9 @@ tank hit. Measured over the stored pulls:
   the set a player is meant to take: when three slams build to 3 stacks, only a fourth counts.
 - **`immune`** is a hit of type 10 with no damage. It is no mistake.
 - **`killed`** is a death within 500 ms.
+- **`soak_ref`** is the soak whose landing lists that same hit, by the soak's `event_ref`, and null when the hit is
+  not part of a soak's landing. Only that soak's box counts it, so a mechanic cast twice a few seconds apart keeps
+  each cast's hits apart. A landing lists one row per player, their first, so a later one in it has no `soak_ref`.
 
 ## Placed spells
 
