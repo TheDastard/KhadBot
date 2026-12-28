@@ -20,8 +20,8 @@
 // says that player auras are hidden. Every frame's accessible name gives the name, role (in words), health and
 // debuffs. Pointing at a frame, or focusing it, links it to the player's marker on the floor (`link`, link.ts), and the
 // frame of the player pointed at on the floor is highlighted.
-// Re-renders at most four times a second (`usePlayhead(250)`), and a frame only when what it shows changes, the player
-// pointed at included.
+// Reads the playhead four times a second (`usePlayhead(250)`), and at a death's own moment, so a playhead paused on one
+// shows it. A frame re-renders only when what it shows changes, the player pointed at included.
 
 "use client";
 
@@ -33,7 +33,7 @@ import type { MechanicFacts } from "@/components/shared/mechanic-tip";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { classTextClass } from "@/lib/classes";
 import { formatClock } from "@/lib/format";
-import { usePlayhead } from "@/lib/playhead";
+import { usePlayhead, usePlayheadSlice } from "@/lib/playhead";
 import { cn } from "@/lib/utils";
 
 import {
@@ -47,7 +47,7 @@ import {
   type ActiveDebuff,
 } from "./debuffs";
 import { useIsLinked, type LinkStore } from "./link";
-import { healthAt, playerAt, roleName, roleShape, type PullPositionsData, type RoleShape, type Unit } from "./tracks";
+import { healthAt, lastDeathMs, playerAt, roleName, roleShape, type PullPositionsData, type RoleShape, type Unit } from "./tracks";
 
 const CLASS_FILL: Record<string, string> = {
   DeathKnight: "bg-cls-deathknight",
@@ -151,7 +151,9 @@ export const RaidFrames = memo(function RaidFrames({
     () => mechanicFacts ?? ((id: string) => nameOnly(id, mechanicName(id))),
     [mechanicFacts, mechanicName],
   );
-  const ms = usePlayhead(250) ?? 0;
+  const step = usePlayhead(250) ?? 0;
+  const died = usePlayheadSlice((at) => lastDeathMs(players, at ?? 0));
+  const ms = Math.max(step, died);
   const byActor = useMemo(() => debuffsByActor(positions), [positions]);
   const ordered = useMemo(() => frameOrder(players), [players]);
   const key = useMemo(() => debuffKey(positions, mechanicOfAbility), [positions, mechanicOfAbility]);

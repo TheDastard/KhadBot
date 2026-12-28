@@ -17,7 +17,8 @@ import { makeView, samplesBounds } from "./floor";
 import { ReplayView } from "./replay-view";
 
 // ---------------------------------------------------------------------------
-// A made-up pull: two phases, and a first player who dies at 0:06
+// A made-up pull: two phases, and a first player who dies at 0:06. Its times are between tenths of a second, as a
+// log's are.
 // ---------------------------------------------------------------------------
 
 const FIXTURE = vi.hoisted(() => {
@@ -38,12 +39,12 @@ const FIXTURE = vi.hoisted(() => {
     debuffs: [],
   };
   const timeline = {
-    pull_key: "T:1", ref: "ev:T:1:pull", duration_ms: 20_000, cutoff_ms: null,
+    pull_key: "T:1", ref: "ev:T:1:pull", duration_ms: 20_037, cutoff_ms: null,
     phases: [
-      { id: "one", name: "Opening", start_ms: 0, end_ms: 8000 },
-      { id: "two", name: "Burn", start_ms: 8000, end_ms: 20_000 },
+      { id: "one", name: "Opening", start_ms: 0, end_ms: 8013 },
+      { id: "two", name: "Burn", start_ms: 8013, end_ms: 20_037 },
     ],
-    deaths: [{ ref: "ev:T:1:death:1", name: "Player01", t_ms: 6000, place: null }],
+    deaths: [{ ref: "ev:T:1:death:1", name: "Player01", t_ms: 6013, place: null }],
     cooldowns: [], windows: [], burns: [], dispels: [], damage_taken_per_s: [], healing_per_s: [], tank_holds: [],
     taunts: [], mechanics: [], failures: [],
   }; // prettier-ignore
@@ -154,14 +155,14 @@ describe("the replay through playback", () => {
   it("changes the phase and marks the followed player dead at their moments, also after a step back", async () => {
     await openReplay("?follow=1");
     fireEvent.click(screen.getByTestId("replay-play"));
-    playTo(5980);
+    playTo(6000);
     expect(phase()).toBe("Opening");
     expect(followChip()).not.toContain("(dead)");
-    playTo(6000);
+    playTo(6020);
     expect(followChip()).toContain("Following Player01 (dead)");
-    playTo(7980);
-    expect(phase()).toBe("Opening");
     playTo(8000);
+    expect(phase()).toBe("Opening");
+    playTo(8020);
     expect(phase()).toBe("Burn");
 
     // 5 s back while it plays: the first phase again, and the player alive again until their death comes round.
@@ -169,18 +170,18 @@ describe("the replay through playback", () => {
     expect(phase()).toBe("Opening");
     expect(followChip()).not.toContain("(dead)");
     expect(playButton()).toBe("Pause");
-    playTo(6000);
+    playTo(6020);
     expect(followChip()).toContain("(dead)");
-    playTo(8000);
+    playTo(8020);
     expect(phase()).toBe("Burn");
   });
 
   it("shows the end of the pull when playback reaches it, and not after a scrub back", async () => {
     await openReplay();
     fireEvent.click(screen.getByTestId("replay-play"));
-    playTo(19_980);
+    playTo(20_020);
     expect(screen.queryByText("End of the pull")).toBeNull();
-    playTo(20_000);
+    playTo(20_037);
     expect(screen.getByText("End of the pull")).toBeTruthy();
     expect(playButton()).toBe("Play from the start");
 
@@ -188,6 +189,21 @@ describe("the replay through playback", () => {
     expect(screen.queryByText("End of the pull")).toBeNull();
     expect(playButton()).toBe("Play");
     expect(phase()).toBe("Opening");
+  });
+
+  it("shows a death everywhere when paused exactly on it, and a phase at its first moment", async () => {
+    await openReplay("?follow=1");
+    fireEvent.click(screen.getByRole("button", { name: "Deaths 1" }));
+    fireEvent.click(screen.getByRole("button", { name: /Player01.*Died/ }));
+    expect(currentPlayhead()).toBe(6013);
+    expect(followChip()).toContain("Following Player01 (dead)");
+    expect(screen.getByTestId("replay-caption").textContent).toContain("1 of 2 players alive");
+    fireEvent.click(screen.getByRole("tab", { name: "Raid" }));
+    expect(screen.getByTestId("replay-roster").querySelector('[data-actor="1"]')!.hasAttribute("data-dead")).toBe(true);
+
+    cleanup();
+    await openReplay("?t=8013");
+    expect(phase()).toBe("Burn");
   });
 });
 

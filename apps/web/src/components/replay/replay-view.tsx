@@ -69,9 +69,6 @@ import { WhyCard } from "./why-card";
 
 const STAGE_HEIGHT = 460;
 const STEP_MS = 5000;
-/** How finely the end, the phase, a death and the lens are read off the playhead. */
-const PLAYHEAD_MS = 100;
-const rounded = (ms: number | null) => Math.floor((ms ?? 0) / PLAYHEAD_MS) * PLAYHEAD_MS;
 /**
  * Stacked: the side panel at the floor's right with the selected moment's card under it, so the card never costs the
  * floor any width. From 1500 px the three stand in a row: the floor is at its greatest height there (stage.tsx) with
@@ -224,7 +221,7 @@ function ReplayBody({
     speedRef.current = speed;
   }, [speed]);
   const msRef = useRef(0);
-  const atEnd = usePlayheadSlice((ms) => rounded(ms) >= durationMs);
+  const atEnd = usePlayheadSlice((ms) => (ms ?? 0) >= durationMs);
 
   useEffect(() => {
     if (!playing) return;
@@ -294,7 +291,7 @@ function ReplayBody({
   // The floor answers a choice first: the chosen moment's row and card follow it in a render of their own.
   const shownKey = useDeferredValue(chosenKey, null);
   const { lens, setLens } = useReplayLens();
-  const lensIdle = usePlayheadSlice((ms) => lensKeeps(lens, { players, selection, followKey, ms: rounded(ms) }) === null);
+  const lensIdle = usePlayheadSlice((ms) => lensKeeps(lens, { players, selection, followKey, ms: ms ?? 0 }) === null);
   const [showMoments, setShowMoments] = useState(0);
   const goToMoment = useCallback(
     (m: Moment) => {
@@ -363,10 +360,9 @@ function ReplayBody({
     () => timeline.phases.map((p) => ({ ...p, name: p.name ?? names.phase(p.id) ?? p.id })),
     [timeline.phases, names],
   );
-  const phase = usePlayheadSlice((ms) => {
-    const at = rounded(ms);
-    return phases.find((ph) => at >= ph.start_ms && at < ph.end_ms)?.name ?? null;
-  });
+  const phase = usePlayheadSlice(
+    (ms) => phases.find((ph) => (ms ?? 0) >= ph.start_ms && (ms ?? 0) < ph.end_ms)?.name ?? null,
+  );
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
@@ -382,7 +378,7 @@ function ReplayBody({
   };
 
   const followName = followed?.name ?? null;
-  const followDead = usePlayheadSlice((ms) => !!followed && deathAt(followed, rounded(ms)) !== null);
+  const followDead = usePlayheadSlice((ms) => !!followed && deathAt(followed, ms ?? 0) !== null);
   const followInfo = useMemo(
     () => (followName === null ? null : { name: followName, dead: followDead }),
     [followName, followDead],
@@ -541,7 +537,9 @@ function FloorCaption({
   const portraits = useNpcPortraitList();
   const npcArt = useMemo(() => portraitUrls(units, portraits?.portraits).size > 0, [units, portraits]);
   const artAttribution = npcArt ? portraits?.attribution : bossArt ? bossAttribution : null;
-  const { alive, players } = playersAlive(units, ms);
+  const { players } = playersAlive(units, ms);
+  // A death counts from its own moment, which the 250 ms reading may not have reached.
+  const alive = usePlayheadSlice((at) => playersAlive(units, at ?? 0).alive);
   const unplaced = unplacedHits(activeMarks(marks, markTimes, ms));
   const art = sourceKind === "arena";
   return (

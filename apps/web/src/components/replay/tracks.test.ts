@@ -13,6 +13,7 @@ import {
   npcAt,
   npcMarks,
   playerAt,
+  lastDeathMs,
   playersAlive,
   roleName,
   roleShape,
@@ -95,6 +96,13 @@ describe("playersAlive", () => {
     ];
     expect(playersAlive(units, 0)).toEqual({ alive: 2, players: 2 });
     expect(playersAlive(units, 1000)).toEqual({ alive: 1, players: 2 });
+  });
+});
+
+describe("lastDeathMs", () => {
+  it("is the latest death of anyone at or before the moment, and 0 before the first", () => {
+    const units = [{ deaths: [1013, 9000] }, { deaths: [5007] }, { deaths: [] }];
+    expect([1012, 1013, 5006, 5007, 20_000].map((ms) => lastDeathMs(units, ms))).toEqual([0, 1013, 1013, 5007, 9000]);
   });
 });
 

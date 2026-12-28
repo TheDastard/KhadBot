@@ -131,6 +131,14 @@ export function deathAt(unit: Pick<Unit, "deaths" | "track">, ms: number): numbe
   return death;
 }
 
+/** The latest death of any of `units` at or before `ms`, or 0 without one. */
+export function lastDeathMs(units: readonly Pick<Unit, "deaths">[], ms: number): number {
+  return units.reduce((last, u) => {
+    const i = indexAtOrBefore(u.deaths, ms);
+    return i < 0 ? last : Math.max(last, u.deaths[i]!);
+  }, 0);
+}
+
 /** How many of the pull's players are alive at `ms`; one the log hasn't placed yet is alive, as everyone is at 0:00. */
 export function playersAlive(units: readonly Pick<Unit, "kind" | "deaths" | "track">[], ms: number): { alive: number; players: number } {
   const players = units.filter((u) => u.kind === "player");
