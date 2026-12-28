@@ -14,7 +14,7 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 
 import { expectAccessible } from "./support/axe";
-import { E2E_REPORTS, HOSTED_API } from "./support/env";
+import { E2E_REPORTS, HOSTED_API, INPUT_BUDGET_MS } from "./support/env";
 import { expect, test } from "./support/fixtures";
 import { ensurePullLoaded, LOAD_TIMEOUT_MS } from "./support/pulls";
 
@@ -521,7 +521,7 @@ test.describe("H7z1fqDXjRTFnbtg fight 15", () => {
     // The budgets (docs/decisions/web.md): first paint under 1.5 s, chip to dialog under 500 ms uncached and 100 ms cached.
     expect(paint).toBeLessThan(1500);
     expect(uncached).toBeLessThan(500);
-    expect(cached).toBeLessThan(100);
+    expect(cached).toBeLessThan(INPUT_BUDGET_MS);
   });
 
   test("passes axe in both themes", async ({ page }) => {

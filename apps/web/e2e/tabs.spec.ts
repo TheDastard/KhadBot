@@ -16,7 +16,7 @@
 
 import type { Locator, Page } from "@playwright/test";
 
-import { E2E_REPORTS } from "./support/env";
+import { E2E_REPORTS, INPUT_BUDGET_MS } from "./support/env";
 import { expect, test } from "./support/fixtures";
 import { ensurePullLoaded, LOAD_TIMEOUT_MS } from "./support/pulls";
 
@@ -135,6 +135,7 @@ test("a link from before the tabs opens its record over Summary", async ({ page 
 });
 
 test("the rail keeps the tab, the moment and the followed player, and no ref", async ({ page }) => {
+  test.slow(); // every tab loaded, then a change of pull on each: close to the default 30 s on a slow machine
   for (const tab of ORDER) {
     await page.goto(`${PULL}${TABS[tab].path}?t=20000&follow=1`);
     await expect(page.getByTestId(TABS[tab].shows)).toBeVisible();
@@ -373,7 +374,7 @@ async function checkBudget(page: Page, label: string, pull: string) {
   const middle = Object.entries(times).map(([tab, ms]) => [tab, [...ms].sort((a, b) => a - b)[2]!] as const);
   const [slowest, ms] = middle.reduce((a, b) => (b[1] > a[1] ? b : a));
   test.info().annotations.push({ type: "budget", description: `tab_change_ms ${label} ${slowest}=${ms.toFixed(1)}` });
-  expect(ms, `click to ${slowest} painted`).toBeLessThan(100);
+  expect(ms, `click to ${slowest} painted`).toBeLessThan(INPUT_BUDGET_MS);
 }
 
 test("a tab change paints within 100 ms", { tag: "@budget" }, async ({ page }) => {

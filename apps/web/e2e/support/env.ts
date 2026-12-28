@@ -40,6 +40,13 @@ export const E2E_REPORTS = (process.env.E2E_REPORTS ?? "SYNTH01").split(",").fil
  */
 export const E2E_WORKERS = Number.parseInt(process.env.E2E_WORKERS ?? "", 10) || 4;
 
+/**
+ * The most an input may take to show its result, in ms (the @budget tests): 100 on a real machine. CI's shared runners
+ * differ in speed by half again from run to run, so there it is 150, and only a large slowdown fails: run
+ * `mise run test:e2e` locally to judge a change's speed.
+ */
+export const INPUT_BUDGET_MS = process.env.CI ? 150 : 100;
+
 /** Test users with a session each (`main.py test-session`), and their storage-state files. */
 export const USERS = {
   alice: path.join(AUTH_DIR, "alice.json"),

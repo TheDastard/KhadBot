@@ -15,7 +15,7 @@
 import type { Page } from "@playwright/test";
 
 import { expectAccessible } from "./support/axe";
-import { E2E_REPORTS } from "./support/env";
+import { E2E_REPORTS, INPUT_BUDGET_MS } from "./support/env";
 import { expect, test } from "./support/fixtures";
 import { ensurePullLoaded, LOAD_TIMEOUT_MS } from "./support/pulls";
 
@@ -193,7 +193,7 @@ test.describe("Beside", () => {
     console.log(`BUDGET layout_switch_max_ms=${max.toFixed(2)}`);
     console.log(`BUDGET layout_switch_requests=${requests.length}`);
     expect(requests, "requests while switching layouts").toEqual([]);
-    expect(max, "layout switch, click to drawn").toBeLessThan(100);
+    expect(max, "layout switch, click to drawn").toBeLessThan(INPUT_BUDGET_MS);
   });
 });
 

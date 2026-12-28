@@ -129,6 +129,7 @@ test("Pull details holds the smaller facts, the anomalies and the unregistered a
 });
 
 test("the focus player highlights rows, hides nobody, is remembered, and gives way to a link's own", async ({ page }) => {
+  test.slow(); // many page loads: close to the default 30 s on a slow machine
   await page.goto(`${WIPE}/deaths`);
   const rows = page.getByTestId("section-deaths").locator("li[data-death]");
   await expect(rows.first()).toBeVisible();

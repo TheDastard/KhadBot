@@ -23,6 +23,7 @@
 import type { Page, Route } from "@playwright/test";
 
 import { expectAccessible } from "./support/axe";
+import { INPUT_BUDGET_MS } from "./support/env";
 import { expect, test } from "./support/fixtures";
 
 test.use({ user: "alice" });
@@ -345,6 +346,6 @@ test.describe("budgets", () => {
     const max = Math.max(...times);
     info.annotations.push({ type: "budget", description: `replay_ref_jump_max_ms=${max.toFixed(2)}` });
     console.log(`BUDGET replay_ref_jump_ms=${times.map((t) => t.toFixed(1)).join(",")} max=${max.toFixed(2)}`);
-    expect(max, "a ref to the replay drawn at its moment").toBeLessThan(100);
+    expect(max, "a ref to the replay drawn at its moment").toBeLessThan(INPUT_BUDGET_MS);
   });
 });

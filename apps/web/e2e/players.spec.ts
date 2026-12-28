@@ -61,6 +61,7 @@ test("on a phone nothing runs off the side", async ({ page }) => {
 });
 
 test("the list and a player's page are accessible in both themes", async ({ page }) => {
+  test.slow(); // three pages, each reloaded and scanned twice, which outlast the default 30 s on a slow machine
   await page.goto(TAB);
   await expectAccessible(page, { ready: async () => void (await expect(list(page)).toBeVisible()) });
   // One page with a death and failures, one with cooldown casts.

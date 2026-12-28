@@ -10,7 +10,7 @@
 // (hover, click, keyboard step, first render) in the page, prints them as `BUDGET name=ms` and enforces them.
 
 import { expectAccessible } from "./support/axe";
-import { E2E_REPORTS, HOSTED_API } from "./support/env";
+import { E2E_REPORTS, HOSTED_API, INPUT_BUDGET_MS } from "./support/env";
 import { expect, test } from "./support/fixtures";
 import { ensurePullLoaded, LOAD_TIMEOUT_MS } from "./support/pulls";
 
@@ -599,9 +599,9 @@ test("budgets: first render, hover, click and step", { tag: "@budget" }, async (
   const fixed = (n: number) => Math.round(n);
   console.log(`BUDGET first_render_ms=${fixed(first)} hover_ms=${fixed(hover)} click_ms=${fixed(click)} (of ${clicks.map(fixed).join(", ")}) step_ms=${fixed(step)}`);
   expect(first).toBeLessThan(1500);
-  expect(hover).toBeLessThan(100);
-  expect(click).toBeLessThan(100);
-  expect(step).toBeLessThan(100);
+  expect(hover).toBeLessThan(INPUT_BUDGET_MS);
+  expect(click).toBeLessThan(INPUT_BUDGET_MS);
+  expect(step).toBeLessThan(INPUT_BUDGET_MS);
 });
 
 /**

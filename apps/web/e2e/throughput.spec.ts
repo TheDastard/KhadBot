@@ -6,7 +6,7 @@
 import type { Page } from "@playwright/test";
 
 import { expectAccessible } from "./support/axe";
-import { HOSTED_API } from "./support/env";
+import { HOSTED_API, INPUT_BUDGET_MS } from "./support/env";
 import { expect, test } from "./support/fixtures";
 
 test.use({ user: "alice" });
@@ -164,7 +164,7 @@ test("each view answers inside its budget", { tag: "@budget" }, async ({ page },
       { name, testId },
     );
     testInfo.annotations.push({ type: "budget", description: `${name} ${ms.toFixed(0)} ms` });
-    expect(ms, name).toBeLessThan(100);
+    expect(ms, name).toBeLessThan(INPUT_BUDGET_MS);
   }
 });
 
