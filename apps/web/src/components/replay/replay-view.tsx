@@ -8,14 +8,16 @@
 // and in a column of its own where Stacked is very wide.
 //
 // Playback is one requestAnimationFrame loop that moves the live playhead (the floor redraws from that); the URL's
-// `?t` is written when it pauses or reaches the end. A scrub anywhere (the slider, the timeline, a moment, ± 5 s) moves
-// the playhead, and a playhead moved by someone else while playing is picked up by the loop. Following a player is
-// `?follow`. The selected ref (`?ref`, `?c`) is the selected moment (use-selection.ts): opening a ref anywhere on the
-// page jumps the playhead to it and rings its spots; a mark on the floor, a moment row and previous/next select their
-// ref quietly (panel/open-request.ts), so the detail window stays closed and the Moments card shows it. The lens
-// (lenses.ts, remembered in the browser by lens-setting.ts) sits in the header. Pointing at a player on the floor or
-// at their raid frame links the two (`linkedKey`: the marker is ringed and named, the frame highlighted); it is this
-// component's own state, never the URL's. The boss's portrait comes from the boss art (`useBossArt`).
+// `?t` is written when it pauses or reaches the end. What this component reads off the playhead (the end, the phase,
+// the followed player's death, the lens) renders it only when it changes (`usePlayheadSlice`). A scrub anywhere (the
+// slider, the timeline, a moment, ± 5 s) moves the playhead, and a playhead moved by someone else while playing is
+// picked up by the loop. Following a player is `?follow`. The selected ref (`?ref`, `?c`) is the selected moment
+// (use-selection.ts): opening a ref anywhere on the page jumps the playhead to it and rings its spots; a mark on the
+// floor, a moment row and previous/next select their ref quietly (panel/open-request.ts), so the detail window stays
+// closed and the Moments card shows it. The lens (lenses.ts, remembered in the browser by lens-setting.ts) sits in the
+// header. Pointing at a player on the floor or at their raid frame links the two (link.ts: the marker is ringed and
+// named, the frame highlighted) without rendering this component; never in the URL. The boss's portrait comes from the
+// boss art (`useBossArt`).
 // Keys while focus is in the replay (but not on a button or field, which keep their own): Space plays and pauses, ← →
 // step 5 s.
 //
@@ -37,7 +39,7 @@ import { requestLimit } from "@/lib/errors";
 import { openMoment, selectQuietly } from "@/components/panel/open-request";
 import { useAfterPaint } from "@/lib/after-paint";
 import { useFocusActions, useFocusCluster, useFocusFailure, useFocusFollow, useFocusRef } from "@/lib/focus";
-import { commitPlayhead, currentPlayhead, dropLivePlayhead, setLivePlayhead, usePlayhead } from "@/lib/playhead";
+import { commitPlayhead, currentPlayhead, dropLivePlayhead, setLivePlayhead, usePlayhead, usePlayheadSlice } from "@/lib/playhead";
 import { pullTimelineQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +51,7 @@ import { chosenKeyMoment, stepKeyMoment, type KeyMoment } from "./key-moments";
 import { LensSwitch } from "./lens-switch";
 import { lensKeeps } from "./lenses";
 import { useReplayLens } from "./lens-setting";
+import { createLinkStore } from "./link";
 import { MomentCard } from "./moment-card";
 import { isPositionsUnavailable, useNpcPortraitList, usePullPositions } from "./queries";
 import { portraitUrls } from "./portraits";
@@ -66,6 +69,9 @@ import { WhyCard } from "./why-card";
 
 const STAGE_HEIGHT = 460;
 const STEP_MS = 5000;
+/** How finely the end, the phase, a death and the lens are read off the playhead. */
+const PLAYHEAD_MS = 100;
+const rounded = (ms: number | null) => Math.floor((ms ?? 0) / PLAYHEAD_MS) * PLAYHEAD_MS;
 /**
  * Stacked: the side panel at the floor's right with the selected moment's card under it, so the card never costs the
  * floor any width. From 1500 px the three stand in a row: the floor is at its greatest height there (stage.tsx) with
@@ -179,7 +185,7 @@ function ReplayBody({
     timeline,
     followId,
   );
-  const [linkedKey, setLinkedKey] = useState<string | null>(null);
+  const [link] = useState(createLinkStore);
   const beside = useReplayLayout().layout === "beside";
   const findings = usePullFindings(code, fight);
   const { layers, toggle } = useReplayLayers();
@@ -218,8 +224,7 @@ function ReplayBody({
     speedRef.current = speed;
   }, [speed]);
   const msRef = useRef(0);
-  const playhead = usePlayhead(100) ?? 0;
-  const atEnd = playhead >= durationMs;
+  const atEnd = usePlayheadSlice((ms) => rounded(ms) >= durationMs);
 
   useEffect(() => {
     if (!playing) return;
@@ -289,7 +294,7 @@ function ReplayBody({
   // The floor answers a choice first: the chosen moment's row and card follow it in a render of their own.
   const shownKey = useDeferredValue(chosenKey, null);
   const { lens, setLens } = useReplayLens();
-  const lensIdle = lensKeeps(lens, { players, selection, followKey, ms: playhead }) === null;
+  const lensIdle = usePlayheadSlice((ms) => lensKeeps(lens, { players, selection, followKey, ms: rounded(ms) }) === null);
   const [showMoments, setShowMoments] = useState(0);
   const goToMoment = useCallback(
     (m: Moment) => {
@@ -358,7 +363,10 @@ function ReplayBody({
     () => timeline.phases.map((p) => ({ ...p, name: p.name ?? names.phase(p.id) ?? p.id })),
     [timeline.phases, names],
   );
-  const phase = phases.find((ph) => playhead >= ph.start_ms && playhead < ph.end_ms)?.name ?? null;
+  const phase = usePlayheadSlice((ms) => {
+    const at = rounded(ms);
+    return phases.find((ph) => at >= ph.start_ms && at < ph.end_ms)?.name ?? null;
+  });
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
@@ -374,25 +382,61 @@ function ReplayBody({
   };
 
   const followName = followed?.name ?? null;
-  const followDead = !!followed && deathAt(followed, playhead) !== null;
+  const followDead = usePlayheadSlice((ms) => !!followed && deathAt(followed, rounded(ms)) !== null);
   const followInfo = useMemo(
     () => (followName === null ? null : { name: followName, dead: followDead }),
     [followName, followDead],
   );
   const unfollow = useCallback(() => setFollow(null), [setFollow]);
 
-  const card = chosenKey ? (
-    shownKey && <WhyCard moment={shownKey} story={story} mechanics={mechanics} timeline={timeline} selection={selection} />
-  ) : focusRef && (selectedMoment || selection) ? (
-    <MomentCard
-      evidenceRef={focusRef}
-      cluster={focusCluster}
-      failure={focusFailure}
-      moment={selectedMoment}
-      selection={selection}
-      failureSummary={(id) => names.mechanicFacts(id).failureSummary}
-    />
-  ) : null;
+  // The stage, the side panel and the raid frames are memoized, so what they are handed is kept until it changes.
+  const card = useMemo(
+    () =>
+      chosenKey ? (
+        shownKey && <WhyCard moment={shownKey} story={story} mechanics={mechanics} timeline={timeline} selection={selection} />
+      ) : focusRef && (selectedMoment || selection) ? (
+        <MomentCard
+          evidenceRef={focusRef}
+          cluster={focusCluster}
+          failure={focusFailure}
+          moment={selectedMoment}
+          selection={selection}
+          failureSummary={(id) => names.mechanicFacts(id).failureSummary}
+        />
+      ) : null,
+    [chosenKey, shownKey, story, mechanics, timeline, selection, focusRef, focusCluster, focusFailure, selectedMoment, names],
+  );
+  const keyList = useMemo(
+    () =>
+      painted ? (
+        <KeyList
+          keys={keys}
+          story={story}
+          timeline={timeline}
+          chosen={shownKey}
+          onChoose={goToKey}
+          loading={keysLoading}
+          missing={missing}
+        />
+      ) : null,
+    [painted, keys, story, timeline, shownKey, goToKey, keysLoading, missing],
+  );
+  const raid = useMemo(
+    () => (
+      <RaidFrames
+        positions={positions}
+        players={players}
+        followKey={followKey}
+        onFollow={follow}
+        mechanicName={names.mechanic}
+        mechanicFacts={names.mechanicFacts}
+        mechanicOfAbility={names.mechanicCount ? names.mechanicOfAbility : null}
+        lengthMs={lengthMs}
+        link={link}
+      />
+    ),
+    [positions, players, followKey, follow, names, lengthMs, link],
+  );
 
   return (
     <div onKeyDown={onKeyDown} data-playing={playing ? "" : undefined} className="@container/replay">
@@ -418,8 +462,7 @@ function ReplayBody({
             onSource={setSourceKind}
             selection={selection}
             lens={lens}
-            linkedKey={linkedKey}
-            onLinkPlayer={setLinkedKey}
+            link={link}
             bossPortraitSrc={portraitSrc}
             overlay={overlay}
           />
@@ -454,33 +497,8 @@ function ReplayBody({
           onFilter={setFilter}
           onMoment={goToMoment}
           keyCount={keysLoading ? null : keys.moments.length}
-          keyList={
-            painted ? (
-              <KeyList
-                keys={keys}
-                story={story}
-                timeline={timeline}
-                chosen={shownKey}
-                onChoose={goToKey}
-                loading={keysLoading}
-                missing={missing}
-              />
-            ) : null
-          }
-          raid={
-            <RaidFrames
-              positions={positions}
-              players={players}
-              followKey={followKey}
-              onFollow={follow}
-              mechanicName={names.mechanic}
-              mechanicFacts={names.mechanicFacts}
-              mechanicOfAbility={names.mechanicCount ? names.mechanicOfAbility : null}
-              lengthMs={lengthMs}
-              linkedKey={linkedKey}
-              onLinkPlayer={setLinkedKey}
-            />
-          }
+          keyList={keyList}
+          raid={raid}
           layers={layers}
           onToggleLayer={toggle}
           selectedMomentId={selectedMoment?.id ?? null}

@@ -18,13 +18,14 @@
 // a row as fit. Clicking a frame follows that player (`?follow`); a card under the frames
 // lists the followed player's encounter debuffs, and a key under it names every encounter debuff the pull has and
 // says that player auras are hidden. Every frame's accessible name gives the name, role (in words), health and
-// debuffs. Pointing at a frame, or focusing it, links it to the player's marker on the floor (`onLinkPlayer`), and the
-// frame of the player pointed at on the floor (`linkedKey`) is highlighted.
-// Re-renders at most four times a second (`usePlayhead(250)`).
+// debuffs. Pointing at a frame, or focusing it, links it to the player's marker on the floor (`link`, link.ts), and the
+// frame of the player pointed at on the floor is highlighted.
+// Re-renders at most four times a second (`usePlayhead(250)`), and a frame only when what it shows changes, the player
+// pointed at included.
 
 "use client";
 
-import { useMemo, type ComponentProps, type ReactElement } from "react";
+import { memo, useMemo, type ComponentProps, type ReactElement } from "react";
 
 import { AbilityName } from "@/components/shared/ability-name";
 import { useSpellIconUrls, useImageFailed } from "@/components/shared/boss-art";
@@ -45,6 +46,7 @@ import {
   timeLeft,
   type ActiveDebuff,
 } from "./debuffs";
+import { useIsLinked, type LinkStore } from "./link";
 import { healthAt, playerAt, roleName, roleShape, type PullPositionsData, type RoleShape, type Unit } from "./tracks";
 
 const CLASS_FILL: Record<string, string> = {
@@ -80,10 +82,8 @@ export interface RaidFramesProps {
   mechanicOfAbility: ((abilityId: number) => string | null) | null;
   /** A debuff's normal length, ms; null when it isn't known, and the frames then show no time left. */
   lengthMs: (abilityId: number) => number | null;
-  /** The player pointed at on the floor or here, whose frame is highlighted. */
-  linkedKey?: string | null;
-  /** A frame was pointed at or focused (its player's key), or left (null). */
-  onLinkPlayer?: (key: string | null) => void;
+  /** The player pointed at on the floor or here, whose frame is highlighted; a pointed or focused frame sets it. */
+  link: LinkStore;
 }
 
 /** "DeathKnight" -> "Death Knight". */
@@ -135,7 +135,8 @@ function nameOnly(id: string, name: string): MechanicFacts {
   return { id, name, description: null, failureSummary: null, abilityIds: [], iconAbilityId: null, kind: null, severity: null };
 }
 
-export function RaidFrames({
+/** Memoized: the replay around it renders for things that change nothing here. */
+export const RaidFrames = memo(function RaidFrames({
   positions,
   players,
   followKey,
@@ -144,10 +145,12 @@ export function RaidFrames({
   mechanicFacts,
   mechanicOfAbility,
   lengthMs,
-  linkedKey = null,
-  onLinkPlayer,
+  link,
 }: RaidFramesProps) {
-  const factsOf = mechanicFacts ?? ((id: string) => nameOnly(id, mechanicName(id)));
+  const factsOf = useMemo(
+    () => mechanicFacts ?? ((id: string) => nameOnly(id, mechanicName(id))),
+    [mechanicFacts, mechanicName],
+  );
   const ms = usePlayhead(250) ?? 0;
   const byActor = useMemo(() => debuffsByActor(positions), [positions]);
   const ordered = useMemo(() => frameOrder(players), [players]);
@@ -178,9 +181,8 @@ export function RaidFrames({
             <Frame
               {...f}
               on={followKey === f.unit.key}
-              linked={linkedKey === f.unit.key}
               onFollow={onFollow}
-              onLink={onLinkPlayer}
+              link={link}
               mechanicName={mechanicName}
               factsOf={factsOf}
             />
@@ -199,33 +201,46 @@ export function RaidFrames({
       </div>
     </div>
   );
-}
+});
 
-function Frame({
-  unit,
-  seen,
-  dead,
-  health,
-  active,
-  on,
-  linked,
-  onFollow,
-  onLink,
-  mechanicName,
-  factsOf,
-}: {
+interface FrameProps {
   unit: Unit;
   seen: boolean;
   dead: boolean;
   health: number | null;
   active: ActiveDebuff[];
   on: boolean;
-  linked: boolean;
   onFollow: (unit: Unit) => void;
-  onLink?: (key: string | null) => void;
+  link: LinkStore;
   mechanicName: (id: string) => string;
   factsOf: (id: string) => MechanicFacts;
-}) {
+}
+
+/** Whether two readings of a player's debuffs draw the same: each reading is a new array. */
+function sameDebuffs(a: readonly ActiveDebuff[], b: readonly ActiveDebuff[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((d, i) => {
+      const e = b[i]!;
+      return (
+        d.abilityId === e.abilityId &&
+        d.mechanicId === e.mechanicId &&
+        d.startMs === e.startMs &&
+        d.stacks === e.stacks &&
+        formatLeft(d.leftMs) === formatLeft(e.leftMs)
+      );
+    })
+  );
+}
+
+function sameFrame(a: FrameProps, b: FrameProps): boolean {
+  return (Object.keys(b) as (keyof FrameProps)[]).every((k) =>
+    k === "active" ? sameDebuffs(a.active, b.active) : Object.is(a[k], b[k]),
+  );
+}
+
+const Frame = memo(function Frame({ unit, seen, dead, health, active, on, onFollow, link, mechanicName, factsOf }: FrameProps) {
+  const linked = useIsLinked(link, unit.key);
   const shape = roleShape(unit.role);
   const { shown, more } = frameDebuffs(active);
   const fill = dead || !seen ? 0 : Math.max(0, Math.min(100, health ?? 100));
@@ -234,10 +249,10 @@ function Frame({
       type="button"
       aria-pressed={on}
       onClick={() => onFollow(unit)}
-      onPointerEnter={() => onLink?.(unit.key)}
-      onPointerLeave={() => onLink?.(null)}
-      onFocus={() => onLink?.(unit.key)}
-      onBlur={() => onLink?.(null)}
+      onPointerEnter={() => link.set(unit.key)}
+      onPointerLeave={() => link.set(null)}
+      onFocus={() => link.set(unit.key)}
+      onBlur={() => link.set(null)}
       data-actor={unit.actorId}
       data-linked={linked || undefined}
       data-dead={dead || undefined}
@@ -282,7 +297,7 @@ function Frame({
       )}
     </button>
   );
-}
+}, sameFrame);
 
 function FollowedCard({
   unit,

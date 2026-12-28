@@ -214,7 +214,7 @@ function PageLink({ moment: m }: { moment: KeyMoment }) {
 // The card
 // ---------------------------------------------------------------------------
 
-/** Memoized: the replay around it re-renders ten times a second while it plays. */
+/** Memoized: the replay around it renders for things that change nothing here. */
 export const WhyCard = memo(function WhyCard({
   moment: m,
   story,

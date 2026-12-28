@@ -15,7 +15,7 @@
 
 "use client";
 
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { memo, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { formatClock } from "@/lib/format";
@@ -84,7 +84,8 @@ const SIDE = "flex-[1_1_340px] @[1500px]/replay:order-first @[1500px]/replay:bor
 /** The list's height: short where the selected moment's card follows it beside the floor, so both are in view. */
 export const LIST_HEIGHT = "max-h-[360px] @[900px]/replay:max-h-[240px] @[1500px]/replay:max-h-[430px]";
 
-export function ReplaySidePanel(props: SidePanelProps) {
+/** Memoized: the replay around it renders for things that change nothing here. */
+export const ReplaySidePanel = memo(function ReplaySidePanel(props: SidePanelProps) {
   const { layout, momentsSlot } = useReplayLayout();
   const beside = layout === "beside";
   const tabs = beside ? BESIDE_TABS : TABS;
@@ -143,12 +144,16 @@ export function ReplaySidePanel(props: SidePanelProps) {
       </div>
     </div>
   );
-}
+});
 
 function MomentsTab({ moments, filter, onFilter, keyList, keyCount, onMoment, selectedMomentId }: SidePanelProps) {
   const playhead = usePlayhead(250) ?? 0;
   const shown = useMemo(() => (filter === "key" ? [] : moments.filter((m) => momentMatches(m, filter))), [moments, filter]);
   const current = currentMoment(shown, playhead);
+  const counts = useMemo(
+    () => new Map(FILTERS.map((f) => [f.id, moments.filter((m) => momentMatches(m, f.id)).length])),
+    [moments],
+  );
   return (
     <>
       <div role="group" aria-label="Show moments" className="flex flex-wrap gap-1.5 px-3 pt-2.5">
@@ -157,7 +162,7 @@ function MomentsTab({ moments, filter, onFilter, keyList, keyCount, onMoment, se
         </FilterButton>
         {FILTERS.map((f) => (
           <FilterButton key={f.id} on={filter === f.id} onPress={() => onFilter(f.id)}>
-            {f.label} {moments.filter((m) => momentMatches(m, f.id)).length}
+            {f.label} {counts.get(f.id)}
           </FilterButton>
         ))}
       </div>

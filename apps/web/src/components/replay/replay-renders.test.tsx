@@ -1,9 +1,8 @@
 // apps/web/src/components/replay/replay-renders.test.tsx
 //
 // How often the replay and the timeline beside it redraw, counted so a change to it is seen: over 10 s of playback,
-// while the pointer crosses raid frames, and over a drag of the slider. Every number here is what the code does now,
-// not what it should do. A change that makes one of them smaller updates it; the ones worth lowering are named
-// `TOO_OFTEN`.
+// while the pointer crosses raid frames, and over a drag of the slider. Every number here is what the code does now.
+// A change that makes one of them smaller updates it; one that makes a number larger has to say why.
 //
 // Renders are read from React's commits through the DevTools hook, which needs nothing of the components: after each
 // commit the tree is walked, and a component counts when React ran it (a memoized one that bailed out doesn't).
@@ -245,25 +244,29 @@ describe("redraws over 10 s of playback", () => {
   it("with the Moments tab open", async () => {
     await openReplay();
     playTenSeconds();
-    // TOO_OFTEN: once per 100 ms of the pull, all of them but the controls, which follow the playhead without React.
-    const TOO_OFTEN = { ReplayBody: 100, ReplayStage: 100, ReplaySidePanel: 100 };
-    expect(renders.of(...PARTS)).toEqual({ ...TOO_OFTEN, ReplayControls: 0, PullTimeline: 0, TimelineChart: 0 });
-    // The key list is memoized and its props hold: only its own 250 ms reading of the playhead renders it.
-    expect(renders.of("KeyList", "KeyRow", "FloorCaption")).toEqual({ KeyList: 40, KeyRow: 1, FloorCaption: 120 });
+    // Nothing the replay reads off the playhead changes here (no phase, death or lens), and the controls follow it
+    // without React.
+    expect(renders.of(...PARTS)).toEqual({
+      ReplayBody: 0, ReplayStage: 0, ReplaySidePanel: 0, ReplayControls: 0, PullTimeline: 0, TimelineChart: 0,
+    }); // prettier-ignore
+    // The list and the caption each read the playhead every 250 ms.
+    expect(renders.of("MomentsTab", "KeyList", "KeyRow", "FloorCaption")).toEqual({
+      MomentsTab: 40, KeyList: 40, KeyRow: 1, FloorCaption: 40,
+    }); // prettier-ignore
   });
 
   it("with the Raid tab open", async () => {
     await openReplay();
     fireEvent.click(screen.getByRole("tab", { name: "Raid" }));
     playTenSeconds();
-    // TOO_OFTEN: the frames read the playhead every 250 ms (40 times), and the body hands them new props 100 times.
-    // The two fall together every 500 ms, which is one render: 100 from the body and 20 more of their own.
+    // The frames read the playhead every 250 ms; each one renders when its health, sampled once a second, or its
+    // debuffs change.
     expect(renders.of("ReplayBody", "ReplayStage", "ReplaySidePanel", "RaidFrames", "Frame")).toEqual({
-      ReplayBody: 100,
-      ReplayStage: 100,
-      ReplaySidePanel: 100,
-      RaidFrames: 120,
-      Frame: 2400,
+      ReplayBody: 0,
+      ReplayStage: 0,
+      ReplaySidePanel: 0,
+      RaidFrames: 40,
+      Frame: 200,
     });
   });
 });
@@ -278,13 +281,12 @@ describe("redraws over 10 s of playback with a key moment chosen", () => {
     renders.reset();
     play(10_000 / FRAME_MS);
     expect(screen.getByTestId("replay-clock").textContent).toBe("0:15.0");
-    // Both are memoized and their props hold while it plays.
-    expect(renders.of("ReplayBody", "WhyCard", "ReplayControls")).toEqual({ ReplayBody: 100, WhyCard: 0, ReplayControls: 0 });
+    expect(renders.of("ReplayBody", "WhyCard", "ReplayControls")).toEqual({ ReplayBody: 0, WhyCard: 0, ReplayControls: 0 });
   });
 });
 
 describe("redraws as the pointer crosses raid frames", () => {
-  it("renders the whole replay for every player entered and left", async () => {
+  it("renders only the frame entered or left", async () => {
     await openReplay();
     fireEvent.click(screen.getByRole("tab", { name: "Raid" }));
     const roster = within(screen.getByTestId("replay-roster"));
@@ -294,13 +296,13 @@ describe("redraws as the pointer crosses raid frames", () => {
       fireEvent.pointerEnter(frame);
       fireEvent.pointerLeave(frame);
     }
-    // TOO_OFTEN: 10 players entered and left is 20 changes of the linked player, each a render of all of these.
+    // 10 players entered and left is 20 changes of the linked player, each one frame's render.
     expect(renders.of("ReplayBody", "ReplayStage", "ReplaySidePanel", "RaidFrames", "Frame")).toEqual({
-      ReplayBody: 20,
-      ReplayStage: 20,
-      ReplaySidePanel: 20,
-      RaidFrames: 20,
-      Frame: 400,
+      ReplayBody: 0,
+      ReplayStage: 0,
+      ReplaySidePanel: 0,
+      RaidFrames: 0,
+      Frame: 20,
     });
     expect(renders.of("ReplayControls", "PullTimeline")).toEqual({ ReplayControls: 0, PullTimeline: 0 });
   });
@@ -322,7 +324,7 @@ describe("a drag of the slider", () => {
     expect(window.location.search).toBe("?t=10000");
     expect(writes).toHaveBeenCalledTimes(1);
     expect(renders.of("PullTimeline", "TimelineChart")).toEqual({ PullTimeline: 0, TimelineChart: 0 });
-    // One per step of the live playhead, and one for the address gaining its first `t` on release.
-    expect(renders.of("ReplayBody", "ReplayControls")).toEqual({ ReplayBody: 51, ReplayControls: 0 });
+    // The steps of the live playhead render nothing; the one is the address gaining its first `t` on release.
+    expect(renders.of("ReplayBody", "ReplayControls")).toEqual({ ReplayBody: 1, ReplayControls: 0 });
   });
 });

@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { commitPlayhead, resetPlayheadForTests } from "@/lib/playhead";
 
 import type { DebuffInterval } from "./debuffs";
+import { createLinkStore } from "./link";
 import { frameOrder, RaidFrames } from "./raid-frames";
 import type { Unit } from "./tracks";
 
@@ -99,6 +100,7 @@ function renderFrames(followKey: string | null = null, onFollow = vi.fn()) {
       mechanicFacts={facts}
       mechanicOfAbility={null}
       lengthMs={lengthMs}
+      link={createLinkStore()}
     />,
   );
   return onFollow;
@@ -134,28 +136,10 @@ describe("RaidFrames", () => {
 
   it("links a frame to its marker on hover and focus, and highlights the frame linked from the floor", () => {
     act(() => commitPlayhead(20_000));
-    const onLink = vi.fn();
-    const { rerender } = render(
-      <RaidFrames
-        positions={positions}
-        players={players}
-        followKey={null}
-        onFollow={vi.fn()}
-        mechanicName={(id) => names[id] ?? id}
-        mechanicOfAbility={null}
-        lengthMs={lengthMs}
-        onLinkPlayer={onLink}
-      />,
-    );
-    const healz = frame(/^Healz/);
-    fireEvent.pointerEnter(healz);
-    fireEvent.pointerLeave(healz);
-    fireEvent.focus(healz);
-    fireEvent.blur(healz);
-    const key = players.find((u) => u.name === "Healz")!.key;
-    expect(onLink.mock.calls).toEqual([[key], [null], [key], [null]]);
-    expect(healz.hasAttribute("data-linked")).toBe(false);
-    rerender(
+    const link = createLinkStore();
+    const links = vi.fn();
+    link.subscribe(() => links(link.get()));
+    render(
       <TooltipProvider delayDuration={0}>
         <RaidFrames
           positions={positions}
@@ -165,13 +149,23 @@ describe("RaidFrames", () => {
           mechanicName={(id) => names[id] ?? id}
           mechanicOfAbility={null}
           lengthMs={lengthMs}
-          linkedKey={key}
-          onLinkPlayer={onLink}
+          link={link}
         />
       </TooltipProvider>,
     );
+    const healz = frame(/^Healz/);
+    fireEvent.pointerEnter(healz);
+    fireEvent.pointerLeave(healz);
+    fireEvent.focus(healz);
+    fireEvent.blur(healz);
+    const key = players.find((u) => u.name === "Healz")!.key;
+    expect(links.mock.calls).toEqual([[key], [null], [key], [null]]);
+    expect(healz.hasAttribute("data-linked")).toBe(false);
+    act(() => link.set(key));
     expect(frame(/^Healz/).hasAttribute("data-linked")).toBe(true);
     expect(frame(/^Tankyboi/).hasAttribute("data-linked")).toBe(false);
+    act(() => link.set(null));
+    expect(frame(/^Healz/).hasAttribute("data-linked")).toBe(false);
   });
 
   it("draws the states: none at the playhead, stacks, several at once, dead", () => {
@@ -224,6 +218,7 @@ describe("RaidFrames", () => {
         mechanicName={(id) => names[id] ?? id}
         mechanicOfAbility={null}
         lengthMs={lengthMs}
+        link={createLinkStore()}
       />,
     );
     expect(frame(/^Tankyboi/).querySelectorAll("[data-icon-ability-id='900601']")).toHaveLength(2);

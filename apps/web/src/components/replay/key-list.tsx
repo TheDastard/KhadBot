@@ -121,7 +121,7 @@ export interface KeyListProps {
   missing: readonly string[];
 }
 
-/** Memoized: the replay around it re-renders ten times a second while it plays. */
+/** Memoized: the replay around it renders for things that change nothing here. */
 export const KeyList = memo(function KeyList({ keys, story, timeline, chosen, onChoose, loading, missing }: KeyListProps) {
   const { code, names } = usePull();
   const player = usePlayersById(code);

@@ -12,9 +12,9 @@
 // The pointer: the wheel zooms around the pointer (1x to 4x; wheeling out at 1x scrolls the page), a drag pans, a
 // click selects the hit, failed hit, death or enemy cast mark under it (`onSelectMark`: its `?ref` and `?c`, as the
 // timeline's marker sets them) or follows the player marker under it (`onFollow`); hovering an NPC writes how old its
-// sample is, or when it died; hovering a player links them to their raid frame (`onLinkPlayer`, and `linkedKey` rings
-// the player pointed at on either side). Bosses and adds are drawn with their portraits
-// (portraits.ts) once loaded; a boss without one gets its journal portrait (`bossPortraitSrc`). The zoom buttons and + - 0 on the focused floor do the same from the keyboard. Over the frame it rings the
+// sample is, or when it died; hovering a player links them to their raid frame (`link`, link.ts, whose player is ringed
+// wherever they were pointed at, redrawing the floor without rendering it). Bosses and adds are drawn with their
+// portraits (portraits.ts) once loaded; a boss without one gets its journal portrait (`bossPortraitSrc`). The zoom buttons and + - 0 on the focused floor do the same from the keyboard. Over the frame it rings the
 // selected moment's spots (draw-selection.ts) and dims the players the lens doesn't keep (lenses.ts), and reports both
 // on the canvas for tests (`data-selection`, `data-spots`, `data-distance`, `data-dimmed`, `data-linked`,
 // `data-npc-states`, `data-initials`, `data-layers`: the scene's layers with something in this pull, `data-labels` and
@@ -22,7 +22,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { formatClock } from "@/lib/format";
 
@@ -34,6 +34,7 @@ import { describeDistance, describePlaced, drawSelection, placeSelection, select
 import { FloorCache } from "./floor-cache";
 import { LabelPlacer, type Box } from "./labels";
 import type { Overlay } from "./layers/index";
+import type { LinkStore } from "./link";
 import { lensKeeps, type LensId } from "./lenses";
 import { activeMarks, type Mark } from "./marks";
 import { useNpcPortraits } from "./portraits";
@@ -103,10 +104,8 @@ export interface StageProps {
   selection?: Selection | null;
   /** Which players stay bright (lenses.ts). */
   lens?: LensId;
-  /** The player pointed at here or on their raid frame: ringed and named. */
-  linkedKey?: string | null;
-  /** The pointer moved onto a player marker (their key) or off every one (null). */
-  onLinkPlayer?: (key: string | null) => void;
+  /** The player pointed at here or on their raid frame, ringed and named; the pointer on a marker sets it. */
+  link?: LinkStore;
   /** The boss's journal portrait, for a boss without its own (portraits.ts); absent or failing, the plain disc. */
   bossPortraitSrc?: string;
   /** What it draws the moment from: the page's playhead unless given. */
@@ -121,9 +120,10 @@ export interface StageProps {
   overlay?: Overlay | null;
 }
 
-export function ReplayStage(props: StageProps) {
+/** Memoized: the replay around it renders for things that change nothing here. */
+export const ReplayStage = memo(function ReplayStage(props: StageProps) {
   const { units, marks, markTimes, layers, followKey, sourcesAt, phaseStarts, onFloor, onSource, durationMs, selection = null, lens = "everyone" } = props;
-  const { linkedKey = null, bossPortraitSrc, clock = PAGE_CLOCK, still, ringed = null, cropMs = null, overlay = null } = props;
+  const { link, bossPortraitSrc, clock = PAGE_CLOCK, still, ringed = null, cropMs = null, overlay = null } = props;
   const fills = still !== undefined;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -261,6 +261,7 @@ export function ReplayStage(props: StageProps) {
     const frame = buildFrame(units, ms, floor, v, layers.npcs);
     const active = activeMarks(marks, markTimes, ms, reducedMotion);
     const keeps = lensKeeps(lens, { players: playerUnits, selection, followKey, ms });
+    const linkedKey = link?.get() ?? null;
     const placed = placeSelection(selection, ms, floor, v, layers.judged);
     const drawn = drawScene(ctx, {
       view: v,
@@ -305,7 +306,7 @@ export function ReplayStage(props: StageProps) {
     canvas.dataset.bossArt = portrait ? "image" : "fallback";
     // A picture that plays by itself keeps one label, so it isn't read out again and again.
     canvas.setAttribute("aria-label", still ?? `The raid's positions at ${formatClock(ms)}`);
-  }, [clock, still, ringed, durationMs, palette, size, units, playerUnits, boundsByFloor, view, floorAtMoment, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, onSource, selection, lens, linkedKey, enemyMarks, npcPortraits, portrait, overlay, placer, fills]);
+  }, [clock, still, ringed, durationMs, palette, size, units, playerUnits, boundsByFloor, view, floorAtMoment, layers, marks, markTimes, reducedMotion, followKey, hoverKey, onFloor, onSource, selection, lens, link, enemyMarks, npcPortraits, portrait, overlay, placer, fills]);
 
   // The backing store follows the size and the screen's pixel ratio.
   useLayoutEffect(() => {
@@ -318,8 +319,13 @@ export function ReplayStage(props: StageProps) {
 
   useLayoutEffect(() => {
     draw();
-    return clock.subscribe(draw);
-  }, [draw, clock]);
+    const offClock = clock.subscribe(draw);
+    const offLink = link?.subscribe(draw);
+    return () => {
+      offClock();
+      offLink?.();
+    };
+  }, [draw, clock, link]);
 
   // ---- The pointer -------------------------------------------------------
   const press = useRef<{ x: number; y: number; panX: number; panY: number; dragging: boolean; id: number } | null>(null);
@@ -363,7 +369,7 @@ export function ReplayStage(props: StageProps) {
   const linkPlayer = (key: string | null) => {
     if (pointedAt.current === key) return;
     pointedAt.current = key;
-    latest.current.props.onLinkPlayer?.(key);
+    latest.current.props.link?.set(key);
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -470,7 +476,7 @@ export function ReplayStage(props: StageProps) {
       </div>
     </div>
   );
-}
+});
 
 function ZoomButton({
   label,
