@@ -97,7 +97,5 @@ export const timeline = (cooldowns: TimelineData["cooldowns"], over: Partial<Tim
   ({
     cutoff_ms: 90_000,
     cooldowns,
-    windows: [{ window_id: "nova", name: "Nova", occurrence: 2, t_ms: 20_000 }],
-    burns: [],
     ...over,
   }) as unknown as TimelineData;

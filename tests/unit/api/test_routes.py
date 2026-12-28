@@ -258,6 +258,22 @@ def test_timeline_markers_come_from_the_records(dataset, client):
                 assert b[field] == burns[b["ref"]][field], (b["ref"], field)
 
 
+def test_timeline_casts_say_what_they_were_up_for(dataset, client):
+    for fight in dataset.fights:
+        got = client.get(f"/v1/reports/{dataset.code}/pulls/{fight}/timeline").json()
+        cutoff = got["cutoff_ms"]
+        named = {f"{w['name']} #{w['occurrence']}" for w in (*got["windows"], *got["burns"])}
+        for c in got["cooldowns"]:
+            if c["category"] == "utility":
+                assert c["met"] is None
+            elif cutoff is not None and c["t_ms"] > cutoff:
+                assert c["met"] == "after the wipe was decided"
+            elif (c["category"], c["target"]) == ("defensive", "raid"):
+                assert c["met"] is None  # the damage-taken route's to say
+            elif c["met"] and "up for " in c["met"]:
+                assert set(c["met"].split("up for ")[1].split(" and ")) <= named
+
+
 def test_timeline_personal_defensives_carry_the_health_they_were_cast_at(dataset, client):
     for fight in dataset.fights:
         r = records(dataset, fight)
@@ -280,6 +296,7 @@ def test_timeline_cooldown_spans_on_synth(synth_dataset):
     totem, guardian = cds["ev:SYNTH01:1:cd:900301:1"], cds["ev:SYNTH01:1:cd:900302:1"]
     assert (totem["target"], totem["role"], totem["end_ms"], totem["recipient"]) == ("raid", None, 26_050, None)
     assert (guardian["target"], guardian["end_ms"], guardian["recipient"]) == ("external", 44_050, "Tankyboi")
+    assert (totem["met"], guardian["met"]) == (None, "on Tankyboi, up for Synth Cataclysm #2")
     assert [w["defensive_cooldowns_active"] for w in got["windows"]] == [[900301], []]
 
 

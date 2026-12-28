@@ -324,7 +324,7 @@ export interface CooldownCast {
   tMs: number;
   ref: string;
   afterWipe: boolean;
-  /** What it met, in words; null where nothing served can say. */
+  /** What it met, in the API's words; null where it has none. */
   met: string | null;
   /** The health a personal defensive was cast at, in percent; null where none is served. */
   health: number | null;
@@ -341,39 +341,17 @@ export interface Cooldown {
   raid: boolean;
 }
 
-/** What cooldown casts are set against. `damage` is the raid casts' own answer (`GET .../damage-taken`). */
-export interface Met {
-  damage: DamageTakenData | undefined;
-  windowName: (id: string) => string;
-  burnName: (id: string, name: string | null) => string;
+/** A raid cooldown's words, which only the damage taken answer has; null for any other cast, and until it is read. */
+function raidWords(ref: string, damage: DamageTakenData | undefined): string | null {
+  const own = damage?.casts.find((x) => x.ref === ref);
+  return own?.met.map((m) => m.text).join(", ") || own?.note || null;
 }
 
-type Cast = TimelineData["cooldowns"][number];
-
-function metOf(c: Cast, timeline: TimelineData, { damage, windowName, burnName }: Met): string | null {
-  const own = damage?.casts.find((x) => x.ref === c.ref);
-  if (own) {
-    const met = own.met.map((m) => m.text).join(", ");
-    return met || own.note || null;
-  }
-  if (c.category === "offensive") {
-    if (timeline.burns.length === 0) return null;
-    const up = timeline.burns.filter((b) => b.offensives_used.some((u) => u.cast_ref === c.ref));
-    if (up.length === 0) return "between burn windows";
-    return `up for ${up.map((b) => `${burnName(b.burn_id, b.name)} #${b.occurrence}`).join(" and ")}`;
-  }
-  const onto = c.target === "external" && c.recipient ? `on ${c.recipient}` : "";
-  // A raid cooldown's answer is the server's alone: without it, say nothing.
-  if (c.target === "raid" || c.end_ms === null || timeline.windows.length === 0) return onto || null;
-  const end = c.end_ms;
-  const up = timeline.windows.filter((w) => w.t_ms >= c.t_ms && w.t_ms <= end);
-  // With no window's hit under it, nothing is said: a personal is as often for damage no window names, a tank's above all.
-  const said = up.length ? `up for ${up.map((w) => `${w.name ?? windowName(w.window_id)} #${w.occurrence}`).join(" and ")}` : "";
-  return [onto, said].filter(Boolean).join(", ") || null;
-}
-
-/** A player's defensive and offensive casts by spell, in the order they first cast each. Utility is left out. */
-export function cooldownsOf(name: string, timeline: TimelineData, met: Met): Cooldown[] {
+/**
+ * A player's defensive and offensive casts by spell, in the order they first cast each. Utility is left out. What a cast
+ * met is the timeline's words, or for a raid cooldown those of `damage` (`GET .../damage-taken`).
+ */
+export function cooldownsOf(name: string, timeline: TimelineData, damage: DamageTakenData | undefined): Cooldown[] {
   const spells = new Map<number, Cooldown>();
   const casts = timeline.cooldowns
     .filter((c) => c.caster === name && c.category !== "utility")
@@ -385,12 +363,12 @@ export function cooldownsOf(name: string, timeline: TimelineData, met: Met): Coo
       tMs: c.t_ms,
       ref: c.ref,
       afterWipe,
-      met: afterWipe ? "after the wipe was decided" : metOf(c, timeline, met),
+      met: c.met ?? raidWords(c.ref, damage),
       health: c.health_pct ?? null,
     });
     if (afterWipe) spell.usedAfterWipe += 1;
     else spell.used += 1;
-    spell.raid ||= !!met.damage?.casts.some((x) => x.ref === c.ref);
+    spell.raid ||= !!damage?.casts.some((x) => x.ref === c.ref);
     spells.set(c.spell_id, spell);
   }
   return [...spells.values()];

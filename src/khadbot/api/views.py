@@ -41,6 +41,7 @@ from khadbot.api.schemas import (
 )
 from khadbot.encounter.analysis.aggro import boss_bands, boss_taunts
 from khadbot.encounter.analysis.cause_limits import DEFAULT_LIMITS
+from khadbot.encounter.analysis.cooldown_met import cooldown_met
 from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.analysis.dispels import dispels
 from khadbot.encounter.analysis.health import health_at
@@ -279,11 +280,11 @@ def timeline(
     """
     The pull's markers. Cooldown markers add each cast's target, role, effect end and recipient (``cast_spans``),
     computed here from the annotated frame and the cooldown files the records were built with; so are the
-    failures outside clusters, the dispels, the health each personal defensive was cast at (``health_at``), and the
-    per-second damage taken and healing (``friendly``, the registry
-    the records were built with, says which damage is left out). ``positions`` (the pull's position table) places
-    deaths, clusters and failures (``Places``); without it nothing is placed. ``builds``, ``roles`` and ``specs`` give
-    each cast its caster's role (``caster_roles``).
+    failures outside clusters, the dispels, the health each personal defensive was cast at (``health_at``), what each
+    cast but a raid defensive's was up for (``cooldown_met``), and the per-second damage taken and healing
+    (``friendly``, the registry the records were built with, says which damage is left out). ``positions`` (the pull's
+    position table) places deaths, clusters and failures (``Places``); without it nothing is placed. ``builds``,
+    ``roles`` and ``specs`` give each cast its caster's role (``caster_roles``).
     """
     key = r.pull.pull_key
     enc = r.enc
@@ -314,6 +315,7 @@ def timeline(
             )
     mechanics.sort(key=lambda m: (m.t_ms, m.mechanic_id))
     spans = cast_spans(r.annotated, registries, r.actors)
+    met = cooldown_met(r.cooldowns, spans, r.windows, r.burns, enc, r.annotated.cutoff_ms)
     holds, taunts = tank_markers(r)
     cast_roles = caster_roles([(c.spell_id, spans[c.ref].caster_id) for c in r.cooldowns], builds, roles, specs)
     personals = [c for c in r.cooldowns if c.category == "defensive" and spans[c.ref].target == "personal"]
@@ -360,6 +362,7 @@ def timeline(
                 reached=spans[c.ref].reached,
                 caster_role=cast_roles.get(spans[c.ref].caster_id),
                 health_pct=health_of.get(c.ref),
+                met=met.get(c.ref),
             )
             for c in r.cooldowns
         ],

@@ -1,9 +1,10 @@
 // apps/web/src/components/players/cooldowns-card.tsx
 //
-// A player's defensive and offensive cooldown casts on the pull, by spell: each cast's time and what it met. What a
-// raid cooldown met is the server's own words, as on its Throughput lane; a personal defensive also says the health it
-// was cast at, where the timeline serves it. A buff that procced is no cast, so it is no use of the cooldown here.
-// Everything comes from the timeline and damage taken answers: nothing is read per cast.
+// A player's defensive and offensive cooldown casts on the pull, by spell: each cast's time and what it met, in the
+// API's words. A raid cooldown's are those of its Throughput lane, the others' come with the cast on the timeline; a
+// personal defensive also says the health it was cast at, where the timeline serves it. A buff that procced is no cast,
+// so it is no use of the cooldown here. Everything comes from the timeline and damage taken answers: nothing is read per
+// cast.
 
 "use client";
 
@@ -48,19 +49,12 @@ function Spell({ cooldown }: { cooldown: Cooldown }) {
 }
 
 export function CooldownsCard({ player }: { player: PullPlayer }) {
-  const { code, fight, names } = usePull();
+  const { code, fight } = usePull();
   const timeline = usePullTimeline(code, fight);
   const damage = usePullDamageTaken(code, fight);
   const cooldowns = useMemo(
-    () =>
-      timeline.data
-        ? cooldownsOf(player.name, timeline.data, {
-            damage: damage.data,
-            windowName: names.window,
-            burnName: (id, name) => name ?? names.burn(id),
-          })
-        : null,
-    [player.name, timeline.data, damage.data, names],
+    () => (timeline.data ? cooldownsOf(player.name, timeline.data, damage.data) : null),
+    [player.name, timeline.data, damage.data],
   );
   return (
     <SectionCard title="Cooldowns" note="defensives and offensives in the registry" testId="player-cooldowns">

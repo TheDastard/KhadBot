@@ -711,6 +711,32 @@ class TestCastSpans:
         ]
         assert self._spans(rows)["10:1"].end_ms is None
 
+    def test_how_long_the_log_shows_a_personal_up(self):
+        # end_ms stays as it is: the records' availability and the drawn bars go by it.
+        assert (
+            self._spans([self._cast(3_000, 2, 30, target=4)])["30:1"].up_to_ms == 11_000
+        )  # never logged: its duration
+        rows = [
+            self._buff(2_990, "applybuff", 2, 4, 30),  # written just before its cast
+            self._cast(3_000, 2, 30, target=4),
+            self._buff(5_000, "removebuff", 2, 4, 30),
+            self._buff(20_000, "applybuff", 2, 4, 30),
+            self._cast(24_000, 2, 30, target=4),  # cast again while up, with no apply of its own
+            self._buff(25_000, "removebuff", 2, 4, 30),
+            self._cast(40_000, 2, 30, target=4),  # no aura of it, though the log has others
+            self._cast(50_000, 2, 30),  # on no one the log names
+        ]
+        spans = self._spans(rows)
+        got = [(s.end_ms, s.up_to_ms) for s in spans.values()]
+        assert got == [(11_000, 5_000), (32_000, 25_000), (48_000, None), (58_000, None)]
+
+    def test_a_buff_with_no_cast_is_no_use(self):
+        assert self._spans([self._buff(3_000, "applybuff", 3, 3, 20), self._buff(9_000, "removebuff", 3, 3, 20)]) == {}
+
+    def test_only_a_personal_or_external_with_an_end_says_how_long_it_was_up(self):
+        spans = self._spans([self._cast(1_000, 2, 40), self._cast(2_000, 3, 20), self._cast(3_000, 1, 70, target=BOSS)])
+        assert [s.up_to_ms for s in spans.values()] == [None, None, None]
+
     def test_an_echo_on_the_caster_is_not_a_use(self):
         # WarcraftLogs logs Power Infusion on its target, then on its caster a few milliseconds later.
         rows = [

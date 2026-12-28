@@ -20,7 +20,6 @@ import {
 } from "./logic";
 
 const clock = (ms: number) => `${ms / 1000}s`;
-const met = { damage: undefined, windowName: (id: string) => id, burnName: (id: string, name: string | null) => name ?? id };
 
 const PLAYERS = [player(1, "Ann", "tank"), player(2, "Bea", "damage"), player(3, "Cal"), player(4, "Ada")];
 const DATA = pullMechanics(
@@ -140,41 +139,36 @@ describe("what a cast met", () => {
     casts: [{ ref: "ev:A:2:cd:1:25000", met: [{ text: "2.0 s after Nova #2" }], note: "2.0 s after #2" }, { ref: "ev:A:2:cd:1:50000", met: [], note: "between windows" }],
   } as unknown as DamageTakenData;
 
-  it("takes a raid cooldown's answer from the server", () => {
+  it("says a raid cooldown's words from damage taken, and nothing until they are read", () => {
     const casts = [cast("Cal", "Barrier", 1, 25_000, { target: "raid" }), cast("Cal", "Barrier", 1, 50_000, { target: "raid" })];
-    const [barrier] = cooldownsOf("Cal", timeline(casts), { ...met, damage });
+    const [barrier] = cooldownsOf("Cal", timeline(casts), damage);
     expect([barrier!.used, barrier!.raid]).toEqual([2, true]);
     expect(barrier!.casts.map((c) => c.met)).toEqual(["2.0 s after Nova #2", "between windows"]);
-    expect(cooldownsOf("Cal", timeline(casts), met)[0]!.casts.map((c) => c.met)).toEqual([null, null]);
+    expect(cooldownsOf("Cal", timeline(casts), undefined)[0]!.casts.map((c) => c.met)).toEqual([null, null]);
   });
 
-  it("says which window a personal was up for, and an external on whom", () => {
+  it("says the timeline's words for every other cast and works out none of its own", () => {
     const casts = [
-      cast("Cal", "Cloak", 2, 15_000),
-      cast("Cal", "Cloak", 2, 40_000),
-      cast("Cal", "Life", 3, 16_000, { target: "external", recipient: "Ann" }),
+      cast("Cal", "Cloak", 2, 15_000, { met: "up for Nova #2" }),
+      cast("Cal", "Cloak", 2, 16_000), // Up as Nova hits, and the API has nothing to say of it.
+      cast("Cal", "Life", 3, 17_000, { target: "external", recipient: "Ann" }),
     ];
-    const [cloak, life] = cooldownsOf("Cal", timeline(casts), met);
+    const [cloak, life] = cooldownsOf("Cal", timeline(casts), damage);
     expect(cloak!.casts.map((c) => c.met)).toEqual(["up for Nova #2", null]);
-    expect(life!.casts[0]!.met).toBe("on Ann, up for Nova #2");
-  });
-
-  it("says which burn window an offensive was up for", () => {
-    const casts = [cast("Cal", "Power", 4, 5_000, { category: "offensive" }), cast("Cal", "Power", 4, 60_000, { category: "offensive" })];
-    const burns = [{ burn_id: "adds", name: "Adds", occurrence: 1, offensives_used: [{ cast_ref: casts[0]!.ref }] }];
-    const [power] = cooldownsOf("Cal", timeline(casts, { burns: burns as never }), met);
-    expect(power!.casts.map((c) => c.met)).toEqual(["up for Adds #1", "between burn windows"]);
-    expect(cooldownsOf("Cal", timeline(casts), met)[0]!.casts[0]!.met).toBeNull();
+    expect([life!.casts[0]!.met, life!.raid]).toEqual([null, false]);
   });
 
   it("counts casts after the wipe apart, leaves utility out and reads only this player's", () => {
+    const met = "after the wipe was decided";
     const casts = [
-      cast("Cal", "Cloak", 2, 100_000),
+      cast("Cal", "Cloak", 2, 100_000, { met }),
+      cast("Cal", "Barrier", 1, 100_000, { target: "raid", met }),
       cast("Cal", "Kick", 9, 1_000, { category: "utility" }),
       cast("Bea", "Cloak", 2, 2_000),
     ];
-    const got = cooldownsOf("Cal", timeline(casts), met);
-    expect(got.map((c) => [c.spell, c.used, c.usedAfterWipe])).toEqual([["Cloak", 0, 1]]);
-    expect(got[0]!.casts[0]!.met).toBe("after the wipe was decided");
+    const late = { casts: [{ ref: casts[1]!.ref, met: [], note: "after the wipe" }] } as unknown as DamageTakenData;
+    const got = cooldownsOf("Cal", timeline(casts), late);
+    expect(got.map((c) => [c.spell, c.used, c.usedAfterWipe])).toEqual([["Cloak", 0, 1], ["Barrier", 0, 1]]);
+    expect(got.map((c) => c.casts[0]!.met)).toEqual([met, met]);
   });
 });

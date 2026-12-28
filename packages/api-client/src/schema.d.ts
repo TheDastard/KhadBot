@@ -2072,6 +2072,11 @@ export interface components {
              */
             health_pct?: number | null;
             /**
+             * Met
+             * @description What a defensive or offensive cast was up for, in a few words, such as `up for Imbibe #3`: the damage windows whose first hit a personal or external was up for, after who an external was cast on, or the burn windows an offensive was active in, else `between burn windows`. A cast after the pull was decided says only that. Null when the log shows nothing to say, which is no mistake, for a utility cast, and for a raid defensive before the pull was decided, whose answer is the damage-taken route's
+             */
+            met?: string | null;
+            /**
              * Reached
              * @description For a raid-wide offensive (Bloodlust and its kin) whose buff reached fewer than half the pull's players, how many it reached (most of the raid was Sated: a second lust for a battle-rezzed player); null otherwise. A cast whose buff reached no one is not listed
              */

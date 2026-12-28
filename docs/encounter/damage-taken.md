@@ -1,7 +1,7 @@
 # Damage taken
 
 What a pull's raid-wide defensive cooldowns met: the damage windows of the encounter file, the other big hits, or
-neither. `analysis/damage_taken.py` works it out and `analysis/damage_text.py` words it. `GET
+neither. What a player's other cooldowns were up for has [its own rules](#personal-external-and-offensive-casts). `analysis/damage_taken.py` works it out and `analysis/damage_text.py` words it. `GET
 /v1/reports/{code}/pulls/{fight}/damage-taken` serves it, worked out for each request: nothing is stored, no records
 version or hash depends on it, and it reads the pull's records as they are. The longest stored pull (10:16) takes about
 70 ms.
@@ -47,6 +47,26 @@ One cast can stand to several moments. All are served with their milliseconds; a
   are one buff under the first cast, whose bar runs on through the second. A window in that part counts for both, and
   `shared_with` names the other. 166 of 3,406 bars are like this.
 - A cast whose registry duration reaches a window, though no player had its buff by then, is told by its cast time.
+
+## Personal, external and offensive casts
+
+`analysis/cooldown_met.py` says what a player's other casts were up for, for their page, as `met` on the timeline's
+cooldowns. These are one player's casts, so it says less than of a raid cooldown. The first rule that fits:
+
+| Cast | Words |
+|---|---|
+| After the pull's death cutoff | after the wipe was decided |
+| Offensive, its end not known or no burn window opened by the cutoff | none |
+| Offensive | up for each burn window the records list it in (`offensives_used`), else between burn windows |
+| Personal or external | who an external was on, then up for each damage window whose first hit it was up for, or nothing |
+
+- **The logged buff decides**, not the usual length: the end of the holder's buff that was up at the cast or began
+  within 1 s of it (`CastSpan.up_to_ms`). An absorb is often used up long before its duration, and one cast again while
+  up has no apply of its own. Only a spell with no buff row on the whole pull is taken to last its registry duration.
+- **Silence is on purpose.** A personal is as often for damage no window names, a tank's above all. A cast inside a
+  window after its first hit gets no word either: on one player's page it would read as late.
+- **A window after the cutoff** is never named, and a burn window that opened after it isn't one to be between.
+- A buff joined by a recast counts for both casts. A proc has no cast, so nothing is said of it.
 
 ## Ready and to check
 

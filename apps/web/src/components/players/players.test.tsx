@@ -69,7 +69,7 @@ const show = (subject: string | null) =>
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/r/A/p/2/players");
-  casts.mockReturnValue([cast("Bea", "Cloak", 2, 15_000, { health_pct: 4.2 })]);
+  casts.mockReturnValue([cast("Bea", "Cloak", 2, 15_000, { health_pct: 4.2, met: "up for Nova #2" })]);
   mechanics.mockReturnValue({ data: pullMechanics(PLAYERS, [WAVES]), isError: false });
   deaths.mockReturnValue({ data: pullDeaths([death(2, { verdict: "survivable" })]), isPending: false });
 });
@@ -142,7 +142,7 @@ describe("a player's page", () => {
   });
 
   it("says no health for a cast the log gives none", () => {
-    casts.mockReturnValue([cast("Bea", "Cloak", 2, 15_000, { health_pct: null })]);
+    casts.mockReturnValue([cast("Bea", "Cloak", 2, 15_000, { health_pct: null, met: "up for Nova #2" })]);
     show("2");
     const card = screen.getByTestId("player-cooldowns").textContent;
     expect(card).toContain("up for Nova #2");

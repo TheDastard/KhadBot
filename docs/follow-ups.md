@@ -69,6 +69,12 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   cooldowns used away from their assignment need raid-plan assignments; offensives cast in intermissions, when
   nothing can be hit, need the encounter files to say which phases have no target; cooldown reductions from other
   players' spells show in no build of the caster.
+- **`cast_spans` misses some buffs** (`analysis/cooldowns.py`). It takes a buff that starts at the cast or within 1 s
+  after it. One logged a few ms before its cast, or an absorb cast again while up, isn't found, and `end_ms` falls back
+  to the registry's duration. That sets the timeline's bar lengths, the Tanks view's "defensives up" and which burn
+  windows an offensive counts for (over 494 pulls, 44 casts count for one too many and 48 for one too few). A
+  barrier's bar can reach a window its sentence on the player's page doesn't name, since that goes by `up_to_ms`.
+  Fixing it changes the records, so `RECORDS_VERSION` and review keys move.
 - **Cooldowns a random proc can also trigger.** Ascendance is the known one (`KNOWN_PROCS` in
   `analysis/damage_taken.py`, which only words it). Record which others there are, from game data or a person, and keep
   their procs out of availability everywhere. `cooldown_builds.yaml` already names a talent with a proc, Deeply Rooted
@@ -276,9 +282,8 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   deaths and no two in the same moment, so `e2e/deaths.spec.ts` makes its folded row by rewriting the answer.
 - **A player's page is a first version** (`apps/web/src/components/players/`, WEB-99 to WEB-101). Not built: close
   calls and the health line through the pull, ready stretches and "of a possible" on their cooldowns, jobs,
-  preparation, output, comparing with another player or pull, and a player over a night. The API relates only raid
-  cooldowns to what they met, so a personal or external says which damage window it was up for and nothing of one it
-  came after.
+  preparation, output, comparing with another player or pull, and a player over a night. A personal or
+  external says which damage window it was up for, and nothing of one it came after.
 - **The breadcrumb names a pull by its report code and fight number**, not its raid and pull number
   (`pull-route.tsx`).
 - **Healing by player** in a damage window is not on Throughput: the damage-taken answer has no healing by player.

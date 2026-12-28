@@ -222,6 +222,14 @@ class CooldownMarker(BaseModel):
         f"before the cast, no more than {DEFAULT_LIMITS.reading_age_ms} ms before it. Null when the log has none that "
         "near, and for every other cast",
     )
+    met: str | None = Field(
+        default=None,
+        description="What a defensive or offensive cast was up for, in a few words, such as `up for Imbibe #3`: the "
+        "damage windows whose first hit a personal or external was up for, after who an external was cast on, or the "
+        "burn windows an offensive was active in, else `between burn windows`. A cast after the pull was decided says "
+        "only that. Null when the log shows nothing to say, which is no mistake, for a utility cast, and for a raid "
+        "defensive before the pull was decided, whose answer is the damage-taken route's",
+    )
 
 
 class WindowMarker(BaseModel):

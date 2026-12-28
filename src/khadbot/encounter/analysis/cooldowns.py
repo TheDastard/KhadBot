@@ -260,6 +260,9 @@ class CastSpan(NamedTuple):
     recipient: str | None  # the player an external (or a resurrect) was cast on
     reached: int | None = None  # a partial lust's players (``PARTIAL_REACH``), else None
     caster_id: int | None = None  # who cast it (a pet's owner)
+    # The last moment the log lets one say a personal or external was up. Not always ``end_ms``, which falls back to the
+    # registry's duration whenever no aura starts at the cast; None when that can't be said, and for every other target.
+    up_to_ms: int | None = None
 
 
 def cast_spans(a: Annotated, registries: Sequence[CooldownRegistry], actors: list[Actor]) -> dict[str, CastSpan]:
@@ -273,6 +276,11 @@ def cast_spans(a: Annotated, registries: Sequence[CooldownRegistry], actors: lis
     ``external`` cooldowns and ``resurrect`` utilities, None when the row names no target. ``reached`` is how many
     players a raid-wide offensive's buff reached, given only when that is under ``PARTIAL_REACH`` of the pull's
     players (a lust that reached only those who missed the first, such as a battle-rezzed player).
+
+    ``up_to_ms`` also finds an aura already on the holder at the cast: the log may write the apply just before the cast
+    row, and an absorb cast again while it is up has no apply of its own. It is that aura's end, so a barrier used up
+    sooner isn't called up later. Only a spell with no aura on the whole pull is taken to last ``end_ms``; for any other
+    cast with no aura it is None.
     """
     names = {x.actor_id: x.name for x in actors}
     auras = {aura: spell for r in registries for aura, spell in r.aura_ids().items()}
@@ -306,7 +314,16 @@ def cast_spans(a: Annotated, registries: Sequence[CooldownRegistry], actors: lis
         if c.category == "offensive" and entry.target == "raid" and started:
             n = len({i.target_id for i in started})
             reached = n if n < raid_size * PARTIAL_REACH else None
-        out[c.ref] = CastSpan(entry.target, entry.role, end_ms, recipient, reached, c.source_id)
+        up_to_ms = None
+        if entry.target in ("personal", "external") and end_ms is not None:
+            spell = by_spell.get(entry.spell_id, [])
+            held = [
+                i.end_ms
+                for i in spell
+                if on is not None and i.target_id == on and i.start_ms <= c.t_ms + AURA_MATCH_MS and i.end_ms >= c.t_ms
+            ]
+            up_to_ms = max(held) if held else None if spell else end_ms
+        out[c.ref] = CastSpan(entry.target, entry.role, end_ms, recipient, reached, c.source_id, up_to_ms)
     return out
 
 
