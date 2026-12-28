@@ -1,10 +1,10 @@
 """
 api/caster_roles.py
 
-The role of each player who cast a tracked cooldown in a pull, for the timeline. A stored build's specialization
-settles it. Without one, a cast of a raid or external defensive that only healing specializations can have
-(``config/registries/cooldown_specs.yaml``) shows a healer. Anyone else's role is not known, and is never guessed from
-their class or their healing.
+The role of each player who cast a tracked cooldown in a pull, for the timeline and the players the mechanics route
+names. A stored build's specialization settles it. Without one, a cast of a raid or external defensive that only healing
+specializations can have (``config/registries/cooldown_specs.yaml``) shows a healer. Anyone else's role is not known,
+and is never guessed from their class or their healing.
 """
 
 from __future__ import annotations

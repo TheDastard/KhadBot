@@ -5081,7 +5081,7 @@ export interface components {
             name: string;
             /**
              * Role
-             * @description From the specialization the pull stored; without one, `tank` for who took the boss's swings, else null: not known
+             * @description From the specialization the pull stored; without one, `tank` for who took the boss's swings, then `healer` for who cast a raid or external defensive in this pull that only healing specializations can have, else null: not known
              */
             role: ("tank" | "healer" | "damage") | null;
         };

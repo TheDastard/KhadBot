@@ -1,8 +1,8 @@
 // apps/web/src/components/players/players-page.tsx
 //
 // The Players tab: the list, or one player's page (/players/{actor id}). Both are put together from what the other
-// pages read: the pull's mechanics (who was in it, their roles and failures), its death verdicts and its timeline. A
-// player keeps their page on another pull; on one they weren't in, the list stands in and says so.
+// pages read: the pull's mechanics (who was in it, their roles and failures) and its death verdicts. A player keeps
+// their page on another pull; on one they weren't in, the list stands in and says so.
 
 "use client";
 
@@ -17,7 +17,7 @@ import { ErrorState } from "@/components/shared/error-state";
 import { Notice } from "@/components/shared/notice";
 import { SkeletonBlock, SkeletonCard } from "@/components/shared/skeletons";
 import { requestLimit } from "@/lib/errors";
-import { usePlayers, usePullTimeline } from "@/lib/queries";
+import { usePlayers } from "@/lib/queries";
 
 import { listOrder, playerFacts } from "./logic";
 import { PlayerPage } from "./player-page";
@@ -27,11 +27,10 @@ export function PlayersPage({ subject }: { subject: string | null }) {
   const { code, fight } = usePull();
   const mechanics = usePullMechanics(code, fight);
   const deaths = usePullDeathVerdicts(code, fight);
-  const timeline = usePullTimeline(code, fight);
   const report = usePlayers(code).data?.players;
   const facts = useMemo(
-    () => (mechanics.data ? playerFacts(mechanics.data, deaths.data?.deaths ?? [], timeline.data?.cooldowns) : null),
-    [mechanics.data, deaths.data, timeline.data],
+    () => (mechanics.data ? playerFacts(mechanics.data, deaths.data?.deaths ?? []) : null),
+    [mechanics.data, deaths.data],
   );
 
   if (mechanics.isError) {
@@ -49,7 +48,7 @@ export function PlayersPage({ subject }: { subject: string | null }) {
     );
   }
   // The deaths are waited for, so no page says for a moment that nothing stands out before it knows.
-  if (!mechanics.data || !facts || deaths.isPending || timeline.isPending) {
+  if (!mechanics.data || !facts || deaths.isPending) {
     return (
       <div role="status" aria-busy="true" aria-label="Reading the players" className="flex flex-col gap-4">
         <SkeletonBlock height={33} width="min(560px, 100%)" />

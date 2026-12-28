@@ -14,7 +14,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from khadbot.api.caster_roles import caster_roles
 from khadbot.api.views import ApiContext
+from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.analysis.death_text import PullDeaths, pull_deaths
 from khadbot.encounter.analysis.death_verdicts import DeathFacts, Groups, death_facts, grouped, judge
 from khadbot.encounter.analysis.mechanic_list import mechanic_list
@@ -31,6 +33,7 @@ from khadbot.encounter.analysis.pull_cause import PullCause
 from khadbot.encounter.analysis.pull_facts import PullFacts, gather, tanks_of
 from khadbot.encounter.analysis.pull_story import pull_story
 from khadbot.encounter.analysis.story_text import PullStory
+from khadbot.encounter.config_files import CooldownRegistry, CooldownSpecs
 from khadbot.encounter.digest import PullRecords
 from khadbot.encounter.models import PlayerBuild
 from khadbot.encounter.spec_roles import SpecRoles
@@ -87,20 +90,37 @@ def build_deaths(ctx: ApiContext, code: str, fight: int, roles: SpecRoles | None
         return pull_deaths(r, j.facts, j.deaths, j.groups, with_builds={b.actor_id for b in builds})
 
 
-def _players(r: PullRecords, builds: Sequence[PlayerBuild], roles: SpecRoles | None) -> list[PullPlayer]:
+def _players(
+    r: PullRecords,
+    builds: Sequence[PlayerBuild],
+    defensive: CooldownRegistry,
+    roles: SpecRoles | None,
+    specs: CooldownSpecs | None,
+) -> list[PullPlayer]:
+    """Who was in the pull (``pull_players``); a role it doesn't know comes from a cooldown they cast, if one shows it."""
     tanks = tanks_of(r.annotated, r.actors, builds, roles)
-    return [PullPlayer.model_validate(p, from_attributes=True) for p in pull_players(r, tanks, builds, roles)]
+    players = [PullPlayer.model_validate(p, from_attributes=True) for p in pull_players(r, tanks, builds, roles)]
+    if all(p.role is not None for p in players):
+        return players
+    spans = cast_spans(r.annotated, [defensive], r.actors)
+    shown = caster_roles(
+        [(c.spell_id, spans[c.ref].caster_id) for c in r.cooldowns if c.ref in spans], (), roles, specs
+    )
+    return [p if p.role is not None else p.model_copy(update={"role": shown.get(p.actor_id)}) for p in players]
 
 
-def build_mechanics(ctx: ApiContext, code: str, fight: int, roles: SpecRoles | None) -> PullMechanics:
+def build_mechanics(
+    ctx: ApiContext, code: str, fight: int, roles: SpecRoles | None, specs: CooldownSpecs | None = None
+) -> PullMechanics:
     """The pull's mechanics and which failures stand out. Raises ``report_not_found`` and ``pull_not_found``."""
     with ctx.lock:
         r = ctx.records(code, fight)
         builds = ctx.data.store.builds(r.pull.pull_key) or ()
-        if r.enc is None:
-            return without_file(r, abilities_taken(r, ctx.data.friendly_registry()), players=_players(r, builds, roles))
-        j = _judged(ctx, r, builds, roles)
         defensive, _, _ = ctx.data.cooldown_registries(r.pull.encounter_id)
+        players = _players(r, builds, defensive, roles, specs)
+        if r.enc is None:
+            return without_file(r, abilities_taken(r, ctx.data.friendly_registry()), players=players)
+        j = _judged(ctx, r, builds, roles)
         story = pull_story(r, j.facts, j.cause, defensive)
         mechanics = mechanic_list(
             r.enc,
@@ -112,4 +132,4 @@ def build_mechanics(ctx: ApiContext, code: str, fight: int, roles: SpecRoles | N
             changes={c.mechanic_id for c in story.changes if c.mechanic_id},
             stats=r.mechanics,
         )
-        return pull_mechanics(r, mechanics, story, players=_players(r, builds, roles))
+        return pull_mechanics(r, mechanics, story, players=players)

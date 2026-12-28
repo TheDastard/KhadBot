@@ -95,11 +95,6 @@ describe("the list", () => {
     expect(whoWords(playerFacts(DATA, [])[2]!)).toBe("Mage, role not known");
   });
 
-  it("knows a healer the pull stored no build for by the cooldown they cast", () => {
-    const facts = playerFacts(DATA, [], [cast("Cal", "Hymn", 5, 1_000, { caster_role: "healer" })]);
-    expect(facts.map((p) => p.role)).toEqual(["tank", "damage", "healer", null]);
-  });
-
   it("drops the columns that have nothing to say", () => {
     expect(columnsOf(DATA, playerFacts(DATA, []))).toEqual({ failures: true, damage: true, death: false });
     const bare = pullMechanics(PLAYERS, [], {}, { has_encounter_file: false });

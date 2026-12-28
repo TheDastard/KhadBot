@@ -314,7 +314,13 @@ def get_mechanics(code: str, fight: int, ctx: Ctx, request: Request) -> PullMech
     failures after the pull was decided are counted apart. A pull whose encounter has no file claims no failure and
     lists the damage players took by ability.
     """
-    return build_mechanics(ctx, code, fight, getattr(request.app.state, "spec_roles", None))
+    return build_mechanics(
+        ctx,
+        code,
+        fight,
+        getattr(request.app.state, "spec_roles", None),
+        getattr(request.app.state, "cooldown_specs", None),
+    )
 
 
 @router.get(

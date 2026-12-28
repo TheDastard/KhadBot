@@ -52,11 +52,6 @@ export interface PlayerFacts {
   deaths: DeathData[];
 }
 
-/** A player's role: the pull's own, else the one the timeline knows from a cooldown they cast. Never a guess. */
-export function roleOf(player: PullPlayer, cooldowns: TimelineData["cooldowns"] = []): Role {
-  return player.role ?? cooldowns.find((c) => c.caster === player.name && c.caster_role)?.caster_role ?? null;
-}
-
 function mechanicOf(m: PullMechanic, actorId: number): PlayerMechanic | null {
   const counted = m.players.find((p) => p.actor_id === actorId);
   const readings = m.occurrences.flatMap((o) => o.players.filter((p) => p.actor_id === actorId));
@@ -74,16 +69,12 @@ function mechanicOf(m: PullMechanic, actorId: number): PlayerMechanic | null {
   };
 }
 
-export function playerFacts(
-  mechanics: PullMechanicsData,
-  deaths: readonly DeathData[],
-  cooldowns: TimelineData["cooldowns"] = [],
-): PlayerFacts[] {
+export function playerFacts(mechanics: PullMechanicsData, deaths: readonly DeathData[]): PlayerFacts[] {
   return mechanics.players.map((player) => {
     const own = mechanics.mechanics.flatMap((m) => mechanicOf(m, player.actor_id) ?? []);
     return {
       player,
-      role: roleOf(player, cooldowns),
+      role: player.role,
       mechanics: own,
       failures: sum(own.map((m) => m.failures)),
       standOut: sum(own.map((m) => m.standOut)),

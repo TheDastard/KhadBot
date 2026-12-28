@@ -13,10 +13,14 @@ import pytest
 from fastapi.testclient import TestClient
 from helpers.api.apps import build_app
 
+from khadbot.api.caster_roles import caster_roles
 from khadbot.api.schemas import PullMechanics
+from khadbot.encounter.analysis.cooldowns import cast_spans
 from khadbot.encounter.analysis.occurrences import mechanic_occurrences
 from khadbot.encounter.analysis.pull_facts import tanks_of
+from khadbot.encounter.config_files import CooldownSpecs, load_cooldown_specs
 from khadbot.encounter.evidence import EncounterData
+from khadbot.encounter.spec_roles import Spec, SpecRoles, load_spec_roles
 
 
 def served(client, code: str, fight: int) -> PullMechanics:
@@ -121,6 +125,30 @@ def test_it_names_everyone_in_the_pull_and_guesses_no_role(dataset, tmp_path, cl
         ]
         if not dataset.store.builds(r.pull.pull_key):
             tanks = tanks_of(r.annotated, r.actors, (), None)
+            spans = cast_spans(r.annotated, data.cooldown_registries(r.pull.encounter_id), r.actors)
+            casts = [(c.spell_id, spans[c.ref].caster_id) for c in r.cooldowns]
+            shown = caster_roles(casts, (), load_spec_roles(), load_cooldown_specs())
             assert {p.actor_id: p.role for p in got.players} == {
-                p.actor_id: "tank" if p.actor_id in tanks else None for p in got.players
+                p.actor_id: "tank" if p.actor_id in tanks else shown.get(p.actor_id) for p in got.players
             }
+
+
+def test_a_player_with_no_known_role_is_a_healer_by_a_cast_only_healers_have(synth_dataset, monkeypatch):
+    client = synth_dataset.client
+    before = {p.actor_id: p.role for p in served(client, "SYNTH01", 1).players}
+    r = synth_dataset.encounter_data().records("SYNTH01:1")
+    spans = cast_spans(r.annotated, synth_dataset.encounter_data().cooldown_registries(), r.actors)
+    totem = next(c for c in r.cooldowns if c.spell_id == 900301)
+    caster = spans[totem.ref].caster_id
+    assert before[caster] is None
+    monkeypatch.setattr(
+        client.app.state,
+        "spec_roles",
+        SpecRoles(by_id={9002: Spec.model_validate({"class": "Shaman", "spec": "x", "role": "healer"})}),
+    )
+    totems = {"spell_id": 900301, "name": "x", "class": "Shaman", "spec_ids": [9002]}
+    specs = {"simc_commit": "c" * 40, "wow_build": "1", "spells": [totems]}
+    monkeypatch.setattr(client.app.state, "cooldown_specs", CooldownSpecs.model_validate(specs))
+    monkeypatch.setattr(type(synth_dataset.ctx.data.store), "builds", lambda *_: None)
+    # By actor ID, and nobody else's role moves: a tank by the boss's swings stays one.
+    assert {p.actor_id: p.role for p in served(client, "SYNTH01", 1).players} == before | {caster: "healer"}
