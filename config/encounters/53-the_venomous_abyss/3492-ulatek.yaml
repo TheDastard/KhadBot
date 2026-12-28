@@ -4,7 +4,7 @@
 #
 # Ability IDs are the ones WarcraftLogs records, which are often not the spell IDs guides link to.
 # Entries list the difficulties they have been checked on; add a difficulty only after checking the
-# entry against logs from it. Heroic was checked on the three nights in docs/encounter/recorded-nights.md
+# entry against logs from it. Heroic was checked on the three nights in docs/encounter/midnight-season-2-recorded-nights.md
 # (47 pulls); Normal on 1DaN32nvrTFZKBqx fights 34-41 (8 pulls, kill 41; 34-36 are resets under 30 s);
 # Mythic on brNJh48nDYZMC6kv fights 1-17 (17 pulls of 20 players, kill 17 at 601 s; 7 and 12 wiped to
 # Fury Unleashed at 608.7 s).
@@ -826,7 +826,7 @@ burn_windows:
     name: Venomous Heart
     # The heart phase is the Venomous Heart during each Rage of the Shackled channel (the maintainer's answer).
     # The Heart casts Venomous Heart (1299526) once per channel, 55 casts for 55 channels, and has no death in the
-    # Threat data, so its lifetime has to come from the channel (docs/encounter/recorded-nights.md). The channel's
+    # Threat data, so its lifetime has to come from the channel (docs/encounter/midnight-season-2-recorded-nights.md). The channel's
     # pulses (1307367) span its 20 s, about 4 s apart, so a 5 s gap keeps one channel as one occurrence, as the
     # damage window above does. Critical: the heart phase is the fight's dedicated burn, light on mechanics, and
     # Fury Unleashed (the enrage, 608.7 s on Mythic) leaves no room to miss one; the Mythic kill came at 601 s.

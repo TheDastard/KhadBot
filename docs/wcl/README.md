@@ -24,10 +24,10 @@ points). How to update these files is in `.claude/rules/docs.md`; each ends with
 
 ## Reference reports
 
-Public, Heroic Ula'tek progression, zone The Venomous Abyss:
+Public, one guild's Heroic progression on one end boss:
 
 | Code | Night | Content |
 |---|---|---|
-| `QkVa6GHRK8yfrTbw` | 9/29, learning | Nek'zali kill, 6 Coiled Altar pulls (kill on fight 11), 14 Ula'tek wipes, 4 trash fights |
-| `trMgApZCVYkv3jdq` | 10/1, progression | 25 Ula'tek wipes, same 22 players every pull, 3 trash fights |
-| `H7z1fqDXjRTFnbtg` | Final night | Nek'zali and Coiled Altar kills, 8 Ula'tek pulls (kill on fight 20), 6 Mythic Nymrissa wipes, 14 trash fights |
+| `QkVa6GHRK8yfrTbw` | 9/29, learning | A first boss's kill, 6 pulls of a second (kill on fight 11), 14 wipes on the end boss, 4 trash fights |
+| `trMgApZCVYkv3jdq` | 10/1, progression | 25 wipes on the end boss, same 22 players every pull, 3 trash fights |
+| `H7z1fqDXjRTFnbtg` | Final night | Kills of the first two, 8 pulls of the end boss (kill on fight 20), 6 wipes on a Mythic Lair boss, 14 trash fights |

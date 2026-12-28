@@ -15,8 +15,8 @@ The images are Blizzard's art on the terms in [game-art.md](game-art.md#game-cli
 
 It needs the setup of the [arena backgrounds](arena-backgrounds/README.md#setup) and uses the same wow.export copy.
 
-    uv run python scripts/data/arena_capture/portraits.py 53-midnight_season_2
-    uv run python scripts/data/arena_capture/portraits.py 53-midnight_season_2 --only nekzali ulatek
+    uv run python scripts/data/arena_capture/portraits.py <season>
+    uv run python scripts/data/arena_capture/portraits.py <season> --only <name> <name>
 
 - Images land in `<data>/portraits/<season>/`: `<name>.png` (256 px, transparent) and `sheet.png`, every portrait large
   and at marker size. Judge the small one: it is what the replay shows.
@@ -26,7 +26,7 @@ It needs the setup of the [arena backgrounds](arena-backgrounds/README.md#setup)
 
 ## Publishing
 
-    uv run python scripts/data/arena_capture/portraits.py 53-midnight_season_2 --publish
+    uv run python scripts/data/arena_capture/portraits.py <season> --publish
 
 renders nothing: it writes the season's images as WebP to `portraits/<season>/` in the private `KhadBot-Art`, and their
 SHA-256 into the file's `images` section. Commit both, each in its own repository. Then
@@ -56,7 +56,7 @@ Change the shared look only for every portrait at once, and render them all agai
 1. Find its look: `JournalEncounterCreature` and `JournalEncounterSection` name each creature of a fight with its
    display ID (`CreatureDisplayInfoID`, `IconCreatureDisplayInfoID`). `scripts/data/dump_journal.py` downloads both.
 2. Find its NPC IDs in the actors of an ingested pull. One name can have several IDs, and the log's name can differ
-   from the journal's (Vashnik, Vashnik the Malignant), so check the match. Leave `npc_ids` empty while no log has it.
+   from the journal's, so check the match. Leave `npc_ids` empty while no log has it.
 3. Add `radius` when the client gives the creature a size: `OverrideSelectionRadius`, in yards, of its model in
    `CreatureModelData` (`ModelID` in `CreatureDisplayInfo`). Zero means none; leave it out.
 4. Add `name`, `npc_ids` and `display_id`, render it with `--only`, and look at the sheet.

@@ -10,8 +10,8 @@ and doesn't do with them. The decision behind it is in `docs/decisions/game-data
 | Cooldown and dispel spell icon | The spell's client icon file, served by the KhadBot API (path in `GET /v1/art/spells`); the spell's initials without one | The timeline's cast and dispel markers (20 px) |
 | Mechanic icon | The client icon file of the mechanic's icon ability (`icon_ability_id` on `GET /v1/encounters/{id}/names`), served by the KhadBot API (path in `GET /v1/art/spells`); a plain image, never a Wowhead link; a neutral square without one | Mechanic names, chips, the timeline's mechanic row labels, the mechanic panel |
 | Ability icon name | WCL's `ReportAbility.icon` (`GET /v1/reports/{code}/abilities`) | Anywhere that wants an icon without the script |
-| Boss portrait | The journal portrait's client file, fetched from wago.tools and served by the KhadBot API (path in `GET /v1/art/encounters`); nothing is drawn until uploaded | Pull heading (96 by 48), search results' encounter rows (48 by 24) |
-| Boss thumbnail | The client icon file of the boss's Mythic kill achievement, fetched from wago.tools and served by the KhadBot API (path in `GET /v1/art/encounters`); a neutral square without one | Rail group headers (28 px), the opening-a-pull tile (72 px); the night overview when built |
+| Boss portrait | The journal portrait's client file, served by the KhadBot API (path in `GET /v1/art/encounters`); nothing is drawn until uploaded | Pull heading (96 by 48), search results' encounter rows (48 by 24) |
+| Boss thumbnail | The client icon file of the boss's Mythic kill achievement, served by the KhadBot API (path in `GET /v1/art/encounters`); a neutral square without one | Rail group headers (28 px), the opening-a-pull tile (72 px); the night overview when built |
 | Arena background | Rendered from the installed game client, uploaded by `upload_arenas.py` and served by the KhadBot API ([arena backgrounds](arena-backgrounds/README.md)); paths in `GET /v1/art/arenas` | The positions replay's backdrop; a plain grid without one |
 | Boss and minion portrait | Rendered from the installed game client, uploaded by `upload_portraits.py` and served by the KhadBot API by NPC game ID ([NPC portraits](npc-portraits.md)); paths in `GET /v1/art/npcs` | The replay's NPC markers (44 to 80 px a boss, 28 to 40 px an add); the boss's journal portrait or the add's shape without one |
 | Raid image, class icon | Not drawn; class colours on player names. Blizzard's Game Data API has both (below) | Nowhere |
@@ -101,15 +101,15 @@ provided by the API" (https://us.forums.blizzard.com/en/blizzard/t/journal-encou
 
 ### Getting them
 
-Each boss's portrait is a client file the [art manifest](#the-art-manifest-wagotools-client-files) names by file ID,
-fetched from wago.tools with every other image KhadBot stores: 128×64 BLP2, RGBA with a transparent background, the
+Each boss's portrait is a client file the [art manifest](#the-art-manifest) names by file ID,
+fetched with every other image KhadBot stores ([source](#source)): 128×64 BLP2, RGBA with a transparent background, the
 only size. A boss whose journal encounter has no portrait file in any build uses the fallback.
 
 Never extract client files with a third-party tool such as a CASC reader; see
 [Game client data and Blizzard's terms](#game-client-data-and-blizzards-terms).
 
 The converted portraits are pixel-identical to the same files from the client's own export
-(`exportInterfaceFiles art`, client 12.1.5.70783), all ten Venomous Abyss bosses compared (RGBA, Pillow), and the
+(`exportInterfaceFiles art`, client 12.1.5.70783), all ten bosses of a raid compared (RGBA, Pillow), and the
 design canvas's portraits match the export within 7/255 per channel (BLP decoding).
 
 ### The registry and the upload
@@ -122,7 +122,7 @@ turns those IDs into client file IDs, so no file is matched by name.
 `uv run python scripts/data/upload_art.py` uploads every file the manifest names, portraits, achievement icons and
 spell icons alike:
 
-1. It fetches each file from wago.tools (`GET /api/casc/<fdid>`), four at a time, retrying 429, 5xx and network
+1. It fetches each file ([`GET /api/casc/<fdid>`](#source)), four at a time, retrying 429, 5xx and network
    errors with backoff. Downloads are cached under `KHADBOT_DATA_DIR/wago/files/<fdid>.blp` and reused.
 2. It converts each to an RGBA PNG (Pillow, in the `dev` group) and writes it to the blob store as
    `art/files/<fdid>.png`: the local data directory, or the bucket with `KHADBOT_STORAGE=s3`. A PNG whose bytes match
@@ -150,7 +150,7 @@ drawing fallbacks. With the bucket up (`mise run dev:all` or `dev:infra`), run i
     uv run --env-file deploy/dev.env python scripts/data/upload_art.py
 
 `uv` sets dev.env's values first and the script's `load_dotenv` never overrides a set variable, so dev.env wins over
-`.env`. The download cache is shared, so after any earlier run nothing is fetched from wago.tools. The local stack
+`.env`. The download cache is shared, so after any earlier run nothing is fetched again. The local stack
 (`stack:up`) uses the same bucket volume. `mise run stack:reset` deletes the bucket, art included, so upload again
 after a reset.
 
@@ -163,14 +163,14 @@ credentials are an R2 API token with write access to the bucket, as `AWS_ACCESS_
 
 1. Regenerate the manifest first if bosses, cooldowns or mechanics were added (see "Building and regenerating").
 2. `--dry-run` reports what would be written without touching the bucket; then run it for real. The download cache
-   is shared with local runs, so a second environment fetches nothing from wago.tools.
+   is shared with local runs, so a second environment fetches nothing.
 3. The API rereads `art/index.json` every five minutes, so uploads appear without a restart.
 4. `GET /v1/art/encounters` on that environment shows a `portrait_url` and a `thumbnail_url` for every boss.
 
 ### Serving them
 
 Every stored image (portraits, boss thumbnails, spell icons) is a client file named by the
-[art manifest](#the-art-manifest-wagotools-client-files), converted to PNG and stored as `art/files/<fdid>.png`, with
+[art manifest](#the-art-manifest), converted to PNG and stored as `art/files/<fdid>.png`, with
 the upload index `art/index.json` (file ID to the first 16 hex digits of the PNG's SHA-256) written after the PNGs
 (`khadbot.api.art_files`). The hosted bucket is private (it also holds raw WCL pages), so three public routes in
 `api/art.py` serve them, always mounted, with no capability flag:
@@ -287,7 +287,7 @@ https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizza
 - Boss portraits and raid images: nothing in their place.
 - Class icons: class colours on player names (`GET /v1/reports/{code}/players`).
 
-## The art manifest: wago.tools client files
+## The art manifest
 
 `config/registries/art_files.yaml` maps every ID KhadBot draws art for to the game client file (FileDataID) holding
 the image: journal encounter ID to portrait, achievement ID to icon (the boss thumbnails), spell ID to icon. A null is
@@ -308,7 +308,7 @@ Which columns give the file, from the tables of build 12.1.7.71401:
 
 | Section | Table and column | Row |
 |---|---|---|
-| `portraits` | `JournalEncounterCreature.FileDataID` | The encounter's one row with a non-zero file (`OrderIndex` 0); for every Venomous Abyss boss it is that boss's `UI-EJ-BOSS-*` journal portrait |
+| `portraits` | `JournalEncounterCreature.FileDataID` | The encounter's one row with a non-zero file (`OrderIndex` 0); it is the boss's `UI-EJ-BOSS-*` journal portrait |
 | `achievements` | `Achievement.IconFileID` | The achievement's row |
 | `spells` | `SpellMisc.SpellIconFileDataID` | The row with `DifficultyID` 0, else the lowest `DifficultyID` |
 
@@ -370,14 +370,15 @@ modified clients stay out. Exports live under `KHADBOT_DATA_DIR`, never in git, 
 the terms in [Boss portraits](#terms). Blizzard's own routes stay open too: the client's `exportInterfaceFiles`
 console command and in-game add-ons (free, with visible code, under the add-on policy).
 
-**Published data derived from the client** (SimulationCraft's generated tables, Wowhead, wago.tools) may be read
-for facts: spell and NPC IDs, journal section structure, difficulty and role flags. The data stays Blizzard's under
-section 2, which is the footing SimulationCraft data and Wowhead already have here. Entries taken from it carry `verified: false` until WCL logs
-confirm them and the logs stay the authority. Full journal text may be kept while a raid's encounter files are
-drafted, so a paraphrase doesn't change a mechanic's meaning: it lives only under `KHADBOT_DATA_DIR/journal/`
-(gitignored), never in git, encounter files or fixtures, which quote or summarise it in a line at most, and it is
-deleted once the raid's files are drafted. Images, wago.tools' client files among them
-([the art manifest](#the-art-manifest-wagotools-client-files)), keep the terms in [Boss portraits](#terms) above. Each site's own terms still apply to how it is read.
+**Published data derived from the client** (SimulationCraft's generated tables, Wowhead, the [game data
+tables](#source)) may be read for facts: spell and NPC IDs, journal section structure, difficulty and role flags. The
+data stays Blizzard's under section 2, which is the footing SimulationCraft data and Wowhead already have here. Entries
+taken from it carry `verified: false` until WCL logs confirm them and the logs stay the authority. Full journal text may
+be kept while a raid's encounter files are drafted, so a paraphrase doesn't change a mechanic's meaning: it lives only
+under `KHADBOT_DATA_DIR/journal/` (gitignored), never in git, encounter files or fixtures, which quote or summarise it
+in a line at most, and it is deleted once the raid's files are drafted. Images, the client files among them ([the art
+manifest](#the-art-manifest)), keep the terms in [Boss portraits](#terms) above. Each site's own terms still apply to
+how it is read.
 
 ## Open questions
 

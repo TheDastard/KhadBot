@@ -19,7 +19,7 @@ enemy Casts unfiltered) and with `scripts/wcl/spike_wcl_cost.py` (no filters):
   "Cross-fight and heal-only results").
 - **Damage taken by NPCs** (fetched since the reports above were measured) adds about 1 point per 10,000 hits on
   NPCs: 10 points on the 618 s `H7z1fqDXjRTFnbtg:15` (`report-data.md`, "Damage done to NPCs").
-- **Enemy Buffs**, unfiltered: a one-off probe (a scratch script, not kept) on the Mythic Ula'tek kill
+- **Enemy Buffs**, unfiltered: a one-off probe (a scratch script, not kept) on a Mythic kill
   `brNJh48nDYZMC6kv:17` (601 s) returned 433 rows in one page for about 1 to 2 points. The rows are NPC enrages, shields
   and add buffs. Ingested on 62 Mythic pulls from five reports, every pull's enemy Buffs fit one page (11,481 rows in
   all), with no row on a friendly unit and no position.

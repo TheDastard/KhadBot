@@ -1,16 +1,17 @@
 # Encounter analysis rules
 
 How annotation and analysis read a pull: what the encounter file declares, what counts as a hit, a failure and an
-anomaly, who a failure is charged to, how aggro and positions feed that, when a cooldown counts as ready, how
-player health is read and what ended a pull. What raid cooldowns met is in [damage-taken.md](damage-taken.md). The stages around them are in `pipeline.md`; what the recorded nights showed is in `recorded-nights.md`.
+anomaly, who a failure is charged to, how aggro and positions feed that, when a cooldown counts as ready, how player
+health is read and what ended a pull. What raid cooldowns met is in [damage-taken.md](damage-taken.md). The stages
+around them are in `pipeline.md`; what the recorded nights showed is in `midnight-season-2-recorded-nights.md`.
 
 ## Encounter files
 
-- **Path.** `config/encounters/<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml` (Ula'tek:
+- **Path.** `config/encounters/<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml` (for example
   `53-the_venomous_abyss/3492-ulatek.yaml`). The zone ID is WCL's, the only instance ID the data carries. Slugs are
-  lowercase, apostrophes dropped, other runs of non-alphanumerics turned into `_`. The file declares
-  `zone: {id, name}`; the loader rejects a path that doesn't match the declared zone, encounter ID and name, and an
-  encounter ID with two files.
+  lowercase, apostrophes dropped, other runs of non-alphanumerics turned into `_`. The file declares `zone: {id, name}`;
+  the loader rejects a path that doesn't match the declared zone, encounter ID and name, and an encounter ID with two
+  files.
 - **Difficulties.** Every entry (phase, mechanic, damage window, burn window, ignored ability) has a required `difficulties` list
   (`lfr`, `normal`, `heroic`, `mythic`; WCL codes 1, 3, 4, 5, of which 4 and 5 are confirmed on recorded reports).
   Validation runs per difficulty, so an ID may repeat on entries whose difficulties don't overlap. Analysis uses
@@ -21,7 +22,7 @@ player health is read and what ended a pull. What raid cooldowns met is in [dama
   (`MECHANIC_DESCRIPTION_MAX_CHARS`): what the mechanic does and, with a failure rule, what a failure means (who
   failed and how). Required on every mechanic with a `failure` rule, optional on the rest; damage windows have none.
   It is in `encfile_hash` when set (an unset one is left out of the dump), and the `mech:` ref, `query_mechanic` and
-  `GET /v1/encounters/{id}/names` (`mechanic_descriptions`) carry it. The digest leaves it out: Ula'tek's 30
+  `GET /v1/encounters/{id}/names` (`mechanic_descriptions`) carry it. The digest leaves it out: one boss's 30
   descriptions come to about 1.1k tokens (`len(text) // 4`), nearly a third of the 3,600-token ceiling
   (`tests/unit/encounter/test_real_fixtures.py`).
 - **Verified.** Every mechanic carries `verified` (default `false`), as registry entries do: it turns `true` only
@@ -40,31 +41,30 @@ player health is read and what ended a pull. What raid cooldowns met is in [dama
   `encfile_hash` only when set. `GET /v1/encounters/{id}/names` serves the resolved ID in `mechanic_info`, beside
   the abilities, kind, severity and `failure_summary`, the failure rule in plain words (one template per rule in
   `api/names.py`, after `failure-rules.md`).
-- **Burn windows.** `burn_windows` (optional) lists stretches of the fight to spend offensive cooldowns in. Three
-  kinds qualify: (A) a prolonged stretch where the boss takes increased damage (Forgewatcher Eccutus's Protocol:
-  Forge Order); (B) a damage check, where a set amount of damage must land in time, on the boss or on adds, or the
-  boss heals, wipes the raid or casts a devastating mechanic (Ula'tek's Venomous Heart); (C) a stretch where the
-  raid deals increased damage. An execute that exists only on kills is not one. Mark a window by its aura when the
-  aura's apply and remove rows are stored, else by hits or casts already in the file, since a new ability ID
-  refetches enemy casts. `stakes` (required) says what missing it costs, and the entry's comment names the ground.
-  `critical` on either of two: missing it wipes the raid directly (a final mechanic that kills everyone, a
-  berserk, a lethal raid-wide mechanic: Kith'ix's last Eightfold Eclipse), or it is the fight's dedicated burn,
-  light on mechanics, with an enrage tight enough that missing it ends in an enrage wipe (Ula'tek's Venomous
-  Heart). `optimal`: using it eases or shortens the fight, but the enrage leaves room to miss it. One value covers
-  every difficulty the entry lists; stakes that differ by difficulty take two entries. Fields: `id`, `name`,
-  `stakes`, `difficulties`, `ability_ids` and `aura_ids` (at least one of the two), `npc_game_id` (optional, only
-  with `aura_ids`), `cluster_window_ms` (required, above 0), `phases` and [`ends_with_adds`](burns-and-tanks.md) (optional). Its markers are hits on players and casts by enemies of `ability_ids`. Its aura spans run from each
-  apply of an `aura_ids` buff or debuff to its remove on the same actor (and instance), on any actor or only those
-  with game ID `npc_game_id`: another apply, stack or refresh extends a span, one still up at the pull's end ends
-  there, and a remove that is the first row of that aura on that actor starts at 0 (later removes with nothing open
-  add nothing). `phases` keeps the markers and the spans that start in one of them. Markers and spans whose gap is
-  at most `cluster_window_ms` form one occurrence, from its first marker or span start to its last marker or span
-  end (`burn:` ref; `annotate/burns.py`). Which aura rows exist: enemy Buffs (every buff on an NPC), player Debuffs
-  (unfiltered) and player Buffs of the cooldown files only; debuffs on NPCs are not fetched (`pipeline.md`,
-  "Fetch: raw page cache"). An ability may be in a damage window and a burn window at once, but in one burn
-  window per difficulty, and an aura in one burn window per difficulty. Aura IDs are not ability IDs: they don't
-  filter enemy casts or count as registered damage. An empty list, empty `aura_ids` and unset `npc_game_id` and `phases` are left out of
-  `encfile_hash`. Cooldown availability reads them (below).
+- **Burn windows.** `burn_windows` (optional) lists stretches of the fight to spend offensive cooldowns in. Three kinds
+  qualify: (A) a prolonged stretch where the boss takes increased damage; (B) a damage check, where a set amount of
+  damage must land in time, on the boss or on adds, or the boss heals, wipes the raid or casts a devastating mechanic;
+  (C) a stretch where the raid deals increased damage. An execute that exists only on kills is not one. Mark a window by
+  its aura when the aura's apply and remove rows are stored, else by hits or casts already in the file, since a new
+  ability ID refetches enemy casts. `stakes` (required) says what missing it costs, and the entry's comment names the
+  ground. `critical` on either of two: missing it wipes the raid directly (a final mechanic that kills everyone, a
+  berserk, a lethal raid-wide mechanic), or it is the fight's dedicated burn, light on mechanics, with an enrage tight
+  enough that missing it ends in an enrage wipe. `optimal`: using it eases or shortens the fight, but the enrage leaves
+  room to miss it. One value covers every difficulty the entry lists; stakes that differ by difficulty take two entries.
+  Fields: `id`, `name`, `stakes`, `difficulties`, `ability_ids` and `aura_ids` (at least one of the two), `npc_game_id`
+  (optional, only with `aura_ids`), `cluster_window_ms` (required, above 0), `phases` and
+  [`ends_with_adds`](burns-and-tanks.md) (optional). Its markers are hits on players and casts by enemies of
+  `ability_ids`. Its aura spans run from each apply of an `aura_ids` buff or debuff to its remove on the same actor (and
+  instance), on any actor or only those with game ID `npc_game_id`: another apply, stack or refresh extends a span, one
+  still up at the pull's end ends there, and a remove that is the first row of that aura on that actor starts at 0
+  (later removes with nothing open add nothing). `phases` keeps the markers and the spans that start in one of them.
+  Markers and spans whose gap is at most `cluster_window_ms` form one occurrence, from its first marker or span start to
+  its last marker or span end (`burn:` ref; `annotate/burns.py`). Which aura rows exist: enemy Buffs (every buff on an
+  NPC), player Debuffs (unfiltered) and player Buffs of the cooldown files only; debuffs on NPCs are not fetched
+  (`pipeline.md`, "Fetch: raw page cache"). An ability may be in a damage window and a burn window at once, but in one
+  burn window per difficulty, and an aura in one burn window per difficulty. Aura IDs are not ability IDs: they don't
+  filter enemy casts or count as registered damage. An empty list, empty `aura_ids` and unset `npc_game_id` and `phases`
+  are left out of `encfile_hash`. Cooldown availability reads them (below).
 - **Unknown keys are errors** (`extra="forbid"`), so typos fail at load. `replay`: [replay-fields.md](replay-fields.md).
 - **Phase triggers** are `pull`, `boss_cast`, `boss_aura_applied`, `npc_aura_applied`, `boss_hp_below`, `time`
   and `wcl_phase`. `boss_hp_below` reads the boss's health on the raid's hits on it (damage taken by NPCs), so it
@@ -72,9 +72,8 @@ player health is read and what ended a pull. What raid cooldowns met is in [dama
   `boss_aura_applied` matches an apply of its ID with a boss as source or target; the boss's own buffs come from
   the enemy Buffs data (none on pulls fetched before it), and debuffs on the boss are not fetched.
   `npc_aura_applied` (`ability_id`, `npc_game_id`) fires on an apply or stack row of the aura on any
-  actor with that game ID, so it works for an allied NPC, whose auras are fetched: Kith'ix's intermission ends
-  when Exhausted (1307662) lands on Lady Liadrin (268181), an apply the first time and a stack after
-  (pLJz7kf2P1a4xVcR 13, GaxN3yPwk4YQ16D7 9).
+  actor with that game ID, so it works for an allied NPC, whose auras are fetched: an
+  intermission can end when a debuff lands on that ally, an apply the first time and a stack after.
 
 ## Hits, clusters and windows
 
@@ -91,7 +90,7 @@ player health is read and what ended a pull. What raid cooldowns met is in [dama
 - **Death rows take the killing blow.** WCL Deaths rows carry `abilityGameID: 0` and `sourceID: -1`, so normalize
   sets `ability_id` from `killingAbilityGameID`, `source_id` from `killerID` and `source_instance` from
   `killerInstance`, which WCL sends only when several NPCs share the killer's actor; the killer's name then carries
-  it (`Gore Rattle #2`), as top hits do. `death_records` treats an ability of 0 as unknown and falls back to the last
+  it (`<name> #2`), as top hits do. `death_records` treats an ability of 0 as unknown and falls back to the last
   hit.
 
 ## Timeline-only data
@@ -226,8 +225,8 @@ It asks, in order, and the first answer stands:
   damage nobody failed kills only a raid that wasn't fighting.
 - **Off the platform** is judged against where the living stood in the pull, never a boss's floor plan: a player last
   seen where the living hardly ever were. That alone doesn't tell a push from a jump after a called wipe. The living
-  being moved together at 10 yards a second or more does: on the stored pulls only Sszorak's winds do it (up to 11),
-  and the most elsewhere is 6.9. Without positions such a pull reads as `called`.
+  being moved together at 10 yards a second or more does: only a boss's winds do it on the stored pulls
+  ([figures](midnight-season-2-positions.md#moved-together)). Without positions such a pull reads as `called`.
 - **An enrage** is an `unavoidable` mechanic of `high` severity with an `enemy_aura_applied` rule, and only
   a gain that rule counts. Two bosses' files give theirs no rule, so an ID with `enrage` or `berserk` in it counts too.
 - **A damage window** needs `expected_defensive_cooldowns` raid cooldowns up at its first hit (one, or two on some).
@@ -344,7 +343,7 @@ wipe rule, `short`'s wording or the rules above change. The cause is the story's
 - **Threat data.** Ingest fetches `Threat` (Friendlies side, about 1 point a pull). It has no threat values: it is
   NPC melee swings (misses included), taunts and NPC deaths. Normalize keeps those and drops players' taunt casts,
   which repeat Casts. The event schema carries `source_instance` and `target_instance`, which number NPCs sharing
-  an actor ID; event rows and death top hits name NPCs with their instance (`Blightscale Rawling #51`).
+  an actor ID; event rows and death top hits name NPCs with their instance (`<name> #51`).
 - **Digest.** `aggro` lists per boss NPC its swings, top 3 targets with shares, and taunts by player, rendered as
   `AGGRO`; the `pull` ref resolves with the same list so verify can check it.
 - **Aggro bands** (`analysis/aggro.py`): a band starts at a swing or taunt on a new player and ends at the next
@@ -371,8 +370,8 @@ The measurements behind this are in `docs/wcl/positions.md`.
   with nothing since that shows them alive again); then distance and age, recorded only for living players with a
   position. A missing NPC sample, or samples on two maps, is `no_position`. The player's sample may be at most
   1,500 ms old; the NPC's latest is used however old, since bosses stand on fixed spots.
-- **Reach.** `reach_yd` is the p95 of the NPC's own swing distances rounded up: Ula'tek 21 yd (p95 20.4, max 30.3,
-  n=932), Gore Rattle 18 yd (p95 17.1, max 30.7, n=399).
+- **Reach.** `reach_yd` is the p95 of the NPC's own swing distances rounded up
+  ([examples](midnight-season-2-positions.md#distances)).
 - **Failure rules** read positions too (`annotate/placement.py`, `failure-rules.md`): a hit rule's `range` and
   `nearest_carrier` blame place players by samples at most 1,000 ms old (`PLAYER_POSITION_MAX_AGE_MS`) and NPCs by
   their latest sample, of any age unless `npc_max_age_ms` limits it. The ages these defaults rest on are in
@@ -395,6 +394,6 @@ The measurements behind this are in `docs/wcl/positions.md`.
   ability IDs never leave the fixtures without that data type.
 - Offline ingest of SYNTH01 through the CLI misses the cache: the CLI derives filters from `config/` while SYNTH01
   was recorded with synthetic IDs. Tests pass them explicitly.
-- Tests of a whole night read the example night, 17 pulls of one Mythic Vashnik night reduced to records, occurrences
+- Tests of a whole night read the example night, 17 pulls of one Mythic night reduced to records, occurrences
   and health lows in plain git ([README](../../tests/fixtures/encounter/example_night/README.md)). An encounter-file
   or registry edit doesn't reach it until `scripts/data/build_example_night.py` runs again.

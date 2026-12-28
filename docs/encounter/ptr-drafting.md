@@ -9,7 +9,7 @@ the failure rules in [failure-rules.md](failure-rules.md).
 
 | Source | Gives | Limits |
 |---|---|---|
-| Dungeon Journal, from wago.tools' published client tables (`scripts/data/dump_journal.py`) | Every boss's sections, intended responses, role notes, icon flags (tank, deadly, interruptible, ...), difficulties, spell IDs, and `DungeonEncounterID` | Spell IDs often differ from what WCL logs; `$s1`-style tooltip values stay unresolved |
+| Dungeon Journal, from the published game data (`scripts/data/dump_journal.py`) | Every boss's sections, intended responses, role notes, icon flags (tank, deadly, interruptible, ...), difficulties, spell IDs, and `DungeonEncounterID` | Spell IDs often differ from what WCL logs; `$s1`-style tooltip values stay unresolved |
 | WCL PTR reports, ingested like any report | What the bosses cast and what it cost the raid, with timings | Heroic testing windows of a few hours per boss, often without a kill; see [How PTR data differs from live](#how-ptr-data-differs-from-live) |
 
 DATA-8 and DATA-9 in `docs/decisions/game-data.md` set what may be used: published client data, or data extracted from
@@ -21,27 +21,25 @@ each ability and put it in their own words.
 ## The journal
 
 ```
-uv run python scripts/data/dump_journal.py --builds                          # wago's PTR builds, newest first
+uv run python scripts/data/dump_journal.py --builds                          # published PTR builds, newest first
 uv run python scripts/data/dump_journal.py --list-instances                  # journal instances of the newest build
-uv run python scripts/data/dump_journal.py --instance 1327 --instance 1328   # one Markdown file per boss
+uv run python scripts/data/dump_journal.py --instance <id> [--instance <id>]   # one Markdown file per boss
 ```
 
-- `--product wowxptr` (the default) is the PTR; `wow` is live. wago.tools can lag a new PTR build by hours; until
-  the build is listed, its journal isn't available.
+- `--product wowxptr` (the default) is the PTR; `wow` is live. A new PTR build can take hours to be
+  published; until then its journal isn't available ([where the data comes from](../game-art.md#source)).
 - The tables (Spell is about 30 MB) are downloaded once into `<out>/raw/` and reused.
 - `index.tsv` maps journal encounter IDs to `DungeonEncounterID`, the encounter ID WCL uses on live reports.
-- wago.tools publishes new PTR builds during testing, and the journal changes between them: all four of the
-  Worldcore's first bosses changed between 12.2.0.71269 and 12.2.0.71371. Dump the newest build for each batch of
+- New PTR builds come out during testing, and the journal changes between them. Dump the newest build for each batch of
   logs and diff each boss's file against the build its encounter file cites.
-- A raid can span journal instances: The Worldcore (1327) has eight bosses and its ninth, Noctinaxx, is filed under
-  The Gearhold (1328).
+- A raid can span journal instances, with one boss filed under another.
 
 ## Choosing and ingesting reports
 
 1. `uv run python scripts/data/list_report_fights.py <code> [<code> ...]` prints each report's zone, bosses, encounter
    IDs, pulls, kills and fight IDs, and an ingest estimate. It costs a few points per report.
-2. Skip duplicates: guilds upload the same night twice, or a partial log and then the whole night
-   (`4CfFta8Q9ABD1mhg` held the first 12 pulls of `26GPx4n7ChL9K8Tp`). Ingest the most complete report.
+2. Skip duplicates: guilds upload the same night twice, or a partial log and then the whole night.
+   Ingest the most complete report.
 3. Ask the user before ingesting, with the estimate. One Heroic PTR pull costs about 7 points with no encounter file
    (232.5 points for 34 pulls of about 5 minutes; `POINTS_PER_PULL` in the script); a 20-player Mythic pull about 6
    (282.7 points for 49 pulls of about 3 minutes).
@@ -62,21 +60,21 @@ are reported as not found. Ingest a boss once its testing is over: a kill, or a 
 
 ## How PTR data differs from live
 
-Measured on the Worldcore's first two Heroic testing nights (`26GPx4n7ChL9K8Tp` and `mzYRfPraFW94Xh2N`) and its
-two Mythic nights (`AycmtXxBFHk8V1Gz` and `1Pagt467ZL9Hjh8w`), build 12.2.0.
+Measured on the first two Heroic testing nights and two Mythic nights of one raid; its names, IDs and counts are in
+[Midnight Season 3](midnight-season-3.md#the-ptr-logs).
 
 | Area | PTR | Effect on drafting |
 |---|---|---|
-| Zone and encounter IDs | Until WCL adds the raid, its reports have no zone and the journal's IDs (3540 to 3543); after, a PTR zone (60, "The Worldcore (PTR)") and encounter IDs offset by 50000 (53540 to 53543), on earlier reports too | Files go under `<ptr zone>-<slug>/` with the PTR IDs. Pulls ingested before WCL added the raid keep the old IDs until `ingest <code> --refresh-meta` |
+| Zone and encounter IDs | Until WCL adds the raid, its reports have no zone and the journal's IDs; after, a PTR zone and encounter IDs offset by 50000, on earlier reports too | Files go under `<ptr zone>-<slug>/` with the PTR IDs. Pulls ingested before WCL added the raid keep the old IDs until `ingest <code> --refresh-meta` |
 | Boss actor | On the first night's report no actor has WCL's `Boss` sub-type, even when rechecked a day later; the second night's and the Mythic night's reports flag every boss | Check each report's actors. Without the flag, `boss_cast`, `boss_aura_applied` and `boss_hp_below` triggers never fire, every pull stays in its first phase, digests have no aggro section and read boss health as 100%. Check triggers by passing the boss actor by hand in a script |
 | Phases | WCL reports none | `wcl_phase` triggers can't be used |
-| Boss names | WCL may use a placeholder: Azhemoth is "Azerite Elemental" | Name the file from the journal |
-| Spell IDs | The logs often use other IDs than the journal: on Azhemoth a dozen abilities, on Keth'rezar Abyssal Crush under 5 IDs | Every ID in a file comes from the logs; match journal abilities by name and behaviour, list mismatches in follow-ups |
+| Boss names | WCL may use a placeholder | Name the file from the journal |
+| Spell IDs | The logs often use other IDs than the journal, up to a dozen on one boss, and one ability can come under several | Every ID in a file comes from the logs; match journal abilities by name and behaviour, list mismatches in follow-ups |
 | Difficulty | Heroic first, one window per boss, sometimes ending without a kill; a Mythic night later covered four bosses with 20 players | Entries list only the difficulties seen; what no pull reached gets no entry. A later difficulty extends the existing file: entries that fit both list both, others get an entry per difficulty |
-| Raid size | Groups change mid-night: one Vixilath pull logged 11 players, the others 26 | Note such pulls; their counts don't compare |
-| Player names | Some adds are logged under a player's name (The Oracle's Phantasms) | Never quote an NPC name that looks like a character's; compare repo text against `actors.parquet` player names |
-| Unit types | Some adds are logged as pets with no owner (Keth'rezar's Phantasmal Echo, Vixilath's Titanstrike Cannons) | `survey_pulls.py` leaves their damage out of its damage table; the digest still counts it |
-| Test pulls | Some pulls run with the boss's abilities off: The Oracle's last two Mythic pulls on `1Pagt467ZL9Hjh8w` cast only melee | Check each pull's enemy casts; leave such pulls out of the counts and say so in follow-ups |
+| Raid size | Groups change mid-night: one pull logged 11 players, the others 26 | Note such pulls; their counts don't compare |
+| Player names | Some adds are logged under a player's name | Never quote an NPC name that looks like a character's; compare repo text against `actors.parquet` player names |
+| Unit types | Some adds are logged as pets with no owner | `survey_pulls.py` leaves their damage out of its damage table; the digest still counts it |
+| Test pulls | Some pulls run with the boss's abilities off, and the boss casts only melee | Check each pull's enemy casts; leave such pulls out of the counts and say so in follow-ups |
 | Player abilities | New class sets show up beside boss mechanics (Shadow Conduit Totem is a Restoration Shaman set bonus) | Check an unfamiliar ability's source before treating it as a mechanic |
 
 ## What a draft is
@@ -94,8 +92,8 @@ two Mythic nights (`AycmtXxBFHk8V1Gz` and `1Pagt467ZL9Hjh8w`), build 12.2.0.
 - Add the boss to `config/encounters/seasons.yaml` in its raid, at its Dungeon Journal place (the `order` column of
   `index.tsv`); a new raid's first boss also adds its season. A unit test fails while a committed file is missing
   there.
-- An ability ID new to the repo needs its icon: rerun `uv run python scripts/data/build_art_manifest.py` (it reads
-  wago.tools) in the commit that adds the ID, or the art manifest test fails.
+- An ability ID new to the repo needs its icon: rerun `uv run python scripts/data/build_art_manifest.py` in the
+  commit that adds the ID, or the art manifest test fails.
 - A new raid gets a `raid` commit sub-tag (`.claude/rules/git-commits.md`) whose path is the PTR folder.
 
 ## When the raid goes live

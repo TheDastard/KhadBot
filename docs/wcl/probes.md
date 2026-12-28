@@ -148,7 +148,7 @@ they hold player names, so keep `DIR` out of the repo.
 
 ### Combatant info results
 
-On `H7z1fqDXjRTFnbtg:10` (Mythic Ula'tek, 37 s, 21 players). Both fields are in the live schema (`CombatantInfo` in
+On `H7z1fqDXjRTFnbtg:10` (Mythic, 37 s, 21 players). Both fields are in the live schema (`CombatantInfo` in
 the `EventDataType` enum; `includeCombatantInfo` on `playerDetails`), checked by introspection before fetching.
 
 | Source | Points | What it returns |

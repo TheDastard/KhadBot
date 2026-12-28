@@ -12,7 +12,7 @@ one rule, as `failure: {rule: <name>, ...}`; the names and parameters are valida
 - **Hits** are the mechanic's `damage` rows on friendly targets. Hits closer than the mechanic's
   `cluster_window_ms` (default 1,000) form one cluster, one occurrence of the mechanic. With
   `cluster_per_source: true` on the mechanic, each source NPC (actor and instance) clusters its own hits, so adds
-  that hit together are one occurrence each (Nymrissa's Berserkers); clusters are numbered by first hit.
+  that hit together are one occurrence each; clusters are numbered by first hit.
 - **Once per cluster.** Rules marked "per player per cluster" judge each player at their first hit in a cluster,
   so later ticks of the same occurrence never add failures.
 - **Phases.** `phases: [<phase id>, ...]`, allowed on any rule, keeps only the failures whose row (for occurrence
@@ -46,12 +46,10 @@ The player hit is charged; per player per cluster. `aura_ids` is required by bot
 An aura counts at a hit from `min_age_ms` after its span opens to `grace_ms` after it closes (both default 0):
 
 - `grace_ms` is for damage that follows the aura's end: without it the carrier reads as unprotected. Measured on
-  the stored pulls (hits on players whose aura had ended at most 1.5 s before): Water Jet's tank hits land up to
-  52 ms after the mark, Mythic Raging Crosswinds blasts up to 34 ms, Heroic Gloombomb up to 86 ms, and none
-  between 100 and 1,500 ms, so 200 is safe.
+  the stored pulls (hits on players whose aura had ended at most 1.5 s before): they land up to 86 ms after the
+  end, and none between 100 and 1,500 ms, so 200 is safe ([by spell](midnight-season-2.md#hits-after-an-aura-ends)).
 - `min_age_ms` is for an aura the hit itself applies in the same millisecond: with `min_age_ms: 1` only an aura
-  carried from before counts (Mutilate's gash: 827 of 828 Mythic first hits land with the soaker's own new gash,
-  age 0).
+  carried from before counts ([example](midnight-season-2.md#hits-after-an-aura-ends)).
 
 ## Damage on the wrong player
 

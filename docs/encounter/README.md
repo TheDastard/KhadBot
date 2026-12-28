@@ -19,11 +19,12 @@ How encounter mode turns a WarcraftLogs report into records, a digest and verifi
 | [failure-rules.md](failure-rules.md) | Failure rules and blame: when a mechanic's row is a failure and who is charged |
 | [analyst.md](analyst.md) | What refs resolve to, query tool shapes, verify rules, step accounting, the eval harness, findings caching and synthesis |
 | [cooldown-registries.md](cooldown-registries.md) | The cooldown files and the generated cooldown builds: format, how modifiers are found, regenerating |
-| [recorded-nights.md](recorded-nights.md) | What the recorded Ula'tek nights showed: report facts, log investigations, friendly damage |
 | [ptr-drafting.md](ptr-drafting.md) | Drafting a new raid's files from PTR logs and the Dungeon Journal: sources, ingest, how PTR data differs from live |
 | [spell-shapes.md](spell-shapes.md) | Where the game data states a spell's cone angle, width and range, and how to check one against recorded hits |
 | [midnight-season-2.md](midnight-season-2.md) | Midnight Season 2, The Venomous Abyss: its hotfixes, and the measured figures for its frontals, circles, soaks, stack limits and bursts |
-| [midnight-season-3.md](midnight-season-3.md) | Midnight Season 3, The Worldcore: the measured figures for its soaks and bursts |
+| [midnight-season-2-recorded-nights.md](midnight-season-2-recorded-nights.md) | Midnight Season 2: what three recorded nights showed: report facts, log investigations, friendly damage |
+| [midnight-season-2-positions.md](midnight-season-2-positions.md) | Midnight Season 2: where its bosses stand, distances, and which questions positions answered |
+| [midnight-season-3.md](midnight-season-3.md) | Midnight Season 3, The Worldcore: the measured figures for its soaks and bursts, and what its PTR logs showed |
 
 ## Running the stages
 

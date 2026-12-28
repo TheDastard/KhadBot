@@ -1,4 +1,4 @@
-# What the recorded nights show
+# Midnight Season 2: what the recorded nights show
 
 Evidence from the three recorded Heroic Ula'tek nights (`H7z1fqDXjRTFnbtg`, `QkVa6GHRK8yfrTbw`,
 `trMgApZCVYkv3jdq`; 62 boss pulls, 47 of them Ula'tek) that encounter files and rules rest on. The API behaviour
@@ -32,10 +32,22 @@ From the fight lists of the three reports and the first live ingest.
   `masterData.actors`.
 - **A report can mix bosses and difficulties.** `H7z1fqDXjRTFnbtg` has three Heroic bosses and Mythic Nymrissa.
   Encounter-file lookup is per `encounter_id` already; digests and reviews must not assume one boss per report.
-- **Phase names.** `report.phases` maps phase IDs to names and intermission flags; the Ula'tek table is in
-  `docs/wcl/report-data.md`. Players count stages, so "phase 3" on Ula'tek is phase ID 4 (Stage Three), which started 362
+- **Phase names.** `report.phases` maps phase IDs to names and intermission flags; the tables are
+  [below](#phase-ids). Players count stages, so "phase 3" on Ula'tek is phase ID 4 (Stage Three), which started 362
   to 365 s into every pull that reached it. Use these IDs in `config/encounters/53-the_venomous_abyss/3492-ulatek.yaml`; a `wcl_phase` trigger
   works for every Ula'tek phase. The enrage is *Fury Unleashed* (confirmed by the raid leader).
+
+## Phase IDs
+
+The names `report.phases` gives:
+
+| Encounter | ID 1 | ID 2 | ID 3 | ID 4 |
+|---|---|---|---|---|
+| Ula'tek (3492) | Stage One: Fury of the Serpent Mother | Stage Two: Children of the Doomscale | Intermission: The Shattering | Stage Three: Ula'tek's Ascension |
+| The Coiled Altar (3429) | Stage One: Serpent's Bargain | Stage Two: Usurper's Reprisal | Intermission: The Claimed Vessel | Stage Three: Coiled Union |
+| Nek'zali the Soulcoiler (3470) | Stage One: Soulcoiler Initiation | Intermission: Ritual of Awakening | Stage Two: Uncoiling | none |
+
+On Heroic Ula'tek, Stage Three always started 362 to 365 s into the pull across the 14 pulls that reached it.
 
 ## Log investigations
 

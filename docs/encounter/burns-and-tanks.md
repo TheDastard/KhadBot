@@ -15,11 +15,10 @@ The occurrences, and the offensive cooldowns active in, kept back through and sp
 
 - **How long adds lived.** An encounter file marks a window `ends_with_adds` when an occurrence runs as long as its
   adds do, so its length is a result. Any other window (a stage, a fixed phase of a boss) has a span and no result.
-  Vashnik's `living_venoms` is the one window marked.
 - **Still up.** A marked window has no length when it was still going at the kill, or when the pull was decided or
   over: its end is within `cluster_window_ms` of that moment (1 s for a window of auras, which ends when the aura
   does), so the log can't show that the adds died.
-- **Split sets.** A marked window may name the cast that opens each set (`opens_with`; Vashnik's Imbibe). An
+- **Split sets.** A marked window may name the cast that opens each set (`opens_with`). An
   occurrence without one is adds left from the one before, which went quiet for longer than the gap and hit again:
   neither occurrence has a length. It also numbers every later occurrence one ahead, so a window's page is set
   beside another pull's only when neither pull has a split set up to that number.
@@ -55,15 +54,18 @@ a rule's applications that landed on a boss holder, pull by pull:
 
 | Rules | Share on a pull |
 |---|---|
-| Put on the raid (Cosmic Rip, Ritual Burn, Digestive Juices, Phantasmal Burst, Acidic Expulsion, Soul Sever, Grasping Depths) | 14% at most |
-| Dripping Fangs, Bloodvenom Injection, Envenomed, Iceblade Flurry, Shredding Shards, Hollowing Strikes | 50% or more on every pull |
-| Sever, Blighted Sever, Ravage, Water Jet | 25% or more on every pull |
-| Stone Breaker, Bonecrumble Slam, Devastated | under 25% on 3 of 30, 8 of 18 and 6 of 13 pulls |
+| Put on the raid (7 rules) | 14% at most |
+| Six tank debuffs | 50% or more on every pull |
+| Four others | 25% or more on every pull |
+| Three others | under 25% on 3 of 30, 8 of 18 and 6 of 13 pulls |
+
+The rules are named in [Midnight Season 2's](midnight-season-2.md#stacks-on-a-boss-holder) and
+[Season 3's](midnight-season-3.md#stacks-on-a-boss-holder) files.
 
 `holder_share` is 0.25, between the two. Like the view's other numbers (`TankLimits`, `analysis/cause_limits.py`) it
 is an argument, served beside the answer.
 
 ## Open questions
 
-- Why some pulls have no hit of Stone Breaker, Bonecrumble Slam or Devastated on a boss holder, which leaves the
+- Why some pulls have no hit of a tank mechanic on a boss holder, which leaves the
   mechanic out of that pull's Tanks view ([follow-ups](../follow-ups.md)).

@@ -90,14 +90,17 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   and `cooldown_timeline` returns at most 25 rows filtered by phase only. Choose between exposing the full stream
   with filters and paging, per-spell summary records, or both
   ([sizes and options](https://claude.ai/code/artifact/5a2d02ed-c264-4e0a-8f2d-a79e0f86fff3)).
-- **Wrong-target damage.** Design settled (`docs/encounter/recorded-nights.md`, "Log investigations"; contract text
-  in `docs/plan-changes.md`, `encounter/spike-logs`): (1) done: the fetch measured on one long pull
-  (`docs/wcl/report-data.md`, "Damage done to NPCs": `DamageTaken` with `hostilityType: Enemies`, the same rows
-  for 20% fewer points; there is no `absorbed` field, so amounts are `amount` only); (2) done: ingest fetches it
-  and keeps every row as a `DamageTaken` event on an NPC target; (3) add `kill_targets`, an
-  `off_target_share_gt` rule, a `KILL TARGETS` digest section and a `kill:<id>` ref; (4) author Ula'tek's Venomous
-  Heart entry. The same fetch places every NPC the raid hits in the replay (WEB-70). Every real fixture
-  has its pages, so kill targets can be tested on a real pull.
+- **The Mechanics tab is over its speed limit on the longest pull.** Opening it takes about 125 ms on
+  `H7z1fqDXjRTFnbtg:15` on the dev server, against 100 (`INPUT_BUDGET_MS`), nearly all of it script time: rendering
+  every row and building each spell icon's address (`useSpellIconUrls`). `tabs.spec.ts` checks it, but only with that
+  report in `E2E_REPORTS`, which CI leaves out.
+- **Wrong-target damage.** Design settled (`docs/encounter/midnight-season-2-recorded-nights.md`, "Log investigations";
+  contract text in `docs/plan-changes.md`, `encounter/spike-logs`): (1) done: the fetch measured on one long pull
+  (`docs/wcl/report-data.md`, "Damage done to NPCs": `DamageTaken` with `hostilityType: Enemies`, the same rows for 20%
+  fewer points; there is no `absorbed` field, so amounts are `amount` only); (2) done: ingest fetches it and keeps every
+  row as a `DamageTaken` event on an NPC target; (3) add `kill_targets`, an `off_target_share_gt` rule, a `KILL TARGETS`
+  digest section and a `kill:<id>` ref; (4) author Ula'tek's Venomous Heart entry. The same fetch places every NPC the
+  raid hits in the replay (WEB-70). Every real fixture has its pages, so kill targets can be tested on a real pull.
 - **Other uses of positions.** Only per_cluster blame and the replay use them. Not built: who stood in Volatile Purge
   or a soak, formation checks (stacking, splits, subgroups from a raid plan), an analyst position tool. The positions
   route leaves pets out.

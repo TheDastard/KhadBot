@@ -10,7 +10,7 @@ are in `src/khadbot/encounter/config_files.py`.
 | `config/registries/cooldown_specs.yaml` | The same script and data; never edited | For every raid and external defensive, the specs that can have it |
 | `config/registries/spell_reach.yaml` | The same script and data; never edited | For the replay's spells and every raid and external defensive: radius, range and duration, and every talent, set bonus and class or spec spell that changes them |
 
-Both scripts read SimulationCraft's generated client tables, pinned to a SimC commit (DATA-2, DATA-11 in
+Both scripts read SimulationCraft's generated game data tables, pinned to a SimC commit (DATA-2, DATA-11 in
 [game-data.md](../decisions/game-data.md)); `src/khadbot/simc/fetch.py` downloads them into
 `$KHADBOT_DATA_DIR/simc/<commit>/`.
 

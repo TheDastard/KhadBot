@@ -5,6 +5,9 @@ Measured and sourced values behind the encounter files of The Venomous Abyss
 ([README.md](README.md)); open work is in [its follow-ups](follow-ups/venomous-abyss.md). Game data is from build
 12.1.7.71586, as of 2026-12-24.
 
+Two more files hold the rest of the season's evidence: [what the recorded nights
+show](midnight-season-2-recorded-nights.md) and [what positions show](midnight-season-2-positions.md).
+
 ## Hotfixes
 
 What Blizzard changed after release that the replay or a failure rule depends on, paraphrased from its official hotfix
@@ -284,6 +287,34 @@ interpolated between samples at most 0.6 s apart; hits (p95, farthest) by diffic
 - **Immune hits.** 12 of the 34 Heroic Feast hits on players with Feasted were immune.
 - **Merges.** Helical Toxins, in the Entombed Sentinels' intermission, is the one merge debuff: 2,045 of them in 45 pulls.
 - **Turned players.** All but 4 of the 951 crowd controls on players in the stored pulls are on The Coiled Altar.
+
+## Hits after an aura ends
+
+Behind `grace_ms` and `min_age_ms` ([failure-rules.md](failure-rules.md)), over the stored pulls, for hits on players
+whose aura had ended at most 1.5 s before:
+
+- Water Jet's tank hits land up to 52 ms after the mark, Mythic Raging Crosswinds blasts up to 34 ms and Heroic
+  Gloombomb up to 86 ms. None land between 100 and 1,500 ms.
+- Mutilate's gash is applied by the hit itself: 827 of 828 Mythic first hits land with the soaker's own new gash, age 0.
+
+## Stacks on a boss holder
+
+The rules behind the shares in [burns-and-tanks.md](burns-and-tanks.md#the-holder-share):
+
+| Share on a pull | Rules |
+|---|---|
+| 14% at most | Ritual Burn, Digestive Juices, Acidic Expulsion, Soul Sever, Grasping Depths |
+| 50% or more on every pull | Dripping Fangs, Bloodvenom Injection, Envenomed, Iceblade Flurry, Shredding Shards, Hollowing Strikes |
+| 25% or more on every pull | Sever, Blighted Sever, Ravage, Water Jet |
+| Under 25% on some | Stone Breaker (3 of 30 pulls), Devastated (6 of 13) |
+
+## Burn windows
+
+- The one window marked `ends_with_adds` is Vashnik's `living_venoms`; Imbibe opens each of its sets (`opens_with`).
+- Critical: Ula'tek's Venomous Heart (the fight's dedicated burn) and Kith'ix's last Eightfold Eclipse (a lethal
+  raid-wide mechanic).
+- Kith'ix's intermission ends when Exhausted (1307662) lands on Lady Liadrin (268181), an apply the first time and a
+  stack after (`pLJz7kf2P1a4xVcR:13`, `GaxN3yPwk4YQ16D7:9`).
 
 ## Stack limits
 

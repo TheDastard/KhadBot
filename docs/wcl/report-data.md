@@ -28,27 +28,22 @@ Every field below is confirmed on the live schema: `encounterID`, `name`, `diffi
 
 | Field | Meaning and quirks |
 |---|---|
-| `encounterID` | Boss encounter ID; `0` for trash. Venomous Abyss: Nek'zali the Soulcoiler 3470, The Coiled Altar 3429, Ula'tek 3492, Nymrissa Wavecaller 3379. `fights(killType: Encounters)` drops trash. |
+| `encounterID` | Boss encounter ID; `0` for trash. `fights(killType: Encounters)` drops trash. |
 | `difficulty` | `4` Heroic, `5` Mythic. One report can mix difficulties (`H7z1fqDXjRTFnbtg` ends with Mythic pulls). |
 | `startTime`, `endTime` | Milliseconds relative to the report start, not Unix time. |
 | `fightPercentage` vs `bossPercentage` | Not the same. `bossPercentage` is the boss's health; `fightPercentage` is overall progress through the fight, so it is lower than boss health in later phases (`QkVa6GHRK8yfrTbw:20`: boss 38.62, fight 27.51). Both are about 0.01 on a kill. Keep both; use `fightPercentage` for "how close was the pull". |
-| `lastPhase` | **The ordinal within its kind, not the phase ID.** Stages and intermissions are numbered separately, so a pull that ends in the first intermission reports `lastPhase=1` (`QkVa6GHRK8yfrTbw:19` ends in phase ID 3, "Intermission: The Shattering"). Ula'tek: phase IDs `[1,2]` report 2, `[1,2,3]` report 1 (intermission 1), `[1,2,3,4]` report 3 (Stage Three). Use the last `phaseTransitions` ID for the phase reached. |
-| `phaseTransitions` | Phase IDs in order, with start times. Present on Heroic Ula'tek; empty on the Mythic Nymrissa pulls. |
+| `lastPhase` | **The ordinal within its kind, not the phase ID.** Stages and intermissions are numbered separately, so a pull that ends in the first intermission reports `lastPhase=1` (`QkVa6GHRK8yfrTbw:19` ends in phase ID 3, an intermission). For a boss whose third phase is an intermission: phase IDs `[1,2]` report 2, `[1,2,3]` report 1 (intermission 1), `[1,2,3,4]` report 3 (Stage Three). Use the last `phaseTransitions` ID for the phase reached. |
+| `phaseTransitions` | Phase IDs in order, with start times. Empty for some encounters, such as the recorded Lair fights. |
 | `report.phases` | Per encounter: `phases { id name isIntermission }` and `separatesWipes`. This is what maps phase IDs to names. `GET_REPORT_META` requests `phases { encounterID phases { id name isIntermission } }`; refreshed metadata of the three reference reports gives the names in "Phase IDs" below. |
-| `size` | **Not a reliable head count.** Mythic raids are locked to 20 except Lair fights, which allow 15 to 25. The `H7z1fqDXjRTFnbtg` Mythic Nymrissa pulls report `size=20`, yet 22 players took part. |
+| `size` | **Not a reliable head count.** Mythic raids are locked to 20 except Lair fights, which allow 15 to 25. The `H7z1fqDXjRTFnbtg` Mythic Lair pulls report `size=20`, yet 22 players took part. |
 | `friendlyPlayers` | Player actor IDs for the pull, and accurate: in all 62 recorded pulls every listed player has events in that pull, and no other player does. Take each pull's roster and raid size from here, never from `size` or report-wide actors. |
 | `masterData.actors(type: "Player")` | Every player seen anywhere in the report, not the raid. `H7z1fqDXjRTFnbtg` lists 276 for a 22-player raid. |
 
 ### Phase IDs
 
-| Encounter | ID 1 | ID 2 | ID 3 | ID 4 |
-|---|---|---|---|---|
-| Ula'tek (3492) | Stage One: Fury of the Serpent Mother | Stage Two: Children of the Doomscale | Intermission: The Shattering | Stage Three: Ula'tek's Ascension |
-| The Coiled Altar (3429) | Stage One: Serpent's Bargain | Stage Two: Usurper's Reprisal | Intermission: The Claimed Vessel | Stage Three: Coiled Union |
-| Nek'zali the Soulcoiler (3470) | Stage One: Soulcoiler Initiation | Intermission: Ritual of Awakening | Stage Two: Uncoiling | none |
-
-Players count stages, not IDs: "phase 3" on Ula'tek means phase ID 4. On Heroic Ula'tek, Stage Three always started
-362 to 365 s into the pull across the 14 pulls that reached it.
+Stages and intermissions share one run of IDs in the order they come, so IDs aren't stage numbers. Players count stages:
+when the third phase is an intermission, their "phase 3" is phase ID 4. A season's names are in its own file
+([Midnight Season 2](../encounter/midnight-season-2-recorded-nights.md#phase-ids)).
 
 ## Events (`report.events`)
 
@@ -93,7 +88,7 @@ Players count stages, not IDs: "phase 3" on Ula'tek means phase ID 4. On Heroic 
 
 ### Casts and auras
 
-From the 47 Heroic Ula'tek pulls; the encounter details are in `docs/encounter/recorded-nights.md`, "Log investigations".
+From 47 recorded pulls of one boss ([details](../encounter/midnight-season-2-recorded-nights.md#log-investigations)).
 
 - **A channeling NPC logs one `cast`, then nothing until the channel ends.** Its damage carries on, and some
   damage is never cast at all (an enrage). A quiet enemy Casts page doesn't mean the NPC did nothing:
@@ -112,8 +107,8 @@ From the 47 Heroic Ula'tek pulls; the encounter details are in `docs/encounter/r
 ### Damage done to NPCs (`DamageDone`)
 
 KhadBot fetches this stream as `DamageTaken` with `hostilityType: Enemies` (spec key `DamageTaken-Enemies`), per pull
-and unfiltered. Measured on `H7z1fqDXjRTFnbtg:15` (618 s Heroic Ula'tek wipe) with `scripts/wcl/probe_positions.py`, one request chain
-per channel, each page 10,000 rows:
+and unfiltered. Measured on `H7z1fqDXjRTFnbtg:15` (a 618 s Heroic wipe) with `scripts/wcl/probe_positions.py`, one
+request chain per channel, each page 10,000 rows:
 
 | Request over the whole pull | Points | Pages | Rows | Bytes | Wall |
 |---|---|---|---|---|---|
@@ -164,9 +159,9 @@ and `graph`. **Nothing in it is a threat amount.** WCL's "threat" is target trac
 
 | | Friendlies: NPCs attacking players | Enemies: players and pets attacking NPCs |
 |---|---|---|
-| `events` | 348 events, 0.1 MB. NPC melee swings as `cast` with `melee: true`, `abilityGameID: 1` (misses included: 30 Ula'tek swings against 29 melee damage rows); players' taunt casts; the taunt debuff landing on the NPC (`applydebuff`, player to NPC); **NPC** deaths. | 12.7k events, 4.9 MB, 2 pages. `cast` events from players and pets aimed at an NPC, including auto-attacks (4.8k) and pet spells (Fel Firebolt 1.8k); NPC-caused deaths. |
+| `events` | 348 events, 0.1 MB. NPC melee swings as `cast` with `melee: true`, `abilityGameID: 1` (misses included: 30 boss swings against 29 melee damage rows); players' taunt casts; the taunt debuff landing on the NPC (`applydebuff`, player to NPC); **NPC** deaths. | 12.7k events, 4.9 MB, 2 pages. `cast` events from players and pets aimed at an NPC, including auto-attacks (4.8k) and pet spells (Fel Firebolt 1.8k); NPC-caused deaths. |
 | `table` | Per player, per NPC type: bands of time that NPC was attacking the player (aggro), each with start and end event. 23 kB. | Per NPC, per player or pet: bands of time they were attacking it. 551 kB. |
-| `graph` | Per player: how many NPCs were on them, as a count rising by 1 (max 8). | Per NPC: how many players and pets were on it (max 64 on Ula'tek). |
+| `graph` | Per player: how many NPCs were on them, as a count rising by 1 (max 8). | Per NPC: how many players and pets were on it (max 64). |
 
 - No event carries an amount: only identity fields, `melee`, instance numbers and the resource snapshot. The
   Enemies side also leaves out healing (no Chain Heal, Prayer of Mending) and tank abilities with no single
@@ -176,12 +171,12 @@ and `graph`. **Nothing in it is a threat amount.** WCL's "threat" is target trac
   NPC deaths; the Deaths fetch is players only); the positions route gives each NPC these death times. `Deaths`
   with `hostilityType: Enemies` holds the same rows, so it is not fetched (measured in `positions.md`, "Every
   channel surveyed"). The probe of all four views cost 14.8 points; both `events` sides cost 5.
-- **WCL's aggro bands start on an NPC melee swing or a taunt debuff landing**, nothing else. On the probe pull
-  Shinrael holds Ula'tek from the Growl at 390.74 s to 397.14 s although Ula'tek never swung at Shinrael; the
-  Unchecked Rage at 393.5 s falls inside it. A band ends at a switch to another player, the NPC's death, or,
-  after a quiet spell, somewhere after its last event. `encounter/analysis/aggro.py` rebuilds the bands from the
-  Friendlies events, ending a quiet band at its last event after 20 s without a swing or taunt. Merged per NPC
-  type and player and compared with WCL's table on three pulls from three nights:
+- **WCL's aggro bands start on an NPC melee swing or a taunt debuff landing**, nothing else. On the probe pull a tank
+  holds the boss from a Growl at 390.74 s to 397.14 s although it never swung at them. A band ends at a switch to
+  another player, the NPC's death, or, after a quiet spell, somewhere after its last event.
+  `encounter/analysis/aggro.py` rebuilds the bands from the Friendlies events, ending a quiet band at its last event
+  after 20 s without a swing or taunt. Merged per NPC type and player and compared with WCL's table on three pulls from
+  three nights:
 
   | Pull | WCL bands | Exact match | Share of WCL aggro time | Time ours calls aggro that WCL doesn't | Boss time on a different player |
   |---|---|---|---|---|---|
@@ -189,14 +184,14 @@ and `graph`. **Nothing in it is a threat amount.** WCL's "threat" is target trac
   | `H7z1fqDXjRTFnbtg:20` (kill) | 67 | 65 | 95.1% | 0 | 0 s |
   | `QkVa6GHRK8yfrTbw:20` | 41 | 40 | 99.4% | 0 | 0 s |
 
-  Every difference is WCL keeping a holder longer after the NPC stops swinging: Gore Rattle on Mekerakesh at
-  the same point of Stage One in all three pulls (WCL holds about 20 s past the band's start: 132.58 s against
-  ours 127.71 s; 131.87 against 114.03; 131.78 against 128.18), and Ula'tek in the kill's last 24 s (WCL holds
+  Every difference is WCL keeping a holder longer after the NPC stops swinging: one add on one tank at
+  the same point of the first stage in all three pulls (WCL holds about 20 s past the band's start: 132.58 s against
+  ours 127.71 s; 131.87 against 114.03; 131.78 against 128.18), and the boss in the kill's last 24 s (WCL holds
   to the pull end). No event in the stored data, the unfiltered enemy casts or the Enemies-side Threat events
   explains where WCL ends those bands. So the bands are reliable for *who* held aggro; how long a holder lasts
   once the NPC goes quiet is a convention. The first two pulls are unit tests against saved tables
   (`tests/fixtures/encounter/wcl_views/`); the third pull is not a recorded fixture.
-- WCL's table merges all instances of one NPC type per player (Rawlings 4 and 5 on Mekerakesh are one band);
+- WCL's table merges all instances of one NPC type per player (two copies of an add on one player are one band);
   the events keep `sourceInstance`, so KhadBot's bands stay per instance.
 - Taunt spell IDs seen so far: Taunt 355 (warrior), Growl 6795 (druid), Dark Command 56222 (death knight) and
   Challenging Shout 1161 (area taunt, no single target).
