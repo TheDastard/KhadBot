@@ -6,8 +6,8 @@ Contract changes waiting to be applied to the design plans: the "KhadBot Encount
 record their changes here, and a closing plan-sync pass applies every entry to the artifacts and empties this
 file.
 
-A contract change is anything the plans specify: models, file formats, evidence refs, failure rules, digest
-fields, the API surface.
+A contract change is anything the plans specify: models, file formats, evidence refs, failure rules, digest fields. The
+API surface isn't one: `contracts/openapi.json` is its only specification, and the web portal plan doesn't restate it.
 
 How to add an entry:
 
@@ -86,28 +86,6 @@ data gets the anomaly `missing_data_type:DamageDone` and no section.
 6.5: new ref kind `kill:<kill_target_id>`, which resolves to the `KillTargetStat` plus
 `span_rows: list[{n, t_ms, end_ms, on_target_pct, failed_players}]`, so every number in the line verifies.
 
-## web/mechanic-panel-gaps
-
-### Web portal plan 4.2: API surface, timeline route
-
-In the `GET /v1/reports/{code}/pulls/{fight}/timeline` row's Returns cell, replace the `failures` entry with
-"`failures: {t_ms, mechanic_id, player, target, ref, failure, event_ref}[]`", and add: "`failure` is its number
-among its mechanic's failures outside clusters, the same as its row in the `mech` record's `failure_rows`;
-`event_ref` is its own log row's `event:` ref."
-
-### Web portal plan 3.3 Interaction model
-
-Replace the "Two-way linking" bullet's first sentence with: "Clicking a timeline marker selects its ref; a mechanic
-marker also sets its cluster (`?c=`) or its failure outside clusters (`?f=`), and the mechanic card highlights that
-row (outlining, for a cluster, the deaths inside its window) and offers to zoom the timeline to it. The card's
-strip of the pull marks every cluster and failure outside clusters; pressing one focuses its row."
-
-### Web portal plan 3.1: Views, pull investigation
-
-In the timeline's death lane, add: "The deaths after the wipe cutoff (two or more) fold into one marker, a band over
-their span and a "Wipe · N deaths" button that unfolds them into a bar each; selecting one of them opens it. Deaths
-before the cutoff stay one bar each."
-
 ## encounter/npc-damage-taken
 
 ### Refactor plan 6.2: kill targets read damage taken by NPCs
@@ -115,34 +93,3 @@ before the cutoff stay one bar each."
 **Proposed, with `encounter/spike-logs`.** This replaces that entry's 6.1 "DamageDone fetch": the enemy `DamageTaken`
 fetch in 6.1 already holds the same rows, so `FetchSpec.data_type` needs no `DamageDone`. In the kill-target text, read
 "Only DamageDone rows count" as "Only `DamageTaken` rows on an NPC target count".
-
-## pull-story
-
-### Web portal plan 4.2: API surface, new route
-
-Add the row `GET /v1/reports/{code}/pulls/{fight}/story`, returning `PullStory`: "what ended the pull (`cause`, `sure`,
-`sources`, `short`), a `verdict` and `detail`, up to five `steps`, what came `after`, and up to three `changes`. Every
-sentence is `{parts: {text, kind, id, t_ms, value}[], refs}`. Computed per request, never stored."
-
-## death-verdicts
-
-### Web portal plan 4.2: API surface, new route
-
-Add the row `GET /v1/reports/{code}/pulls/{fight}/deaths`, returning `PullDeaths`: "every death's `group` (before, in or
-after the collapse), `verdict` (`avoidable`, `raid`, `survivable`, `check`, `none`, or null after the pull was decided)
-and `reason`, with three checks behind it (`time`, `ready`, `hit`), their measured numbers, the `limits` they were judged
-by and `counts`. Sentences are the story's. Computed per request, never stored."
-
-## pull-mechanics
-
-### Web portal plan 4.2: API surface, new route
-
-Add the row `GET /v1/reports/{code}/pulls/{fight}/mechanics`, returning `PullMechanics`: "every mechanic's `group`
-(`listed`, `under`, `clean`, `none_logged`, `unsettled`, `absent`, `no_rule`) and occurrences, each failure with the
-`reason` it stands out or null; `counts` of those that do, those under the `limits` and those after the pull was decided;
-`headline`, `summary` and `largest_under` in the story's sentences. Without an encounter file, `taken`: damage by
-ability. Computed per request, never stored."
-
-### Web portal plan 4.2: `BossMechanic`
-
-Add `summary: list[Sentence]`: "how the mechanic went over the night's ready pulls, in the story's sentences".
