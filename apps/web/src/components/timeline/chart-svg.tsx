@@ -1,9 +1,9 @@
 // apps/web/src/components/timeline/chart-svg.tsx
 //
-// The chart's SVG layer (visx Group), over the row backgrounds and under the markers: the phase bands, the shading of
-// each drawn span across every drawn row (raid buffs, damage windows, burn windows, each only while its channel is
-// drawn, each over its exact span), tick lines and labels, the cutoff line and its label, the zoomed window. It takes no
-// pointer events: the brush that picks a window is the track's (track-gestures.ts). The cutoff's label stands at the top
+// The chart's SVG layer, over the row backgrounds and under the markers: the phase bands, the shading of each drawn
+// span across every drawn row (raid buffs, damage windows, burn windows, each only while its channel is drawn, each
+// over its exact span), tick lines and labels, the cutoff line and its label, the zoomed window. It takes no pointer
+// events: the brush that picks a window is the track's (track-gestures.ts). The cutoff's label stands at the top
 // of the first row, or on the axis where that row is the tanks', whose bands have names there.
 //
 // Two parts, so the axis rides the rows' motion (motion.ts) instead of jumping: the body (phases, shading, tick lines,
@@ -13,7 +13,6 @@
 
 "use client";
 
-import { Group } from "@visx/group";
 import { memo, useMemo, useState } from "react";
 
 import type { TimeWindow } from "@/lib/focus";
@@ -180,7 +179,7 @@ function ChartBody({
     return { x, w: Math.max(1, scale.toX(Math.min(endMs, durationMs)) - x) };
   };
   return (
-      <Group>
+      <g>
         <rect x={0} y={0} width={width} height={H_PHASE} className="fill-s2 stroke-line" />
         {phases.map((p, i) => {
           const x = scale.toX(p.start_ms);
@@ -266,6 +265,6 @@ function ChartBody({
             {flag ? <Flag {...flag} y={34} /> : null}
           </g>
         )}
-      </Group>
+      </g>
   );
 }
