@@ -57,7 +57,7 @@ import { parseRef } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { AlertTriangleIcon } from "lucide-react";
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 import { useFrame } from "./frame";
 import { MechanicStrip } from "./mechanic-strip";
@@ -254,6 +254,53 @@ function MechanicAbilities({ code, abilityIds, names }: { code: string; abilityI
 
 const SUB_HEAD = "flex justify-between gap-2 text-xs text-mut";
 
+/** One of the card's tables of moments, scrolled sideways in its own named region. */
+function MomentTable({ label, columns, right = [], children }: { label: string; columns: string[]; right?: string[]; children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={label}>
+      <table className="w-full min-w-[300px] border-collapse text-xs">
+        <thead>
+          <tr className="text-left text-mut">
+            {columns.map((column) => (
+              <th key={column} scope="col" className={cn("px-1.5 py-1 font-semibold", right.includes(column) && "text-right")}>
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** A moment's row, numbered; the one the card was opened at is marked, and takes `rowRef` so it can be scrolled to. */
+function MomentRow({ n, opened, rowRef, children, ...data }: {
+  n: number;
+  opened: boolean;
+  rowRef: RefObject<HTMLTableRowElement | null>;
+  children: ReactNode;
+  "data-cluster"?: number;
+  "data-failure"?: number;
+}) {
+  return (
+    <tr
+      {...data}
+      ref={opened ? rowRef : undefined}
+      aria-current={opened ? "true" : undefined}
+      className={cn("border-t border-line align-top", opened && "bg-acct")}
+    >
+      <td className={cn("px-1.5 py-1", opened && "font-semibold shadow-[inset_3px_0_0_var(--acc)]")}>{n}</td>
+      {children}
+    </tr>
+  );
+}
+
+/** A moment's time, as a chip that opens its log row. */
+function TimeChip({ evidenceRef, tMs }: { evidenceRef: string; tMs: number }) {
+  return <EvidenceChip evidenceRef={evidenceRef} label={formatClockTenths(tMs)} className="min-h-0 px-1.5 py-0 font-mono" />;
+}
+
 export function MechanicView({ record: m, evidenceRef, code, fight, names }: ViewProps<"mech">) {
   const facts = names.mechanicFacts(m.mechanic_id);
   const description = m.description ?? facts.description;
@@ -367,86 +414,56 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names }: Vie
                   <span>{focused ? `Clusters · opened at cluster ${focused.cluster}` : "Clusters"}</span>
                   {blame ? <span>blame at the first hit</span> : null}
                 </span>
-                <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Clusters">
-                  <table className="w-full min-w-[300px] border-collapse text-xs">
-                    <thead>
-                      <tr className="text-left text-mut">
-                        <th scope="col" className="px-1.5 py-1 font-semibold">#</th>
-                        <th scope="col" className="px-1.5 py-1 font-semibold">Time</th>
-                        <th scope="col" className="px-1.5 py-1 text-right font-semibold">Hits</th>
-                        <th scope="col" className="px-1.5 py-1 text-right font-semibold">Fail</th>
+                <MomentTable
+                  label="Clusters"
+                  columns={["#", "Time", "Hits", "Fail", ...(blame ? ["Charged to", "At the hit"] : ["Failed"])]}
+                  right={["Hits", "Fail"]}
+                >
+                  {m.cluster_rows.map((c) => {
+                    const state = c.blame_state ? BLAME_STATE[c.blame_state] : undefined;
+                    return (
+                      <MomentRow key={c.cluster} n={c.cluster} opened={c === focused} rowRef={focusedRow} data-cluster={c.cluster}>
+                        <td className="px-1.5 py-1 font-mono whitespace-nowrap">
+                          <TimeChip evidenceRef={c.event_ref} tMs={c.t_ms} />
+                          –{formatClockTenths(c.end_ms)}
+                        </td>
+                        <td className="px-1.5 py-1 text-right">{c.hits}</td>
+                        <td className={cn("px-1.5 py-1 text-right font-semibold", c.failures > 0 ? "text-bad" : "text-mut")}>
+                          {c.failures}
+                        </td>
                         {blame ? (
                           <>
-                            <th scope="col" className="px-1.5 py-1 font-semibold">Charged to</th>
-                            <th scope="col" className="px-1.5 py-1 font-semibold">At the hit</th>
+                            <td className="px-1.5 py-1">{c.blamed ? <PlayerName name={c.blamed} code={code} /> : "—"}</td>
+                            <td className="px-1.5 py-1">
+                              {state ? (
+                                <span className="whitespace-nowrap">
+                                  <Tag tone={state.tone}>{state.label}</Tag>
+                                </span>
+                              ) : (
+                                "—"
+                              )}
+                              {typeof c.blame_dist_yd === "number" ? (
+                                <span className="block text-mut">
+                                  {c.blame_dist_yd.toFixed(1)} yd
+                                  {typeof c.blame_reach_yd === "number" ? ` of ${c.blame_reach_yd}` : ""}
+                                </span>
+                              ) : null}
+                            </td>
                           </>
                         ) : (
-                          <th scope="col" className="px-1.5 py-1 font-semibold">Failed</th>
+                          <td className="px-1.5 py-1 text-mut">
+                            {c.failed_players.map((p, i) => (
+                              <span key={p}>
+                                {i > 0 ? ", " : ""}
+                                <PlayerName name={p} code={code} />
+                              </span>
+                            ))}
+                          </td>
                         )}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {m.cluster_rows.map((c) => {
-                        const state = c.blame_state ? BLAME_STATE[c.blame_state] : undefined;
-                        const isFocused = c === focused;
-                        return (
-                          <tr
-                            key={c.cluster}
-                            ref={isFocused ? focusedRow : undefined}
-                            aria-current={isFocused ? "true" : undefined}
-                            data-cluster={c.cluster}
-                            className={cn("border-t border-line align-top", isFocused && "bg-acct")}
-                          >
-                            <td className={cn("px-1.5 py-1", isFocused && "font-semibold shadow-[inset_3px_0_0_var(--acc)]")}>
-                              {c.cluster}
-                            </td>
-                            <td className="px-1.5 py-1 font-mono whitespace-nowrap">
-                              <EvidenceChip
-                                evidenceRef={c.event_ref}
-                                label={formatClockTenths(c.t_ms)}
-                                className="min-h-0 px-1.5 py-0 font-mono"
-                              />
-                              –{formatClockTenths(c.end_ms)}
-                            </td>
-                            <td className="px-1.5 py-1 text-right">{c.hits}</td>
-                            <td className={cn("px-1.5 py-1 text-right font-semibold", c.failures > 0 ? "text-bad" : "text-mut")}>
-                              {c.failures}
-                            </td>
-                            {blame ? (
-                              <>
-                                <td className="px-1.5 py-1">{c.blamed ? <PlayerName name={c.blamed} code={code} /> : "—"}</td>
-                                <td className="px-1.5 py-1">
-                                  {state ? (
-                                    <span className="whitespace-nowrap">
-                                      <Tag tone={state.tone}>{state.label}</Tag>
-                                    </span>
-                                  ) : (
-                                    "—"
-                                  )}
-                                  {typeof c.blame_dist_yd === "number" ? (
-                                    <span className="block text-mut">
-                                      {c.blame_dist_yd.toFixed(1)} yd
-                                      {typeof c.blame_reach_yd === "number" ? ` of ${c.blame_reach_yd}` : ""}
-                                    </span>
-                                  ) : null}
-                                </td>
-                              </>
-                            ) : (
-                              <td className="px-1.5 py-1 text-mut">
-                                {c.failed_players.map((p, i) => (
-                                  <span key={p}>
-                                    {i > 0 ? ", " : ""}
-                                    <PlayerName name={p} code={code} />
-                                  </span>
-                                ))}
-                              </td>
-                            )}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                      </MomentRow>
+                    );
+                  })}
+                </MomentTable>
               </div>
             ) : null}
             {m.failure_rows.length ? (
@@ -458,45 +475,17 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names }: Vie
                       : "Failures outside clusters"}
                   </span>
                 </span>
-                <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Failures outside clusters">
-                  <table className="w-full min-w-[300px] border-collapse text-xs">
-                    <thead>
-                      <tr className="text-left text-mut">
-                        <th scope="col" className="px-1.5 py-1 font-semibold">#</th>
-                        <th scope="col" className="px-1.5 py-1 font-semibold">Time</th>
-                        <th scope="col" className="px-1.5 py-1 font-semibold">Charged to</th>
-                        <th scope="col" className="px-1.5 py-1 font-semibold">On</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {m.failure_rows.map((f) => {
-                        const isFocused = f === focusedFailure;
-                        return (
-                          <tr
-                            key={f.failure}
-                            ref={isFocused ? focusedRow : undefined}
-                            aria-current={isFocused ? "true" : undefined}
-                            data-failure={f.failure}
-                            className={cn("border-t border-line align-top", isFocused && "bg-acct")}
-                          >
-                            <td className={cn("px-1.5 py-1", isFocused && "font-semibold shadow-[inset_3px_0_0_var(--acc)]")}>
-                              {f.failure}
-                            </td>
-                            <td className="px-1.5 py-1 font-mono whitespace-nowrap">
-                              <EvidenceChip
-                                evidenceRef={f.event_ref}
-                                label={formatClockTenths(f.t_ms)}
-                                className="min-h-0 px-1.5 py-0 font-mono"
-                              />
-                            </td>
-                            <td className="px-1.5 py-1">{f.player ? <PlayerName name={f.player} code={code} /> : "—"}</td>
-                            <td className="px-1.5 py-1">{f.target ? <PlayerName name={f.target} code={code} /> : "—"}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                <MomentTable label="Failures outside clusters" columns={["#", "Time", "Charged to", "On"]}>
+                  {m.failure_rows.map((f) => (
+                    <MomentRow key={f.failure} n={f.failure} opened={f === focusedFailure} rowRef={focusedRow} data-failure={f.failure}>
+                      <td className="px-1.5 py-1 font-mono whitespace-nowrap">
+                        <TimeChip evidenceRef={f.event_ref} tMs={f.t_ms} />
+                      </td>
+                      <td className="px-1.5 py-1">{f.player ? <PlayerName name={f.player} code={code} /> : "—"}</td>
+                      <td className="px-1.5 py-1">{f.target ? <PlayerName name={f.target} code={code} /> : "—"}</td>
+                    </MomentRow>
+                  ))}
+                </MomentTable>
               </div>
             ) : null}
             {deaths.length ? (

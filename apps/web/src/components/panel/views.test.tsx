@@ -200,6 +200,19 @@ describe("MechanicView", () => {
     expect(within(right).getByTestId("mechanic-deaths")).toBeTruthy();
   });
 
+  it("heads each table's columns, the clusters' by whether anyone is blamed", () => {
+    const heads = (name: string) =>
+      within(screen.getByRole("region", { name })).getAllByRole("columnheader").map((h) => h.textContent);
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    expect(heads("Clusters")).toEqual(["#", "Time", "Hits", "Fail", "Charged to", "At the hit"]);
+    expect(heads("Failures outside clusters")).toEqual(["#", "Time", "Charged to", "On"]);
+    cleanup();
+    const cluster_rows = MECH.cluster_rows.map((c) => ({ ...c, blamed: null, blame_state: null, failed_players: ["Ana", "Bob"] }));
+    renderIn(<MechanicView record={{ ...MECH, cluster_rows }} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    expect(heads("Clusters")).toEqual(["#", "Time", "Hits", "Fail", "Failed"]);
+    expect(within(screen.getByRole("region", { name: "Clusters" })).getAllByRole("row")[1]!.textContent).toContain("Ana, Bob");
+  });
+
   it("highlights no cluster without ?c=", () => {
     renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
     expect(document.querySelector("tr[aria-current]")).toBeNull();
@@ -326,6 +339,17 @@ describe("MechanicView opened at a cluster", () => {
     expect(inside.map((d) => d.textContent)).toEqual(["death 5 · Hal · in cluster 2"]);
     expect(inside[0]!.className).toContain("outline-acc");
     expect(deaths[0]!.className).not.toContain("outline-acc");
+  });
+
+  it("scrolls to a failure's row, and on to a cluster's when the strip moves there", () => {
+    window.history.replaceState(null, "", `/r/A/p/1?ref=${encodeURIComponent(MECH.ref)}&f=2`);
+    renderIn(<MechanicView record={MECH} evidenceRef={MECH.ref} code="A" fight={1} names={names} />);
+    expect(scrolled.mock.contexts).toEqual([document.querySelector('tr[data-failure="2"]')]);
+    fireEvent.click(within(screen.getByRole("group", { name: "Where on the pull" })).getByRole("button", { name: /^Cluster 1,/ }));
+    const row = document.querySelector('tr[data-cluster="1"]')!;
+    expect(row.getAttribute("aria-current")).toBe("true");
+    expect(scrolled.mock.contexts[1]).toBe(row);
+    expect(document.querySelector('tr[data-failure="2"]')!.hasAttribute("aria-current")).toBe(false);
   });
 
   it("ignores a c that names none of its clusters", () => {
