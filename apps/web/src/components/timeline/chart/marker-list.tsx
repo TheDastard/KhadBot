@@ -11,7 +11,8 @@ import { memo, useMemo, useState } from "react";
 import { formatClockTenths } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { foldedDeaths, hiddenMarkers, orderMarkers, type Marker, type TimelineModel } from "../markers";
+import { foldedDeaths, hiddenMarkers } from "../marker-links";
+import { orderMarkers, type Marker, type TimelineModel } from "../markers";
 import { ACTIVE, SELECTED, useMarkerFlags, type MarkerUiStore } from "../marker-store";
 
 export const MarkerList = memo(function MarkerList({

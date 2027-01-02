@@ -1,7 +1,7 @@
 // apps/web/src/components/timeline/rows/channel-deaths.tsx
 //
 // The Deaths channel: one tall bar per death, or, where deaths closer together than a marker's width stack into rows
-// (markers.ts), a short bar in its row, so each death has its own target for the pointer. A death whose player had a
+// (marker-packing.ts), a short bar in its row, so each death has its own target for the pointer. A death whose player had a
 // personal defensive ready and didn't use it gets a warn cap above its bar.
 //
 // The wipe (the deaths after the wipe cutoff, `TimelineModel.wipe`) folds into one marker: a muted band over its

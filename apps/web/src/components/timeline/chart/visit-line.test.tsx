@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { CHANNELS_STORAGE_KEY, resetChannelStoreForTests } from "../channels";
-import { timelineModel } from "../markers";
+import { timelineModel } from "../marker-build";
 import type { PullTimelineData } from "../queries";
 import { revealTimeline, useTimelineReveal } from "../reveal";
 import TimelineChart from "./timeline-chart";

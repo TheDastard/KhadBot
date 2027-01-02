@@ -8,7 +8,7 @@ import { memo } from "react";
 
 import { H_SERIES, SERIES_PLOT } from "../rows/channel-layout";
 import { cutoffFlag } from "../chart/chart-svg";
-import { labelPx } from "../markers";
+import { labelPx } from "../marker-packing";
 import type { TimeScale } from "../scale";
 import type { SeriesModel } from "../series";
 

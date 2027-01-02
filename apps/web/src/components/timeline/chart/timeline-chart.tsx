@@ -20,7 +20,7 @@
 //      phases, each drawn span's shading across every row, ticks, cutoff, the zoomed window);
 //   2. one marker group over every row: real <button>s placed by percentage, inside a box per row. The group is one
 //      tab stop (use-marker-group.ts): arrow keys move focus between the drawn markers in time order across rows (ties by row order, top to
-//      bottom; `visibleMarkers` in markers.ts), Enter or a click selects (`onSelect`, with a mechanic's cluster
+//      bottom; `visibleMarkers` in marker-links.ts), Enter or a click selects (`onSelect`, with a mechanic's cluster
 //      number), Escape clears, Z zooms to 10 s;
 //   3. one tooltip for the marker under the pointer or with keyboard focus (marker-tooltip.tsx), the legend and the
 //      marker list (marker-list.tsx), which names every cast the chart doesn't draw.
@@ -28,7 +28,7 @@
 // The parts that draw rows render alone, so other pages can use them: the backgrounds, labels and markers
 // (chart-rows.tsx) and the marker group's keys, focus and selection (use-marker-group.ts).
 //
-// Selecting a window, a death or a cast dims every marker it doesn't link to (`linkedIds` in markers.ts). The dim is
+// Selecting a window, a death or a cast dims every marker it doesn't link to (`linkedIds` in marker-links.ts). The dim is
 // one CSS rule on the group (`data-linking`) over the markers not flagged `data-linked`, so a selection re-renders
 // only the linked markers, not the thousand others. Each marker reads whether it is selected, linked and the tab stop
 // from a small store (marker-store.ts). The marker layer renders once per model, rows and view; the personal rows,
@@ -47,7 +47,7 @@
 // times its box and scrolls sideways (shift + wheel, a trackpad's sideways swipe, the scrollbar); the row labels stay
 // put. Markers are placed by percentage, so they follow at once; what depends on how much time a pixel is (packed
 // rows and labels, stacked deaths, the strip's slices, the ticks) is laid out again for the new zoom (`zoomModel` in
-// markers.ts) a moment later, off the wheel's path, and the rows grow or shrink to fit. Wheeling down at the whole
+// marker-packing.ts) a moment later, off the wheel's path, and the rows grow or shrink to fit. Wheeling down at the whole
 // pull scrolls the page.
 //
 // The pointer (track-gestures.ts, geometry in pan.ts): a crosshair line across every row follows it, with its time on
@@ -112,16 +112,14 @@ import { MarkerList } from "./marker-list";
 import { DIM_UNLINKED } from "../marker-store";
 import { MarkerTooltip } from "./marker-tooltip";
 import {
-  densityBins,
   linkedIds,
-  foldWipe,
   personalPlayersFor,
   visibleMarkers,
-  zoomModel,
-  type TimelineModel,
   mechanicPlace,
   type MechanicPlace,
-} from "../markers";
+} from "../marker-links";
+import { densityBins, foldWipe, zoomModel } from "../marker-packing";
+import type { TimelineModel } from "../markers";
 import { layoutMechanics } from "../rows/mechanics-channel";
 import { HEIGHT_MOTION, MOTION_OFF, settleMotion } from "../motion";
 import { scrollForStart, visibleWindow } from "./pan";
@@ -568,7 +566,7 @@ function TimelineChart(props: TimelineChartProps) {
             </p>
           )}
           {/* The label column's width is one variable both grids read; the chart's least width keeps the track at least
-              TRACK_MIN_PX (markers.ts), the width every label and row is packed for, however wide the labels are. */}
+              TRACK_MIN_PX (marker-packing.ts), the width every label and row is packed for, however wide the labels are. */}
           <div className="overflow-x-auto" style={{ [LABEL_COL_VAR]: `${labelWidth}px` } as React.CSSProperties}>
             {followMs === null && (
               <WholePullStrip

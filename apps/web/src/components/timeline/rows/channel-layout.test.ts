@@ -19,7 +19,8 @@ import {
 } from "./channel-layout";
 import { DEFAULT_ORDER, presetSettings, visibleChannels } from "../channels";
 import { splitHealers } from "./healer-lanes";
-import { buildTimeline, MAX_CAST_ROWS } from "../markers";
+import { buildTimeline } from "../marker-build";
+import { MAX_CAST_ROWS } from "../marker-packing";
 import { H_MECH_STRIP, layoutMechanics } from "./mechanics-channel";
 import type { PullTimelineData } from "../queries";
 

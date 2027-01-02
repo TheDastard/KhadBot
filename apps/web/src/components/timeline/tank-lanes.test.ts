@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { channelHeight } from "./rows/channel-layout";
-import { timelineModel, visibleMarkers } from "./markers";
+import { timelineModel } from "./marker-build";
+import { visibleMarkers } from "./marker-links";
 import type { PullTimelineData } from "./queries";
 import { sliceView } from "./slice/slice-layout";
 import { buildTankRows, H_TANK_ROW, tankHeight, withTankExtras, type TankExtras } from "./tank-lanes";

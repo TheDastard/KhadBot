@@ -2,7 +2,7 @@
 //
 // The Damage windows and Burn windows channels: each occurrence a block spanning exactly its first hit to its last
 // (a one-hit window is a hairline, at least 2 px), packed into rows on the block or its label, whichever reaches
-// further (markers.ts). The label sits inside the block when it fits, after it otherwise (before it at the pull's end):
+// further (marker-packing.ts). The label sits inside the block when it fits, after it otherwise (before it at the pull's end):
 // the window's name on its first occurrence, the number alone after that, with its status.
 //
 // - A damage window: "✓"/"✗" covered or missed (ok or bad tone), then a muted "· n ready" (raid and external
@@ -20,7 +20,7 @@ import { heldIsFinding } from "@/components/shared/availability";
 import { cn } from "@/lib/utils";
 
 import { H_SPAN_ROW, SPAN_PAD } from "./channel-layout";
-import { HAIRLINE_PX, spanText } from "../markers";
+import { HAIRLINE_PX, spanText } from "../marker-packing";
 import { pct, spanPct, useMarkerButton, type MarkerProps } from "./marker-button";
 import type { MarkerActions } from "../marker-store";
 import type { BurnMark, LabelSide, TimelineModel, WindowMark } from "../markers";

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { H_PHASE, H_SERIES, H_TICKS } from "../rows/channel-layout";
-import { buildTimeline, type TimelineModel } from "../markers";
+import { buildTimeline } from "../marker-build";
+import type { TimelineModel } from "../markers";
 import type { PullTimelineData } from "../queries";
 import { sliceHeight, sliceSpan, sliceView } from "./slice-layout";
 

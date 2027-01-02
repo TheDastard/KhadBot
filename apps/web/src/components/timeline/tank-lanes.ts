@@ -7,7 +7,7 @@
 
 import { formatClockTenths, plural } from "@/lib/format";
 
-import type { CooldownMark, HitMark, HoldMark, TimelineModel } from "./markers";
+import type { DefensiveRow, HitRow, TankRow, TimelineModel } from "./markers";
 import type { PullTimelineData } from "./queries";
 
 /** A boss's band, the taunts under it, and a row of hits or defensives, px; and the padding above and below them. */
@@ -15,32 +15,6 @@ export const H_TANK_BAND = 24;
 export const H_TAUNTS = 14;
 export const H_TANK_ROW = 22;
 export const TANK_PAD = 3;
-
-export interface Taunt {
-  tMs: number;
-  player: string;
-  /** The holder's place, for its colour. */
-  tone: number;
-}
-
-export interface TankRow {
-  npcId: number;
-  npc: string;
-  holds: HoldMark[];
-  taunts: Taunt[];
-}
-
-export interface HitRow {
-  mechanicId: string;
-  name: string;
-  marks: HitMark[];
-}
-
-export interface DefensiveRow {
-  player: string;
-  tone: number;
-  marks: CooldownMark[];
-}
 
 /** What a page about tanks adds under the bands. Keep it stable between renders. */
 export interface TankExtras {

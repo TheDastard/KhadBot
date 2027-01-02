@@ -1,14 +1,23 @@
 import { describe, expect, it } from "vitest";
 
+import { abbreviate, buildTimeline, castGroup, humanize } from "./marker-build";
 import {
-  abbreviate,
-  bandText,
   activeAt,
+  castsForWindow,
+  hiddenMarkers,
+  indexOfRef,
+  linkedIds,
+  personalPlayersFor,
+  stepIndex,
+  visibleMarkers,
+  windowOfDeath,
+  foldedDeaths,
+} from "./marker-links";
+import {
+  bandText,
   assignDeathRows,
-  buildTimeline,
   castExtentEnd,
   castText,
-  channelOf,
   HAIRLINE_PX,
   LABEL_GAP_PX,
   labelPx,
@@ -16,28 +25,16 @@ import {
   packByStart,
   spanExtent,
   spanText,
-  type Marker,
-  castGroup,
-  castsForWindow,
   DEATH_GAP_FRACTION,
   fitLabels,
-  hiddenMarkers,
   MAX_DEATH_ROWS,
-  humanize,
-  indexOfRef,
-  linkedIds,
   offensiveDensity,
   packRows,
-  personalPlayersFor,
-  stepIndex,
-  visibleMarkers,
   zoomModel,
-  windowOfDeath,
   foldWipe,
-  foldedDeaths,
   MIN_WIPE_FOLD,
-  type CooldownMark,
-} from "./markers";
+} from "./marker-packing";
+import { channelOf, type Marker, type CooldownMark } from "./markers";
 import { DEFAULT_ORDER, type ChannelId } from "./channels";
 import type { PullTimelineData } from "./queries";
 

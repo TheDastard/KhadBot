@@ -18,7 +18,8 @@ import { cn } from "@/lib/utils";
 
 import { CastButton, FOCUS_RING, RING, pct, spanPct, useMarkerButton, type MarkerProps } from "./marker-button";
 import type { MarkerActions } from "../marker-store";
-import { TRACK_MIN_PX, type HitMark, type HoldMark, type TimelineModel } from "../markers";
+import { TRACK_MIN_PX } from "../marker-packing";
+import type { HitMark, HoldMark, TimelineModel } from "../markers";
 import { MARKER_MOTION, atY } from "../motion";
 import type { TimeScale } from "../scale";
 import { H_TANK_BAND, H_TANK_ROW, H_TAUNTS, TANK_PAD } from "../tank-lanes";

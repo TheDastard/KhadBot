@@ -1,22 +1,13 @@
-// The Dispels channel's markers (markers.ts): building, packing with tails, the cap, the arrow keys' order, the marker
-// list and links.
+// The Dispels channel's markers (marker-build.ts and its siblings): building, packing with tails, the cap, the arrow
+// keys' order, the marker list and links.
 
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_ORDER } from "./channels";
-import {
-  buildTimeline,
-  CAST_ICON_PX,
-  channelOf,
-  dispelExtent,
-  dispelText,
-  hiddenMarkers,
-  linkedIds,
-  MAX_CAST_ROWS,
-  msPerPx,
-  visibleMarkers,
-  zoomModel,
-} from "./markers";
+import { buildTimeline, dispelText } from "./marker-build";
+import { hiddenMarkers, linkedIds, visibleMarkers } from "./marker-links";
+import { CAST_ICON_PX, dispelExtent, MAX_CAST_ROWS, msPerPx, zoomModel } from "./marker-packing";
+import { channelOf } from "./markers";
 import type { PullTimelineData } from "./queries";
 
 const R = "ev:TEST:15";

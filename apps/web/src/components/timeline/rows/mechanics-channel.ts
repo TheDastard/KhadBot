@@ -21,7 +21,8 @@
 import type { MechanicFacts } from "@/components/shared/mechanic-tip";
 import { formatSeconds, sum } from "@/lib/format";
 
-import { packByStart, rowCount, type DispelMark, type MechanicMark, type MechanicRow, type TimelineModel } from "../markers";
+import { packByStart, rowCount } from "../marker-packing";
+import type { DispelMark, MechanicMark, MechanicRow, TimelineModel } from "../markers";
 
 // ---------------------------------------------------------------------------
 // Heights, px

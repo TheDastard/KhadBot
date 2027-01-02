@@ -21,7 +21,8 @@ import {
 } from "../rows/channel-layout";
 import { CHANNEL_BY_ID, type ChannelId, type ChannelKind } from "../channels";
 import { isHealerCast, raidLanes, splitHealers, type LaneOptions } from "../rows/healer-lanes";
-import { withoutReady, zoomModel, type CastLane, type CasterLane, type Marker, type TimelineModel } from "../markers";
+import { withoutReady, zoomModel } from "../marker-packing";
+import type { CastLane, CasterLane, Marker, TimelineModel } from "../markers";
 import { H_TANK_BAND, H_TANK_ROW, H_TAUNTS, TANK_PAD, withTankExtras, type TankExtras } from "../tank-lanes";
 
 /** The channels a slice can draw: Mechanics has folds of its own, and damage done isn't fetched. */

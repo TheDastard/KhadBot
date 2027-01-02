@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 
 import type { NamedPresetId } from "../channels";
 import { othersText, type LaneOptions } from "../rows/healer-lanes";
-import { timelineModel } from "../markers";
+import { timelineModel } from "../marker-build";
 import { usePullTimeline } from "../queries";
 import { revealTimeline } from "../reveal";
 import { MAX_ZOOM_MS, zoomWindowAround } from "../scale";

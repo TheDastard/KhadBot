@@ -4,7 +4,10 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { castLanes, isHealerCast, othersText, raidLanes, splitHealers } from "./healer-lanes";
-import { buildTimeline, castsForWindow, channelOf, visibleMarkers, zoomModel, type TimelineModel } from "../markers";
+import { buildTimeline } from "../marker-build";
+import { castsForWindow, visibleMarkers } from "../marker-links";
+import { zoomModel } from "../marker-packing";
+import { channelOf, type TimelineModel } from "../markers";
 import type { PullTimelineData } from "../queries";
 
 const REPO = path.resolve(import.meta.dirname, "../../../../../..");

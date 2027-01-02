@@ -20,12 +20,14 @@ import {
   labelPx,
   msPerPx,
   packLane,
-  type CastLane,
-  type CasterLane,
-  type CooldownMark,
-  type LaneNote,
-  type Marker,
-  type TimelineModel,
+} from "../marker-packing";
+import type {
+  CastLane,
+  CasterLane,
+  CooldownMark,
+  LaneNote,
+  Marker,
+  TimelineModel,
 } from "../markers";
 
 /** Whether a cast is a raid defensive by a player known to be a healer. */

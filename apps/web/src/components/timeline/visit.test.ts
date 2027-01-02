@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { parsePullPath } from "@/lib/pull-route";
 
-import { timelineModel, type TimelineModel } from "./markers";
+import { timelineModel } from "./marker-build";
+import type { TimelineModel } from "./markers";
 import type { PullTimelineData } from "./queries";
 import { parseVisit, presetForRecord, visitParams, visitSearch, visitView } from "./visit";
 

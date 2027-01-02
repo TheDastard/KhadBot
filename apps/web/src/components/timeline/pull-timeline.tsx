@@ -39,7 +39,8 @@ import { formatClock } from "@/lib/format";
 import { commitPlayhead, usePlayhead } from "@/lib/playhead";
 import { cn } from "@/lib/utils";
 
-import { timelineModel, type MechanicPlace } from "./markers";
+import { timelineModel } from "./marker-build";
+import type { MechanicPlace } from "./marker-links";
 import { usePullTimeline } from "./queries";
 import { useTimelineReveal } from "./reveal";
 import { fitWindow, zoomWindowAround } from "./scale";

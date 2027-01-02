@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MechanicFacts } from "@/components/shared/mechanic-tip";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-import { buildTimeline } from "../markers";
+import { buildTimeline } from "../marker-build";
 import { ENTER_FADE, MARKER_MOTION, MOTION_MS, ROW_MOTION, STRIP_MOTION, yOf } from "../motion";
 import type { PullTimelineData } from "../queries";
 import {

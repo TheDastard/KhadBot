@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MechanicFacts } from "@/components/shared/mechanic-tip";
 
 import { MarkerTip, castSpan, deathsInCluster, tipIsCard } from "./marker-tip";
-import { buildTimeline, type MechanicMark } from "../markers";
+import { buildTimeline } from "../marker-build";
+import type { MechanicMark } from "../markers";
 import type { PullTimelineData } from "../queries";
 
 const evidence = vi.hoisted(() => ({ data: undefined as unknown, refs: [] as Array<string | null> }));

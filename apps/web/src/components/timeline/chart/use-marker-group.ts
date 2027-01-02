@@ -10,7 +10,8 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 
 import { MarkerUiStore, type MarkerActions } from "../marker-store";
-import { indexOfRef, isStepKey, stepIndex, type Marker } from "../markers";
+import { indexOfRef, isStepKey, stepIndex } from "../marker-links";
+import type { Marker } from "../markers";
 
 export interface MarkerGroupOptions {
   /** The markers the keys step through, in order. */

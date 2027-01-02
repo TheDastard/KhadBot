@@ -4,7 +4,7 @@
 //
 // - Cast lanes (raid defensives, externals and battle rez, raid buffs & Power Infusion, utility): each cast its spell's
 //   icon with a tail as long as the effect lasted and the caster (`→ recipient` on another player), packed into at
-//   most four rows (markers.ts); a raid-wide buff (Bloodlust and its kin) is a labelled band over its span. Casts the
+//   most four rows (marker-packing.ts); a raid-wide buff (Bloodlust and its kin) is a labelled band over its span. Casts the
 //   rows can't hold are not drawn: the label says "+N more · zoom in" and the marker list names them. A cast's row is a
 //   translateY (motion.ts), so a repack slides it to its new row.
 // - Offensives: a density strip (how many are active in each slice), or with the "Offensives per player" toggle one
@@ -24,7 +24,8 @@ import { cn } from "@/lib/utils";
 import { CAST_PAD, H_CAST_ROW, H_PLAYER_ROW, H_STRIP, STRIP_BAR } from "./channel-layout";
 import { CastButton, FOCUS_RING, RING, packedText, pct, spanPct, useMarkerButton, type MarkerProps } from "./marker-button";
 import type { MarkerActions } from "../marker-store";
-import { bandText, type CastLane, type CooldownMark, type OffensiveDensity, type TimelineModel } from "../markers";
+import { bandText } from "../marker-packing";
+import type { CastLane, CooldownMark, OffensiveDensity, TimelineModel } from "../markers";
 import { ENTER_FADE, MARKER_MOTION, ROW_MOTION, atY } from "../motion";
 import type { TimeScale } from "../scale";
 

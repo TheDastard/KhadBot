@@ -25,7 +25,8 @@ import { cn } from "@/lib/utils";
 
 import type { Phase } from "./chart-svg";
 import { useView, type ViewStore } from "../crosshair-store";
-import { densityBins, type TimelineModel } from "../markers";
+import { densityBins } from "../marker-packing";
+import type { TimelineModel } from "../markers";
 import { activityBins, failureTicks } from "../rows/mechanics-channel";
 import { MOTION_MS, STRIP_MOTION, prefersReducedMotion } from "../motion";
 import { startCentredOn, stepView, visibleText } from "./pan";

@@ -54,17 +54,16 @@ import { useWowheadReady } from "@/components/shared/wowhead";
 import { useEvidence } from "@/components/pull/queries";
 import { formatClockTenths, formatNumber, formatSeconds, plural } from "@/lib/format";
 
-import {
-  dispelText,
-  looseText,
-  type BurnMark,
-  type CooldownMark,
-  type DeathMark,
-  type Marker,
-  type MechanicMark,
-  type PlayerReady,
-  type Spent,
-  type WindowMark,
+import { dispelText, looseText } from "../marker-build";
+import type {
+  BurnMark,
+  CooldownMark,
+  DeathMark,
+  Marker,
+  MechanicMark,
+  PlayerReady,
+  Spent,
+  WindowMark,
 } from "../markers";
 
 /**

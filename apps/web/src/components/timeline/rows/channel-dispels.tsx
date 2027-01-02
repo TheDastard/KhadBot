@@ -2,7 +2,7 @@
 //
 // The Dispels channel: a cast lane like the raid defensives. Each dispel is the dispel spell's icon at the dispel time
 // (from `GET /v1/art/spells`, the initials without one), with a tail back to when the debuff landed on the player (none
-// when the log has no application), packed into at most four rows (markers.ts, `packDispels`). Dispels the rows can't
+// when the log has no application), packed into at most four rows (marker-packing.ts, `packDispels`). Dispels the rows can't
 // hold are not drawn: the label says "+N more · zoom in" and the marker list names them. Selecting one opens the event
 // ref of its own log row (`event_ref`); its tooltip says what was removed from whom.
 

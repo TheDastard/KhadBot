@@ -14,7 +14,8 @@ import { memo } from "react";
 import { useImageFailed } from "@/components/shared/boss-art";
 import { cn } from "@/lib/utils";
 
-import { castText, type CastGroup, type CooldownMark, type Marker } from "../markers";
+import { castText } from "../marker-packing";
+import type { CastGroup, CooldownMark, Marker } from "../markers";
 import { SELECTED, TABBABLE, LINKED, useMarkerFlags, type MarkerActions } from "../marker-store";
 import { MARKER_MOTION, atY } from "../motion";
 import type { TimeScale } from "../scale";

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { MechanicFacts } from "@/components/shared/mechanic-tip";
 
-import { buildTimeline } from "../markers";
+import { buildTimeline } from "../marker-build";
 import {
   DISPEL_PAD,
   DISPEL_PITCH,
