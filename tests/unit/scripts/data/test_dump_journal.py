@@ -1,15 +1,18 @@
 """
 tests/unit/scripts/data/test_dump_journal.py
 
-The journal dump over a tiny set of wago-shaped tables: section tree, difficulties, icon flags, spell links resolved,
-and the index. No network; fetching is ``wago.py``'s (``test_wago.py``).
+The journal dump over a tiny set of tables shaped like the game's: section tree, difficulties, icon flags, spell links
+resolved, the index, names from either spell table, and the command with the game's reader replaced. No game or
+network; reading the game is ``client_data.py``'s (``test_client_reader.py``).
 """
 
 from __future__ import annotations
 
 import csv
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
 from helpers.scripts import load_script
 
 script = load_script("data", "dump_journal")
@@ -73,3 +76,79 @@ def test_render_writes_the_section_tree_with_resolved_links(tmp_path: Path) -> N
 
 def test_instances_lists_only_instances_with_encounters(tmp_path: Path) -> None:
     assert script.instances(_raw(tmp_path)) == ["5\tTest Raid"]
+
+
+def _split_names(raw: Path) -> None:
+    """Move the names out of ``Spell`` into ``SpellName``, as the live build keeps them."""
+    with (raw / "Spell.csv").open(encoding="utf-8", newline="") as f:
+        spells = list(csv.DictReader(f))
+    _table(raw, "SpellName", [{"ID": r["ID"], "Name_lang": r.pop("Name_lang")} for r in spells])
+    _table(raw, "Spell", spells)
+
+
+def test_names_come_from_spell_name_when_spell_has_none(tmp_path: Path) -> None:
+    raw = _raw(tmp_path)
+    script.render(raw, tmp_path / "in_spell", {"5"})
+    _split_names(raw)
+    script.render(raw, tmp_path / "in_spell_name", {"5"})
+
+    name = "5-00-big_boss.md"
+    assert (tmp_path / "in_spell_name" / name).read_bytes() == (tmp_path / "in_spell" / name).read_bytes()
+
+
+# ---------------------------------------------------------------------------
+# The command
+# ---------------------------------------------------------------------------
+
+
+def _game(monkeypatch: pytest.MonkeyPatch, raw: Path) -> list[tuple]:
+    """Replace the reader with one that gives the tables already in ``raw``."""
+    calls: list[tuple] = []
+
+    def export_tables(names, *, product="wow", build=None):
+        calls.append((list(names), product, build))
+        return SimpleNamespace(build="12.2.0.2", raw=raw)
+
+    monkeypatch.setattr(script, "export_tables", export_tables)
+    return calls
+
+
+def test_main_dumps_an_instance_from_one_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _game(monkeypatch, _raw(tmp_path))
+    out = tmp_path / "out"
+
+    assert script.main(["--instance", "5", "--out", str(out)]) == 0
+    assert calls == [(list(script.TABLES), "wowxptr", None)]
+    assert (out / "5-00-big_boss.md").exists() and not (out / "raw").exists()
+
+
+def test_main_reads_spell_name_for_a_build_that_keeps_names_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    raw = _raw(tmp_path)
+    _split_names(raw)
+    calls = _game(monkeypatch, raw)
+
+    assert script.main(["--product", "wow", "--list-instances", "--out", str(tmp_path / "out")]) == 0
+    assert calls[1:] == [(["SpellName"], "wow", "12.2.0.2")]
+    assert capsys.readouterr().out == "5\tTest Raid\n"
+
+
+def test_main_lists_the_installed_builds(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    installed = {"wow": "wow 12.1.7.1", "wow_classic": "wow_classic 5.5.0.3", "wowxptr": "wowxptr 12.2.0.2"}
+    monkeypatch.setattr(script, "installed_builds", lambda: installed)
+
+    assert script.main(["--builds"]) == 0
+    assert capsys.readouterr().out == "wow 12.1.7.1\nwowxptr 12.2.0.2\n"
+
+
+def test_main_says_why_the_game_could_not_be_read(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def export_tables(names, *, product="wow", build=None):
+        raise script.ClientDataError(f"{product} is not installed")
+
+    monkeypatch.setattr(script, "export_tables", export_tables)
+
+    assert script.main(["--instance", "5"]) == 1
+    assert "wowxptr is not installed" in capsys.readouterr().err
