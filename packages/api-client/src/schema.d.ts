@@ -4601,6 +4601,11 @@ export interface components {
              */
             game_id?: number | null;
             /**
+             * Gone Ms
+             * @description When an NPC that left the pull without dying was last heard of, ms from fight start. Null for players, for an NPC that died, and for one still heard of near the pull's end
+             */
+            gone_ms?: number | null;
+            /**
              * Id
              * @description WCL actor ID
              */

@@ -28,6 +28,10 @@ encounter file and its fetch manifest, and never calls WCL.
   null and of 1 name the same unit here. Some rows of one NPC carry the number and others don't, so an NPC with
   numbered rows has its unnumbered ones read as instance 1 (``analysis.units``): one unit, one track. The event rows
   are in the ETag already.
+- A late hit can place a unit just after it died, which would read as it living again, so samples up to
+  ``DEATH_ECHO_MS`` after a unit's death are dropped.
+- An NPC that left without dying (a mechanic removed it) has no row that says so. Its ``gone_ms`` is the last moment
+  the log has anything of it, when the pull went on for ``QUIET_MS`` or more without it (``npc_departures``).
 """
 
 from __future__ import annotations
@@ -65,9 +69,11 @@ from khadbot.encounter.models import Actor, PlayerBuild, Pull
 from khadbot.encounter.spec_roles import SpecRoles
 from khadbot.encounter.store import EventStore
 
-RESPONSE_VERSION = 4  # part of the ETag: raise it when the response gains or changes a field, or drops samples
+RESPONSE_VERSION = 5  # part of the ETag: raise it when the response gains or changes a field, or drops samples
 TRACK_THIN_MS = 200  # a unit's samples are kept this far apart at least
 HEALTH_BUCKET_MS = 1000  # at most one health point per unit per bucket
+DEATH_ECHO_MS = 1000  # a sample this soon after a unit's death is a late hit on it, not the unit alive again
+QUIET_MS = 5000  # an NPC unheard of for less than this at the pull's end may still be there
 
 DEBUFF_VERSION = 4  # bump when the intervals built from the same rows change, so cached answers are refetched
 Unit = tuple[int, int | None]  # (actor ID, instance)
@@ -156,7 +162,7 @@ def _health(events: pl.DataFrame, units: set[Unit]) -> list[HealthSeries]:
 
 
 # ---------------------------------------------------------------------------
-# NPC deaths
+# Deaths and departures
 # ---------------------------------------------------------------------------
 
 
@@ -172,6 +178,63 @@ def npc_deaths(events: pl.DataFrame, npcs: set[int]) -> dict[tuple[int, int], li
         times = out.setdefault((actor, first_instance(instance)), [])
         if not times or t != times[-1]:
             times.append(t)
+    return out
+
+
+def unit_deaths(events: pl.DataFrame, npcs: set[int]) -> pl.DataFrame:
+    """Every unit's deaths as ``(actor_id, unit, death_ms)``, ``unit`` its instance with null read as 1 for an NPC."""
+    return events.filter((pl.col("type").cast(pl.Utf8) == "death") & pl.col("target_id").is_not_null()).select(
+        actor_id="target_id",
+        unit=pl.when(pl.col("target_id").is_in(list(npcs))).then(pl.col("target_instance").fill_null(1)).otherwise(0),
+        death_ms="t_ms",
+    )
+
+
+def drop_death_echoes(positions: pl.DataFrame, events: pl.DataFrame, npcs: set[int]) -> pl.DataFrame:
+    """``positions`` without the samples up to ``DEATH_ECHO_MS`` after their own unit's death."""
+    rows = positions.with_row_index("row").with_columns(
+        unit=pl.when(pl.col("actor_id").is_in(list(npcs))).then(pl.col("instance").fill_null(1)).otherwise(0)
+    )
+    echoes = rows.join(unit_deaths(events, npcs), on=["actor_id", "unit"]).filter(
+        (pl.col("t_ms") > pl.col("death_ms")) & (pl.col("t_ms") <= pl.col("death_ms") + DEATH_ECHO_MS)
+    )
+    return rows.filter(~pl.col("row").is_in(echoes["row"].to_list())).drop("row", "unit")
+
+
+def npc_departures(
+    events: pl.DataFrame,
+    tracks: list[PositionTrack],
+    npcs: set[int],
+    bosses: set[int],
+    deaths: Mapping[tuple[int, int], list[int]],
+    end_ms: int,
+) -> dict[tuple[int, int], int]:
+    """
+    When each NPC unit with a track was last heard of, for those that left the pull without dying: its last sample, or
+    a later row that names it as target, as the caster, or as the source of a debuff (one that ends with its caster
+    would otherwise outlive it). Damage alone isn't heard: an effect left on the floor goes on without its caster. For
+    a boss it is, because some bosses only ever deal damage. Left out are a unit whose last death has no later sample,
+    and one heard of less than ``QUIET_MS`` before ``end_ms``.
+    """
+    kind = pl.col("type").cast(pl.Utf8)
+    own = kind.is_in(["cast", "begincast"]) | kind.str.contains("debuff") | pl.col("source_id").is_in(list(bosses))
+    heard: dict[tuple[int, int], int] = {}
+    for side, rows in (("target", events), ("source", events.filter(own))):
+        latest = (
+            rows.filter(pl.col(f"{side}_id").is_in(list(npcs)))
+            .group_by(actor=pl.col(f"{side}_id"), unit=pl.col(f"{side}_instance").fill_null(1))
+            .agg(pl.col("t_ms").max())
+        )
+        for actor, unit, t in latest.iter_rows():
+            heard[actor, unit] = max(t, heard.get((actor, unit), t))
+    out: dict[tuple[int, int], int] = {}
+    for track in tracks:
+        key = (track.actor_id, first_instance(track.instance))
+        if track.actor_id not in npcs or (key in deaths and deaths[key][-1] >= track.t_ms[-1]):
+            continue
+        last = max(track.t_ms[-1], heard.get(key, 0))
+        if end_ms - last >= QUIET_MS:
+            out[key] = last
     return out
 
 
@@ -227,7 +290,7 @@ def build_positions(
     recorded: bool,
 ) -> PullPositions:
     """
-    The pull's positions, health, debuffs and NPC deaths. Pets are left out. ``enc`` is the pull's encounter file
+    The pull's positions, health, debuffs, and when NPCs died or left. Pets are left out. ``enc`` is the pull's encounter file
     for its difficulty (None: no debuff is an encounter debuff, so there are none) and ``replay`` its replay fields on
     the pull's day. ``recorded`` is false when rows that tell how a debuff ended weren't all loaded. A player's role is
     their build's spec in ``roles``; without either, every role is null.
@@ -238,8 +301,9 @@ def build_positions(
     npcs = {i for i, k in kinds.items() if k == "npc"}
     positions = store.positions(pull.pull_key)
     numbered = numbered_npcs(positions, npcs)
-    tracks, floors = _tracks(number_npcs(positions, numbered, "actor_id", "instance"), kinds)
     events = store.events(pull.pull_key)
+    alive = drop_death_echoes(number_npcs(positions, numbered, "actor_id", "instance"), events, npcs)
+    tracks, floors = _tracks(alive, kinds)
     mechanic_of = {ability: m.id for m in (enc.mechanics if enc else []) for ability in m.ability_ids}
     players = {i for i, k in kinds.items() if k == "player"}
     debuffs = _debuffs(events, players, mechanic_of, pull.duration_ms, replay.debuffs, recorded)
@@ -248,6 +312,8 @@ def build_positions(
     )
     units = {(t.actor_id, t.instance) for t in tracks} | {(p, None) for p in debuffs}
     deaths = npc_deaths(events, npcs)
+    bosses = {i for i, a in known.items() if a.kind == "boss"}
+    gone = npc_departures(events, tracks, npcs, bosses, deaths, pull.duration_ms)
     return PullPositions(
         pull_key=pull.pull_key,
         positions_hash=positions_hash,
@@ -263,6 +329,7 @@ def build_positions(
                 boss=known[i].kind == "boss",
                 game_id=known[i].game_id if kinds[i] == "npc" else None,
                 death_ms=deaths.get((i, first_instance(inst)), []) if kinds[i] == "npc" else [],
+                gone_ms=gone.get((i, first_instance(inst))) if kinds[i] == "npc" else None,
             )
             for i, inst in sorted(units, key=lambda u: (u[0], -1 if u[1] is None else u[1]))
         ],

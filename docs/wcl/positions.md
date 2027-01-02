@@ -168,8 +168,7 @@ spike measured.
 `GET /v1/reports/{code}/pulls/{fight}/positions` keeps a player's sample only when it is at least 200 ms after the
 last one kept (or on a new map), and every NPC sample (`api/positions.py`). To check that, each dropped sample of
 every player on the longest recorded pull (`H7z1fqDXjRTFnbtg:15`, 618 s, 95,743 samples) was compared with the
-position interpolated linearly between its two neighbours in the thinned track, where those are at most 1.5 s apart
-(the replay does not draw across a longer gap). Measured with a scratch script outside the codebase:
+position interpolated linearly between its two neighbours in the thinned track, where those are at most 1.5 s apart. Measured with a scratch script outside the codebase:
 
 | Interval | Samples kept | Compared | Error p50 | p95 | p99 |
 |---|---|---|---|---|---|
@@ -181,6 +180,25 @@ position interpolated linearly between its two neighbours in the thinned track, 
 The 123 s Mythic pull `H7z1fqDXjRTFnbtg:23` gives 0.55 yd at p95 for 200 ms. Under half a yard at p95 is well below
 a player's width on the map, and 200 ms keeps 37% of the samples, so 200 ms stays. The largest errors (10 to 16 yards)
 are teleports and knockbacks, which no interpolation follows.
+
+### Between samples
+
+How far a unit really was from where a rule puts it in a gap it moved over 1 yard in, mean / p95 in yards. Samples of
+three pulls fetched with the damage NPCs take were hidden to make the gaps (a scratch script outside the codebase):
+
+| Gap | Boss, held | Boss, straight line | Add, held | Add, straight line | Player, held | Player, straight line |
+|---|---|---|---|---|---|---|
+| 2 s | 4.0 / 12.9 | 1.6 / 4.2 | 1.7 / 4.2 | 0.4 / 1.8 | 3.6 / 11.6 | 1.8 / 4.7 |
+| 5 s | 6.5 / 22.3 | 3.0 / 8.3 | 3.6 / 10.7 | 1.3 / 5.7 | 6.5 / 23.6 | 3.4 / 9.6 |
+| 8 s | 7.4 / 31.0 | 4.6 / 13.4 | 5.1 / 16.3 | 2.1 / 9.6 | 8.3 / 30.0 | 4.9 / 14.9 |
+| 18 s | 10.7 / 41.3 | 7.1 / 21.6 | 12.1 / 32.6 | 5.1 / 19.6 | 13.7 / 46.7 | 9.2 / 26.4 |
+
+So the replay moves units through gaps (WEB-129). Averaging the thinned path over 150 ms to either side cuts the p90
+change in a moving player's speed per 50 ms from 2.2 to 1.4 yards/s, and leaves the error at p95 as it was (0.43 and
+0.45 yards).
+
+A hit can land on a unit just after it died: 13 of those pulls' 50 NPC deaths have a last sample up to 0.5 s later. The
+positions route drops samples up to 1 s after a unit's death.
 
 ## World coordinates
 

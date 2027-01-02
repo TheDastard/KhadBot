@@ -40,6 +40,11 @@ class PositionActor(BaseModel):
         description="An NPC's recorded deaths, ms from fight start, ascending; empty for players (the timeline has "
         "theirs) and for an NPC with no recorded death",
     )
+    gone_ms: int | None = Field(
+        default=None,
+        description="When an NPC that left the pull without dying was last heard of, ms from fight start. Null for "
+        "players, for an NPC that died, and for one still heard of near the pull's end",
+    )
 
 
 class PositionTrack(BaseModel):

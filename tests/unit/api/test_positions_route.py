@@ -13,7 +13,17 @@ import yaml
 from helpers.api.datasets import MULTI_GROUP_REPORT, build_synth
 from helpers.encounter.synth import SYNTH_ENCOUNTER_FILE, install_synth_encounter
 
-from khadbot.api.positions import TRACK_THIN_MS, _debuffs, _tracks, npc_deaths, thin_track
+from khadbot.api.positions import (
+    DEATH_ECHO_MS,
+    QUIET_MS,
+    TRACK_THIN_MS,
+    _debuffs,
+    _tracks,
+    drop_death_echoes,
+    npc_deaths,
+    npc_departures,
+    thin_track,
+)
 from khadbot.api.schemas import PullPositions
 from khadbot.encounter.analysis.positions import to_world
 from khadbot.encounter.analysis.units import number_npcs, numbered_npcs
@@ -173,6 +183,58 @@ def test_npc_deaths_read_a_missing_instance_as_the_first_and_skip_players():
     )
     assert npc_deaths(events, {11}) == {(11, 1): [30_000, 70_000], (11, 2): [40_000]}
     assert npc_deaths(events, set()) == {}
+
+
+def test_a_late_hit_on_a_unit_that_just_died_is_no_sample_of_it():
+    def death(t: int, target: int, instance: int | None) -> dict:
+        return {"t_ms": t, "type": "death", "data_type": "Threat", "target_id": target, "target_instance": instance}
+
+    events = events_frame([death(5_000, 2, None), death(6_000, 1, None)])
+    rows = [(4_000, 2, 1, 5, 5, 7), (5_000, 2, 1, 5, 5, 7), (5_300, 2, 1, 5, 5, 7)]  # the last is a late hit
+    rows += [(5_001 + DEATH_ECHO_MS, 2, 1, 5, 5, 7)]  # alive again
+    rows += [(5_300, 2, 2, 5, 5, 7)]  # another instance, still alive
+    rows += [(5_900, 1, None, 5, 5, 7), (6_200, 1, None, 5, 5, 7)]  # a player
+    kept = drop_death_echoes(positions_frame(rows), events, {2})
+    assert kept.columns == list(POSITION_SCHEMA)
+    assert kept.select("t_ms", "actor_id", "instance").rows() == [
+        (4_000, 2, 1),
+        (5_000, 2, 1),
+        (5_001 + DEATH_ECHO_MS, 2, 1),
+        (5_300, 2, 2),
+        (5_900, 1, None),
+    ]
+
+
+def test_an_npc_that_leaves_is_gone_when_the_log_last_has_it():
+    end = 60_000
+    sampled = {
+        (2, 1): 10_000,
+        (2, 2): 10_000,
+        (2, 3): 10_000,
+        (2, 4): 10_000,
+        (2, 5): end - QUIET_MS + 1,
+        (3, None): 10_000,
+    }
+    tracks, _ = _tracks(
+        positions_frame(
+            [(t, actor, inst, 5, 5, 7) for (actor, inst), t in sampled.items()] + [(10_000, 1, None, 5, 5, 7)]
+        ),
+        {1: "player", 2: "npc", 3: "npc"},
+    )
+    events = events_frame(
+        [
+            # Instance 1: a floor effect of its own goes on hitting, which says nothing of it.
+            {"t_ms": 30_000, "type": "damage", "source_id": 2, "source_instance": 1, "target_id": 1},
+            # Instance 2: its debuff is still on a player; instance 3: a player casts at it.
+            {"t_ms": 18_000, "type": "removedebuff", "source_id": 2, "source_instance": 2, "target_id": 1},
+            {"t_ms": 12_000, "type": "cast", "source_id": 1, "target_id": 2, "target_instance": 3},
+            # The boss only ever deals damage.
+            {"t_ms": 40_000, "type": "damage", "source_id": 3, "target_id": 1},
+        ]
+    )
+    gone = npc_departures(events, tracks, {2, 3}, {3}, {(2, 4): [10_000]}, end)
+    # Instance 4 died, and instance 5 was there near the end.
+    assert gone == {(2, 1): 10_000, (2, 2): 18_000, (2, 3): 12_000, (3, 1): 40_000}
 
 
 def test_no_encounter_file_means_no_debuffs():

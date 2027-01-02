@@ -2,16 +2,17 @@
 //
 // Where each unit is at the playhead, from the positions route's recorded samples only (`PullPositions`, world yards):
 //
-//   - a player is placed by a binary search for the samples around the playhead and moved linearly between two
-//     samples at most `MAX_GAP_MS` apart on the same floor; across a longer gap (or past the last sample) the dot holds
-//     at the last sample and is marked `held`, which the renderer dims;
+//   - a unit moves in a straight line from sample to sample, lightly smoothed (`smoothAt`). Across a gap longer than
+//     `MAX_GAP_MS` it still does, but is marked `held` with its sample's age,
+//     since where it was meanwhile is a guess; the renderer dims such a player. It holds at the last sample past the
+//     end of its track and before a teleport, a death or a change of floor;
 //   - a dead player (a timeline death at or before the playhead with no sample after it) is held at the last sample at
 //     or before the death, where the renderer draws a grey cross;
-//   - an NPC (`npcAt`), placed by every hit it takes, moves like a player between two samples at most `MAX_GAP_MS`
-//     apart on one floor; across a longer gap it sits at its latest sample, fresh up to `NPC_FRESH_MS` old, then stale
-//     (drawn dashed), and is no longer drawn once that sample is `NPC_STALE_CUTOFF_MS` old; an NPC with a recorded death
-//     (the route's `death_ms`) and no sample after it is dead at its last sample, and leaves `NPC_DEAD_LINGER_MS` after
-//     the death;
+//   - an NPC (`npcAt`) moves like a player; in a longer gap it is fresh up to `NPC_FRESH_MS` after its latest sample,
+//     then stale (drawn dashed), and is no longer drawn once that sample is `NPC_STALE_CUTOFF_MS` old. One that left
+//     without dying (the route's `gone_ms`) goes `NPC_GONE_LINGER_MS` after it was last heard of. An NPC with a recorded
+//     death (the route's `death_ms`) and no sample after it is dead at its last sample, and leaves `NPC_DEAD_LINGER_MS`
+//     after the death;
 //   - adds are numbered within their name by first appearance, and each add name gets a shape and an accent
 //     (`npcMarks`); the boss (the route's `boss`) gets neither;
 //   - the floor drawn is the one most players' samples are on at the playhead (`floorAt`).
@@ -36,14 +37,21 @@ export function roleName(role: Role | null | undefined): string | null {
   return role === "tank" ? "Tank" : role === "healer" ? "Healer" : role === "damage" ? "Damage" : null;
 }
 
-/** Units interpolate only between samples at most this far apart; past it a player holds and dims, an NPC holds. */
+/** Between samples at most this far apart a unit's place is known closely; in a longer gap it is a guess (`held`). */
 export const MAX_GAP_MS = 1500;
+/** A longer gap that takes more than this speed to cross (twice a player's run) is a teleport, and isn't crossed. */
+export const BRIDGE_MAX_YD_S = 14;
+/** How far to either side of the playhead a path is averaged, and in how many steps. */
+export const SMOOTH_MS = 150;
+const SMOOTH_STEPS = 4;
 /** An NPC's latest sample is fresh (drawn solid) up to this age; older, it is stale (drawn dashed). */
 export const NPC_FRESH_MS = 3000;
 /** An NPC with no sample for this long, and no recorded death, is no longer drawn: it left, or died unrecorded. */
 export const NPC_STALE_CUTOFF_MS = 20_000;
 /** A dead NPC stays on the floor, crossed out, this long after its death, then is no longer drawn. */
 export const NPC_DEAD_LINGER_MS = 3000;
+/** An NPC that left without dying is drawn this long after the log last has anything of it. */
+export const NPC_GONE_LINGER_MS = 500;
 /** The followed player's trail. */
 export const TRAIL_MS = 5000;
 
@@ -74,15 +82,17 @@ export interface Unit {
   health: { t_ms: readonly number[]; pct: readonly number[] };
   /** Death times, ascending: a player's from the timeline (matched by name), an NPC's from the route. */
   deaths: readonly number[];
+  /** When an NPC that left without dying was last heard of (the route's `gone_ms`); null or absent otherwise. */
+  goneMs?: number | null;
 }
 
 export interface UnitAt {
   x: number;
   y: number;
   uimapId: number;
-  /** How old the sample the unit is drawn at is, ms (0 while interpolating). */
+  /** How old the unit's latest sample is, ms; 0 between samples at most `MAX_GAP_MS` apart. */
   ageMs: number;
-  /** True when the unit holds at an old sample instead of moving between two. */
+  /** True when its place is a guess: in a gap longer than `MAX_GAP_MS`, or past its last sample. */
   held: boolean;
   dead: boolean;
 }
@@ -146,9 +156,70 @@ export function playersAlive(units: readonly Pick<Unit, "kind" | "deaths" | "tra
 }
 
 /**
- * Where a player is at `ms`: between the samples around it when they are at most `MAX_GAP_MS` apart on one floor,
- * else held at the latest one. Dead players hold at their last sample at or before the death. Null before the first
- * sample.
+ * True when a unit moves from sample `i` to the next one. It doesn't without a next sample, to another floor, past a
+ * death (what comes after it is the unit alive again, elsewhere), or over a long gap only a teleport could cross.
+ */
+function leadsOn(track: Track, deaths: readonly number[], i: number): boolean {
+  const j = i + 1;
+  if (j >= track.t_ms.length || track.uimap_id[i] !== track.uimap_id[j]) return false;
+  const t0 = track.t_ms[i]!;
+  const t1 = track.t_ms[j]!;
+  const d = indexAtOrBefore(deaths, t1 - 1);
+  if (d >= 0 && deaths[d]! >= t0) return false;
+  if (t1 - t0 <= MAX_GAP_MS) return true;
+  const yards = Math.hypot(track.x[j]! - track.x[i]!, track.y[j]! - track.y[i]!);
+  return (yards * 1000) / (t1 - t0) <= BRIDGE_MAX_YD_S;
+}
+
+/** The recorded path at `ms`, in straight lines between samples; `i` is the last sample at or before `ms`. */
+function pathAt(track: Track, deaths: readonly number[], i: number, ms: number): [number, number] {
+  const x0 = track.x[i]!;
+  const y0 = track.y[i]!;
+  if (!leadsOn(track, deaths, i)) return [x0, y0];
+  const f = (ms - track.t_ms[i]!) / (track.t_ms[i + 1]! - track.t_ms[i]!);
+  return [x0 + (track.x[i + 1]! - x0) * f, y0 + (track.y[i + 1]! - y0) * f];
+}
+
+/**
+ * The path at `ms`, averaged over `SMOOTH_MS` to either side with the middle weighing most, which rounds the corners
+ * and evens out the speed between samples. The window narrows towards either end of an unbroken stretch, so a unit
+ * starts and stops exactly on its samples and nothing is averaged across a death, a teleport or a change of floor.
+ */
+function smoothAt(track: Track, deaths: readonly number[], i: number, ms: number): [number, number] {
+  const t = track.t_ms;
+  let lo = i;
+  while (lo > 0 && t[lo]! > ms - SMOOTH_MS && leadsOn(track, deaths, lo - 1)) lo--;
+  let hi = i;
+  while (t[hi]! < ms + SMOOTH_MS && leadsOn(track, deaths, hi)) hi++;
+  const half = Math.min(SMOOTH_MS, ms - t[lo]!, t[hi]! - ms);
+  if (half <= 0) return pathAt(track, deaths, i, ms);
+  let x = 0;
+  let y = 0;
+  let weights = 0;
+  let k = lo;
+  for (let step = -SMOOTH_STEPS; step <= SMOOTH_STEPS; step++) {
+    const at = ms + (half * step) / SMOOTH_STEPS;
+    while (k < hi && t[k + 1]! <= at) k++;
+    const weight = SMOOTH_STEPS + 1 - Math.abs(step);
+    const [px, py] = pathAt(track, deaths, k, at);
+    x += px * weight;
+    y += py * weight;
+    weights += weight;
+  }
+  return [x / weights, y / weights];
+}
+
+/** Where a living unit is at `ms`, from sample `i`, the last at or before it. */
+function livingAt({ track, deaths }: Pick<Unit, "track" | "deaths">, i: number, ms: number): UnitAt {
+  const [x, y] = smoothAt(track, deaths, i, ms);
+  const age = ms - track.t_ms[i]!;
+  const close = age === 0 || (leadsOn(track, deaths, i) && track.t_ms[i + 1]! - track.t_ms[i]! <= MAX_GAP_MS);
+  return { x, y, uimapId: track.uimap_id[i]!, ageMs: close ? 0 : age, held: !close, dead: false };
+}
+
+/**
+ * Where a player is at `ms`: on their smoothed path, or at their latest sample where nothing leads on from it. Dead
+ * players hold at their last sample at or before the death. Null before the first sample.
  */
 export function playerAt(unit: Pick<Unit, "track" | "deaths">, ms: number): UnitAt | null {
   const { track } = unit;
@@ -159,35 +230,15 @@ export function playerAt(unit: Pick<Unit, "track" | "deaths">, ms: number): Unit
     return { x: track.x[d]!, y: track.y[d]!, uimapId: track.uimap_id[d]!, ageMs: ms - track.t_ms[d]!, held: true, dead: true };
   }
   const i = indexAtOrBefore(track.t_ms, ms);
-  if (i < 0) return null;
-  return moving(track, i, ms) ?? { x: track.x[i]!, y: track.y[i]!, uimapId: track.uimap_id[i]!, ageMs: ms - track.t_ms[i]!, held: true, dead: false };
+  return i < 0 ? null : livingAt(unit, i, ms);
 }
 
 /**
- * Where a unit is at `ms` from sample `i` (the last at or before it): at that sample when it is at `ms`, else between it
- * and the next when they are at most `MAX_GAP_MS` apart on one floor. Null across a longer gap or past the last sample.
- */
-function moving(track: Track, i: number, ms: number): UnitAt | null {
-  const t0 = track.t_ms[i]!;
-  const x0 = track.x[i]!;
-  const y0 = track.y[i]!;
-  const map = track.uimap_id[i]!;
-  if (t0 === ms) return { x: x0, y: y0, uimapId: map, ageMs: 0, held: false, dead: false };
-  const j = i + 1;
-  if (j >= track.t_ms.length) return null;
-  const t1 = track.t_ms[j]!;
-  if (t1 - t0 > MAX_GAP_MS || track.uimap_id[j] !== map) return null;
-  const f = (ms - t0) / (t1 - t0);
-  return { x: x0 + (track.x[j]! - x0) * f, y: y0 + (track.y[j]! - y0) * f, uimapId: map, ageMs: 0, held: false, dead: false };
-}
-
-/**
- * Where an NPC is at `ms`: between the samples around it when they are at most `MAX_GAP_MS` apart on one floor (fresh),
- * else at its latest sample at or before it. Dead (a recorded death with no sample after it) at its last sample at or
+ * Where an NPC is at `ms`, placed as a player is. Gone `NPC_GONE_LINGER_MS` after its `goneMs`. Dead (a recorded death with no sample after it) at its last sample at or
  * before the death, until `NPC_DEAD_LINGER_MS` after it; otherwise fresh or stale by the sample's age, until
  * `NPC_STALE_CUTOFF_MS`. Null before the first sample and once it is no longer drawn.
  */
-export function npcAt(unit: Pick<Unit, "track" | "deaths">, ms: number): NpcAt | null {
+export function npcAt(unit: Pick<Unit, "track" | "deaths" | "goneMs">, ms: number): NpcAt | null {
   const { track } = unit;
   const death = deathAt(unit, ms);
   if (death !== null) {
@@ -199,12 +250,10 @@ export function npcAt(unit: Pick<Unit, "track" | "deaths">, ms: number): NpcAt |
   }
   const i = indexAtOrBefore(track.t_ms, ms);
   if (i < 0) return null;
-  const between = moving(track, i, ms);
-  if (between) return { ...between, state: "fresh", deathMs: null };
-  const ageMs = ms - track.t_ms[i]!;
-  if (ageMs > NPC_STALE_CUTOFF_MS) return null;
-  const state = ageMs > NPC_FRESH_MS ? "stale" : "fresh";
-  return { x: track.x[i]!, y: track.y[i]!, uimapId: track.uimap_id[i]!, ageMs, held: ageMs > 0, dead: false, state, deathMs: null };
+  if (unit.goneMs != null && ms > unit.goneMs + NPC_GONE_LINGER_MS) return null;
+  const at = livingAt(unit, i, ms);
+  if (at.ageMs > NPC_STALE_CUTOFF_MS) return null;
+  return { ...at, state: at.ageMs > NPC_FRESH_MS ? "stale" : "fresh", deathMs: null };
 }
 
 // ---------------------------------------------------------------------------
@@ -348,6 +397,7 @@ export function buildUnits(data: PullPositionsData, deaths: readonly { name: str
         actor.kind === "player"
           ? [...(deathsByName.get(actor.name) ?? [])].sort((a, b) => a - b)
           : [...(actor.death_ms ?? [])].sort((a, b) => a - b),
+      goneMs: actor.kind === "npc" ? (actor.gone_ms ?? null) : null,
     });
   }
   units.sort((a, b) =>

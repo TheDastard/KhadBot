@@ -7274,6 +7274,18 @@
             "description": "An NPC's game ID, the key of `GET /v1/art/npcs`; null for players",
             "title": "Game Id"
           },
+          "gone_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When an NPC that left the pull without dying was last heard of, ms from fight start. Null for players, for an NPC that died, and for one still heard of near the pull's end",
+            "title": "Gone Ms"
+          },
           "id": {
             "description": "WCL actor ID",
             "title": "Id",

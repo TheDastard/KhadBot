@@ -85,15 +85,26 @@ test.describe("SYNTH01", () => {
     await expect(page.getByTestId("playhead")).toHaveAttribute("data-ms", "0");
   });
 
-  test("an add is crossed out at its death, stale without samples, and gone after the stale cutoff", async ({ page }) => {
+  test("an add is crossed out at its death, and leaves once the log has no more of it", async ({ page }) => {
     // The add dies at 0:30 (Threat), is sampled again at 0:32, and never after; the boss is placed by the hits it
     // takes every 0.5 s, so it stays fresh.
     await openReplay(page, `${SYNTH}?t=31000`);
-    await expect(canvas(page)).toHaveAttribute("data-npc-states", /dead:1$/);
-    await page.goto(`${SYNTH}?t=40000`);
-    await expect(canvas(page)).toHaveAttribute("data-npc-states", "fresh:1 stale:1 dead:0", { timeout: 30_000 });
-    await page.goto(`${SYNTH}?t=55000`);
-    await expect(canvas(page)).toHaveAttribute("data-npcs", "1", { timeout: 30_000 });
+    await expect(canvas(page)).toHaveAttribute("data-npc-states", "fresh:1 stale:0 dead:1");
+    await page.goto(`${SYNTH}?t=32300`);
+    await expect(canvas(page)).toHaveAttribute("data-npc-states", "fresh:2 stale:0 dead:0", { timeout: 30_000 });
+    await page.goto(`${SYNTH}?t=33000`);
+    await expect(canvas(page)).toHaveAttribute("data-npc-states", "fresh:1 stale:0 dead:0", { timeout: 30_000 });
+  });
+
+  test("an add that comes back is stale without samples, and hidden after the stale cutoff until then", async ({ page }) => {
+    // On the kill the add is sampled at 0:34 and next at 0:58.
+    const kill = "/r/SYNTH01/p/2/replay";
+    await openReplay(page, `${kill}?t=40000`);
+    await expect(canvas(page)).toHaveAttribute("data-npc-states", "fresh:1 stale:1 dead:0");
+    await page.goto(`${kill}?t=55000`);
+    await expect(canvas(page)).toHaveAttribute("data-npc-states", "fresh:1 stale:0 dead:0", { timeout: 30_000 });
+    await page.goto(`${kill}?t=58300`);
+    await expect(canvas(page)).toHaveAttribute("data-npc-states", "fresh:2 stale:0 dead:0", { timeout: 30_000 });
   });
 
   test("pointing at a raid frame rings its player on the floor; zooming in writes initials", async ({ page }) => {

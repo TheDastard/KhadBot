@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BRIDGE_MAX_YD_S,
   buildUnits,
   deathAt,
   floorAt,
@@ -9,6 +10,7 @@ import {
   MAX_GAP_MS,
   NPC_DEAD_LINGER_MS,
   NPC_FRESH_MS,
+  NPC_GONE_LINGER_MS,
   NPC_STALE_CUTOFF_MS,
   npcAt,
   npcMarks,
@@ -17,6 +19,7 @@ import {
   playersAlive,
   roleName,
   roleShape,
+  SMOOTH_MS,
   trailAt,
   type PullPositionsData,
   type Track,
@@ -47,16 +50,40 @@ describe("playerAt", () => {
     expect(playerAt(unit, 999)).toBeNull();
   });
 
-  it("sits on a sample exactly", () => {
-    expect(playerAt(unit, 2000)).toMatchObject({ x: 10, y: 20, ageMs: 0, held: false, dead: false });
+  it("sits exactly on the first and last samples", () => {
+    expect(playerAt(unit, 1000)).toMatchObject({ x: 0, y: 0, ageMs: 0, held: false, dead: false });
+    expect(playerAt(unit, 5000)).toMatchObject({ x: 30, y: 30, ageMs: 0, held: false, dead: false });
   });
 
-  it("interpolates linearly between samples at most 1.5 s apart", () => {
-    expect(playerAt(unit, 1500)).toMatchObject({ x: 5, y: 10, ageMs: 0, held: false });
+  it("moves in a straight line between samples at most 1.5 s apart", () => {
+    const at = playerAt(unit, 1500)!;
+    expect(at).toMatchObject({ ageMs: 0, held: false });
+    expect([at.x, at.y]).toEqual([expect.closeTo(5), expect.closeTo(10)]);
   });
 
-  it("holds at the last sample across a longer gap and says how old it is", () => {
-    expect(playerAt(unit, 3500)).toMatchObject({ x: 10, y: 20, ageMs: 1500, held: true });
+  it("crosses a longer gap too, but says its place is a guess and how old its sample is", () => {
+    const at = playerAt(unit, 3500)!;
+    expect(at).toMatchObject({ ageMs: 1500, held: true });
+    expect([at.x, at.y]).toEqual([expect.closeTo(20), expect.closeTo(25)]);
+  });
+
+  it("holds through a longer gap that only a teleport could cross", () => {
+    const far = (BRIDGE_MAX_YD_S * 2000) / 1000;
+    const jump = (x: number) => ({ track: track([[0, 0, 0], [2000, x, 0]]), deaths: [] });
+    expect(playerAt(jump(far), 1000)!.x).toBeCloseTo(far / 2);
+    expect(playerAt(jump(far + 0.1), 1999)).toMatchObject({ x: 0, held: true });
+  });
+
+  it("rounds a corner and never jumps from one frame to the next", () => {
+    const corner = { track: track([[0, 0, 0], [1000, 7, 0], [2000, 7, 7], [6000, 21, 7]]), deaths: [] };
+    const at = playerAt(corner, 1000)!;
+    expect(at.x).toBeLessThan(7);
+    expect(at.y).toBeGreaterThan(0);
+    expect(Math.hypot(at.x - 7, at.y)).toBeLessThan((7 * SMOOTH_MS) / 1000);
+    for (let ms = 10; ms <= 6500; ms += 10) {
+      const [a, b] = [playerAt(corner, ms - 10)!, playerAt(corner, ms)!];
+      expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeLessThan(0.08); // 7 yd/s is 0.07 yd in 10 ms
+    }
   });
 
   it("holds after the last sample", () => {
@@ -70,7 +97,8 @@ describe("playerAt", () => {
 
   it("holds a dead player at the last sample before the death", () => {
     const u = { track: track([[0, 0, 0], [1000, 10, 0], [1400, 20, 0]]), deaths: [1200] };
-    expect(playerAt(u, 1100)).toMatchObject({ dead: false, x: 12.5 });
+    // Until the death they stay where they were last seen: the next sample is from after it.
+    expect(playerAt(u, 1100)).toMatchObject({ dead: false, x: 10 });
     // The 1400 sample is after the death, so the player was resurrected by then.
     expect(playerAt(u, 1300)).toMatchObject({ dead: true, x: 10, y: 0, ageMs: 300 });
     expect(playerAt(u, 1500)).toMatchObject({ dead: false, x: 20 });
@@ -109,9 +137,11 @@ describe("lastDeathMs", () => {
 describe("npcAt", () => {
   const t = track([[1000, 5, 5], [9000, 50, 50]]);
   const npc = (deaths: number[] = []) => ({ track: t, deaths });
-  it("holds an NPC at its latest sample across a gap longer than MAX_GAP_MS", () => {
+  it("moves an NPC across a gap longer than MAX_GAP_MS, with its sample's age", () => {
     expect(npcAt(npc(), 500)).toBeNull();
-    expect(npcAt(npc(), 5000)).toMatchObject({ x: 5, y: 5, ageMs: 4000, held: true });
+    const at = npcAt(npc(), 5000)!;
+    expect(at).toMatchObject({ ageMs: 4000, held: true, state: "stale" });
+    expect([at.x, at.y]).toEqual([expect.closeTo(27.5), expect.closeTo(27.5)]);
     expect(npcAt(npc(), 9000)).toMatchObject({ x: 50, ageMs: 0, held: false, state: "fresh" });
   });
   it("moves an NPC between samples at most MAX_GAP_MS apart on one floor", () => {
@@ -121,7 +151,7 @@ describe("npcAt", () => {
     expect(mid!.x).toBeCloseTo(10);
     expect(mid!.y).toBeCloseTo(20);
     const tooFar = { track: track([[1000, 0, 0], [1001 + MAX_GAP_MS, 30, 60]]), deaths: [] };
-    expect(npcAt(tooFar, 1500)).toMatchObject({ x: 0, y: 0, ageMs: 500, held: true });
+    expect(npcAt(tooFar, 1500)).toMatchObject({ x: 0, y: 0, ageMs: 500, held: true }); // 67 yd in 1.5 s: a teleport
     const otherFloor = { track: track([[1000, 0, 0, 1], [1500, 30, 60, 2]]), deaths: [] };
     expect(npcAt(otherFloor, 1250)).toMatchObject({ x: 0, y: 0, uimapId: 1, held: true });
   });
@@ -134,6 +164,11 @@ describe("npcAt", () => {
     expect(npcAt(npc(), 1001 + NPC_FRESH_MS)?.state).toBe("stale");
     expect(npcAt(npc(), 9000 + NPC_STALE_CUTOFF_MS)?.state).toBe("stale");
     expect(npcAt(npc(), 9001 + NPC_STALE_CUTOFF_MS)).toBeNull();
+  });
+  it("is gone NPC_GONE_LINGER_MS after it was last heard of, when it left without dying", () => {
+    const left = { ...npc(), goneMs: 10_000 };
+    expect(npcAt(left, 10_000 + NPC_GONE_LINGER_MS)).toMatchObject({ x: 50, state: "fresh" });
+    expect(npcAt(left, 10_001 + NPC_GONE_LINGER_MS)).toBeNull();
   });
   it("is dead at its last sample at or before the death, then gone NPC_DEAD_LINGER_MS after it", () => {
     const dead = npcAt(npc([4000]), 6000);
@@ -226,7 +261,7 @@ describe("buildUnits", () => {
     actors: [
       { id: 2, instance: null, name: "Zed", kind: "player", class_name: "Mage", boss: false },
       { id: 1, instance: null, name: "Ann", kind: "player", class_name: "Priest", role: "healer", boss: false },
-      { id: 9, instance: 2, name: "Add", kind: "npc", class_name: null, boss: false, death_ms: [] },
+      { id: 9, instance: 2, name: "Add", kind: "npc", class_name: null, boss: false, death_ms: [], gone_ms: 700 },
       { id: 9, instance: 1, name: "Add", kind: "npc", class_name: null, boss: false, death_ms: [900, 300] },
     ],
     tracks: [
@@ -246,6 +281,7 @@ describe("buildUnits", () => {
     expect(units[0]!.deaths).toEqual([500]);
     expect(units[2]!.deaths).toEqual([300, 900]); // an NPC's from the route, sorted
     expect(units[3]!.deaths).toEqual([]);
+    expect(units.map((u) => u.goneMs)).toEqual([null, null, null, 700]);
     expect(units.map((u) => u.boss)).toEqual([false, false, false, false]);
   });
 
