@@ -23,9 +23,9 @@ vi.mock("@/components/pull/queries", () => ({
 }));
 const slice = vi.hoisted(() => vi.fn(() => <div data-testid="slice" />));
 vi.mock("@/components/timeline/slice", () => ({ TimelineSlice: slice }));
-const served = vi.hoisted(() => ({ burns: undefined as unknown, tanks: undefined as unknown }));
+const served = vi.hoisted(() => ({ burns: undefined as unknown, other: undefined as unknown, tanks: undefined as unknown }));
 vi.mock("./queries", () => ({
-  usePullBurnWindows: (_code: string, fight: number) => ({ data: fight === 1 ? served.burns : undefined, isPending: false, error: null }),
+  usePullBurnWindows: (_code: string, fight: number) => ({ data: fight === 1 ? served.burns : served.other, isPending: false, error: null }),
   usePullTanks: () => ({ data: served.tanks, error: null }),
   usePullDamageTaken: () => ({ data: undefined }),
 }));
@@ -34,16 +34,17 @@ const value = {
   code: "A", fight: 1, full: false, names: buildNames(undefined, undefined), overview: { duration_ms: 400_000, deaths: [], outcome: "kill" },
   group: { pulls: [{ fight: 1, label: "P1", outcome: "kill", boss_pct: 0, cause: null }] },
 } as unknown as PullValue;
-const show = (page: React.ReactNode) =>
+const show = (page: React.ReactNode, over: Partial<PullValue> = {}) =>
   render(
     <TooltipProvider>
-      <PullProvider value={value}>{page}</PullProvider>
+      <PullProvider value={{ ...value, ...over }}>{page}</PullProvider>
     </TooltipProvider>,
   );
 
 afterEach(() => {
   cleanup();
   slice.mockClear();
+  served.other = undefined;
 });
 
 const cooldown = (player: string, over: Partial<BurnCooldown> = {}): BurnCooldown => ({
@@ -127,6 +128,36 @@ describe("Burn windows", () => {
     show(<BurnPage id={{ burnId: "venoms", n: 9 }} />);
     expect(screen.getByRole("status").textContent).toContain("Venoms #9 didn't open on this pull.");
     expect(screen.getByTestId("section-burn-windows")).toBeTruthy();
+  });
+
+  it("walks to the sets either side, and back to the list", () => {
+    served.burns = burns([burn(1), burn(2), burn(3)]);
+    show(<BurnPage id={{ burnId: "venoms", n: 2 }} />);
+    const links = within(screen.getByRole("navigation", { name: "Burn windows" })).getAllByRole("link");
+    expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["‹ All burn windows", "/r/A/p/1/throughput/burns"],
+      ["‹ Venoms #1", "/r/A/p/1/throughput/burns/venoms/1"],
+      ["Venoms #3 ›", "/r/A/p/1/throughput/burns/venoms/3"],
+    ]);
+  });
+
+  it("sets a set beside the same one on the kill, and leaves that out until the kill has it", () => {
+    served.burns = burns([burn(1)]);
+    const group = {
+      pulls: [
+        { fight: 1, label: "P1", outcome: "wipe", boss_pct: 50, cause: null },
+        { fight: 2, label: "P2", outcome: "kill", boss_pct: 0, cause: null },
+      ],
+    } as unknown as PullValue["group"];
+    show(<BurnPage id={{ burnId: "venoms", n: 1 }} />, { group });
+    expect(screen.queryByTestId("burn-elsewhere")).toBeNull();
+    cleanup();
+    served.other = burns([burn(1, { answer: say("Venoms #1 lived 20 seconds."), detail: [say("Cy used Surge.")] })]);
+    show(<BurnPage id={{ burnId: "venoms", n: 1 }} />, { group });
+    const card = screen.getByTestId("burn-elsewhere");
+    expect(within(card).getByRole("heading", { name: "Venoms #1 on the kill" })).toBeTruthy();
+    expect(card.textContent).toContain("Venoms #1 lived 20 seconds. Cy used Surge.");
+    expect(within(card).getByRole("link", { name: "Open it on P2" }).getAttribute("href")).toBe("/r/A/p/2/throughput/burns/venoms/1");
   });
 
   it("groups a window's casts by player, the most first", () => {

@@ -7,7 +7,6 @@
 
 "use client";
 
-import Link from "next/link";
 import { useMemo } from "react";
 
 import { PlayerLink } from "@/components/pull/player-link";
@@ -15,23 +14,21 @@ import { usePull } from "@/components/pull/pull-context";
 import { RefChip } from "@/components/pull/ref-chip";
 import { SectionCard, TableBox, Th } from "@/components/pull/section-card";
 import { SubjectPage } from "@/components/pull/subject";
-import { TabLink } from "@/components/pull/tab-link";
-import { withSearch } from "@/components/pull/tab-navigation";
 import { spellIdOf } from "@/components/pull/names";
 import { AbilityName } from "@/components/shared/ability-name";
 import { STAKES_TEXT } from "@/components/shared/availability";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { TimeLink } from "@/components/shared/time-link";
-import { sentenceText, Words } from "@/components/summary/words";
+import { Words } from "@/components/summary/words";
 import { TimelineSlice } from "@/components/timeline/slice";
-import { useFocusCarried } from "@/lib/focus";
 import { plural } from "@/lib/format";
-import { burnSubject, pullTabPath, type BurnPageId } from "@/lib/pull-route";
+import { burnSubject, type BurnPageId } from "@/lib/pull-route";
 
 import { Answer } from "./answer";
 import { BurnWindowsPage, CooldownName, LifetimeBars } from "./burn-windows";
 import { Fold } from "./fold";
-import { byPlayer, measuredSet, noLength, sameSet, sameWindowPull } from "./logic";
+import { byPlayer, measuredSet, noLength, sameSet } from "./logic";
+import { ElsewhereCard, OccurrenceNav, useOtherPull } from "./occurrence";
 import { usePullBurnWindows, type BurnAnswer, type BurnCooldown, type BurnWindowsData } from "./queries";
 
 const BURN_ROWS = ["burn-windows", "raid-buffs", "offensives"] as const;
@@ -39,8 +36,6 @@ const BURN_ROWS = ["burn-windows", "raid-buffs", "offensives"] as const;
 const AROUND_MS = 20_000;
 /** Players listed before the rest are folded. */
 const PLAYERS = 7;
-
-const NAV = "rounded-sm border border-line px-3 py-1.5 text-[13px] text-ink no-underline hover:bg-s2";
 
 // ---------------------------------------------------------------------------
 // The cooldowns
@@ -134,27 +129,19 @@ function DamageByTarget({ stored }: { stored: BurnWindowsData["damage_by_target"
 }
 
 function Elsewhere({ w, own }: { w: BurnAnswer; own: readonly BurnAnswer[] }) {
-  const { code, fight, group } = usePull();
-  const carried = useFocusCarried();
-  const pull = useMemo(() => sameWindowPull(group?.pulls ?? [], fight), [group, fight]);
+  const { code } = usePull();
+  const pull = useOtherPull();
   const other = usePullBurnWindows(code, pull?.fight ?? 0, pull !== null).data;
   const same = other && sameSet(own, other.windows, w);
   if (!pull || !same) return null;
-  const on = pull.outcome === "kill" ? "the kill" : "the night's best wipe";
   return (
-    <SectionCard title={`${w.name} #${w.occurrence} on ${on}`} note={pull.label} testId="burn-elsewhere">
-      <div className="flex flex-col items-start gap-2 border-t border-line pt-2 text-sm">
-        {/* In plain words: its names and times belong to the other pull. */}
-        <p className="m-0">{[same.answer, ...same.detail].map(sentenceText).join(" ")}</p>
-        <Link
-          href={withSearch(pullTabPath(code, pull.fight, "throughput", burnSubject(w.burn_id, w.occurrence)), carried)}
-          prefetch={false}
-          className="text-info underline-offset-2 hover:underline"
-        >
-          Open it on {pull.label}
-        </Link>
-      </div>
-    </SectionCard>
+    <ElsewhereCard
+      name={`${w.name} #${w.occurrence}`}
+      pull={pull}
+      same={same}
+      subject={burnSubject(w.burn_id, w.occurrence)}
+      testId="burn-elsewhere"
+    />
   );
 }
 
@@ -169,24 +156,17 @@ function Found({ data, w }: { data: BurnWindowsData; w: BurnAnswer }) {
     [w, overview.duration_ms],
   );
   const at = data.windows.indexOf(w);
-  const [before, after] = [data.windows[at - 1], data.windows[at + 1]];
-  const to = (x: BurnAnswer, text: string) => (
-    <TabLink code={code} fight={fight} tab="throughput" subject={burnSubject(x.burn_id, x.occurrence)} className={NAV}>
-      {text}
-    </TabLink>
-  );
   const others = data.windows.filter((x) => x.burn_id === w.burn_id);
   return (
     <>
-      <nav aria-label="Burn windows" className="flex flex-wrap items-center justify-between gap-2">
-        <TabLink code={code} fight={fight} tab="throughput" subject="burns" className="text-sm">
-          ‹ All burn windows
-        </TabLink>
-        <span className="flex gap-2">
-          {before ? to(before, `‹ ${before.name} #${before.occurrence}`) : null}
-          {after ? to(after, `${after.name} #${after.occurrence} ›`) : null}
-        </span>
-      </nav>
+      <OccurrenceNav
+        label="Burn windows"
+        allText="‹ All burn windows"
+        allSubject="burns"
+        previous={data.windows[at - 1]}
+        next={data.windows[at + 1]}
+        subjectOf={(x) => burnSubject(x.burn_id, x.occurrence)}
+      />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-2">
           <p className="m-0 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">

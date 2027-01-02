@@ -9,7 +9,6 @@
 
 "use client";
 
-import Link from "next/link";
 import { useMemo, type ReactNode } from "react";
 
 import { useFocusName } from "@/components/pull/focus-player";
@@ -18,20 +17,18 @@ import { usePull } from "@/components/pull/pull-context";
 import { RefChip } from "@/components/pull/ref-chip";
 import { SectionCard } from "@/components/pull/section-card";
 import { SubjectPage } from "@/components/pull/subject";
-import { TabLink } from "@/components/pull/tab-link";
-import { withSearch } from "@/components/pull/tab-navigation";
 import { AbilityName } from "@/components/shared/ability-name";
 import { SkeletonBlock } from "@/components/shared/skeletons";
-import { sentenceText, Words } from "@/components/summary/words";
+import { Words } from "@/components/summary/words";
 import { TimelineSlice } from "@/components/timeline/slice";
-import { useFocusCarried } from "@/lib/focus";
 import { formatSeconds } from "@/lib/format";
-import { pullTabPath, windowSubject, type WindowPageId } from "@/lib/pull-route";
+import { windowSubject, type WindowPageId } from "@/lib/pull-route";
 
 import { Answer } from "./answer";
 import { DAMAGE_ROWS, DamageTakenPage, LinesKey } from "./damage-taken";
 import { Fold } from "./fold";
-import { laneNotes, lowest, peaksOf, sameWindowPull } from "./logic";
+import { laneNotes, lowest, peaksOf } from "./logic";
+import { ElsewhereCard, OccurrenceNav, useOtherPull } from "./occurrence";
 import { usePullDamageTaken, useWindowLows, type DamageTakenData, type DamageWindow, type WindowCooldown } from "./queries";
 import { StateBadge } from "./window-rows";
 
@@ -39,8 +36,6 @@ import { StateBadge } from "./window-rows";
 const AROUND_MS = 45_000;
 /** Questions listed before the rest are folded. */
 const ASKED = 4;
-
-const NAV = "rounded-sm border border-line px-3 py-1.5 text-[13px] text-ink no-underline hover:bg-s2";
 
 // ---------------------------------------------------------------------------
 // The raid cooldowns around it
@@ -187,29 +182,21 @@ function LowestCard({ w }: { w: DamageWindow }) {
   );
 }
 
-function ElsewhereCard({ w }: { w: DamageWindow }) {
-  const { code, fight, group } = usePull();
-  const carried = useFocusCarried();
-  const pull = useMemo(() => sameWindowPull(group?.pulls ?? [], fight), [group, fight]);
+function Elsewhere({ w }: { w: DamageWindow }) {
+  const { code } = usePull();
+  const pull = useOtherPull();
   const other = usePullDamageTaken(code, pull?.fight ?? 0, pull !== null).data;
   const same = other?.windows.find((x) => x.window_id === w.window_id && x.occurrence === w.occurrence);
   if (!pull || !same) return null;
-  const on = pull.outcome === "kill" ? "the kill" : "the night's best wipe";
   return (
-    <SectionCard title={`${w.name} #${w.occurrence} on ${on}`} note={pull.label} testId="window-elsewhere">
-      <div className="flex flex-col items-start gap-2 border-t border-line pt-2 text-sm">
-        <StateBadge state={same.state} />
-        {/* In plain words: its names and times belong to the other pull. */}
-        <p className="m-0">{[same.answer, ...same.detail].map(sentenceText).join(" ")}</p>
-        <Link
-          href={withSearch(pullTabPath(code, pull.fight, "throughput", windowSubject(w.window_id, w.occurrence)), carried)}
-          prefetch={false}
-          className="text-info underline-offset-2 hover:underline"
-        >
-          Open it on {pull.label}
-        </Link>
-      </div>
-    </SectionCard>
+    <ElsewhereCard
+      name={`${w.name} #${w.occurrence}`}
+      pull={pull}
+      same={same}
+      subject={windowSubject(w.window_id, w.occurrence)}
+      testId="window-elsewhere"
+      badge={<StateBadge state={same.state} />}
+    />
   );
 }
 
@@ -227,23 +214,15 @@ function Found({ data, w }: { data: DamageTakenData; w: DamageWindow }) {
     [w, overview.duration_ms],
   );
   const at = data.windows.indexOf(w);
-  const [before, after] = [data.windows[at - 1], data.windows[at + 1]];
-  const to = (x: DamageWindow, text: string) => (
-    <TabLink code={code} fight={fight} tab="throughput" subject={windowSubject(x.window_id, x.occurrence)} className={NAV}>
-      {text}
-    </TabLink>
-  );
   return (
     <>
-      <nav aria-label="Damage windows" className="flex flex-wrap items-center justify-between gap-2">
-        <TabLink code={code} fight={fight} tab="throughput" className="text-sm">
-          ‹ All damage taken
-        </TabLink>
-        <span className="flex gap-2">
-          {before ? to(before, `‹ ${before.name} #${before.occurrence}`) : null}
-          {after ? to(after, `${after.name} #${after.occurrence} ›`) : null}
-        </span>
-      </nav>
+      <OccurrenceNav
+        label="Damage windows"
+        allText="‹ All damage taken"
+        previous={data.windows[at - 1]}
+        next={data.windows[at + 1]}
+        subjectOf={(x) => windowSubject(x.window_id, x.occurrence)}
+      />
       <Answer answer={w.answer} detail={w.detail} />
       <SectionCard title={`${w.name} #${w.occurrence}`} note={<StateBadge state={w.state} />} testId="section-damage-taken">
         <LinesKey />
@@ -252,7 +231,7 @@ function Found({ data, w }: { data: DamageTakenData; w: DamageWindow }) {
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <CooldownsCard w={w} />
         <LowestCard w={w} />
-        <ElsewhereCard w={w} />
+        <Elsewhere w={w} />
       </div>
     </>
   );
