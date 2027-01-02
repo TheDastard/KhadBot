@@ -60,6 +60,9 @@ export const CHANNELS = [
 
 export type ChannelId = (typeof CHANNELS)[number]["id"];
 
+/** One-line notes per channel for this pull ("19 casts", "11 players"); a channel without one shows its fallback. */
+export type ChannelNotes = Partial<Record<ChannelId, string>>;
+
 export const CHANNEL_BY_ID: Record<ChannelId, ChannelDef> = Object.fromEntries(CHANNELS.map((c) => [c.id, c])) as Record<
   ChannelId,
   ChannelDef

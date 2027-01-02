@@ -33,12 +33,10 @@ import {
   isLocked,
   type ChannelActions,
   type ChannelId,
+  type ChannelNotes,
   type ChannelSettings,
   type PresetId,
 } from "./channels";
-
-/** One-line notes per channel for this pull ("19 casts", "11 players"); a channel without one shows its fallback. */
-export type ChannelNotes = Partial<Record<ChannelId, string>>;
 
 /** The note a row shows: a locked channel always says why it is locked. */
 export function channelNote(id: ChannelId, notes?: ChannelNotes): string {

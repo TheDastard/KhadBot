@@ -14,8 +14,7 @@
 
 import { plural, sum } from "@/lib/format";
 
-import { CHANNEL_BY_ID, type ChannelId, type ChannelKind } from "./channels";
-import type { ChannelNotes } from "./channels-menu";
+import { CHANNEL_BY_ID, type ChannelId, type ChannelKind, type ChannelNotes } from "./channels";
 import { isHealerCast } from "./healer-lanes";
 import { type CastChannel, type TimelineModel } from "./markers";
 import { H_MECH_STRIP, type MechanicsLayout } from "./mechanics-channel";
