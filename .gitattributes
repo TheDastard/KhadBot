@@ -1,0 +1,2 @@
+# Vitest writes snapshots with LF on every platform; without this, Git on Windows shows one as changed after each run.
+*.snap text eol=lf
