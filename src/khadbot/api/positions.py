@@ -6,7 +6,7 @@ debuffs as columnar series in world yards. It reads the event store's position t
 encounter file and its fetch manifest, and never calls WCL.
 
 - Positions go through ``analysis.positions.to_world`` and are rounded to one decimal; WCL's map units stop here. A
-  sample on map 0 (WCL's "no map") is dropped.
+  sample that places nothing (map 0, or the world's origin) is dropped (``analysis.positions.placed_samples``).
 - Every track is thinned to one sample per ``TRACK_THIN_MS`` (the first sample at least that long after the last one
   kept, and always the first on a new map). Players are sampled several times a second, and an NPC on every hit it
   takes (the damage taken by NPCs), often many times in one ``TRACK_THIN_MS``.
@@ -51,7 +51,7 @@ from khadbot.api.schemas import (
 from khadbot.api.views import ApiContext, ApiError
 from khadbot.encounter.analysis.debuff_ends import debuff_ends, ends_recorded
 from khadbot.encounter.analysis.debuffs import debuff_spans
-from khadbot.encounter.analysis.positions import to_world
+from khadbot.encounter.analysis.positions import placed_samples, to_world
 from khadbot.encounter.analysis.units import first_instance, number_npcs, numbered_npcs
 from khadbot.encounter.config_files import (
     EncounterFile,
@@ -65,7 +65,7 @@ from khadbot.encounter.models import Actor, PlayerBuild, Pull
 from khadbot.encounter.spec_roles import SpecRoles
 from khadbot.encounter.store import EventStore
 
-RESPONSE_VERSION = 3  # part of the ETag: raise it when the response gains or changes a field
+RESPONSE_VERSION = 4  # part of the ETag: raise it when the response gains or changes a field, or drops samples
 TRACK_THIN_MS = 200  # a unit's samples are kept this far apart at least
 HEALTH_BUCKET_MS = 1000  # at most one health point per unit per bucket
 
@@ -99,7 +99,7 @@ def _world_yards(x: int, y: int) -> tuple[float, float]:
 
 def _tracks(positions: pl.DataFrame, kinds: dict[int, str]) -> tuple[list[PositionTrack], list[int]]:
     """Each known unit's track, thinned, units in (actor, instance) order; and the floors they stand on."""
-    live = positions.filter(pl.col("map_id").fill_null(0) > 0).sort(["actor_id", "instance", "t_ms"], nulls_last=False)
+    live = placed_samples(positions).sort(["actor_id", "instance", "t_ms"], nulls_last=False)
     tracks: list[PositionTrack] = []
     floors: set[int] = set()
     for group in live.partition_by(["actor_id", "instance"], maintain_order=True):

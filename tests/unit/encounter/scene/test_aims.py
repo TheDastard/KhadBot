@@ -55,9 +55,9 @@ def facings(*samples: tuple[int, int, int, int | None]) -> pl.DataFrame:
 def stand(
     actor: int, x_yd: float, y_yd: float, *times: int, instance: int | None = None, uimap: int = 7
 ) -> list[tuple]:
-    """Samples on WCL's axes: its x is east and its y north."""
+    """Samples on WCL's axes, its x east and its y north, from a spot 100 yd off the world's origin each way."""
     times = times or tuple(range(0, PULL_MS + 1, 500))
-    return [(t, actor, instance, round(x_yd * 100), round(y_yd * 100), uimap) for t in times]
+    return [(t, actor, instance, 10_000 + round(x_yd * 100), 10_000 + round(y_yd * 100), uimap) for t in times]
 
 
 # Alice east of the boss, Bob south of it.
@@ -338,7 +338,7 @@ def test_without_both_places_there_is_no_direction(positions):
 
 
 def test_a_place_is_read_between_two_samples():
-    walking = [*stand(BOSS, 0, 0), (12_500, ALICE, None, 1000, 0, 7), (13_500, ALICE, None, 0, -1000, 7)]
+    walking = [*stand(BOSS, 0, 0), *stand(ALICE, 10, 0, 12_500), *stand(ALICE, 0, -10, 13_500)]
     [aim] = aims("melee_target", swing(9_000, ALICE), *CAST, positions=walking)
     assert aim.settled_heading == round(5 * math.pi / 4, 3)  # halfway: south-east
 

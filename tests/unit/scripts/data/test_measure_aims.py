@@ -32,7 +32,7 @@ def test_a_frontal_from_the_command_line():
 
 
 def stand(actor: int, x_yd: float, y_yd: float, times: range) -> list[tuple]:
-    return [(t, actor, None, round(x_yd * 100), round(y_yd * 100), 7) for t in times]
+    return [(t, actor, None, 10_000 + round(x_yd * 100), 10_000 + round(y_yd * 100), 7) for t in times]
 
 
 def measured(hits: list[int], *rows: dict) -> script.Tally:

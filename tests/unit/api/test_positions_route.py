@@ -64,25 +64,32 @@ def test_thinning_keeps_the_first_sample_each_interval_and_every_map_change():
 
 
 def test_tracks_drop_map_zero_and_thin_players_and_npcs_alike():
-    rows = [(t, 1, None, 100 * t, 200 * t, 7) for t in range(0, 1000, 50)]  # a player every 50 ms
+    rows = [(t, 1, None, 100 * t, 200 * t + 100, 7) for t in range(0, 1000, 50)]  # a player every 50 ms
     rows += [(500, 1, None, 5, 5, 0)]  # map 0
     # An NPC hit in bursts, as the damage it takes places it: three hits in 15 ms, another at 210 ms, a lone sample
     # 5 s later.
-    rows += [(5, 2, 3, 0, 0, 7), (10, 2, 3, 0, 0, 7), (20, 2, 3, 0, 0, 7), (210, 2, 3, 0, 0, 7), (5_210, 2, 3, 0, 0, 7)]
+    rows += [(5, 2, 3, 5, 5, 7), (10, 2, 3, 5, 5, 7), (20, 2, 3, 5, 5, 7), (210, 2, 3, 5, 5, 7), (5_210, 2, 3, 5, 5, 7)]
     rows += [(10, 9, None, 1, 1, 7)]  # an actor the report doesn't list
     tracks, floors = _tracks(positions_frame(rows), {1: "player", 2: "npc"})
     player, npc = tracks
     assert player.t_ms == [0, 200, 400, 600, 800]
-    assert (player.x[1], player.y[1]) == (400.0, -200.0)  # at 200 ms: x = 20000, y = 40000 WCL units
-    assert (player.x[0], str(player.y[0])) == (0.0, "0.0")  # never a negative zero
+    assert (player.x[1], player.y[1]) == (401.0, -200.0)  # at 200 ms: x = 20000, y = 40100 WCL units
+    assert (player.x[0], str(player.y[0])) == (1.0, "0.0")  # never a negative zero
     assert (npc.actor_id, npc.instance, npc.t_ms) == (2, 3, [5, 210, 5_210])
     assert floors == [7]
 
 
+def test_a_sample_at_the_worlds_origin_places_nothing():
+    # WCL logged two hits on an add at exactly (0, 0), 1,100 yd from its room, and the replay zoomed out to fit them.
+    room = [(1_000, 2, 1, 2_096, 113_734, 7), (3_000, 2, 1, 0, 113_734, 7), (4_000, 2, 1, 2_096, 0, 7)]
+    tracks, _ = _tracks(positions_frame([*room, (2_000, 2, 1, 0, 0, 7)]), {2: "npc"})
+    assert [t.t_ms for t in tracks] == [[1_000, 3_000, 4_000]]  # one axis at 0 is a place like any other
+
+
 def test_an_npc_numbered_on_only_some_rows_is_one_unit():
     # Its casts carry no instance and the hits it takes do; a second NPC is never numbered, and a player never is.
-    rows = [(1_000, 2, None, 0, 0, 7), (2_000, 2, 1, 0, 0, 7), (3_000, 2, None, 0, 0, 7), (1_500, 2, 2, 0, 0, 7)]
-    rows += [(1_000, 3, None, 0, 0, 7), (1_000, 1, None, 0, 0, 7)]
+    rows = [(1_000, 2, None, 5, 5, 7), (2_000, 2, 1, 5, 5, 7), (3_000, 2, None, 5, 5, 7), (1_500, 2, 2, 5, 5, 7)]
+    rows += [(1_000, 3, None, 5, 5, 7), (1_000, 1, None, 5, 5, 7)]
     positions = positions_frame(rows)
     kinds = {1: "player", 2: "npc", 3: "npc"}
     numbered = numbered_npcs(positions, {2, 3})

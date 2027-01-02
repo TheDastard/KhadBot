@@ -14,6 +14,7 @@ from typing import Any, Literal, TypeVar
 import polars as pl
 from pydantic import BaseModel, ConfigDict, Field
 
+from khadbot.encounter.analysis.positions import placed_samples
 from khadbot.encounter.analysis.units import number_npcs, numbered_npcs
 from khadbot.encounter.annotate.phases import boss_ids_of, detect_phases
 from khadbot.encounter.config_files import (
@@ -114,7 +115,7 @@ class SceneSource:
     mechanic_of: Mapping[int, str]  # ability ID to the mechanic that lists it; empty without an encounter file
     truncated: frozenset[str]  # keys of the fetch specs whose rows were cut short
     placed: frozenset[tuple[int, int | None]]  # the NPC units the positions route has a track of
-    positions: pl.DataFrame  # ``store.POSITION_SCHEMA``, rows on a map only, instances keyed as the positions route's
+    positions: pl.DataFrame  # ``store.POSITION_SCHEMA``, ``placed_samples`` only, instances as the positions route's
     cooldowns: tuple[CooldownRegistry, ...]  # the cooldown files the pull's records are built with
     replay_utility: ReplayUtility
     reach: SpellReaches  # how far the replay's spells reach, and what changes that
@@ -157,7 +158,7 @@ class SceneSource:
         """
         npcs = {a.actor_id for a in actors if _is_npc(a)}
         numbered = number_npcs(positions, numbered_npcs(positions, npcs), "actor_id", "instance")
-        on_map = numbered.filter(pl.col("map_id").fill_null(0) > 0)
+        on_map = placed_samples(numbered)
         live = on_map.filter(pl.col("actor_id").is_in(list(npcs)))
         kick_rules = {
             ability: frozenset(m.failure.phases) if m.failure.phases is not None else None

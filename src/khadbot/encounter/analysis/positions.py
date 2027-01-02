@@ -43,6 +43,19 @@ class Sample:
 
 
 # ---------------------------------------------------------------------------
+# What the replay places
+# ---------------------------------------------------------------------------
+
+
+def placed_samples(positions: pl.DataFrame) -> pl.DataFrame:
+    """
+    The samples that say where a unit was. WCL also logs samples that don't: on map 0 (no map), and at exactly
+    ``(0, 0)`` on a real map, the world's origin, far from the room the unit is in.
+    """
+    return positions.filter((pl.col("map_id").fill_null(0) > 0) & ((pl.col("x") != 0) | (pl.col("y") != 0)))
+
+
+# ---------------------------------------------------------------------------
 # Lookups
 # ---------------------------------------------------------------------------
 

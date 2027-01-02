@@ -496,7 +496,7 @@ def test_each_aim_comes_from_the_encounter_file_alone(tmp_path):
     swing = next(r for r in ordered if r["data_type"] == "Threat")
     swing["source_instance"] = 1 + CONE_MELEE - CONE_FACED
     events = pl.DataFrame([{**blank, "seq": i, **r, **raid} for i, r in enumerate(ordered)], schema=EVENT_SCHEMA)
-    places = [(3_000, npcs[0], n, 0, 0, 7) for n in range(1, 6)] + [(3_000, player, None, 1_000, 0, 7)]
+    places = [(3_000, npcs[0], n, 0, 100, 7) for n in range(1, 6)] + [(3_000, player, None, 1_000, 100, 7)]
     positions = pl.DataFrame(places, schema=POSITION_SCHEMA, orient="row")
     faced = pl.DataFrame([(3_000, npcs[0], 1, -314)], schema=FACING_SCHEMA, orient="row")
     assert ds.enc_root is not None

@@ -132,7 +132,7 @@ def test_pairs_of_one_moment_are_told_apart_by_their_counts():
 
 def test_and_else_by_who_stood_together_or_not_at_all():
     rows = [r for p in (1, 2, 3, 4) for r in held(p, None, end=15_000)]
-    at = [(15_000, 1, 0.0), (15_000, 2, 30.0), (15_000, 3, 1.0), (15_000, 4, 31.0)]
+    at = [(15_000, 1, 10.0), (15_000, 2, 40.0), (15_000, 3, 11.0), (15_000, 4, 41.0)]
     assert [m.players for m in one_set(*YARDSTICK, *rows, at=at).merges] == [[1, 3], [2, 4]]
     assert met(one_set(*YARDSTICK, *rows)) == [(True, 5, [1, 2, 3, 4], [None] * 4)]
 

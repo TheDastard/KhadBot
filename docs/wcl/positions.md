@@ -195,7 +195,9 @@ are teleports and knockbacks, which no interpolation follows.
 
 `mapID` is a `UiMap` ID. Each floor's `UiMapAssignment` rows give its world bounds (`Region_0`, `Region_1` = min X, min
 Y; `Region_3`, `Region_4` = max X, max Y) and its `MapID`. Several floors hold more than one boss, so a view of one boss
-crops to that boss's own samples, not the floor. A few samples carry `mapID` 0.
+crops to that boss's own samples, not the floor. A few samples carry `mapID` 0, and a few hits on an NPC carry
+`x` and `y` of exactly 0 on a real `mapID` (2 on one add in `c2Rd93HJg6Tv1kYw:8`): neither says where the unit was, so
+the replay drops both (`placed_samples`).
 
 ## Facing
 

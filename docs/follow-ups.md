@@ -118,6 +118,9 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   directory were stored before `NORMALIZE_VERSION` 2 and normalize to another `events_hash` now; in the 40 compared, only
   `source_instance` on Deaths rows differs. Their next process job rebuilds their records and makes any cached review
   stale. Decide whether to let that happen, or to keep a review across a change its findings don't depend on.
+- **Review rules read WCL's (0, 0) samples.** The replay drops samples that place nothing (`placed_samples`), but failure
+  rules, evidence and the story read the position table unfiltered, so a distance to an NPC could be measured from the
+  world's origin. Filtering there can change stored records and findings, so check their versions and hashes.
 - **Positions on encounters that change maps.** No recorded pull has several maps. When one is recorded, check
   `mapID` changes at the move; anything over time must split samples at a map change, and blame assumes an NPC
   stays where it was last sampled.

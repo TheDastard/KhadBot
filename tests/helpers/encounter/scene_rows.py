@@ -141,7 +141,7 @@ def scene_source(
     events = pl.DataFrame(
         [{**blank, "seq": i, **r} for i, r in enumerate(sorted(rows, key=lambda r: r["t_ms"]))], schema=EVENT_SCHEMA
     )
-    placed = [(0, BOSS, None, 0, 0, 7), (0, ADD, 1, 0, 0, 7)] if positions is None else positions
+    placed = [(0, BOSS, None, 100, 100, 7), (0, ADD, 1, 100, 100, 7)] if positions is None else positions
     table = pl.DataFrame([dict(zip(POSITION_SCHEMA, p, strict=True)) for p in placed], schema=POSITION_SCHEMA)
     return SceneSource.of(
         pull, events, table, ACTORS, ABILITIES, enc, truncated or [], replay=replay, fetched=fetched or [], **tables
