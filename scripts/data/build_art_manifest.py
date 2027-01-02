@@ -2,7 +2,7 @@
 scripts/data/build_art_manifest.py
 
 Write the art manifest, ``config/registries/art_files.yaml``: the game client file ID (FileDataID) of every image
-KhadBot draws, read from wago.tools' published client tables (``docs/game-art.md``, "The art manifest"). The file is
+KhadBot draws, read from the installed game's data tables (``docs/game-art.md``, "The art manifest"). The file is
 loaded by ``khadbot.api.art_files``.
 
 The IDs looked up are a fixed set, so no visitor can drive a lookup:
@@ -14,25 +14,27 @@ The IDs looked up are a fixed set, so no visitor can drive a lookup:
   every encounter file mechanic's icon ability (``icon_id``), from ``SpellMisc.SpellIconFileDataID`` (the row with ``DifficultyID`` 0, else the lowest ``DifficultyID``).
 
 Each ID is looked up in the live build (``wow``) first and, when live has no file for it, in the PTR (``wowxptr``). An
-ID neither has stays in the manifest as null. The tables are downloaded once per build into
-``KHADBOT_DATA_DIR/wago/<build>/`` and reused; the PTR's only when live leaves an ID without a file.
+ID neither has stays in the manifest as null. The tables are read once per build into
+``KHADBOT_DATA_DIR/client/<build>/`` and reused (``client_data.py``); the PTR's only when live leaves an ID without a
+file, and a PTR that is then needed but not installed stops the script.
 
-    uv run python scripts/data/build_art_manifest.py [--live-build 12.1.7.71401] [--ptr-build 12.2.0.71371]
+    uv run python scripts/data/build_art_manifest.py [--live-build 12.1.7.71586] [--ptr-build 12.2.0.71601]
 
-Without a build flag it takes each product's newest build. It prints the counts and every ID left without a file.
+Without a build flag it takes each product's installed build; a flag takes an installed build, or one whose tables are
+all cached. It prints the counts and every ID left without a file.
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling module: wago.py
-from wago import Row, builds, client, download, rows  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling module: client_data.py
+from client_data import ClientDataError, Row, export_tables, rows  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO / "config" / "registries" / "art_files.yaml"
@@ -42,6 +44,8 @@ SECTIONS = ("portraits", "achievements", "spells")
 TABLES = {"portraits": "JournalEncounterCreature", "achievements": "Achievement", "spells": "SpellMisc"}
 
 Manifest = dict[str, dict[int, int | None]]
+# One build's tables: called once with the names needed, it gives each one's rows by name.
+Source = Callable[[Sequence[str]], Callable[[str], Iterable[Row]]]
 
 
 # ---------------------------------------------------------------------------
@@ -124,24 +128,27 @@ LOOKUPS: dict[str, Callable[[Iterable[Row], set[int]], dict[int, int]]] = {
 # ---------------------------------------------------------------------------
 
 
-def resolve(ids: Mapping[str, set[int]], sources: Iterable[Callable[[str], Iterable[Row]]]) -> Manifest:
+def resolve(ids: Mapping[str, set[int]], sources: Iterable[Source]) -> Manifest:
     """
     Look every ID up in each source in turn, asking a later source only for what the earlier ones lacked.
 
     Args:
         ids: The wanted IDs by section.
-        sources: One per build, in order of preference; each gives a table's rows by table name. A source is called
-            only for the tables still needed.
+        sources: One per build, in order of preference. A source is called only when IDs are still without a file,
+            once, with all the tables they need.
 
     Returns:
         Every wanted ID by section, sorted, mapped to its file ID or ``None``.
     """
     found: dict[str, dict[int, int]] = {s: {} for s in SECTIONS}
     for source in sources:
-        for section in SECTIONS:
-            missing = set(ids.get(section, ())) - found[section].keys()
-            if missing:
-                found[section].update(LOOKUPS[section](source(TABLES[section]), missing))
+        lacking = {s: set(ids.get(s, ())) - found[s].keys() for s in SECTIONS}
+        lacking = {s: wanted_ids for s, wanted_ids in lacking.items() if wanted_ids}
+        if not lacking:
+            break
+        table = source([TABLES[s] for s in lacking])
+        for section, wanted_ids in lacking.items():
+            found[section].update(LOOKUPS[section](table(TABLES[section]), wanted_ids))
     return {s: {i: found[s].get(i) for i in sorted(ids.get(s, ()))} for s in SECTIONS}
 
 
@@ -161,13 +168,19 @@ _SECTION_COMMENTS = {
 }
 
 
-def render(manifest: Manifest, live_build: str, ptr_build: str) -> str:
-    """The manifest as YAML text, one ID per line, sorted, so a rerun on the same builds gives no diff."""
+def render(manifest: Manifest, live_build: str, ptr_build: str | None) -> str:
+    """
+    The manifest as YAML text, one ID per line, sorted, so a rerun on the same builds gives no diff.
+
+    ``ptr_build`` is ``None`` when live had a file for every ID and the PTR was not looked at.
+    """
     lines = [
         f"# Generated by scripts/data/build_art_manifest.py; do not edit. Regenerate: {REGENERATE}",
-        "# Game client file IDs (FileDataIDs) of the art KhadBot draws, from wago.tools' client tables",
+        "# Game client file IDs (FileDataIDs) of the art KhadBot draws, from game data",
         "# (docs/game-art.md). Loaded by khadbot.api.art_files.load_art_files.",
-        f"# Builds: wow {live_build}, then wowxptr {ptr_build} for IDs live has no file for.",
+        f"# Builds: wow {live_build}, then wowxptr {ptr_build} for IDs live has no file for."
+        if ptr_build
+        else f"# Builds: wow {live_build}, which has a file for every ID.",
         "# null: neither build has a file for the ID.",
     ]
     for section in SECTIONS:
@@ -188,28 +201,29 @@ def render(manifest: Manifest, live_build: str, ptr_build: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--live-build", help="wow build, e.g. 12.1.7.71401 (default: the newest)")
-    p.add_argument("--ptr-build", help="wowxptr build, e.g. 12.2.0.71371 (default: the newest)")
-    p.add_argument("--cache", type=Path, help="table cache folder (default: KHADBOT_DATA_DIR/wago)")
+    p.add_argument("--live-build", help="wow build, e.g. 12.1.7.71586 (default: the installed one)")
+    p.add_argument("--ptr-build", help="wowxptr build, e.g. 12.2.0.71601 (default: the installed one)")
     p.add_argument("--out", type=Path, default=DEFAULT_OUT, help="manifest to write (default: the shipped one)")
     args = p.parse_args(argv)
     load_dotenv()
-    from khadbot.config import EncounterConfig
 
-    cache = args.cache or Path(EncounterConfig().data_dir) / "wago"
+    looked: dict[str, str] = {}  # product -> the build its tables were read from
+
+    def source(product: str, build: str | None) -> Source:
+        def tables(names: Sequence[str]) -> Callable[[str], Iterable[Row]]:
+            exported = export_tables(names, product=product, build=build)
+            looked[product] = exported.build
+            return lambda name: rows(exported.raw, name)
+
+        return tables
+
     ids = wanted()
-    with client() as http:
-        live = args.live_build or builds(http, "wow")[0]
-        ptr = args.ptr_build or builds(http, "wowxptr")[0]
-
-        def source(build: str) -> Callable[[str], Iterable[Row]]:
-            def table(name: str) -> Iterable[Row]:
-                download(http, build, cache / build, [name])
-                return rows(cache / build, name)
-
-            return table
-
-        manifest = resolve(ids, [source(live), source(ptr)])
+    try:
+        manifest = resolve(ids, [source("wow", args.live_build), source("wowxptr", args.ptr_build)])
+    except ClientDataError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    live, ptr = looked["wow"], looked.get("wowxptr")
 
     args.out.write_text(render(manifest, live, ptr), encoding="utf-8", newline="\n")
 
@@ -220,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     for section, gone in missing(manifest).items():
         if gone:
             print(f"{section} with no file: {', '.join(map(str, gone))}")
-    print(f"wrote {args.out} (wow {live}, wowxptr {ptr})", file=sys.stderr)
+    print(f"wrote {args.out} (wow {live}{f', wowxptr {ptr}' if ptr else ''})", file=sys.stderr)
     return 0
 
 
