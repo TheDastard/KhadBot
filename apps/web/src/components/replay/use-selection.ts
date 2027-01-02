@@ -20,7 +20,7 @@ import { useFocusCluster, useFocusFailure, useFocusPlayhead, useFocusRef } from 
 import { currentPlayhead } from "@/lib/playhead";
 import { parseRef } from "@/lib/refs";
 
-import type { PullTimelineData } from "./marks";
+import type { PullTimelineData } from "./moments/marks";
 import { eventSelection, refIndexFor, resolveSelection, type EventRecord, type Selection } from "./selection";
 
 /** What a ref of this pull is on the replay: from the timeline, or for an event it doesn't hold, from its evidence. */

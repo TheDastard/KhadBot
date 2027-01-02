@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { makeView } from "../floor";
+import { makeView } from "../floor-geometry";
 
 import { drops, prepareDrops } from "./drops";
-import { arcs, render, source } from "./extras.testing";
+import { arcs, render, source } from "./testing/extras.testing";
 import { layerNotes } from "./index";
 import type { SceneData } from "./layer";
 

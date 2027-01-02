@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SceneData } from "./layer";
 import { placed } from "./placed";
-import { frameAt, radii, source } from "./utility-test-frame";
+import { frameAt, radii, source } from "./testing/utility-test-frame";
 
 type Spell = SceneData["placed"][number];
 type Spot = Spell["spots"][number];

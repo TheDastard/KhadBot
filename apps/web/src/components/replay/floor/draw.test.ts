@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { ADD_PORTRAIT_R, BOSS_PORTRAIT_R, buildFrame, DOT_R, drawScene, hitTest, initials, INITIALS_ZOOM, npcNameLabels, npcRadius, playerLabel, RING_R, type Palette, type Placed, type SceneOptions } from "./draw";
-import { makeView } from "./floor";
+import { makeView } from "../floor-geometry";
 import { describeNpcStates } from "./stage";
-import type { ActiveMark } from "./marks";
+import type { ActiveMark } from "../moments/marks";
 import type { NpcPortrait } from "./portraits";
-import { DEFAULT_LAYERS, parseLayers, serializeLayers } from "./settings";
-import type { Unit } from "./tracks";
+import { DEFAULT_LAYERS, parseLayers, serializeLayers } from "../settings";
+import type { Unit } from "../tracks";
 
 const unit = (key: string, kind: "player" | "npc", x: number, y: number, map = 1): Unit => ({
   key,

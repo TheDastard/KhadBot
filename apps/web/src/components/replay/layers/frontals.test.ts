@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { frontals } from "./frontals";
-import { paint, type Painted } from "./painted-floor";
+import { paint, type Painted } from "./testing/painted-floor";
 import { AFTER_FINISH_MS } from "./shared";
 
 /** From the boss due south, at player 1 (heading pi: the positions' -X). */

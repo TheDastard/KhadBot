@@ -1,4 +1,4 @@
-// apps/web/src/components/replay/key-list.tsx
+// apps/web/src/components/replay/moments/key-list.tsx
 //
 // The Key list: the pull's key moments (key-moments.ts) in time order, each with its time, what it is, a line in the
 // API's own words and its verdict as a word. A row selects its moment on the floor and opens no window. What didn't
@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 
 import type { FailureMoment, KeyMoment, KeyMoments } from "./key-moments";
 import { currentMoment, type PullTimelineData } from "./marks";
-import { LIST_HEIGHT } from "./side-panel";
+import { LIST_HEIGHT } from "../side-panel";
 
 // ---------------------------------------------------------------------------
 // Words

@@ -16,7 +16,7 @@ import { formatClock, formatClockTenths } from "@/lib/format";
 import { currentPlayhead, setLivePlayhead, subscribePlayhead } from "@/lib/playhead";
 import { cn } from "@/lib/utils";
 
-import type { Moment, MomentKind } from "./marks";
+import type { Moment, MomentKind } from "./moments/marks";
 
 export const SPEEDS = [0.5, 1, 2, 4] as const;
 export type Speed = (typeof SPEEDS)[number];

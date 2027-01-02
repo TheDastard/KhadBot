@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { followed, RECENT, recentRows, TARGET_MS, UNFINISHED_MS } from "./followed";
 import type { PlayerCastsData } from "./layer";
-import { drawAt, makeSource } from "./test-frame";
+import { drawAt, makeSource } from "./testing/test-frame";
 
 type Cast = PlayerCastsData["casts"][number];
 

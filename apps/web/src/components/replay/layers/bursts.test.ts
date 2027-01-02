@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { bursts } from "./bursts";
 import type { SceneData } from "./layer";
-import { frameAt, radii, source, walker } from "./utility-test-frame";
+import { frameAt, radii, source, walker } from "./testing/utility-test-frame";
 
 type Burst = SceneData["bursts"][number];
 

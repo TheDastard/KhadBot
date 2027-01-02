@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { arcs, npcRef, render, source, unit, UNITS } from "./extras.testing";
+import { arcs, npcRef, render, source, unit, UNITS } from "./testing/extras.testing";
 import { layerNotes } from "./index";
 import type { SceneData } from "./layer";
 import { shields } from "./shields";

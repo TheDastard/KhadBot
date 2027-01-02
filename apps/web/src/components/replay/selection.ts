@@ -20,7 +20,7 @@
 import type { Schema } from "@khadbot/api-client";
 
 import { failureGeometry, type FailureGeometry } from "./failure-geometry";
-import type { Place, PullTimelineData } from "./marks";
+import type { Place, PullTimelineData } from "./moments/marks";
 
 export type SelectionKind = "cluster" | "failure" | "cast" | "death" | "failed-hit" | "dispel" | "cooldown" | "window" | "burn" | "event";
 

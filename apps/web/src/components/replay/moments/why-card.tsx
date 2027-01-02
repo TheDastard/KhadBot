@@ -1,4 +1,4 @@
-// apps/web/src/components/replay/why-card.tsx
+// apps/web/src/components/replay/moments/why-card.tsx
 //
 // The Why card: why the chosen key moment mattered and what to do about it. Every sentence is the API's: the story's
 // step, a death's reason, what a mechanic did. What to do is the story's own change for a damage window, or the
@@ -32,7 +32,7 @@ import { KeyBadge, keyTitle, mixedVerdicts, whoFailed } from "./key-list";
 import type { FailureMoment, KeyMoment } from "./key-moments";
 import type { PullTimelineData } from "./marks";
 import { cardFacts, RecordLinks } from "./moment-card";
-import type { Selection } from "./selection";
+import type { Selection } from "../selection";
 
 type Change = StoryData["changes"][number];
 

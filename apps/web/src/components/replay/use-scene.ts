@@ -23,11 +23,11 @@ import { useBossArt } from "@/components/shared/boss-art";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/queries";
 
-import { floorSources, phaseIdAt, type ArenaList, type FloorSource } from "./floor";
+import { floorSources, phaseIdAt, type ArenaList, type FloorSource } from "./floor-geometry";
 import { refKey } from "./layers/frame";
 import { buildOverlay, FOLLOWED_NEEDED, layerNotes, SCENE_LAYERS, SCENE_NEEDED, type Overlay } from "./layers/index";
 import type { LayerNames, LayerSource, SceneData } from "./layers/layer";
-import { buildMarks, type Mark, type PullTimelineData } from "./marks";
+import { buildMarks, type Mark, type PullTimelineData } from "./moments/marks";
 import { useArenaList } from "./queries";
 import type { LayerId } from "./settings";
 import { buildUnits, unitKey, type PullPositionsData, type Unit } from "./tracks";
@@ -47,7 +47,7 @@ export interface Scene {
   players: Unit[];
   marks: Mark[];
   markTimes: number[];
-  /** What can be drawn under a floor at a moment, best first (floor.ts). */
+  /** What can be drawn under a floor at a moment, best first (floor-geometry.ts). */
   sourcesAt: (uimapId: number | null, ms: number) => FloorSource[];
   /** When the arena can change: the pull's start and each phase's. */
   phaseStarts: number[];

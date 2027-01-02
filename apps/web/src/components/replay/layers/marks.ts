@@ -3,8 +3,8 @@
 // The marks under the units (../marks.ts): enemy casts as a ring at the caster, the followed player's trail, and where
 // hits and deaths were.
 
-import type { SceneOptions } from "../draw";
-import { castRadius, type ActiveMark } from "../marks";
+import type { SceneOptions } from "../floor/draw";
+import { castRadius, type ActiveMark } from "../moments/marks";
 import { trailAt } from "../tracks";
 
 import { circle, classColour, label } from "./paint";

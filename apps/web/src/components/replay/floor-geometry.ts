@@ -1,4 +1,4 @@
-// apps/web/src/components/replay/floor.ts
+// apps/web/src/components/replay/floor-geometry.ts
 //
 // The floor under the replay and the one transform from world yards to the canvas:
 //
@@ -13,7 +13,7 @@
 //     by `artRect`. The one for the phase comes first, in an arena that changes shape; a boss without one gets a plain
 //     grid (`floorSources`).
 //
-// Pure functions, tested in floor.test.ts.
+// Pure functions, tested in floor-geometry.test.ts.
 
 import type { ApiGet, Schema } from "@khadbot/api-client";
 

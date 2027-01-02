@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { captionFor, type CaptionPart } from "./caption";
-import type { PullTimelineData } from "./marks";
+import type { PullTimelineData } from "./moments/marks";
 import { buildRefIndex, eventSelection, resolveSelection, type EventRecord } from "./selection";
 
 const place = { x: 0, y: 0, uimap_id: 1 };

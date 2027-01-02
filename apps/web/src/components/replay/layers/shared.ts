@@ -3,7 +3,7 @@
 // What more than one file on the floor means the same thing by: the units' marker sizes, the corner boxes' places and
 // the summary box, and the numbers two layers have to agree on.
 
-import type { Placed, SceneOptions } from "../draw";
+import type { Placed, SceneOptions } from "../floor/draw";
 import type { Box } from "../labels";
 
 import type { LayerFrame } from "./layer";

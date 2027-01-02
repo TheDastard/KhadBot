@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { describeDistance, describePlaced, placeSelection } from "./draw-selection";
-import { buildMoments, type PullTimelineData } from "./marks";
+import { describeDistance, describePlaced, placeSelection } from "./floor/draw-selection";
+import { buildMoments, type PullTimelineData } from "./moments/marks";
 import { buildRefIndex, eventSelection, momentOf, resolveSelection, spotsVisibleAt } from "./selection";
 
 const place = (x: number, y: number, uimap_id = 1) => ({ x, y, uimap_id, sample_age_ms: 0 });

@@ -27,11 +27,11 @@ import { formatClockTenths } from "@/lib/format";
 
 import type { CaptionPart } from "./caption";
 import { createLoopClock, useClockMs, useClockPlaying, type LoopClock } from "./clock";
-import type { PullTimelineData } from "./marks";
+import type { PullTimelineData } from "./moments/marks";
 import { isPositionsUnavailable, usePullPositions } from "./queries";
 import type { Selection } from "./selection";
 import { DEFAULT_LAYERS } from "./settings";
-import { ReplayStage, useReducedMotion } from "./stage";
+import { ReplayStage, useReducedMotion } from "./floor/stage";
 import type { PullPositionsData } from "./tracks";
 import { useScene } from "./use-scene";
 

@@ -2,7 +2,7 @@
 //
 // The pull page's replay: the pull animated from recorded data only, on the playhead the timeline shares (`?t`,
 // lib/playhead.ts). This component reads the positions route, the timeline and the findings, wires the pure modules
-// (tracks.ts, floor.ts, marks.ts) to the URL, and lays out the floor (stage.tsx) and its controls (controls.tsx) on
+// (tracks.ts, floor-geometry.ts, marks.ts) to the URL, and lays out the floor (stage.tsx) and its controls (controls.tsx) on
 // one side and the side panel (side-panel.tsx) on the other. The selected moment's card says why it mattered for a key
 // moment (key-moments.ts, why-card.tsx), else what its record says (moment-card.tsx). It is under the Moments list,
 // and in a column of its own where Stacked is very wide.
@@ -45,28 +45,28 @@ import { pullTimelineQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { ReplayControls, type Speed } from "./controls";
-import type { FloorSource } from "./floor";
-import { activeMarks, buildMoments, momentMatches, stepMoment, unplacedHits, type Mark, type Moment, type PullTimelineData } from "./marks";
-import { KeyList } from "./key-list";
-import { chosenKeyMoment, stepKeyMoment, type KeyMoment } from "./key-moments";
+import type { FloorSource } from "./floor-geometry";
+import { activeMarks, buildMoments, momentMatches, stepMoment, unplacedHits, type Mark, type Moment, type PullTimelineData } from "./moments/marks";
+import { KeyList } from "./moments/key-list";
+import { chosenKeyMoment, stepKeyMoment, type KeyMoment } from "./moments/key-moments";
 import { LensSwitch } from "./lens-switch";
 import { lensKeeps } from "./lenses";
 import { useReplayLens } from "./lens-setting";
 import { createLinkStore } from "./link";
-import { MomentCard } from "./moment-card";
+import { MomentCard } from "./moments/moment-card";
 import { isPositionsUnavailable, useNpcPortraitList, usePullPositions } from "./queries";
-import { portraitUrls } from "./portraits";
+import { portraitUrls } from "./floor/portraits";
 import { momentOf } from "./selection";
 import { useReplayLayers } from "./settings";
 import { RaidFrames } from "./raid-frames";
 import { ReplaySidePanel, type PanelFilter } from "./side-panel";
-import { ReplayStage } from "./stage";
+import { ReplayStage } from "./floor/stage";
 import { useReplayLayout } from "./layout";
 import { deathAt, playersAlive, type PullPositionsData, type Unit } from "./tracks";
-import { useKeyMoments } from "./use-key-moments";
+import { useKeyMoments } from "./moments/use-key-moments";
 import { useScene } from "./use-scene";
 import { useReplaySelection } from "./use-selection";
-import { WhyCard } from "./why-card";
+import { WhyCard } from "./moments/why-card";
 
 const STAGE_HEIGHT = 460;
 const STEP_MS = 5000;

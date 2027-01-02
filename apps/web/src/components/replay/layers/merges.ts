@@ -10,7 +10,7 @@
 //
 // The total, the counts and the names come from the scene; nothing here knows a mechanic.
 
-import type { Palette } from "../draw";
+import type { Palette } from "../floor/draw";
 import { LABEL_PRIORITY, type Box } from "../labels";
 
 import { defineLayer, type LayerFrame, type LayerSource, type SceneData } from "./layer";

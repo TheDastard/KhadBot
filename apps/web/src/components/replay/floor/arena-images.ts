@@ -1,4 +1,4 @@
-// apps/web/src/components/replay/arena-images.ts
+// apps/web/src/components/replay/floor/arena-images.ts
 //
 // The arena backgrounds a floor (stage.tsx) draws, ready before they are needed. An image element decodes itself the
 // first time it is drawn, which for a background of 5000 px a side stops the page for about 150 ms, in the middle of
@@ -6,13 +6,13 @@
 // the floor shows it (`artWidthPx`), because a decoded pixel takes 4 bytes: 113 MB for the largest file. One at a time,
 // so the full-size copies are never in memory together.
 //
-// A background that can't be fetched or decoded is `failed`, and the floor falls back to the next best (floor.ts).
+// A background that can't be fetched or decoded is `failed`, and the floor falls back to the next best (floor-geometry.ts).
 
 "use client";
 
 import { useEffect, useRef, useState } from "react";
 
-import { artRect, makeView, type Bounds, type FloorSource } from "./floor";
+import { artRect, makeView, type Bounds, type FloorSource } from "../floor-geometry";
 
 type Arena = Extract<FloorSource, { url: string }>;
 

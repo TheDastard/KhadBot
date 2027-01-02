@@ -6,7 +6,7 @@
 //
 // The badge sits on the marker's upper left; the merges layer's numbers are on the upper right.
 
-import type { Palette } from "../draw";
+import type { Palette } from "../floor/draw";
 import { nextStack, type StackOutcome } from "../wording";
 
 import { defineLayer, type LayerFrame, type LayerSource } from "./layer";

@@ -1,13 +1,13 @@
-// apps/web/src/components/replay/layers/utility-test-frame.ts
+// apps/web/src/components/replay/layers/testing/utility-test-frame.ts
 //
 // For the tests of the bursts, placed, grips and control layers: a scene, units that stand or walk, and a layer frame
 // that writes down what a layer asks of it. One yard is one css pixel.
 
-import type { Palette } from "../draw";
-import type { LabelRequest } from "../labels";
-import { npcAt, playerAt, unitKey, type Unit } from "../tracks";
+import type { Palette } from "../../floor/draw";
+import type { LabelRequest } from "../../labels";
+import { npcAt, playerAt, unitKey, type Unit } from "../../tracks";
 
-import type { Layer, LayerFrame, LayerSource, Pass, SceneData, UnitRef } from "./layer";
+import type { Layer, LayerFrame, LayerSource, Pass, SceneData, UnitRef } from "../layer";
 
 /** A unit on map 1 at these places, one a `step` of ms apart. */
 export function walker(key: string, kind: "player" | "npc", places: ReadonlyArray<readonly [number, number]>, step = 200): Unit {

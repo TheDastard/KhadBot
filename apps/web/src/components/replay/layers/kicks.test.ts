@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { makeView } from "../floor";
+import { makeView } from "../floor-geometry";
 import { overlaps, type Box } from "../labels";
 
-import { npcRef, render, source, words } from "./extras.testing";
+import { npcRef, render, source, words } from "./testing/extras.testing";
 import { layerNotes } from "./index";
 import { kickNote, kickRowsAt, kicks, prepareKicks } from "./kicks";
 import { defineLayer, type SceneData } from "./layer";

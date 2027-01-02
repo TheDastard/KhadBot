@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Schema } from "@khadbot/api-client";
 
-import { buildFrame, drawScene, hitTest, type Palette, type SceneOptions } from "../draw";
-import { makeView } from "../floor";
+import { buildFrame, drawScene, hitTest, type Palette, type SceneOptions } from "../floor/draw";
+import { makeView } from "../floor-geometry";
 import { LabelPlacer, overlaps, type Box } from "../labels";
-import type { ActiveMark } from "../marks";
+import type { ActiveMark } from "../moments/marks";
 import { DEFAULT_LAYERS } from "../settings";
 import type { Unit } from "../tracks";
 import { buildLayerNames } from "../use-scene";

@@ -8,7 +8,7 @@
 import { commitPlayhead } from "@/lib/playhead";
 import { usePullTimeline } from "@/lib/queries";
 
-import type { PullTimelineData } from "./marks";
+import type { PullTimelineData } from "./moments/marks";
 import { useReplaySelection } from "./use-selection";
 
 interface Props {

@@ -276,7 +276,7 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
   so when zoomed in, since a boss's disc grows with the floor. Seen in part on Vixilath (Mythic). Pointing at the add
   only names it; it isn't drawn on top.
 - **Class colours on dark map art in the light theme.** The replay takes the theme's class colours (`readPalette` in
-  `apps/web/src/components/replay/draw.ts`), and the light theme darkens them for text on white, so on the dark arena
+  `apps/web/src/components/replay/floor/draw.ts`), and the light theme darkens them for text on white, so on the dark arena
   art markers lose contrast and hunter, monk and rogue look alike. Likely fix: use the dark theme's class colours,
   outlines and text halos whenever map art is drawn, and keep the light ones on the plain grid.
 - **Replay moments** (`apps/web/src/components/replay/`, WEB-62 to WEB-65): under `nearest_carrier` blame the line

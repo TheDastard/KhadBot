@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { buildFrame, hitTest } from "../draw";
-import { makeView } from "../floor";
+import { buildFrame, hitTest } from "../floor/draw";
+import { makeView } from "../floor-geometry";
 import { overlaps, type Box } from "../labels";
-import type { ActiveMark } from "../marks";
+import type { ActiveMark } from "../moments/marks";
 import { DEFAULT_LAYERS } from "../settings";
 
 import { casts, KICKED_MS } from "./casts";
 import { buildOverlay } from "./index";
-import { paint, source, UNITS, type Painted } from "./painted-floor";
+import { paint, source, UNITS, type Painted } from "./testing/painted-floor";
 import { AFTER_FINISH_MS } from "./shared";
 
 const cast = (more: Record<string, unknown> = {}) => ({

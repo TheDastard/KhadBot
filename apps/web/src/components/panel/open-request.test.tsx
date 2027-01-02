@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { openTab } from "@/components/pull/tab-navigation";
 import { useReplaySelection } from "@/components/replay/use-selection";
-import type { PullTimelineData } from "@/components/replay/marks";
+import type { PullTimelineData } from "@/components/replay/moments/marks";
 import { commitPlayhead, currentPlayhead, resetPlayheadForTests } from "@/lib/playhead";
 import { parseFocus, replaceFocus } from "@/lib/focus";
 

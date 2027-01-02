@@ -5,7 +5,7 @@ import { resetOpenRequestForTests } from "@/components/panel/open-request";
 
 import type { Moment } from "./marks";
 import { cardFacts, MomentCard } from "./moment-card";
-import type { Selection } from "./selection";
+import type { Selection } from "../selection";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => window.location.pathname,

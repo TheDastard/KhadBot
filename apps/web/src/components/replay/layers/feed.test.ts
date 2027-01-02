@@ -6,7 +6,7 @@ import { PLACE_NOT_KNOWN } from "../wording";
 
 import { entriesOf, feed, LINE_MS, linesAt, MAX_LINES } from "./feed";
 import type { SceneData } from "./layer";
-import { drawAt, makeSource } from "./test-frame";
+import { drawAt, makeSource } from "./testing/test-frame";
 
 const to = (actor_id: number) => ({ actor_id, instance: null });
 const use = (t_ms: number, ability_id: number, by: number, target: number | null = null, ref = `u${t_ms}`) => ({

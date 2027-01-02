@@ -14,7 +14,7 @@
 import { createContext, useContext } from "react";
 
 import { openTab } from "@/components/pull/tab-navigation";
-import type { PullTimelineData } from "@/components/replay/marks";
+import type { PullTimelineData } from "@/components/replay/moments/marks";
 import { timelineModel } from "@/components/timeline/marker-build";
 import { revealTimeline } from "@/components/timeline/reveal";
 import { presetForRecord, visitParams } from "@/components/timeline/visit";

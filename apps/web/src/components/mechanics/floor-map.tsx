@@ -7,7 +7,7 @@
 
 import { usePull } from "@/components/pull/pull-context";
 import { SectionCard } from "@/components/pull/section-card";
-import { artRect, floorSources, gridStepYd, makeView, phaseIdAt, samplesBounds, usableSource } from "@/components/replay/floor";
+import { artRect, floorSources, gridStepYd, makeView, phaseIdAt, samplesBounds, usableSource } from "@/components/replay/floor-geometry";
 import { useArenaList } from "@/components/replay/queries";
 import { formatClockTenths, pluralRounded } from "@/lib/format";
 import { usePullTimeline } from "@/lib/queries";

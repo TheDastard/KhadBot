@@ -7,7 +7,7 @@
 import { formatClockTenths, formatSeconds, plural } from "@/lib/format";
 
 import { distanceLabel } from "./failure-geometry";
-import type { PullTimelineData } from "./marks";
+import type { PullTimelineData } from "./moments/marks";
 import type { EventRecord, Selection } from "./selection";
 
 /** A line in pieces, so players can be written in their class colour. */

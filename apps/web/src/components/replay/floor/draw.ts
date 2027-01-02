@@ -1,4 +1,4 @@
-// apps/web/src/components/replay/draw.ts
+// apps/web/src/components/replay/floor/draw.ts
 //
 // One frame of the replay on a 2D canvas, with no rendering library. `buildFrame` places every unit on the drawn floor
 // at the playhead (tracks.ts); `drawScene` paints everything over the floor (floor-cache.ts) in one order, bottom to
@@ -9,20 +9,20 @@
 
 import { classToken, PLAYER_CLASSES } from "@/lib/classes";
 
-import type { View } from "./floor";
-import type { Box, LabelPlacer } from "./labels";
-import { OverlayPainter, type Drawn } from "./layers/frame";
-import type { Overlay } from "./layers/index";
-import { CAST_R, casterMark, castRings, drawMarks, HIT_R } from "./layers/marks";
-import { drawUnits, npcRadius, RING_R } from "./layers/units";
-import { castRadius, type ActiveMark } from "./marks";
+import type { View } from "../floor-geometry";
+import type { Box, LabelPlacer } from "../labels";
+import { OverlayPainter, type Drawn } from "../layers/frame";
+import type { Overlay } from "../layers/index";
+import { CAST_R, casterMark, castRings, drawMarks, HIT_R } from "../layers/marks";
+import { drawUnits, npcRadius, RING_R } from "../layers/units";
+import { castRadius, type ActiveMark } from "../moments/marks";
 import type { NpcPortrait } from "./portraits";
-import type { Layers } from "./settings";
-import { healthAt, npcAt, playerAt, type NpcAt, type NpcMark, type Unit, type UnitAt } from "./tracks";
+import type { Layers } from "../settings";
+import { healthAt, npcAt, playerAt, type NpcAt, type NpcMark, type Unit, type UnitAt } from "../tracks";
 
 export {
   ADD_PORTRAIT_R, ADD_R, BOSS_PORTRAIT_R, BOSS_R, DOT_R, initials, INITIALS_ZOOM, npcNameLabels, npcRadius, playerLabel, RING_R,
-} from "./layers/units"; // fmt: skip
+} from "../layers/units"; // fmt: skip
 
 export interface Palette {
   bg: string;

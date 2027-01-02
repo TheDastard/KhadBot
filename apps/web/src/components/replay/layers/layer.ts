@@ -18,9 +18,9 @@
 
 import type { ApiGet, Schema } from "@khadbot/api-client";
 
-import type { Palette } from "../draw";
+import type { Palette } from "../floor/draw";
 import type { Box, LabelRequest } from "../labels";
-import type { PullTimelineData } from "../marks";
+import type { PullTimelineData } from "../moments/marks";
 import type { LayerId } from "../settings";
 import type { PullPositionsData, Unit, UnitAt } from "../tracks";
 

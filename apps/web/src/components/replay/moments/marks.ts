@@ -1,4 +1,4 @@
-// apps/web/src/components/replay/marks.ts
+// apps/web/src/components/replay/moments/marks.ts
 //
 // What the replay draws for the timeline's records, each only where its record says it took place (the markers'
 // `place`, world yards, from the row's own position or the player's latest sample):
@@ -14,7 +14,7 @@
 
 import type { ApiGet, Schema } from "@khadbot/api-client";
 
-import { indexAtOrBefore } from "./tracks";
+import { indexAtOrBefore } from "../tracks";
 
 export type PullTimelineData = ApiGet<"/v1/reports/{code}/pulls/{fight}/timeline">;
 export type Place = Schema<"Place">;

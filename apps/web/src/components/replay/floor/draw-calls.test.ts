@@ -1,4 +1,4 @@
-// apps/web/src/components/replay/draw-calls.test.ts
+// apps/web/src/components/replay/floor/draw-calls.test.ts
 //
 // The canvas calls of what no layer test draws: the marks under the units, the markers and names of the units, and the
 // selected moment.
@@ -7,10 +7,10 @@ import { describe, expect, it } from "vitest";
 
 import { buildFrame, drawScene } from "./draw";
 import { drawSelection, selectionBoxes, type PlacedSelection } from "./draw-selection";
-import { makeView } from "./floor";
-import { PALETTE, recorder, unit } from "./layers/extras.testing";
-import type { ActiveMark } from "./marks";
-import { DEFAULT_LAYERS } from "./settings";
+import { makeView } from "../floor-geometry";
+import { PALETTE, recorder, unit } from "../layers/testing/extras.testing";
+import type { ActiveMark } from "../moments/marks";
+import { DEFAULT_LAYERS } from "../settings";
 
 const view = makeView({ minX: 0, maxX: 100, minY: 0, maxY: 100 }, 400, 400);
 

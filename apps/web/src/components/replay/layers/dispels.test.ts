@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { dispels, FLASH_MS } from "./dispels";
-import { debuff, dispel, made, on } from "./marked-test-scene";
-import { frameAt, radii } from "./utility-test-frame";
+import { debuff, dispel, made, on } from "./testing/marked-test-scene";
+import { frameAt, radii } from "./testing/utility-test-frame";
 
 const fear = debuff({ mechanic_id: "fear", dispellable: true, then: { effect: "scream", when: ["expiry", "dispel"], label: "Screams", mark: null } });
 const debuffs = { "5": fear };

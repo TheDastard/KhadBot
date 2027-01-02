@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { grips } from "./grips";
 import type { SceneData } from "./layer";
-import { frameAt, radii, source, walker } from "./utility-test-frame";
+import { frameAt, radii, source, walker } from "./testing/utility-test-frame";
 
 type Grip = SceneData["grips"][number];
 

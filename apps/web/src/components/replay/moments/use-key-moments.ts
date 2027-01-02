@@ -1,4 +1,4 @@
-// apps/web/src/components/replay/use-key-moments.ts
+// apps/web/src/components/replay/moments/use-key-moments.ts
 //
 // Reads what the pull's key moments are made of (key-moments.ts): the story, the deaths and the mechanics, each from
 // the cache its own page fills. They are asked for once the replay has its positions and timeline, so they never hold

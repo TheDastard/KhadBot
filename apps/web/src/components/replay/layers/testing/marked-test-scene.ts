@@ -1,9 +1,9 @@
-// apps/web/src/components/replay/layers/marked-test-scene.ts
+// apps/web/src/components/replay/layers/testing/marked-test-scene.ts
 //
 // For the tests of the marked and dispels layers: authored debuffs, who had them, and the dispels, on the units of
 // utility-test-frame.ts. One yard is one css pixel.
 
-import type { LayerSource, SceneData } from "./layer";
+import type { LayerSource, SceneData } from "../layer";
 import { source, walker } from "./utility-test-frame";
 
 type Debuff = SceneData["mechanics"]["debuffs"][string];

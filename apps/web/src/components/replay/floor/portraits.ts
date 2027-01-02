@@ -1,4 +1,4 @@
-// apps/web/src/components/replay/portraits.ts
+// apps/web/src/components/replay/floor/portraits.ts
 //
 // The boss and minion portraits the replay's markers are drawn with (`GET /v1/art/npcs`, docs/npc-portraits.md).
 // `useNpcPortraits` loads the image of every NPC in the pull that has one and gives it by unit key, with the radius
@@ -10,8 +10,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { useNpcPortraitList } from "./queries";
-import type { Unit } from "./tracks";
+import { useNpcPortraitList } from "../queries";
+import type { Unit } from "../tracks";
 
 /** The portrait URL of each NPC unit that has one, by unit key. */
 export function portraitUrls(

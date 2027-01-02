@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SceneData } from "./layer";
 import { badgeOf, merges } from "./merges";
-import { drawAt, makeSource } from "./test-frame";
+import { drawAt, makeSource } from "./testing/test-frame";
 
 type Wave = SceneData["merges"][number];
 type Hold = Wave["holds"][number];

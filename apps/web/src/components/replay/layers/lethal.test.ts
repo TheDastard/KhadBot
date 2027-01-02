@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { arcs, render, source, words } from "./extras.testing";
+import { arcs, render, source, words } from "./testing/extras.testing";
 import { layerNotes } from "./index";
 import type { SceneData } from "./layer";
 import { countsAt, lethal, prepareLethal } from "./lethal";

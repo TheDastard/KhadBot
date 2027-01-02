@@ -16,7 +16,7 @@ import { artUrl } from "@/components/shared/boss-art";
 import { api, apiBase } from "@/lib/api";
 import { queryKeys } from "@/lib/queries";
 
-import type { ArenaList } from "./floor";
+import type { ArenaList } from "./floor-geometry";
 import type { PullPositionsData } from "./tracks";
 
 function isClientError(error: unknown): boolean {

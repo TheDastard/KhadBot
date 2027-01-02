@@ -1,4 +1,4 @@
-// apps/web/src/components/replay/key-moments.ts
+// apps/web/src/components/replay/moments/key-moments.ts
 //
 // The pull's key moments, for the replay's Key list and its Why card: the steps its Summary shows, its deaths, and the
 // failures the Mechanics page lists. The API judged and worded all of them (`GET .../story`, `.../deaths`,

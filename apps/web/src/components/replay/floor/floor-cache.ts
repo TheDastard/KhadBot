@@ -1,4 +1,4 @@
-// apps/web/src/components/replay/floor-cache.ts
+// apps/web/src/components/replay/floor/floor-cache.ts
 //
 // The floor under everything else (stage.tsx): the arena background or a grid of round yards, and the yard scale,
 // painted to an offscreen canvas and copied each frame.
@@ -6,7 +6,7 @@
 import { formatNumber } from "@/lib/format";
 
 import type { Palette } from "./draw";
-import { artRect, gridStepYd, scaleBarYd, type Bounds, type FloorSource, type View } from "./floor";
+import { artRect, gridStepYd, scaleBarYd, type Bounds, type FloorSource, type View } from "../floor-geometry";
 
 /**
  * Each floor drawn once per view, size and theme to an offscreen canvas, which the stage copies each frame. Every

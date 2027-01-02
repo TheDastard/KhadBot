@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SceneData } from "./layer";
 import { soaks } from "./soaks";
-import { drawAt, makeSource } from "./test-frame";
+import { drawAt, makeSource } from "./testing/test-frame";
 
 type Soak = SceneData["soaks"][number];
 type Hit = SceneData["vulnerable"][number];

@@ -16,7 +16,7 @@ import {
   type ArenaArt,
   type ArenaList,
   type ArenaMoment,
-} from "./floor";
+} from "./floor-geometry";
 
 const bounds: Bounds = { minX: 0, maxX: 100, minY: 0, maxY: 200 };
 

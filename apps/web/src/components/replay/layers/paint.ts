@@ -3,7 +3,7 @@
 // What every layer on the floor paints with: fonts and text, class colours, circles, a cross, the back of a box, and
 // lines and rings that say whether they are sure. Colours always come from the palette (draw.ts), so both themes work.
 
-import type { Palette } from "../draw";
+import type { Palette } from "../floor/draw";
 import type { Box } from "../labels";
 
 export function classColour(p: Palette, className: string | null): string {

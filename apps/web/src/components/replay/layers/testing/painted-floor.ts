@@ -1,18 +1,18 @@
-// apps/web/src/components/replay/layers/painted-floor.ts
+// apps/web/src/components/replay/layers/testing/painted-floor.ts
 //
 // For the tests of casts.ts and frontals.ts: a small floor with a boss, an add and four players, and a canvas that
 // writes down what was painted, with the colour, dash and path each paint had. The floor is 100 yd square at 4 px a yard,
 // X north (up) and Y west (left) as the positions route gives them, so world (50, 50) is pixel (200, 200).
 
-import { buildFrame, type Palette, type SceneOptions } from "../draw";
-import { makeView } from "../floor";
-import { LabelPlacer, type PlacedLabel } from "../labels";
-import { DEFAULT_LAYERS } from "../settings";
-import type { Unit } from "../tracks";
+import { buildFrame, type Palette, type SceneOptions } from "../../floor/draw";
+import { makeView } from "../../floor-geometry";
+import { LabelPlacer, type PlacedLabel } from "../../labels";
+import { DEFAULT_LAYERS } from "../../settings";
+import type { Unit } from "../../tracks";
 
-import { OverlayPainter } from "./frame";
-import { buildOverlay } from "./index";
-import type { Layer, LayerSource, SceneData } from "./layer";
+import { OverlayPainter } from "../frame";
+import { buildOverlay } from "../index";
+import type { Layer, LayerSource, SceneData } from "../layer";
 
 const TIMES = Array.from({ length: 31 }, (_, i) => i * 1000);
 

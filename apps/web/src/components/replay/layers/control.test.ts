@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { control } from "./control";
 import type { SceneData } from "./layer";
-import { frameAt, radii, source, walker } from "./utility-test-frame";
+import { frameAt, radii, source, walker } from "./testing/utility-test-frame";
 
 type Held = SceneData["control"][number];
 type EnemyHeld = SceneData["enemy_control"][number];

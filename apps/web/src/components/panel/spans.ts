@@ -3,7 +3,7 @@
 // The part of the pull "Open in timeline" shows for a place in the detail window: a mechanic's cluster or a burn
 // window from its start to its end, anything else the 10 s around its moment. Pure, tested in spans.test.ts.
 
-import type { PullTimelineData } from "@/components/replay/marks";
+import type { PullTimelineData } from "@/components/replay/moments/marks";
 import type { Selection } from "@/components/replay/selection";
 import { windowAround, type TimeWindow } from "@/lib/focus";
 

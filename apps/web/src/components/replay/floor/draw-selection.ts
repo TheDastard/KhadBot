@@ -1,4 +1,4 @@
-// apps/web/src/components/replay/draw-selection.ts
+// apps/web/src/components/replay/floor/draw-selection.ts
 //
 // The selected moment on the floor, drawn over the frame (draw.ts) while its spots are visible (selection.ts,
 // `spotsVisibleAt`): a ring in the accent colour at each of its places, the player charged as a dashed ring with
@@ -8,11 +8,11 @@
 // drawing stays a plain paint of them.
 
 import type { Palette } from "./draw";
-import { distanceLabel } from "./failure-geometry";
-import type { View } from "./floor";
-import type { Box } from "./labels";
-import { circle, haloText, sans, textWidth } from "./layers/paint";
-import { spotsVisibleAt, type Selection, type SpotRole } from "./selection";
+import { distanceLabel } from "../failure-geometry";
+import type { View } from "../floor-geometry";
+import type { Box } from "../labels";
+import { circle, haloText, sans, textWidth } from "../layers/paint";
+import { spotsVisibleAt, type Selection, type SpotRole } from "../selection";
 
 export interface PlacedSpot {
   role: SpotRole;

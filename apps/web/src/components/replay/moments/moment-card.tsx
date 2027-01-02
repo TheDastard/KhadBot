@@ -1,4 +1,4 @@
-// apps/web/src/components/replay/moment-card.tsx
+// apps/web/src/components/replay/moments/moment-card.tsx
 //
 // The card for a selected moment (`?ref`) that is no key moment (why-card.tsx has those): its kind, title and time (a link back to it, after the replay has moved on); who it involves; the
 // rule or check behind it (a mechanic's failure rule in plain words, the distance a position rule measured, a
@@ -16,9 +16,9 @@ import { formatClockTenths } from "@/lib/format";
 import { parseRef, refShortLabel } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 
-import { distanceLabel } from "./failure-geometry";
+import { distanceLabel } from "../failure-geometry";
 import type { Moment, MomentKind } from "./marks";
-import type { Selection, SelectionKind } from "./selection";
+import type { Selection, SelectionKind } from "../selection";
 
 const SELECTION_LABEL: Record<SelectionKind, string> = {
   cluster: "Mechanic",

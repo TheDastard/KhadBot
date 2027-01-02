@@ -1,4 +1,4 @@
-// apps/web/src/components/replay/stage.tsx
+// apps/web/src/components/replay/floor/stage.tsx
 //
 // The replay's floor: one 2D canvas, sized by a ResizeObserver, drawn by draw.ts. It never runs its own loop: it
 // redraws once on every change of its clock (clock.ts: the page's playhead, or a loop of its own; while playing, one
@@ -27,20 +27,20 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { formatClock } from "@/lib/format";
 
 import { artWidthPx, useArenaImages, type WantedArena } from "./arena-images";
-import { PAGE_CLOCK, type Clock } from "./clock";
+import { PAGE_CLOCK, type Clock } from "../clock";
 import { buildFrame, drawScene, hitTest, INITIALS_ZOOM, readPalette, type Frame, type Palette } from "./draw";
-import { clampView, cropBounds, makeView, MAX_ZOOM, RESET_VIEW, samplesBounds, usableSource, zoomAt, type Bounds, type FloorSource, type ViewState } from "./floor";
+import { clampView, cropBounds, makeView, MAX_ZOOM, RESET_VIEW, samplesBounds, usableSource, zoomAt, type Bounds, type FloorSource, type ViewState } from "../floor-geometry";
 import { describeDistance, describePlaced, drawSelection, placeSelection, selectionBoxes } from "./draw-selection";
 import { FloorCache } from "./floor-cache";
-import { LabelPlacer, type Box } from "./labels";
-import type { Overlay } from "./layers/index";
-import type { LinkStore } from "./link";
-import { lensKeeps, type LensId } from "./lenses";
-import { activeMarks, type Mark } from "./marks";
+import { LabelPlacer, type Box } from "../labels";
+import type { Overlay } from "../layers/index";
+import type { LinkStore } from "../link";
+import { lensKeeps, type LensId } from "../lenses";
+import { activeMarks, type Mark } from "../moments/marks";
 import { useNpcPortraits } from "./portraits";
-import type { Selection } from "./selection";
-import type { Layers } from "./settings";
-import { floorAt, npcMarks, type Unit } from "./tracks";
+import type { Selection } from "../selection";
+import type { Layers } from "../settings";
+import { floorAt, npcMarks, type Unit } from "../tracks";
 
 /** Whether the reader asked for reduced motion; false on the server. */
 export function useReducedMotion(): boolean {
@@ -90,7 +90,7 @@ export interface StageProps {
   layers: Layers;
   followKey: string | null;
   durationMs: number;
-  /** What can be drawn under a floor at a moment, best first (floor.ts, `floorSources`). */
+  /** What can be drawn under a floor at a moment, best first (floor-geometry.ts, `floorSources`). */
   sourcesAt: (uimapId: number | null, ms: number) => readonly FloorSource[];
   /** When the arena can change: the pull's start and each phase's. Every image is loaded ahead. */
   phaseStarts: readonly number[];

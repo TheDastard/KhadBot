@@ -1,18 +1,18 @@
-// apps/web/src/components/replay/layers/extras.testing.ts
+// apps/web/src/components/replay/layers/testing/extras.testing.ts
 //
 // What the tests of the kicks, drops, tanks, stack limit and shield layers share: a made-up pull, and one frame of the
 // real floor with what the layer alone asked for.
 
 import type { Schema } from "@khadbot/api-client";
 
-import { buildFrame, drawScene, type Palette, type SceneOptions } from "../draw";
-import { makeView } from "../floor";
-import { LabelPlacer } from "../labels";
-import { DEFAULT_LAYERS } from "../settings";
-import type { Unit } from "../tracks";
+import { buildFrame, drawScene, type Palette, type SceneOptions } from "../../floor/draw";
+import { makeView } from "../../floor-geometry";
+import { LabelPlacer } from "../../labels";
+import { DEFAULT_LAYERS } from "../../settings";
+import type { Unit } from "../../tracks";
 
-import { buildOverlay } from "./index";
-import type { Layer, LayerFrame, LayerSource, SceneData } from "./layer";
+import { buildOverlay } from "../index";
+import type { Layer, LayerFrame, LayerSource, SceneData } from "../layer";
 
 /** A unit standing still at (`x`, `y`), dead from `diedMs`. */
 export function unit(key: string, x: number, y: number, o: { npc?: boolean; diedMs?: number } = {}): Unit {

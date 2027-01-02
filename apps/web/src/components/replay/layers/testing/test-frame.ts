@@ -1,12 +1,12 @@
-// apps/web/src/components/replay/layers/test-frame.ts
+// apps/web/src/components/replay/layers/testing/test-frame.ts
 //
 // For layer tests: a `LayerFrame` that writes down what a layer asks of it, over players placed by hand.
 
-import type { Palette } from "../draw";
-import type { Box, LabelRequest } from "../labels";
-import type { Unit } from "../tracks";
+import type { Palette } from "../../floor/draw";
+import type { Box, LabelRequest } from "../../labels";
+import type { Unit } from "../../tracks";
 
-import type { Layer, LayerFrame, LayerSource, Pass, SceneData, UnitRef } from "./layer";
+import type { Layer, LayerFrame, LayerSource, Pass, SceneData, UnitRef } from "../layer";
 
 export interface Placed {
   x: number;

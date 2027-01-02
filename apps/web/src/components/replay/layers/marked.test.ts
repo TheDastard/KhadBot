@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { marked, marksOf } from "./marked";
-import { debuff, made, on } from "./marked-test-scene";
-import { frameAt, radii } from "./utility-test-frame";
+import { debuff, made, on } from "./testing/marked-test-scene";
+import { frameAt, radii } from "./testing/utility-test-frame";
 
 const waves = { "5": debuff() };
 const draw = (from: ReturnType<typeof made>, ms: number) => frameAt(marked, from, ms);

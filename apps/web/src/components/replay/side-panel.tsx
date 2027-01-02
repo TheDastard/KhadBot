@@ -23,7 +23,7 @@ import { usePlayhead } from "@/lib/playhead";
 import { cn } from "@/lib/utils";
 
 import { useReplayLayout } from "./layout";
-import { currentMoment, momentMatches, type Moment, type MomentFilter, type MomentKind } from "./marks";
+import { currentMoment, momentMatches, type Moment, type MomentFilter, type MomentKind } from "./moments/marks";
 import { LAYER_GROUPS, type LayerId, type Layers } from "./settings";
 import { useLayerNotes } from "./use-scene";
 

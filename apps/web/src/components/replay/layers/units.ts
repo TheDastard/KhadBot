@@ -5,7 +5,7 @@
 
 import { formatClock } from "@/lib/format";
 
-import type { Palette, Placed, SceneOptions } from "../draw";
+import type { Palette, Placed, SceneOptions } from "../floor/draw";
 import { lensAlpha } from "../lenses";
 import { NPC_FRESH_MS, roleShape, type AddShape, type RoleShape } from "../tracks";
 

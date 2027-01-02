@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { PullTimelineData } from "./marks";
+import type { PullTimelineData } from "./moments/marks";
 import type { PullPositionsData } from "./tracks";
 import { useScene } from "./use-scene";
 

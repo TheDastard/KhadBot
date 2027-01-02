@@ -12,7 +12,7 @@
 
 import type { Schema } from "@khadbot/api-client";
 
-import type { Place } from "./marks";
+import type { Place } from "./moments/marks";
 
 export type MechanicMarker = Schema<"MechanicMarker">;
 

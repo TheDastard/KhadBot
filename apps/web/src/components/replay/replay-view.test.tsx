@@ -13,7 +13,7 @@ import { PullProvider, type PullValue } from "@/components/pull/pull-context";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { currentPlayhead, resetPlayheadForTests } from "@/lib/playhead";
 
-import { makeView, samplesBounds } from "./floor";
+import { makeView, samplesBounds } from "./floor-geometry";
 import { ReplayView } from "./replay-view";
 
 // ---------------------------------------------------------------------------

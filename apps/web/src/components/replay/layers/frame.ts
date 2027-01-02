@@ -3,8 +3,8 @@
 // The scene's layers on one frame: runs each switched-on layer's pass (draw.ts, `drawScene`), hands it the moment
 // (layer.ts, `LayerFrame`), then finds places for the labels they all asked for (labels.ts) and writes them.
 
-import type { SceneOptions } from "../draw";
-import { scaleBarYd } from "../floor";
+import type { SceneOptions } from "../floor/draw";
+import { scaleBarYd } from "../floor-geometry";
 import { LABEL_H, LABEL_PAD, overlaps, type Box, type LabelRequest, type PlacedLabel } from "../labels";
 import { lensAlpha } from "../lenses";
 import { npcAt, playerAt, unitKey } from "../tracks";
