@@ -49,6 +49,7 @@ cython_debug/
 .env.*
 !.env.example
 /deploy/dev.env
+/deploy/dev.env.bak
 .envrc
 .venv/
 venv/

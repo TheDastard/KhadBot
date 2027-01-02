@@ -285,7 +285,7 @@ try {
         Ok ".env and deploy/dev.env list every name their examples do"
     } else {
         $envReport | ForEach-Object { Write-Host "  note  $_" }
-        Write-Host "  note  mise run env:fix appends the missing names, commented out" -ForegroundColor Yellow
+        Write-Host "  note  mise run env:fix rebuilds them from their examples, keeping your values" -ForegroundColor Yellow
     }
 
     # ── 6. Docker images ────────────────────────────────────────────────────
