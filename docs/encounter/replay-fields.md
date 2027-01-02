@@ -2,7 +2,7 @@
 
 A mechanic's optional `replay` block says how the replay draws it: what a debuff leads to, how long it runs, the sizes
 to draw and which cast is a frontal. Only the replay reads it. The models are in
-`src/khadbot/encounter/config_files/`.
+`src/khadbot/encounter/config_files/replay_fields.py`.
 
 ```yaml
 - id: example_wave

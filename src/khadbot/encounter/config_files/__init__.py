@@ -34,33 +34,226 @@ from __future__ import annotations
 import hashlib
 import itertools
 import math
-import re
 import weakref
-from collections.abc import Callable, Mapping, Sequence
-from datetime import UTC, date, datetime, timedelta
+from collections.abc import Callable, Sequence
+from datetime import date
 from pathlib import Path
-from typing import Annotated, Any, Literal, Self, TypeVar
+from typing import Any, Literal, Self
 
 import orjson
 import yaml
 from pydantic import (
     BaseModel,
     ConfigDict,
-    Discriminator,
     Field,
     SerializerFunctionWrapHandler,
-    Tag,
     ValidationError,
-    ValidationInfo,
-    ValidatorFunctionWrapHandler,
-    field_validator,
     model_serializer,
     model_validator,
 )
 
-from khadbot.encounter.models import Stakes
+from khadbot.encounter.config_files.base import WCL_DIFFICULTY, Difficulty, _Strict
+from khadbot.encounter.config_files.encounter_file import (
+    MECHANIC_DESCRIPTION_MAX_CHARS,
+    MECHANIC_FIX_MAX_CHARS,
+    BurnWindow,
+    DamageWindow,
+    EncounterFile,
+    IgnoredAbility,
+    Mechanic,
+    Zone,
+    encounter_relpath,
+    slugify,
+)
+from khadbot.encounter.config_files.replay_fields import (
+    REPLAY_LABEL_MAX_CHARS,
+    MechanicReplay,
+    NoFixedLength,
+    ReplayAim,
+    ReplayAimMark,
+    ReplayBuffKind,
+    ReplayCone,
+    ReplayDebuff,
+    ReplayEffect,
+    ReplayEnemyBuff,
+    ReplayFrontal,
+    ReplayFrontalTarget,
+    ReplayLimitOutcome,
+    ReplayMerge,
+    ReplayOutcome,
+    ReplayRadius,
+    ReplaySeconds,
+    ReplaySoak,
+    ReplayStackLimit,
+    ReplayTankStacks,
+    ReplayTurns,
+    ReplayView,
+    ReplayViewDebuff,
+    ReplayViewEnemyBuff,
+    ReplayViewFrontal,
+    ReplayViewSoak,
+    ReplayViewTankStacks,
+    ReplayWas,
+    ReplayWhen,
+)
+from khadbot.encounter.config_files.replay_view import _replay_view, pull_day
+from khadbot.encounter.config_files.rules import (
+    REPEATABLE_TRIGGERS,
+    Blame,
+    BlameBy,
+    FailureRule,
+    HitRange,
+    MechanicKind,
+    Phase,
+    PhaseTrigger,
+    RuleName,
+    TriggerName,
+)
 from khadbot.errors import ConfigurationError
 from khadbot.yaml_loader import load_yaml
+
+__all__ = [
+    "DEFAULT_COOLDOWN_BUILDS_PATH",
+    "DEFAULT_COOLDOWN_SPECS_PATH",
+    "DEFAULT_DEFENSIVE_COOLDOWNS_PATH",
+    "DEFAULT_DISPEL_SPELLS_PATH",
+    "DEFAULT_ENCOUNTER_ROOT",
+    "DEFAULT_FRIENDLY_DAMAGE_PATH",
+    "DEFAULT_OFFENSIVE_COOLDOWNS_PATH",
+    "DEFAULT_REPLAY_AURAS_PATH",
+    "DEFAULT_REPLAY_UTILITY_PATH",
+    "DEFAULT_SPELL_REACH_PATH",
+    "DEFAULT_UTILITY_COOLDOWNS_PATH",
+    "ENEMY_TARGETS",
+    "MECHANIC_DESCRIPTION_MAX_CHARS",
+    "MECHANIC_FIX_MAX_CHARS",
+    "REPEATABLE_TRIGGERS",
+    "REPLAY_LABEL_MAX_CHARS",
+    "ROOM_WIDE_YD",
+    "SEASONS_FILENAME",
+    "SHORT_COOLDOWN_S",
+    "WCL_DIFFICULTY",
+    "Blame",
+    "BlameBy",
+    "BurnWindow",
+    "CooldownBuild",
+    "CooldownBuilds",
+    "CooldownCategory",
+    "CooldownEntry",
+    "CooldownModifier",
+    "CooldownModifierKind",
+    "CooldownRegistry",
+    "CooldownSpecs",
+    "CooldownSpecsEntry",
+    "CooldownTarget",
+    "DamageWindow",
+    "Difficulty",
+    "DispelSpell",
+    "DispelSpells",
+    "EncounterFile",
+    "FailureRule",
+    "FriendlyDamageClass",
+    "FriendlyDamageEntry",
+    "FriendlyDamageOrigin",
+    "FriendlyDamageRegistry",
+    "HitRange",
+    "IgnoredAbility",
+    "Mechanic",
+    "MechanicKind",
+    "MechanicReplay",
+    "NoFixedLength",
+    "Phase",
+    "PhaseTrigger",
+    "PlacedFind",
+    "PlacedSpellEntry",
+    "RaidKind",
+    "ReachModifier",
+    "ReachModifierKind",
+    "ReachProperty",
+    "ReplayAim",
+    "ReplayAimMark",
+    "ReplayAnnounce",
+    "ReplayAuras",
+    "ReplayBuffKind",
+    "ReplayCone",
+    "ReplayControl",
+    "ReplayControlEffect",
+    "ReplayControlSpell",
+    "ReplayDebuff",
+    "ReplayEffect",
+    "ReplayEnemyBuff",
+    "ReplayFrontal",
+    "ReplayFrontalTarget",
+    "ReplayGrip",
+    "ReplayGripMoves",
+    "ReplayLimitOutcome",
+    "ReplayMerge",
+    "ReplayMovementSpell",
+    "ReplayOutcome",
+    "ReplayRadius",
+    "ReplaySeconds",
+    "ReplaySoak",
+    "ReplayStackLimit",
+    "ReplayTankStacks",
+    "ReplayTurns",
+    "ReplayUtility",
+    "ReplayView",
+    "ReplayViewDebuff",
+    "ReplayViewEnemyBuff",
+    "ReplayViewFrontal",
+    "ReplayViewSoak",
+    "ReplayViewTankStacks",
+    "ReplayWas",
+    "ReplayWhen",
+    "RuleName",
+    "Season",
+    "SeasonRaid",
+    "SeasonRegistry",
+    "SourcedModifier",
+    "SpellReach",
+    "SpellReaches",
+    "TriggerName",
+    "UtilityRole",
+    "Zone",
+    "check_cooldown_ids",
+    "clear_config_cache",
+    "cooldown_builds_hash",
+    "cooldowns_hash",
+    "encfile_hash",
+    "encounter_relpath",
+    "fetch_filter_inputs",
+    "friendly_damage_hash",
+    "load_all_encounters",
+    "load_cooldown_builds",
+    "load_cooldown_specs",
+    "load_cooldowns",
+    "load_dispel_spells",
+    "load_encounter",
+    "load_encounter_file",
+    "load_encounter_view",
+    "load_friendly_damage",
+    "load_replay_auras",
+    "load_replay_utility",
+    "load_replay_view",
+    "load_seasons",
+    "load_spell_reach",
+    "parse_cooldown_builds",
+    "parse_cooldown_specs",
+    "parse_cooldowns",
+    "parse_dispel_spells",
+    "parse_encounter",
+    "parse_friendly_damage",
+    "parse_replay_auras",
+    "parse_replay_utility",
+    "parse_seasons",
+    "parse_spell_reach",
+    "pull_day",
+    "reach_values",
+    "replay_hash",
+    "replay_utility_hash",
+    "slugify",
+    "spell_reach_hash",
+]
 
 _CONFIG_ROOT = Path(__file__).resolve().parents[4] / "config"
 DEFAULT_DEFENSIVE_COOLDOWNS_PATH = _CONFIG_ROOT / "registries" / "defensive_cooldowns.yaml"
@@ -75,12 +268,6 @@ DEFAULT_REPLAY_UTILITY_PATH = _CONFIG_ROOT / "registries" / "replay_utility.yaml
 DEFAULT_SPELL_REACH_PATH = _CONFIG_ROOT / "registries" / "spell_reach.yaml"
 DEFAULT_ENCOUNTER_ROOT = _CONFIG_ROOT / "encounters"
 SEASONS_FILENAME = "seasons.yaml"  # at the encounter root, beside the zone folders
-
-
-class _Strict(BaseModel):
-    """Unknown keys are errors, so a typo in an authored file never passes silently."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 # ---------------------------------------------------------------------------
@@ -680,725 +867,7 @@ class ReplayUtility(_Strict):
         return self
 
 
-# ---------------------------------------------------------------------------
-# Encounter file
-# ---------------------------------------------------------------------------
-
-TriggerName = Literal[
-    "pull", "boss_cast", "boss_aura_applied", "npc_aura_applied", "boss_hp_below", "time", "wcl_phase"
-]
-RuleName = Literal[
-    "any_hit",
-    "hits_per_cluster_gt",
-    "not_interrupted",
-    "debuff_duration_gt",
-    "soak_count_lt",
-    "hit_amount_gt",
-    "aura_applied",
-    "hits_on_non_tank",
-    "per_cluster",
-    "debuff_stacks_gt",
-    "hit_while_aura",
-    "aura_removed_by",
-    "hit_without_aura",
-    "hits_on_non_target",
-    "cast_completed",
-    "debuff_duration_lt",
-    "aura_applied_within",
-    "enemy_aura_applied",
-]
-BlameBy = Literal["cast_target", "aggro_holder", "nearest_carrier", "nobody"]
-MechanicKind = Literal["avoidable", "soak", "interrupt", "dispel", "debuff", "unavoidable"]
-Difficulty = Literal["lfr", "normal", "heroic", "mythic"]
-
-# WCL fight ``difficulty`` codes. Heroic (4) and Mythic (5) are confirmed on recorded reports (docs/wcl/report-data.md).
-WCL_DIFFICULTY: dict[int, Difficulty] = {1: "lfr", 3: "normal", 4: "heroic", 5: "mythic"}
-_DIFFICULTY_ORDER: list[Difficulty] = ["lfr", "normal", "heroic", "mythic"]
-
-# Required parameters per trigger / failure rule (None = no parameter).
-_TRIGGER_PARAMS: dict[str, tuple[str, ...]] = {
-    "pull": (),
-    "boss_cast": ("ability_id",),
-    "boss_aura_applied": ("ability_id",),
-    "npc_aura_applied": ("ability_id", "npc_game_id"),
-    "boss_hp_below": ("pct",),
-    "time": ("t_ms",),
-    "wcl_phase": ("phase",),
-}
-_RULE_PARAM: dict[str, str | None] = {
-    "any_hit": None,
-    "hits_per_cluster_gt": "value",
-    "not_interrupted": None,
-    "debuff_duration_gt": "ms",
-    "soak_count_lt": "value",
-    "hit_amount_gt": "value",
-    "aura_applied": None,
-    "hits_on_non_tank": "ms",
-    "per_cluster": None,
-    "debuff_stacks_gt": "value",
-    "hit_while_aura": "aura_ids",
-    "aura_removed_by": "ability_ids",
-    "hit_without_aura": "aura_ids",
-    "hits_on_non_target": "ms",
-    "cast_completed": None,
-    "debuff_duration_lt": "ms",
-    "aura_applied_within": "ms",
-    "enemy_aura_applied": None,
-}
-# Rules whose required ``ms`` must be positive.
-_POSITIVE_MS_RULES: frozenset[str] = frozenset({"hits_on_non_target", "debuff_duration_lt", "aura_applied_within"})
-_BLAME_PARAM: dict[str, str | None] = {
-    "cast_target": "ability_id",
-    "aggro_holder": "npc_game_id",
-    "nearest_carrier": "aura_ids",
-    "nobody": None,
-}
-# Rules that judge hits charged to the player hit; each may take a ``range``.
-_RANGE_RULES: frozenset[str] = frozenset(
-    {
-        "any_hit",
-        "hits_per_cluster_gt",
-        "hit_amount_gt",
-        "hit_while_aura",
-        "hit_without_aura",
-        "hits_on_non_tank",
-        "hits_on_non_target",
-    }
-)
-# Rules that judge a hit against the player's auras at the time of the hit.
-_AURA_RULES: frozenset[str] = frozenset({"hit_while_aura", "hit_without_aura"})
-# Triggers a phase in the repeating block may use: each can fire again after the block's last phase. A ``time``
-# trigger fires once, and ``boss_hp_below`` would fire again at once.
-REPEATABLE_TRIGGERS: frozenset[str] = frozenset({"boss_cast", "boss_aura_applied", "npc_aura_applied", "wcl_phase"})
-
-
-class _Entry(_Strict):
-    """An encounter-file entry that applies to the listed difficulties only."""
-
-    difficulties: list[Difficulty] = Field(min_length=1)
-
-    @model_validator(mode="after")
-    def _unique_difficulties(self) -> _Entry:
-        if len(set(self.difficulties)) != len(self.difficulties):
-            raise ValueError(f"duplicate difficulty in {self.difficulties}")
-        return self
-
-
-_E = TypeVar("_E", bound=_Entry)
-
-
-class PhaseTrigger(_Strict):
-    """
-    What starts a phase. ``npc_aura_applied`` fires on an application (apply or stack row) of ``ability_id`` on
-    any actor with game ID ``npc_game_id``, friendly or hostile, such as an aura on an allied NPC that ends an
-    intermission.
-    """
-
-    trigger: TriggerName
-    ability_id: int | None = None
-    npc_game_id: int | None = None
-    pct: float | None = None
-    t_ms: int | None = None
-    phase: int | None = None
-
-    @model_validator(mode="after")
-    def _required_param(self) -> PhaseTrigger:
-        for param in _TRIGGER_PARAMS[self.trigger]:
-            if getattr(self, param) is None:
-                raise ValueError(f"trigger '{self.trigger}' requires '{param}'")
-        if self.npc_game_id is not None and "npc_game_id" not in _TRIGGER_PARAMS[self.trigger]:
-            raise ValueError(f"trigger '{self.trigger}' takes no 'npc_game_id'")
-        return self
-
-    @model_serializer(mode="wrap")
-    def _drop_unset_npc(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        # Leaving an unset npc_game_id out keeps the content hash of files that don't use it what it was before.
-        data: dict[str, Any] = handler(self)
-        if data.get("npc_game_id") is None:
-            data.pop("npc_game_id", None)
-        return data
-
-
-class Phase(_Entry):
-    """
-    One phase, started by its trigger. Phases with ``repeat: true`` form the repeating block: one run of the
-    difficulty's phase list, after its first phase, which detection walks again from its first phase after its last
-    one fires. The phase listed after the block, if any, ends it when its trigger fires.
-    """
-
-    id: str
-    name: str
-    start: PhaseTrigger
-    repeat: bool = False
-
-    @model_serializer(mode="wrap")
-    def _drop_unset_repeat(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        # Leaving an unset repeat out keeps the content hash of files that don't use it what it was before.
-        data: dict[str, Any] = handler(self)
-        if not data.get("repeat"):
-            data.pop("repeat", None)
-        return data
-
-
-class Blame(_Strict):
-    """
-    Who a ``per_cluster`` failure is charged to, looked up at the occurrence's first hit.
-
-    ``cast_target``: the friendly target of the latest enemy cast of ``ability_id`` in the ``ms`` before.
-    ``aggro_holder``: the player holding the NPC with ``npc_game_id`` (game ID, since a boss can have two
-    actors with one name): the latest melee swing or taunt on it in the ``ms`` before, from the Threat data.
-    ``nearest_carrier``: the player carrying one of ``aura_ids`` who stood nearest the occurrence's reference
-    victim (its first player hit who carries none, else its first player hit), at most ``max_yd`` away, from
-    the position table.
-    ``nobody``: no one; the occurrence is a failure of the whole raid. It takes no other key.
-
-    ``reach_yd`` is the NPC's swing reach in yards: the caster of the cast for ``cast_target``, the NPC with
-    ``npc_game_id`` for ``aggro_holder``. With it, annotation judges a living blamed player as in or beyond
-    reach at the hit; without it, only as alive.
-    """
-
-    by: BlameBy
-    ability_id: int | None = None
-    npc_game_id: int | None = None
-    ms: int = Field(10_000, gt=0)
-    reach_yd: float | None = Field(None, gt=0)
-    aura_ids: list[int] | None = Field(None, min_length=1)
-    max_yd: float | None = Field(None, gt=0)
-
-    @model_validator(mode="after")
-    def _required_param(self) -> Blame:
-        param = _BLAME_PARAM[self.by]
-        if param is None:
-            extra = sorted(self.model_fields_set - {"by"})
-            if extra:
-                raise ValueError(f"blame '{self.by}' takes no other key (got {', '.join(extra)})")
-        elif getattr(self, param) is None:
-            raise ValueError(f"blame '{self.by}' requires '{param}'")
-        if self.by == "nearest_carrier":
-            if self.max_yd is None:
-                raise ValueError("blame 'nearest_carrier' requires 'max_yd'")
-            extra = sorted(self.model_fields_set - {"by", "aura_ids", "max_yd"})
-            if extra:
-                raise ValueError(f"blame 'nearest_carrier' takes only 'aura_ids' and 'max_yd' (got {', '.join(extra)})")
-        elif self.aura_ids is not None or self.max_yd is not None:
-            raise ValueError("'aura_ids' and 'max_yd' are allowed on blame 'nearest_carrier' only")
-        return self
-
-    @model_serializer(mode="wrap")
-    def _drop_unset_carrier_keys(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        # Leaving unset carrier keys out keeps the content hash of files that don't use them what it was before.
-        data: dict[str, Any] = handler(self)
-        for key in ("aura_ids", "max_yd"):
-            if data.get(key) is None:
-                data.pop(key, None)
-        return data
-
-
-class HitRange(_Strict):
-    """
-    Which of a mechanic's hits a hit rule judges, by where the player hit stood at the hit: measured from the
-    NPC with ``npc_game_id`` (the hit's own source unit when it is one, else the nearest unit), or from the
-    nearest other player carrying one of ``aura_ids``. Only hits ``within_yd`` (at most that far) or ``beyond_yd``
-    (farther) count. ``npc_max_age_ms`` limits how old the NPC's latest sample may be (unset: no limit). Hits that
-    can't be placed are not judged.
-    """
-
-    npc_game_id: int | None = None
-    aura_ids: list[int] | None = Field(None, min_length=1)
-    within_yd: float | None = Field(None, gt=0)
-    beyond_yd: float | None = Field(None, ge=0)
-    npc_max_age_ms: int | None = Field(None, gt=0)
-
-    @model_validator(mode="after")
-    def _one_of_each(self) -> HitRange:
-        if (self.npc_game_id is None) == (self.aura_ids is None):
-            raise ValueError("'range' needs exactly one of 'npc_game_id' and 'aura_ids'")
-        if (self.within_yd is None) == (self.beyond_yd is None):
-            raise ValueError("'range' needs exactly one of 'within_yd' and 'beyond_yd'")
-        if self.npc_max_age_ms is not None and self.npc_game_id is None:
-            raise ValueError("'range' takes 'npc_max_age_ms' only with 'npc_game_id'")
-        return self
-
-    @property
-    def limit_yd(self) -> float:
-        """The distance that splits ``within`` (at most) from ``beyond`` (farther)."""
-        return self.within_yd if self.within_yd is not None else self.beyond_yd or 0.0
-
-    @model_serializer(mode="wrap")
-    def _drop_unset(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        data: dict[str, Any] = handler(self)
-        return {k: v for k, v in data.items() if v is not None}
-
-
-class FailureRule(_Strict):
-    """
-    A mechanic's failure rule (``docs/encounter/failure-rules.md``). ``grace_ms`` and ``min_age_ms`` (aura rules
-    only) bend aura activity at a hit: an aura still counts ``grace_ms`` after its removal, and counts only once it
-    has been on for ``min_age_ms``. ``phases`` (any rule) keeps only the failures whose row falls in one of those
-    phases.
-    """
-
-    rule: RuleName
-    value: int | None = None
-    ms: int | None = None
-    aura_ids: list[int] | None = Field(None, min_length=1)
-    grace_ms: int | None = Field(None, ge=0)
-    min_age_ms: int | None = Field(None, ge=0)
-    # aura_removed_by: what breaks the aura (may be other mechanics' IDs), auras that confirm the break, and
-    # whether a removal at the player's death counts (charged to no one)
-    ability_ids: list[int] | None = Field(None, min_length=1)
-    followed_by_ids: list[int] | None = Field(None, min_length=1)
-    on_death: bool = False
-    blame: Blame | None = None
-    phases: list[str] | None = Field(None, min_length=1)
-    # hit rules: only hits within or beyond a distance count
-    range: HitRange | None = None
-
-    @model_validator(mode="after")
-    def _required_param(self) -> FailureRule:
-        param = _RULE_PARAM[self.rule]
-        if param is not None and getattr(self, param) is None:
-            raise ValueError(f"failure rule '{self.rule}' requires '{param}'")
-        if self.rule == "debuff_stacks_gt" and (self.value or 0) < 0:
-            raise ValueError("failure rule 'debuff_stacks_gt' requires 'value' >= 0")
-        if (self.rule in _AURA_RULES) != (self.aura_ids is not None):
-            raise ValueError(
-                "'aura_ids' is required by failure rules 'hit_while_aura' and 'hit_without_aura' and allowed on no "
-                "other rule"
-            )
-        if self.rule not in _AURA_RULES and (self.grace_ms is not None or self.min_age_ms is not None):
-            raise ValueError(
-                "'grace_ms' and 'min_age_ms' are allowed on failure rules 'hit_while_aura' and 'hit_without_aura' only"
-            )
-        if self.rule in _POSITIVE_MS_RULES and (self.ms or 0) <= 0:
-            raise ValueError(f"failure rule '{self.rule}' requires 'ms' > 0")
-        if self.phases is not None and len(set(self.phases)) != len(self.phases):
-            raise ValueError(f"duplicate phase in 'phases' {self.phases}")
-        if self.rule == "enemy_aura_applied" and self.ms is not None and self.ms <= 0:
-            raise ValueError("failure rule 'enemy_aura_applied' takes 'ms' > 0 when set")
-        if (self.rule == "aura_removed_by") != (self.ability_ids is not None):
-            raise ValueError("'ability_ids' is required by failure rule 'aura_removed_by' and allowed on no other rule")
-        if self.rule != "aura_removed_by" and (self.followed_by_ids is not None or self.on_death):
-            raise ValueError("'followed_by_ids' and 'on_death' are allowed on failure rule 'aura_removed_by' only")
-        if (self.rule == "per_cluster") != (self.blame is not None):
-            raise ValueError("'blame' is required by failure rule 'per_cluster' and allowed on no other rule")
-        if self.range is not None and self.rule not in _RANGE_RULES:
-            raise ValueError(f"'range' is allowed only on rules that charge the player hit, not '{self.rule}'")
-        return self
-
-    @model_serializer(mode="wrap")
-    def _drop_unset_options(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        # Leaving unset options out keeps the content hash of rules that don't use them what it was before.
-        data: dict[str, Any] = handler(self)
-        for key in ("grace_ms", "min_age_ms", "phases", "range"):
-            if data.get(key) is None:
-                data.pop(key, None)
-        return data
-
-
-# ---------------------------------------------------------------------------
-# Replay fields
-# ---------------------------------------------------------------------------
-
-# What the replay draws from a mechanic's ``replay`` block (docs/encounter/replay-fields.md). Analysis never reads it,
-# so it is in no hash of analysis: ``encfile_hash`` leaves it out, and ``replay_hash`` covers it for the replay.
-
-ReplayEffect = Literal["drop", "spread", "stack", "explode", "scream", "wave", "launch", "control"]
-# The key is ``when`` because YAML 1.1 reads a bare ``on`` as true.
-ReplayWhen = Literal["expiry", "dispel"]
-# What a debuff does at its stack limit: kills the player, or takes the stacks and hits them.
-ReplayLimitOutcome = Literal["kills", "bursts"]
-ReplayFrontalTarget = Literal["target", "soakers"]
-ReplayBuffKind = Literal["shield", "enrage", "immunity"]
-# A debuff whose length is not set by the game's clock, as opposed to one whose length is not authored yet.
-NoFixedLength = Literal["no_fixed_length"]
-ReplaySeconds = Annotated[float, Field(gt=0, allow_inf_nan=False)]
-REPLAY_LABEL_MAX_CHARS = 24
-# Which failure rules say who belongs in a mechanic's frontal; under any other rule nothing does.
-_FRONTAL_RULES: dict[str, ReplayFrontalTarget] = {
-    "hits_on_non_target": "target",
-    "hits_on_non_tank": "target",
-    "soak_count_lt": "soakers",
-}
-
-
-def _is_one_line(text: str) -> bool:
-    return text == text.strip() and text.splitlines() == [text]
-
-
-def _check_replay_label(key: str, text: str) -> None:
-    if not _is_one_line(text) or not text[0].isupper() or len(text) > REPLAY_LABEL_MAX_CHARS:
-        raise ValueError(
-            f"'{key}' must be one line of at most {REPLAY_LABEL_MAX_CHARS} characters that starts with a capital "
-            f"(got {text!r})"
-        )
-
-
-class _Sourced(_Strict):
-    """A size or limit, with where it comes from. ``verified`` turns true once a person has checked it."""
-
-    source: str = Field(min_length=1)
-    verified: bool = False
-
-    @model_validator(mode="after")
-    def _source_line(self) -> _Sourced:
-        if not _is_one_line(self.source):
-            raise ValueError("'source' must be one line of plain text with no surrounding spaces")
-        return self
-
-
-class ReplayRadius(_Sourced):
-    """The circle around the player carrying a debuff."""
-
-    yd: float = Field(gt=0, allow_inf_nan=False)
-
-
-class ReplayCone(_Sourced):
-    """A frontal's cone: its full angle and how far it reaches."""
-
-    angle_deg: float = Field(gt=0, le=360)
-    range_yd: float = Field(gt=0, allow_inf_nan=False)
-
-
-class ReplayStackLimit(_Sourced):
-    """
-    The stack count a player can't hold, and what comes instead: the application that would make it this many ``kills``
-    the player, or ``bursts``, which takes the stacks and hits the player with ``burst_id``, an ability of any mechanic.
-    """
-
-    stacks: int = Field(ge=1)
-    outcome: ReplayLimitOutcome
-    burst_id: int | None = Field(None, description="The burst's damage, with `bursts` only")
-
-    @model_validator(mode="after")
-    def _burst_has_an_id(self) -> ReplayStackLimit:
-        if (self.outcome == "bursts") != (self.burst_id is not None):
-            raise ValueError("'burst_id' goes with outcome 'bursts', which needs it")
-        return self
-
-
-class ReplayOutcome(_Strict):
-    """
-    What a debuff leads to. ``when`` says what sets it off: running out, being dispelled, or either. ``label`` names it
-    while the debuff runs ("Drops cyst"); ``mark`` names what a ``drop`` leaves on the floor ("Cyst").
-    """
-
-    effect: ReplayEffect
-    when: list[ReplayWhen] = Field(min_length=1)
-    label: str = Field(min_length=1)
-    mark: str | None = Field(None, min_length=1)
-
-    @model_validator(mode="after")
-    def _checks(self) -> ReplayOutcome:
-        if len(set(self.when)) != len(self.when):
-            raise ValueError(f"duplicate value in 'when' {self.when}")
-        _check_replay_label("label", self.label)
-        if self.mark is not None:
-            if self.effect != "drop":
-                raise ValueError(f"'mark' is allowed on effect 'drop' only, not '{self.effect}'")
-            _check_replay_label("mark", self.mark)
-        return self
-
-
-class ReplayTankStacks(_Strict):
-    """
-    Marks a debuff whose stacks the replay counts on tanks, under ``label`` (the mechanic's name when unset). The limit
-    is not written here: it is the ``value`` of the mechanic's ``debuff_stacks_gt`` rule.
-    """
-
-    label: str | None = Field(None, min_length=1)
-
-    @model_validator(mode="after")
-    def _checks(self) -> ReplayTankStacks:
-        if self.label is not None:
-            _check_replay_label("label", self.label)
-        return self
-
-
-class ReplayMerge(_Strict):
-    """
-    Marks a debuff that two players clear by meeting when their counts add up to exactly ``total``; any other sum leaves
-    both with that sum as stacks. ``starts`` are the counts a player can begin with, which the log doesn't record:
-    ``tick_id`` is the debuff's damage, which grows with the count. With one possible start it isn't needed.
-    """
-
-    total: int = Field(ge=2)
-    starts: list[Annotated[int, Field(ge=1)]] = Field(min_length=1)
-    tick_id: int | None = None
-
-    @model_validator(mode="after")
-    def _checks(self) -> ReplayMerge:
-        if len(set(self.starts)) != len(self.starts):
-            raise ValueError(f"duplicate value in 'starts' {self.starts}")
-        if not any(self.total - s in self.starts for s in self.starts):
-            raise ValueError(f"no two of 'starts' {self.starts} add up to 'total' {self.total}")
-        if len(self.starts) > 1 and self.tick_id is None:
-            raise ValueError("'tick_id' is required when 'starts' has more than one value")
-        return self
-
-
-# The fields of a debuff that take a map by difficulty as well as one value for all of its entry's.
-_BY_DIFFICULTY = ("lasts_s", "stack_limit")
-
-
-def _on_difficulty[T](value: T | Mapping[Difficulty, T | None] | None, difficulty: Difficulty) -> T | None:
-    """The value on one difficulty; None for one the map leaves out."""
-    return value.get(difficulty) if isinstance(value, Mapping) else value
-
-
-def _limit_form(value: object) -> str:
-    """Whether a ``stack_limit`` is one limit or a map, told by its keys so that an error names one of the two only."""
-    one = isinstance(value, ReplayStackLimit) or (
-        isinstance(value, dict) and value.keys() & ReplayStackLimit.model_fields
-    )
-    return "every_difficulty" if one else "by_difficulty"
-
-
-_OneLimit = Annotated[ReplayStackLimit, Tag("every_difficulty")]
-
-
-class ReplayWas(_Strict):
-    """
-    What a hotfix changed: the values a debuff had on pulls from before the day ``before``. A field left out was the same
-    then, as is a difficulty a map leaves out. A null means the old value isn't known.
-    """
-
-    before: date
-    lasts_s: ReplaySeconds | NoFixedLength | dict[Difficulty, ReplaySeconds | NoFixedLength | None] | None = None
-    radius: ReplayRadius | None = None
-    stack_limit: (
-        Annotated[
-            _OneLimit | Annotated[dict[Difficulty, ReplayStackLimit | None], Tag("by_difficulty")],
-            Discriminator(_limit_form),
-        ]
-        | None
-    ) = None
-
-    @model_validator(mode="after")
-    def _says_something(self) -> ReplayWas:
-        if not self.model_fields_set - {"before"}:
-            raise ValueError(f"the 'was' item before {self.before} names no changed field")
-        return self
-
-
-class ReplayDebuff(_Strict):
-    """
-    One debuff, by the ability ID its aura is applied under, which must be one of its mechanic's ``ability_ids``.
-    ``lasts_s`` is its normal length in seconds, or ``no_fixed_length``. It and ``stack_limit`` can be a map, with one
-    value per difficulty of the entry. Unset (or a difficulty the map leaves out) means not authored. A ``merge`` needs it in seconds on every difficulty:
-    it is the time limit, which tells a debuff that ran out from one that was cleared. ``dispellable`` is whether a
-    dispel can take it off, for a debuff that differs from its mechanic: unset, it can under ``kind: dispel`` and can't
-    under any other. ``worsens`` lists the abilities,
-    of any mechanic, whose hits do more to a player who has it. The stacks a player is meant to take those hits with are
-    not written here: they are the ``value`` of the mechanic's ``debuff_stacks_gt`` rule, and none without one. The other
-    fields hold what the game does now; ``was`` holds what hotfixes replaced, earliest first.
-    """
-
-    ability_id: int
-    lasts_s: ReplaySeconds | NoFixedLength | dict[Difficulty, ReplaySeconds | NoFixedLength] | None = None
-    dispellable: bool | None = None
-    then: ReplayOutcome | None = None
-    radius: ReplayRadius | None = None
-    stack_limit: (
-        Annotated[
-            _OneLimit | Annotated[dict[Difficulty, ReplayStackLimit], Tag("by_difficulty")],
-            Discriminator(_limit_form),
-        ]
-        | None
-    ) = None
-    tank_stacks: ReplayTankStacks | None = None
-    merge: ReplayMerge | None = None
-    worsens: list[int] | None = Field(None, min_length=1)
-    was: list[ReplayWas] = []
-
-    @model_validator(mode="after")
-    def _checks(self) -> ReplayDebuff:
-        days = [w.before for w in self.was]
-        if days != sorted(set(days)):
-            raise ValueError("'was' must list its days earliest first, each once")
-        if self.merge and any("lasts_s" in w.model_fields_set for w in self.was):
-            raise ValueError("'was' can't change the 'lasts_s' of a 'merge'")
-        return self
-
-    def length_s(self, difficulty: Difficulty) -> ReplaySeconds | NoFixedLength | None:
-        """``lasts_s`` on one difficulty, as the game is now."""
-        return _on_difficulty(self.lasts_s, difficulty)
-
-    def on(self, difficulty: Difficulty, day: date | None) -> ReplayDebuff:
-        """The debuff as it was on ``day``, its maps that difficulty's value alone; as it is now with no day."""
-        values: dict[str, Any] = {k: _on_difficulty(getattr(self, k), difficulty) for k in _BY_DIFFICULTY}
-        for old in reversed(self.was if day is not None else []):  # the earliest that still applies has the last word
-            if day is None or day >= old.before:
-                continue
-            for key in old.model_fields_set - {"before"}:
-                value = getattr(old, key)
-                if not isinstance(value, dict):
-                    values[key] = value
-                elif difficulty in value:
-                    values[key] = value[difficulty]
-        return self.model_copy(update=values)
-
-
-class ReplaySoak(_Strict):
-    """
-    What shows that a player soaked. ``ability_id``, one of the mechanic's ``ability_ids``, is the row each soaker gets:
-    the hit, or with ``taken_as: debuff`` the debuff an orb leaves on them, when its damage is a DoT. ``shared`` means
-    one landing hits everyone in it, as every ``soak_count_lt`` mechanic's does; otherwise each row is one player's own
-    orb. ``missed`` is the mechanic whose raid-wide hit follows each one nobody soaked. ``max_players`` is for a landing
-    that hits each player in it in full: the most it should hit.
-    """
-
-    ability_id: int
-    taken_as: Literal["hit", "debuff"] = "hit"
-    shared: bool | None = None
-    missed: str | None = Field(None, min_length=1)
-    max_players: int | None = Field(None, ge=1)
-
-
-class ReplayAimMark(_Strict):
-    """A frontal aimed at the player who has a debuff, one of the mechanic's ``ability_ids``."""
-
-    marked_by: int
-
-
-# What a frontal is aimed by: the way its caster faces, the player its finish names, the player its caster was meleeing,
-# or (``ReplayAimMark``) the player a debuff marks.
-ReplayAim = Literal["facing", "cast_target", "melee_target"] | ReplayAimMark
-
-# Whether a frontal's direction is fixed when its cast starts, or turns with its target until the finish.
-ReplayTurns = Literal["locks", "follows"]
-
-
-class ReplayFrontal(_Strict):
-    """
-    A frontal: ``ability_id`` is the cast, one of the mechanic's ``ability_ids``, and ``aim`` what tells its direction.
-    Without an ``aim`` the replay gives it none. ``turns`` is measured, None while unknown. ``cone`` is its sourced
-    shape; without one only the aim line is drawn.
-    """
-
-    ability_id: int
-    aim: ReplayAim | None = None
-    turns: ReplayTurns | None = None
-    cone: ReplayCone | None = None
-
-
-class ReplayEnemyBuff(_Strict):
-    """
-    A buff on an enemy that the replay shows, by the ability ID its aura is applied under, and what it is. Unlike a
-    debuff's, the ID needn't be one of its mechanic's ``ability_ids``: enemy buffs are fetched unfiltered, and nothing
-    analysis reads names them.
-    """
-
-    ability_id: int
-    kind: ReplayBuffKind
-    label: str | None = Field(None, min_length=1)
-
-    @model_validator(mode="after")
-    def _checks(self) -> ReplayEnemyBuff:
-        if self.label is not None:
-            _check_replay_label("label", self.label)
-        return self
-
-
-class MechanicReplay(_Strict):
-    """A mechanic's ``replay`` block."""
-
-    debuffs: list[ReplayDebuff] = []
-    frontal: ReplayFrontal | None = None
-    soak: ReplaySoak | None = None
-    enemy_buffs: list[ReplayEnemyBuff] = []
-
-    @model_validator(mode="after")
-    def _unique_auras(self) -> MechanicReplay:
-        for key, ids in (
-            ("debuffs", [d.ability_id for d in self.debuffs]),
-            ("enemy_buffs", [b.ability_id for b in self.enemy_buffs]),
-        ):
-            if len(set(ids)) != len(ids):
-                raise ValueError(f"duplicate 'ability_id' in '{key}' {ids}")
-        return self
-
-
-class ReplayViewTankStacks(_Strict):
-    label: str
-    limit: int | None = Field(description="The most stacks that are fine; null when no rule holds a limit")
-
-
-class ReplayViewDebuff(_Strict):
-    """One authored debuff on one difficulty."""
-
-    mechanic_id: str
-    name: str
-    dispellable: bool
-    lasts_ms: int | None = Field(description="The normal length; null with `no_fixed_length` false: not authored")
-    no_fixed_length: bool = Field(description="The debuff runs until something ends it")
-    then: ReplayOutcome | None
-    radius: ReplayRadius | None
-    stack_limit: ReplayStackLimit | None
-    tank_stacks: ReplayViewTankStacks | None
-
-
-class ReplayViewSoak(_Strict):
-    """A soak's head count, from its ``soak_count_lt`` rule; ``phases`` limits it as it limits the rule."""
-
-    mechanic_id: str
-    name: str
-    needed: int
-    phases: list[str] | None
-
-
-class ReplayViewFrontal(_Strict):
-    """One frontal, with who belongs in it (None when the mechanic's failure rule doesn't say)."""
-
-    mechanic_id: str
-    name: str
-    aim: ReplayAim | None = Field(description="What tells its direction; null when nothing is known to")
-    turns: ReplayTurns | None = Field(
-        description="`locks`: its direction is fixed when the cast starts. `follows`: it turns with its target until the "
-        "finish. Null when not known, and `aims` then treats it as one that follows"
-    )
-    cone: ReplayCone | None
-    meant_for: ReplayFrontalTarget | None = Field(description="Who belongs in it; null when no failure rule says")
-
-
-class ReplayViewEnemyBuff(_Strict):
-    """
-    A buff on an enemy the replay shows: every ``enemy_aura_applied`` mechanic's (``judged``) and every one listed under
-    ``enemy_buffs``, which alone gives a ``kind`` and ``label``.
-    """
-
-    mechanic_id: str
-    name: str
-    judged: bool = Field(description="The mechanic's rule counts the buff as a failure")
-    kind: ReplayBuffKind | None
-    label: str | None
-
-
-class ReplayView(_Strict):
-    """
-    What the replay draws from one difficulty's encounter file: ``debuffs`` by aura ability ID, ``soaks`` by each of a
-    soak's ability IDs, ``frontals`` by cast ability ID and ``enemy_buffs`` by aura ability ID.
-    """
-
-    # The API serves the view: all four maps are always there, so the client's types say so.
-    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
-
-    debuffs: dict[int, ReplayViewDebuff] = {}
-    soaks: dict[int, ReplayViewSoak] = {}
-    frontals: dict[int, ReplayViewFrontal] = {}
-    enemy_buffs: dict[int, ReplayViewEnemyBuff] = {}
-
-
 _NO_REPLAY = ReplayView()
-
-
-# Hotfix notes are dated by Blizzard's day, in California. An hour off in summer, when it makes no odds.
-_NOTES_CLOCK = timedelta(hours=-8)
-
-
-def pull_day(report_start_ms: float, pull_start_ms: int) -> date:
-    """The day a pull began, on the clock hotfix notes are dated by. ``pull_start_ms`` counts from the report's start."""
-    return (datetime.fromtimestamp((report_start_ms + pull_start_ms) / 1000, UTC) + _NOTES_CLOCK).date()
 
 
 def load_replay_view(
@@ -1420,447 +889,6 @@ def load_replay_view(
 def replay_hash(view: ReplayView) -> str:
     """The content hash of what the replay reads from an encounter file, which ``encfile_hash`` doesn't cover."""
     return _content_hash(view)
-
-
-def _replay_view(enc: EncounterFile, day: date | None) -> ReplayView:
-    """``enc`` is one difficulty's view, so each mechanic lists that difficulty alone."""
-    debuffs: dict[int, ReplayViewDebuff] = {}
-    soaks: dict[int, ReplayViewSoak] = {}
-    frontals: dict[int, ReplayViewFrontal] = {}
-    enemy_buffs: dict[int, ReplayViewEnemyBuff] = {}
-    for mech in enc.mechanics:
-        rule = mech.failure
-        judged = rule is not None and rule.rule == "enemy_aura_applied"
-        authored = {b.ability_id: b for b in mech.replay.enemy_buffs} if mech.replay else {}
-        for ability_id in [*(mech.ability_ids if judged else []), *authored]:
-            buff = authored.get(ability_id)
-            enemy_buffs[ability_id] = ReplayViewEnemyBuff(
-                mechanic_id=mech.id,
-                name=mech.name,
-                judged=judged and ability_id in mech.ability_ids,
-                kind=buff.kind if buff else None,
-                label=buff.label if buff else None,
-            )
-        if rule is not None and rule.rule == "soak_count_lt" and rule.value is not None:
-            soak = ReplayViewSoak(mechanic_id=mech.id, name=mech.name, needed=rule.value, phases=rule.phases)
-            soaks.update(dict.fromkeys(mech.ability_ids, soak))
-        if mech.replay is None:
-            continue
-        limit = rule.value if rule is not None and rule.rule == "debuff_stacks_gt" else None
-        for debuff in (d.on(mech.difficulties[0], day) for d in mech.replay.debuffs):
-            lasts = debuff.lasts_s
-            stacks = debuff.tank_stacks
-            debuffs[debuff.ability_id] = ReplayViewDebuff(
-                mechanic_id=mech.id,
-                name=mech.name,
-                dispellable=mech.kind == "dispel" if debuff.dispellable is None else debuff.dispellable,
-                lasts_ms=round(lasts * 1000) if isinstance(lasts, float) else None,
-                no_fixed_length=lasts == "no_fixed_length",
-                then=debuff.then,
-                radius=debuff.radius,
-                stack_limit=_on_difficulty(debuff.stack_limit, mech.difficulties[0]),
-                tank_stacks=ReplayViewTankStacks(label=stacks.label or mech.name, limit=limit) if stacks else None,
-            )
-        if (frontal := mech.replay.frontal) is not None:
-            frontals[frontal.ability_id] = ReplayViewFrontal(
-                mechanic_id=mech.id,
-                name=mech.name,
-                aim=frontal.aim,
-                turns=frontal.turns,
-                cone=frontal.cone,
-                meant_for=_FRONTAL_RULES.get(rule.rule) if rule is not None else None,
-            )
-    return ReplayView(debuffs=debuffs, soaks=soaks, frontals=frontals, enemy_buffs=enemy_buffs)
-
-
-MECHANIC_DESCRIPTION_MAX_CHARS = 300
-# One line on the pull summary's card and two on the replay's.
-MECHANIC_FIX_MAX_CHARS = 70
-
-
-class Mechanic(_Entry):
-    """
-    One mechanic. ``description`` says in plain text what the mechanic does and, when it has a ``failure`` rule, what
-    a failure means (who failed and how). It is shown to people and to the analyst, so a mechanic with a failure rule
-    requires one. ``icon_ability_id`` picks which of its ``ability_ids`` stands for it as an icon (``icon_id``: the
-    first ability ID when unset). ``fix`` says what to do differently on the next pull; without one a mechanic with
-    a ``failure`` rule gets its rule's default line (``fix_lines``). ``verified`` is true only once a person has
-    inspected the entry (IDs, rule, threshold, blame and description) against the logs; the dashboard tags unverified
-    mechanics. ``replay`` says how the replay draws it. None of ``fix``, ``verified`` and ``replay`` is in
-    ``encfile_hash``, since analysis never reads them.
-    """
-
-    id: str
-    name: str
-    description: str | None = Field(None, min_length=1, max_length=MECHANIC_DESCRIPTION_MAX_CHARS)
-    fix: str | None = Field(None, min_length=1, max_length=MECHANIC_FIX_MAX_CHARS)
-    ability_ids: list[int] = Field(min_length=1)
-    icon_ability_id: int | None = None
-    kind: MechanicKind
-    failure: FailureRule | None = None
-    cluster_window_ms: int = 1000
-    # Cluster hits separately per source NPC (actor and instance), so adds that hit together are one occurrence each.
-    cluster_per_source: bool = False
-    severity: Literal["low", "medium", "high"] = "medium"
-    verified: bool = False
-    replay: MechanicReplay | None = None
-
-    @property
-    def icon_id(self) -> int:
-        """The ability that stands for the mechanic as an icon: ``icon_ability_id``, else the first ability ID."""
-        return self.icon_ability_id if self.icon_ability_id is not None else self.ability_ids[0]
-
-    @field_validator("replay", mode="wrap")
-    @classmethod
-    def _name_the_mechanic(cls, value: Any, handler: ValidatorFunctionWrapHandler, info: ValidationInfo) -> Any:
-        # Pydantic locates a nested error by list position only.
-        try:
-            return handler(value)
-        except ValidationError as e:
-            errors = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'replay'}: {x['msg']}" for x in e.errors())
-            raise ValueError(f"mechanic '{info.data.get('id')}': bad 'replay' block: {errors}") from e
-
-    @model_validator(mode="after")
-    def _replay_fits_the_entry(self) -> Mechanic:
-        if self.replay is None:
-            return self
-        frontal, soak = self.replay.frontal, self.replay.soak
-        named = [d.ability_id for d in self.replay.debuffs]
-        named += [d.merge.tick_id for d in self.replay.debuffs if d.merge and d.merge.tick_id is not None]
-        named += [part.ability_id for part in (frontal, soak) if part is not None]
-        if frontal is not None and isinstance(frontal.aim, ReplayAimMark):
-            named.append(frontal.aim.marked_by)
-        unknown = sorted(set(named) - set(self.ability_ids))
-        if unknown:
-            raise ValueError(f"mechanic '{self.id}': 'replay' names ability IDs not in its 'ability_ids': {unknown}")
-        for debuff in self.replay.debuffs:
-            for key, value in ((k, getattr(x, k)) for x in (debuff, *debuff.was) for k in _BY_DIFFICULTY):
-                extra = sorted(set(value) - set(self.difficulties)) if isinstance(value, dict) else []
-                if extra:
-                    raise ValueError(
-                        f"mechanic '{self.id}': '{key}' of {debuff.ability_id} names difficulties the entry doesn't "
-                        f"apply to: {', '.join(extra)}"
-                    )
-            if debuff.merge and not all(isinstance(debuff.length_s(d), float) for d in self.difficulties):
-                raise ValueError(
-                    f"mechanic '{self.id}': 'merge' of {debuff.ability_id} needs 'lasts_s' in seconds on every difficulty"
-                )
-        if soak is not None:
-            self._check_soak(soak)
-        return self
-
-    def _check_soak(self, soak: ReplaySoak) -> None:
-        """A soak must agree with the mechanic's failure rule, and its fields with each other."""
-        rule = self.failure.rule if self.failure is not None else None
-        needed = self.failure.value if self.failure is not None and rule == "soak_count_lt" else None
-        if needed is not None and soak.shared is False:
-            raise ValueError(f"mechanic '{self.id}': its 'soak_count_lt' rule makes the soak a 'shared' one")
-        shared = soak.shared or needed is not None
-        if soak.max_players is not None and (not shared or soak.max_players < (needed or 1)):
-            raise ValueError(
-                f"mechanic '{self.id}': 'max_players' needs a 'shared' soak and can't be under its 'soak_count_lt' value"
-            )
-        if soak.taken_as == "debuff" and shared:
-            raise ValueError(
-                f"mechanic '{self.id}': 'taken_as: debuff' is for orbs one player takes, not a 'shared' soak"
-            )
-
-    @model_validator(mode="after")
-    def _description(self) -> Mechanic:
-        if self.failure is not None and self.description is None:
-            raise ValueError(f"mechanic '{self.id}' has a failure rule and needs a 'description'")
-        if self.description is not None:
-            text = self.description
-            if text != text.strip() or "\n" in text or "\r" in text:
-                raise ValueError(
-                    f"mechanic '{self.id}': 'description' must be one line of plain text with no surrounding spaces"
-                )
-        if self.fix is not None and (self.fix != self.fix.strip() or self.fix.splitlines() != [self.fix]):
-            raise ValueError(f"mechanic '{self.id}': 'fix' must be one line of plain text with no surrounding spaces")
-        if self.icon_ability_id is not None and self.icon_ability_id not in self.ability_ids:
-            raise ValueError(f"mechanic '{self.id}': 'icon_ability_id' must be one of its 'ability_ids'")
-        return self
-
-    @model_serializer(mode="wrap")
-    def _drop_unset_optionals(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        # Leaving an unset description, icon or cluster_per_source out keeps the content hash of mechanics without them.
-        data: dict[str, Any] = handler(self)
-        for key in ("description", "fix", "icon_ability_id", "replay"):
-            if data.get(key) is None:
-                data.pop(key, None)
-        if not data.get("cluster_per_source"):
-            data.pop("cluster_per_source", None)
-        return data
-
-
-class DamageWindow(_Entry):
-    id: str
-    name: str
-    ability_ids: list[int] = Field(min_length=1)
-    cluster_window_ms: int = 2000
-    expected_defensive_cooldowns: int = 1  # defensive raid cooldowns a covered occurrence needs
-
-
-class BurnWindow(_Entry):
-    """
-    A stretch of the fight to spend offensive cooldowns in, marked by events of ``ability_ids`` (hits on players and
-    casts by enemies) and by spans of ``aura_ids`` (from each apply to its remove, on any actor, or only on actors
-    with game ID ``npc_game_id``). It needs at least one of the two. Markers and spans whose gap is at most
-    ``cluster_window_ms`` form one occurrence, which runs from its first marker or span start to its last marker or
-    span end. ``phases`` keeps only the markers, and the spans starting, in one of those phases. ``stakes`` says what
-    missing the window costs: ``critical`` when it wipes the raid, directly or through an enrage that leaves no room
-    to miss it; ``optimal`` when using it only eases or shortens the fight. ``ends_with_adds`` says an occurrence runs
-    as long as adds live, so its length is a result. ``opens_with`` names the enemy cast among ``ability_ids`` that
-    opens each occurrence of such a window: an occurrence without one is adds left from the one before, so neither has
-    a length. Both are for readers, and like a mechanic's ``fix`` they are not in ``encfile_hash``.
-    """
-
-    id: str
-    name: str
-    stakes: Stakes
-    ability_ids: list[int] = []
-    aura_ids: list[int] = []
-    npc_game_id: int | None = None
-    cluster_window_ms: int = Field(gt=0)
-    phases: list[str] | None = Field(None, min_length=1)
-    ends_with_adds: bool = False
-    opens_with: int | None = None
-
-    @model_validator(mode="after")
-    def _checks(self) -> BurnWindow:
-        if not self.ability_ids and not self.aura_ids:
-            raise ValueError(f"burn window '{self.id}' needs 'ability_ids' or 'aura_ids'")
-        if self.opens_with is not None and not (self.ends_with_adds and self.opens_with in self.ability_ids):
-            raise ValueError(
-                f"burn window '{self.id}': 'opens_with' needs 'ends_with_adds' and one of its 'ability_ids'"
-            )
-        if self.npc_game_id is not None and not self.aura_ids:
-            raise ValueError(f"burn window '{self.id}': 'npc_game_id' limits aura holders and needs 'aura_ids'")
-        for key, ids in (("ability_ids", self.ability_ids), ("aura_ids", self.aura_ids)):
-            if len(set(ids)) != len(ids):
-                raise ValueError(f"burn window '{self.id}': duplicate ID in '{key}' {ids}")
-        if self.phases is not None and len(set(self.phases)) != len(self.phases):
-            raise ValueError(f"burn window '{self.id}': duplicate phase in 'phases' {self.phases}")
-        return self
-
-    @model_serializer(mode="wrap")
-    def _drop_unset(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        # Leaving unset phases, aura_ids and npc_game_id out keeps the content hash of windows without them.
-        data: dict[str, Any] = handler(self)
-        for key in ("phases", "npc_game_id"):
-            if data.get(key) is None:
-                data.pop(key, None)
-        if not data.get("aura_ids"):
-            data.pop("aura_ids", None)
-        if not data.get("ends_with_adds"):
-            data.pop("ends_with_adds", None)
-        if data.get("opens_with") is None:
-            data.pop("opens_with", None)
-        return data
-
-
-class IgnoredAbility(_Entry):
-    """Known noise, excluded from unregistered damage."""
-
-    ability_id: int
-    name: str
-
-
-class Zone(_Strict):
-    """The WCL zone (raid instance) the encounter belongs to."""
-
-    id: int
-    name: str
-
-
-class EncounterFile(_Strict):
-    encounter_id: int
-    name: str
-    zone: Zone
-    file_version: int
-    phases: list[Phase] = Field(min_length=1)
-    mechanics: list[Mechanic] = []
-    damage_windows: list[DamageWindow] = []
-    burn_windows: list[BurnWindow] = []
-    ignored_abilities: list[IgnoredAbility] = []
-
-    @model_validator(mode="after")
-    def _consistent(self) -> EncounterFile:
-        for difficulty in self.difficulties():
-            _check_view(self, difficulty)
-        return self
-
-    @model_serializer(mode="wrap")
-    def _drop_no_burn_windows(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        # Leaving an empty burn_windows out keeps the content hash of files without any what it was before.
-        data: dict[str, Any] = handler(self)
-        if not data.get("burn_windows"):
-            data.pop("burn_windows", None)
-        return data
-
-    def difficulties(self) -> list[Difficulty]:
-        """Every difficulty any entry applies to, easiest first."""
-        entries: list[_Entry] = [
-            *self.phases,
-            *self.mechanics,
-            *self.damage_windows,
-            *self.burn_windows,
-            *self.ignored_abilities,
-        ]
-        used = {d for e in entries for d in e.difficulties}
-        return [d for d in _DIFFICULTY_ORDER if d in used]
-
-    def for_difficulty(self, difficulty: int | str | None) -> EncounterFile | None:
-        """
-        The entries for one difficulty (a WCL code or a name), each listing only that difficulty.
-        None when no phase covers it, which includes an unknown or missing difficulty.
-        """
-        name = WCL_DIFFICULTY.get(difficulty) if isinstance(difficulty, int) else difficulty
-        if name is None or not any(name in p.difficulties for p in self.phases):
-            return None
-
-        def pick(entries: Sequence[_E]) -> list[_E]:
-            return [e.model_copy(update={"difficulties": [name]}) for e in entries if name in e.difficulties]
-
-        return self.model_copy(
-            update={
-                "phases": pick(self.phases),
-                "mechanics": pick(self.mechanics),
-                "damage_windows": pick(self.damage_windows),
-                "burn_windows": pick(self.burn_windows),
-                "ignored_abilities": pick(self.ignored_abilities),
-            }
-        )
-
-    def ability_ids(self) -> list[int]:
-        """Every ability ID the file refers to (mechanics, damage and burn windows, phase triggers), sorted."""
-        ids = {i for m in self.mechanics for i in m.ability_ids}
-        ids |= {i for w in self.damage_windows for i in w.ability_ids}
-        ids |= {i for w in self.burn_windows for i in w.ability_ids}
-        ids |= {p.start.ability_id for p in self.phases if p.start.ability_id is not None}
-        return sorted(ids)
-
-    def registered_ability_ids(self) -> set[int]:
-        """Abilities that do not count as unregistered damage."""
-        return set(self.ability_ids()) | {a.ability_id for a in self.ignored_abilities}
-
-
-def _check_view(enc: EncounterFile, difficulty: Difficulty) -> None:
-    """Rules that hold within one difficulty. IDs may repeat across entries whose difficulties don't overlap."""
-
-    def on(entries: Sequence[_E]) -> list[_E]:
-        return [e for e in entries if difficulty in e.difficulties]
-
-    phases, mechanics = on(enc.phases), on(enc.mechanics)
-    if not phases:
-        raise ValueError(f"{difficulty}: entries apply to it but no phase does")
-    _unique("phase", [p.id for p in phases], difficulty)
-    _unique("mechanic", [m.id for m in mechanics], difficulty)
-    _unique("damage window", [w.id for w in on(enc.damage_windows)], difficulty)
-    if phases[0].start.trigger != "pull":
-        raise ValueError(f"{difficulty}: first phase '{phases[0].id}' must use trigger: pull")
-    for phase in phases[1:]:
-        if phase.start.trigger == "pull":
-            raise ValueError(f"{difficulty}: only the first phase may use trigger: pull (phase '{phase.id}')")
-    _check_repeat(phases, difficulty)
-    phase_ids = {p.id for p in phases}
-    for mech in mechanics:
-        unknown = [p for p in (mech.failure.phases or []) if p not in phase_ids] if mech.failure else []
-        if unknown:
-            raise ValueError(
-                f"{difficulty}: mechanic '{mech.id}' limits its failures to phase(s) {', '.join(unknown)}, which "
-                f"{difficulty} doesn't have"
-            )
-        missed = mech.replay.soak.missed if mech.replay and mech.replay.soak else None
-        if missed is not None and (missed == mech.id or missed not in {m.id for m in mechanics}):
-            raise ValueError(
-                f"{difficulty}: mechanic '{mech.id}' has a soak whose 'missed' is '{missed}', which is no other "
-                f"mechanic of {difficulty}"
-            )
-        listed = {i for m in mechanics for i in m.ability_ids}
-        for debuff in mech.replay.debuffs if mech.replay else ():
-            limits = [_on_difficulty(x, difficulty) for x in (debuff.stack_limit, *(w.stack_limit for w in debuff.was))]
-            bursts = [limit.burst_id for limit in limits if limit is not None and limit.burst_id is not None]
-            for key, named in (("worsens", debuff.worsens or []), ("burst_id", bursts)):
-                loose = [i for i in named if i not in listed]
-                if loose:
-                    raise ValueError(
-                        f"{difficulty}: mechanic '{mech.id}' has a debuff whose '{key}' names ability IDs no mechanic "
-                        f"of {difficulty} lists: {loose}"
-                    )
-    owner: dict[int, str] = {}
-    for mech in mechanics:
-        for ability_id in mech.ability_ids:
-            if ability_id in owner:
-                raise ValueError(
-                    f"{difficulty}: ability {ability_id} is in mechanics '{owner[ability_id]}' and '{mech.id}'"
-                )
-            owner[ability_id] = mech.id
-    _check_enemy_buffs(mechanics, owner, difficulty)
-    burns = on(enc.burn_windows)
-    _unique("burn window", [b.id for b in burns], difficulty)
-    burn_owner: dict[int, str] = {}
-    aura_owner: dict[int, str] = {}
-    for burn in burns:
-        unknown = [p for p in (burn.phases or []) if p not in phase_ids]
-        if unknown:
-            raise ValueError(
-                f"{difficulty}: burn window '{burn.id}' limits its markers to phase(s) {', '.join(unknown)}, which "
-                f"{difficulty} doesn't have"
-            )
-        for ability_id in burn.ability_ids:
-            if ability_id in burn_owner:
-                raise ValueError(
-                    f"{difficulty}: ability {ability_id} is in burn windows '{burn_owner[ability_id]}' and '{burn.id}'"
-                )
-            burn_owner[ability_id] = burn.id
-        for aura_id in burn.aura_ids:
-            if aura_id in aura_owner:
-                raise ValueError(
-                    f"{difficulty}: aura {aura_id} is in burn windows '{aura_owner[aura_id]}' and '{burn.id}'"
-                )
-            aura_owner[aura_id] = burn.id
-
-
-def _check_enemy_buffs(mechanics: Sequence[Mechanic], owner: dict[int, str], difficulty: Difficulty) -> None:
-    """One mechanic per enemy buff: its own ability, or one no mechanic lists. ``owner`` is who lists each ability."""
-    shown: dict[int, str] = {}
-    for mech in mechanics:
-        for buff in mech.replay.enemy_buffs if mech.replay else []:
-            other = shown.get(buff.ability_id, owner.get(buff.ability_id, mech.id))
-            if other != mech.id:
-                raise ValueError(
-                    f"{difficulty}: enemy buff {buff.ability_id} is in mechanics '{other}' and '{mech.id}'"
-                )
-            shown[buff.ability_id] = mech.id
-
-
-def _check_repeat(phases: list[Phase], difficulty: Difficulty) -> None:
-    """The repeating phases are one run of the list, after the first phase, with triggers that refire."""
-    flags = [p.repeat for p in phases]
-    if not any(flags):
-        return
-    first = flags.index(True)
-    if first == 0:
-        raise ValueError(f"{difficulty}: the first phase '{phases[0].id}' cannot repeat")
-    end = first + flags[first:].index(False) if not all(flags[first:]) else len(flags)
-    if any(flags[end:]):
-        stray = next(p.id for p in phases[end:] if p.repeat)
-        raise ValueError(
-            f"{difficulty}: repeating phases must be one run; '{stray}' repeats after '{phases[end].id}', which doesn't"
-        )
-    for phase in phases[first:end]:
-        if phase.start.trigger not in REPEATABLE_TRIGGERS:
-            raise ValueError(
-                f"{difficulty}: repeating phase '{phase.id}' uses trigger '{phase.start.trigger}'; a repeating "
-                f"phase needs one of {', '.join(sorted(REPEATABLE_TRIGGERS))}"
-            )
-
-
-def _unique(label: str, ids: list[str], difficulty: Difficulty) -> None:
-    dupes = sorted({i for i in ids if ids.count(i) > 1})
-    if dupes:
-        raise ValueError(f"duplicate {label} id(s) on {difficulty}: {', '.join(dupes)}")
 
 
 # ---------------------------------------------------------------------------
@@ -2187,16 +1215,6 @@ def load_spell_reach(path: Path | None = None, utility: ReplayUtility | None = N
 def load_encounter_file(path: Path) -> EncounterFile:
     path = Path(path)
     return _cached_load(("encounter", path.resolve()), path, lambda: parse_encounter(_read_yaml(path), str(path)))
-
-
-def slugify(name: str) -> str:
-    """Lowercase ASCII words joined by underscores; apostrophes are dropped (``Ula'tek`` -> ``ulatek``)."""
-    return re.sub(r"[^a-z0-9]+", "_", re.sub(r"['’]", "", name.lower())).strip("_")
-
-
-def encounter_relpath(enc: EncounterFile) -> str:
-    """Where ``enc`` lives under the encounter root: ``<zone_id>-<zone_slug>/<encounter_id>-<encounter_slug>.yaml``."""
-    return f"{enc.zone.id}-{slugify(enc.zone.name)}/{enc.encounter_id}-{slugify(enc.name)}.yaml"
 
 
 def _load_at(path: Path, root: Path) -> EncounterFile:

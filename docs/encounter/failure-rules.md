@@ -2,7 +2,7 @@
 
 Every condition an encounter file can mark as a failure, and who each one is charged to. A mechanic takes at most
 one rule, as `failure: {rule: <name>, ...}`; the names and parameters are validated by `FailureRule` and `Blame` in
-`src/khadbot/encounter/config_files/`, and `annotate/failures.py` applies them.
+`src/khadbot/encounter/config_files/rules.py`, and `annotate/failures.py` applies them.
 
 ## How failures are recorded
 

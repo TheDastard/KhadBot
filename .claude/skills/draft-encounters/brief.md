@@ -56,7 +56,7 @@ what you need; spend your budget on the logs and judgement.
    players, units with spawn times and lowest health, and deaths; pass one fight for a single pull's timings.
    Compare kills with wipes to see what ends attempts. `uv run python main.py digest <code> <fight> --unregistered`
    lists damage no file registers. Write any further throwaway scripts in your own scratchpad, not the repo.
-2. **Write** `config/encounters/<folder>/<stored id>-<slug>.yaml` (slug rule in `config_files/`), shaped like
+2. **Write** `config/encounters/<folder>/<stored id>-<slug>.yaml` (slug rule in `config_files/encounter_file.py`), shaped like
    the templates: a header comment (boss, PTR build, report and fights, pull counts, furthest progress, pointer to
    its follow-ups heading, that WCL IDs differ from journal IDs), phases (only those the logs show), mechanics
    (kind, severity, failure rule, blame where one player's mistake costs the raid), damage windows with
