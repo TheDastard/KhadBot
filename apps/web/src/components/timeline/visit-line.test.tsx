@@ -46,7 +46,11 @@ function Section({ openOn = null }: { openOn?: { startMs: number; endMs: number 
 
 const at = (query: string) => window.history.replaceState(null, "", `/r/T/p/1/replay${query}`);
 const line = () => screen.queryByTestId("timeline-visit");
-const frames = () => act(() => new Promise((resolve) => setTimeout(resolve, 80)));
+/** Focus moves two animation frames after the chart is drawn (reveal.ts), however long a busy machine takes over them. */
+const frames = () =>
+  act(async () => {
+    for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
 
 beforeEach(() => {
   window.localStorage.clear();
