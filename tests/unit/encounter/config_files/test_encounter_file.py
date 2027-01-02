@@ -1,5 +1,5 @@
 """
-tests/unit/encounter/test_config_files.py
+tests/unit/encounter/config_files/test_encounter_file.py
 
 Cooldown registry, friendly-damage registry and encounter file loading, validation and hashing.
 Every validation rule has a failing case.

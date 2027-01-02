@@ -1,5 +1,5 @@
 """
-tests/unit/encounter/test_replay_fields.py
+tests/unit/encounter/config_files/test_replay_fields.py
 
 A mechanic's ``replay`` block: what loads, what the replay view resolves it to per difficulty, and that it changes
 nothing analysis computes, stores, fetches or sends to a model.

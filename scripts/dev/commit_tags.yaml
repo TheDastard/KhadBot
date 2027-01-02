@@ -44,6 +44,7 @@ tags:
         description: Encounter-file and cooldown-registry formats and loaders, and the registry builders
         paths:
           - src/khadbot/encounter/config_files/**
+          - tests/unit/encounter/config_files/**
           - src/khadbot/encounter/registry_candidates.py
           - config/registries/**
           - src/khadbot/encounter/spec_roles.py
