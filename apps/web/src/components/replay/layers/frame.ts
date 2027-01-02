@@ -11,11 +11,10 @@ import { npcAt, playerAt, unitKey } from "../tracks";
 
 import type { Overlay } from "./index";
 import type { Corner, LayerFrame, Pass, UnitRef } from "./layer";
-import { textWidth } from "./paint";
-import { FOLLOW_R, LINKED_R, npcRadius, RING_R } from "./units";
+import { sans, textWidth } from "./paint";
+import { CORNER_INSET, FOLLOW_R, LINKED_R, npcRadius, RING_R } from "./shared";
 
-const LABEL_FONT = "600 12px 'IBM Plex Sans', sans-serif";
-const CORNER = 10;
+const LABEL_FONT = sans(12, 600);
 /** Between stacked boxes and bars. */
 const BETWEEN = 2;
 
@@ -47,7 +46,7 @@ export class OverlayPainter {
     const { view } = o;
     const scale = scaleBarYd(view.pxPerYd) * view.pxPerYd;
     this.shapes = [...(o.keepClear ?? []), { x: view.width - 16 - scale, y: view.height - 34, w: scale, h: 24 }];
-    this.corners = { "top-left": CORNER, "bottom-left": view.height - CORNER, "bottom-right": view.height - CORNER - 30 };
+    this.corners = { "top-left": CORNER_INSET, "bottom-left": view.height - CORNER_INSET, "bottom-right": view.height - CORNER_INSET - 30 };
     this.frame = this.layerFrame();
   }
 
@@ -154,7 +153,7 @@ export class OverlayPainter {
         const top = corner === "top-left";
         const y = top ? corners[corner] : corners[corner] - h;
         corners[corner] = top ? y + h + BETWEEN : y - BETWEEN;
-        const out = { x: corner === "bottom-right" ? view.width - CORNER - w : CORNER, y, w, h };
+        const out = { x: corner === "bottom-right" ? view.width - CORNER_INSET - w : CORNER_INSET, y, w, h };
         shapes.push(out);
         return out;
       },

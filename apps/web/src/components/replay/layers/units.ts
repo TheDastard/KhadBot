@@ -9,22 +9,11 @@ import type { Palette, Placed, SceneOptions } from "../draw";
 import { lensAlpha } from "../lenses";
 import { NPC_FRESH_MS, roleShape, type AddShape, type RoleShape } from "../tracks";
 
-import { classColour, crossOut, label } from "./paint";
+import { circle, classColour, crossOut, haloText, label } from "./paint";
+import { ADD_PORTRAIT_R, ADD_R, BOSS_PORTRAIT_R, BOSS_R, FOLLOW_R, LINKED_R, npcRadius, RING_R } from "./shared";
 
 export const DOT_R = 6.5;
-export const RING_R = 10.5;
-export const FOLLOW_R = 15;
-export const LINKED_R = 18;
-/** An add's marker, centre to corner. */
-export const ADD_R = 10;
-/** The boss's disc. */
-export const BOSS_R = 18;
-/**
- * The disc of an add and of a boss drawn with their own portrait: the creature's real radius on the floor, but at least
- * `min` px, large enough to recognise it, and at most `max` px, which grows with the zoom as the floor does.
- */
-export const ADD_PORTRAIT_R = { min: 14, max: 20 };
-export const BOSS_PORTRAIT_R = { min: 22, max: 40 };
+export { ADD_PORTRAIT_R, ADD_R, BOSS_PORTRAIT_R, BOSS_R, npcRadius, RING_R };
 
 /** At or above this zoom, every player without a name label gets their name's first two letters under the marker. */
 export const INITIALS_ZOOM = 2;
@@ -109,14 +98,6 @@ function addPath(ctx: CanvasRenderingContext2D, shape: AddShape, x: number, y: n
   ctx.closePath();
 }
 
-/** An NPC's marker radius, for drawing, labels and hit-testing. */
-export function npcRadius(n: Pick<Placed, "unit">, o: Pick<SceneOptions, "npcPortraits" | "view" | "zoom">): number {
-  const portrait = o.npcPortraits?.get(n.unit.key);
-  if (!portrait) return n.unit.boss ? BOSS_R : ADD_R;
-  const { min, max } = n.unit.boss ? BOSS_PORTRAIT_R : ADD_PORTRAIT_R;
-  return Math.max(min, Math.min(max * (o.zoom ?? 1), (portrait.radiusYd ?? 0) * o.view.pxPerYd));
-}
-
 /**
  * The name written over each add name's pack, by unit key: on the add drawn first (its freshest living unit), with
  * the count of living units of that name on the floor ("Spectral Coil ×3"). The boss writes its own name.
@@ -166,8 +147,7 @@ function drawNpcs(ctx: CanvasRenderingContext2D, o: SceneOptions, which: "dead" 
     const accent = at.dead ? p.mut : n.unit.boss ? p.bad : mark?.accent ? p[mark.accent] : p.bad;
     ctx.setLineDash(stale ? [3, 3] : []);
     if (own || n.unit.boss) {
-      ctx.beginPath();
-      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      circle(ctx, sx, sy, r);
       ctx.globalAlpha = at.dead ? 0.5 : stale ? 0.6 : 1;
       ctx.fillStyle = own ? p.portrait : p.s3;
       ctx.fill();
@@ -181,8 +161,7 @@ function drawNpcs(ctx: CanvasRenderingContext2D, o: SceneOptions, which: "dead" 
         const w = (img.naturalWidth / img.naturalHeight) * h;
         ctx.drawImage(img, sx - w / 2, sy - r, w, h);
         ctx.restore();
-        ctx.beginPath();
-        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        circle(ctx, sx, sy, r);
       }
       ctx.globalAlpha = 1;
       ctx.strokeStyle = accent;
@@ -204,11 +183,7 @@ function drawNpcs(ctx: CanvasRenderingContext2D, o: SceneOptions, which: "dead" 
       ctx.font = "600 9px 'IBM Plex Mono', monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = p.bg;
-      ctx.strokeText(String(mark.number), sx + off, sy + off + 0.5);
-      ctx.fillStyle = p.ink;
-      ctx.fillText(String(mark.number), sx + off, sy + off + 0.5);
+      haloText(ctx, String(mark.number), sx + off, sy + off + 0.5, p.ink, p.bg);
     }
     if (at.dead) crossOut(ctx, sx, sy, r * 0.55, p.mut);
 
@@ -233,8 +208,7 @@ function drawNpcs(ctx: CanvasRenderingContext2D, o: SceneOptions, which: "dead" 
 function healthRing(ctx: CanvasRenderingContext2D, { sx, sy, health }: Placed, p: Palette) {
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = p.line;
-  ctx.beginPath();
-  ctx.arc(sx, sy, RING_R, 0, Math.PI * 2);
+  circle(ctx, sx, sy, RING_R);
   ctx.stroke();
   if (health !== null && health > 0) {
     ctx.strokeStyle = health < 35 ? p.bad : p.mut;
@@ -286,16 +260,14 @@ function drawPlayers(ctx: CanvasRenderingContext2D, o: SceneOptions, pass: "ring
       ctx.strokeStyle = p.acc;
       ctx.lineWidth = 2;
       if (at.dead) ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.arc(sx, sy, FOLLOW_R, 0, Math.PI * 2);
+      circle(ctx, sx, sy, FOLLOW_R);
       ctx.stroke();
       ctx.setLineDash([]);
     }
     if (isLinked) {
       ctx.strokeStyle = p.info;
       ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(sx, sy, isFollowed ? LINKED_R : FOLLOW_R, 0, Math.PI * 2);
+      circle(ctx, sx, sy, isFollowed ? LINKED_R : FOLLOW_R);
       ctx.stroke();
     }
     const text = playerLabel(pl, o);

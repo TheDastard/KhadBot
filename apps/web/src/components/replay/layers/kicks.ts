@@ -16,7 +16,8 @@ import { indexAtOrBefore } from "../tracks";
 import { seconds } from "../wording";
 
 import { defineLayer, type LayerFrame, type LayerSource, type SceneData, type UnitRef } from "./layer";
-import { line, ring, textWidth } from "./paint";
+import { line, ring, sans, STRIPE_W, textWidth } from "./paint";
+import { CORNER_INSET, SMALL_W } from "./shared";
 
 const KICKED_MS = 5000;
 const ENDED_MS = 3000;
@@ -28,12 +29,9 @@ const FLASH_MS = 1500;
 const ROW_H = 22;
 const HEAD_H = 18;
 const MAX_ROWS = 8;
-/** Below this width the floor is the pop-up replay's, where the list is the newest row alone and narrower. */
-const SMALL_W = 500;
 const PAD = 9;
-const EDGE = 10;
-const NAME_FONT = "600 12px 'IBM Plex Sans', sans-serif";
-const NOTE_FONT = "500 11px 'IBM Plex Sans', sans-serif";
+const NAME_FONT = sans(12, 600);
+const NOTE_FONT = sans(11, 500);
 
 /** `open` while the log doesn't say how it ended. */
 type Outcome = SceneData["kicks"][number]["outcome"];
@@ -170,14 +168,15 @@ function panel(f: LayerFrame, x: number, y: number, w: number, h: number) {
 }
 
 function drawList(data: KickData, f: LayerFrame) {
+  // On a small floor the list is the newest row alone, and narrower.
   const small = f.width < SMALL_W;
   const max = small ? 1 : Math.max(1, Math.min(MAX_ROWS, Math.floor((f.height * 0.45) / (ROW_H + 2))));
   const rows = kickRowsAt(data, f.ms, max);
   if (!rows.length) return;
   const { ctx, palette: p } = f;
-  const w = Math.round(Math.min(f.width - 2 * EDGE, 270, Math.max(180, f.width * (small ? 0.45 : 0.42))));
+  const w = Math.round(Math.min(f.width - 2 * CORNER_INSET, 270, Math.max(180, f.width * (small ? 0.45 : 0.42))));
   const title = `Kicks: ${count(data.landed, f.ms)} landed, ${count(data.missed, f.ms)} missed`;
-  const head = f.clear({ x: EDGE, y: EDGE, w: Math.ceil(textWidth(ctx, NAME_FONT, title)) + 2 * PAD, h: HEAD_H }, "down");
+  const head = f.clear({ x: CORNER_INSET, y: CORNER_INSET, w: Math.ceil(textWidth(ctx, NAME_FONT, title)) + 2 * PAD, h: HEAD_H }, "down");
   panel(f, head.x, head.y, head.w, head.h);
   ctx.font = NAME_FONT;
   ctx.textAlign = "left";
@@ -185,7 +184,7 @@ function drawList(data: KickData, f: LayerFrame) {
   ctx.fillText(title, head.x + PAD, head.y + head.h / 2 + 0.5);
 
   for (const row of rows) {
-    const { x, y } = f.clear({ x: EDGE, y: head.y, w, h: ROW_H }, "down");
+    const { x, y } = f.clear({ x: CORNER_INSET, y: head.y, w, h: ROW_H }, "down");
     panel(f, x, y, w, ROW_H);
     const live = f.ms < row.endMs;
     const note = kickNote(row, f.ms);
@@ -196,7 +195,7 @@ function drawList(data: KickData, f: LayerFrame) {
       ctx.globalAlpha = 1;
     }
     ctx.fillStyle = live ? p.warn : p[note.tone === "ink" ? "mut" : note.tone];
-    ctx.fillRect(x, y, 3, ROW_H);
+    ctx.fillRect(x, y, STRIPE_W, ROW_H);
     const right = cut(ctx, NOTE_FONT, note.text, w * 0.6);
     const room = w - 2 * PAD - textWidth(ctx, NOTE_FONT, right) - 6;
     const name = cut(ctx, NAME_FONT, row.name, room);

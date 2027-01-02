@@ -17,7 +17,7 @@ import { LABEL_PRIORITY, type Tone } from "../labels";
 import { say, seconds } from "../wording";
 
 import { defineLayer, type LayerFrame, type LayerSource, type SceneData } from "./layer";
-import { ring } from "./paint";
+import { circle, ring } from "./paint";
 
 type Debuff = SceneData["mechanics"]["debuffs"][string];
 type Effect = NonNullable<Debuff["then"]>["effect"];
@@ -181,8 +181,7 @@ export function drawAreas(marks: readonly Mark[], f: LayerFrame) {
     const colour = f.palette[m.tone];
     const alpha = f.alpha(m.player);
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(u.x, u.y, m.radiusYd * f.pxPerYd, 0, Math.PI * 2);
+    circle(ctx, u.x, u.y, m.radiusYd * f.pxPerYd);
     if (f.ms < m.crowdedMs) {
       ctx.globalAlpha = 0.11 * alpha;
       ctx.fillStyle = colour;

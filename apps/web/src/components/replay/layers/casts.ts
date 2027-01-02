@@ -15,15 +15,12 @@ import { unitKey, type Unit } from "../tracks";
 import { received, seconds } from "../wording";
 
 import { defineLayer, type LayerFrame, type SceneData } from "./layer";
-import { line, ring, textWidth } from "./paint";
+import { line, ring, sans, textWidth } from "./paint";
+import { AFTER_FINISH_MS, MANY_HIT } from "./shared";
 
 type SceneCast = SceneData["casts"][number];
 
-/** How long the target, the hits and a frontal (frontals.ts) stay after a finish. */
-export const AFTER_FINISH_MS = 1200;
 export const KICKED_MS = 1800;
-/** A cast that hit more players than this hit the raid: no ring on each. */
-export const MANY_HIT = 6;
 
 interface Hit {
   player: number;
@@ -109,7 +106,7 @@ function drawBar(f: LayerFrame, bar: Bar, followed: Box | null) {
   if (at.x < -r || at.x > f.width + r || at.y < -r || at.y > f.height + r) return;
 
   const size = at.unit.boss ? BAR.boss : BAR.add;
-  const font = `600 ${size.size}px 'IBM Plex Sans', sans-serif`;
+  const font = sans(size.size, 600);
   const words = textWidth(ctx, font, bar.words.replace(/\d/g, "0"));
   const timeW = bar.kicked ? 0 : bar.part === null ? UP_W : LEFT_W;
   const w = Math.min(f.width - 2 * EDGE, Math.max(size.minW, words + 2 * PAD + timeW));
@@ -145,7 +142,7 @@ function drawBar(f: LayerFrame, bar: Bar, followed: Box | null) {
   ctx.fillText(bar.words, x + PAD, mid, w - 2 * PAD - timeW);
   if (bar.time) {
     ctx.textAlign = "right";
-    ctx.font = `${size.size - 1}px 'IBM Plex Sans', sans-serif`;
+    ctx.font = sans(size.size - 1);
     ctx.fillText(bar.time, x + w - 5, mid);
   }
 }

@@ -10,10 +10,11 @@
 import { formatCompact } from "@/lib/format";
 
 import { LABEL_PRIORITY } from "../labels";
+import { indexAtOrBeforeBy } from "../tracks";
 
 import { refKey } from "./frame";
 import { defineLayer, type LayerFrame, type LayerSource, type SceneData } from "./layer";
-import { ring } from "./paint";
+import { circle, ring } from "./paint";
 
 type Burst = SceneData["bursts"][number];
 
@@ -86,17 +87,12 @@ function burstsOf({ scene, names: words }: LayerSource): Bursts | null {
   return waves.length ? { waves: waves.sort((a, b) => a.t - b.t), names } : null;
 }
 
+const timeOf = (wave: Wave) => wave.t;
+
 /** The waves running at `ms`, oldest first. */
 function running(waves: readonly Wave[], ms: number, still: boolean): Array<{ wave: Wave; k: number }> {
-  let lo = 0;
-  let hi = waves.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (waves[mid]!.t <= ms - PULSE_MS) lo = mid + 1;
-    else hi = mid;
-  }
   const out: Array<{ wave: Wave; k: number }> = [];
-  for (let i = lo; i < waves.length && waves[i]!.t <= ms; i++) {
+  for (let i = indexAtOrBeforeBy(waves, ms - PULSE_MS, timeOf) + 1; i < waves.length && waves[i]!.t <= ms; i++) {
     const wave = waves[i]!;
     const k = (ms - wave.t) / (wave.small ? BEAT_MS : still ? STILL_MS : PULSE_MS);
     if (k < 1) out.push({ wave, k });
@@ -141,8 +137,7 @@ function drawWaves({ waves }: Bursts, f: LayerFrame) {
           if (r > 4) ring(ctx, x, y, r, { colour: p.warn, width, alpha: (1 - k) * 0.7 });
         }
         ctx.globalAlpha = Math.max(0, 1 - k * 2.2) * 0.5;
-        ctx.beginPath();
-        ctx.arc(x, y, marker + 10, 0, Math.PI * 2);
+        circle(ctx, x, y, marker + 10);
         ctx.fillStyle = p.warn;
         ctx.fill();
         ctx.globalAlpha = 1;

@@ -11,7 +11,7 @@ import type { Palette } from "./draw";
 import { distanceLabel } from "./failure-geometry";
 import type { View } from "./floor";
 import type { Box } from "./labels";
-import { textWidth } from "./layers/paint";
+import { circle, haloText, sans, textWidth } from "./layers/paint";
 import { spotsVisibleAt, type Selection, type SpotRole } from "./selection";
 
 export interface PlacedSpot {
@@ -60,7 +60,7 @@ export function placeSelection(
 }
 
 const SPOT_R = 19;
-const TAG_FONT = "11px 'IBM Plex Sans', sans-serif";
+const TAG_FONT = sans(11);
 const DISTANCE_FONT = "12px 'IBM Plex Mono', monospace";
 /** Above the line's middle (or the spot), so it never covers a dot. */
 const distanceY = (placed: PlacedSelection, sy: number) => (placed.line ? sy - 16 : sy - SPOT_R - 26);
@@ -99,8 +99,7 @@ export function drawSelection(ctx: CanvasRenderingContext2D, placed: PlacedSelec
     ctx.strokeStyle = p.acc;
     ctx.lineWidth = 2;
     if (s.role === "blamed") ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.arc(s.sx, s.sy, SPOT_R, 0, Math.PI * 2);
+    circle(ctx, s.sx, s.sy, SPOT_R);
     ctx.stroke();
     ctx.setLineDash([]);
     if (s.role === "blamed" && s.label) tag(ctx, chargedTag(s.label), s.sx, s.sy - SPOT_R - 10, p.acc, p);
@@ -128,11 +127,7 @@ function tag(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, 
   ctx.font = TAG_FONT;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = p.bg;
-  ctx.strokeText(text, x, y);
-  ctx.fillStyle = colour;
-  ctx.fillText(text, x, y);
+  haloText(ctx, text, x, y, colour, p.bg);
 }
 
 /** What the canvas reports about the drawn selection (`data-spots`), for tests: roles and rounded screen points. */

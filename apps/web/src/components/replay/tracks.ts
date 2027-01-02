@@ -112,19 +112,26 @@ export function unitKey(actorId: number, instance: number | null | undefined): s
 // Search
 // ---------------------------------------------------------------------------
 
-/** The index of the last time at or before `ms` in ascending `times`, or -1 when every time is after it. */
-export function indexAtOrBefore(times: readonly number[], ms: number): number {
+/** The index of the last item at or before `ms` in `items`, ascending by `at`, or -1 when every one is after it. */
+export function indexAtOrBeforeBy<T>(items: readonly T[], ms: number, at: (item: T) => number): number {
   let lo = 0;
-  let hi = times.length - 1;
+  let hi = items.length - 1;
   let found = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
-    if (times[mid]! <= ms) {
+    if (at(items[mid]!) <= ms) {
       found = mid;
       lo = mid + 1;
     } else hi = mid - 1;
   }
   return found;
+}
+
+const itself = (ms: number) => ms;
+
+/** The index of the last time at or before `ms` in ascending `times`, or -1 when every time is after it. */
+export function indexAtOrBefore(times: readonly number[], ms: number): number {
+  return indexAtOrBeforeBy(times, ms, itself);
 }
 
 // ---------------------------------------------------------------------------

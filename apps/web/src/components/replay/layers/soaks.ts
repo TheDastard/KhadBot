@@ -11,11 +11,11 @@
 //   - A box in the top left counts the mechanic: taken, missed ("Missed: 2"), and hit while vulnerable where the
 //     scene says a landing lists the hit. The log never says where a missed one was, so nothing marks it on the floor.
 
-import { LABEL_PRIORITY, type Box } from "../labels";
+import { LABEL_PRIORITY } from "../labels";
 
-import { MANY_HIT } from "./casts";
 import { defineLayer, type LayerFrame, type LayerSource, type Spot } from "./layer";
-import { ring, textWidth } from "./paint";
+import { circle, ring } from "./paint";
+import { MANY_HIT, SMALL_W, summaryBox, type BoxTone } from "./shared";
 
 /** How long a landing flashes and is named, and a hit on a vulnerable player is marked. */
 const FLASH_MS = 1500;
@@ -23,44 +23,6 @@ const HIT_MS = 3500;
 /** Ticks and the box stay this long after an occurrence's last row, the ticks fading. */
 const TAIL_MS = 5000;
 const TICK_R = 7.5;
-/** Below this width the floor has room for one box. */
-const SMALL_W = 500;
-
-const BOX_FONT = "600 13px 'IBM Plex Sans', sans-serif";
-const BOX_PAD = 10;
-const BOX_GAP = 14;
-const BOX_H = 42;
-
-export type BoxTone = "ink" | "mut" | "ok" | "bad" | "warn";
-
-/** A summary box in the top left corner (merges.ts draws one too): a title, and counts under it, each in its tone. */
-export function summaryBox(f: LayerFrame, title: string, parts: ReadonlyArray<readonly [string, BoxTone]>): Box {
-  const { ctx, palette: p } = f;
-  const widths = parts.map(([text]) => textWidth(ctx, BOX_FONT, text));
-  const row = widths.reduce((sum, w) => sum + w, 0) + BOX_GAP * Math.max(0, parts.length - 1);
-  const box = f.corner("top-left", Math.ceil(Math.max(textWidth(ctx, BOX_FONT, title), row)) + 2 * BOX_PAD + 3, BOX_H);
-  ctx.save();
-  ctx.globalAlpha = 0.93;
-  ctx.fillStyle = p.s1;
-  ctx.fillRect(box.x, box.y, box.w, box.h);
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = parts.some(([, tone]) => tone === "bad") ? p.bad : p.ok;
-  ctx.fillRect(box.x, box.y, 3, box.h);
-  ctx.font = BOX_FONT;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  const x = box.x + 3 + BOX_PAD;
-  ctx.fillStyle = p.ink;
-  ctx.fillText(title, x, box.y + 12);
-  let at = x;
-  parts.forEach(([text, tone], i) => {
-    ctx.fillStyle = p[tone];
-    ctx.fillText(text, at, box.y + 30);
-    at += widths[i]! + BOX_GAP;
-  });
-  ctx.restore();
-  return box;
-}
 
 interface Landing {
   key: string;
@@ -165,8 +127,7 @@ const wrong = (l: Landing) => l.short || l.over;
 function drawTick(f: LayerFrame, x: number, y: number, bad: boolean, sure: boolean) {
   const { ctx, palette: p } = f;
   const colour = bad ? p.bad : p.ok;
-  ctx.beginPath();
-  ctx.arc(x, y, TICK_R, 0, Math.PI * 2);
+  circle(ctx, x, y, TICK_R);
   ctx.fillStyle = p.bg;
   ctx.fill();
   ring(ctx, x, y, TICK_R, { colour, width: 2, sure });
@@ -243,8 +204,7 @@ function flash(f: LayerFrame, l: Landing) {
     const colour = wrong(l) ? p.bad : p.info;
     if (r) {
       ctx.globalAlpha = fade * 0.18;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
+      circle(ctx, x, y, r);
       ctx.fillStyle = colour;
       ctx.fill();
       ctx.globalAlpha = 1;

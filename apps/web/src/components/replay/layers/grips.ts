@@ -11,7 +11,7 @@ import { acted, received } from "../wording";
 
 import { refKey } from "./frame";
 import { defineLayer, type LayerFrame, type LayerSource, type SceneData, type UnitRef } from "./layer";
-import { line, ring } from "./paint";
+import { circle, line, ring } from "./paint";
 
 type Grip = SceneData["grips"][number];
 
@@ -94,8 +94,7 @@ function drawPlayer({ grip, spell, by }: Pull, f: LayerFrame, alpha: number) {
     const from = f.spot(grip.from_spot);
     const colour = f.palette.info;
     if (from) {
-      ctx.beginPath();
-      ctx.arc(from[0], from[1], 8, 0, Math.PI * 2);
+      circle(ctx, from[0], from[1], 8);
       ctx.setLineDash([2, 3]);
       ctx.strokeStyle = colour;
       ctx.lineWidth = 2;

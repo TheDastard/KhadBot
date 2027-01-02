@@ -9,9 +9,9 @@
 // One with no cast time has no bar (casts.ts), so its settled shape is labelled with the spell.
 
 import { aimAt, type SceneAim } from "./aim";
-import { AFTER_FINISH_MS } from "./casts";
 import { defineLayer, type LayerFrame, type SceneData, type UnitPoint } from "./layer";
 import { line, ring } from "./paint";
+import { AFTER_FINISH_MS } from "./shared";
 
 /** How far the arrow reaches for a frontal read from facing with no cone: a direction, not a reach. */
 const ARROW_YD = 15;

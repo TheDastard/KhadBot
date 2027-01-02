@@ -7,7 +7,7 @@ import type { SceneOptions } from "../draw";
 import { castRadius, type ActiveMark } from "../marks";
 import { trailAt } from "../tracks";
 
-import { classColour, label } from "./paint";
+import { circle, classColour, label } from "./paint";
 
 export const HIT_R = 13;
 export const CAST_R = 22;
@@ -50,8 +50,7 @@ export function drawMarks(ctx: CanvasRenderingContext2D, o: SceneOptions) {
       ctx.strokeStyle = p.warn;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.arc(x, y, castRadius(a.ageMs, CAST_R, reducedMotion), 0, Math.PI * 2);
+      circle(ctx, x, y, castRadius(a.ageMs, CAST_R, reducedMotion));
       ctx.stroke();
       ctx.setLineDash([]);
       label(ctx, `${a.mark.label} cast`, x, y - castRadius(a.ageMs, CAST_R, reducedMotion) - 9, p.warn, p, "", o.names);
@@ -88,8 +87,7 @@ export function drawMarks(ctx: CanvasRenderingContext2D, o: SceneOptions) {
       const failed = mark.kind === "failure" && layers.judged;
       ctx.strokeStyle = failed ? p.bad : p.mut;
       ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(x, y, HIT_R, 0, Math.PI * 2);
+      circle(ctx, x, y, HIT_R);
       ctx.stroke();
       if (failed && mark.distanceYd !== null && mark.distanceYd !== undefined) {
         label(ctx, `${mark.distanceYd.toFixed(1)} yd`, x, y - HIT_R - 8, p.bad, p, "", o.names);
@@ -97,8 +95,7 @@ export function drawMarks(ctx: CanvasRenderingContext2D, o: SceneOptions) {
     } else if (mark.kind === "death") {
       ctx.strokeStyle = p.ink;
       ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(x, y, HIT_R + 2, 0, Math.PI * 2);
+      circle(ctx, x, y, HIT_R + 2);
       ctx.stroke();
     }
   }

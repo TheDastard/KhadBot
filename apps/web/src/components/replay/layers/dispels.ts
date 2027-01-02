@@ -12,10 +12,9 @@ import { acted, received, seconds } from "../wording";
 import { defineLayer, type LayerFrame, type LayerSource } from "./layer";
 import { drawAreas, drawRings, marksOf, type Mark } from "./marked";
 import { line, ring } from "./paint";
+import { GROUP_DISPEL } from "./shared";
 
 export const FLASH_MS = 1800;
-/** A dispel event with this many auras is one cast's, told as one (the scene joins no fewer). */
-const MASS = 3;
 
 interface Removed {
   player: number;
@@ -60,7 +59,7 @@ function drawFlash(cast: Cast, f: LayerFrame) {
   const a = (f.ms - cast.t) / FLASH_MS;
   const colour = f.palette.ok;
   const by = cast.by === null ? null : f.unitAt(cast.by);
-  const mass = cast.removed.length >= MASS;
+  const mass = cast.removed.length >= GROUP_DISPEL;
   if (mass && by) {
     const alpha = f.alpha(cast.by!);
     for (const r of f.reducedMotion ? [34] : [14 + a * 70, 14 + a * 45]) {

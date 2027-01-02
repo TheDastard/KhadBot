@@ -10,10 +10,11 @@
 //   - A box in the bottom right with their last five casts, newest first, each listed once the log has it: a finished
 //     one at its finish, one without an ending when the next cast starts or they die, struck through.
 
+import { indexAtOrBeforeBy } from "../tracks";
 import { seconds, times } from "../wording";
 
 import { defineLayer, type LayerFrame, type LayerSource, type PlayerCastsData, type UnitRef } from "./layer";
-import { line, textWidth } from "./paint";
+import { boxFill, haloText, line, sans, textWidth } from "./paint";
 
 type PlayerCast = PlayerCastsData["casts"][number];
 
@@ -29,8 +30,8 @@ const NAME_H = 14;
 /** Room for the player's name, written under their marker. */
 const BELOW_NAME = 18;
 
-const BAR_FONT = "12px 'IBM Plex Sans', sans-serif";
-const TITLE_FONT = "600 12px 'IBM Plex Sans', sans-serif";
+const BAR_FONT = sans(12);
+const TITLE_FONT = sans(12, 600);
 const ROW_H = 17;
 const BOX_PAD = 8;
 /** The share of the floor's width the recent casts may take; the feed has the other side. */
@@ -109,18 +110,6 @@ function prepare({ followed, names, units }: LayerSource): Followed | null {
   return { player, title: `${names.unit(player)}: Recent casts`, bars, lines, casting, rows };
 }
 
-/** The last of `items`, in time order, at or before `ms`; -1 before the first. */
-function lastAt<T>(items: readonly T[], ms: number, at: (item: T) => number): number {
-  let lo = 0;
-  let hi = items.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (at(items[mid]!) <= ms) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo - 1;
-}
-
 // ---------------------------------------------------------------------------
 // At the marker
 // ---------------------------------------------------------------------------
@@ -133,14 +122,14 @@ function targetLine(data: Followed, f: LayerFrame) {
     if (to) line(f.ctx, [from.x, from.y], [to.x, to.y], { colour: f.palette.acc, width: 1.5, sure });
   };
   // The one finished last, and the one being cast now.
-  const done = data.lines[lastAt(data.lines, f.ms, (l) => l.t)];
+  const done = data.lines[indexAtOrBeforeBy(data.lines, f.ms, (l) => l.t)];
   if (done && f.ms < done.t + TARGET_MS) aim(done, true);
-  const next = data.casting[lastAt(data.casting, f.ms, (l) => l.from)];
+  const next = data.casting[indexAtOrBeforeBy(data.casting, f.ms, (l) => l.from)];
   if (next && f.ms < next.t) aim(next, false);
 }
 
 function castBar(data: Followed, f: LayerFrame) {
-  const bar = data.bars[lastAt(data.bars, f.ms, (b) => b.start)];
+  const bar = data.bars[indexAtOrBeforeBy(data.bars, f.ms, (b) => b.start)];
   if (!bar || f.ms >= bar.end) return;
   const me = f.unitAt(data.player);
   if (!me || me.at.dead) return;
@@ -171,12 +160,7 @@ function castBar(data: Followed, f: LayerFrame) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = p.bg;
-  const mid = box.y + BAR_H + 2 + NAME_H / 2;
-  ctx.strokeText(words, box.x + box.w / 2, mid);
-  ctx.fillStyle = p.ink;
-  ctx.fillText(words, box.x + box.w / 2, mid);
+  haloText(ctx, words, box.x + box.w / 2, box.y + BAR_H + 2 + NAME_H / 2, p.ink, p.bg);
 }
 
 // ---------------------------------------------------------------------------
@@ -186,7 +170,7 @@ function castBar(data: Followed, f: LayerFrame) {
 /** The newest rows at `ms`, the same cast over and over counted once: "3× Soul Fragment". */
 export function recentRows(rows: readonly Row[], ms: number): Array<{ words: string; struck: boolean }> {
   const out: Array<{ words: string; struck: boolean; n: number }> = [];
-  for (let i = lastAt(rows, ms, (r) => r.t); i >= 0; i--) {
+  for (let i = indexAtOrBeforeBy(rows, ms, (r) => r.t); i >= 0; i--) {
     const row = rows[i]!;
     const last = out.at(-1);
     if (last && last.words === row.words && last.struck === row.struck) last.n += 1;
@@ -204,10 +188,7 @@ function recentBox(data: Followed, f: LayerFrame) {
   const w = Math.min(Math.floor(f.width * BOX_SHARE), Math.ceil(widest) + 2 * BOX_PAD);
   const box = f.corner("bottom-right", w, (rows.length + 1) * ROW_H + 6);
   ctx.save();
-  ctx.globalAlpha = 0.93;
-  ctx.fillStyle = p.s1;
-  ctx.fillRect(box.x, box.y, box.w, box.h);
-  ctx.globalAlpha = 1;
+  boxFill(ctx, p, box);
   const right = box.x + box.w - BOX_PAD;
   const room = box.w - 2 * BOX_PAD;
   ctx.textAlign = "right";

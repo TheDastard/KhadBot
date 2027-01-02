@@ -41,6 +41,9 @@ describe("indexAtOrBefore", () => {
     expect(indexAtOrBefore(times, 10_000)).toBe(3);
     expect(indexAtOrBefore([], 5)).toBe(-1);
   });
+  it("takes the last of equal times", () => {
+    expect(indexAtOrBefore([100, 200, 200, 300], 200)).toBe(2);
+  });
 });
 
 describe("playerAt", () => {

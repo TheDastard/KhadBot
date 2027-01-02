@@ -10,7 +10,7 @@ import type { Palette } from "../draw";
 import { nextStack, type StackOutcome } from "../wording";
 
 import { defineLayer, type LayerFrame, type LayerSource } from "./layer";
-import { ring } from "./paint";
+import { circle, ring, sans } from "./paint";
 
 /** How long a burst's pulse shows. */
 export const BURST_MS = 1500;
@@ -66,8 +66,7 @@ function badge(f: LayerFrame, x: number, y: number, c: Count, colour: string, p:
   const { ctx } = f;
   const left = c.limit - c.stacks;
   const r = left <= 1 ? BADGE.near : BADGE.r;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+  circle(ctx, x, y, r);
   ctx.fillStyle = p.s1;
   ctx.fill();
   const alpha = ctx.globalAlpha;
@@ -79,7 +78,7 @@ function badge(f: LayerFrame, x: number, y: number, c: Count, colour: string, p:
   ctx.lineWidth = 1.5;
   ctx.stroke();
   ctx.fillStyle = left <= 1 ? p.bg : p.ink;
-  ctx.font = `600 ${left <= 1 ? 13 : 11}px 'IBM Plex Sans', sans-serif`;
+  ctx.font = sans(left <= 1 ? 13 : 11, 600);
   ctx.textAlign = "center";
   ctx.fillText(String(c.stacks), x, y + 0.5);
   f.solid({ x: x - r, y: y - r, w: 2 * r, h: 2 * r });

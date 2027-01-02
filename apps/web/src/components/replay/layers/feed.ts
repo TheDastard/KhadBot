@@ -9,26 +9,23 @@
 //   - crowd control, counted per cast as the scene numbers them ("4 caught"), but none on a boss and none of a placed
 //     spell or a grip, which have their own lines.
 
+import { indexAtOrBeforeBy } from "../tracks";
 import { feedLine, PLACE_NOT_KNOWN } from "../wording";
 
 import { refKey } from "./frame";
 import { defineLayer, type LayerFrame, type LayerSource, type UnitRef } from "./layer";
-import { textWidth } from "./paint";
+import { boxFill, sans, STRIPE_W, textWidth } from "./paint";
+import { CORNER_INSET, GROUP_DISPEL, SMALL_W } from "./shared";
 
 export const LINE_MS = 4500;
 export const MAX_LINES = 6;
-/** A dispel that takes this many at once is a group dispel. */
-const GROUP_DISPEL = 3;
 
-const FONT = "500 13px 'IBM Plex Sans', sans-serif";
+const FONT = sans(13, 500);
 const PAD = 10;
 const LINE_H = 24;
 /** A line and the gap above it. */
 const STEP = LINE_H + 2;
-/** From the floor's left and bottom edges, as the boxes in the corners are (frame.ts). */
-const EDGE = 10;
-/** Below this width, as on the pop-up's floor or a narrow window, the feed has a line or two, and wider ones. */
-const SMALL_W = 500;
+/** On a small floor the feed has a line or two, and wider ones. */
 const SMALL_LINES = 2;
 const SMALL_WIDTH_SHARE = 0.8;
 /** The shares of the floor the feed may take: the recent casts have the other side. */
@@ -93,17 +90,12 @@ export function entriesOf({ scene, names, units }: LayerSource): Entry[] {
 // Drawing
 // ---------------------------------------------------------------------------
 
+const timeOf = (entry: Entry) => entry.t;
+
 /** The lines at `ms`, newest first, the same words only once. */
 export function linesAt(entries: readonly Entry[], ms: number, most = MAX_LINES): Array<{ words: string; tone: FeedTone }> {
-  let lo = 0;
-  let hi = entries.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (entries[mid]!.t <= ms) lo = mid + 1;
-    else hi = mid;
-  }
   const out: Array<{ words: string; tone: FeedTone }> = [];
-  for (let i = lo - 1; i >= 0 && out.length < most && ms < entries[i]!.t + LINE_MS; i--) {
+  for (let i = indexAtOrBeforeBy(entries, ms, timeOf); i >= 0 && out.length < most && ms < entries[i]!.t + LINE_MS; i--) {
     const { words, tone, caught } = entries[i]!;
     const text = caught ? `${words}, ${caught.filter((t) => t <= ms).length} caught` : words;
     if (!out.some((line) => line.words === text)) out.push({ words: text, tone });
@@ -119,26 +111,21 @@ function draw(entries: Entry[], f: LayerFrame) {
   const most = Math.max(1, Math.min(small ? SMALL_LINES : MAX_LINES, Math.floor((f.height * share) / STEP)));
   const widest = Math.floor(f.width * (small ? SMALL_WIDTH_SHARE : WIDTH_SHARE));
   // Up from the bottom edge, past whatever is there: the kick list comes down this side and can be long.
-  let y = f.height - EDGE - LINE_H;
+  let y = f.height - CORNER_INSET - LINE_H;
   for (const { words, tone } of linesAt(entries, f.ms, most)) {
-    const w = Math.min(widest, Math.ceil(textWidth(ctx, FONT, words)) + 2 * PAD + 3);
-    while (y >= EDGE && !f.free({ x: EDGE, y, w, h: LINE_H })) y -= STEP;
-    if (y < EDGE) return;
-    const box = { x: EDGE, y, w, h: LINE_H };
+    const w = Math.min(widest, Math.ceil(textWidth(ctx, FONT, words)) + 2 * PAD + STRIPE_W);
+    while (y >= CORNER_INSET && !f.free({ x: CORNER_INSET, y, w, h: LINE_H })) y -= STEP;
+    if (y < CORNER_INSET) return;
+    const box = { x: CORNER_INSET, y, w, h: LINE_H };
     f.solid(box);
     y -= STEP;
     ctx.save();
-    ctx.globalAlpha = 0.93;
-    ctx.fillStyle = p.s1;
-    ctx.fillRect(box.x, box.y, box.w, box.h);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = p[tone];
-    ctx.fillRect(box.x, box.y, 3, box.h);
+    boxFill(ctx, p, box, p[tone]);
     ctx.font = FONT;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillStyle = p.ink;
-    ctx.fillText(words, box.x + 3 + PAD, box.y + box.h / 2 + 0.5, box.w - 3 - 2 * PAD);
+    ctx.fillText(words, box.x + STRIPE_W + PAD, box.y + box.h / 2 + 0.5, box.w - STRIPE_W - 2 * PAD);
     ctx.restore();
   }
 }

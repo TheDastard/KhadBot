@@ -14,8 +14,8 @@ import type { Palette } from "../draw";
 import { LABEL_PRIORITY, type Box } from "../labels";
 
 import { defineLayer, type LayerFrame, type LayerSource, type SceneData } from "./layer";
-import { line, ring } from "./paint";
-import { summaryBox } from "./soaks";
+import { circle, line, ring, sans } from "./paint";
+import { summaryBox } from "./shared";
 
 type Wave = SceneData["merges"][number];
 type Hold = Wave["holds"][number];
@@ -97,8 +97,7 @@ function drawBadge(f: LayerFrame, x: number, y: number, badge: ReturnType<typeof
   const { ctx, palette: p } = f;
   const r = badge.logged ? LOGGED_R : BADGE_R;
   const colour = badge.logged ? p.bad : countColour(p, badge.number);
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+  circle(ctx, x, y, r);
   ctx.fillStyle = badge.logged ? p.bad : p.bg;
   ctx.fill();
   ctx.setLineDash(badge.logged || badge.sure ? [] : [3.5, 2.5]);
@@ -106,7 +105,7 @@ function drawBadge(f: LayerFrame, x: number, y: number, badge: ReturnType<typeof
   ctx.lineWidth = badge.logged ? 1.5 : 2;
   ctx.stroke();
   ctx.setLineDash([]);
-  ctx.font = `600 ${badge.logged ? 14 : 13}px 'IBM Plex Sans', sans-serif`;
+  ctx.font = sans(badge.logged ? 14 : 13, 600);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = badge.logged ? p.bg : colour;

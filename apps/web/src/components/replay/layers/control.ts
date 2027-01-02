@@ -9,6 +9,7 @@ import { say } from "../wording";
 
 import { refKey } from "./frame";
 import { defineLayer, type LayerFrame, type LayerSource, type UnitRef } from "./layer";
+import { circle } from "./paint";
 
 type Effect = NonNullable<LayerSource["scene"]["enemy_control"][number]["effect"]>;
 
@@ -84,8 +85,7 @@ function mark(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, tu
   ctx.fillStyle = colour;
   ctx.fill();
   ctx.restore();
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+  circle(ctx, x, y, r);
   ctx.setLineDash([5, 4]);
   ctx.strokeStyle = colour;
   ctx.lineWidth = 2.5;

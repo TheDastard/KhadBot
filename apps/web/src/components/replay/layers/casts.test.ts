@@ -6,9 +6,10 @@ import { overlaps, type Box } from "../labels";
 import type { ActiveMark } from "../marks";
 import { DEFAULT_LAYERS } from "../settings";
 
-import { AFTER_FINISH_MS, casts, KICKED_MS } from "./casts";
+import { casts, KICKED_MS } from "./casts";
 import { buildOverlay } from "./index";
 import { paint, source, UNITS, type Painted } from "./painted-floor";
+import { AFTER_FINISH_MS } from "./shared";
 
 const cast = (more: Record<string, unknown> = {}) => ({
   event_ref: "ev:a", caster: { actor_id: 9, instance: null }, ability_id: 100, start_ms: 2000, end_ms: 5000,

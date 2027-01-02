@@ -7,7 +7,7 @@
 import { LABEL_PRIORITY } from "../labels";
 
 import { defineLayer, type LayerFrame, type LayerSource, type SceneData } from "./layer";
-import { ring } from "./paint";
+import { circle, ring } from "./paint";
 
 type Placed = SceneData["placed"][number];
 type PlacedSpot = Placed["spots"][number];
@@ -69,8 +69,7 @@ function draw(stands: Stand[], f: LayerFrame) {
     const sure = spot.fit !== "loose";
     if (r !== null) {
       ctx.globalAlpha = 0.14 * fade;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
+      circle(ctx, x, y, r);
       ctx.fillStyle = p.ok;
       ctx.fill();
       ctx.globalAlpha = 1;
