@@ -35,6 +35,8 @@ neighbouring rooms.
 ### Entombed Sentinels
 
 Floor at 458. The building's pool runs on under the walls, so `liquid_clip` is a box turned to the room's 30 degrees.
+The cut at 489 is below the pipes and door roof: a higher one slices them into black fragments. It takes the outer pools'
+walls too, so the outline follows the wall around the floor.
 
 ### The Lost Explorers
 
