@@ -8,8 +8,8 @@ To add a section:
 1. Write ``scene/<section>.py`` with its response models, a ``<SECTION>_VERSION`` and ``build_<section>(src)``, which
    returns the section's rows and its ``SceneGap`` list. Give every event ``src.event_ref`` of the row it rests on, name NPCs
    with ``src.unit`` and players by actor ID, and send results, never a list of a player's auras (WEB-57).
-2. Here: import them, add the version to ``_VERSIONS`` and a field to ``PullScene``, and fill the field in
-   ``build_scene``.
+2. Here: add a ``PullScene`` field with ``_section(<SECTION>_VERSION, build_<section>, "<description>")``. The fields'
+   order is the order of the response and of its ``gaps``.
 3. In ``scene/models.py``, add the section's name to ``SectionName`` and any new reason to ``SceneGap.reason``. Rows cut
    short are reported with ``src.cut_short``, and rows the pull never fetched with a gap too, so that empty always means
    none.
@@ -18,12 +18,14 @@ To add a section:
 5. Regenerate the contract and the client's types. When two branches both added a section, keep both sides here and
    regenerate again: never merge the generated files by hand.
 
-A pull's units that no position places are found from the sections' own ``Unit`` fields, so a section lists nothing extra.
+A pull's units that no position places are found from every section's ``Unit`` fields, so a section lists nothing extra.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -55,27 +57,39 @@ from khadbot.encounter.scene.stack_bursts import STACK_BURSTS_VERSION, SceneStac
 from khadbot.encounter.scene.utility import UTILITY_VERSION, SceneUtility, build_utility
 from khadbot.encounter.scene.vulnerable import VULNERABLE_VERSION, SceneVulnerableHit, build_vulnerable
 
-_VERSIONS = {
-    "casts": CASTS_VERSION,
-    "aims": AIMS_VERSION,
-    "grips": GRIPS_VERSION,
-    "dispels": DISPELS_VERSION,
-    "utility": UTILITY_VERSION,
-    "control": CONTROL_VERSION,
-    "enemy_control": ENEMY_CONTROL_VERSION,
-    "soaks": SOAKS_VERSION,
-    "merges": MERGES_VERSION,
-    "vulnerable": VULNERABLE_VERSION,
-    "kicks": KICKS_VERSION,
-    "drops": DROPS_VERSION,
-    "holds": HOLDS_VERSION,
-    "shields": SHIELDS_VERSION,
-    "lethal": LETHAL_VERSION,
-    "stack_bursts": STACK_BURSTS_VERSION,
-    "mechanics": MECHANICS_VERSION,
-    "bursts": BURSTS_VERSION,
-    "placed": PLACED_VERSION,
-}
+# ---------------------------------------------------------------------------
+# Declaring a section
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _Section:
+    version: int
+    build: Callable[[SceneSource], tuple[Any, list[SceneGap]]]
+
+
+def _section[Rows](version: int, build: Callable[[SceneSource], tuple[Rows, list[SceneGap]]], description: str) -> Rows:
+    """
+    A ``PullScene`` field that is a section, with its version and builder.
+
+    The builder sits on the field because mypy checks its row type against the field's type there, which a separate list
+    of names and builders would lose. A builder whose rows are typed ``Any`` passes that check unseen, so none may be.
+    mypy reads the return value as a default, so it no longer reports a section the constructor leaves out: Pydantic
+    does, when the scene is built.
+    """
+    info = Field(description=description)
+    info.metadata.append(_Section(version, build))
+    return info
+
+
+def _fed_by[Fed, Built](
+    first: Callable[[SceneSource], tuple[Fed, list[SceneGap]]], build: Callable[[SceneSource, Fed], Built]
+) -> Callable[[SceneSource], Built]:
+    """
+    ``build`` as a section's builder when it also takes the rows of the section ``first`` builds. ``first`` runs once
+    for both, through ``SceneSource.shared``.
+    """
+    return lambda src: build(src, src.shared(first)[0])
 
 
 class PullScene(BaseModel):
@@ -86,52 +100,92 @@ class PullScene(BaseModel):
         description="The NPCs below that the log never places, so the positions don't list them"
     )
     gaps: list[SceneGap] = Field(description="Sections with rows missing; an empty section not listed here had none")
-    casts: list[SceneCast] = Field(
-        description="Enemy casts with a cast time, in log order. Only of abilities the encounter file listed when the "
-        "pull was loaded"
+    casts: list[SceneCast] = _section(
+        CASTS_VERSION,
+        build_casts,
+        "Enemy casts with a cast time, in log order. Only of abilities the encounter file listed when the "
+        "pull was loaded",
     )
-    aims: list[SceneAim] = Field(
-        description="Which way each frontal pointed, for those that finished and whose direction is known, in log order. "
-        "One that isn't here went off in a direction the log doesn't settle"
+    aims: list[SceneAim] = _section(
+        AIMS_VERSION,
+        _fed_by(build_casts, build_aims),
+        "Which way each frontal pointed, for those that finished and whose direction is known, in log order. "
+        "One that isn't here went off in a direction the log doesn't settle",
     )
-    grips: list[SceneGrip] = Field(description="Casts that move a unit, in log order")
-    dispels: list[SceneDispel] = Field(description="Dispels of auras on the pull's players, in log order")
-    utility: list[SceneUtility] = Field(
-        description="Raid and ally utility casts worth announcing, in log order; grips are in `grips`"
+    grips: list[SceneGrip] = _section(GRIPS_VERSION, build_grips, "Casts that move a unit, in log order")
+    dispels: list[SceneDispel] = _section(
+        DISPELS_VERSION, build_dispels, "Dispels of auras on the pull's players, in log order"
     )
-    control: list[SceneControl] = Field(description="Crowd control on players turned against the raid, in log order")
-    enemy_control: list[SceneEnemyControl] = Field(
-        description="Crowd control the raid put on enemies, in the order applied"
+    utility: list[SceneUtility] = _section(
+        UTILITY_VERSION,
+        build_utility,
+        "Raid and ally utility casts worth announcing, in log order; grips are in `grips`",
     )
-    soaks: list[SceneSoak] = Field(description="Each occurrence of a mechanic players soak, in log order")
-    merges: list[SceneMergeSet] = Field(
-        description="Each wave of a debuff two players clear by meeting with counts that add up to a set total"
+    control: list[SceneControl] = _section(
+        CONTROL_VERSION, build_control, "Crowd control on players turned against the raid, in log order"
     )
-    vulnerable: list[SceneVulnerableHit] = Field(
-        description="Hits on a player who had a debuff that makes that hit worse, in log order"
+    enemy_control: list[SceneEnemyControl] = _section(
+        ENEMY_CONTROL_VERSION, build_enemy_control, "Crowd control the raid put on enemies, in the order applied"
     )
-    kicks: list[SceneKick] = Field(
-        description="Each enemy cast, channel or instant that must be kicked or was interrupted, with its outcome and "
-        "who interrupted it, in log order"
+    soaks: list[SceneSoak] = _section(
+        SOAKS_VERSION, build_soaks, "Each occurrence of a mechanic players soak, in log order"
     )
-    drops: list[SceneDrop] = Field(description="Debuffs that ended and left something behind, by player, then time")
-    holds: list[SceneHold] = Field(description="Who each boss was attacking, in start order")
-    shields: list[SceneShield] = Field(description="Enemy buffs the replay shows, such as shields and enrages")
-    lethal: list[SceneLethal] = Field(
-        description="Each stack count a player held near a debuff's limit, by player, then time. `outcome` says whether "
-        "the limit kills or bursts"
+    merges: list[SceneMergeSet] = _section(
+        MERGES_VERSION,
+        build_merges,
+        "Each wave of a debuff two players clear by meeting with counts that add up to a set total",
     )
-    stack_bursts: list[SceneStackBurst] = Field(
-        description="Each time a debuff's stacks reached a limit that bursts, in log order. It hits that player alone"
+    vulnerable: list[SceneVulnerableHit] = _section(
+        VULNERABLE_VERSION,
+        _fed_by(build_soaks, build_vulnerable),
+        "Hits on a player who had a debuff that makes that hit worse, in log order",
     )
-    mechanics: ReplayView = Field(description="What the encounter file says the replay draws; empty without one")
-    bursts: list[SceneBurst] = Field(
-        description="Enemy spells that hit most of the living raid at once, in log order. Damage over time is one burst"
+    kicks: list[SceneKick] = _section(
+        KICKS_VERSION,
+        _fed_by(build_casts, build_kicks),
+        "Each enemy cast, channel or instant that must be kicked or was interrupted, with its outcome and "
+        "who interrupted it, in log order",
     )
-    placed: list[PlacedSpell] = Field(
-        description="Spells the raid put on the floor or cast around themselves, in log order: where each was and who "
-        "it reached"
+    drops: list[SceneDrop] = _section(
+        DROPS_VERSION, build_drops, "Debuffs that ended and left something behind, by player, then time"
     )
+    holds: list[SceneHold] = _section(HOLDS_VERSION, build_holds, "Who each boss was attacking, in start order")
+    shields: list[SceneShield] = _section(
+        SHIELDS_VERSION, build_shields, "Enemy buffs the replay shows, such as shields and enrages"
+    )
+    lethal: list[SceneLethal] = _section(
+        LETHAL_VERSION,
+        build_lethal,
+        "Each stack count a player held near a debuff's limit, by player, then time. `outcome` says whether "
+        "the limit kills or bursts",
+    )
+    stack_bursts: list[SceneStackBurst] = _section(
+        STACK_BURSTS_VERSION,
+        build_stack_bursts,
+        "Each time a debuff's stacks reached a limit that bursts, in log order. It hits that player alone",
+    )
+    mechanics: ReplayView = _section(
+        MECHANICS_VERSION, build_mechanics, "What the encounter file says the replay draws; empty without one"
+    )
+    bursts: list[SceneBurst] = _section(
+        BURSTS_VERSION,
+        build_bursts,
+        "Enemy spells that hit most of the living raid at once, in log order. Damage over time is one burst",
+    )
+    placed: list[PlacedSpell] = _section(
+        PLACED_VERSION,
+        build_placed,
+        "Spells the raid put on the floor or cast around themselves, in log order: where each was and who it reached",
+    )
+
+
+_SECTIONS = {
+    name: section
+    for name, info in PullScene.model_fields.items()
+    for section in info.metadata
+    if isinstance(section, _Section)
+}
+_VERSIONS = {name: section.version for name, section in _SECTIONS.items()}
 
 
 def scene_versions() -> dict[str, int]:
@@ -151,7 +205,7 @@ def _units(value: object) -> Iterator[Unit]:
             yield from _units(item)
 
 
-def _unplaced(src: SceneSource, sections: list[BaseModel]) -> list[UnplacedUnit]:
+def _unplaced(src: SceneSource, sections: list[object]) -> list[UnplacedUnit]:
     named = {(u.actor_id, u.instance) for u in _units(sections) if src.is_npc(u.actor_id)}
     return [
         UnplacedUnit(actor_id=i, instance=inst, name=src.actors[i].name, game_id=src.actors[i].game_id)
@@ -160,56 +214,10 @@ def _unplaced(src: SceneSource, sections: list[BaseModel]) -> list[UnplacedUnit]
 
 
 def build_scene(src: SceneSource) -> PullScene:
-    cast_rows, cast_gaps = build_casts(src)
-    aim_rows, aim_gaps = build_aims(src, cast_rows)
-    grip_rows, grip_gaps = build_grips(src)
-    dispel_rows, dispel_gaps = build_dispels(src)
-    utility_rows, utility_gaps = build_utility(src)
-    control_rows, control_gaps = build_control(src)
-    held_rows, held_gaps = build_enemy_control(src)
-    soak_rows, soak_gaps = build_soaks(src)
-    merge_rows, merge_gaps = build_merges(src)
-    vulnerable_rows, vulnerable_gaps = build_vulnerable(src, soak_rows)
-    kick_rows, kick_gaps = build_kicks(src, cast_rows)
-    drop_rows, drop_gaps = build_drops(src)
-    hold_rows, hold_gaps = build_holds(src)
-    shield_rows, shield_gaps = build_shields(src)
-    lethal_rows, lethal_gaps = build_lethal(src)
-    stack_rows, stack_gaps = build_stack_bursts(src)
-    view, view_gaps = build_mechanics(src)
-    burst_rows, burst_gaps = build_bursts(src)
-    placed_rows, placed_gaps = build_placed(src)
-    gaps = [*cast_gaps, *aim_gaps, *grip_gaps, *dispel_gaps, *utility_gaps, *control_gaps, *held_gaps]
-    gaps += [*soak_gaps, *merge_gaps]
-    gaps += [*vulnerable_gaps, *kick_gaps, *drop_gaps, *hold_gaps, *shield_gaps, *lethal_gaps, *stack_gaps]
-    gaps += [*view_gaps, *burst_gaps, *placed_gaps]
-    return PullScene(
-        pull_key=src.pull.pull_key,
-        unplaced_units=_unplaced(
-            src,
-            [
-                *(*cast_rows, *aim_rows, *grip_rows, *utility_rows, *held_rows),
-                *(*kick_rows, *hold_rows, *shield_rows, *burst_rows),
-            ],
-        ),
-        gaps=gaps,
-        casts=cast_rows,
-        aims=aim_rows,
-        grips=grip_rows,
-        dispels=dispel_rows,
-        utility=utility_rows,
-        control=control_rows,
-        enemy_control=held_rows,
-        soaks=soak_rows,
-        merges=merge_rows,
-        vulnerable=vulnerable_rows,
-        kicks=kick_rows,
-        drops=drop_rows,
-        holds=hold_rows,
-        shields=shield_rows,
-        lethal=lethal_rows,
-        stack_bursts=stack_rows,
-        mechanics=view,
-        bursts=burst_rows,
-        placed=placed_rows,
-    )
+    rows: dict[str, Any] = {}
+    gaps: list[SceneGap] = []
+    for name, section in _SECTIONS.items():
+        rows[name], found = src.shared(section.build)
+        gaps += found
+    unplaced = _unplaced(src, list(rows.values()))
+    return PullScene(pull_key=src.pull.pull_key, unplaced_units=unplaced, gaps=gaps, **rows)
