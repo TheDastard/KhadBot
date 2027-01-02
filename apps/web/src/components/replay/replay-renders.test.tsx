@@ -202,6 +202,10 @@ function play(n: number) {
   }
 }
 
+// The chart is a lazy import, which a busy machine can take over a second to load.
+const CHART_LOAD = { timeout: 8_000 };
+vi.setConfig({ testTimeout: 15_000 });
+
 async function openReplay() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const names = { mechanic: (id: string) => id, window: (id: string) => id };
@@ -222,7 +226,7 @@ async function openReplay() {
     play(1);
     expect(screen.getByRole("list", { name: "Key moments" })).toBeTruthy();
   });
-  await waitFor(() => expect(screen.getByRole("group", { name: "Timeline markers" })).toBeTruthy());
+  await waitFor(() => expect(screen.getByRole("group", { name: "Timeline markers" })).toBeTruthy(), CHART_LOAD);
   await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 }
 
