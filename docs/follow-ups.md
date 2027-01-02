@@ -268,6 +268,14 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
 - **The timeline's dispels have a rule of their own** (`encounter/analysis/dispels.py`): the application is the latest
   one before the dispel, not the one it removed ([rule](encounter/replay-scene.md#how-a-debuff-ended)), which gives
   another time on 8 of 3,309 stored dispels, and a player with two copies of an aura is listed twice (7 of them).
+- **The Mechanics page pairs dispels with debuffs itself** (`waitsOf`, `apps/web/src/components/mechanics/page-logic.ts`):
+  to name who dispelled each bar it takes the timeline's dispel of that player and aura applied within 100 ms of the
+  occurrence, and says "no dispel in the log" without one. The positions route's debuffs say `outcome` but name no
+  dispeller; serve the dispeller with the mechanic's players and delete the match.
+- **Some of the replay reads the playhead in 250 ms steps** (`usePlayhead(250)`: the Moments list, the raid frames and
+  the count of unplaced hits under the floor), so paused between steps, on a hit say, they can be up to 250 ms behind
+  the floor. Deaths already show at their own moment. These parts and the floor caption also render at every step of
+  playback, whether or not what they show changed.
 - **Adds hidden under a boss.** The replay draws bosses over adds (`drawNpcs` in
   `apps/web/src/components/replay/layers/units.ts`), so an add standing against a large boss is partly or fully covered, more
   so when zoomed in, since a boss's disc grows with the floor. Seen in part on Vixilath (Mythic). Pointing at the add
