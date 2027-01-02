@@ -31,7 +31,7 @@ import { AbilityName } from "@/components/shared/ability-name";
 import { useSpellIconUrls, useImageFailed } from "@/components/shared/boss-art";
 import type { MechanicFacts } from "@/components/shared/mechanic-tip";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { classTextClass } from "@/lib/classes";
+import { classFillClass, classTextClass, classWords } from "@/lib/classes";
 import { formatClock } from "@/lib/format";
 import { usePlayhead, usePlayheadSlice } from "@/lib/playhead";
 import { cn } from "@/lib/utils";
@@ -48,22 +48,6 @@ import {
 } from "./debuffs";
 import { useIsLinked, type LinkStore } from "./link";
 import { healthAt, lastDeathMs, playerAt, roleName, roleShape, type PullPositionsData, type RoleShape, type Unit } from "./tracks";
-
-const CLASS_FILL: Record<string, string> = {
-  DeathKnight: "bg-cls-deathknight",
-  DemonHunter: "bg-cls-demonhunter",
-  Druid: "bg-cls-druid",
-  Evoker: "bg-cls-evoker",
-  Hunter: "bg-cls-hunter",
-  Mage: "bg-cls-mage",
-  Monk: "bg-cls-monk",
-  Paladin: "bg-cls-paladin",
-  Priest: "bg-cls-priest",
-  Rogue: "bg-cls-rogue",
-  Shaman: "bg-cls-shaman",
-  Warlock: "bg-cls-warlock",
-  Warrior: "bg-cls-warrior",
-};
 
 const ROLE_ORDER = { tank: 0, healer: 1, damage: 2 } as const;
 /** Text over the class fill: white on a dark pill, so it reads on every class colour in both themes. */
@@ -84,11 +68,6 @@ export interface RaidFramesProps {
   lengthMs: (abilityId: number) => number | null;
   /** The player pointed at on the floor or here, whose frame is highlighted; a pointed or focused frame sets it. */
   link: LinkStore;
-}
-
-/** "DeathKnight" -> "Death Knight". */
-export function className(name: string | null): string | null {
-  return name ? name.replace(/([a-z])([A-Z])/g, "$1 $2") : null;
 }
 
 /** The frames' order: tanks, healers, the rest, then by name. */
@@ -271,7 +250,7 @@ const Frame = memo(function Frame({ unit, seen, dead, health, active, on, onFoll
       </span>
       <span
         aria-hidden
-        className={cn("absolute inset-y-0 left-0", CLASS_FILL[unit.className ?? ""] ?? "bg-mut", !seen && "opacity-40")}
+        className={cn("absolute inset-y-0 left-0", classFillClass(unit.className) || "bg-mut", !seen && "opacity-40")}
         style={{ width: `${fill}%` }}
       />
       <span aria-hidden className="absolute top-1 right-1 left-1 flex">
@@ -318,7 +297,7 @@ function FollowedCard({
   ms: number;
   mechanicName: (id: string) => string;
 }) {
-  const meta = [className(unit.className), roleName(unit.role)].filter(Boolean).join(" · ");
+  const meta = [classWords(unit.className), roleName(unit.role)].filter(Boolean).join(" · ");
   return (
     <section
       aria-label={`${unit.name}'s encounter debuffs`}

@@ -11,6 +11,7 @@
 import { memo } from "react";
 
 import { PlayerName } from "@/components/shared/player-name";
+import { classToken } from "@/lib/classes";
 import { usePlayers } from "@/lib/queries";
 import { parseRef } from "@/lib/refs";
 import { cn } from "@/lib/utils";
@@ -38,7 +39,7 @@ function useHolderColours(model: TimelineModel): ReadonlyMap<string, string> {
   const names = [...new Set(holds.map((h) => h.player))];
   const classes = names.map((name) => players?.find((p) => p.name === name)?.class_name);
   if (classes.some((c) => !c) || new Set(classes).size !== names.length) return new Map();
-  return new Map(names.map((name, i) => [name, `var(--cls-${classes[i]!.toLowerCase()})`]));
+  return new Map(names.map((name, i) => [name, `var(--${classToken(classes[i]!)})`]));
 }
 
 /** A band's tint of a class colour. */

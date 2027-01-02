@@ -12,6 +12,7 @@ import { VERDICT_MEANS } from "@/components/deaths/logic";
 import { ordinal } from "@/components/pull/logic";
 import type { PullMechanic, PullMechanicsData, Reading } from "@/components/mechanics/queries";
 import type { DamageTakenData } from "@/components/throughput/queries";
+import { classWords } from "@/lib/classes";
 import { capitalize, pluralGrouped, sum } from "@/lib/format";
 import type { ApiGet } from "@khadbot/api-client";
 
@@ -217,9 +218,6 @@ export function listAnswer(
 // ---------------------------------------------------------------------------
 // One player
 // ---------------------------------------------------------------------------
-
-/** "DemonHunter" -> "Demon Hunter". */
-export const classWords = (name: string | null) => (name ? name.replace(/([a-z])([A-Z])/g, "$1 $2") : null);
 
 export const ROLE_WORDS: Record<NonNullable<Role>, string> = { tank: "tank", healer: "healer", damage: "damage dealer" };
 

@@ -7,6 +7,8 @@
 // the frame just drawn. Colours are the dashboard's tokens read from CSS (`readPalette`), so both themes work and no
 // colour is written here.
 
+import { classToken, PLAYER_CLASSES } from "@/lib/classes";
+
 import type { View } from "./floor";
 import type { Box, LabelPlacer } from "./labels";
 import { OverlayPainter, type Drawn } from "./layers/frame";
@@ -43,11 +45,6 @@ export interface Palette {
   cls: Record<string, string>;
 }
 
-const CLASSES = [
-  "deathknight", "demonhunter", "druid", "evoker", "hunter", "mage", "monk", "paladin", "priest", "rogue", "shaman",
-  "warlock", "warrior",
-]; // fmt: skip
-
 /** The tokens the canvas draws with, from the element's computed style (so the theme on <html> applies). */
 export function readPalette(el: Element): Palette {
   const css = getComputedStyle(el);
@@ -67,7 +64,7 @@ export function readPalette(el: Element): Palette {
     info: v("info"),
     ok: v("ok"),
     cc: v("q-epic-text"),
-    cls: Object.fromEntries(CLASSES.map((c) => [c, v(`cls-${c}`)])),
+    cls: Object.fromEntries(PLAYER_CLASSES.map((c) => [c.toLowerCase(), v(classToken(c))])),
   };
 }
 
