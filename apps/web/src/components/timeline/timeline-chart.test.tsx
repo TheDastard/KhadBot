@@ -986,14 +986,14 @@ describe("TimelineChart damage taken vs healing, and dispels", () => {
     ],
   };
 
-  function draw() {
+  function draw(shown: PullTimelineData = pull) {
     const onSelect = vi.fn();
     render(
       <TooltipProvider>
         <TimelineChart
           code="T"
-          model={buildTimeline(pull)}
-          durationMs={pull.duration_ms}
+          model={buildTimeline(shown)}
+          durationMs={shown.duration_ms}
           cutoffMs={null}
           phases={[]}
           selectedRef={null}
@@ -1063,6 +1063,14 @@ describe("TimelineChart damage taken vs healing, and dispels", () => {
     expect(first.dataset.art).toBe("fallback");
     expect(first.querySelector("img")).toBeNull();
     spellIcons.data = undefined;
+  });
+
+  it("says how many dispels the channel's four rows can't hold", () => {
+    draw({ ...pull, dispels: Array.from({ length: 6 }, (_, i) => ({ ...pull.dispels[0]!, event_ref: `${R}:event:${200 + i}` })) });
+    expect(document.querySelectorAll("[data-lane=dispel]")).toHaveLength(4);
+    const label = document.querySelector("[data-label-channel=dispels]")!;
+    expect(label.textContent).toBe("Dispels+2 more · zoom in");
+    expect(label.querySelector("[data-more]")!.getAttribute("data-more")).toBe("2");
   });
 
   it("names a dispel in its tooltip, reaches it with the keys, and selects its event ref on click", () => {

@@ -27,7 +27,7 @@ import { castChannel, type ChannelRow } from "./channel-layout";
 import { CastLaneMarkers, OffensiveLabel, OffensiveMarkers, moreText } from "./channel-casts";
 import { HealerLabels, HealerMarkers } from "./channel-healers";
 import { DeathsMarkers, type WipeToggle } from "./channel-deaths";
-import { DispelsLabel, DispelsMarkers } from "./channel-dispels";
+import { DispelsMarkers } from "./channel-dispels";
 import { MechanicsLabel, MechanicsMarkers, type MechanicsView } from "./channel-mechanics";
 import { CrosshairSeriesLabel, SeriesLabel, SeriesMarkers } from "./channel-series";
 import { BurnsMarkers, WindowsMarkers } from "./channel-spans";
@@ -112,18 +112,19 @@ export function ChannelLabel({
   if (row.kind === "strip") return <OffensiveLabel model={model} code={code} byCaster={offensiveByCaster} />;
   if (row.kind === "series")
     return crosshair ? <CrosshairSeriesLabel model={model} crosshair={crosshair} /> : <SeriesLabel model={model} />;
-  if (row.kind === "dispels") return <DispelsLabel model={model} fixed={fixed} />;
   if (row.kind === "healers") return <HealerLabels lanes={model.healers} code={code} />;
   if (row.kind === "tanks") return <TankLabels model={model} code={code} />;
+  // The packed lanes, the casts' and the dispels', say what their rows can't hold.
   const lane = castChannel(row.id);
-  const more = lane ? moreText(model.lanes[lane].hidden, fixed) : null;
+  const hidden = row.kind === "dispels" ? model.dispelHidden : lane ? model.lanes[lane].hidden : 0;
+  const more = moreText(hidden, fixed);
   return (
     <span className="flex h-full min-w-0 flex-col justify-center text-xs">
       <span className={cn("truncate", STRONG.has(row.id) ? "font-medium text-ink" : "text-mut")}>
         {row.id === "raid-defensives" && model.healers.length ? "Other raid defensives" : CHANNEL_BY_ID[row.id].name}
       </span>
       {more ? (
-        <span data-more={model.lanes[lane!].hidden} className="truncate text-[11px] text-mut">
+        <span data-more={hidden} className="truncate text-[11px] text-mut">
           {more}
         </span>
       ) : null}

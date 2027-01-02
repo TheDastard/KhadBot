@@ -13,9 +13,7 @@ import { memo } from "react";
 import { useImageFailed } from "@/components/shared/boss-art";
 import { cn } from "@/lib/utils";
 
-import { CHANNEL_BY_ID } from "./channels";
 import { CAST_PAD, H_CAST_ROW } from "./channel-layout";
-import { moreText } from "./channel-casts";
 import { CAST_ICON, MarkerIcon, pct, spanPct, useMarkerButton, type MarkerProps } from "./marker-button";
 import type { MarkerActions } from "./marker-store";
 import type { DispelMark, TimelineModel } from "./markers";
@@ -94,18 +92,3 @@ const DispelButton = memo(function DispelButton({
     </button>
   );
 });
-
-/** The channel's label: its name, and "+N more · zoom in" when its rows can't hold every dispel. */
-export function DispelsLabel({ model, fixed }: { model: TimelineModel; fixed?: boolean }) {
-  const more = moreText(model.dispelHidden, fixed);
-  return (
-    <span className="flex h-full min-w-0 flex-col justify-center text-xs">
-      <span className="truncate text-mut">{CHANNEL_BY_ID.dispels.name}</span>
-      {more ? (
-        <span data-more={model.dispelHidden} className="truncate text-[11px] text-mut">
-          {more}
-        </span>
-      ) : null}
-    </span>
-  );
-}
