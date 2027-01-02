@@ -1,5 +1,5 @@
 """
-encounter/config_files.py
+encounter/config_files/__init__.py
 
 Authored configuration for encounter review:
 
@@ -62,7 +62,7 @@ from khadbot.encounter.models import Stakes
 from khadbot.errors import ConfigurationError
 from khadbot.yaml_loader import load_yaml
 
-_CONFIG_ROOT = Path(__file__).resolve().parents[3] / "config"
+_CONFIG_ROOT = Path(__file__).resolve().parents[4] / "config"
 DEFAULT_DEFENSIVE_COOLDOWNS_PATH = _CONFIG_ROOT / "registries" / "defensive_cooldowns.yaml"
 DEFAULT_OFFENSIVE_COOLDOWNS_PATH = _CONFIG_ROOT / "registries" / "offensive_cooldowns.yaml"
 DEFAULT_UTILITY_COOLDOWNS_PATH = _CONFIG_ROOT / "registries" / "utility_cooldowns.yaml"

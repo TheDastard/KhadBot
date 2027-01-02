@@ -50,7 +50,7 @@ Skip for a new difficulty of a drafted raid: its scaffold exists.
 
 Once per raid, before the subagents start, in one worktree per boss off `main` (the `parallel-work` skill):
 
-- the folder `config/encounters/<zone_id>-<zone_slug>/` (zone and slug as WCL names the zone; `config_files.py`),
+- the folder `config/encounters/<zone_id>-<zone_slug>/` (zone and slug as WCL names the zone; `config_files/`),
 - a `raid` sub-tag in `scripts/dev/commit_tags.yaml` with that folder as its path, and its row in
   `.claude/rules/git-commits.md`,
 - `docs/encounter/follow-ups/<raid>.md` with a raid-wide section (PTR IDs, which reports are stored, the boss flag,

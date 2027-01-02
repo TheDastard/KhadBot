@@ -1,7 +1,7 @@
 # Cooldown registries
 
 The player cooldowns encounter review tracks, and the generated data on what changes them. The models and loaders
-are in `src/khadbot/encounter/config_files.py`.
+are in `src/khadbot/encounter/config_files/`.
 
 | File | Written by | Holds |
 |---|---|---|
