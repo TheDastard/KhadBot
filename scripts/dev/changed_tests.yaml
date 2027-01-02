@@ -58,6 +58,8 @@ rules:
     tests: [tests/unit/api/test_app.py]
   - paths: [scripts/data/arena_capture/**]
     tests: [tests/unit/scripts/data/arena_capture]
+  - paths: [scripts/data/client_reader.js]
+    tests: [tests/unit/scripts/data/test_client_reader.py]
 
   # ── Config ───────────────────────────────────────────────────────────────
   - paths: [config/pricing/**]

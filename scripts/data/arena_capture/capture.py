@@ -43,10 +43,10 @@ from typing import Any
 from dotenv import load_dotenv
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE))  # sibling modules
 import image_steps  # noqa: E402
 import wowexport_patch  # noqa: E402
+from folders import data_root, main_checkout  # noqa: E402
 from PIL import Image  # noqa: E402
 
 from khadbot.api.arenas import DEFAULT_ARENAS_DIR, Arena, load_arena, load_arenas  # noqa: E402
@@ -154,25 +154,9 @@ def build_job(name: str, arena: Arena, *, preview: bool = False) -> dict[str, An
 # ---------------------------------------------------------------------------
 
 
-def main_checkout() -> Path:
-    """The main checkout's folder, also from a worktree."""
-    git = subprocess.run(
-        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=REPO, capture_output=True, text=True
-    )
-    return Path(git.stdout.strip()).parent if git.returncode == 0 else REPO
-
-
 def art_root() -> Path:
     """Where the private art repository is cloned: ``KhadBot-Art`` beside the main checkout."""
     return main_checkout().parent / "KhadBot-Art"
-
-
-def data_root() -> Path:
-    """``KHADBOT_DATA_DIR``, a relative one from the main checkout even when this is a worktree."""
-    from khadbot.config import EncounterConfig
-
-    configured = Path(EncounterConfig().data_dir)
-    return configured if configured.is_absolute() else main_checkout() / configured
 
 
 def _powershell(command: str) -> str:

@@ -123,10 +123,13 @@ tags:
           - tests/unit/scripts/data/test_spell_shapes.py
           - docs/encounter/spell-shapes.md
           - scripts/data/wago.py
+          - scripts/data/client_data.py
+          - scripts/data/client_reader.js
           - scripts/data/survey_pulls.py
           - scripts/data/list_report_fights.py
           - tests/unit/scripts/data/test_dump_journal.py
           - tests/unit/scripts/data/test_wago.py
+          - tests/unit/scripts/data/test_client_reader.py
           - tests/unit/scripts/data/test_survey_pulls.py
           - tests/unit/scripts/data/test_list_report_fights.py
           - docs/encounter/ptr-drafting.md
