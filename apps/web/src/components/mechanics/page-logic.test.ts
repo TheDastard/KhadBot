@@ -8,7 +8,7 @@ import type { MechanicTime, PullMechanic, Reading } from "./queries";
 type Timeline = Schema<"PullTimeline">;
 
 const who = (actor_id: number | null, over: Partial<Reading> = {}) =>
-  ({ actor_id, failures: 1, failures_after_wipe: 0, reason: null, hit: true, measured: null, dist_yd: null, ...over }) as Reading;
+  ({ actor_id, failures: 1, failures_after_wipe: 0, reason: null, hit: true, measured: null, dispelled_by: null, dist_yd: null, ...over }) as Reading;
 const time = (over: Partial<MechanicTime> = {}) =>
   ({ n: 1, ref: "ev:A:1:event:1", t_ms: 1000, outcome: "failed", after_wipe: false, measured: null, started: null, players: [], ...over }) as MechanicTime;
 const rule = (name: string, value: number | null = null, ms: number | null = null) =>
@@ -60,27 +60,14 @@ it("ranks the night's players, with a rate only where the log has chances, and l
   ]);
 });
 
-describe("how long each debuff stayed on", () => {
-  const dispel = (over = {}) => ({ applied_ms: 1050, aura_id: 9, player: "Fay", dispeller: "Hal", ...over }) as Timeline["dispels"][number];
-  const m = {
-    occurrences: [time({ players: [who(1, { measured: 12_000 }), who(2, { measured: 3000, failures: 0 }), who(3)] })],
-  } as PullMechanic;
-  const nameOf = (id: number) => ["", "Fay", "Gus"][id] ?? "";
-
-  it("has a bar for each measured debuff, and who dispelled it", () => {
-    expect(waitsOf(m, [dispel()], [9], nameOf).map((w) => [w.actorId, w.ms, w.late, w.dispeller])).toEqual([
-      [1, 12_000, true, "Hal"],
-      [2, 3000, false, null],
-    ]);
-  });
-
-  it.each([
-    ["another aura", { aura_id: 8 }],
-    ["another application", { applied_ms: 5000 }],
-    ["another player", { player: "Gus" }],
-  ])("doesn't credit a dispel of %s", (_, over) => {
-    expect(waitsOf(m, [dispel(over)], [9], nameOf)[0]!.dispeller).toBeNull();
-  });
+it("has a bar for each debuff measured, and names who dispelled it", () => {
+  const players = [who(1, { measured: 12_000, dispelled_by: 3 }), who(2, { measured: 3000, failures: 0 }), who(3)];
+  const m = { occurrences: [time({ players })] } as PullMechanic;
+  const nameOf = (id: number) => ["", "Fay", "Gus", "Hal"][id] ?? "";
+  expect(waitsOf(m, nameOf).map((w) => [w.actorId, w.ms, w.late, w.dispeller])).toEqual([
+    [1, 12_000, true, "Hal"],
+    [2, 3000, false, null],
+  ]);
 });
 
 describe("the failed hits on the floor", () => {

@@ -12,7 +12,7 @@ without how many don't.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -20,6 +20,7 @@ import polars as pl
 from pydantic import BaseModel, Field
 
 from khadbot.encounter.analysis.cause_limits import DEFAULT_MECHANIC_LIMITS, MechanicLimits
+from khadbot.encounter.analysis.debuff_waits import Wait, dispelled_by
 from khadbot.encounter.analysis.friendly_damage import classified_hits
 from khadbot.encounter.analysis.mechanic_list import (
     Charged,
@@ -68,6 +69,10 @@ class MechanicReading(BaseModel):
     measured: float | None = Field(
         description="The number the rule judged them by: hit size before absorbs, highest stacks, or the debuff's or "
         "gap's ms; null when the rule has none"
+    )
+    dispelled_by: int | None = Field(
+        description="Under `debuff_duration_gt`, the player who dispelled the measured debuff, a pet's owner for a pet; "
+        "null when the log has no dispel for it, and under other rules"
     )
     dist_yd: float | None = Field(description="The distance the rule used, in yards; null when it used none")
 
@@ -439,14 +444,16 @@ class _Words:
 # ---------------------------------------------------------------------------
 
 
-def _times(m: ListedMechanic, key: str) -> list[MechanicTime]:
+def _times(m: ListedMechanic, key: str, dispellers: Mapping[Wait, int]) -> list[MechanicTime]:
     charged: dict[int, dict[int | None, Charged]] = {}
     for c in m.charged:
         charged.setdefault(c.occurrence, {})[c.actor_id] = c
-    return [_time(o, charged.get(o.n, {}), key) for o in m.occurrences]
+    return [_time(o, charged.get(o.n, {}), key, dispellers) for o in m.occurrences]
 
 
-def _time(o: MechanicOccurrence, charged: dict[int | None, Charged], key: str) -> MechanicTime:
+def _time(
+    o: MechanicOccurrence, charged: dict[int | None, Charged], key: str, dispellers: Mapping[Wait, int]
+) -> MechanicTime:
     tallies = {p.actor_id: p for p in o.players}
     readings = []
     for actor in [*tallies, *(a for a in charged if a not in tallies)]:
@@ -461,6 +468,7 @@ def _time(o: MechanicOccurrence, charged: dict[int | None, Charged], key: str) -
                 reason=c.reason if c else None,
                 hit=p is not None and p.hits > 0,
                 measured=p.measured if p else None,
+                dispelled_by=dispellers.get((o.mechanic_id, o.n, actor)) if actor is not None else None,
                 dist_yd=p.dist_yd if p else None,
             )
         )
@@ -495,7 +503,7 @@ def _counts(mechanics: Sequence[ListedMechanic]) -> MechanicCounts:
     )
 
 
-def _mechanic(m: ListedMechanic, words: _Words) -> PullMechanic:
+def _mechanic(m: ListedMechanic, words: _Words, dispellers: Mapping[Wait, int]) -> PullMechanic:
     rule = m.mechanic.failure
     return PullMechanic(
         mechanic_id=m.mechanic.id,
@@ -532,7 +540,7 @@ def _mechanic(m: ListedMechanic, words: _Words) -> PullMechanic:
             )
             for p in m.players
         ],
-        occurrences=_times(m, words.key),
+        occurrences=_times(m, words.key, dispellers),
     )
 
 
@@ -560,6 +568,7 @@ def pull_mechanics(
     """
     words = _Words(r, mechanics, story, limits)
     counts = _counts(mechanics)
+    dispellers = dispelled_by(r, mechanics)
     return PullMechanics(
         pull_key=words.key,
         outcome=story.outcome,
@@ -570,7 +579,7 @@ def pull_mechanics(
         limits=limits,
         limits_text=limits_text(limits),
         counts=counts,
-        mechanics=[_mechanic(m, words) for m in mechanics],
+        mechanics=[_mechanic(m, words, dispellers) for m in mechanics],
         taken=None,
         players=list(players),
     )

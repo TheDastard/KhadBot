@@ -243,7 +243,7 @@ describe("a mechanic's page", () => {
   });
 
   it("draws how long each debuff stayed on, by who had it", () => {
-    const players = [{ actor_id: 1, failures: 1, failures_after_wipe: 0, reason: null, hit: false, measured: 16_000, dist_yd: null }];
+    const players = [{ actor_id: 1, failures: 1, failures_after_wipe: 0, reason: null, hit: false, measured: 16_000, dispelled_by: null, dist_yd: null }];
     mechanics.mockReturnValue([{ ...WAVES, rule: "debuff_duration_gt", limit: { value: null, ms: 8000 }, occurrences: [occurrence(1, "failed", { players })] }]);
     show();
     expect(screen.getByTestId("mechanic-waits").textContent).toContain("16.0 s, too long, no dispel in the log");

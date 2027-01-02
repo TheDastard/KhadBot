@@ -130,37 +130,20 @@ export interface Wait {
   dispeller: string | null;
 }
 
-/** A dispel belongs to the debuff applied at the same moment to the same player; rows can be a few ms apart. */
-const SAME_MS = 100;
-
-export function waitsOf(
-  m: PullMechanic,
-  dispels: Timeline["dispels"],
-  abilityIds: readonly number[],
-  nameOf: (id: number) => string,
-): Wait[] {
+export function waitsOf(m: PullMechanic, nameOf: (id: number) => string): Wait[] {
   return m.occurrences.flatMap((o) =>
     o.players
       .filter((p) => p.actor_id !== null && p.measured !== null)
-      .map((p) => {
-        const dispel = dispels.find(
-          (d) =>
-            d.player === nameOf(p.actor_id!) &&
-            abilityIds.includes(d.aura_id) &&
-            d.applied_ms !== null &&
-            Math.abs(d.applied_ms! - o.t_ms) <= SAME_MS,
-        );
-        return {
-          key: `${o.n}-${p.actor_id}`,
-          ref: o.ref,
-          tMs: o.t_ms,
-          actorId: p.actor_id!,
-          ms: p.measured!,
-          late: p.failures + p.failures_after_wipe > 0,
-          afterWipe: o.after_wipe,
-          dispeller: dispel?.dispeller ?? null,
-        };
-      }),
+      .map((p) => ({
+        key: `${o.n}-${p.actor_id}`,
+        ref: o.ref,
+        tMs: o.t_ms,
+        actorId: p.actor_id!,
+        ms: p.measured!,
+        late: p.failures + p.failures_after_wipe > 0,
+        afterWipe: o.after_wipe,
+        dispeller: p.dispelled_by === null ? null : nameOf(p.dispelled_by),
+      })),
   );
 }
 

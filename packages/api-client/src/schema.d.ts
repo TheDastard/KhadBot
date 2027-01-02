@@ -3949,6 +3949,11 @@ export interface components {
             /** Actor Id */
             actor_id: number | null;
             /**
+             * Dispelled By
+             * @description Under `debuff_duration_gt`, the player who dispelled the measured debuff, a pet's owner for a pet; null when the log has no dispel for it, and under other rules
+             */
+            dispelled_by: number | null;
+            /**
              * Dist Yd
              * @description The distance the rule used, in yards; null when it used none
              */

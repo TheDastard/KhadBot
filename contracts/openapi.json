@@ -5844,6 +5844,18 @@
             ],
             "title": "Actor Id"
           },
+          "dispelled_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Under `debuff_duration_gt`, the player who dispelled the measured debuff, a pet's owner for a pet; null when the log has no dispel for it, and under other rules",
+            "title": "Dispelled By"
+          },
           "dist_yd": {
             "anyOf": [
               {
@@ -5909,6 +5921,7 @@
           "reason",
           "hit",
           "measured",
+          "dispelled_by",
           "dist_yd"
         ],
         "title": "MechanicReading",

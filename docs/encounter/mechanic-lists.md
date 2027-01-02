@@ -41,6 +41,9 @@ the `limits` used. It also names everyone in the pull, each with the role their 
 `tank` for who took the boss's swings, else none), and gives each player's damage from their own failures beside their
 counts. It is worked out per request and stored nowhere.
 
+Under `debuff_duration_gt` each measured debuff also names who dispelled it (`dispelled_by`), from
+`analysis/debuff_waits.py`. Which debuff a dispel took off is the [replay's rule](replay-scene.md#how-a-debuff-ended).
+
 - **Killed** is said only of the killing blow; a failure that did enough of the damage without it **helped kill**.
 - A rule that charges no one says why, and no player's name stands beside its failures. "N of the M times" is said only
   where the log records the clean ones.

@@ -20,6 +20,7 @@ export const reading = (actor_id: number | null, failures: number, reason: Readi
   reason,
   hit: true,
   measured: null,
+  dispelled_by: null,
   dist_yd: null,
 });
 

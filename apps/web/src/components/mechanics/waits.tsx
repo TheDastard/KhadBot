@@ -10,20 +10,17 @@ import { usePull } from "@/components/pull/pull-context";
 import { SectionCard } from "@/components/pull/section-card";
 import { TimeLink } from "@/components/shared/time-link";
 import { formatSeconds } from "@/lib/format";
-import { usePullTimeline } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 import { waitsOf } from "./page-logic";
 import { usePlayersById, type PullMechanic } from "./queries";
 
 export function WaitsSection({ mechanic }: { mechanic: PullMechanic }) {
-  const { code, fight, full, names } = usePull();
+  const { code, full } = usePull();
   const player = usePlayersById(code);
-  const dispels = usePullTimeline(code, fight).data?.dispels ?? [];
   const limit = mechanic.limit?.ms ?? null;
   if (mechanic.rule !== "debuff_duration_gt" || limit === null) return null;
-  const { abilityIds } = names.mechanicFacts(mechanic.mechanic_id);
-  const waits = waitsOf(mechanic, dispels, abilityIds, (id) => player(id).name).filter((w) => full || !w.afterWipe);
+  const waits = waitsOf(mechanic, (id) => player(id).name).filter((w) => full || !w.afterWipe);
   if (waits.length === 0) return null;
   const longest = Math.max(limit, ...waits.map((w) => w.ms)) * 1.05;
   const at = (ms: number) => `${(100 * ms) / longest}%`;
