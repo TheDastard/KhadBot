@@ -58,6 +58,13 @@ def install_synth_encounter(root: Path, text: str | None = None) -> Path:
     return path
 
 
+def _cooldown_file(category: str, **entry: object) -> dict[str, object]:
+    return {
+        "category": category,
+        "cooldowns": [{"spell_id": 900401, "name": "X", "class": "Mage", "target": "raid", **entry}],
+    }
+
+
 # ---------------------------------------------------------------------------
 # Friendly damage
 # ---------------------------------------------------------------------------
