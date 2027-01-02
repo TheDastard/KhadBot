@@ -1,12 +1,89 @@
 // apps/web/src/components/panel/parts.tsx
 //
-// The pieces every panel view is built from. A view renders a PanelLayout (the kind label, a title and the full ref)
-// around its rows, and nothing in a view knows its frame: the detail window (context-panel.tsx) is a modal dialog
-// today, and the phone follow-up can put the same views in a bottom sheet. The frame owns Close.
+// The pieces every panel view is built from. A view takes the record and what ViewProps adds (the ref, the pull and
+// its names) and renders a PanelLayout (the kind label, a title and the full ref) around its rows, and nothing in a
+// view knows its frame: the detail window (context-panel.tsx) is a modal dialog today, and the phone follow-up can put
+// the same views in a bottom sheet. The frame owns Close. The views, one per evidence kind in views/, follow the
+// canvas's "Context panel, every ref kind" artboard. A time that isn't part of a chip is a time link
+// (`RecordTime`), which shows its moment on the replay. A spell that belongs to a mechanic stays an AbilityName with
+// the mechanic's chip beside it (`AbilityWithMechanic`).
 
+"use client";
+
+import { AbilityName } from "@/components/shared/ability-name";
+import { TimeLink } from "@/components/shared/time-link";
+import { spellIdOf, type Names } from "@/components/pull/names";
+import { type EvidenceData } from "@/components/pull/queries";
+import { MechanicChip } from "@/components/pull/ref-chip";
+import { formatClockTenths } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 
-import { cn } from "@/lib/utils";
+import { useFrame } from "./frame";
+
+export type EvidenceKindName = EvidenceData["kind"];
+export type RecordOf<K extends EvidenceKindName> = Extract<EvidenceData, { kind: K }>["record"];
+
+/** What every renderer receives besides its record. */
+export interface ViewProps<K extends EvidenceKindName> {
+  record: RecordOf<K>;
+  evidenceRef: string;
+  /** The report and fight the ref belongs to. */
+  code: string;
+  fight: number;
+  names: Names;
+}
+
+/** A time of the record as a link to its moment; plain text in another pull's record, which has no replay here. */
+export function RecordTime({
+  tMs,
+  evidenceRef,
+  caption,
+  text = formatClockTenths(tMs),
+}: {
+  tMs: number;
+  evidenceRef: string | null;
+  caption?: string;
+  text?: string;
+}) {
+  const { ofThisPull } = useFrame();
+  if (!ofThisPull) return <span className="font-mono">{text}</span>;
+  return <TimeLink tMs={tMs} evidenceRef={evidenceRef} caption={caption} text={text} />;
+}
+
+export function Ability({ id, name }: { id: number | null | undefined; name: string | null | undefined }) {
+  return name ? <AbilityName spellId={spellIdOf(id)} name={name} /> : <span>Unknown ability</span>;
+}
+
+export function MechChip({ code, fight, id, names }: { code: string; fight: number; id: string; names: Names }) {
+  return <MechanicChip code={code} fight={fight} facts={names.mechanicFacts(id)} />;
+}
+
+/** A spell as a Wowhead link and, when it belongs to a mechanic, that mechanic's chip beside it. */
+export function AbilityWithMechanic({
+  id,
+  name,
+  mechanicId,
+  code,
+  fight,
+  names,
+}: {
+  id: number | null | undefined;
+  name: string | null | undefined;
+  /** The mechanic the record names; otherwise the one the ability belongs to. */
+  mechanicId?: string | null;
+  code: string;
+  fight: number;
+  names: Names;
+}) {
+  const mech = mechanicId ?? names.mechanicOfAbility(spellIdOf(id));
+  return (
+    <span className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+      <Ability id={id} name={name} />
+      {mech ? <MechChip code={code} fight={fight} id={mech} names={names} /> : null}
+    </span>
+  );
+}
 
 export function PanelLayout({
   kind,

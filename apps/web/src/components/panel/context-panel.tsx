@@ -39,7 +39,8 @@ import { closeWindow, leaveWindow, setWindowMode, showView, stepWindow, useWindo
 import { renderEvidence } from "./registry";
 import { timelineSpan } from "./spans";
 import { shownEntry, type WindowView } from "./trail";
-import { ErrorView, LoadingView, PlanView } from "./views";
+import { PlanView } from "./views/plan";
+import { ErrorView, LoadingView } from "./views/states";
 
 const BOTH: readonly WindowView[] = ["replay", "evidence"];
 

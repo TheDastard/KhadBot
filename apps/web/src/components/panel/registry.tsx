@@ -9,17 +9,14 @@ import type { ReactNode } from "react";
 
 import type { RefKind } from "@/lib/refs";
 
-import {
-  BurnView,
-  CooldownView,
-  DeathView,
-  EventView,
-  MechanicView,
-  PullView,
-  WindowView,
-  type EvidenceKindName,
-  type ViewProps,
-} from "./views";
+import type { EvidenceKindName, ViewProps } from "./parts";
+import { BurnView } from "./views/burn";
+import { CooldownView } from "./views/cooldown";
+import { DeathView } from "./views/death";
+import { EventView } from "./views/event";
+import { MechanicView } from "./views/mechanic";
+import { PullView } from "./views/pull";
+import { WindowView } from "./views/window";
 
 export const EVIDENCE_RENDERERS = {
   death: DeathView,

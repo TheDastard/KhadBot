@@ -7,7 +7,12 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { FrameContext } from "./frame";
 import { currentEntry, resetOpenRequestForTests } from "./open-request";
-import { BurnView, DeathView, EventView, MechanicView, WindowView, fromStart, type RecordOf } from "./views";
+import type { RecordOf } from "./parts";
+import { BurnView, fromStart } from "./views/burn";
+import { DeathView } from "./views/death";
+import { EventView } from "./views/event";
+import { MechanicView } from "./views/mechanic";
+import { WindowView } from "./views/window";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/r/A/p/1",
