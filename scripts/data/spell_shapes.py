@@ -2,8 +2,9 @@
 scripts/data/spell_shapes.py
 
 The cone angle, line width and radius the client states for the abilities of a raid's encounter files, for the
-season's file (``docs/encounter/midnight-season-2.md``). It reads the published game data tables (``SpellTargetRestrictions``,
-``SpellEffect``, ``SpellRadius``); it never touches the game client (DATA-8 in `docs/decisions/game-data.md`).
+season's file (``docs/encounter/midnight-season-2.md``). It reads the installed game's data tables
+(``SpellTargetRestrictions``, ``SpellEffect``, ``SpellRadius``), with spell names from ``Spell``, or from ``SpellName``
+for a build whose ``Spell`` has none.
 
 Each ability ID in a file is followed through the spells it triggers. A row is printed for every spell in that chain
 that states a cone or a width, with the radii of its effects, and for every one whose sizes differ between raid
@@ -11,11 +12,12 @@ difficulties, with each difficulty's. The spells that trigger a logged ID are lo
 theirs ("triggers <ID>"). A difference in a radius over ``WHOLE_ROOM_YD`` is left out. ``--name`` also prints every spell of that exact name
 that has a shape, a radius or an area trigger, for a shape the logged ID doesn't lead to.
 
-    uv run python scripts/data/spell_shapes.py config/encounters/53-the_venomous_abyss --build 12.1.7.71586 \\
-        [--name "Toxic Incubation"]
+    uv run python scripts/data/spell_shapes.py config/encounters/53-the_venomous_abyss [--product wowxptr] \\
+        [--build 12.1.7.71586] [--name "Toxic Incubation"]
 
-Without ``--build`` it takes live's newest build. The tables (about 70 MB) are downloaded once into
-``KHADBOT_DATA_DIR/wago/<build>/`` and reused.
+Without ``--build`` it takes the product's installed build (``wow``, live, unless ``--product`` says ``wowxptr``, the
+PTR); with it, an installed build or one whose tables are all cached. The tables are read once per build into
+``KHADBOT_DATA_DIR/client/<build>/`` and reused (``client_data.py``).
 """
 
 from __future__ import annotations
@@ -28,10 +30,11 @@ from pathlib import Path
 import yaml
 from dotenv import load_dotenv
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling module: wago.py
-from wago import Row, builds, client, download, rows  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # sibling modules: client_data.py, dump_journal.py
+from client_data import PRODUCTS, ClientDataError, Row, export_tables, rows  # noqa: E402
+from dump_journal import spell_has_names  # noqa: E402
 
-TABLES = ("SpellName", "SpellEffect", "SpellRadius", "SpellTargetRestrictions")
+TABLES = ("Spell", "SpellEffect", "SpellRadius", "SpellTargetRestrictions")
 
 # SpellEffect's "create area trigger" effect and aura: the shape then lives on the server, not in these tables.
 AREA_TRIGGER_EFFECT = "179"
@@ -51,7 +54,8 @@ class Spells:
     """The parts of the client's spell tables that give a spell its shape."""
 
     def __init__(self, raw: Path) -> None:
-        self.names = {int(r["ID"]): r["Name_lang"] for r in rows(raw, "SpellName")}
+        names_table = "Spell" if spell_has_names(raw) else "SpellName"
+        self.names = {int(r["ID"]): r["Name_lang"] for r in rows(raw, names_table)}
         self.radius = {r["ID"]: float(r["Radius"]) for r in rows(raw, "SpellRadius")}
         self.effects: defaultdict[int, list[Row]] = defaultdict(list)
         self.triggers: defaultdict[int, set[int]] = defaultdict(set)  # spell -> the spells that trigger it
@@ -152,17 +156,20 @@ def report(spells: Spells, folder: Path, names: list[str]) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder", type=Path, help="a raid's encounter folder under config/encounters/")
-    p.add_argument("--build", help="live client build, e.g. 12.1.7.71586 (default: the newest)")
+    p.add_argument("--product", choices=PRODUCTS, default="wow", help="game product: wow (live) or wowxptr (PTR)")
+    p.add_argument("--build", help="client build, e.g. 12.1.7.71586 (default: the product's installed one)")
     p.add_argument("--name", action="append", default=[], help="also print the spells of this name (repeatable)")
-    p.add_argument("--out", type=Path, help="table folder (default: KHADBOT_DATA_DIR/wago/<build>)")
     args = p.parse_args(argv)
     load_dotenv()
-    from khadbot.config import EncounterConfig
 
-    with client() as http:
-        build = args.build or builds(http, "wow")[0]
-        raw = args.out or Path(EncounterConfig().data_dir) / "wago" / build
-        download(http, build, raw, TABLES)
+    try:
+        tables = export_tables(TABLES, product=args.product, build=args.build)
+        if not spell_has_names(tables.raw):
+            export_tables(["SpellName"], product=args.product, build=tables.build)
+    except ClientDataError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    raw = tables.raw
     print("\n".join(report(Spells(raw), args.folder, args.name)))
     return 0
 
