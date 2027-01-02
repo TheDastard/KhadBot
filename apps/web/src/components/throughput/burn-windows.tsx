@@ -18,7 +18,7 @@ import { SectionCard, Th } from "@/components/pull/section-card";
 import { TabLink } from "@/components/pull/tab-link";
 import { AbilityName } from "@/components/shared/ability-name";
 import { TimeLink } from "@/components/shared/time-link";
-import { TimelineSlice } from "@/components/timeline/slice";
+import { TimelineSlice } from "@/components/timeline/slice/slice";
 import { spellIdOf } from "@/components/pull/names";
 import { formatClockTenths } from "@/lib/format";
 import { burnSubject } from "@/lib/pull-route";

@@ -13,7 +13,7 @@ import {
   seriesTop,
   svgPoints,
 } from "./series";
-import { seriesReadout } from "./channel-series";
+import { seriesReadout } from "./rows/channel-series";
 
 describe("rollingMean", () => {
   it("averages five seconds centred on each, fewer at the edges", () => {

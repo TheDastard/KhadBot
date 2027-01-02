@@ -22,7 +22,7 @@ vi.mock("@/components/pull/queries", () => ({
   useEncounterNames: () => ({ data: { mechanic_info: { bite: { fix: { text: "Swap on every bite.", authored: true } } } } }),
 }));
 const slice = vi.hoisted(() => vi.fn(() => <div data-testid="slice" />));
-vi.mock("@/components/timeline/slice", () => ({ TimelineSlice: slice }));
+vi.mock("@/components/timeline/slice/slice", () => ({ TimelineSlice: slice }));
 const served = vi.hoisted(() => ({ burns: undefined as unknown, other: undefined as unknown, tanks: undefined as unknown }));
 vi.mock("./queries", () => ({
   usePullBurnWindows: (_code: string, fight: number) => ({ data: fight === 1 ? served.burns : served.other, isPending: false, error: null }),

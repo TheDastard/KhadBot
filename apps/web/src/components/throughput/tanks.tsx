@@ -23,7 +23,7 @@ import { SectionCard } from "@/components/pull/section-card";
 import { UnverifiedTag } from "@/components/pull/unverified-tag";
 import { TimeLink } from "@/components/shared/time-link";
 import { Words } from "@/components/summary/words";
-import { TimelineSlice } from "@/components/timeline/slice";
+import { TimelineSlice } from "@/components/timeline/slice/slice";
 import type { TankExtras } from "@/components/timeline/tank-lanes";
 import { plural } from "@/lib/format";
 

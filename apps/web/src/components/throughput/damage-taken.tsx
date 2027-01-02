@@ -21,7 +21,7 @@ import { usePull } from "@/components/pull/pull-context";
 import { SectionCard } from "@/components/pull/section-card";
 import { ErrorState } from "@/components/shared/error-state";
 import { SkeletonBlock } from "@/components/shared/skeletons";
-import { TimelineSlice } from "@/components/timeline/slice";
+import { TimelineSlice } from "@/components/timeline/slice/slice";
 
 import { Answer, Sentences } from "./answer";
 import { BigHitsCard } from "./big-hits";

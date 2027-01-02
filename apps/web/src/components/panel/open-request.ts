@@ -5,7 +5,7 @@
 //   openMoment(moment)       a time was pressed (components/shared/time-link.tsx): the window opens on Replay at that
 //                            moment, movable, and the page's playhead moves there once. On the Replay tab it moves the
 //                            page's replay instead and selects the record quietly. A marker of a fixed timeline
-//                            slice (components/timeline/slice.tsx) opens it too;
+//                            slice (components/timeline/slice/slice.tsx) opens it too;
 //   openEvidence(ref, c, f)  opens the window on the record, as the inspector unless asked otherwise;
 //   selectQuietly(ref, c, f) sets `?ref` (and `?c` or `?f`); the window stays closed for that ref, unless it is already
 //                            open, when it simply shows the new ref. The replay selects this way (WEB-63);
@@ -44,7 +44,7 @@ let asked: string | null = null;
 const listeners = new Set<() => void>();
 
 const FRAME = "[data-detail-window]";
-/** Where a marker is a time, not a chip: it calls `openMoment` itself (components/timeline/slice-chart.tsx). */
+/** Where a marker is a time, not a chip: it calls `openMoment` itself (components/timeline/slice/slice-chart.tsx). */
 const TIMES = "[data-slot='timeline-slice']";
 
 function notify() {

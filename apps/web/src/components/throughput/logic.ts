@@ -5,7 +5,7 @@
 
 import { otherPulls } from "@/components/summary/logic";
 import type { LaneNote } from "@/components/timeline/markers";
-import type { SlicePeak } from "@/components/timeline/slice-peaks";
+import type { SlicePeak } from "@/components/timeline/slice/slice-peaks";
 import type { TankExtras } from "@/components/timeline/tank-lanes";
 import { capitalize } from "@/lib/format";
 

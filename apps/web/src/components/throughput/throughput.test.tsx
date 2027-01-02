@@ -20,7 +20,7 @@ vi.mock("@/lib/queries", () => ({
   usePullTimeline: () => ({ data: undefined }),
 }));
 const slice = vi.hoisted(() => vi.fn(() => <div data-testid="slice" />));
-vi.mock("@/components/timeline/slice", () => ({ TimelineSlice: slice }));
+vi.mock("@/components/timeline/slice/slice", () => ({ TimelineSlice: slice }));
 const pulls = vi.hoisted(() => ({ byFight: {} as Record<number, unknown> }));
 const none = { data: undefined, isPending: false, isError: false };
 vi.mock("./queries", () => ({

@@ -20,7 +20,7 @@ import { STAKES_TEXT } from "@/components/shared/availability";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { TimeLink } from "@/components/shared/time-link";
 import { Words } from "@/components/summary/words";
-import { TimelineSlice } from "@/components/timeline/slice";
+import { TimelineSlice } from "@/components/timeline/slice/slice";
 import { plural } from "@/lib/format";
 import { burnSubject, type BurnPageId } from "@/lib/pull-route";
 

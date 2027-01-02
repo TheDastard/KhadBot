@@ -37,7 +37,7 @@ vi.mock("@/components/pull/queries", async (original) => ({
   ...(await original<typeof import("@/components/pull/queries")>()),
   useEncounterNames: () => ({ data: { mechanic_info: { waves: { fix: { text: "Step out of the waves.", authored: true } } } } }),
 }));
-vi.mock("@/components/timeline/slice", () => ({
+vi.mock("@/components/timeline/slice/slice", () => ({
   TimelineSlice: ({ lanes }: { lanes: { only?: string } }) => <div data-testid="slice" data-only={lanes.only} />,
 }));
 

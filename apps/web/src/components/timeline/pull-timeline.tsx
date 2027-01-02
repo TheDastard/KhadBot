@@ -51,7 +51,7 @@ const CHART_HEIGHT = 320;
 
 // The chart's code is fetched as soon as this module runs in the browser, in parallel with the timeline's data,
 // rather than once the data has arrived and the chart first renders.
-const loadChart = () => import("./timeline-chart");
+const loadChart = () => import("./chart/timeline-chart");
 if (typeof window !== "undefined") void loadChart();
 
 const TimelineChart = dynamic(loadChart, {

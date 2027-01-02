@@ -16,7 +16,7 @@ vi.mock("next/link", () => ({
   default: ({ onNavigate: _n, prefetch: _p, scroll: _s, ...rest }: ComponentProps<"a"> & Record<string, unknown>) => <a {...rest} />,
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/r/A/p/2/players/2", useSearchParams: () => new URLSearchParams() }));
-vi.mock("@/components/timeline/slice", () => ({ TimelineSlice: () => <div data-testid="slice" /> }));
+vi.mock("@/components/timeline/slice/slice", () => ({ TimelineSlice: () => <div data-testid="slice" /> }));
 
 const get = vi.fn();
 vi.mock("@/lib/api", () => ({ api: () => ({ GET: get }) }));

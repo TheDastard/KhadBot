@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { channelHeight } from "./channel-layout";
+import { channelHeight } from "./rows/channel-layout";
 import { timelineModel, visibleMarkers } from "./markers";
 import type { PullTimelineData } from "./queries";
-import { sliceView } from "./slice-layout";
+import { sliceView } from "./slice/slice-layout";
 import { buildTankRows, H_TANK_ROW, tankHeight, withTankExtras, type TankExtras } from "./tank-lanes";
 
 const hold = (player: string, start_ms: number, end_ms: number, swings: number, npc_id = 9, npc = "Boss") => ({

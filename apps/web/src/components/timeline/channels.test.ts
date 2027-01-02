@@ -23,7 +23,7 @@ import {
   visibleChannels,
   type ChannelSettings,
 } from "./channels";
-import { useTimelineLayout } from "./use-timeline-layout";
+import { useTimelineLayout } from "./chart/use-timeline-layout";
 
 describe("presets", () => {
   it("defaults to Mechanics, open, with its channels first", () => {

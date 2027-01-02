@@ -12,7 +12,7 @@ import { SectionCard } from "@/components/pull/section-card";
 import { DAMAGE_ROWS } from "@/components/throughput/damage-taken";
 import { laneNotes } from "@/components/throughput/logic";
 import { usePullDamageTaken } from "@/components/throughput/queries";
-import { TimelineSlice } from "@/components/timeline/slice";
+import { TimelineSlice } from "@/components/timeline/slice/slice";
 import { usePullTimeline } from "@/lib/queries";
 
 export function HealerLanesCard({ name }: { name: string }) {

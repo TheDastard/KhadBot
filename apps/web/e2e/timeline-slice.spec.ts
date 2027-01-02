@@ -1,6 +1,6 @@
 // apps/web/e2e/timeline-slice.spec.ts
 //
-// The fixed slice of the timeline on the Throughput tab (components/timeline/slice.tsx), on SYNTH01: its markers open
+// The fixed slice of the timeline on the Throughput tab (components/timeline/slice/slice.tsx), on SYNTH01: its markers open
 // the pop-up replay and take focus back, it has a keyboard path, it ignores the reader's saved layout, and its link
 // opens the same rows in the timeline.
 

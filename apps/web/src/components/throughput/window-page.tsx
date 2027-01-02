@@ -20,7 +20,7 @@ import { SubjectPage } from "@/components/pull/subject";
 import { AbilityName } from "@/components/shared/ability-name";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { Words } from "@/components/summary/words";
-import { TimelineSlice } from "@/components/timeline/slice";
+import { TimelineSlice } from "@/components/timeline/slice/slice";
 import { formatSeconds } from "@/lib/format";
 import { windowSubject, type WindowPageId } from "@/lib/pull-route";
 
