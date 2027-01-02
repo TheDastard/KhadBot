@@ -12,13 +12,13 @@
 
 import { memo } from "react";
 
-import { formatClockTenths } from "@/lib/format";
+import { formatClockTenths, plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { DEATH_PAD, H_DEATH, H_DEATH_ROW } from "./channel-layout";
 import { RING, pct, useMarkerButton, type MarkerProps } from "./marker-button";
 import type { MarkerActions } from "./marker-store";
-import { countText, type DeathMark, type TimelineModel, type WipeFold } from "./markers";
+import { type DeathMark, type TimelineModel, type WipeFold } from "./markers";
 import { MARKER_MOTION, atY } from "./motion";
 import type { TimeScale } from "./scale";
 
@@ -64,7 +64,7 @@ function WipeMarker({
   stacked: boolean;
 }) {
   const span = `${formatClockTenths(fold.startMs)} to ${formatClockTenths(fold.endMs)}`;
-  const deaths = countText(fold.count, "death");
+  const deaths = plural(fold.count, "death");
   const startPct = scale.toPct(fold.startMs);
   return (
     <>

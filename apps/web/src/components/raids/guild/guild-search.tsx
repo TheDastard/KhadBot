@@ -12,11 +12,12 @@ import { useMemo, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { plural } from "@/lib/format";
 
 import { BeforeSearch } from "../before-search";
 import { isApiErrorLike } from "../errors";
 import { NightCard } from "../night-card";
-import { nightFromLookup, pluralize, summaryLine } from "../night";
+import { nightFromLookup, summaryLine } from "../night";
 import { GuildHeader } from "./guild-header";
 import { ResultNotes, NothingFound, ResultsSkeleton, SearchError, useSearchUrl } from "./search-parts";
 import { ServerCombobox } from "./server-combobox";
@@ -186,7 +187,7 @@ export function GuildResults() {
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2 id="guild-results-h" className="m-0 font-display text-lg leading-[1.3]">
-              {`Last ${pluralize(days, "day")} · ${summaryLine(nights)}`}
+              {`Last ${plural(days, "day")} · ${summaryLine(nights)}`}
             </h2>
             <span className="text-[13px] text-mut">Newest night first; kills first, best pull marked on top</span>
           </div>

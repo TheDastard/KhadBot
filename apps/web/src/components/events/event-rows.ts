@@ -6,7 +6,7 @@
 
 import type { Schema } from "@khadbot/api-client";
 
-import { formatClockTenths, formatNumber } from "@/lib/format";
+import { formatClockTenths, formatNumber, pluralRounded } from "@/lib/format";
 
 export type EventRow = Schema<"EventRecord">;
 
@@ -40,5 +40,5 @@ export function windowTitle(startMs: number, endMs: number): string {
 
 /** "13 of 13 rows". `total` counts every row the filter matched; the route returns at most 200. */
 export function rowCount(shown: number, total: number): string {
-  return `${formatNumber(shown)} of ${formatNumber(total)} row${total === 1 ? "" : "s"}`;
+  return `${formatNumber(shown)} of ${pluralRounded(total, "row")}`;
 }

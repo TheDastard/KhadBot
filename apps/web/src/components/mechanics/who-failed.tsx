@@ -9,9 +9,10 @@ import { FOCUS_BAR, FocusNote } from "@/components/pull/focus-mark";
 import { PlayerLink } from "@/components/pull/player-link";
 import { TimeLink } from "@/components/shared/time-link";
 import { useFocusFollow } from "@/lib/focus";
+import { pluralRounded } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { plural, type FailedBy } from "./logic";
+import { type FailedBy } from "./logic";
 import { usePlayersById } from "./queries";
 
 /** One line per player: their name, then every time. Nobody is hidden for the focus player, who is only marked. */
@@ -38,7 +39,7 @@ export function FailedByList({ by }: { by: readonly FailedBy[] }) {
               )}
               {mine ? <FocusNote /> : null}
             </span>
-            <span className="sr-only">{plural(p.failures, "failure")}:</span>
+            <span className="sr-only">{pluralRounded(p.failures, "failure")}:</span>
             {p.times.map((t) => (
               <span key={t.n} className="whitespace-nowrap">
                 <TimeLink tMs={t.tMs} evidenceRef={t.ref} className="min-h-6" />

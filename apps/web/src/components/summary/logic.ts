@@ -6,6 +6,7 @@
 
 import { isReset } from "@/components/pull/cause";
 import type { ReportDetailData } from "@/components/pull/queries";
+import { sum } from "@/lib/format";
 import { parseRef } from "@/lib/refs";
 
 import type { BossMechanicsData, HealthData, Sentence, StoryData, StoryPart, StoryStep } from "./queries";
@@ -133,7 +134,7 @@ export function cleanOnKill(night: BossMechanicsData, fight: number): NightCount
 export function playerFailures(night: BossMechanicsData | undefined, fight: number, actorId: number): number | null {
   if (!night || night.mechanics.length === 0 || !hasPull(night, fight)) return null;
   const readings = night.mechanics.flatMap((m) => m.occurrences.filter((o) => o.fight === fight)).flatMap((o) => o.players);
-  return readings.filter((r) => r.actor_id === actorId).reduce((n, r) => n + r.failures, 0);
+  return sum(readings.filter((r) => r.actor_id === actorId).map((r) => r.failures));
 }
 
 // ---------------------------------------------------------------------------

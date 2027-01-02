@@ -20,13 +20,13 @@ import { Notice } from "@/components/shared/notice";
 import { SkeletonBlock } from "@/components/shared/skeletons";
 import { useBossMechanics, type BossMechanicsData } from "@/components/summary/queries";
 import { Words } from "@/components/summary/words";
-import { formatCompact, formatNumber } from "@/lib/format";
+import { formatCompact, pluralRounded } from "@/lib/format";
 import { buildRef } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 
 import { FloorSection } from "./floor-map";
 import { buildGrid } from "./grid-logic";
-import { cameLate, plural } from "./logic";
+import { cameLate } from "./logic";
 import { MechanicsList, WithMechanics } from "./mechanics-list";
 import { BESIDE, NightGrid } from "./night-grid";
 import { usePlayersById, type PullMechanic, type PullMechanicsData } from "./queries";
@@ -96,7 +96,7 @@ function Tonight({ mechanic, night }: { mechanic: PullMechanic; night: BossMecha
   return (
     <SectionCard
       title="Tonight"
-      note={waiting > 0 ? `${waiting} of ${plural(night!.pulls.length, "pull")} not worked out` : undefined}
+      note={waiting > 0 ? `${waiting} of ${pluralRounded(night!.pulls.length, "pull")} not worked out` : undefined}
       testId="mechanic-tonight"
       className="min-w-0"
     >
@@ -157,7 +157,7 @@ function Page({ data, mechanic }: { data: PullMechanicsData; mechanic: PullMecha
         <SectionCard title="This pull" testId="mechanic-pull">
           <p className="m-0 text-[13px]">
             {mechanic.hits > 0
-              ? `${formatNumber(mechanic.hits)} ${mechanic.hits === 1 ? "hit" : "hits"} for ${formatCompact(mechanic.damage)} over the whole pull. `
+              ? `${pluralRounded(mechanic.hits, "hit")} for ${formatCompact(mechanic.damage)} over the whole pull. `
               : null}
             <span className="text-mut">It has no failure rule, so nothing here is called a failure.</span>
           </p>

@@ -10,11 +10,12 @@
 // bar, for every caster. The focus player's come first, then the healers'; the rest, players whose role the log
 // doesn't show among them, are folded until asked for, and never called anything but that. `castLanes` groups any casts.
 
+import { plural } from "@/lib/format";
+
 import {
   CAST_ICON_PX,
   LABEL_GAP_PX,
   PACK_GAP_PX,
-  countText,
   fitLabels,
   labelPx,
   msPerPx,
@@ -122,7 +123,7 @@ export function raidLanes(
 export function othersText(others: readonly CasterLane[]): string {
   const known = others.filter((l) => l.marks.some((m) => m.casterRole !== null)).length;
   const unknown = others.length - known;
-  const lanes = countText(others.length, "more lane");
+  const lanes = plural(others.length, "more lane");
   if (!known) return `${lanes}, by ${new Set(others.map((l) => l.caster)).size === 1 ? "a player" : "players"} whose role isn't known`;
   const dealt = "by tanks and damage dealers";
   return unknown ? `${lanes}: ${known} ${dealt}, ${unknown} by players whose role isn't known` : `${lanes}, ${dealt}`;

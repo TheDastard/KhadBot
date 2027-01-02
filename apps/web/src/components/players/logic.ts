@@ -12,6 +12,7 @@ import { VERDICT_MEANS } from "@/components/deaths/logic";
 import { ordinal } from "@/components/pull/logic";
 import type { PullMechanic, PullMechanicsData, Reading } from "@/components/mechanics/queries";
 import type { DamageTakenData } from "@/components/throughput/queries";
+import { capitalize, pluralGrouped, sum } from "@/lib/format";
 import type { ApiGet } from "@khadbot/api-client";
 
 export type TimelineData = ApiGet<"/v1/reports/{code}/pulls/{fight}/timeline">;
@@ -19,8 +20,6 @@ export type PullPlayer = PullMechanicsData["players"][number];
 export type Role = PullPlayer["role"];
 export type Reason = NonNullable<Reading["reason"]>;
 
-const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
-export const plural = (n: number, noun: string, many = `${noun}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? noun : many}`;
 
 // ---------------------------------------------------------------------------
 // One player on the pull
@@ -204,14 +203,14 @@ export function listAnswer(
   });
   const where = later.every((d) => d.group === "collapse") ? " in the collapse" : "";
   const just = later.length > 0 ? `, ${later.length}${died > 0 ? " more" : ""}${where} just after` : "";
-  const who = died === 0 ? "Nobody" : plural(died, "player");
+  const who = died === 0 ? "Nobody" : pluralGrouped(died, "player");
   const deaths = deathsKnown ? `${who} died${wipe ? " before the wipe was decided" : ""}${just}.` : "";
   if (!mechanics.has_encounter_file) return deaths || "This boss has no rules yet, so no failure is named.";
   const k = players.filter((p) => p.standOut > 0).length;
   const failures =
     k === 0
       ? "Nothing stands out in anyone's failures."
-      : `${k} of ${plural(players.length, "player")} ${k === 1 ? "has" : "have"} failures that stand out.`;
+      : `${k} of ${pluralGrouped(players.length, "player")} ${k === 1 ? "has" : "have"} failures that stand out.`;
   return [failures, deaths].filter(Boolean).join(" ");
 }
 
@@ -228,12 +227,13 @@ export const ROLE_WORDS: Record<NonNullable<Role>, string> = { tank: "tank", hea
 export function whoWords(p: PlayerFacts): string {
   const role = p.role ? ROLE_WORDS[p.role] : "role not known";
   const name = classWords(p.player.class_name);
-  return name ? `${name}, ${role}` : role.charAt(0).toUpperCase() + role.slice(1);
+  return name ? `${name}, ${role}` : capitalize(role);
 }
 
 /** "Failed 3 of 15 times", with the failures beside it where one time held more than one. */
 export function failedWords(m: Pick<PlayerMechanic, "failed" | "chances" | "failures">): string {
-  const of = m.chances === null ? plural(m.failed, "time") : `${m.failed} of ${plural(m.chances, "time")}`;
+  const of =
+    m.chances === null ? pluralGrouped(m.failed, "time") : `${m.failed} of ${pluralGrouped(m.chances, "time")}`;
   return m.failures > m.failed ? `${of}, ${m.failures} failures` : of;
 }
 

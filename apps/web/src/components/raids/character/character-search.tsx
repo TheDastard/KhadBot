@@ -16,11 +16,12 @@ import { useMemo, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { plural, sum } from "@/lib/format";
 
 import { BeforeSearch } from "../before-search";
 import { isApiErrorLike } from "../errors";
 import { NightCard } from "../night-card";
-import { nightFromLookup, formatNightDate, pluralize, type Night } from "../night";
+import { nightFromLookup, formatNightDate, type Night } from "../night";
 import { NothingFound, ResultNotes, ResultsSkeleton, SearchError, useSearchUrl } from "../guild/search-parts";
 import { ServerCombobox } from "../guild/server-combobox";
 import { findServer, serverLabel, useServers } from "../guild/servers";
@@ -81,8 +82,8 @@ function useKnownEncounters(): KnownEncounter[] {
 
 /** The character's pulls in a night, and the line under its title: "Oct 6, 2026 · 5 Ula'tek pulls with Dastard". */
 export function characterMeta(night: Night, character: string, encounter: string | null): string {
-  const pulls = night.groups.reduce((n, g) => n + g.pulls.length, 0);
-  const what = encounter ? pluralize(pulls, `${encounter} pull`) : pluralize(pulls, "boss pull");
+  const pulls = sum(night.groups.map((g) => g.pulls.length));
+  const what = encounter ? plural(pulls, `${encounter} pull`) : plural(pulls, "boss pull");
   return [formatNightDate(night.startedAt), `${what} with ${character}`].filter(Boolean).join(" · ");
 }
 
@@ -219,8 +220,8 @@ export function CharacterResults() {
       </section>
     );
   }
-  const pulls = nights.reduce((n, night) => n + night.groups.reduce((m, g) => m + g.pulls.length, 0), 0);
-  const title = [name, encounterTitle, `${pluralize(pulls, "pull")} on ${pluralize(nights.length, "night")}`].filter(Boolean).join(" · ");
+  const pulls = sum(nights.flatMap((night) => night.groups.map((g) => g.pulls.length)));
+  const title = [name, encounterTitle, `${plural(pulls, "pull")} on ${plural(nights.length, "night")}`].filter(Boolean).join(" · ");
   return (
     <section aria-labelledby="character-results-h" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

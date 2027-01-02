@@ -5,7 +5,7 @@
 
 import { ordinal } from "@/components/pull/logic";
 import type { BossMechanicsData } from "@/components/summary/queries";
-import { formatClockTenths, formatNumber } from "@/lib/format";
+import { formatClockTenths, pluralRounded, sum } from "@/lib/format";
 
 import type { MechanicTime, PullMechanic, Reading } from "./queries";
 
@@ -15,8 +15,6 @@ import type { MechanicTime, PullMechanic, Reading } from "./queries";
 
 /** What a cell shows. `none`: it didn't come up. `blank`: nothing logged, where the log can't show a clean one. */
 export type Mark = "failed" | "clean" | "unresolved" | "none" | "blank";
-
-const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 
 /** Failures of one time it came up: those before the pull was decided, or all of them once it was. */
 export function failuresAt(o: MechanicTime): number {
@@ -28,9 +26,6 @@ export function failuresBefore(o: BossMechanicsData["mechanics"][number]["occurr
   return o.after_wipe ? 0 : o.failures - sum(o.players.map((p) => p.failures_after_wipe));
 }
 
-/** "1 failure", "1,132 hits" */
-export const plural = (n: number, noun: string) => `${formatNumber(n)} ${n === 1 ? noun : `${noun}s`}`;
-
 /** The casts of a set that finished only after the pull was decided, which its box leaves out: ", 1 more after ...". */
 export function lateCasts(o: Pick<MechanicTime, "measured">, counted: number): string {
   const late = (o.measured ?? 0) - counted;
@@ -40,7 +35,7 @@ export function lateCasts(o: Pick<MechanicTime, "measured">, counted: number): s
 /** "2 of 24 casts finished": as many as the box shows. */
 export function castsFinished(o: MechanicTime): string {
   const counted = failuresAt(o);
-  return `${counted} of ${plural(o.started ?? 0, "cast")} finished${lateCasts(o, counted)}`;
+  return `${counted} of ${pluralRounded(o.started ?? 0, "cast")} finished${lateCasts(o, counted)}`;
 }
 
 /** "2nd time, 3:16.5: failed, 8 players" */
@@ -53,7 +48,7 @@ function outcomeWords(o: MechanicTime, charges: boolean): string {
   if (o.outcome === "clean") return "clean";
   if (o.outcome === "unresolved") return "not settled when the pull ended";
   if (o.started !== null) return `failed, ${castsFinished(o)}`;
-  return charges ? `failed, ${plural(failuresAt(o), "failure")}` : "failed";
+  return charges ? `failed, ${pluralRounded(failuresAt(o), "failure")}` : "failed";
 }
 
 // ---------------------------------------------------------------------------
@@ -180,5 +175,5 @@ const PULL_WORDS: Record<Mark, string> = {
 /** "P12: failed, 3 failures" */
 export function pullMarkLabel({ label, mark, failures }: PullMark): string {
   if (mark === null) return `${label}: not ready`;
-  return `${label}: ${PULL_WORDS[mark]}${mark === "failed" ? `, ${plural(failures, "failure")}` : ""}`;
+  return `${label}: ${PULL_WORDS[mark]}${mark === "failed" ? `, ${pluralRounded(failures, "failure")}` : ""}`;
 }

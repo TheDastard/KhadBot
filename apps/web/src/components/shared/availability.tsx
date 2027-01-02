@@ -13,7 +13,7 @@
 
 import type { Schema } from "@khadbot/api-client";
 
-import { formatClockTenths } from "@/lib/format";
+import { formatClockTenths, formatSeconds } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export type Stakes = Schema<"BurnMarker">["stakes"];
@@ -47,7 +47,7 @@ export const KNOWN_BY_TEXT: Record<"cast" | "talent" | "baseline", string> = {
 
 /** "59.6 s before". */
 export function secondsBefore(beforeMs: number): string {
-  return `${(beforeMs / 1000).toFixed(1)} s before`;
+  return `${formatSeconds(beforeMs)} before`;
 }
 
 /** The cast's time, from the moment it was measured against and `before_ms`: "cast 3:44.9". */

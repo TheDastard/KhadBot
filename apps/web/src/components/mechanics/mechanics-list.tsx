@@ -23,11 +23,11 @@ import { MechanicIcon } from "@/components/shared/mechanic-tip";
 import { SkeletonBlock, SkeletonCard } from "@/components/shared/skeletons";
 import { useBossMechanics } from "@/components/summary/queries";
 import { Words } from "@/components/summary/words";
-import { formatCompact } from "@/lib/format";
+import { formatCompact, pluralRounded } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { AbilitiesCard } from "./abilities";
-import { plural, restGroups } from "./logic";
+import { restGroups } from "./logic";
 import { COLUMNS, MechanicRow } from "./mechanic-row";
 import { usePullMechanics, type PullMechanicsData } from "./queries";
 import { UnderLimits } from "./under-limits";
@@ -117,10 +117,12 @@ function Rest({ data }: { data: PullMechanicsData }) {
                     </TabLink>
                     <UnverifiedTag verified={names.mechanicVerified(m.mechanic_id)} />
                   </span>
-                  {g.id === "under" ? <span className="whitespace-nowrap text-mut">{plural(m.failures, "failure")}</span> : null}
+                  {g.id === "under" ? (
+                    <span className="whitespace-nowrap text-mut">{pluralRounded(m.failures, "failure")}</span>
+                  ) : null}
                   {g.id === "no_rule" && m.hits > 0 ? (
                     <span className="whitespace-nowrap text-mut">
-                      {plural(m.hits, "hit")}, {formatCompact(m.damage)}
+                      {pluralRounded(m.hits, "hit")}, {formatCompact(m.damage)}
                     </span>
                   ) : null}
                 </span>

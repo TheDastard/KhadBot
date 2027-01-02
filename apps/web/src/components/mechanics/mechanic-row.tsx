@@ -18,6 +18,7 @@ import { PlayerName } from "@/components/shared/player-name";
 import type { BossMechanicsData } from "@/components/summary/queries";
 import { sentenceText, Words } from "@/components/summary/words";
 import { useFocusFollow } from "@/lib/focus";
+import { pluralWord } from "@/lib/format";
 import { buildRef } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 
@@ -102,7 +103,7 @@ function Who({ mechanic: m }: { mechanic: PullMechanic }) {
       {more > 0 ? (
         <li>
           <TabLink code={code} fight={fight} tab="mechanics" subject={m.mechanic_id} className="text-xs">
-            {more} more<span className="sr-only"> {more === 1 ? "player" : "players"}, on its page</span>
+            {more} more<span className="sr-only"> {pluralWord(more, "player")}, on its page</span>
           </TabLink>
         </li>
       ) : null}

@@ -16,7 +16,7 @@ import { TabLink } from "@/components/pull/tab-link";
 import { PlayerName } from "@/components/shared/player-name";
 import { TimeLink } from "@/components/shared/time-link";
 import { useFocusFollow } from "@/lib/focus";
-import { formatClock, formatCompact } from "@/lib/format";
+import { formatClock, formatCompact, pluralGrouped } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import {
@@ -27,7 +27,6 @@ import {
   listAnswer,
   noOneWords,
   playerGroups,
-  plural,
   type Columns,
   type PlayerFacts,
   type PlayerGroup,
@@ -62,7 +61,7 @@ function DeathCell({ p }: { p: PlayerFacts }) {
       ) : (
         <VerdictChip verdict={death.verdict} className="whitespace-normal @[520px]:whitespace-nowrap" />
       )}
-      {more > 0 ? <span className="text-xs whitespace-nowrap text-mut">+{plural(more, "death")}</span> : null}
+      {more > 0 ? <span className="text-xs whitespace-nowrap text-mut">+{pluralGrouped(more, "death")}</span> : null}
     </span>
   );
 }
@@ -142,10 +141,10 @@ function Totals({ mechanics, players }: { mechanics: PullMechanicsData; players:
   return (
     <div data-testid="players-totals" className="flex flex-col gap-1 text-xs text-mut">
       <p className="m-0">
-        {plural(t.failures, "failure")}{when}: {t.standOut} {t.standOut === 1 ? "stands" : "stand"} out and {t.under}{" "}
+        {pluralGrouped(t.failures, "failure")}{when}: {t.standOut} {t.standOut === 1 ? "stands" : "stand"} out and {t.under}{" "}
         {t.under === 1 ? "is" : "are"} under the limits.
         {t.noOne > 0 ? ` ${noOneWords(t)}` : null}
-        {t.afterWipe > 0 ? ` ${plural(t.afterWipe, "failure")} after the wipe ${t.afterWipe === 1 ? "is" : "are"} counted apart.` : null}{" "}
+        {t.afterWipe > 0 ? ` ${pluralGrouped(t.afterWipe, "failure")} after the wipe ${t.afterWipe === 1 ? "is" : "are"} counted apart.` : null}{" "}
         <TabLink code={code} fight={fight} tab="mechanics">
           See Mechanics
         </TabLink>
@@ -184,7 +183,8 @@ export function PlayersList({
           <p className="m-0 text-sm text-mut" data-testid="roles-unknown">
             {unknown === players.length
               ? "Nobody's role is known on this pull, so players are listed by name."
-              : `The role of ${plural(unknown, "player")} isn't known on this pull, so they are listed apart, by name.`}
+              : `The role of ${pluralGrouped(unknown, "player")} isn't known on this pull, ` +
+                "so they are listed apart, by name."}
           </p>
         ) : null}
         {!mechanics.has_encounter_file ? (

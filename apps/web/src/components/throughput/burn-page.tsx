@@ -25,6 +25,7 @@ import { TimeLink } from "@/components/shared/time-link";
 import { sentenceText, Words } from "@/components/summary/words";
 import { TimelineSlice } from "@/components/timeline/slice";
 import { useFocusCarried } from "@/lib/focus";
+import { plural } from "@/lib/format";
 import { burnSubject, pullTabPath, type BurnPageId } from "@/lib/pull-route";
 
 import { Answer } from "./answer";
@@ -84,7 +85,7 @@ function UsedCard({ w }: { w: BurnAnswer }) {
     <SectionCard title="Offensive cooldowns in it" testId="burn-used">
       {players.length ? <PlayerRows players={shown} /> : <p className="m-0 text-sm text-mut">None was active.</p>}
       {more.length ? (
-        <Fold label={`${more.length} more player${more.length === 1 ? "" : "s"}`}>
+        <Fold label={plural(more.length, "more player")}>
           <PlayerRows players={more} />
         </Fold>
       ) : null}

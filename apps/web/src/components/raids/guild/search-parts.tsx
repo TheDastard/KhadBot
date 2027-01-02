@@ -11,9 +11,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { ErrorState } from "@/components/shared/error-state";
 import { SkeletonBlock, SkeletonCard } from "@/components/shared/skeletons";
+import { plural } from "@/lib/format";
 
 import { LookupError } from "../lookup-error";
-import { pluralize } from "../night";
 
 /** Reads the search params and pushes a new search (`tab` plus the given fields) onto the history. */
 export function useSearchUrl(tab: "guild" | "character") {
@@ -42,8 +42,8 @@ export function ResultsSkeleton({ label }: { label: string }) {
 /** "Showing the newest N reports" and "N reports are left out": facts about the list the canvas has no line for. */
 export function ResultNotes({ capped, leftOut, shown }: { capped: boolean; leftOut: number; shown: number }) {
   const lines = [
-    capped ? `Showing the newest ${pluralize(shown + leftOut, "report")}; there are more than one search lists.` : null,
-    leftOut > 0 ? `${pluralize(leftOut, "report")} left out: private to others, or WarcraftLogs could not load them.` : null,
+    capped ? `Showing the newest ${plural(shown + leftOut, "report")}; there are more than one search lists.` : null,
+    leftOut > 0 ? `${plural(leftOut, "report")} left out: private to others, or WarcraftLogs could not load them.` : null,
   ].filter(Boolean);
   if (lines.length === 0) return null;
   return (

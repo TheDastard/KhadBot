@@ -16,6 +16,8 @@
 //
 // Pure functions over arrays, tested on their own (debuffs.test.ts).
 
+import { formatSecondsFromZero } from "@/lib/format";
+
 import { indexAtOrBefore, type PullPositionsData } from "./tracks";
 
 export type PlayerDebuffs = PullPositionsData["debuffs"][number];
@@ -154,7 +156,7 @@ export function debuffAbbr(name: string): string {
 export function formatLeft(ms: number | null): string | null {
   if (ms === null) return null;
   const s = Math.max(0, ms) / 1000;
-  if (s < 60) return `${s.toFixed(1)} s left`;
+  if (s < 60) return `${formatSecondsFromZero(ms)} left`;
   const m = Math.floor(s / 60);
   return `${m}:${String(Math.floor(s - m * 60)).padStart(2, "0")} left`;
 }

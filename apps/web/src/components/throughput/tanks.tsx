@@ -25,6 +25,7 @@ import { TimeLink } from "@/components/shared/time-link";
 import { Words } from "@/components/summary/words";
 import { TimelineSlice } from "@/components/timeline/slice";
 import type { TankExtras } from "@/components/timeline/tank-lanes";
+import { plural } from "@/lib/format";
 
 import { Fold } from "./fold";
 import { tankExtras } from "./logic";
@@ -39,13 +40,13 @@ function Swings({ data }: { data: TanksData }) {
       {data.bosses.map((b) => (
         <li key={b.npc_id} data-boss={b.npc} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="font-medium">
-            {b.npc}: {b.swings} swing{b.swings === 1 ? "" : "s"}
+            {b.npc}: {plural(b.swings, "swing")}
           </span>
           {b.holders.map((h) => (
             <span key={h.player_id} className="whitespace-nowrap">
               <PlayerLink name={h.player} />{" "}
               <span className="text-mut">
-                {h.swings} · {h.taunts} taunt{h.taunts === 1 ? "" : "s"}
+                {h.swings} · {plural(h.taunts, "taunt")}
               </span>
             </span>
           ))}

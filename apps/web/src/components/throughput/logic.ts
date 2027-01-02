@@ -7,10 +7,9 @@ import { otherPulls } from "@/components/summary/logic";
 import type { LaneNote } from "@/components/timeline/markers";
 import type { SlicePeak } from "@/components/timeline/slice-peaks";
 import type { TankExtras } from "@/components/timeline/tank-lanes";
+import { capitalize } from "@/lib/format";
 
 import type { BigHit, BurnAnswer, BurnCooldown, DamageTakenData, DamageWindow, HealthLows, RaidCast, TanksData } from "./queries";
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 // ---------------------------------------------------------------------------
 // The windows
@@ -75,7 +74,7 @@ export const BAR_IS_THE_BUFF = "The bar follows the buff in the log, which can o
 
 function noteOf(cast: RaidCast, windowRef: string | null): LaneNote {
   const own = windowRef === null ? undefined : cast.met.find((m) => m.ref === windowRef);
-  const met = cast.met.length ? cast.met.map((m) => capital(m.text)) : cast.note ? [capital(cast.note)] : [];
+  const met = cast.met.length ? cast.met.map((m) => capitalize(m.text)) : cast.note ? [capitalize(cast.note)] : [];
   const joined = cast.shared_with.length
     ? [
         `${cast.shared_with.join(" and ")} cast it too. The log joins their buffs, so a window in the shared part counts for both.`,
@@ -96,9 +95,6 @@ export function laneNotes(data: DamageTakenData | undefined, windowRef: string |
 // ---------------------------------------------------------------------------
 // One window's page
 // ---------------------------------------------------------------------------
-
-/** "3.5 s". */
-export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 const LOWEST = 5;
 

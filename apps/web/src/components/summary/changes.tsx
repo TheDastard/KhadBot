@@ -10,6 +10,7 @@ import { usePull } from "@/components/pull/pull-context";
 import { SectionCard } from "@/components/pull/section-card";
 import { TabLink } from "@/components/pull/tab-link";
 import { UnverifiedTag } from "@/components/pull/unverified-tag";
+import { plural } from "@/lib/format";
 
 import { nightCount, refsOf, type NightCount } from "./logic";
 import type { BossMechanicsData, StoryData } from "./queries";
@@ -21,7 +22,7 @@ type Change = StoryData["changes"][number];
 /** "10 of the night's 16 wipes", and how many wipes aren't in that. */
 export function wipesText({ wipes, of, uncounted }: NightCount): string {
   const left = uncounted > 0 ? ` (${uncounted} more not worked out)` : "";
-  return `${wipes} of the night's ${of} ${of === 1 ? "wipe" : "wipes"}${left}`;
+  return `${wipes} of the night's ${plural(of, "wipe")}${left}`;
 }
 
 function Item({ change, night }: { change: Change; night: BossMechanicsData | undefined }) {

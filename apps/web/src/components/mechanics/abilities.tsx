@@ -8,7 +8,7 @@
 import { spellIdOf } from "@/components/pull/names";
 import { SectionCard, TableBox, Th } from "@/components/pull/section-card";
 import { AbilityName } from "@/components/shared/ability-name";
-import { formatCompact, formatNumber } from "@/lib/format";
+import { formatCompact, formatNumber, sum } from "@/lib/format";
 
 import type { PullMechanicsData } from "./queries";
 
@@ -47,7 +47,7 @@ function AbilityTable({ rows, label }: { rows: Taken["abilities"]; label: string
 
 export function AbilitiesCard({ taken, note }: { taken: Taken; note?: string }) {
   const rest = taken.abilities.slice(SHOWN);
-  const total = rest.reduce((n, a) => n + a.damage, 0);
+  const total = sum(rest.map((a) => a.damage));
   return (
     <SectionCard title="Damage taken by ability" note={note} testId="mechanics-abilities">
       <AbilityTable rows={taken.abilities.slice(0, SHOWN)} label="Damage taken by ability" />

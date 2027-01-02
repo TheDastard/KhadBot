@@ -19,6 +19,7 @@
 // Without the facts every mechanic without failures is on the clean line.
 
 import type { MechanicFacts } from "@/components/shared/mechanic-tip";
+import { formatSeconds, sum } from "@/lib/format";
 
 import { packByStart, rowCount, type DispelMark, type MechanicMark, type MechanicRow, type TimelineModel } from "./markers";
 
@@ -132,17 +133,13 @@ export function median(values: readonly number[]): number | null {
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
-function seconds(ms: number): string {
-  return `${(ms / 1000).toFixed(1)} s`;
-}
-
 /** A dispel row's label: "34 dispelled · median 13.3 s". */
 export function dispelText(r: Pick<DispelRow, "lines" | "medianMs">): string {
-  return `${r.lines.length} dispelled${r.medianMs === null ? "" : ` · median ${seconds(r.medianMs)}`}`;
+  return `${r.lines.length} dispelled${r.medianMs === null ? "" : ` · median ${formatSeconds(r.medianMs)}`}`;
 }
 
 function dispelLineText(name: string, d: DispelMark): string {
-  const wait = d.appliedMs === null ? "" : ` for ${seconds(d.tMs - d.appliedMs)}`;
+  const wait = d.appliedMs === null ? "" : ` for ${formatSeconds(d.tMs - d.appliedMs)}`;
   const by = d.dispeller ? `, removed by ${d.dispeller}${d.spell ? ` (${d.spell})` : ""}` : "";
   return `${name} on ${d.player}${wait}${by}`;
 }
@@ -231,7 +228,7 @@ export function layoutMechanics(
       }
     }
     if (f?.kind === "unavoidable") {
-      sources.push({ row, facts: f, top: 0, hits: row.marks.reduce((sum, m) => sum + m.hits, 0) });
+      sources.push({ row, facts: f, top: 0, hits: sum(row.marks.map((m) => m.hits)) });
       continue;
     }
     clean.push(nameOf(row));
@@ -264,7 +261,7 @@ export function layoutMechanics(
     open: options.open,
     sourcesOpen: options.sourcesOpen,
     height: options.open ? top : H_MECH_STRIP,
-    failures: model.rows.reduce((sum, r) => sum + r.failures, 0),
+    failures: sum(model.rows.map((r) => r.failures)),
     activity: activityBins(model, options.durationMs, options.bins),
     ticks,
     failing,

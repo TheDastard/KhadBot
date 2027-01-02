@@ -11,7 +11,7 @@
 
 import { useRef, type KeyboardEvent } from "react";
 
-import { formatClockTenths } from "@/lib/format";
+import { formatClockTenths, plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export interface StripCluster {
@@ -134,7 +134,7 @@ export function MechanicStrip({
               data-strip-cluster={c.cluster}
               aria-pressed={on}
               aria-label={`Cluster ${c.cluster}, ${formatClockTenths(c.t_ms)}, ${
-                failed ? `${c.failures} ${c.failures === 1 ? "failure" : "failures"}` : "no failures"
+                failed ? plural(c.failures, "failure") : "no failures"
               }`}
               onClick={() => onCluster(c.cluster)}
               className={cn(tick, keys, "h-4 w-1.5 rounded-[1px]", failed ? "bg-bad" : "bg-mut/60", on && ring)}

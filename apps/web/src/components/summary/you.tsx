@@ -12,6 +12,7 @@ import { TabLink } from "@/components/pull/tab-link";
 import { PlayerName } from "@/components/shared/player-name";
 import { TimeLink } from "@/components/shared/time-link";
 import { useFocusFollow } from "@/lib/focus";
+import { plural } from "@/lib/format";
 import { usePlayers } from "@/lib/queries";
 
 import { playerFailures } from "./logic";
@@ -43,7 +44,7 @@ export function YouLine() {
                 {d.after_cutoff ? " after the wipe" : ""}
               </span>
             ))}
-        {failures === null ? null : `, ${failures === 0 ? "no failures" : `${failures} ${failures === 1 ? "failure" : "failures"}`}`} on this pull.
+        {failures === null ? null : `, ${failures === 0 ? "no failures" : plural(failures, "failure")}`} on this pull.
       </span>
       <span className="ml-auto flex gap-3">
         {deaths[0] ? (

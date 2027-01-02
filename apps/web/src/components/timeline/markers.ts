@@ -33,7 +33,7 @@
 // (Power Infusion, on the target and then on the caster), so nothing here merges casts.
 
 import { heldText, STAKES_TEXT } from "@/components/shared/availability";
-import { formatClock, formatClockTenths } from "@/lib/format";
+import { formatClock, formatClockTenths, formatSeconds, humanize, plural, sum } from "@/lib/format";
 import { parseRef } from "@/lib/refs";
 
 import { DEFAULT_ORDER, type ChannelId } from "./channels";
@@ -351,16 +351,7 @@ export function looseText(f: { player?: string | null; target?: string | null })
   return f.player ? `by ${f.player}` : f.target ? `on ${f.target}` : "";
 }
 
-/** "1 personal", "2 personals". */
-export function countText(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
-}
-
-/** An encounter-file ID as words when the file gave no name ("caustic_waves" -> "Caustic waves"). */
-export function humanize(id: string): string {
-  const words = id.replace(/[_-]+/g, " ").trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : id;
-}
+export { humanize };
 
 const SMALL_WORDS = new Set(["of", "the", "and", "to", "a", "in"]);
 
@@ -634,7 +625,7 @@ export function castText(c: Pick<CooldownMark, "group" | "caster" | "recipient" 
 
 /** A raid-wide buff's name on its band, with how many players it reached when that was only a few. */
 export function bandText(c: Pick<CooldownMark, "spell" | "reached">): string {
-  return c.reached ? `${c.spell} · ${countText(c.reached, "player")}` : c.spell;
+  return c.reached ? `${c.spell} · ${plural(c.reached, "player")}` : c.spell;
 }
 
 /**
@@ -756,16 +747,11 @@ const MAX_DENSITY_BINS = 4_800;
 // Dispels
 // ---------------------------------------------------------------------------
 
-/** How long a debuff was on before its dispel, s; null without an application. */
-export function dispelWaitS(d: Pick<DispelMark, "appliedMs" | "tMs">): number | null {
-  return d.appliedMs === null ? null : (d.tMs - d.appliedMs) / 1000;
-}
-
 /** "Venom on Aaa for 2.0 s, removed by Bbb (Cleanse) · 1:00": the tooltip's line, and the marker's name. */
 export function dispelText(d: Pick<DispelMark, "aura" | "player" | "dispeller" | "spell" | "appliedMs" | "tMs">): string {
-  const wait = dispelWaitS(d);
+  const held = d.appliedMs === null ? "" : ` for ${formatSeconds(d.tMs - d.appliedMs)}`;
   const by = d.dispeller ? `removed by ${d.dispeller} (${d.spell})` : `removed (${d.spell})`;
-  return `${d.aura} on ${d.player}${wait === null ? "" : ` for ${wait.toFixed(1)} s`}, ${by} · ${formatClock(d.tMs)}`;
+  return `${d.aura} on ${d.player}${held}, ${by} · ${formatClock(d.tMs)}`;
 }
 
 function dispelMark(d: DispelIn, i: number): DispelMark {
@@ -828,7 +814,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
     const name = m.name ?? humanize(m.mechanic_id);
     const row = rowsById.get(m.mechanic_id) ?? { mechanicId: m.mechanic_id, name, failures: 0, marks: [], loose: [] };
     row.failures += m.failures;
-    const failures = m.failures === 0 ? "no failures" : `${m.failures} failure${m.failures === 1 ? "" : "s"}`;
+    const failures = m.failures === 0 ? "no failures" : plural(m.failures, "failure");
     row.marks.push({
       id: `${m.ref}#${m.cluster}`,
       lane: "mechanic",
@@ -882,7 +868,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
     });
     rowsById.set(f.mechanic_id, row);
   });
-  const hitsOf = (row: MechanicRow) => row.marks.reduce((sum, x) => sum + x.hits, 0);
+  const hitsOf = (row: MechanicRow) => sum(row.marks.map((x) => x.hits));
   const rows = [...rowsById.values()].sort(
     (a, b) => b.failures - a.failures || hitsOf(b) - hitsOf(a) || a.name.localeCompare(b.name),
   );
@@ -918,7 +904,7 @@ export function buildTimeline(timeline: PullTimelineData): TimelineModel {
       player: d.name,
       afterCutoff: d.after_cutoff,
       personalsReady: d.personals_ready,
-      label: `Death ${n}, ${d.name}, ${formatClockTenths(d.t_ms)}${after}${ready ? `, ${countText(ready, "personal")} ready` : ""}`,
+      label: `Death ${n}, ${d.name}, ${formatClockTenths(d.t_ms)}${after}${ready ? `, ${plural(ready, "personal")} ready` : ""}`,
       listText: `Death ${n}, ${d.name}${d.after_cutoff ? " (after cutoff)" : ""}`,
     };
   });

@@ -9,10 +9,11 @@ import { PlayerLink } from "@/components/pull/player-link";
 import { usePull } from "@/components/pull/pull-context";
 import { SectionCard } from "@/components/pull/section-card";
 import { TimeLink } from "@/components/shared/time-link";
+import { formatSeconds } from "@/lib/format";
 import { usePullTimeline } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-import { seconds, waitsOf } from "./page-logic";
+import { waitsOf } from "./page-logic";
 import { usePlayersById, type PullMechanic } from "./queries";
 
 export function WaitsSection({ mechanic }: { mechanic: PullMechanic }) {
@@ -27,7 +28,7 @@ export function WaitsSection({ mechanic }: { mechanic: PullMechanic }) {
   const longest = Math.max(limit, ...waits.map((w) => w.ms)) * 1.05;
   const at = (ms: number) => `${(100 * ms) / longest}%`;
   return (
-    <SectionCard title="How long each one stayed on" note={`${seconds(limit)} allowed`} testId="mechanic-waits">
+    <SectionCard title="How long each one stayed on" note={`${formatSeconds(limit)} allowed`} testId="mechanic-waits">
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px]" data-keep-clear="chart">
         {waits.map((w) => {
           const { name } = player(w.actorId);
@@ -42,7 +43,7 @@ export function WaitsSection({ mechanic }: { mechanic: PullMechanic }) {
                 <span className="absolute -inset-y-0.5 w-0.5 bg-ink" style={{ left: at(limit) }} />
               </span>
               <span>
-                <b className="font-semibold">{seconds(w.ms)}</b>
+                <b className="font-semibold">{formatSeconds(w.ms)}</b>
                 {w.late ? ", too long" : ""}
                 <span className="text-mut">{w.dispeller ? `, dispelled by ${w.dispeller}` : ", no dispel in the log"}</span>
               </span>

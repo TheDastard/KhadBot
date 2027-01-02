@@ -5,7 +5,7 @@
 // swaps them, its hits as dots, and a row per holder with the defensives cast on them. A player is one who held a
 // boss in the log; no role is read. Pure; channel-tanks.tsx draws what this returns.
 
-import { formatClockTenths } from "@/lib/format";
+import { formatClockTenths, plural } from "@/lib/format";
 
 import type { CooldownMark, HitMark, HoldMark, TimelineModel } from "./markers";
 import type { PullTimelineData } from "./queries";
@@ -72,7 +72,7 @@ export function buildTankRows(timeline: PullTimelineData): TankRow[] {
   const rows = new Map<number, TankRow & { swings: number }>();
   timeline.tank_holds.forEach((h, i) => {
     const row = rows.get(h.npc_id) ?? { npcId: h.npc_id, npc: h.npc, holds: [], taunts: [], swings: 0 };
-    const swings = `${h.swings} swing${h.swings === 1 ? "" : "s"}`;
+    const swings = plural(h.swings, "swing");
     const span = `${formatClockTenths(h.start_ms)} to ${formatClockTenths(h.end_ms)}`;
     row.swings += h.swings;
     row.holds.push({
@@ -105,7 +105,7 @@ export function withTankExtras(model: TimelineModel, extras: TankExtras): Timeli
   const rows = new Map<string, HitRow>();
   extras.hits.forEach((h, i) => {
     const row = rows.get(h.mechanicId) ?? { mechanicId: h.mechanicId, name: h.name, marks: [] };
-    const stacks = `${h.stacks} stack${h.stacks === 1 ? "" : "s"}`;
+    const stacks = plural(h.stacks, "stack");
     const past = h.past ? ", past the limit" : "";
     row.marks.push({
       id: `${h.ref}^${i}`,

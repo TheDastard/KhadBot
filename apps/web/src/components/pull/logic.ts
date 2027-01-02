@@ -3,8 +3,7 @@
 // The pull page's pure logic, apart from React so Vitest can test it: the rail's ordering, folding anomaly codes into
 // one line per kind with their explanations and the cutoff note.
 
-import { formatClockTenths } from "@/lib/format";
-import { humanize } from "./names";
+import { formatClockTenths, humanize, pluralWord } from "@/lib/format";
 
 // ---------------------------------------------------------------------------
 // Rail
@@ -58,8 +57,6 @@ export interface AnomalyText {
   spells: boolean;
 }
 
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
-
 /** The title and explanation of a group. Unknown kinds are shown as they are. */
 export function describeAnomaly(group: AnomalyGroup): AnomalyText {
   const n = group.count;
@@ -67,13 +64,13 @@ export function describeAnomaly(group: AnomalyGroup): AnomalyText {
   switch (group.kind) {
     case "cooldown_unverified":
       return {
-        title: `${n} ${plural(n, "cooldown", "cooldowns")} not yet verified`,
+        title: `${n} ${pluralWord(n, "cooldown", "cooldowns")} not yet verified`,
         body: "These registry entries haven't been checked against the game yet, so their durations may be off. Their uses still count.",
         spells: true,
       };
     case "friendly_damage_unverified":
       return {
-        title: `${n} friendly-damage ${plural(n, "entry", "entries")} not yet verified`,
+        title: `${n} friendly-damage ${pluralWord(n, "entry", "entries")} not yet verified`,
         body: "These friendly-damage registry entries haven't been checked against the game yet, so how their damage is classed may be off.",
         spells: true,
       };
@@ -97,13 +94,13 @@ export function describeAnomaly(group: AnomalyGroup): AnomalyText {
       };
     case "phase_trigger_unmatched":
       return {
-        title: `${n} ${plural(n, "phase", "phases")} reached by WarcraftLogs but not matched`,
+        title: `${n} ${pluralWord(n, "phase", "phases")} reached by WarcraftLogs but not matched`,
         body: "WarcraftLogs says the pull reached these phases, but the events never matched the encounter file's trigger for them, so phase timing may be off.",
         spells: false,
       };
     case "unplaced_hits":
       return {
-        title: `${n} ${plural(n, "mechanic", "mechanics")} with hits that couldn't be placed`,
+        title: `${n} ${pluralWord(n, "mechanic", "mechanics")} with hits that couldn't be placed`,
         body: `These mechanics judge a hit by where the player stood, and some hits had no recent position, so they weren't judged: ${group.args.map(humanize).join(", ")}.`,
         spells: false,
       };
@@ -156,8 +153,10 @@ export function cutoffSentence(deathsBeforeCutoff: number | null, cutoffMs: numb
 export function cutoffTail(total: number | null, before: number | null, full: boolean): string {
   if (total === null || before === null) return "";
   const after = Math.max(0, total - before);
-  if (full) return `Showing all ${total} ${plural(total, "death", "deaths")}; the ${after} after the cutoff are muted.`;
-  return after === 0 ? "" : `${after} later ${plural(after, "death is", "deaths are")} hidden.`;
+  if (full) {
+    return `Showing all ${total} ${pluralWord(total, "death", "deaths")}; the ${after} after the cutoff are muted.`;
+  }
+  return after === 0 ? "" : `${after} later ${pluralWord(after, "death is", "deaths are")} hidden.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -191,7 +190,7 @@ export function deathCounts(
 /** "17 deaths, 10 before the wipe"; `before` is null on a kill or without a death cutoff. */
 export function deathsLine(total: number, before: number | null): string {
   if (total === 0) return "no deaths";
-  const line = `${total} ${plural(total, "death", "deaths")}`;
+  const line = `${total} ${pluralWord(total, "death", "deaths")}`;
   return before !== null && before < total ? `${line}, ${before} before the wipe` : line;
 }
 

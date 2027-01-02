@@ -19,6 +19,7 @@ import { AbilityName } from "@/components/shared/ability-name";
 import { SkeletonBlock, SkeletonText } from "@/components/shared/skeletons";
 import type { EventRow } from "@/components/events/event-rows";
 import { windowAround } from "@/lib/focus";
+import { plural } from "@/lib/format";
 import { usePlayers, usePullTimeline } from "@/lib/queries";
 
 import { diedWith, killingHit } from "./logic";
@@ -124,7 +125,7 @@ export function OthersCard({ death: d, deaths, rows, rowsPending, limits }: {
           testId="died-with"
           label={
             <>
-              {died.length === 1 ? "1 other" : `${died.length} others`} died to <Killer death={d} /> in the same moment
+              {plural(died.length, "other")} died to <Killer death={d} /> in the same moment
             </>
           }
         >

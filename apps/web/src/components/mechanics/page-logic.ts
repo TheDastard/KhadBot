@@ -5,10 +5,10 @@
 
 import type { Schema } from "@khadbot/api-client";
 
-import { formatCompact } from "@/lib/format";
+import { formatCompact, formatSeconds, pluralRounded } from "@/lib/format";
 
 import type { BossMechanic } from "./grid-logic";
-import { castsFinished, plural } from "./logic";
+import { castsFinished } from "./logic";
 import type { MechanicTime, PullMechanic, Reading } from "./queries";
 
 type Timeline = Schema<"PullTimeline">;
@@ -16,8 +16,6 @@ type Timeline = Schema<"PullTimeline">;
 // ---------------------------------------------------------------------------
 // The number a rule measured
 // ---------------------------------------------------------------------------
-
-export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 /** What the rule measured at one time it came up, against the rule's own number; null when it measures nothing. */
 export function measuredText(m: Pick<PullMechanic, "rule" | "limit">, o: MechanicTime): string | null {
@@ -32,11 +30,11 @@ export function measuredText(m: Pick<PullMechanic, "rule" | "limit">, o: Mechani
     case "soak_count_lt":
       return o.measured === null ? null : `${o.measured} in it, ${value} needed`;
     case "enemy_aura_applied":
-      return o.measured === null ? null : `Kept for ${seconds(o.measured!)}`;
+      return o.measured === null ? null : `Kept for ${formatSeconds(o.measured!)}`;
     case "debuff_stacks_gt":
-      return most === null ? null : `${plural(most, "stack")}, ${value} allowed`;
+      return most === null ? null : `${pluralRounded(most, "stack")}, ${value} allowed`;
     case "debuff_duration_gt":
-      return most === null || ms === null ? null : `${seconds(most)}, ${seconds(ms)} allowed`;
+      return most === null || ms === null ? null : `${formatSeconds(most)}, ${formatSeconds(ms)} allowed`;
     case "hit_amount_gt":
       return most === null || value === null ? null : `${formatCompact(most)}, ${formatCompact(value)} allowed`;
     default:

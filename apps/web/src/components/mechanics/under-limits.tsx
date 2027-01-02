@@ -14,9 +14,10 @@ import { TabLink } from "@/components/pull/tab-link";
 import { UnverifiedTag } from "@/components/pull/unverified-tag";
 import { Words } from "@/components/summary/words";
 import { useFocusActions } from "@/lib/focus";
+import { pluralRounded } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { afterWipe, plural, underLimits, type LeftOut } from "./logic";
+import { afterWipe, underLimits, type LeftOut } from "./logic";
 import type { PullMechanicsData } from "./queries";
 import { FailedByList } from "./who-failed";
 
@@ -66,8 +67,8 @@ function Listing({ id, testId, title, note, rows }: { id: string; testId: string
                 </TabLink>
                 <UnverifiedTag verified={names.mechanicVerified(mechanic.mechanic_id)} />
                 <span className="pl-2 text-mut">
-                  {plural(failures, "failure")}
-                  {players ? ` by ${plural(players, "player")}` : ""}
+                  {pluralRounded(failures, "failure")}
+                  {players ? ` by ${pluralRounded(players, "player")}` : ""}
                 </span>
               </p>
               <FailedByList by={by} />

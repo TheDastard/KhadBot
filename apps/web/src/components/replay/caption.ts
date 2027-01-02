@@ -4,7 +4,7 @@
 // caller that knows more (a hit's amount, the story's words) passes its own line instead (mini-replay.tsx). Pure,
 // tested in caption.test.ts.
 
-import { formatClockTenths } from "@/lib/format";
+import { formatClockTenths, formatSeconds, plural } from "@/lib/format";
 
 import { distanceLabel } from "./failure-geometry";
 import type { PullTimelineData } from "./marks";
@@ -30,8 +30,6 @@ function people(names: readonly string[]): CaptionPart[] {
   return out;
 }
 
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
-
 /** What the record says happens at its own moment. */
 function recorded(s: Selection, t: Timeline, event: EventRecord | null): CaptionPart[] {
   switch (s.kind) {
@@ -39,7 +37,7 @@ function recorded(s: Selection, t: Timeline, event: EventRecord | null): Caption
       return [{ player: s.label }, " dies."];
     case "cluster": {
       const m = t.mechanics.find((c) => c.ref === s.ref && c.cluster === s.cluster);
-      const hits = m ? `${s.label}: ${m.hits} ${m.hits === 1 ? "hit" : "hits"}.` : `${s.label}.`;
+      const hits = m ? `${s.label}: ${plural(m.hits, "hit")}.` : `${s.label}.`;
       return m?.failed_players.length ? [`${hits} Failed by `, ...people(m.failed_players), "."] : [hits];
     }
     case "failed-hit": {
@@ -69,7 +67,7 @@ function recorded(s: Selection, t: Timeline, event: EventRecord | null): Caption
       const out: CaptionPart[] = [{ player: c.caster }, ` casts ${c.spell}`];
       if (c.recipient && c.recipient !== c.caster) out.push(" on ", { player: c.recipient });
       out.push(".");
-      if (c.end_ms !== null && c.end_ms > c.t_ms) out.push(` It lasted ${seconds(c.end_ms - c.t_ms)}.`);
+      if (c.end_ms !== null && c.end_ms > c.t_ms) out.push(` It lasted ${formatSeconds(c.end_ms - c.t_ms)}.`);
       return out;
     }
     case "window": {
@@ -78,7 +76,7 @@ function recorded(s: Selection, t: Timeline, event: EventRecord | null): Caption
     }
     case "burn": {
       const b = t.burns.find((x) => x.ref === s.ref);
-      return b ? [`${s.label} #${b.occurrence} starts. It lasted ${seconds(b.end_ms - b.start_ms)}.`] : [`${s.label} starts.`];
+      return b ? [`${s.label} #${b.occurrence} starts. It lasted ${formatSeconds(b.end_ms - b.start_ms)}.`] : [`${s.label} starts.`];
     }
     case "event": {
       if (!event) return [`${s.label}.`];
@@ -95,5 +93,5 @@ export function captionFor(tMs: number, selection: Selection | null, timeline: T
   if (!selection) return [`The pull at ${formatClockTenths(tMs)}.`];
   const away = selection.tMs - tMs;
   const line = recorded(selection, timeline, event);
-  return Math.abs(away) < 100 ? line : [`${seconds(Math.abs(away))} ${away > 0 ? "before" : "after"}: `, ...line];
+  return Math.abs(away) < 100 ? line : [`${formatSeconds(Math.abs(away))} ${away > 0 ? "before" : "after"}: `, ...line];
 }

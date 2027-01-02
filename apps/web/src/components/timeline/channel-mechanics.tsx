@@ -24,11 +24,12 @@ import { memo } from "react";
 
 import { IconFallback } from "@/components/shared/ability-name";
 import { MechanicIcon, MechanicTooltip, hasMechanicTip, type MechanicFacts } from "@/components/shared/mechanic-tip";
+import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { FOCUS_RING, RING, pct, spanPct, useMarkerButton } from "./marker-button";
 import type { MarkerActions } from "./marker-store";
-import { countText, type MechanicMark, type MechanicRow } from "./markers";
+import { type MechanicMark, type MechanicRow } from "./markers";
 import {
   ACTIVITY_BAR,
   DISPEL_PAD,
@@ -276,7 +277,7 @@ export function MechanicsLabel({
           <span className="font-medium text-ink">Mechanics</span>{" "}
           {layout.failures > 0 && (
             <span data-failure-total={layout.failures} className="font-mono text-[11px] text-bad">
-              {countText(layout.failures, "failure")}
+              {plural(layout.failures, "failure")}
             </span>
           )}
         </span>
@@ -332,7 +333,7 @@ export function MechanicsLabel({
                   onClick={() => setSourcesOpen(!layout.sourcesOpen)}
                   className={TOGGLE}
                 >
-                  {layout.sourcesOpen ? "Hide damage sources" : `Show ${countText(layout.sources.rows.length, "damage source")}`}
+                  {layout.sourcesOpen ? "Hide damage sources" : `Show ${plural(layout.sources.rows.length, "damage source")}`}
                 </button>
               </span>
               {layout.sourcesOpen &&
@@ -342,7 +343,7 @@ export function MechanicsLabel({
                     row={s.row}
                     facts={s.facts}
                     height={H_MECH_SOURCE}
-                    count={<span className="text-[11px] text-mut">{countText(s.hits, "hit")}</span>}
+                    count={<span className="text-[11px] text-mut">{plural(s.hits, "hit")}</span>}
                     muted
                     indent
                   />
@@ -441,7 +442,7 @@ function MechanicLabel({
 
 /** A label's failure count, drawn as the markers' badge (MechanicButton) and named "n failures" for screen readers. */
 function FailureBadge({ count }: { count: number }) {
-  const text = countText(count, "failure");
+  const text = plural(count, "failure");
   return (
     <span
       role="img"

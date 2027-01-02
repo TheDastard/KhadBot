@@ -9,9 +9,9 @@
 
 import { ordinal } from "@/components/pull/logic";
 import type { BossMechanicsData } from "@/components/summary/queries";
-import { formatClock, formatClockTenths } from "@/lib/format";
+import { formatClock, formatClockTenths, pluralRounded, pluralWord, sum } from "@/lib/format";
 
-import { failuresBefore, lateCasts, plural, type Mark } from "./logic";
+import { failuresBefore, lateCasts, type Mark } from "./logic";
 
 export type BossMechanic = BossMechanicsData["mechanics"][number];
 export type BossTime = BossMechanic["occurrences"][number];
@@ -62,7 +62,7 @@ function cellOf(times: BossTime[], failuresOnly: boolean, over: boolean): GridCe
   const counted = before.length > 0 ? before : times;
   const has = (outcome: BossTime["outcome"]) => counted.some((o) => o.outcome === outcome);
   const mark = has("failed") ? "failed" : has("clean") ? "clean" : "unresolved";
-  const failures = counted.reduce((n, o) => n + (before.length > 0 ? failuresBefore(o) : o.failures), 0);
+  const failures = sum(counted.map((o) => (before.length > 0 ? failuresBefore(o) : o.failures)));
   return { mark, failures, afterWipe: before.length === 0, times, over: false };
 }
 
@@ -142,16 +142,20 @@ export function cellLabel(pull: BossPull, column: GridColumn, cell: GridCell, na
     if (cell.mark === "clean") return "clean";
     if (cell.mark === "unresolved") return "the pull ended before it was settled";
     const casts = first && cell.times.length === 1 && first.started !== null ? first : null;
-    if (casts) return `failed, ${cell.failures} finished of ${plural(casts.started!, "cast")}${lateCasts(casts, cell.failures)}`;
+    if (casts) {
+      return `failed, ${cell.failures} finished of ${pluralRounded(casts.started!, "cast")}${lateCasts(casts, cell.failures)}`;
+    }
     const who = whoFailed(cell.times, nameOf, cell.afterWipe);
-    return `failed, ${plural(cell.failures, "failure")}${who ? `: ${who}` : ""}`;
+    return `failed, ${pluralRounded(cell.failures, "failure")}${who ? `: ${who}` : ""}`;
   };
   return `${pull.label}, ${column.name}${at}: ${words()}${cell.afterWipe ? " (after the pull was decided, not counted)" : ""}`;
 }
 
 /** The word beside a cell's mark, where the grid has the room. `cellLabel` holds the same words, for voice control. */
 export function cellWord(cell: GridCell): string | undefined {
-  if (cell.mark === "failed") return cell.times.some((o) => o.started !== null) ? "finished" : cell.failures === 1 ? "failure" : "failures";
+  if (cell.mark === "failed") {
+    return cell.times.some((o) => o.started !== null) ? "finished" : pluralWord(cell.failures, "failure");
+  }
   if (cell.mark === "clean") return "clean";
   return cell.mark === "unresolved" ? "not settled" : undefined;
 }

@@ -12,10 +12,12 @@
 // (shown only when some second has damage taken or healing); dispels, a row per packed row like a cast lane. `pending`
 // (damage done) is locked: a later channel gives its kind a height here and a component in channel-rows.tsx.
 
+import { plural, sum } from "@/lib/format";
+
 import { CHANNEL_BY_ID, type ChannelId, type ChannelKind } from "./channels";
 import type { ChannelNotes } from "./channels-menu";
 import { isHealerCast } from "./healer-lanes";
-import { countText, type CastChannel, type TimelineModel } from "./markers";
+import { type CastChannel, type TimelineModel } from "./markers";
 import { H_MECH_STRIP, type MechanicsLayout } from "./mechanics-channel";
 import { seriesHasData } from "./series";
 import { tankHeight } from "./tank-lanes";
@@ -186,7 +188,7 @@ export const NO_KNOWN_HEALERS = "No cast known to be a healer's";
  */
 export function channelNotes(model: TimelineModel, healersOn = false): ChannelNotes {
   const notes: ChannelNotes = {};
-  const casts = (n: number) => countText(n, "cast");
+  const casts = (n: number) => plural(n, "cast");
   const healers = model.cooldowns.filter(isHealerCast);
   for (const channel of Object.values(CHANNEL_BY_ID)) {
     const id = channel.id as ChannelId;
@@ -197,34 +199,34 @@ export function channelNotes(model: TimelineModel, healersOn = false): ChannelNo
     }
     switch (channel.kind) {
       case "mechanics": {
-        const failures = model.rows.reduce((sum, r) => sum + r.failures, 0);
-        notes[id] = `${countText(failures, "failure")} · ${countText(model.rows.length, "mechanic")}`;
+        const failures = sum(model.rows.map((r) => r.failures));
+        notes[id] = `${plural(failures, "failure")} · ${plural(model.rows.length, "mechanic")}`;
         break;
       }
       case "deaths":
-        notes[id] = countText(model.deaths.length, "death");
+        notes[id] = plural(model.deaths.length, "death");
         break;
       case "dispels":
-        notes[id] = countText(model.dispels.length, "dispel");
+        notes[id] = plural(model.dispels.length, "dispel");
         break;
       case "windows": {
         const missed = model.windows.filter((w) => !w.covered).length;
-        notes[id] = `${countText(model.windows.length, "window")} · ${missed} missed`;
+        notes[id] = `${plural(model.windows.length, "window")} · ${missed} missed`;
         break;
       }
       case "burns": {
         const held = model.burns.filter((b) => b.held.length > 0).length;
-        notes[id] = `${countText(model.burns.length, "window")} · ${held} with holds`;
+        notes[id] = `${plural(model.burns.length, "window")} · ${held} with holds`;
         break;
       }
       case "tanks": {
         const holders = new Set(model.tanks.flatMap((r) => r.holds.map((h) => h.player))).size;
-        const taunts = model.tanks.reduce((sum, r) => sum + r.taunts.length, 0);
-        notes[id] = `${countText(holders, "holder")} · ${countText(taunts, "taunt")}`;
+        const taunts = sum(model.tanks.map((r) => r.taunts.length));
+        notes[id] = `${plural(holders, "holder")} · ${plural(taunts, "taunt")}`;
         break;
       }
       case "healers":
-        notes[id] = `${casts(healers.length)} by ${countText(new Set(healers.map((c) => c.caster)).size, "healer")}`;
+        notes[id] = `${casts(healers.length)} by ${plural(new Set(healers.map((c) => c.caster)).size, "healer")}`;
         break;
       case "casts": {
         const n = model.lanes[castChannel(id)!].marks.length;
@@ -234,7 +236,7 @@ export function channelNotes(model: TimelineModel, healersOn = false): ChannelNo
         break;
       }
       case "strip":
-        notes[id] = `${casts(model.offensive.length)} by ${countText(model.offensiveCasters.length, "player")}`;
+        notes[id] = `${casts(model.offensive.length)} by ${plural(model.offensiveCasters.length, "player")}`;
         break;
       case "series":
       case "pending":

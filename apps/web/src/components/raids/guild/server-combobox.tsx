@@ -10,6 +10,7 @@
 import { ChevronDownIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
 
+import { sum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { filterServers, foldName, prefixLength, type ServerChoice, type ServerList } from "./servers";
@@ -75,7 +76,7 @@ export function ServerCombobox({ id, field, list, state }: ServerComboboxProps) 
 
   const typed = foldName(field.text);
   const placeholder = state === "failed" ? "The server list didn't load" : "Search US and EU servers";
-  const starts = groups.map((_, i) => groups.slice(0, i).reduce((n, g) => n + g.servers.length, 0));
+  const starts = groups.map((_, i) => sum(groups.slice(0, i).map((g) => g.servers.length)));
 
   return (
     <div className="relative flex min-w-0 flex-[1_1_240px] flex-col gap-1.5">

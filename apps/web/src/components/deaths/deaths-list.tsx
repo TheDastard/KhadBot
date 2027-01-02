@@ -24,6 +24,7 @@ import { TimeLink } from "@/components/shared/time-link";
 import { usePullStory } from "@/components/summary/queries";
 import { Records } from "@/components/summary/records";
 import { Words } from "@/components/summary/words";
+import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { listState, rememberOpened, useListState } from "./list-state";
@@ -167,7 +168,7 @@ function FoldedRow({ deaths, pull, focused, open, onToggle }: {
   );
 }
 
-const total = (n: number) => `${n} ${n === 1 ? "death" : "deaths"}`;
+const total = (n: number) => plural(n, "death");
 
 function Group({ group, foldMs, pull, focused, open, onToggle, shown, onShow }: {
   group: DeathGroupRows;

@@ -52,7 +52,7 @@ import { PlayerName } from "@/components/shared/player-name";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { useWowheadReady } from "@/components/shared/wowhead";
 import { useEvidence } from "@/components/pull/queries";
-import { formatClockTenths, formatNumber } from "@/lib/format";
+import { formatClockTenths, formatNumber, formatSeconds, plural } from "@/lib/format";
 
 import {
   dispelText,
@@ -131,8 +131,8 @@ function Occurrence({ m, phase }: { m: MechanicMark; phase?: string | null }) {
         </span>
       ) : (
         <span>
-          {m.hits} hit{m.hits === 1 ? "" : "s"} ·{" "}
-          {m.failures === 0 ? "no failures" : `${m.failures} failure${m.failures === 1 ? "" : "s"}`}
+          {plural(m.hits, "hit")} ·{" "}
+          {m.failures === 0 ? "no failures" : plural(m.failures, "failure")}
         </span>
       )}
     </>
@@ -329,7 +329,7 @@ function WindowCard({ m, code, context }: { m: WindowMark; code?: string; contex
         </span>
         {m.late.map((l) => (
           <span key={l.spellId}>
-            {name(l.spellId)} came {(l.lateMs / 1000).toFixed(1)} s after its first hit
+            {name(l.spellId)} came {formatSeconds(l.lateMs)} after its first hit
           </span>
         ))}
       </span>
@@ -379,14 +379,14 @@ function BurnCard({ m, code, context }: { m: BurnMark; code?: string; context?: 
       </span>
       <span className="flex flex-col gap-0.5 text-xs">
         <span className="font-mono">
-          {formatClockTenths(m.tMs)} – {formatClockTenths(m.endMs)} · {((m.endMs - m.tMs) / 1000).toFixed(1)} s
+          {formatClockTenths(m.tMs)} – {formatClockTenths(m.endMs)} · {formatSeconds(m.endMs - m.tMs)}
           {context?.phase ? ` · ${context.phase}` : ""}
         </span>
         <span data-tip-stakes={m.stakes}>
           {STAKES_TEXT[m.stakes]} window: <span className="text-mut">{STAKES_WHY[m.stakes]}</span>
         </span>
         <span>
-          {m.used.length} offensive cooldown{m.used.length === 1 ? "" : "s"} used in it
+          {plural(m.used.length, "offensive cooldown")} used in it
         </span>
       </span>
       {m.held.length && heldIsFinding(m.stakes) ? (
@@ -425,7 +425,7 @@ function SpellLine({ m }: { m: CooldownMark }) {
 /** A cast's time, and its end and duration when known: "0:27.0 – 0:37.0 · 10.0 s", or "0:27.0 · end unknown". */
 export function castSpan(m: CooldownMark): string {
   if (!m.hasEnd) return `${formatClockTenths(m.tMs)} · end unknown`;
-  return `${formatClockTenths(m.tMs)} – ${formatClockTenths(m.endMs)} · ${((m.endMs - m.tMs) / 1000).toFixed(1)} s`;
+  return `${formatClockTenths(m.tMs)} – ${formatClockTenths(m.endMs)} · ${formatSeconds(m.endMs - m.tMs)}`;
 }
 
 const GROUP_TEXT: Record<CooldownMark["group"], string> = {
@@ -503,7 +503,7 @@ export function MarkerTip({ marker: m, code, context }: { marker: Marker; code?:
             {m.player} held {m.npc}
           </b>
           <span>
-            {formatClockTenths(m.tMs)} – {formatClockTenths(m.endMs)} · {m.swings} swing{m.swings === 1 ? "" : "s"}
+            {formatClockTenths(m.tMs)} – {formatClockTenths(m.endMs)} · {plural(m.swings, "swing")}
           </span>
           <span className="opacity-75">Began with {m.start === "taunt" ? "a taunt" : "a swing at them"}</span>
         </div>
@@ -515,7 +515,7 @@ export function MarkerTip({ marker: m, code, context }: { marker: Marker; code?:
             {m.name} · {m.player}
           </b>
           <span>
-            {formatClockTenths(m.tMs)} · {m.stacks} stack{m.stacks === 1 ? "" : "s"}
+            {formatClockTenths(m.tMs)} · {plural(m.stacks, "stack")}
             {m.past ? " · past the limit" : ""}
           </span>
           <span className="opacity-75">{m.up.length ? `Up: ${m.up.join(", ")}` : "No defensive was up"}</span>

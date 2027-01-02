@@ -44,7 +44,15 @@ import { useLazyOverview, useReportAbilities, type EvidenceData } from "@/compon
 import { MechanicChip } from "@/components/pull/ref-chip";
 import { useFocusActions, useFocusCluster, useFocusFailure } from "@/lib/focus";
 import { usePullTimeline } from "@/lib/queries";
-import { formatClockMillis, formatClockTenths, formatNumber, formatPct } from "@/lib/format";
+import {
+  capitalize,
+  formatClockMillis,
+  formatClockTenths,
+  formatNumber,
+  formatPct,
+  formatSeconds,
+  plural,
+} from "@/lib/format";
 import { parseRef } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 import { SkeletonBlock } from "@/components/shared/skeletons";
@@ -155,7 +163,7 @@ export function DeathView({ record: d, evidenceRef, code, fight, names }: ViewPr
         </Row>
         {d.killer_name ? <Row label="Killer">{d.killer_name}</Row> : null}
         {d.overkill !== null ? <Row label="Overkill">{formatNumber(d.overkill)}</Row> : null}
-        {d.time_to_die_ms !== null ? <Row label="Time to die">{(d.time_to_die_ms / 1000).toFixed(1)} s</Row> : null}
+        {d.time_to_die_ms !== null ? <Row label="Time to die">{formatSeconds(d.time_to_die_ms)}</Row> : null}
         <Row label={`Damage taken, last ${seconds} s`}>{formatNumber(d.window_damage)}</Row>
         {d.window_healing !== null ? (
           <Row label={`Healing received, last ${seconds} s`}>{formatNumber(d.window_healing)}</Row>
@@ -272,7 +280,7 @@ export function MechanicView({ record: m, evidenceRef, code, fight, names }: Vie
   const blame = m.cluster_rows.some((c) => c.blamed || c.blame_state);
   const tiles: Array<[string, string, boolean]> = [
     [String(m.failures), "failures", m.failures > 0],
-    [String(m.hits), `hits in ${m.clusters} ${m.clusters === 1 ? "cluster" : "clusters"}`, false],
+    [String(m.hits), `hits in ${plural(m.clusters, "cluster")}`, false],
     [String(m.deaths_in_window), "deaths in window", false],
   ];
   return (
@@ -725,7 +733,7 @@ export function WindowView({ record: w, evidenceRef, code, fight, names }: ViewP
         <Row label="Expected">{w.expected_defensive_cooldowns}</Row>
         {(w.defensive_cooldowns_late ?? []).map((l) => (
           <Row key={l.spell_id} label={`${names.spell(l.spell_id)} came`}>
-            {(l.late_ms / 1000).toFixed(1)} s after its first hit
+            {formatSeconds(l.late_ms)} after its first hit
           </Row>
         ))}
       </Rows>
@@ -780,7 +788,7 @@ export function WindowView({ record: w, evidenceRef, code, fight, names }: ViewP
 /** "−12.0 s" or "+0.9 s": a cast's time from the window's start. */
 export function fromStart(tMs: number, startMs: number): string {
   const d = tMs - startMs;
-  return `${d < 0 ? "−" : "+"}${(Math.abs(d) / 1000).toFixed(1)} s`;
+  return `${d < 0 ? "−" : "+"}${formatSeconds(Math.abs(d))}`;
 }
 
 export function BurnView({ record: b, evidenceRef, code, names }: ViewProps<"burn">) {
@@ -796,10 +804,10 @@ export function BurnView({ record: b, evidenceRef, code, names }: ViewProps<"bur
         <Tag>
           <RecordTime tMs={b.start_ms} evidenceRef={evidenceRef} /> – {formatClockTenths(b.end_ms)}
         </Tag>
-        <Tag>{((b.end_ms - b.start_ms) / 1000).toFixed(1)} s</Tag>
+        <Tag>{formatSeconds(b.end_ms - b.start_ms)}</Tag>
         <Tag>{STAKES_TEXT[b.stakes]} window</Tag>
         <Tag tone={held.length && finding ? "warn" : "plain"}>
-          {heldWords.charAt(0).toUpperCase() + heldWords.slice(1)}
+          {capitalize(heldWords)}
         </Tag>
       </div>
       <span className="text-xs text-mut" data-stakes={b.stakes}>

@@ -9,6 +9,7 @@ import { useState } from "react";
 
 import { usePull } from "@/components/pull/pull-context";
 import { RefChip } from "@/components/pull/ref-chip";
+import { pluralWord } from "@/lib/format";
 import { parseRef, refShortLabel } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 
@@ -51,7 +52,7 @@ export function Records({
         <button
           type="button"
           aria-expanded={open}
-          aria-label={open ? "Show fewer records" : `Show ${more} more ${more === 1 ? "record" : "records"}`}
+          aria-label={open ? "Show fewer records" : `Show ${more} more ${pluralWord(more, "record")}`}
           onClick={() => setPressed(!open)}
           className="inline-flex min-h-[26px] cursor-pointer items-center rounded-sm px-1.5 text-xs text-mut hover:bg-s2 hover:text-ink"
         >

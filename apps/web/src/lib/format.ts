@@ -1,8 +1,10 @@
 // apps/web/src/lib/format.ts
 //
 // Number and time formatting, with the canvas's rounding: fight-relative clocks (m:ss, m:ss.s; the shorter is always
-// the longer cut short, and story_text.py's clocks say the same), percentages to one decimal, amounts with thousands separators or compact (12.3k, 1.2M). Pure functions, no locale guessing: the
-// dashboard writes numbers the way the canvas does (en-US grouping).
+// the longer cut short, and story_text.py's clocks say the same), percentages to one decimal, amounts with thousands
+// separators or compact (12.3k, 1.2M). Pure functions, no locale guessing: the dashboard writes numbers the way the
+// canvas does (en-US grouping). Also the words the pages share: a count and its noun, an ID or a label with a capital,
+// and sums.
 
 /** Fight-relative time as m:ss, truncating to the second ("10:18" for 618 s). Negative times clamp to 0:00. */
 export function formatClock(ms: number): string {
@@ -58,4 +60,53 @@ function trimZero(text: string): string {
 /** A countdown in seconds as m:ss, rounding up so it never shows 0:00 while time is left ("Retry in 0:42"). */
 export function formatCountdown(seconds: number): string {
   return formatClock(Math.ceil(Math.max(0, seconds)) * 1000);
+}
+
+/** Seconds to one decimal ("3.5 s"); a negative time keeps its sign ("-1.5 s"). */
+export function formatSeconds(ms: number): string {
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
+/** `formatSeconds`, never below zero: a time left or a wait ("0.0 s"). */
+export function formatSecondsFromZero(ms: number): string {
+  return formatSeconds(Math.max(0, ms));
+}
+
+// ---------------------------------------------------------------------------
+// Counts and words
+// ---------------------------------------------------------------------------
+
+/** The noun alone, singular for exactly 1: 0, 1.5 and -1 are plural. */
+export function pluralWord(n: number, one: string, many = `${one}s`): string {
+  return n === 1 ? one : many;
+}
+
+/** A count and its noun, the number as it is ("1000 pulls"). */
+export function plural(n: number, one: string, many?: string): string {
+  return `${n} ${pluralWord(n, one, many)}`;
+}
+
+/** `plural` with thousands separators and the fraction kept ("1,000 pulls", "1.5 pulls"). */
+export function pluralGrouped(n: number, one: string, many?: string): string {
+  return `${n.toLocaleString("en-US")} ${pluralWord(n, one, many)}`;
+}
+
+/** `plural` written as `formatNumber` does: separators, and rounded ("1,132 hits"). The noun follows the exact `n`. */
+export function pluralRounded(n: number, one: string, many?: string): string {
+  return `${formatNumber(n)} ${pluralWord(n, one, many)}`;
+}
+
+export function sum(values: readonly number[]): number {
+  return values.reduce((a, b) => a + b, 0);
+}
+
+/** The first letter upper case, the rest as it is. */
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** An ID as words when nothing names it ("caustic_waves" -> "Caustic waves"); one with no words stays as it is. */
+export function humanize(id: string): string {
+  const words = id.replace(/[_-]+/g, " ").trim();
+  return words ? capitalize(words) : id;
 }

@@ -25,12 +25,13 @@ import { SkeletonBlock } from "@/components/shared/skeletons";
 import { sentenceText, Words } from "@/components/summary/words";
 import { TimelineSlice } from "@/components/timeline/slice";
 import { useFocusCarried } from "@/lib/focus";
+import { formatSeconds } from "@/lib/format";
 import { pullTabPath, windowSubject, type WindowPageId } from "@/lib/pull-route";
 
 import { Answer } from "./answer";
 import { DAMAGE_ROWS, DamageTakenPage, LinesKey } from "./damage-taken";
 import { Fold } from "./fold";
-import { laneNotes, lowest, peaksOf, sameWindowPull, seconds } from "./logic";
+import { laneNotes, lowest, peaksOf, sameWindowPull } from "./logic";
 import { usePullDamageTaken, useWindowLows, type DamageTakenData, type DamageWindow, type WindowCooldown } from "./queries";
 import { StateBadge } from "./window-rows";
 
@@ -70,7 +71,11 @@ function CooldownLine({ c, when }: { c: WindowCooldown; when?: string }) {
 
 function Lines({ of: cooldowns, when }: { of: readonly WindowCooldown[]; when?: (gap: string, c: WindowCooldown) => string }) {
   return cooldowns.map((c, i) => (
-    <CooldownLine key={c.ref ?? `${c.spell_id}:${i}`} c={c} when={when && typeof c.gap_ms === "number" ? when(seconds(c.gap_ms), c) : undefined} />
+    <CooldownLine
+      key={c.ref ?? `${c.spell_id}:${i}`}
+      c={c}
+      when={when && typeof c.gap_ms === "number" ? when(formatSeconds(c.gap_ms), c) : undefined}
+    />
   ));
 }
 

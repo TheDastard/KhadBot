@@ -7,6 +7,7 @@
 // an ability belongs to (`mechanicOfAbility`: an ability is in one mechanic per difficulty, which the loader checks).
 
 import type { MechanicFacts } from "@/components/shared/mechanic-tip";
+import { humanize } from "@/lib/format";
 
 import type { CooldownListData, EncounterNamesData } from "./queries";
 
@@ -33,11 +34,7 @@ export interface Names {
   mechanicCount: number | null;
 }
 
-/** "caustic_waves" -> "Caustic waves". */
-export function humanize(id: string): string {
-  const text = id.replace(/[_-]+/g, " ").trim();
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : id;
-}
+export { humanize };
 
 export function buildNames(
   encounter: EncounterNamesData | undefined,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  capitalize,
   formatClock,
   formatClockMillis,
   formatClockTenths,
@@ -8,6 +9,14 @@ import {
   formatCountdown,
   formatNumber,
   formatPct,
+  formatSeconds,
+  formatSecondsFromZero,
+  humanize,
+  plural,
+  pluralGrouped,
+  pluralRounded,
+  pluralWord,
+  sum,
 } from "./format";
 
 describe("clocks", () => {
@@ -76,5 +85,54 @@ describe("amounts", () => {
     expect(formatCompact(12_000)).toBe("12k");
     expect(formatCompact(1_250_000)).toBe("1.3M");
     expect(formatCompact(-4_200)).toBe("-4.2k");
+  });
+});
+
+describe("seconds", () => {
+  it("writes one decimal, and the two differ only below zero", () => {
+    for (const [ms, text] of [[0, "0.0 s"], [1000, "1.0 s"], [1960, "2.0 s"], [1_000_000, "1000.0 s"]] as const) {
+      expect(formatSeconds(ms)).toBe(text);
+      expect(formatSecondsFromZero(ms)).toBe(text);
+    }
+    expect(formatSeconds(-1500)).toBe("-1.5 s");
+    expect(formatSecondsFromZero(-1500)).toBe("0.0 s");
+    expect(formatSeconds(-1)).toBe("-0.0 s");
+    expect(formatSecondsFromZero(-1)).toBe("0.0 s");
+  });
+});
+
+describe("plurals", () => {
+  it("is singular for exactly one", () => {
+    expect([0, 1, 1.5, -1].map((n) => pluralWord(n, "hit"))).toEqual(["hits", "hit", "hits", "hits"]);
+    expect(pluralWord(2, "entry", "entries")).toBe("entries");
+  });
+
+  it.each([
+    [0, "0 hits", "0 hits", "0 hits"],
+    [1, "1 hit", "1 hit", "1 hit"],
+    [-1, "-1 hits", "-1 hits", "-1 hits"],
+    [1000, "1000 hits", "1,000 hits", "1,000 hits"],
+    [1.4, "1.4 hits", "1.4 hits", "1 hits"],
+    [999.5, "999.5 hits", "999.5 hits", "1,000 hits"],
+    [1.23456, "1.23456 hits", "1.235 hits", "1 hits"],
+  ])("writes %s as it is, grouped and rounded", (n, plain, grouped, rounded) => {
+    expect(plural(n, "hit")).toBe(plain);
+    expect(pluralGrouped(n, "hit")).toBe(grouped);
+    expect(pluralRounded(n, "hit")).toBe(rounded);
+  });
+});
+
+describe("words", () => {
+  it("sums, with nothing as zero", () => {
+    expect(sum([])).toBe(0);
+    expect(sum([1.5, -1, 1000])).toBe(1000.5);
+  });
+
+  it("puts a capital on an ID or a phrase", () => {
+    expect(capitalize("two held")).toBe("Two held");
+    expect(capitalize("")).toBe("");
+    expect(humanize("caustic_waves")).toBe("Caustic waves");
+    expect(humanize("p3")).toBe("P3");
+    expect(humanize("__")).toBe("__");
   });
 });

@@ -15,6 +15,7 @@ import { usePull } from "@/components/pull/pull-context";
 import { withSearch } from "@/components/pull/tab-navigation";
 import type { BossMechanicsData } from "@/components/summary/queries";
 import { useFocusCarried, useFocusFollow } from "@/lib/focus";
+import { pluralRounded } from "@/lib/format";
 import { pullTabPath } from "@/lib/pull-route";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +30,7 @@ import {
   type GridCell,
   type Place,
 } from "./grid-logic";
-import { plural, type Mark } from "./logic";
+import { type Mark } from "./logic";
 import { MarkCell } from "./mark-cell";
 
 /** Up to this many columns have room for words beside the marks. */
@@ -232,7 +233,9 @@ export function NightGrid({ night, mechanic, nameOf }: { night: BossMechanicsDat
                 <td
                   key={i}
                   className="px-[3px] pt-1.5 text-center font-mono text-[11px] whitespace-nowrap"
-                  title={`${plural(f.failed, "wipe")} failed it, of ${f.reached} that ${grid.sliceMs ? "got that far" : "settled it"}`}
+                  title={`${pluralRounded(f.failed, "wipe")} failed it, of ${f.reached} that ${
+                    grid.sliceMs ? "got that far" : "settled it"
+                  }`}
                 >
                   {f.reached === 0 ? "–" : words ? `${f.failed} of ${f.reached}` : `${f.failed}/${f.reached}`}
                 </td>

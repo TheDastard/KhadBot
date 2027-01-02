@@ -18,7 +18,7 @@ import { withSearch } from "@/components/pull/tab-navigation";
 import { FightPct } from "@/components/shared/fight-pct";
 import { TimeLink } from "@/components/shared/time-link";
 import { useFocusCarried } from "@/lib/focus";
-import { formatClock, formatClockTenths } from "@/lib/format";
+import { formatClock, formatClockTenths, pluralWord } from "@/lib/format";
 import { pullTabPath } from "@/lib/pull-route";
 import { cn } from "@/lib/utils";
 
@@ -160,7 +160,7 @@ export function CleanOnKillCard({ night, failed }: { night: BossMechanicsData | 
           {rows.length > SHOWN ? (
             <details className="px-2 text-[13px]">
               <summary className="cursor-pointer text-mut">
-                {rows.length - SHOWN} more {rows.length - SHOWN === 1 ? "mechanic" : "mechanics"}
+                {rows.length - SHOWN} more {pluralWord(rows.length - SHOWN, "mechanic")}
               </summary>
               <ul className="m-0 -mx-2 list-none p-0">{rows.slice(SHOWN).map(line)}</ul>
             </details>

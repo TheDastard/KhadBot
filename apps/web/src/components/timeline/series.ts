@@ -11,7 +11,7 @@
 // - Points sit at the middle of their second, in seconds, so the SVG's viewBox is the pull's length in seconds wide
 //   and lines up with the percentage scale every other row uses.
 
-import { formatClock, formatCompact } from "@/lib/format";
+import { formatClock, formatCompact, plural } from "@/lib/format";
 
 /** The rolling mean's width, seconds. */
 export const SERIES_WINDOW_S = 5;
@@ -163,6 +163,6 @@ export function readoutAt(s: SeriesModel, atMs: number): { second: number; taken
 export function seriesSummary(s: SeriesModel): string {
   const head = "Damage taken vs healing per second, 5 s average";
   if (s.peakS < 0) return `${head}: no damage taken`;
-  const deficit = s.deficitS === 1 ? "1 second" : `${s.deficitS} seconds`;
+  const deficit = plural(s.deficitS, "second");
   return `${head}: damage taken peaks at ${rateText(s.taken[s.peakS]!)} at ${formatClock(s.peakS * 1000)}; above healing for ${deficit}`;
 }

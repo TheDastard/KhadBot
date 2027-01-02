@@ -12,11 +12,10 @@ import { SectionCard } from "@/components/pull/section-card";
 import { FOCUS_BAR, FocusNote } from "@/components/pull/focus-mark";
 import { PlayerLink } from "@/components/pull/player-link";
 import { useFocusFollow } from "@/lib/focus";
-import { formatCompact } from "@/lib/format";
+import { formatCompact, pluralRounded } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import type { BossMechanic } from "./grid-logic";
-import { plural } from "./logic";
 import { nightPlayers } from "./page-logic";
 import { usePlayersById, type PullMechanic } from "./queries";
 
@@ -75,7 +74,7 @@ export function WhoCard({ mechanic, night, ready }: { mechanic: PullMechanic; ni
                   <td className="px-2 py-1.5 text-right whitespace-nowrap">
                     <b className="font-semibold">{p.failed ?? p.failures}</b>
                     <span className="text-mut">
-                      {p.chances === null ? ` in ${plural(p.pulls, "pull")}` : ` of ${p.chances}`}
+                      {p.chances === null ? ` in ${pluralRounded(p.pulls, "pull")}` : ` of ${p.chances}`}
                     </span>
                   </td>
                   <td className="py-1.5 pl-2 text-right">{p.damage > 0 ? formatCompact(p.damage) : "–"}</td>

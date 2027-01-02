@@ -9,10 +9,9 @@ import { usePull } from "@/components/pull/pull-context";
 import { SectionCard } from "@/components/pull/section-card";
 import { artRect, floorSources, gridStepYd, makeView, phaseIdAt, samplesBounds, usableSource } from "@/components/replay/floor";
 import { useArenaList } from "@/components/replay/queries";
-import { formatClockTenths } from "@/lib/format";
+import { formatClockTenths, pluralRounded } from "@/lib/format";
 import { usePullTimeline } from "@/lib/queries";
 
-import { plural } from "./logic";
 import { floorHits, type FloorHits } from "./page-logic";
 import type { PullMechanic } from "./queries";
 
@@ -37,7 +36,7 @@ function Floor({ hits: { placed, uimapId }, phaseId }: { hits: FloorHits; phaseI
   return (
     <div
       role="img"
-      aria-label={`Where ${plural(placed.length, "failed hit")} landed`}
+      aria-label={`Where ${pluralRounded(placed.length, "failed hit")} landed`}
       data-keep-clear="chart"
       data-testid="floor-map"
       className="relative aspect-[3/2] w-full overflow-hidden rounded-sm border border-line bg-s2"

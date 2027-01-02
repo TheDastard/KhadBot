@@ -3,15 +3,15 @@
 // How the replay's labels and feed read. A label is "What: detail", starts with a capital, and times end in "s". Who
 // acts gets the noun (Kick, Grip, Dispel); who it happens to gets the past form (Kicked, Gripped, Dispelled).
 
+import { formatSecondsFromZero } from "@/lib/format";
+
 /** "Screams: 3.7 s", or the first part alone without a detail. */
 export function say(what: string, detail?: string | null): string {
   return detail ? `${what}: ${detail}` : what;
 }
 
 /** "3.7 s"; never below zero. */
-export function seconds(ms: number): string {
-  return `${(Math.max(0, ms) / 1000).toFixed(1)} s`;
-}
+export const seconds = formatSecondsFromZero;
 
 /** "4× Launch"; one stays as it is. */
 export function times(n: number, what: string): string {

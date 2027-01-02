@@ -39,6 +39,7 @@ import { requestLimit } from "@/lib/errors";
 import { openMoment, selectQuietly } from "@/components/panel/open-request";
 import { useAfterPaint } from "@/lib/after-paint";
 import { useFocusActions, useFocusCluster, useFocusFailure, useFocusFollow, useFocusRef } from "@/lib/focus";
+import { plural } from "@/lib/format";
 import { commitPlayhead, currentPlayhead, dropLivePlayhead, setLivePlayhead, usePlayhead, usePlayheadSlice } from "@/lib/playhead";
 import { pullTimelineQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -549,7 +550,7 @@ function FloorCaption({
       </span>
       {unplaced > 0 && (
         <span data-testid="replay-unplaced">
-          {unplaced} {unplaced === 1 ? "hit" : "hits"} here couldn&apos;t be placed
+          {plural(unplaced, "hit")} here couldn&apos;t be placed
         </span>
       )}
       <span className="ml-auto">

@@ -21,7 +21,7 @@ import { MechanicTooltip } from "@/components/shared/mechanic-tip";
 import { PlayerName } from "@/components/shared/player-name";
 import { TimeLink } from "@/components/shared/time-link";
 import { Words } from "@/components/summary/words";
-import { formatClock, formatCompact } from "@/lib/format";
+import { formatClock, formatCompact, pluralGrouped, pluralWord } from "@/lib/format";
 
 import { CooldownsCard } from "./cooldowns-card";
 import { HealerLanesCard } from "./healer-lanes-card";
@@ -30,7 +30,6 @@ import {
   deathLabel,
   failedWords,
   headlineOf,
-  plural,
   whoWords,
   WORK_SHOWN,
   workItems,
@@ -109,7 +108,9 @@ function Figures({ p, hasFile, named }: { p: PlayerFacts; hasFile: boolean; name
     ? "This boss has no rules yet, so no failure is named."
     : p.failures === 0
       ? "No failure is charged to them."
-      : `${plural(p.failures, "failure")}, ${p.standOut === 0 ? "none standing out" : `${p.standOut} standing out`}.`;
+      : `${pluralGrouped(p.failures, "failure")}, ${
+          p.standOut === 0 ? "none standing out" : `${p.standOut} standing out`
+        }.`;
   return (
     <p className="m-0 text-[15px] text-mut" data-testid="player-figures">
       {named ? (
@@ -119,7 +120,7 @@ function Figures({ p, hasFile, named }: { p: PlayerFacts; hasFile: boolean; name
       ) : null}
       {whoWords(p)}. {failures}
       {p.failedDamage > 0 ? ` ${formatCompact(p.failedDamage)} damage from failed mechanics.` : ""}
-      {p.afterWipe > 0 ? ` ${plural(p.afterWipe, "more failure")} after the wipe, counted apart.` : ""}
+      {p.afterWipe > 0 ? ` ${pluralGrouped(p.afterWipe, "more failure")} after the wipe, counted apart.` : ""}
     </p>
   );
 }
@@ -179,7 +180,7 @@ function Work({ p, hasFile, deathsKnown }: { p: PlayerFacts; hasFile: boolean; d
       )}
       {rest > 0 ? (
         <p className="m-0 text-xs text-mut">
-          And {plural(rest, "more thing")}, marked in the failures below.
+          And {pluralGrouped(rest, "more thing")}, marked in the failures below.
         </p>
       ) : null}
     </SectionCard>
@@ -190,7 +191,7 @@ function Deaths({ p }: { p: PlayerFacts }) {
   const { code, fight } = usePull();
   if (p.deaths.length === 0) return null;
   return (
-    <SectionCard title={p.deaths.length === 1 ? "Their death" : "Their deaths"} testId="player-deaths">
+    <SectionCard title={pluralWord(p.deaths.length, "Their death")} testId="player-deaths">
       <ul className="m-0 list-none p-0">
         {p.deaths.map((d) => (
           <li key={d.ref} data-death={d.ref} className="flex flex-col gap-1.5 border-t border-line px-2 py-3 text-[13px]">

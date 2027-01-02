@@ -12,7 +12,6 @@ import { VerdictChip } from "@/components/deaths/verdict-chip";
 import { countsLine, verdictCounts, type Verdict } from "@/components/deaths/logic";
 import type { DeathData } from "@/components/deaths/queries";
 import { usePlayersById, type KnownPlayer } from "@/components/mechanics/queries";
-import { plural } from "@/components/mechanics/logic";
 import type { Names } from "@/components/pull/names";
 import { usePull } from "@/components/pull/pull-context";
 import { TabLink } from "@/components/pull/tab-link";
@@ -22,7 +21,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { refsOf } from "@/components/summary/logic";
 import type { StoryData, StoryStep } from "@/components/summary/queries";
 import { sentenceText } from "@/components/summary/words";
-import { formatClock } from "@/lib/format";
+import { formatClock, pluralRounded } from "@/lib/format";
 import { usePlayhead } from "@/lib/playhead";
 import { parseRef } from "@/lib/refs";
 import { cn } from "@/lib/utils";
@@ -42,14 +41,14 @@ function stepTitle(step: StoryStep, names: Names): string {
   if (kind === "mechanic" && id) return names.mechanic(id);
   if (kind === "window" && id) return names.window(id);
   if (kind === "moment") return "Close call";
-  return plural(refsOf(step.sentences).filter((r) => parseRef(r)?.kind === "death").length, "death");
+  return pluralRounded(refsOf(step.sentences).filter((r) => parseRef(r)?.kind === "death").length, "death");
 }
 
 /** What a key moment is, in a few words; a single death's is its player's name and "died". */
 export function keyTitle(m: KeyMoment, names: Names): string {
   if (m.kind === "failure") return m.mechanic.name;
   if (m.deaths.length === 1) return `${m.deaths[0]!.player.name} died`;
-  return m.kind === "death" ? plural(m.deaths.length, "death") : stepTitle(m.step, names);
+  return m.kind === "death" ? pluralRounded(m.deaths.length, "death") : stepTitle(m.step, names);
 }
 
 /** The players whose failures stand out in it. */
@@ -264,7 +263,7 @@ function LeftOut({ keys: { left, after } }: { keys: KeyMoments }) {
     <div className="flex flex-col gap-1 border-t border-line px-4 py-2 text-xs text-mut" data-testid="key-left-out">
       {more > 0 ? (
         <p className="m-0" data-left={more}>
-          {plural(more, "more moment")} {more === 1 ? "qualifies" : "qualify"}:{" "}
+          {pluralRounded(more, "more moment")} {more === 1 ? "qualifies" : "qualify"}:{" "}
           {both(
             left.deaths > 0 && <>{left.deaths} of deaths, on {link("deaths", "Deaths")}</>,
             left.failures > 0 && <>{left.failures} of failures, on {link("mechanics", "Mechanics")}</>,
@@ -276,8 +275,8 @@ function LeftOut({ keys: { left, after } }: { keys: KeyMoments }) {
         <p className="m-0" data-after={after.deaths + after.failures}>
           Not counted, from after the pull was decided:{" "}
           {both(
-            after.deaths > 0 && link("deaths", plural(after.deaths, "death")),
-            after.failures > 0 && link("mechanics", plural(after.failures, "failure")),
+            after.deaths > 0 && link("deaths", pluralRounded(after.deaths, "death")),
+            after.failures > 0 && link("mechanics", pluralRounded(after.failures, "failure")),
           )}
           .
         </p>

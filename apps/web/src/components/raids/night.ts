@@ -6,7 +6,7 @@
 
 import type { ApiGet } from "@khadbot/api-client";
 
-import { formatClock, formatPct } from "@/lib/format";
+import { formatClock, formatPct, plural, sum } from "@/lib/format";
 import { pullPagePath } from "@/lib/refs";
 
 export interface NightPull {
@@ -82,18 +82,14 @@ export function splitPulls(pulls: readonly NightPull[]): { kills: NightPull[]; w
   return { kills: pulls.filter((p) => p.kill), wipes: pulls.filter((p) => !p.kill) };
 }
 
-export function pluralize(count: number, one: string, many = `${one}s`): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
 export function bossPullCount(night: Night): number {
-  return night.groups.reduce((sum, g) => sum + g.pulls.length, 0);
+  return sum(night.groups.map((g) => g.pulls.length));
 }
 
 /** "1 night · 24 boss pulls" */
 export function summaryLine(nights: readonly Night[]): string {
-  const pulls = nights.reduce((sum, n) => sum + bossPullCount(n), 0);
-  return `${pluralize(nights.length, "night")} · ${pluralize(pulls, "boss pull")}`;
+  const pulls = sum(nights.map(bossPullCount));
+  return `${plural(nights.length, "night")} · ${plural(pulls, "boss pull")}`;
 }
 
 /** "Oct 6, 2026" in UTC; null for a night with no start time. */
@@ -106,14 +102,14 @@ export function formatNightDate(iso: string | null): string | null {
 
 /** "Oct 6, 2026 · 15 boss pulls" (the date is left out when the night has none). */
 export function nightMeta(night: Night): string {
-  return [formatNightDate(night.startedAt), pluralize(bossPullCount(night), "boss pull")].filter(Boolean).join(" · ");
+  return [formatNightDate(night.startedAt), plural(bossPullCount(night), "boss pull")].filter(Boolean).join(" · ");
 }
 
 /** "Heroic · 7 pulls · best 5.6%" or "... best kill". */
 export function groupSub(group: NightGroup): string {
   const best = group.pulls.find((p) => p.fight === group.bestFight);
   const bestText = best ? (best.kill ? "best kill" : best.bossPct === null ? null : `best ${formatPct(best.bossPct)}`) : null;
-  return [group.difficulty, pluralize(group.pulls.length, "pull"), bestText].filter(Boolean).join(" · ");
+  return [group.difficulty, plural(group.pulls.length, "pull"), bestText].filter(Boolean).join(" · ");
 }
 
 /** What a chip shows, in reading order: "P1 0:37 96.6%" or "P3 9:39 Kill". */
