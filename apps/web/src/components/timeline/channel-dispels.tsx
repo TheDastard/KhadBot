@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { CHANNEL_BY_ID } from "./channels";
 import { CAST_PAD, H_CAST_ROW } from "./channel-layout";
 import { moreText } from "./channel-casts";
-import { CAST_ICON, RING, initials, pct, spanPct, useMarkerButton, type MarkerProps } from "./marker-button";
+import { CAST_ICON, MarkerIcon, pct, spanPct, useMarkerButton, type MarkerProps } from "./marker-button";
 import type { MarkerActions } from "./marker-store";
 import type { DispelMark, TimelineModel } from "./markers";
 import { MARKER_MOTION, atY } from "./motion";
@@ -84,21 +84,13 @@ const DispelButton = memo(function DispelButton({
           style={{ right: CAST_ICON }}
         />
       )}
-      <span
-        data-initials={drawn ? undefined : initials(m.spell)}
-        className={cn(
-          "absolute right-0 flex size-5 items-center justify-center overflow-hidden rounded-sm border border-info bg-s3",
-          "font-mono text-[9px] font-semibold text-mut group-hover:border-ink",
-          !drawn && "before:content-[attr(data-initials)]",
-          "group-focus-visible:outline-2 group-focus-visible:outline-offset-[3px] group-focus-visible:outline-info",
-          selected && RING,
-        )}
-      >
-        {drawn ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={icon} alt="" width={18} height={18} onError={onError} className="block size-[18px]" />
-        ) : null}
-      </span>
+      <MarkerIcon
+        src={drawn ? icon : undefined}
+        spell={m.spell}
+        selected={selected}
+        onError={onError}
+        className="absolute right-0 border-info"
+      />
     </button>
   );
 });

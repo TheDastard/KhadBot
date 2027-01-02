@@ -2,9 +2,10 @@
 //
 // What every marker button shares, whichever channel draws it: the props (`MarkerProps`: the marker, its top within
 // its row, the percentage scale, the shared actions), the roving tabindex, name, selection and handlers
-// (`useMarkerButton`), the rings, and the cast button used by every cast row (raid defensives, healer cooldowns,
-// externals, raid buffs, utility, offensives per caster, personals): its spell's icon from `GET /v1/art/spells` (the initials without one, or
-// when it fails to load), a tail as long as the effect lasted, and a text after it when given.
+// (`useMarkerButton`), the rings, the spell icon box (`MarkerIcon`, the Dispels channel's too), and the cast button used
+// by every cast row (raid defensives, healer cooldowns, externals, raid buffs, utility, offensives per caster,
+// personals): its spell's icon from `GET /v1/art/spells` (the initials without one, or when it fails to load), a tail as
+// long as the effect lasted, and a text after it when given.
 
 "use client";
 
@@ -90,6 +91,37 @@ const CAST_TONE: Record<CastGroup, { tail: string; icon: string }> = {
 const UP_TONE = { tail: "bg-ok/30", icon: "border-ok" };
 
 /**
+ * A marker's spell icon in its box, or the spell's initials without `src`. The button around it is the `group` the box
+ * takes hover and focus from; `className` places the box and colours its border.
+ */
+export function MarkerIcon({ src, spell, selected, onError, className }: {
+  src: string | undefined;
+  spell: string;
+  selected: boolean;
+  onError: () => void;
+  className: string;
+}) {
+  return (
+    <span
+      data-initials={src ? undefined : initials(spell)}
+      className={cn(
+        "flex size-5 items-center justify-center overflow-hidden rounded-sm border bg-s3",
+        "font-mono text-[9px] font-semibold text-mut group-hover:border-ink",
+        className,
+        !src && "before:content-[attr(data-initials)]",
+        "group-focus-visible:outline-2 group-focus-visible:outline-offset-[3px] group-focus-visible:outline-info",
+        selected && RING,
+      )}
+    >
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" width={18} height={18} onError={onError} className="block size-[18px]" />
+      ) : null}
+    </span>
+  );
+}
+
+/**
  * A cast: its spell's icon at the cast time, a tail to the end of its effect (none when the end is unknown) and,
  * when given, a text after the tail (the caster, or the spell in a player's own row), or before the icon where a
  * lane's note only has room there.
@@ -118,22 +150,13 @@ export const CastButton = memo(function CastButton({
       style={{ ...atY(top), left: pct(scale, m.tMs), width: m.hasEnd ? `max(${CAST_ICON}px, ${tailPct}%)` : CAST_ICON }}
     >
       {m.hasEnd && <span aria-hidden data-tail="" className={cn("absolute inset-x-0 inset-y-[3px] rounded-sm", tone.tail)} />}
-      <span
-        data-initials={drawn ? undefined : initials(m.spell)}
-        className={cn(
-          "relative flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-sm border bg-s3",
-          "font-mono text-[9px] font-semibold text-mut group-hover:border-ink",
-          tone.icon,
-          !drawn && "before:content-[attr(data-initials)]",
-          "group-focus-visible:outline-2 group-focus-visible:outline-offset-[3px] group-focus-visible:outline-info",
-          selected && RING,
-        )}
-      >
-        {drawn ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={icon} alt="" width={18} height={18} onError={onError} className="block size-[18px]" />
-        ) : null}
-      </span>
+      <MarkerIcon
+        src={drawn ? icon : undefined}
+        spell={m.spell}
+        selected={selected}
+        onError={onError}
+        className={cn("relative shrink-0", tone.icon)}
+      />
       {text ? (
         <span
           aria-hidden
