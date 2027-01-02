@@ -10,7 +10,7 @@
 
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { storedSetting } from "@/lib/stored-setting";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Channels
@@ -349,71 +349,16 @@ export function parseSettings(raw: string | null): ChannelSettings {
 // The browser store and the hook
 // ---------------------------------------------------------------------------------------------------------------------
 
-const listeners = new Set<() => void>();
-// Where the settings live when localStorage refuses (a private window): this page keeps them until it closes.
-let memoryRaw: string | null = null;
-let storageRefused = false;
-// The last raw string read and its parsed settings, so an unchanged store returns the same object.
-let cachedRaw: string | null | undefined;
-let cachedSettings: ChannelSettings = DEFAULT_SETTINGS;
-
-function readRaw(): string | null {
-  if (!storageRefused) {
-    try {
-      return window.localStorage.getItem(CHANNELS_STORAGE_KEY);
-    } catch {
-      storageRefused = true;
-    }
-  }
-  return memoryRaw;
-}
+const store = storedSetting(CHANNELS_STORAGE_KEY, parseSettings, serializeSettings);
 
 /** The saved settings now, outside React. */
-export function readSettings(): ChannelSettings {
-  const raw = readRaw();
-  if (raw !== cachedRaw) {
-    cachedRaw = raw;
-    cachedSettings = parseSettings(raw);
-  }
-  return cachedSettings;
-}
+export const readSettings = store.read;
 
 /** Save the settings in this browser. */
-export function writeSettings(settings: ChannelSettings): void {
-  const raw = serializeSettings(settings);
-  memoryRaw = raw;
-  if (!storageRefused) {
-    try {
-      window.localStorage.setItem(CHANNELS_STORAGE_KEY, raw);
-    } catch {
-      storageRefused = true;
-    }
-  }
-  listeners.forEach((listener) => listener());
-}
-
-function onStorage(event: StorageEvent) {
-  if (event.key === CHANNELS_STORAGE_KEY || event.key === null) listeners.forEach((listener) => listener());
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  if (listeners.size === 1) window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
-  };
-}
-
-const serverSettings = () => DEFAULT_SETTINGS;
+export const writeSettings = store.write;
 
 /** Forget the in-memory fallback and cache (tests only). */
-export function resetChannelStoreForTests() {
-  memoryRaw = null;
-  storageRefused = false;
-  cachedRaw = undefined;
-  cachedSettings = DEFAULT_SETTINGS;
-}
+export const resetChannelStoreForTests = store.reset;
 
 export type ChannelActions = {
   pickPreset: (id: PresetId) => void;
@@ -431,5 +376,5 @@ export type ChannelActions = {
  * hydration it gives the default, touching no browser API.
  */
 export function useSavedSettings(): ChannelSettings {
-  return useSyncExternalStore(subscribe, readSettings, serverSettings);
+  return store.useValue();
 }

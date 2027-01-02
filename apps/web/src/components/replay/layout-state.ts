@@ -16,6 +16,8 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
+import { storedSetting } from "@/lib/stored-setting";
+
 export const LAYOUT_STORAGE_KEY = "khadbot.pull-layout.v1";
 
 export type ReplayLayoutId = "stacked" | "beside";
@@ -86,67 +88,10 @@ export function windowLabel(ms: number): string {
 // The browser store
 // ---------------------------------------------------------------------------
 
-const listeners = new Set<() => void>();
-let memoryRaw: string | null = null;
-let storageRefused = false;
-let cachedRaw: string | null | undefined;
-let cachedPref: LayoutPreference = DEFAULT_PREFERENCE;
-
-function readRaw(): string | null {
-  if (!storageRefused) {
-    try {
-      return window.localStorage.getItem(LAYOUT_STORAGE_KEY);
-    } catch {
-      storageRefused = true;
-    }
-  }
-  return memoryRaw;
-}
-
-function readPreference(): LayoutPreference {
-  const raw = readRaw();
-  if (raw !== cachedRaw) {
-    cachedRaw = raw;
-    cachedPref = parsePreference(raw);
-  }
-  return cachedPref;
-}
-
-function writePreference(pref: LayoutPreference) {
-  const raw = serializePreference(pref);
-  memoryRaw = raw;
-  if (!storageRefused) {
-    try {
-      window.localStorage.setItem(LAYOUT_STORAGE_KEY, raw);
-    } catch {
-      storageRefused = true;
-    }
-  }
-  listeners.forEach((listener) => listener());
-}
-
-function onStorage(event: StorageEvent) {
-  if (event.key === LAYOUT_STORAGE_KEY || event.key === null) listeners.forEach((listener) => listener());
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  if (listeners.size === 1) window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
-  };
-}
-
-const serverPreference = () => DEFAULT_PREFERENCE;
+const store = storedSetting(LAYOUT_STORAGE_KEY, parsePreference, serializePreference);
 
 /** Forget the in-memory fallback and cache (tests only). */
-export function resetLayoutStoreForTests() {
-  memoryRaw = null;
-  storageRefused = false;
-  cachedRaw = undefined;
-  cachedPref = DEFAULT_PREFERENCE;
-}
+export const resetLayoutStoreForTests = store.reset;
 
 /** The reader's layout preference and its setters; the defaults on the server and during hydration. */
 export function useLayoutPreference(): {
@@ -154,9 +99,9 @@ export function useLayoutPreference(): {
   setLayout: (layout: ReplayLayoutId) => void;
   setWindow: (windowMs: FollowWindowMs) => void;
 } {
-  const preference = useSyncExternalStore(subscribe, readPreference, serverPreference);
-  const setLayout = useCallback((layout: ReplayLayoutId) => writePreference({ ...readPreference(), layout }), []);
-  const setWindow = useCallback((windowMs: FollowWindowMs) => writePreference({ ...readPreference(), windowMs }), []);
+  const preference = store.useValue();
+  const setLayout = useCallback((layout: ReplayLayoutId) => store.write({ ...store.read(), layout }), []);
+  const setWindow = useCallback((windowMs: FollowWindowMs) => store.write({ ...store.read(), windowMs }), []);
   return { preference, setLayout, setWindow };
 }
 

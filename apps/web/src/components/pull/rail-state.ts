@@ -9,50 +9,17 @@
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
+import { storedSetting } from "@/lib/stored-setting";
+
 export const RAIL_STORAGE_KEY = "khadbot-pull-rail";
 /** The key that toggles the rail. */
 export const RAIL_SHORTCUT = "[";
 
-const listeners = new Set<() => void>();
-// Where the choice lives when localStorage refuses (a private window): this page keeps it until it closes.
-let memoryCollapsed = false;
-let storageRefused = false;
-
-function readCollapsed(): boolean {
-  if (!storageRefused) {
-    try {
-      return window.localStorage.getItem(RAIL_STORAGE_KEY) === "collapsed";
-    } catch {
-      storageRefused = true;
-    }
-  }
-  return memoryCollapsed;
-}
-
-function writeCollapsed(collapsed: boolean) {
-  memoryCollapsed = collapsed;
-  if (!storageRefused) {
-    try {
-      window.localStorage.setItem(RAIL_STORAGE_KEY, collapsed ? "collapsed" : "open");
-    } catch {
-      storageRefused = true;
-    }
-  }
-  listeners.forEach((listener) => listener());
-}
-
-function onStorage(event: StorageEvent) {
-  if (event.key === RAIL_STORAGE_KEY || event.key === null) listeners.forEach((listener) => listener());
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  if (listeners.size === 1) window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
-  };
-}
+const store = storedSetting(
+  RAIL_STORAGE_KEY,
+  (raw) => raw === "collapsed",
+  (collapsed) => (collapsed ? "collapsed" : "open"),
+);
 
 /** Below this window width the rail is held folded: open, it would leave the page a column too narrow to read. */
 const NARROW = "(max-width: 767px)";
@@ -79,9 +46,9 @@ export function useRailCollapsed(): {
   setCollapsed: (collapsed: boolean) => void;
   toggle: () => void;
 } {
-  const collapsed = useSyncExternalStore(subscribe, readCollapsed, () => false);
-  const setCollapsed = useCallback((next: boolean) => writeCollapsed(next), []);
-  const toggle = useCallback(() => writeCollapsed(!readCollapsed()), []);
+  const collapsed = store.useValue();
+  const setCollapsed = useCallback((next: boolean) => store.write(next), []);
+  const toggle = useCallback(() => store.write(!store.read()), []);
   return { collapsed, setCollapsed, toggle };
 }
 

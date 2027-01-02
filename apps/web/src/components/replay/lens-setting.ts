@@ -6,7 +6,9 @@
 
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback } from "react";
+
+import { storedSetting } from "@/lib/stored-setting";
 
 import { DEFAULT_LENS, isLensId, type LensId } from "./lenses";
 
@@ -17,55 +19,14 @@ export function parseLens(raw: string | null): LensId {
   return isLensId(raw) ? raw : DEFAULT_LENS;
 }
 
-const listeners = new Set<() => void>();
-let memory: string | null = null;
-let refused = false;
-
-function readRaw(): string | null {
-  if (!refused) {
-    try {
-      return window.localStorage.getItem(LENS_STORAGE_KEY);
-    } catch {
-      refused = true;
-    }
-  }
-  return memory;
-}
-
-function onStorage(event: StorageEvent) {
-  if (event.key === LENS_STORAGE_KEY || event.key === null) listeners.forEach((l) => l());
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  if (listeners.size === 1) window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
-  };
-}
-
-function writeLens(lens: LensId) {
-  memory = lens;
-  if (!refused) {
-    try {
-      window.localStorage.setItem(LENS_STORAGE_KEY, lens);
-    } catch {
-      refused = true;
-    }
-  }
-  listeners.forEach((l) => l());
-}
+const store = storedSetting<LensId>(LENS_STORAGE_KEY, parseLens, (lens) => lens);
 
 /** Forget the in-memory fallback (tests only). */
-export function resetLensStoreForTests() {
-  memory = null;
-  refused = false;
-}
+export const resetLensStoreForTests = store.reset;
 
 /** The reader's lens and a setter, saved in this browser; Everyone on the server and during hydration. */
 export function useReplayLens(): { lens: LensId; setLens: (lens: LensId) => void } {
-  const lens = useSyncExternalStore(subscribe, () => parseLens(readRaw()), () => DEFAULT_LENS);
-  const setLens = useCallback((next: LensId) => writeLens(next), []);
+  const lens = store.useValue();
+  const setLens = useCallback((next: LensId) => store.write(next), []);
   return { lens, setLens };
 }

@@ -7,7 +7,9 @@
 
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback } from "react";
+
+import { storedSetting } from "@/lib/stored-setting";
 
 import { isBuilt } from "./layers/index";
 
@@ -151,66 +153,14 @@ export function serializeLayers(layers: Layers): string {
 // The browser store
 // ---------------------------------------------------------------------------
 
-const listeners = new Set<() => void>();
-let memoryRaw: string | null = null;
-let storageRefused = false;
-let cachedRaw: string | null | undefined;
-let cachedLayers: Layers = DEFAULT_LAYERS;
-
-function readRaw(): string | null {
-  if (!storageRefused) {
-    try {
-      return window.localStorage.getItem(REPLAY_STORAGE_KEY);
-    } catch {
-      storageRefused = true;
-    }
-  }
-  return memoryRaw;
-}
-
-function readLayers(): Layers {
-  const raw = readRaw();
-  if (raw !== cachedRaw) {
-    cachedRaw = raw;
-    cachedLayers = parseLayers(raw);
-  }
-  return cachedLayers;
-}
-
-function writeLayers(layers: Layers) {
-  const raw = serializeLayers(layers);
-  memoryRaw = raw;
-  if (!storageRefused) {
-    try {
-      window.localStorage.setItem(REPLAY_STORAGE_KEY, raw);
-    } catch {
-      storageRefused = true;
-    }
-  }
-  listeners.forEach((listener) => listener());
-}
-
-function onStorage(event: StorageEvent) {
-  if (event.key === REPLAY_STORAGE_KEY || event.key === null) listeners.forEach((listener) => listener());
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  if (listeners.size === 1) window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
-  };
-}
-
-const serverLayers = () => DEFAULT_LAYERS;
+const store = storedSetting(REPLAY_STORAGE_KEY, parseLayers, serializeLayers);
 
 /** The reader's layers and a toggle, saved in this browser; the defaults on the server and during hydration. */
 export function useReplayLayers(): { layers: Layers; toggle: (id: LayerId) => void } {
-  const layers = useSyncExternalStore(subscribe, readLayers, serverLayers);
+  const layers = store.useValue();
   const toggle = useCallback((id: LayerId) => {
-    const current = readLayers();
-    writeLayers({ ...current, [id]: !current[id] });
+    const current = store.read();
+    store.write({ ...current, [id]: !current[id] });
   }, []);
   return { layers, toggle };
 }
