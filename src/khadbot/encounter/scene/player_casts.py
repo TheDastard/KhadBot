@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from khadbot.encounter.analysis.units import first_instance
 from khadbot.encounter.annotate import type_is
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneSource, Unit, UnplacedUnit
 
 PLAYER_CASTS_VERSION = 1  # part of the route's ETag: raise it when the same rows give another answer
@@ -130,16 +130,14 @@ def _casts(src: SceneSource, player: int) -> list[PlayerCast]:
             seen = instants.get((row.ability, row.t))
             if seen is not None:
                 if out[seen].target is None and target is not None:
-                    out[seen] = out[seen].model_copy(
-                        update={"event_ref": make_ref(src.pull.pull_key, "event", row.seq), "target": target}
-                    )
+                    out[seen] = out[seen].model_copy(update={"event_ref": src.event_ref(row.seq), "target": target})
                 continue
             instants[(row.ability, row.t)] = len(out)
         else:
             continue
         out.append(
             PlayerCast(
-                event_ref=make_ref(src.pull.pull_key, "event", row.seq),
+                event_ref=src.event_ref(row.seq),
                 t_ms=row.t,
                 ability_id=row.ability,
                 end_ms=end_ms,

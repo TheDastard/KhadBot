@@ -14,7 +14,7 @@ import polars as pl
 from pydantic import BaseModel, Field
 
 from khadbot.encounter.annotate import type_is
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Unit
 
 UTILITY_VERSION = 1  # part of the scene's ETag: raise it when the same rows give another answer
@@ -70,13 +70,8 @@ def build_utility(src: SceneSource) -> tuple[list[SceneUtility], list[SceneGap]]
             if not src.is_player(target) or target == by:
                 continue
             ally = Unit(actor_id=target, instance=None)
-        out.append(
-            SceneUtility(
-                event_ref=make_ref(src.pull.pull_key, "event", seq), t_ms=t, ability_id=ability, by=by, target=ally
-            )
-        )
-    cut = "Casts" in src.truncated
-    return out, [SceneGap(section="utility", reason="truncated", partial=bool(out))] if cut else []
+        out.append(SceneUtility(event_ref=src.event_ref(seq), t_ms=t, ability_id=ability, by=by, target=ally))
+    return out, src.cut_short("utility", ("Casts",), out)
 
 
 __all__ = ["UTILITY_VERSION", "SceneUtility", "build_utility"]

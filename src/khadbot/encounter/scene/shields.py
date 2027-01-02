@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from khadbot.encounter.analysis.units import first_instance
 from khadbot.encounter.annotate import type_is
 from khadbot.encounter.annotate.burns import aura_spans
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Unit
 
 SHIELDS_VERSION = 2  # part of the scene's ETag: raise it when the same rows give another answer
@@ -80,7 +80,7 @@ def build_shields(src: SceneSource) -> tuple[list[SceneShield], list[SceneGap]]:
         died = deaths.get((target, instance), ())
         out.append(
             SceneShield(
-                event_ref=make_ref(src.pull.pull_key, "event", span.seqs[0]),
+                event_ref=src.event_ref(span.seqs[0]),
                 unit=src.unit(target, instance),
                 ability_id=ability,
                 mechanic_id=buffs[ability].mechanic_id,

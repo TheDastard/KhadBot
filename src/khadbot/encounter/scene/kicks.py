@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 from khadbot.encounter.analysis.units import first_instance
 from khadbot.encounter.annotate import type_is
 from khadbot.encounter.annotate.failures import INTERRUPT_TOLERANCE_MS
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.casts import SceneCast
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Unit
 
@@ -112,9 +112,7 @@ def _interrupts(src: SceneSource) -> list[_Interrupt]:
 
 
 def _kicker(src: SceneSource, i: _Interrupt) -> Kicker:
-    return Kicker(
-        event_ref=make_ref(src.pull.pull_key, "event", i.seq), t_ms=i.t, player_id=i.player, ability_id=i.spell
-    )
+    return Kicker(event_ref=src.event_ref(i.seq), t_ms=i.t, player_id=i.player, ability_id=i.spell)
 
 
 def _barred(src: SceneSource, casts: list[SceneCast], interrupts: list[_Interrupt]) -> list[SceneKick]:
@@ -252,7 +250,7 @@ def _got_through(src: SceneSource, casts: list[SceneCast], interrupts: list[_Int
             until = mine[n + 1][1] if n + 1 < len(mine) else src.pull.duration_ms
             if any(t - INTERRUPT_TOLERANCE_MS <= k <= until for k in stops.get((actor, number, ability), ())):
                 continue
-            ref = make_ref(src.pull.pull_key, "event", seq)
+            ref = src.event_ref(seq)
             out.append(_barless(ref, t, src.unit(actor, instance), ability, "went_off", True, []))
     return out
 

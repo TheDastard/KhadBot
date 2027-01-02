@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from khadbot.encounter.analysis.units import first_instance
 from khadbot.encounter.annotate import type_is
 from khadbot.encounter.config_files import ReplayControlEffect
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.casts import UnitKey
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Unit
 
@@ -115,7 +115,7 @@ def _on_players(src: SceneSource) -> tuple[list[SceneControl], list[SceneGap]]:
     spans += [(seq, start, src.pull.duration_ms, p, aura, by) for (p, aura), (seq, start, by) in open_.items()]
     out = [
         SceneControl(
-            event_ref=make_ref(src.pull.pull_key, "event", seq),
+            event_ref=src.event_ref(seq),
             t_ms=start,
             ability_id=aura,
             player_id=player,
@@ -128,8 +128,7 @@ def _on_players(src: SceneSource) -> tuple[list[SceneControl], list[SceneGap]]:
         for seq, start, end, player, aura, by in sorted(spans)
         if end > start
     ]
-    cut = "Debuffs" in src.truncated
-    return out, [SceneGap(section="control", reason="truncated", partial=bool(out))] if cut else []
+    return out, src.cut_short("control", ("Debuffs",), out)
 
 
 # ---------------------------------------------------------------------------

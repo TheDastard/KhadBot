@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from khadbot.encounter.analysis.aggro import bands_of
 from khadbot.encounter.annotate import aggro_events
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Unit
 
 HOLDS_VERSION = 2  # part of the scene's ETag: raise it when the same rows give another answer
@@ -71,7 +71,7 @@ def build_holds(src: SceneSource) -> tuple[list[SceneHold], list[SceneGap]]:
                 and band.start_ms - before.end_ms <= SWAP_GAP_MS
             )
             last[boss] = SceneHold(
-                event_ref=make_ref(src.pull.pull_key, "event", seq),
+                event_ref=src.event_ref(seq),
                 boss=boss,
                 player_id=band.player_id,
                 start_ms=band.start_ms,

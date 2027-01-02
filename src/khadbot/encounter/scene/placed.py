@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field
 from khadbot.encounter.analysis.positions import UNITS_PER_YARD, to_world
 from khadbot.encounter.annotate import type_is
 from khadbot.encounter.config_files import PlacedSpellEntry
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Spot
 from khadbot.encounter.scene.reach import Reach, reach_of
 from khadbot.encounter.scene.ring_fit import MIN_INSIDE, SAMPLE_SCHEMA, RingAsk, RingFit, fit_rings
@@ -512,7 +512,7 @@ def _placed_spell(
         spots, place = [], "wide"
     sizes = list(cast.reach.radii_yd) if cast.reach.radii_complete else []
     return PlacedSpell(
-        event_ref=make_ref(src.pull.pull_key, "event", cast.seq),
+        event_ref=src.event_ref(cast.seq),
         t_ms=cast.t,
         ability_id=entry.spell_id,
         by=cast.by,
@@ -559,8 +559,7 @@ def build_placed(src: SceneSource) -> tuple[list[PlacedSpell], list[SceneGap]]:
         of_cast = {k: ring for (n, k), ring in rings.items() if n == i}
         where = {k: spot for (n, k), spot in stood.items() if n == i}
         out.append(_placed_spell(src, cast, of_cast, where, sorted(reached[i]) if told else None))
-    cut = bool(src.truncated & {"Casts", "Buffs"})
-    return out, [SceneGap(section="placed", reason="truncated", partial=bool(out))] if cut else []
+    return out, src.cut_short("placed", ("Casts", "Buffs"), out)
 
 
 __all__ = ["PLACED_VERSION", "Cover", "Found", "PlaceKnown", "PlacedSpell", "PlacedSpot", "build_placed"]

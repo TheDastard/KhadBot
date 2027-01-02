@@ -31,7 +31,7 @@ from khadbot.encounter.analysis.positions import UNITS_PER_YARD, FacingIndex, to
 from khadbot.encounter.analysis.units import first_instance
 from khadbot.encounter.annotate import type_is
 from khadbot.encounter.config_files import ReplayAim, ReplayAimMark
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.casts import CastRow, SceneCast, UnitKey, enemy_casts, finish_target
 from khadbot.encounter.scene.grips import FRESH_MS
 from khadbot.encounter.scene.holds import aggro_rows
@@ -352,7 +352,7 @@ def build_aims(src: SceneSource, casts: Sequence[SceneCast]) -> tuple[list[Scene
         since = at.since_ms if at is not None else None
         out.append(
             SceneAim(
-                event_ref=make_ref(src.pull.pull_key, "event", f.row.seq),
+                event_ref=src.event_ref(f.row.seq),
                 cast_ref=f.cast.event_ref if f.cast is not None else None,
                 caster=src.unit(f.caster[0], f.row.instance),
                 ability_id=f.row.ability,

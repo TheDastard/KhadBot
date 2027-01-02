@@ -17,7 +17,7 @@ import polars as pl
 from pydantic import BaseModel, Field
 
 from khadbot.encounter.analysis.debuffs import DebuffSpan, debuff_spans
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource
 
 STACK_BURSTS_VERSION = 1  # part of the scene's ETag: raise it when the same rows give another answer
@@ -86,7 +86,7 @@ def build_stack_bursts(src: SceneSource) -> tuple[list[SceneStackBurst], list[Sc
                 continue
             seq, t, damage = min(close, key=lambda h: abs(h[1] - at))
             row = SceneStackBurst(
-                event_ref=make_ref(src.pull.pull_key, "event", seq),
+                event_ref=src.event_ref(seq),
                 t_ms=t,
                 player_id=span.player_id,
                 ability_id=burst,

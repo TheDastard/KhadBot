@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 
 from khadbot.encounter.analysis.units import first_instance
 from khadbot.encounter.annotate import is_hit, type_is
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Unit
 
 CASTS_VERSION = 2  # part of the scene's ETag: raise it when the same rows give another answer
@@ -307,7 +307,7 @@ def build_casts(src: SceneSource) -> tuple[list[SceneCast], list[SceneGap]]:
             length = None  # it ran longer than the usual length, so that isn't this cast's
         out.append(
             SceneCast(
-                event_ref=make_ref(src.pull.pull_key, "event", s.row.seq),
+                event_ref=src.event_ref(s.row.seq),
                 caster=src.unit(s.caster[0], s.row.instance),
                 ability_id=s.row.ability,
                 mechanic_id=src.mechanic_of.get(s.row.ability),
@@ -323,8 +323,7 @@ def build_casts(src: SceneSource) -> tuple[list[SceneCast], list[SceneGap]]:
                 else None,
             )
         )
-    cut = bool(src.truncated & {"Casts-Enemies", "Interrupts"})
-    return out, [SceneGap(section="casts", reason="truncated", partial=bool(out))] if cut else []
+    return out, src.cut_short("casts", ("Casts-Enemies", "Interrupts"), out)
 
 
 __all__ = [

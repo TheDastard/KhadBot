@@ -27,7 +27,7 @@ from khadbot.encounter.config_files import (
     load_replay_utility,
     load_spell_reach,
 )
-from khadbot.encounter.models import Actor, PhaseSpan, PlayerBuild, Pull
+from khadbot.encounter.models import Actor, PhaseSpan, PlayerBuild, Pull, Ref, make_ref
 
 # ---------------------------------------------------------------------------
 # Response models
@@ -60,29 +60,33 @@ class UnplacedUnit(Unit):
     game_id: int | None = Field(description="The NPC's game ID, the key of `GET /v1/art/npcs`")
 
 
+# The sections that can report a gap, by field name.
+SectionName = Literal[
+    "casts",
+    "aims",
+    "grips",
+    "dispels",
+    "utility",
+    "control",
+    "enemy_control",
+    "soaks",
+    "merges",
+    "vulnerable",
+    "kicks",
+    "drops",
+    "holds",
+    "shields",
+    "lethal",
+    "stack_bursts",
+    "bursts",
+    "placed",
+]
+
+
 class SceneGap(BaseModel):
     """A section whose rows the stored pull lacks. An empty section without a gap means there were none."""
 
-    section: Literal[
-        "casts",
-        "aims",
-        "grips",
-        "dispels",
-        "utility",
-        "control",
-        "enemy_control",
-        "soaks",
-        "merges",
-        "vulnerable",
-        "kicks",
-        "drops",
-        "holds",
-        "shields",
-        "lethal",
-        "stack_bursts",
-        "bursts",
-        "placed",
-    ] = Field(description="The section's field name")
+    section: SectionName = Field(description="The section's field name")
     reason: Literal["truncated", "not_recorded"] = Field(
         description="`truncated`: loading stopped before the end of the log's rows, so later ones are missing. "
         "`not_recorded`: the pull was loaded without the rows the section is built from"
@@ -208,11 +212,15 @@ class SceneSource:
         limit = self.kick_rules[ability_id]
         return limit is None or next((p.phase_id for p in reversed(self.phases) if p.start_ms <= t_ms), None) in limit
 
-    def cut_short(self, section: str, specs: Collection[str], rows: Sized) -> list[SceneGap]:
+    def event_ref(self, seq: int) -> Ref:
+        """Evidence ref of the pull's event row ``seq``."""
+        return make_ref(self.pull.pull_key, "event", seq)
+
+    def cut_short(self, section: SectionName, specs: Collection[str], rows: Sized) -> list[SceneGap]:
         """The section's gap when one of the fetch ``specs`` it reads was cut short; none otherwise."""
         if not self.truncated & set(specs):
             return []
-        return [SceneGap(section=section, reason="truncated", partial=bool(len(rows)))]  # type: ignore[arg-type]
+        return [SceneGap(section=section, reason="truncated", partial=bool(len(rows)))]
 
     def is_npc(self, actor_id: int | None) -> bool:
         actor = self.actors.get(actor_id) if actor_id is not None else None

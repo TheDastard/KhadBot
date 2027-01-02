@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from khadbot.encounter.analysis.positions import Sample
 from khadbot.encounter.annotate import annotate, is_hit, type_is
 from khadbot.encounter.config_files import EncounterFile, Mechanic
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Spot
 from khadbot.encounter.scene.places import samples_at, spot
 
@@ -241,7 +241,7 @@ def _misses(src: SceneSource, rows: Iterable[_Row]) -> list[SoakMiss]:
         if row.missed:
             hits[row.player].append(row)
     most = max(hits.values(), key=len, default=[])
-    return [SoakMiss(event_ref=make_ref(src.pull.pull_key, "event", r.seq), t_ms=r.t) for r in most]
+    return [SoakMiss(event_ref=src.event_ref(r.seq), t_ms=r.t) for r in most]
 
 
 def _landing(
@@ -254,7 +254,7 @@ def _landing(
         t_ms=rows[0].t,
         players=[
             SoakPlayer(
-                event_ref=make_ref(src.pull.pull_key, "event", mine[0].seq),
+                event_ref=src.event_ref(mine[0].seq),
                 player_id=player,
                 at=spot(places.get((player, mine[0].t))),
                 killed=any(r.killed for r in mine),
@@ -284,7 +284,7 @@ def build_soaks(src: SceneSource) -> tuple[list[SceneSoak], list[SceneGap]]:
                 else [slice(i, i + 1) for i in range(len(taken))]
             )
             row = SceneSoak(
-                event_ref=make_ref(src.pull.pull_key, "event", occ.start[1]),
+                event_ref=src.event_ref(occ.start[1]),
                 mechanic_id=soak.mech.id,
                 name=soak.mech.name,
                 shared=soak.shared,
@@ -298,7 +298,7 @@ def build_soaks(src: SceneSource) -> tuple[list[SceneSoak], list[SceneGap]]:
             found.append((occ.start[1], row))
     out = [row for _, row in sorted(found, key=lambda f: f[0])]
     read = {"DamageTaken", "Casts-Enemies"} | ({"Debuffs"} if any(s.by_debuff for s in soaks) else set())
-    return out, [SceneGap(section="soaks", reason="truncated", partial=bool(out))] if src.truncated & read else []
+    return out, src.cut_short("soaks", read, out)
 
 
 __all__ = ["SOAKS_VERSION", "SceneSoak", "SoakLanding", "SoakMiss", "SoakPlayer", "build_soaks"]

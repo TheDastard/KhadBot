@@ -19,7 +19,7 @@ from khadbot.encounter.analysis.debuff_ends import (
     dispelled_spans,
 )
 from khadbot.encounter.analysis.debuffs import debuff_spans
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource
 
 DISPELS_VERSION = 2  # part of the scene's ETag: raise it when the same rows give another answer
@@ -73,9 +73,6 @@ def _casts(rows: list[DispelRow]) -> list[list[DispelRow]]:
 def build_dispels(src: SceneSource) -> tuple[list[SceneDispel], list[SceneGap]]:
     """The pull's dispels in log order, and the gap when their rows were cut short."""
 
-    def ref(row: DispelRow) -> Ref:
-        return make_ref(src.pull.pull_key, "event", row.seq)
-
     rows = [r for r in dispel_rows(src.events) if src.is_player(r.target)]
     applied = _applied(src, rows)
 
@@ -85,13 +82,13 @@ def build_dispels(src: SceneSource) -> tuple[list[SceneDispel], list[SceneGap]]:
 
     out = [
         SceneDispel(
-            event_ref=ref(cast[0]),
+            event_ref=src.event_ref(cast[0].seq),
             t_ms=cast[0].t_ms,
             ability_id=cast[0].spell,
             by=src.player_behind(cast[0].source),
             removed=[
                 DispelRemoved(
-                    event_ref=ref(r),
+                    event_ref=src.event_ref(r.seq),
                     player_id=r.target,
                     aura_id=r.aura,
                     mechanic_id=src.mechanic_of.get(r.aura),
@@ -102,8 +99,7 @@ def build_dispels(src: SceneSource) -> tuple[list[SceneDispel], list[SceneGap]]:
         )
         for cast in _casts(rows)
     ]
-    cut = "Dispels" in src.truncated
-    return out, [SceneGap(section="dispels", reason="truncated", partial=bool(out))] if cut else []
+    return out, src.cut_short("dispels", ("Dispels",), out)
 
 
 __all__ = ["DISPELS_VERSION", "DispelRemoved", "SceneDispel", "build_dispels"]

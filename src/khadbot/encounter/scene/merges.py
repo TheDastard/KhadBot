@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from khadbot.encounter.analysis.positions import Sample, distance_yd
 from khadbot.encounter.annotate import is_hit, type_is
 from khadbot.encounter.config_files import Mechanic, ReplayMerge
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource
 from khadbot.encounter.scene.places import samples_at
 
@@ -425,9 +425,6 @@ def _sets(src: SceneSource, mech: Mechanic, aura: int, merge: ReplayMerge, limit
     if len(merge.starts) > 1:
         _settle(meetings, merge.starts)
 
-    def ref(seq: int) -> str:
-        return make_ref(src.pull.pull_key, "event", seq)
-
     out: list[SceneMergeSet] = []
     for wave in _waves(holds, mech.cluster_window_ms):
         mine = {id(h) for h in wave}
@@ -441,7 +438,7 @@ def _sets(src: SceneSource, mech: Mechanic, aura: int, merge: ReplayMerge, limit
                 limit_ms=limit_ms,
                 holds=[
                     MergeHold(
-                        event_ref=ref(h.seq),
+                        event_ref=src.event_ref(h.seq),
                         player_id=h.player,
                         start_ms=h.start,
                         end_ms=h.end,
@@ -454,7 +451,7 @@ def _sets(src: SceneSource, mech: Mechanic, aura: int, merge: ReplayMerge, limit
                 ],
                 merges=[
                     SceneMerge(
-                        event_ref=ref(m.rows[0][1]),
+                        event_ref=src.event_ref(m.rows[0][1]),
                         t_ms=m.t,
                         right=m.right,
                         total=m.total,
@@ -480,8 +477,7 @@ def build_merges(src: SceneSource) -> tuple[list[SceneMergeSet], list[SceneGap]]
     ]
     out = [s for mech, aura, merge, limit_ms in found for s in _sets(src, mech, aura, merge, limit_ms)]
     out.sort(key=lambda s: s.start_ms)
-    cut = bool(found) and bool(src.truncated & {"Debuffs", "DamageTaken", "Deaths"})
-    return out, [SceneGap(section="merges", reason="truncated", partial=bool(out))] if cut else []
+    return out, src.cut_short("merges", ("Debuffs", "DamageTaken", "Deaths"), out) if found else []
 
 
 __all__ = ["MERGES_VERSION", "MergeHold", "MergeTotal", "SceneMerge", "SceneMergeSet", "build_merges"]

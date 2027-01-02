@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 
 from khadbot.encounter.annotate import is_hit, type_is
 from khadbot.encounter.config_files import EncounterFile
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Spot
 from khadbot.encounter.scene.places import samples_at, spot
 from khadbot.encounter.scene.soaks import SceneSoak
@@ -129,7 +129,7 @@ def build_vulnerable(src: SceneSource, soaks: Sequence[SceneSoak]) -> tuple[list
         for d in worsened_by[ability]:
             had = _had(stacks[(player, d.aura)], t)
             if had >= d.fine:
-                found.append((make_ref(src.pull.pull_key, "event", seq), t, player, ability, d.aura, had, immune))
+                found.append((src.event_ref(seq), t, player, ability, d.aura, had, immune))
     places = samples_at(src, {(player, t) for _, t, player, *_ in found})
     listed = {p.event_ref: s.event_ref for s in soaks for landing in s.landings for p in landing.players}
     out = [
@@ -148,8 +148,7 @@ def build_vulnerable(src: SceneSource, soaks: Sequence[SceneSoak]) -> tuple[list
         )
         for ref, t, player, ability, aura, had, immune in found
     ]
-    cut = bool(src.truncated & {"DamageTaken", "Debuffs", "Deaths"})
-    return out, [SceneGap(section="vulnerable", reason="truncated", partial=bool(out))] if cut else []
+    return out, src.cut_short("vulnerable", ("DamageTaken", "Debuffs", "Deaths"), out)
 
 
 __all__ = ["VULNERABLE_VERSION", "SceneVulnerableHit", "build_vulnerable"]

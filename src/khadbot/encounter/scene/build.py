@@ -6,12 +6,13 @@ A pull's scene: every section, built from one ``SceneSource``.
 To add a section:
 
 1. Write ``scene/<section>.py`` with its response models, a ``<SECTION>_VERSION`` and ``build_<section>(src)``, which
-   returns the section's rows and its ``SceneGap`` list. Give every event the ``event_ref`` of the row it rests on, name NPCs with
-   ``src.unit`` and players by actor ID, and send results, never a list of a player's auras (WEB-57).
+   returns the section's rows and its ``SceneGap`` list. Give every event ``src.event_ref`` of the row it rests on, name NPCs
+   with ``src.unit`` and players by actor ID, and send results, never a list of a player's auras (WEB-57).
 2. Here: import them, add the version to ``_VERSIONS`` and a field to ``PullScene``, and fill the field in
    ``build_scene``.
-3. In ``scene/models.py``, add the section's name to ``SceneGap.section`` and any new reason to ``SceneGap.reason``. A
-   section whose rows the pull never fetched reports a gap, so that empty always means none.
+3. In ``scene/models.py``, add the section's name to ``SectionName`` and any new reason to ``SceneGap.reason``. Rows cut
+   short are reported with ``src.cut_short``, and rows the pull never fetched with a gap too, so that empty always means
+   none.
 4. If it reads anything ``SceneSource`` lacks (a registry, another file), add that to ``SceneSource`` and its hash to the
    ETag in ``api/scene.py``.
 5. Regenerate the contract and the client's types. When two branches both added a section, keep both sides here and

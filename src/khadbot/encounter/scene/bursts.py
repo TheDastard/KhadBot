@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field
 from khadbot.encounter.analysis.availability import Lives
 from khadbot.encounter.analysis.positions import to_world
 from khadbot.encounter.annotate import type_is
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Spot, Unit
 
 BURSTS_VERSION = 1  # part of the scene's ETag: raise it when the same rows give another answer
@@ -531,7 +531,7 @@ def build_bursts(src: SceneSource) -> tuple[list[SceneBurst], list[SceneGap]]:
     spots = _spots(src, [(units[0], v.t) for v, _, units in found if len(units) == 1])
     out = [
         SceneBurst(
-            event_ref=make_ref(src.pull.pull_key, "event", v.seq),
+            event_ref=src.event_ref(v.seq),
             t_ms=v.t,
             ability_id=v.ability,
             mechanic_id=src.mechanic_of.get(v.ability),

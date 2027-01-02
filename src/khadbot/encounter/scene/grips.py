@@ -25,7 +25,7 @@ from khadbot.encounter.analysis.positions import UNITS_PER_YARD, to_world
 from khadbot.encounter.analysis.units import first_instance
 from khadbot.encounter.annotate import type_is
 from khadbot.encounter.config_files import ReplayGrip
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Spot, Unit
 
 GRIPS_VERSION = 3  # part of the scene's ETag: raise it when the same rows give another answer
@@ -202,7 +202,7 @@ def _grip(src: SceneSource, grip: ReplayGrip, c: _Cast, by: int, tracks: dict[_K
     else:  # an ally spell on no other player, or a Death Grip on a boss (it only taunts) or on nothing
         return None
     return SceneGrip(
-        event_ref=make_ref(src.pull.pull_key, "event", c.seq),
+        event_ref=src.event_ref(c.seq),
         t_ms=c.t,
         ability_id=c.ability,
         by=by,
@@ -227,8 +227,7 @@ def build_grips(src: SceneSource) -> tuple[list[SceneGrip], list[SceneGap]]:
         row = _grip(src, grips[c.ability], c, by, tracks)
         if row is not None:
             out.append(row)
-    cut = "Casts" in src.truncated
-    return out, [SceneGap(section="grips", reason="truncated", partial=bool(out))] if cut else []
+    return out, src.cut_short("grips", ("Casts",), out)
 
 
 __all__ = ["GRIPS_VERSION", "SceneGrip", "build_grips"]

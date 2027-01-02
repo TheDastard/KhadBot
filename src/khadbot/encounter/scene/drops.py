@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from khadbot.encounter.analysis.debuff_ends import debuff_ends
 from khadbot.encounter.analysis.debuffs import DebuffSpan, debuff_spans
 from khadbot.encounter.annotate.failures import BLAME_POSITION_MAX_AGE_MS
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource, Spot
 from khadbot.encounter.scene.places import samples_at, spot
 
@@ -56,7 +56,7 @@ def build_drops(src: SceneSource) -> tuple[list[SceneDrop], list[SceneGap]]:
     places = samples_at(src, {(span.player_id, span.end_ms) for span, _, _ in found}, BLAME_POSITION_MAX_AGE_MS)
     out = [
         SceneDrop(
-            event_ref=make_ref(src.pull.pull_key, "event", seq),
+            event_ref=src.event_ref(seq),
             t_ms=span.end_ms,
             player_id=span.player_id,
             ability_id=span.ability_id,

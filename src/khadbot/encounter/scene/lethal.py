@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from khadbot.encounter.analysis.debuffs import Stack, debuff_spans
 from khadbot.encounter.config_files import ReplayLimitOutcome
-from khadbot.encounter.models import Ref, make_ref
+from khadbot.encounter.models import Ref
 from khadbot.encounter.scene.models import SceneGap, SceneSource
 
 LETHAL_VERSION = 2  # part of the scene's ETag: raise it when the same rows give another answer
@@ -61,7 +61,7 @@ def build_lethal(src: SceneSource) -> tuple[list[SceneLethal], list[SceneGap]]:
             if step.n >= shown_from(at.stacks):
                 out.append(
                     SceneLethal(
-                        event_ref=make_ref(src.pull.pull_key, "event", step.seq),
+                        event_ref=src.event_ref(step.seq),
                         player_id=span.player_id,
                         ability_id=span.ability_id,
                         mechanic_id=debuff.mechanic_id,
