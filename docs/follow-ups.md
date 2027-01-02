@@ -211,12 +211,9 @@ dashboard ([web portal plan](https://claude.ai/artifact/RWKPP7XyMXb6Gb2iFGhMqD))
 - **No hosting platform chosen** for the API, the worker and the web app. Every hosted item in "Logs and
   observability" and the web app's "Not deployed" wait on it;
   `docs/hosting/observability.md` ("Open questions") lists the decisions due with it.
-- **Game art uploads are manual.** Each environment's bucket is filled by running `scripts/data/upload_art.py`
-  by hand (`docs/game-art.md`). A deploy step could run it, since it skips unchanged files, but it would need
-  Pillow outside the `dev` group and would make a deploy reach wago.tools, so a wago outage must only warn.
-- **Client data isn't read from the install yet.** The art manifest, the art files, the spec roles and the journal
-  dump all read published copies. DATA-8 now allows extracting from the maintainer's install; move them to a local
-  extraction step (a CASC reader in `scripts/data/`) so an outage or a lag on a new build no longer blocks them.
+- **Game art uploads are manual.** Each environment's bucket is filled by running `scripts/data/upload_art.py` by
+  hand (`docs/game-art.md`). A deploy can't do it, since the images are read from the maintainer's installed game, so
+  it stays a step on that machine, per environment.
 - **No placeholder for a boss without an arena background.** Its replay draws a plain grid until its room is captured,
   as every boss of a new raid does at first. Add one fallback image for all of them: a neutral floor that can't be
   taken for a real room, sized to the pull's own samples since it has no bounds, and named as a placeholder in the

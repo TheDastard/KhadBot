@@ -102,11 +102,9 @@ provided by the API" (https://us.forums.blizzard.com/en/blizzard/t/journal-encou
 ### Getting them
 
 Each boss's portrait is a client file the [art manifest](#the-art-manifest) names by file ID,
-fetched with every other image KhadBot stores ([source](#source)): 128×64 BLP2, RGBA with a transparent background, the
-only size. A boss whose journal encounter has no portrait file in any build uses the fallback.
-
-Never extract client files with a third-party tool such as a CASC reader; see
-[Game client data and Blizzard's terms](#game-client-data-and-blizzards-terms).
+read from the installed game with every other image KhadBot stores ([source](#source)): 128×64 BLP2, RGBA with a
+transparent background, the only size. A boss whose journal encounter has no portrait file in the live or PTR build uses
+the fallback.
 
 The converted portraits are pixel-identical to the same files from the client's own export
 (`exportInterfaceFiles art`, client 12.1.5.70783), all ten bosses of a raid compared (RGBA, Pillow), and the
@@ -120,26 +118,23 @@ each field covers). `khadbot.api.boss_art.load_boss_art` loads it and fails at l
 turns those IDs into client file IDs, so no file is matched by name.
 
 `uv run python scripts/data/upload_art.py` uploads every file the manifest names, portraits, achievement icons and
-spell icons alike:
+spell icons alike. It needs the installed game and the reader's setup ([source](#source)):
 
-1. It fetches each file ([`GET /api/casc/<fdid>`](#source)), four at a time, retrying 429, 5xx and network
-   errors with backoff. Downloads are cached under `KHADBOT_DATA_DIR/wago/files/<fdid>.blp` and reused.
+1. It reads every file in one pass (live, then the PTR for files live lacks) into a temporary folder that is removed
+   afterwards. Images are read fresh on every run, with no cache.
 2. It converts each to an RGBA PNG (Pillow, in the `dev` group) and writes it to the blob store as
    `art/files/<fdid>.png`: the local data directory, or the bucket with `KHADBOT_STORAGE=s3`. A PNG whose bytes match
    the stored object is left alone.
 3. Last, it writes `art/index.json` for every manifest file now stored, so a run cut short never indexes a file that
    isn't there.
 
-A file that fails is reported and the run goes on, exiting 1 (2 when the manifest or Pillow can't be loaded). A
+A file that is unreadable, in no installed build or not convertible is reported and the run goes on, exiting 1. It
+exits 2, before anything is stored, when the manifest or Pillow can't be loaded or the game can't be read at all. A
 failed file an earlier run stored stays indexed; the summary ends with a `PARTIAL UPLOAD` line naming every manifest
 file the index lacks, which the dashboard draws as fallbacks until a rerun uploads it. Stored files the manifest no
-longer names are listed, never deleted. `--dry-run` fetches and converts but writes nothing to the store. Records cleanup
+longer names are listed, never deleted. `--dry-run` reads and converts but writes nothing to the store. Records cleanup
 (`jobs/retention.py`) lists only `records/`, and the bucket lifecycle rules cover only `raw/` and `annotated/`, so
 nothing removes `art/`.
-
-A first run of the manifest built from build 12.1.7.71401 (464 files: 10 portraits, 10 achievement icons, 444 spell
-icons) took about 5 minutes and stored 2.6 MB of PNGs; a rerun with the cache filled fetched nothing and took
-about 4 seconds (`upload_art.py`'s summary line, on the maintainer's machine).
 
 ### Uploading to the dev loop's bucket
 
@@ -150,20 +145,19 @@ drawing fallbacks. With the bucket up (`mise run dev:all` or `dev:infra`), run i
     uv run --env-file deploy/dev.env python scripts/data/upload_art.py
 
 `uv` sets dev.env's values first and the script's `load_dotenv` never overrides a set variable, so dev.env wins over
-`.env`. The download cache is shared, so after any earlier run nothing is fetched again. The local stack
-(`stack:up`) uses the same bucket volume. `mise run stack:reset` deletes the bucket, art included, so upload again
-after a reset.
+`.env`. The local stack (`stack:up`) uses the same bucket volume. `mise run stack:reset` deletes the bucket, art
+included, so upload again after a reset.
 
 ### Uploading to a hosted bucket
 
-Run the script from a checkout with that environment's storage settings (`docs/hosting/configuration.md`):
-`KHADBOT_STORAGE=s3`, `KHADBOT_S3_BUCKET`, `KHADBOT_S3_ENDPOINT` (R2's `https://<account-id>.r2.cloudflarestorage.com`),
-`KHADBOT_S3_REGION=auto`, and the same `KHADBOT_S3_PREFIX` as the API, since the store puts every key under it. The
-credentials are an R2 API token with write access to the bucket, as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
+Run the script on a machine with the game installed, from a checkout with that environment's storage settings
+(`docs/hosting/configuration.md`): `KHADBOT_STORAGE=s3`, `KHADBOT_S3_BUCKET`, `KHADBOT_S3_ENDPOINT` (R2's
+`https://<account-id>.r2.cloudflarestorage.com`), `KHADBOT_S3_REGION=auto`, and the same `KHADBOT_S3_PREFIX` as the
+API, since the store puts every key under it. The credentials are an R2 API token with write access to the bucket, as
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
 
 1. Regenerate the manifest first if bosses, cooldowns or mechanics were added (see "Building and regenerating").
-2. `--dry-run` reports what would be written without touching the bucket; then run it for real. The download cache
-   is shared with local runs, so a second environment fetches nothing.
+2. `--dry-run` reports what would be written without touching the bucket; then run it for real.
 3. The API rereads `art/index.json` every five minutes, so uploads appear without a restart.
 4. `GET /v1/art/encounters` on that environment shows a `portrait_url` and a `thumbnail_url` for every boss.
 
@@ -203,8 +197,8 @@ spell's initials for a cast or dispel marker. Images have `alt=""` because a nam
 line is shown at the foot of each screen that draws art (the Raids page, the pull page and the opening-a-pull screen),
 once a listing it reads holds any art; the pull page counts spell icons too.
 
-Size: 7 to 12 KB a portrait, 3 to 8 KB an icon, 2.6 MB for the whole manifest (`upload_art.py`, above), inside
-R2's free storage, and browsers cache each image, so the cost is nil at this scale
+Size: 7 to 12 KB a portrait, 3 to 8 KB an icon, 2.9 MB for the manifest's 503 files (the PNGs `upload_art.py` stores),
+inside R2's free storage, and browsers cache each image, so the cost is nil at this scale
 (https://developers.cloudflare.com/r2/pricing/, as of 2026-11). A public bucket would need a custom domain on
 Cloudflare (`r2.dev` is rate-limited and not for production,
 https://developers.cloudflare.com/r2/buckets/public-buckets/); the route can return such a URL later instead.
@@ -294,14 +288,24 @@ loads it and fails at load on a malformed file; the same module defines the blob
 
 ### Source
 
-wago.tools publishes the client's tables and files and documents its API at https://wago.tools/apis:
+Tables and files are read from the installed game (live, and the PTR where it is installed) by the readers inside
+wow.export's own code, run in Node with no window (`scripts/data/client_data.py`; DATA-20 in
+`docs/decisions/game-data.md`). Nothing is ever downloaded from Blizzard: what the disk lacks is an error that names it.
 
-- `GET /db2/<Table>/csv?build=<build>`: a table as CSV; `GET /api/builds` lists each product's builds (`wow` is
-  live, `wowxptr` the PTR). `scripts/data/wago.py` reads them for the data scripts.
-- `GET /api/casc/<fdid>`: a client file by FileDataID, as raw bytes (BLP2 for images); `GET /api/info/<fdid>` gives
-  its `filename`.
+- **Setup.** The game; the arena renders' private copy of wow.export, made from the installed app
+  ([setup](arena-backgrounds/README.md#setup)), which the reader never changes; and Node 24 (`mise install`).
+  `uv run python scripts/data/client_data.py check` reads one small table and one icon from each installed build.
+- **Builds.** A script reads the installed build of `wow` (live) or `wowxptr` (the PTR). A build that is no longer
+  installed can be read only from the tables cached for it.
+- **Tables** are cached as `KHADBOT_DATA_DIR/client/<build>/<Table>.csv` and read once per build. Rows encrypted with an
+  unpublished key are skipped and counted.
+- **Files** are read by FileDataID (BLP2 for images) and not cached.
+- **Layouts and keys.** Table layouts (WoWDBDefs, https://github.com/wowdev/WoWDBDefs) and published decryption keys
+  (TACTKeys, https://github.com/wowdev/TACTKeys) come from GitHub, or wow.export's mirror when GitHub doesn't give
+  them; a copy saved in `KHADBOT_DATA_DIR/client/published/` is used when neither does.
+- **Spell names** are in `SpellName` on live and in `Spell` on the PTR.
 
-Which columns give the file, from the tables of build 12.1.7.71401:
+Which columns give the file, from the tables of build 12.1.7.71586:
 
 | Section | Table and column | Row |
 |---|---|---|
@@ -309,31 +313,25 @@ Which columns give the file, from the tables of build 12.1.7.71401:
 | `achievements` | `Achievement.IconFileID` | The achievement's row |
 | `spells` | `SpellMisc.SpellIconFileDataID` | The row with `DifficultyID` 0, else the lowest `DifficultyID` |
 
-Measured on that build (`build_art_manifest.py`'s cached tables, and `/api/casc` headers of six files):
+Measured on that build and PTR build 12.2.0.71601 (`build_art_manifest.py`'s cached tables, and the BLP headers of the
+manifest's files):
 
 - A spell has one to seven `SpellMisc` rows, one per difficulty. 24 spells' rows disagree on the icon, none of them
-  one KhadBot draws; every spell in the manifest has a `DifficultyID` 0 row, and its rows agree, in this build and
-  PTR build 12.2.0.71371, so the row choice doesn't matter yet.
-- Spell and achievement icons are 64×64 BLP2 files under `interface/icons/` (about 3 to 7 KB); achievement icon IDs
-  come back from `/api/casc` like any other file. Portraits are 128×64 under `interface/encounterjournal/`.
+  one KhadBot draws; every spell in the manifest has a `DifficultyID` 0 row in each build that has it, and its rows
+  agree, so the row choice doesn't matter yet.
+- Spell and achievement icons are 64×64 BLP2 files under `interface/icons/` (about 3 to 7 KB). Portraits are 128×64
+  under `interface/encounterjournal/`.
 
 ### Building and regenerating
 
 `uv run python scripts/data/build_art_manifest.py` rewrites the manifest. It looks up a fixed set of IDs, so no
 visitor can drive a lookup: every `journal_encounter_id` and `kill_achievement_id` in the boss art registry, every
 cooldown file's `spell_id`, every spell in `config/registries/dispel_spells.yaml` and every encounter file mechanic's
-icon ability. Each is looked up in the newest live
-build, then in the newest PTR build for what live lacks (PTR-only raids' abilities); `--live-build` and `--ptr-build`
-pin them, and the header records both. Tables are cached under `KHADBOT_DATA_DIR/wago/<build>/`. Output is sorted, so
-a rerun on the same builds changes nothing. Rerun it after adding a boss, a cooldown, a dispel spell or a mechanic:
-`tests/unit/api/test_art_files.py` fails while the manifest lacks an ID and names the command.
-
-### Terms
-
-wago.tools has no terms of its own. The wago.io terms (https://wago.io/terms-of-service, last updated March 16th,
-2021) restrict republishing wago's own copyrighted material and allow personal non-commercial use; they say nothing
-on API use or game files. The files are Blizzard's art (DATA-8, DATA-9), and they are shown on the terms in
-[Boss portraits](#terms): free, credited, out of git, taken down on request.
+icon ability. Each is looked up in the live build, then in the PTR build for what live lacks (PTR-only raids'
+abilities); a PTR that is then needed and can't be read stops the script. It takes the installed builds;
+`--live-build` and `--ptr-build` name others whose tables are all cached, and the header records both. Output is
+sorted, so a rerun on the same builds changes nothing. Rerun it after adding a boss, a cooldown, a dispel spell or a
+mechanic: `tests/unit/api/test_art_files.py` fails while the manifest lacks an ID and names the command.
 
 ## Faction mark
 
@@ -362,20 +360,24 @@ publishing data derived from the client; section 2 still makes that data Blizzar
 
 **Extraction from the maintainer's own install** with community tools (wow.export, CASC readers, DB2 dumpers) is
 allowed (DATA-8): it reads files the client stores, as Wowhead, Warcraft Logs, SimulationCraft, add-ons and
-machinima do, and the risk 1.C.1 and 1.C.6 put on the Battle.net licence is accepted. Memory readers and
-modified clients stay out. Exports live under `KHADBOT_DATA_DIR`, never in git, and images extracted this way keep
-the terms in [Boss portraits](#terms). Blizzard's own routes stay open too: the client's `exportInterfaceFiles`
+machinima do, and the risk 1.C.1 and 1.C.6 put on the Battle.net licence is accepted. The data scripts read their
+tables and art this way ([source](#source)). Memory readers and modified clients stay out. Exports stay out of git
+(under `KHADBOT_DATA_DIR`, or a temporary folder), and images extracted this way keep the terms in
+[Boss portraits](#terms). Blizzard's own routes stay open too: the client's `exportInterfaceFiles`
 console command and in-game add-ons (free, with visible code, under the add-on policy).
 
-**Published data derived from the client** (SimulationCraft's generated tables, Wowhead, the [game data
-tables](#source)) may be read for facts: spell and NPC IDs, journal section structure, difficulty and role flags. The
-data stays Blizzard's under section 2, which is the footing SimulationCraft data and Wowhead already have here. Entries
-taken from it carry `verified: false` until WCL logs confirm them and the logs stay the authority. Full journal text may
-be kept while a raid's encounter files are drafted, so a paraphrase doesn't change a mechanic's meaning: it lives only
-under `KHADBOT_DATA_DIR/journal/` (gitignored), never in git, encounter files or fixtures, which quote or summarise it
-in a line at most, and it is deleted once the raid's files are drafted. Images, the client files among them ([the art
-manifest](#the-art-manifest)), keep the terms in [Boss portraits](#terms) above. Each site's own terms still apply to
-how it is read.
+**Published data derived from the client** (SimulationCraft's generated tables, Wowhead) may be read for facts: spell
+and NPC IDs, journal section structure, difficulty and role flags. The data stays Blizzard's under section 2, which is
+the footing SimulationCraft data and Wowhead already have here. Entries taken from client data, published or extracted,
+carry `verified: false` until WCL logs confirm them and the logs stay the authority. Each site's own terms still apply
+to how it is read.
+
+**Journal text.** Full journal text may be kept while a raid's encounter files are drafted, so a paraphrase doesn't
+change a mechanic's meaning. It lives only under `KHADBOT_DATA_DIR` (gitignored), in the dump
+(`journal/<build>/`) and the cached tables it is made from (`client/<build>/`: `JournalEncounter`,
+`JournalEncounterSection`, `Spell`), never in git, encounter files or fixtures, which quote or summarise it in a line
+at most, and both are deleted once the raid's files are drafted. Images keep the terms in [Boss portraits](#terms)
+above.
 
 ## Open questions
 

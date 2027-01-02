@@ -54,7 +54,8 @@ Change the shared look only for every portrait at once, and render them all agai
 ## Adding a creature
 
 1. Find its look: `JournalEncounterCreature` and `JournalEncounterSection` name each creature of a fight with its
-   display ID (`CreatureDisplayInfoID`, `IconCreatureDisplayInfoID`). `scripts/data/dump_journal.py` downloads both.
+   display ID (`CreatureDisplayInfoID`, `IconCreatureDisplayInfoID`). `scripts/data/dump_journal.py` reads
+   both tables from the installed game into `KHADBOT_DATA_DIR/client/<build>/`.
 2. Find its NPC IDs in the actors of an ingested pull. One name can have several IDs, and the log's name can differ
    from the journal's, so check the match. Leave `npc_ids` empty while no log has it.
 3. Add `radius` when the client gives the creature a size: `OverrideSelectionRadius`, in yards, of its model in

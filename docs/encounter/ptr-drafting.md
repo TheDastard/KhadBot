@@ -9,29 +9,31 @@ the failure rules in [failure-rules.md](failure-rules.md).
 
 | Source | Gives | Limits |
 |---|---|---|
-| Dungeon Journal, from the published game data (`scripts/data/dump_journal.py`) | Every boss's sections, intended responses, role notes, icon flags (tank, deadly, interruptible, ...), difficulties, spell IDs, and `DungeonEncounterID` | Spell IDs often differ from what WCL logs; `$s1`-style tooltip values stay unresolved |
+| Dungeon Journal, from the installed PTR client's data tables (`scripts/data/dump_journal.py`) | Every boss's sections, intended responses, role notes, icon flags (tank, deadly, interruptible, ...), difficulties, spell IDs, and `DungeonEncounterID` | Spell IDs often differ from what WCL logs; `$s1`-style tooltip values stay unresolved |
 | WCL PTR reports, ingested like any report | What the bosses cast and what it cost the raid, with timings | Heroic testing windows of a few hours per boss, often without a kill; see [How PTR data differs from live](#how-ptr-data-differs-from-live) |
 
 DATA-8 and DATA-9 in `docs/decisions/game-data.md` set what may be used: published client data, or data extracted from
-the maintainer's own install, may be read for facts. The journal dump holds Blizzard's full text, so it lives only under
-`KHADBOT_DATA_DIR/journal/<build>/` (gitignored) and is deleted once the raid's files are drafted
+the maintainer's own install, may be read for facts. The journal dump and the tables it is made from hold Blizzard's
+full text, so they live only under `KHADBOT_DATA_DIR` (gitignored) and are deleted once the raid's files are drafted
 ([game-art.md](../game-art.md#game-client-data-and-blizzards-terms)). Encounter files use the journal to understand
 each ability and put it in their own words.
 
 ## The journal
 
 ```
-uv run python scripts/data/dump_journal.py --builds                          # published PTR builds, newest first
-uv run python scripts/data/dump_journal.py --list-instances                  # journal instances of the newest build
+uv run python scripts/data/dump_journal.py --builds                          # installed builds, live and PTR
+uv run python scripts/data/dump_journal.py --list-instances                  # journal instances of the PTR build
 uv run python scripts/data/dump_journal.py --instance <id> [--instance <id>]   # one Markdown file per boss
 ```
 
-- `--product wowxptr` (the default) is the PTR; `wow` is live. A new PTR build can take hours to be
-  published; until then its journal isn't available ([where the data comes from](../game-art.md#source)).
-- The tables (Spell is about 30 MB) are downloaded once into `<out>/raw/` and reused.
+- `--product wowxptr` (the default) is the PTR; `wow` is live. It reads the installed build
+  ([where the data comes from](../game-art.md#source)), or with `--build` one whose tables are all cached. When the PTR
+  is missing or older than the patch being drafted, install or update it in the Battle.net app first.
+- The tables (Spell is about 30 MB) are read once per build into `KHADBOT_DATA_DIR/client/<build>/` and reused.
 - `index.tsv` maps journal encounter IDs to `DungeonEncounterID`, the encounter ID WCL uses on live reports.
-- New PTR builds come out during testing, and the journal changes between them. Dump the newest build for each batch of
-  logs and diff each boss's file against the build its encounter file cites.
+- New PTR builds come out during testing, and the journal changes between them. Update the PTR and dump it for each batch
+  of logs, then diff each boss's file against the build its encounter file cites: that build's dump, or a new dump from
+  its cached tables (`--build`). With neither, it can't be compared: an updated game no longer holds the old build.
 - A raid can span journal instances, with one boss filed under another.
 
 ## Choosing and ingesting reports

@@ -34,7 +34,7 @@ is guessed. [The raid never killed it (<n> wipes).]
   the engine.
 - Every enemy cast and enemy buff was fetched, so offline data is complete for any ability you add.
 - Dungeon Journal for build <build>: `<journal file>` (section tree, spell IDs, difficulties, icon flags;
-  `$s1`-style values are unresolved). Raw tables are in `<journal dir>\raw\`.
+  `$s1`-style values are unresolved). Raw tables are in `<data dir>\client\<build>\`.
 - **The journal's spell IDs are often not the IDs WCL records.** Match by name and behaviour; every ability ID in
   the file must come from the logs. A journal ability never seen in these pulls gets no entry: list it in
   follow-ups.

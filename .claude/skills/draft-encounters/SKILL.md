@@ -1,6 +1,6 @@
 ---
 name: draft-encounters
-description: Draft a new raid's encounter files from WarcraftLogs PTR (or early live) reports and the Dungeon Journal, before guides exist. Dumps the journal from wago.tools, lists and ingests the reports (asking before spending WCL points), scaffolds the raid's folder, commit sub-tag and follow-ups file, sends one subagent per boss with the brief in brief.md, checks their drafts, and gathers them into one commit per boss. Use when the user asks to draft, start or set up encounter files for a new raid, or to process a night of PTR logs.
+description: Draft a new raid's encounter files from WarcraftLogs PTR (or early live) reports and the Dungeon Journal, before guides exist. Dumps the journal from the installed PTR client, lists and ingests the reports (asking before spending WCL points), scaffolds the raid's folder, commit sub-tag and follow-ups file, sends one subagent per boss with the brief in brief.md, checks their drafts, and gathers them into one commit per boss. Use when the user asks to draft, start or set up encounter files for a new raid, or to process a night of PTR logs.
 ---
 
 # Draft encounter files from PTR logs
@@ -12,22 +12,23 @@ read it first. The goal is a head start on each boss's mechanics, not a finished
 Hard limits, from the project rules:
 
 - Never invent a spell ID, timing or mechanic. Every ability ID comes from the logs.
-- Journal text stays in `KHADBOT_DATA_DIR/journal/`, never in git; files describe abilities in their own words.
+- Journal text stays under `KHADBOT_DATA_DIR`, never in git; files describe abilities in their own words.
 - Never pass a WCL bot check or CAPTCHA yourself: hand it to the user.
 - Never name players from the logs, in files, follow-ups or commit messages.
 - Ask before spending WCL points, with an estimate. Commit, push and land only when the user asks.
 
 ## 1. Journal
 
-Skip if the newest build's `KHADBOT_DATA_DIR/journal/<build>/index.tsv` already covers the raid. The journal changes
-between PTR builds: when `--builds` lists a newer one, dump it and diff each boss against the build its file cites.
+Skip if the installed PTR build's `KHADBOT_DATA_DIR/journal/<build>/index.tsv` already covers the raid. The journal
+changes between PTR builds: when `--builds` lists a newer one than the dump, dump it and diff each boss against the build
+its file cites (`docs/encounter/ptr-drafting.md`, "The journal", says which older builds can still be read).
 
     uv run python scripts/data/dump_journal.py --builds
     uv run python scripts/data/dump_journal.py --list-instances
     uv run python scripts/data/dump_journal.py --instance <id> [--instance <id>]
 
-If wago.tools has no build for the patch yet, tell the user and stop; don't scrape other sites. Check `index.tsv`
-for a boss filed under another instance.
+If the PTR build is missing or older than the patch being drafted, tell the user to install or update the PTR in the
+Battle.net app, then stop; don't scrape other sites. Check `index.tsv` for a boss filed under another instance.
 
 ## 2. Reports
 
@@ -89,4 +90,5 @@ and branches afterwards.
 
 - New logs for a drafted boss: ingest, rerun the counts, and update its file and follow-ups.
 - When the raid goes live: `docs/encounter/ptr-drafting.md`, "When the raid goes live".
-- When every boss is drafted: delete `KHADBOT_DATA_DIR/journal/<build>/` and say so.
+- When every boss is drafted: delete `KHADBOT_DATA_DIR/journal/<build>/` and, in `KHADBOT_DATA_DIR/client/<build>/`, the
+  `JournalEncounter`, `JournalEncounterSection` and `Spell` tables, and say so.

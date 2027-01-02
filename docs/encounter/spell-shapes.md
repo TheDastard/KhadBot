@@ -1,9 +1,9 @@
 # Spell shapes
 
 Where the game data states a spell's cone angle, line width and range, and how far recorded hits agree with it.
-`scripts/data/spell_shapes.py <raid folder>` prints them for a raid's encounter files. It reads the published game data
-tables, not the installed client (DATA-8 in [game data decisions](../decisions/game-data.md)). What it found for a
-season's spells is in that season's file ([Midnight Season 2](midnight-season-2.md#frontals)).
+`scripts/data/spell_shapes.py <raid folder>` prints them for a raid's encounter files. It reads the installed game's data
+tables ([where the data comes from](../game-art.md#source)): live, or the PTR with `--product wowxptr`. What it found
+for a season's spells is in that season's file ([Midnight Season 2](midnight-season-2.md#frontals)).
 
 ## Where a shape is stated
 
